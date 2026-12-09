@@ -117,6 +117,8 @@ function statusClock({ kind, ends_on }: { kind: string; ends_on: string }) {
     version: 1,
   };
 }
+const receipts = new Map<string, { id: string }[]>();
+const receiptsOf = (applicationId: string) => receipts.get(applicationId) ?? [];
 
 let profiles: ProfileOut[] = [];
 const rounds = roundsApi((id) => [...saved.values()].find((a) => a.id === id)?.job);
@@ -441,6 +443,34 @@ export const worker = setupWorker(
       ],
     }),
   ),
+  // Proof per application: kept in this page only.
+  http.get("/api/v1/applications/:id/receipts", ({ params }) =>
+    HttpResponse.json({ items: receiptsOf(String(params.id)) }),
+  ),
+  http.post("/api/v1/applications/:id/receipts/:what", ({ params }) => {
+    const what = String(params.what);
+    const kind = what === "posting" ? "posting" : what === "text" ? "confirmation_text" : "file";
+    const now = new Date().toISOString();
+    const receipt = {
+      id: crypto.randomUUID(),
+      kind,
+      content_type:
+        kind === "posting" ? "application/json" : kind === "file" ? "image/png" : "text/plain",
+      size_bytes: 1,
+      automatic: false,
+      happened_at: now,
+      created_at: now,
+    };
+    receipts.set(String(params.id), [receipt, ...receiptsOf(String(params.id))]);
+    return HttpResponse.json(receipt, { status: 201 });
+  }),
+  http.delete("/api/v1/applications/:id/receipts/:receiptId", ({ params }) => {
+    receipts.set(
+      String(params.id),
+      receiptsOf(String(params.id)).filter((r) => r.id !== params.receiptId),
+    );
+    return new HttpResponse(null, { status: 204 });
+  }),
   // Signal outcomes: fixed demo numbers.
   http.get("/api/v1/insights/signals", ({ request }) =>
     HttpResponse.json({

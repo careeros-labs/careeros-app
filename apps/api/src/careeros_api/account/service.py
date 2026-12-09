@@ -44,6 +44,7 @@ from careeros_api.profile import (
 )
 from careeros_api.status import clocks as work_permits
 from careeros_api.tailor.export import export_tailoring
+from careeros_api.receipts.service import export_receipts
 
 EXPORT_LIFETIME = timedelta(hours=24)
 # An export not ready by then counts as failed; the person may ask again.
@@ -73,6 +74,7 @@ EXPORTED = {
     "invoices": "money.invoices",
     "status_dates": "work_permits",
     "status_unemployment": "work_permits",
+    "application_receipts": "receipts",
     "mail_accounts": "mail.mailbox",
     "mail_messages": "mail.messages",
     "mail_job_sources": "mail.job_sources",
@@ -185,6 +187,7 @@ async def build_export(pool: AsyncConnectionPool, kek: Kek, who: Principal, now:
         "tailoring": await export_tailoring(pool, kek, who),
         "money": await export_money(pool, kek, who),
         "work_permits": (await work_permits.status(pool, kek, who)).model_dump(mode="json"),
+        "receipts": await export_receipts(pool, kek, who),
         "mail": await export_mail(pool, kek, who),
     }
     return json.dumps(data, ensure_ascii=False, indent=2, default=_plain).encode()

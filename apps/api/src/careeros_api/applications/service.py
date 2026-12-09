@@ -27,6 +27,7 @@ from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.errors import ConflictError, IdempotencyKeyReusedError, NotFoundError
 from careeros_api.platform.pagination import read_cursor, write_cursor
 from careeros_api.platform.spreadsheet import safe_cell
+from careeros_api.receipts import service as receipts
 
 
 async def save_job(
@@ -72,6 +73,8 @@ async def move(
             raise NotFoundError
         if result == "stale":
             raise ConflictError
+        if result == "changed" and stage == "applied":
+            await receipts.snapshot_on_apply(conn, who.workspace_id, who.user_id, application_id)
         return await _load(conn, who.workspace_id, application_id)
 
 
@@ -273,6 +276,7 @@ async def mark_applied(
         "missing",
     ):
         raise ConflictError
+    await receipts.snapshot_on_apply(conn, workspace_id, user_id, application_id)
 
 
 async def round_added(

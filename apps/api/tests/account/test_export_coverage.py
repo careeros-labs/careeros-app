@@ -139,3 +139,30 @@ async def test_l1_export_holds_the_opt_counter_opened(
     data = json.loads(await build_export(app_pool, KEK, who, datetime.now(UTC)))
     counter = data["work_permits"]["unemployment"]
     assert (counter["opt_start"], counter["sevis_days"]) == ("2026-06-01", 12)
+
+
+@pytest.mark.anyio
+async def test_d7_export_holds_the_receipts_opened(
+    app_pool: AsyncConnectionPool, ingest_pool: AsyncConnectionPool, world: World
+) -> None:
+    import base64
+
+    from tests.support.jobs import seed
+
+    marker = await seed(ingest_pool)
+    words = f"Confirmation {uuid7().hex[-8:]}"
+    png = b"\x89PNG\r\n\x1a\n" + b"\x01" * 32
+    with signed_in_client("ravi@example.com") as client:
+        job = client.get("/api/v1/jobs/search", params={"q": marker}).json()["items"][0]["id"]
+        app = client.post("/api/v1/applications", json={"job_id": job}).json()
+        base = f"/api/v1/applications/{app['id']}/receipts"
+        client.post(f"{base}/posting")
+        client.post(f"{base}/text", json={"text": words})
+        client.post(f"{base}/files", files={"file": ("done.png", png, "image/png")})
+    who = Principal(world.ravi.user_id, world.ravi.workspace_id, b"")
+    data = json.loads(await build_export(app_pool, KEK, who, datetime.now(UTC)))
+    ours = [r for r in data["receipts"] if r["application_id"] == app["id"]]
+    by_kind = {r["kind"]: r for r in ours}
+    assert marker in by_kind["posting"]["body"]["title"]
+    assert by_kind["confirmation_text"]["body"] == words
+    assert base64.b64decode(by_kind["file"]["body_base64"]) == png

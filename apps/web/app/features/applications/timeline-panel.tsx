@@ -1,6 +1,7 @@
 import { type ApplicationOut, useGetApplicationTimeline } from "@careeros/api-client";
 
 import { NoAccess, isForbidden } from "../../lib/no-access";
+import { ProofSection } from "../receipts/proof-section";
 import { AddEventForm } from "./add-event-form";
 import { eventWords, whenText } from "./timeline-words";
 
@@ -55,6 +56,7 @@ export function TimelinePanel({ application }: { application: ApplicationOut }) 
     >
       <AddEventForm applicationId={application.id} />
       {body}
+      <ProofSection applicationId={application.id} />
     </section>
   );
 }

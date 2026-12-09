@@ -5,7 +5,7 @@ of the application's owner (platform/crypto.py) and opened only here.
 """
 
 import json
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID, uuid7
 
@@ -15,12 +15,13 @@ from psycopg_pool import AsyncConnectionPool
 
 from careeros_api.applications import application_owner, jobs_of, round_added
 from careeros_api.identity import Principal
-from careeros_api.interviews import repo
+from careeros_api.interviews import prep, repo
 from careeros_api.interviews.schemas import (
     PRIVATE,
     REQUIRED,
     InterviewListOut,
     InterviewOut,
+    PrepOut,
     RoundIn,
     RoundListOut,
     RoundOut,
@@ -194,3 +195,19 @@ async def _opened(
 
 def _ad(workspace_id: UUID, owner: UUID, round_id: UUID) -> bytes:
     return crypto.bound_to("interview_rounds", "private_enc", workspace_id, owner, round_id)
+
+
+async def prep_plan(
+    pool: AsyncConnectionPool, who: Principal, round_id: UUID, minutes: prep.Minutes
+) -> PrepOut:
+    """Hidden while the round is on (no end = one hour), so nobody uses it as live help."""
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        row = await repo.get(conn, who.workspace_id, round_id)
+    if row is None:
+        raise NotFoundError
+    now = datetime.now(UTC)
+    end = row["ends_at"] or row["starts_at"] + timedelta(hours=1)
+    if row["starts_at"] <= now < end:
+        return PrepOut(minutes=minutes, hidden=True, steps=[], ask_them=[])
+    steps, ask_them = prep.plan(minutes, row["round_type"])
+    return PrepOut(minutes=minutes, hidden=False, steps=steps, ask_them=ask_them)
