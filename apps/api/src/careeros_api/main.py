@@ -20,6 +20,7 @@ from careeros_api.insights.router import router as insights_router
 from careeros_api.interviews.router import router as interviews_router
 from careeros_api.jobs.router import router as jobs_router
 from careeros_api.jobs.saved.router import router as saved_searches_router
+from careeros_api.journal.router import router as journal_router
 from careeros_api.platform import crypto, errors
 from careeros_api.platform.db import make_pool
 from careeros_api.platform.logs import drop_query_strings
@@ -115,6 +116,7 @@ def create_app(settings: Settings | None = None, mailer: Mailer | None = None) -
     app.include_router(applications_router, responses=errors.COUNTED)
     app.include_router(interviews_router, responses=errors.COUNTED)
     app.include_router(followups_router, responses=errors.COUNTED)
+    app.include_router(journal_router, responses=errors.COUNTED)
     app.include_router(profile_router, responses=errors.COUNTED)
     app.include_router(tailor_router, responses=errors.COUNTED)
     app.include_router(sources_router, responses=errors.COUNTED)

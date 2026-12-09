@@ -1055,6 +1055,29 @@ export interface JobSearchOut {
   next_cursor: string | null;
 }
 
+/**
+ * Only words: no mood score, no tags. Nothing here is read by AI or counted.
+ */
+export interface JournalEntryIn {
+  /**
+     * @minLength 1
+     * @maxLength 4000
+     */
+  text: string;
+}
+
+export interface JournalEntryOut {
+  created_at: string;
+  id: string;
+  text: string;
+  updated_at: string;
+}
+
+export interface JournalListOut {
+  items: JournalEntryOut[];
+  next_cursor: string | null;
+}
+
 export type MeOutFlags = {[key: string]: boolean};
 
 export interface MeOut {
@@ -1921,6 +1944,15 @@ export type SearchJobsParams = {
   level?: ('internship' | 'entry_level' | 'junior' | 'mid_level' | 'senior' | 'staff' | 'principal' | 'lead' | 'architect' | 'manager' | 'director' | 'executive')[] | null;
   /** days */
   posted_within?: PostedWithin | null;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number;
+  cursor?: string | null;
+};
+
+export type ListJournalEntriesParams = {
   /**
    * @minimum 1
    * @maximum 100
@@ -4418,6 +4450,361 @@ export const useTailorResume = <TError = ErrorOut,
         TContext
       > => {
       return useMutation(getTailorResumeMutationOptions(options), queryClient);
+    }
+
+export const getListJournalEntriesUrl = (params?: ListJournalEntriesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/journal?${stringifiedParams}` : `/api/v1/journal`
+}
+
+/**
+ * The signed-in person's own entries, newest first. Nobody else, not even another member of
+ * the workspace, can read them.
+ * @summary List Entries
+ */
+export const listJournalEntries = async (params?: ListJournalEntriesParams, options?: Parameters<typeof apiFetch>[1]): Promise<JournalListOut> => {
+
+  return apiFetch<JournalListOut>(getListJournalEntriesUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListJournalEntriesQueryKey = (params?: ListJournalEntriesParams,) => {
+    return [
+    `/api/v1/journal`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListJournalEntriesQueryOptions = <TData = Awaited<ReturnType<typeof listJournalEntries>>, TError = ErrorOut>(params?: ListJournalEntriesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listJournalEntries>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListJournalEntriesQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listJournalEntries>>> = ({ signal }) => listJournalEntries(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listJournalEntries>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListJournalEntriesQueryResult = NonNullable<Awaited<ReturnType<typeof listJournalEntries>>>
+export type ListJournalEntriesQueryError = ErrorOut
+
+
+/**
+ * The signed-in person's own entries, newest first. Nobody else, not even another member of
+ * the workspace, can read them.
+ * @summary List Entries
+ */
+export function useListJournalEntries<TData = Awaited<ReturnType<typeof listJournalEntries>>, TError = ErrorOut>(
+ params: undefined |  ListJournalEntriesParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listJournalEntries>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listJournalEntries>>,
+          TError,
+          Awaited<ReturnType<typeof listJournalEntries>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The signed-in person's own entries, newest first. Nobody else, not even another member of
+ * the workspace, can read them.
+ * @summary List Entries
+ */
+export function useListJournalEntries<TData = Awaited<ReturnType<typeof listJournalEntries>>, TError = ErrorOut>(
+ params?: ListJournalEntriesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listJournalEntries>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listJournalEntries>>,
+          TError,
+          Awaited<ReturnType<typeof listJournalEntries>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The signed-in person's own entries, newest first. Nobody else, not even another member of
+ * the workspace, can read them.
+ * @summary List Entries
+ */
+export function useListJournalEntries<TData = Awaited<ReturnType<typeof listJournalEntries>>, TError = ErrorOut>(
+ params?: ListJournalEntriesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listJournalEntries>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The signed-in person's own entries, newest first. Nobody else, not even another member of
+ * the workspace, can read them.
+ * @summary List Entries
+ */
+export function useListJournalEntries<TData = Awaited<ReturnType<typeof listJournalEntries>>, TError = ErrorOut>(
+ params?: ListJournalEntriesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listJournalEntries>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListJournalEntriesQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateJournalEntryUrl = () => {
+
+
+
+
+  return `/api/v1/journal`
+}
+
+/**
+ * A new entry dated now. The text (1-4000 characters, trimmed) is stored sealed.
+ * @summary Create Entry
+ */
+export const createJournalEntry = async (journalEntryIn: JournalEntryIn, options?: Parameters<typeof apiFetch>[1]): Promise<JournalEntryOut> => {
+
+  return apiFetch<JournalEntryOut>(getCreateJournalEntryUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(journalEntryIn)
+  }
+);}
+
+
+
+
+
+export const getCreateJournalEntryMutationKey = () => ['createJournalEntry'] as const;
+
+export const getCreateJournalEntryMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createJournalEntry>>, TError,CreateJournalEntryMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createJournalEntry>>, TError,CreateJournalEntryMutationVariables, TContext> => {
+
+const mutationKey = getCreateJournalEntryMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createJournalEntry>>, CreateJournalEntryMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createJournalEntry(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateJournalEntryMutationResult = NonNullable<Awaited<ReturnType<typeof createJournalEntry>>>
+    export type CreateJournalEntryMutationBody = JournalEntryIn
+    export type CreateJournalEntryMutationError = ErrorOut
+    export type CreateJournalEntryMutationVariables = {data: JournalEntryIn}
+
+    /**
+ * A new entry dated now. The text (1-4000 characters, trimmed) is stored sealed.
+ * @summary Create Entry
+ */
+export const useCreateJournalEntry = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createJournalEntry>>, TError,CreateJournalEntryMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createJournalEntry>>,
+        TError,
+        CreateJournalEntryMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateJournalEntryMutationOptions(options), queryClient);
+    }
+
+export const getDeleteJournalEntryUrl = (entryId: string,) => {
+
+
+
+
+  return `/api/v1/journal/${entryId}`
+}
+
+/**
+ * Gone for good; there is no undo.
+ * @summary Delete Entry
+ */
+export const deleteJournalEntry = async (entryId: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getDeleteJournalEntryUrl(entryId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteJournalEntryMutationKey = () => ['deleteJournalEntry'] as const;
+
+export const getDeleteJournalEntryMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteJournalEntry>>, TError,DeleteJournalEntryMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteJournalEntry>>, TError,DeleteJournalEntryMutationVariables, TContext> => {
+
+const mutationKey = getDeleteJournalEntryMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteJournalEntry>>, DeleteJournalEntryMutationVariables> = (props) => {
+          const {entryId} = props ?? {};
+
+          return  deleteJournalEntry(entryId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteJournalEntryMutationResult = NonNullable<Awaited<ReturnType<typeof deleteJournalEntry>>>
+
+    export type DeleteJournalEntryMutationError = ErrorOut
+    export type DeleteJournalEntryMutationVariables = {entryId: string}
+
+    /**
+ * Gone for good; there is no undo.
+ * @summary Delete Entry
+ */
+export const useDeleteJournalEntry = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteJournalEntry>>, TError,DeleteJournalEntryMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteJournalEntry>>,
+        TError,
+        DeleteJournalEntryMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteJournalEntryMutationOptions(options), queryClient);
+    }
+
+export const getUpdateJournalEntryUrl = (entryId: string,) => {
+
+
+
+
+  return `/api/v1/journal/${entryId}`
+}
+
+/**
+ * Replaces the text; the entry keeps its date. The last save wins.
+ * @summary Update Entry
+ */
+export const updateJournalEntry = async (entryId: string,
+    journalEntryIn: JournalEntryIn, options?: Parameters<typeof apiFetch>[1]): Promise<JournalEntryOut> => {
+
+  return apiFetch<JournalEntryOut>(getUpdateJournalEntryUrl(entryId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(journalEntryIn)
+  }
+);}
+
+
+
+
+
+export const getUpdateJournalEntryMutationKey = () => ['updateJournalEntry'] as const;
+
+export const getUpdateJournalEntryMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateJournalEntry>>, TError,UpdateJournalEntryMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateJournalEntry>>, TError,UpdateJournalEntryMutationVariables, TContext> => {
+
+const mutationKey = getUpdateJournalEntryMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateJournalEntry>>, UpdateJournalEntryMutationVariables> = (props) => {
+          const {entryId,data} = props ?? {};
+
+          return  updateJournalEntry(entryId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateJournalEntryMutationResult = NonNullable<Awaited<ReturnType<typeof updateJournalEntry>>>
+    export type UpdateJournalEntryMutationBody = JournalEntryIn
+    export type UpdateJournalEntryMutationError = ErrorOut
+    export type UpdateJournalEntryMutationVariables = {entryId: string;data: JournalEntryIn}
+
+    /**
+ * Replaces the text; the entry keeps its date. The last save wins.
+ * @summary Update Entry
+ */
+export const useUpdateJournalEntry = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateJournalEntry>>, TError,UpdateJournalEntryMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateJournalEntry>>,
+        TError,
+        UpdateJournalEntryMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateJournalEntryMutationOptions(options), queryClient);
     }
 
 export const getDeleteAccountUrl = () => {

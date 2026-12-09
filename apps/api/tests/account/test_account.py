@@ -42,6 +42,7 @@ PERSONAL = {
     "interview_rounds": "user_id",
     "saved_searches": "user_id",
     "account_exports": "user_id",
+    "journal_entries": "user_id",
 }
 PER_WORKSPACE = {
     "workspaces": "id",
@@ -100,6 +101,8 @@ def fill_account(client: TestClient, marker: str) -> dict[str, Any]:
         json={"url": f"https://careers.example.com/{marker}", "posting": {"title": "Captured"}},
     )
     assert captured.status_code == 201, captured.text
+    entry = client.post("/api/v1/journal", json={"text": "Hard week, but I learned a lot."})
+    assert entry.status_code == 201, entry.text
     return {"profile": profile, "application": application}
 
 
@@ -164,6 +167,7 @@ async def test_co_adm_01_export_holds_everything_the_person_owns_opened(
     assert data["saved_searches"][0]["notify"] is True
     assert {c["purpose"] for c in data["consents"]} >= {"terms", "privacy", "age_18_or_older"}
     assert [job["title"] for job in data["captured_jobs"]] == ["Captured"]
+    assert [entry["text"] for entry in data["journal"]] == ["Hard week, but I learned a lot."]
 
 
 async def test_co_adm_01_nobody_else_can_see_or_download_an_export(
@@ -349,7 +353,10 @@ async def test_co_adm_01_after_the_grace_every_row_goes_and_the_key_is_shredded(
             )
         await work_all(app_pool, queue_pool)
         signed_out = client.get("/api/v1/me")
-    assert all(before[table] > 0 for table in ("user_keys", "resumes", "interview_rounds", "jobs"))
+    assert all(
+        before[table] > 0
+        for table in ("user_keys", "resumes", "interview_rounds", "jobs", "journal_entries")
+    )
     assert counts(admin_db, user_id, workspace_id) == {
         table: 0 for table in PERSONAL | PER_WORKSPACE
     }

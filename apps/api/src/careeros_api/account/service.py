@@ -2,9 +2,9 @@
 data.md §7 "Deleted account"; security.md §4.1 and §5.3).
 
 The export is one JSON file of everything the person owns. Sealed values (work status, contact
-details, resume text, interview notes, timeline notes) are opened only by the owning modules' own
-functions, and the finished file is sealed again with the person's data key until it is fetched or
-expires.
+details, resume text, interview notes, timeline notes, journal entries) are opened only by the
+owning modules' own functions, and the finished file is sealed again with the person's data key
+until it is fetched or expires.
 
 Deleting waits 30 days (the date is set by the database, so it cannot be cut short), then the
 worker shreds the person's data key and erases every row of theirs in one transaction.
@@ -24,6 +24,7 @@ from careeros_api.followups import get_waits
 from careeros_api.identity import Principal, account_of
 from careeros_api.interviews import rounds_of_application
 from careeros_api.jobs.saved import list_searches
+from careeros_api.journal import list_entries
 from careeros_api.platform import crypto
 from careeros_api.platform.crypto import Kek
 from careeros_api.platform.db import scoped_tx
@@ -135,6 +136,7 @@ async def build_export(pool: AsyncConnectionPool, kek: Kek, who: Principal, now:
         "saved_searches": [s.model_dump(mode="json") for s in await list_searches(pool, who)],
         "consents": consents,
         "captured_jobs": captured,
+        "journal": await _journal(pool, kek, who),
     }
     return json.dumps(data, ensure_ascii=False, indent=2, default=_plain).encode()
 
@@ -154,6 +156,17 @@ async def _applications(
                 | {"interview_rounds": rounds.model_dump(mode="json")["items"]}
                 | {"timeline": events.model_dump(mode="json")["items"]}
             )
+        if page.next_cursor is None:
+            return found
+        cursor = page.next_cursor
+
+
+async def _journal(pool: AsyncConnectionPool, kek: Kek, who: Principal) -> list[dict[str, Any]]:
+    found: list[dict[str, Any]] = []
+    cursor = None
+    while True:
+        page = await list_entries(pool, kek, who, cursor, MAX_LIMIT)
+        found += [entry.model_dump(mode="json") for entry in page.items]
         if page.next_cursor is None:
             return found
         cursor = page.next_cursor
