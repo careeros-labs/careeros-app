@@ -227,6 +227,19 @@ def test_e9_turning_drafts_off_keeps_the_grant_and_on_again_needs_compose(
     assert account(admin_db)["drafts_enabled"] is False
 
 
+def test_e9_a_new_grant_carries_every_other_mailbox_column_over(admin_db: str) -> None:
+    with psycopg.connect(admin_db) as conn:
+        columns = {
+            row[0]
+            for row in conn.execute(
+                "SELECT column_name FROM information_schema.columns"
+                " WHERE table_schema = 'public' AND table_name = 'mail_accounts'"
+            )
+        }
+    replaced = {"id", "workspace_id", "user_id", "provider", "address", "scopes", "token_enc"}
+    assert set(service.CARRIED) == columns - replaced - {"needs_reconnect", "drafts_enabled"}
+
+
 # Saving a draft
 
 

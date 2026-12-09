@@ -135,6 +135,31 @@ describe("Reply draft", () => {
     );
   });
 
+  it("makes one Gmail draft when Save to Gmail Drafts is pressed twice quickly", async () => {
+    let calls = 0;
+    let answer: () => void = () => {};
+    const answered = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    server.use(
+      http.post("/api/v1/mail/messages/:id/draft/gmail", async () => {
+        calls += 1;
+        await answered;
+        return HttpResponse.json({ draft_id: "r-1", open_url: "https://mail.google.com/mail/" });
+      }),
+    );
+    opened(outreach, undefined, { ...CONNECTED, drafts_enabled: true });
+
+    fireEvent.click(await screen.findByRole("button", { name: "Draft a reply" }));
+    const save = await screen.findByRole("button", { name: "Save to Gmail Drafts" });
+    fireEvent.click(save);
+    fireEvent.click(save);
+    answer();
+
+    expect(await screen.findByText(/Saved in your Gmail Drafts/)).toBeTruthy();
+    expect(calls).toBe(1);
+  });
+
   it("offers no Save to Gmail Drafts while that is off", async () => {
     opened();
 

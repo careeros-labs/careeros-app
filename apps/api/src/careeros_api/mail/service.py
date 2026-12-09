@@ -35,9 +35,9 @@ from careeros_api.platform.errors import (
 from careeros_api.settings import Settings
 
 logger = logging.getLogger(__name__)
-# What a mailbox keeps when only its grant changes. shortcut: a new mail_accounts column starts
-# again from its default on that change; add it here when it holds reading state.
-_CARRIED = (
+# What a mailbox keeps when only its grant changes: every column but the identity, the grant and
+# the drafts switch (a test reads the table's columns, so a new one must be listed here).
+CARRIED = (
     "connected_at",
     "last_sync_at",
     "history_id",
@@ -92,7 +92,7 @@ async def save_with_drafts(
     reconnect does. Drafts are on only when Google really granted gmail.compose; returns whether
     they are."""
     on = gmail.COMPOSE in scopes
-    columns = sql.SQL(", ").join(map(sql.Identifier, _CARRIED))
+    columns = sql.SQL(", ").join(map(sql.Identifier, CARRIED))
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         cur = await conn.execute(
             sql.SQL(
@@ -112,7 +112,7 @@ async def save_with_drafts(
                 sql.SQL(
                     "INSERT INTO mail_accounts (id, workspace_id, user_id, provider, address,"
                     " scopes, token_enc, {}) VALUES (%s, %s, %s, 'google', %s, %s, %s, {})"
-                ).format(columns, sql.SQL(", ").join([sql.Placeholder()] * len(_CARRIED))),
+                ).format(columns, sql.SQL(", ").join([sql.Placeholder()] * len(CARRIED))),
                 (row_id, who.workspace_id, who.user_id, address, scopes, sealed, *old),
             )
         await conn.execute(

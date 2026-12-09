@@ -49,6 +49,8 @@ export function ReplyDraft({ mail }: { mail: MailMessageOut }) {
   const reply = useRef<HTMLTextAreaElement>(null);
   const draft = useDraftMailReply();
   const toGmail = useSaveMailReplyToGmail();
+  // isPending shows only after a render; a quick second click must not make a second draft.
+  const saving = useRef(false);
   const status = useGetMailStatus();
   if (!DRAFTED.has(mail.category)) return null;
   const reason = noDraftReason(mail);
@@ -115,9 +117,18 @@ export function ReplyDraft({ mail }: { mail: MailMessageOut }) {
             {status.data?.drafts_enabled && (
               <SecondaryButton
                 disabled={toGmail.isPending}
-                onClick={() =>
-                  toGmail.mutate({ mailId: mail.id, data: { text: reply.current?.value ?? "" } })
-                }
+                onClick={() => {
+                  if (saving.current) return;
+                  saving.current = true;
+                  toGmail.mutate(
+                    { mailId: mail.id, data: { text: reply.current?.value ?? "" } },
+                    {
+                      onSettled: () => {
+                        saving.current = false;
+                      },
+                    },
+                  );
+                }}
               >
                 Save to Gmail Drafts
               </SecondaryButton>
