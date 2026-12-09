@@ -2,6 +2,7 @@
 number here is fictional or a published test value (078-05-1120 is the famous sample SSN;
 011000015 and 021000021 are public routing numbers)."""
 
+import json
 from typing import Any
 from uuid import uuid7
 
@@ -51,8 +52,10 @@ def refused(answer: Any, field: list[str | int]) -> None:
     error = answer.json()["error"]
     assert error["code"] == "validation_failed"
     assert error["details"]["fields"][0]["loc"][-len(field) :] == field
+    # The random request_id is left out: hex like "...0781120..." would match by chance.
+    shown = json.dumps({k: v for k, v in error.items() if k != "request_id"})
     for digits in ("078", "1120", "021000021", "000123456789"):
-        assert digits not in answer.text  # never echoed back
+        assert digits not in shown  # never echoed back
 
 
 def test_co_ctr_04_every_money_record_refuses_them(world: World) -> None:
