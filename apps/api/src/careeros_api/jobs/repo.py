@@ -211,11 +211,15 @@ async def _has_others(conn: AsyncConnection, req_id: UUID, job_id: UUID) -> bool
     return bool(row and row[0])
 
 
-async def board_job_ids(conn: AsyncConnection, board_id: UUID) -> frozenset[str]:
-    """The jobs already stored for a board, so a paged reader re-reads only new ones."""
+async def board_job_ids(
+    conn: AsyncConnection, board_id: UUID, with_text: bool = False
+) -> frozenset[str]:
+    """The jobs already stored for a board, so a paged reader re-reads only new ones.
+    with_text: only jobs that have text, so a job stored without text is read again."""
     cur = await conn.execute(
-        "SELECT source_job_id FROM jobs WHERE board_id = %s AND owner_workspace_id IS NULL",
-        (board_id,),
+        "SELECT source_job_id FROM jobs WHERE board_id = %s AND owner_workspace_id IS NULL"
+        " AND (NOT %s OR raw_text <> '')",
+        (board_id, with_text),
     )
     return frozenset(row[0] for row in await cur.fetchall())
 
