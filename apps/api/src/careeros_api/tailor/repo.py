@@ -176,7 +176,7 @@ async def runs_since(conn: AsyncConnection, user_id: UUID, since: datetime) -> i
     too."""
     cur = await conn.execute(
         "SELECT count(*) FROM tailor_runs WHERE user_id = %s AND created_at >= %s"
-        " AND NOT (state = 'failed' AND error_code = ANY(%s))",
+        " AND NOT (state = 'failed' AND coalesce(error_code, '') = ANY(%s))",
         (user_id, since, NEVER_CALLED_AI),
     )
     found = await cur.fetchone()

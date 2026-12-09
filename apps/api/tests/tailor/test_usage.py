@@ -144,7 +144,7 @@ async def test_k4_a_start_that_fails_after_the_limit_check_uses_no_daily_slot(
 
 
 async def test_k4_runs_stopped_before_the_ai_was_called_do_not_count(
-    pools: Any, world: World
+    pools: Any, world: World, admin_db: str
 ) -> None:
     await work(pools[1], pools[2], fake(GOOD))  # other tests' waiting runs, so only ours is left
     with signed_in_client("sam.pause@example.com", **KEY) as client:
@@ -157,4 +157,14 @@ async def test_k4_runs_stopped_before_the_ai_was_called_do_not_count(
         assert start(client, s).status_code == 202
         await work(pools[1], pools[2], FakeModel(draft="not json"))
         items = client.get("/api/v1/usage").json()["items"]
+        # A failed run with no code may have called the AI, so it counts too.
+        me = client.get("/api/v1/me").json()["id"]
+        with psycopg.connect(admin_db, autocommit=True) as conn:
+            conn.execute(
+                "UPDATE tailor_runs SET error_code = NULL WHERE id = (SELECT id FROM tailor_runs"
+                " WHERE user_id = %s AND error_code = 'ai_paused' LIMIT 1)",
+                (me,),
+            )
+        no_code = client.get("/api/v1/usage").json()["items"]
     assert [(i["period"], i["used"]) for i in items] == [("day", 1), ("month", 1)]
+    assert [(i["period"], i["used"]) for i in no_code] == [("day", 2), ("month", 2)]
