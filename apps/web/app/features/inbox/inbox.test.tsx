@@ -141,6 +141,29 @@ describe("Inbox", () => {
     expect(screen.queryByRole("button", { name: /draft|reply/i })).toBeNull();
   });
 
+  it("calmly warns before sending ID copies on a mail that asks for papers, and only there", async () => {
+    connected([
+      makeMail({ id: "m-papers", category: "info_request", document_mention: "green card copy" }),
+      makeMail({ id: "m-other", subject: "Hello", category: "recruiter_outreach" }),
+    ]);
+    renderScreens({ "/inbox": InboxPage }, "/inbox");
+
+    const list = await screen.findByRole("list", { name: "Job mail" });
+    const [papers, other] = within(list)
+      .getAllByRole("listitem")
+      .filter((li) => li.parentElement === list);
+    expect(within(papers!).getByText(/only after an offer, during onboarding/)).toBeTruthy();
+    expect(within(papers!).getByText(/document abuse/)).toBeTruthy();
+    expect(
+      within(papers!)
+        .getByRole("link", { name: /rights/ })
+        .getAttribute("href"),
+    ).toBe(
+      "https://www.justice.gov/crt/lawful-permanent-residents-employment-rights-under-immigration-and-nationality-act",
+    );
+    expect(within(other!).queryByText(/document abuse/)).toBeNull();
+  });
+
   it("shows an opened mail as plain text: no HTML and no links from the mail", async () => {
     const mail = makeMail();
     connected([mail]);

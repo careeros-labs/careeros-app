@@ -236,6 +236,51 @@ describe("Company, warnings and work authorization", () => {
     );
   });
 
+  it("warns on a US-citizens-only job that is not a clearance job, and only then", async () => {
+    const usc = { value: "usc", quote: "US citizens only.", source: "rules", confidence: 0.9 };
+    const cleared = {
+      value: "required",
+      quote: "Active Secret clearance.",
+      source: "rules",
+      confidence: 0.9,
+    };
+    const withFacts = (citizenship: object, clearance: object) => ({
+      ...staffing,
+      work_authorization: { ...staffing.work_authorization, citizenship, clearance },
+    });
+    const warning = /asks for no security clearance/;
+
+    server.use(
+      http.get(`/api/v1/jobs/${staffing.id}`, () =>
+        HttpResponse.json(withFacts(usc, staffing.work_authorization.clearance)),
+      ),
+    );
+    const { unmount } = openJobs(`/jobs/${staffing.id}`);
+    const panel = await screen.findByRole("region", { name: "Work authorization" });
+    expect(within(panel).getByRole("note").textContent).toMatch(/treat this as a warning sign/);
+    expect(within(panel).getByText(warning)).toBeTruthy();
+    const rights = within(panel).getByRole("link", { name: /rights/ });
+    expect(rights.getAttribute("href")).toBe(
+      "https://www.justice.gov/crt/lawful-permanent-residents-employment-rights-under-immigration-and-nationality-act",
+    );
+    expect(rights.getAttribute("target")).toBe("_blank");
+    expect(rights.getAttribute("rel")).toContain("noreferrer");
+    expect(document.body.textContent).not.toMatch(/illegal/i);
+    unmount();
+
+    server.use(
+      http.get(`/api/v1/jobs/${staffing.id}`, () => HttpResponse.json(withFacts(usc, cleared))),
+    );
+    const second = openJobs(`/jobs/${staffing.id}`);
+    await screen.findByRole("region", { name: "Work authorization" });
+    expect(screen.queryByText(warning)).toBeNull();
+    second.unmount();
+
+    showOther(staffing);
+    await screen.findByRole("region", { name: "Work authorization" });
+    expect(screen.queryByText(warning)).toBeNull();
+  });
+
   it("shows a value this screen has no words for as it came, never as Not stated", async () => {
     const newer = { quote: "Must hold a Public Trust.", source: "rules", confidence: 0.9 };
     server.use(

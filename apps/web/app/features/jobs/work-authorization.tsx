@@ -4,8 +4,10 @@ import {
   CITIZENSHIP_LABELS,
   CLEARANCE_LABELS,
   EXPORT_CONTROL_LABELS,
+  GREEN_CARD_RIGHTS_URL,
   SPONSORSHIP_LABELS,
 } from "../../lib/job-labels";
+import { SafeLink } from "../../lib/safe-link";
 import { FactItem } from "./job-facts";
 
 /** Who may be hired, in the posting's own words. Never guessed: a missing fact says "Not stated". */
@@ -42,6 +44,14 @@ export function WorkAuthorization({ facts }: { facts: WorkAuthorizationOut }) {
           quote={exportControl.quote}
         />
       </dl>
+      {citizenship.value === "usc" && clearance.value == null && (
+        <p role="note" className="pt-2 text-small">
+          US citizens only, and the post asks for no security clearance. Many employers may not
+          limit hiring to citizens unless a law, regulation or government contract requires it, so
+          treat this as a warning sign.{" "}
+          <SafeLink href={GREEN_CARD_RIGHTS_URL}>Your rights (US Justice Department)</SafeLink>
+        </p>
+      )}
       <p className="pt-2 text-small text-muted">
         <span className="font-medium">Not legal advice.</span> {facts.note}
       </p>

@@ -1,15 +1,26 @@
 import type { MailMessageOut } from "@careeros/api-client";
 import { Link } from "react-router";
 
+import { GREEN_CARD_RIGHTS_URL } from "../../lib/job-labels";
+import { SafeLink } from "../../lib/safe-link";
 import { STAGE_LABELS } from "../../lib/stages";
 import { CATEGORY_LABELS, documentWarning, shownTime } from "./inbox-words";
 import { SuggestionRow } from "./suggestion-row";
 
 /** Warnings about the sender and ID papers, in plain words; the same on the card and the open mail. */
 export function MailWarnings({ mail }: { mail: MailMessageOut }) {
-  if (!mail.document_mention && mail.sender_warnings.length === 0) return null;
+  const asksForPapers = mail.category === "info_request";
+  if (!asksForPapers && !mail.document_mention && mail.sender_warnings.length === 0) return null;
   return (
     <div role="note" className="flex flex-col gap-1 text-small">
+      {asksForPapers && (
+        <p>
+          Send a copy of your green card or ID only after an offer, during onboarding; you choose
+          which I-9 document to show. Asking for one specific document can be “document abuse” under
+          US law.{" "}
+          <SafeLink href={GREEN_CARD_RIGHTS_URL}>Your rights (US Justice Department)</SafeLink>
+        </p>
+      )}
       {mail.document_mention && (
         <p className="font-medium text-danger">{documentWarning(mail.document_mention)}</p>
       )}
