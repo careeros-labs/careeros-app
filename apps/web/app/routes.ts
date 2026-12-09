@@ -35,6 +35,7 @@ export default [
       route("money/contracts/:contractId", "routes/contract.tsx"),
       route("inbox", "routes/inbox.tsx"),
       route("me", "routes/me.tsx"),
+      route("me/status", "routes/me-status.tsx"),
       route("settings", "routes/settings.tsx"),
       route("autopilot", "routes/autopilot.tsx"),
       // The other places share one placeholder page; the route id tells it which place to show.

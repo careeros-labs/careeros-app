@@ -1,0 +1,136 @@
+import type { StatusClock, StatusOut } from "@careeros/api-client";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { HttpResponse, http } from "msw";
+import { describe, expect, it } from "vitest";
+
+import { renderScreens, server } from "../../mocks/test-server";
+import { StatusPage } from "./status-page";
+
+// Fictional dates for the tests only.
+const ead: StatusClock = {
+  id: "0193b0a0-0000-7000-8000-0000000000e1",
+  kind: "ead_end",
+  label: "EAD ends",
+  ends_on: "2027-06-30",
+  days_left: 150,
+  act: "You can file to renew now. For most renewals filed on or after 30 Oct 2025 there is no automatic extension (TPS and a STEM OPT extension differ), so file early.",
+  source: "Federal Register 2025-19702 (30 Oct 2025) and 2026-20955 (14 Oct 2026)",
+  needs_confirm: false,
+  confirmed_at: "2026-12-09T12:00:00Z",
+  version: 1,
+};
+
+type Sent = { method: string; path: string; body: unknown };
+
+function fake(start: StatusClock[], extra: Partial<StatusOut> = {}) {
+  let clocks = [...start];
+  const sent: Sent[] = [];
+  server.use(
+    http.get("/api/v1/me/status", () =>
+      HttpResponse.json<StatusOut>({
+        clocks,
+        checked: "2026-12-09",
+        rules_may_have_changed: false,
+        note: "General information, not legal advice. Your school's DSO or an immigration lawyer decides your case.",
+        ...extra,
+      }),
+    ),
+    http.put("/api/v1/me/status/:kind", async ({ request, params }) => {
+      const body = (await request.json()) as { ends_on: string; consent: boolean };
+      sent.push({ method: "PUT", path: String(params.kind), body });
+      const clock = {
+        ...ead,
+        kind: params.kind as StatusClock["kind"],
+        ends_on: body.ends_on,
+        needs_confirm: false,
+      };
+      clocks = [...clocks.filter((c) => c.kind !== clock.kind), clock];
+      return HttpResponse.json(clock);
+    }),
+    http.delete("/api/v1/me/status/:kind", ({ params }) => {
+      sent.push({ method: "DELETE", path: String(params.kind), body: null });
+      clocks = clocks.filter((c) => c.kind !== params.kind);
+      return new HttpResponse(null, { status: 204 });
+    }),
+    http.delete("/api/v1/me/status", () => {
+      sent.push({ method: "DELETE", path: "", body: null });
+      clocks = [];
+      return new HttpResponse(null, { status: 204 });
+    }),
+  );
+  return sent;
+}
+
+function open() {
+  return renderScreens({ "/me/status": StatusPage }, "/me/status");
+}
+
+describe("Work permit dates", () => {
+  it("shows each date with days left, what to do now, its source and the not-legal-advice note", async () => {
+    fake([ead]);
+    open();
+
+    const card = await screen.findByRole("article", { name: "EAD ends" });
+    expect(card.textContent).toContain("30 Jun 2027");
+    expect(card.textContent).toContain("150 days left");
+    expect(card.textContent).toContain("You can file to renew now.");
+    expect(card.textContent).toContain("Source: Federal Register 2025-19702");
+    expect(screen.getByText(/not legal advice/)).toBeTruthy();
+    expect(screen.getByText("Rules checked 9 Dec 2026.")).toBeTruthy();
+    expect(screen.queryByText(/rules may have changed/i)).toBeNull();
+  });
+
+  it("stores a date only after the box is ticked", async () => {
+    const sent = fake([]);
+    open();
+    const form = await screen.findByRole("form", { name: "Add a date" });
+    fireEvent.change(within(form).getByLabelText("Which date"), { target: { value: "opt_end" } });
+    fireEvent.change(within(form).getByLabelText("End date"), { target: { value: "2027-08-01" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Save date" }));
+
+    expect(await within(form).findByText("Tick the box to store this date.")).toBeTruthy();
+    expect(sent).toEqual([]);
+
+    fireEvent.click(within(form).getByRole("checkbox"));
+    fireEvent.click(within(form).getByRole("button", { name: "Save date" }));
+
+    await waitFor(() =>
+      expect(sent).toEqual([
+        { method: "PUT", path: "opt_end", body: { ends_on: "2027-08-01", consent: true } },
+      ]),
+    );
+  });
+
+  it("asks to confirm a date not confirmed for 90 days, and saving it again confirms", async () => {
+    const sent = fake([{ ...ead, needs_confirm: true }]);
+    open();
+    const card = await screen.findByRole("article", { name: "EAD ends" });
+    expect(card.textContent).toContain("Is this date still right?");
+
+    fireEvent.click(within(card).getByRole("button", { name: "Yes, still right" }));
+
+    await waitFor(() =>
+      expect(sent).toEqual([
+        { method: "PUT", path: "ead_end", body: { ends_on: "2027-06-30", consent: true } },
+      ]),
+    );
+  });
+
+  it("deletes everything only after a second click", async () => {
+    const sent = fake([ead]);
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: "Delete all my dates" }));
+    expect(sent).toEqual([]);
+
+    fireEvent.click(screen.getByRole("button", { name: "Yes, delete all" }));
+
+    await waitFor(() => expect(sent).toEqual([{ method: "DELETE", path: "", body: null }]));
+    expect(await screen.findByText(/No dates stored/)).toBeTruthy();
+  });
+
+  it("says when the rules may have changed", async () => {
+    fake([ead], { rules_may_have_changed: true });
+    open();
+    expect(await screen.findByText(/rules may have changed/i)).toBeTruthy();
+  });
+});
