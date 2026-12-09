@@ -69,7 +69,7 @@ export function TagInput({ label, addLabel, values, max, error, onChange }: TagI
           onClick={add}
           className="min-h-9 rounded-full px-3 font-medium underline"
         >
-          Add
+          Add<span className="sr-only"> to {label}</span>
         </button>
       </div>
       {error && (
