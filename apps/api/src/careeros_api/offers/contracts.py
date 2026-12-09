@@ -16,6 +16,7 @@ from psycopg_pool import AsyncConnectionPool
 
 from careeros_api.applications import repo as tracker
 from careeros_api.identity import Principal
+from careeros_api.offers import rates
 from careeros_api.offers import repo as offers
 from careeros_api.offers.schemas import AcceptIn, ContractListOut, ContractOut
 from careeros_api.platform.db import scoped_tx
@@ -76,15 +77,20 @@ async def _locked_offer(
 
 
 async def _move(
-    conn: AsyncConnection, workspace_id: UUID, application_id: UUID, stage: str
+    conn: AsyncConnection,
+    workspace_id: UUID,
+    application_id: UUID,
+    stage: str,
+    only_from: str | None = None,
 ) -> str | None:
-    """Moves the application through the tracker; returns the stage it had before, or None."""
+    """Moves the application through the tracker; returns the stage it had before, or None.
+    With only_from, it moves only while the application is still at that stage."""
     cur = await conn.execute(
         "SELECT stage, version FROM applications WHERE workspace_id = %s AND id = %s FOR UPDATE",
         (workspace_id, application_id),
     )
     row = await cur.fetchone()
-    if row is None:
+    if row is None or (only_from is not None and row[0] != only_from):
         return None
     result = await tracker.change_stage(conn, workspace_id, application_id, row[1], stage)
     return str(row[0]) if result == "changed" else None
@@ -104,6 +110,10 @@ async def accept(
             if start and offer["duration_months"]
             else None
         )
+        if start and end and end < start:
+            raise rates.FieldError(
+                ["body", "end_date"], "The end date must be on or after the start date."
+            )
         stage_before = (
             await _move(conn, who.workspace_id, offer["application_id"], "accepted")
             if offer["application_id"]
@@ -149,8 +159,13 @@ async def undo(pool: AsyncConnectionPool, who: Principal, offer_id: UUID) -> Non
         if contract["undo_until"] <= datetime.now(UTC):
             raise UndoWindowPassedError
         if contract["application_id"] and contract["stage_before"]:
+            # A move the person made since the accept is theirs; the undo never reverts it.
             await _move(
-                conn, who.workspace_id, contract["application_id"], contract["stage_before"]
+                conn,
+                who.workspace_id,
+                contract["application_id"],
+                contract["stage_before"],
+                only_from="accepted",
             )
         await conn.execute(
             "DELETE FROM contracts WHERE workspace_id = %s AND id = %s",

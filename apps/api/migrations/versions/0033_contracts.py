@@ -29,7 +29,7 @@ CREATE TABLE contracts (
     CHECK (status IN ('active', 'ended', 'extended', 'cut_early', 'converted')),
   net_days int CHECK (net_days BETWEEN 0 AND 180),
   stage_before text,
-  undo_until timestamptz NOT NULL,
+  undo_until timestamptz NOT NULL DEFAULT now() + interval '30 minutes',
   created_at timestamptz NOT NULL DEFAULT now(),
   CHECK (end_date IS NULL OR start_date IS NULL OR end_date >= start_date)
 );
@@ -41,7 +41,9 @@ CREATE POLICY contracts_ws ON contracts
   USING (workspace_id = (SELECT app_workspace_id()))
   WITH CHECK (workspace_id = (SELECT app_workspace_id()));
 
--- DELETE only for the undo, inside its 30 minutes (checked by the app).
+-- DELETE only for the undo, and the database itself allows it only inside the 30 minutes.
+CREATE POLICY contracts_undo_only ON contracts AS RESTRICTIVE FOR DELETE TO careeros_app
+  USING (undo_until > now());
 GRANT SELECT, INSERT, DELETE ON contracts TO careeros_app;
 """
 

@@ -9,6 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 from psycopg_pool import AsyncConnectionPool
 
+from careeros_api.platform.db import scoped_tx
 from tests.conftest import World
 from tests.support.client import signed_in_client
 from tests.support.jobs import seed
@@ -134,3 +135,56 @@ def test_h7_another_workspace_cannot_accept_undo_or_read(world: World) -> None:
         listed = [c["id"] for c in meera.get("/api/v1/contracts").json()["items"]]
     assert {taken.status_code, undone.status_code, read.status_code} == {404}
     assert contract["id"] not in listed
+
+
+def test_co_ofr_08_an_end_before_the_start_is_refused(world: World) -> None:
+    with signed_in_client("ravi@example.com") as client:
+        offer = client.post(
+            "/api/v1/offers",
+            json={"tax_term": "c2c", "rate_amount": "90", "start_date": "2027-03-01"},
+        ).json()
+        both = accept(client, offer, start_date="2027-03-01", end_date="2027-02-01")
+        only_end = accept(client, offer, end_date="2027-02-01")
+    for answer in (both, only_end):
+        assert answer.status_code == 422
+        assert answer.json()["error"]["details"]["fields"][0]["loc"] == ["body", "end_date"]
+
+
+async def test_co_ofr_08_undo_keeps_a_later_move_by_the_person(
+    ingest_pool: AsyncConnectionPool, world: World
+) -> None:
+    marker = await seed(ingest_pool)
+    with signed_in_client("ravi@example.com") as client:
+        app = application_at_offer_stage(client, marker)
+        offer = client.post(
+            "/api/v1/offers",
+            json={"application_id": app["id"], "tax_term": "w2", "rate_amount": "70"},
+        ).json()
+        accept(client, offer)
+        now = client.get(f"/api/v1/applications/{app['id']}").json()
+        client.patch(
+            f"/api/v1/applications/{app['id']}",
+            json={"stage": "withdrawn"},
+            headers={"If-Match": f'"{now["version"]}"'},
+        )
+        undone = client.post(f"/api/v1/offers/{offer['id']}/accept/undo")
+        stage = client.get(f"/api/v1/applications/{app['id']}").json()["stage"]
+    assert undone.status_code == 204
+    assert stage == "withdrawn"
+
+
+async def test_co_ofr_08_the_database_refuses_a_late_delete(
+    admin_db: str, app_pool: AsyncConnectionPool, world: World
+) -> None:
+    with signed_in_client("ravi@example.com") as client:
+        offer = client.post("/api/v1/offers", json={"tax_term": "c2c", "rate_amount": "90"}).json()
+        contract = accept(client, offer).json()
+    with psycopg.connect(admin_db, autocommit=True) as conn:
+        conn.execute(
+            "UPDATE contracts SET undo_until = now() - interval '1 minute' WHERE id = %s",
+            (contract["id"],),
+        )
+    ravi = world.ravi
+    async with scoped_tx(app_pool, user_id=ravi.user_id, workspace_id=ravi.workspace_id) as conn:
+        cur = await conn.execute("DELETE FROM contracts WHERE id = %s", (contract["id"],))
+    assert cur.rowcount == 0
