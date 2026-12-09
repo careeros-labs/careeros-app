@@ -100,9 +100,7 @@ describe("switches", () => {
 
 describe("showPanel", () => {
   it("shows each field with its confidence as a word and fills on click", () => {
-    const host = showPanel(document, planPage(document, SAMPLE_PROFILE));
-    const root = host.shadowRoot;
-    if (!root) throw new Error("no shadow root");
+    const root = showPanel(document, planPage(document, SAMPLE_PROFILE));
     const text = root.textContent ?? "";
     expect(text).toMatch(/Sure/);
     expect(text).toMatch(/Check/);
@@ -115,13 +113,13 @@ describe("showPanel", () => {
   });
 
   it("shows page text as text, never as HTML", () => {
-    const root = showPanel(document, planPage(document, SAMPLE_PROFILE)).shadowRoot;
+    const root = showPanel(document, planPage(document, SAMPLE_PROFILE));
     expect(root?.querySelector("img")).toBeNull();
   });
 
   it("offers a copy list instead of Fill when nothing is Sure", () => {
     document.body.innerHTML = `<label for="why">Why us?</label><textarea id="why"></textarea>`;
-    const root = showPanel(document, planPage(document, SAMPLE_PROFILE)).shadowRoot;
+    const root = showPanel(document, planPage(document, SAMPLE_PROFILE));
     const buttons = [...(root?.querySelectorAll("button") ?? [])].map((b) => b.textContent);
     expect(buttons).not.toContain("Fill");
     expect(root?.querySelector("button[aria-label='Copy Email']")).not.toBeNull();
@@ -131,9 +129,17 @@ describe("showPanel", () => {
     const root = showPanel(
       document,
       planPage(document, SAMPLE_PROFILE, { email: "never", state: "never" }),
-    ).shadowRoot;
+    );
     [...(root?.querySelectorAll("button") ?? [])].find((b) => b.textContent === "Fill")?.click();
     expect(root?.textContent).toMatch(/Filled 1 field\. /);
+  });
+
+  it("hides the panel from the page's own scripts (closed shadow root)", () => {
+    showPanel(document, planPage(document, SAMPLE_PROFILE));
+    const host = document.querySelector("careeros-fill-panel");
+    expect(host).not.toBeNull();
+    expect(host?.shadowRoot).toBeNull();
+    expect(document.body.textContent).not.toMatch(/ravi@example.com|Sample profile/i);
   });
 
   it("replaces an open panel instead of adding a second one", () => {

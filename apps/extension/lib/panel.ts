@@ -18,11 +18,14 @@ function el<K extends keyof HTMLElementTagNameMap>(doc: Document, tag: K, text =
   return node;
 }
 
-/** The plan in a small panel; page text is only ever set with textContent. */
-export function showPanel(doc: Document, plan: PlannedField[]): HTMLElement {
+/**
+ * The plan in a small panel; page text is only ever set with textContent. The shadow root is closed,
+ * so the job page's scripts cannot read the profile values shown in it; only we hold the root.
+ */
+export function showPanel(doc: Document, plan: PlannedField[]): ShadowRoot {
   doc.querySelector(TAG)?.remove();
   const host = doc.createElement(TAG);
-  const root = host.attachShadow({ mode: "open" });
+  const root = host.attachShadow({ mode: "closed" });
   const style = el(doc, "style", STYLE);
   const box = el(doc, "section");
   box.setAttribute("aria-label", "CareerOS fill plan");
@@ -54,5 +57,5 @@ export function showPanel(doc: Document, plan: PlannedField[]): HTMLElement {
   box.append(close);
   root.append(style, box);
   doc.body.append(host);
-  return host;
+  return root;
 }
