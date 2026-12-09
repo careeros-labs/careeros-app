@@ -134,6 +134,14 @@ export interface AuthServerMetadata {
   token_endpoint_auth_methods_supported: string[];
 }
 
+export interface BodyImportLinkedin {
+  file: Blob | File;
+}
+
+export interface BodyPreviewLinkedinImport {
+  file: Blob | File;
+}
+
 export interface BodyUploadResume {
   file: Blob | File;
 }
@@ -750,6 +758,52 @@ export interface Health {
   version: string;
 }
 
+export interface ImportCounts {
+  bad: number;
+  existing: number;
+  new: number;
+}
+
+export type ImportRowOutStatus = typeof ImportRowOutStatus[keyof typeof ImportRowOutStatus];
+
+
+export const ImportRowOutStatus = {
+  new: 'new',
+  existing: 'existing',
+  bad: 'bad',
+} as const;
+
+/**
+ * One connection of the file. existing = already a contact (same LinkedIn page or email) or
+ * earlier in the same file; bad = cannot be imported, `reason` says why.
+ */
+export interface ImportRowOut {
+  company: string | null;
+  email: string | null;
+  line: number;
+  linkedin_url: string | null;
+  name: string;
+  reason: string | null;
+  status: ImportRowOutStatus;
+  title: string | null;
+}
+
+/**
+ * has_contact_columns false: an export without email, company and position (made from
+ * 20 Dec 2026).
+ */
+export interface ImportPreviewOut {
+  counts: ImportCounts;
+  has_contact_columns: boolean;
+  rows: ImportRowOut[];
+}
+
+export interface ImportResultOut {
+  bad: number;
+  created: number;
+  existing: number;
+}
+
 /**
  * Of the applications sent at least `day` days ago, how many had a reply within `day` days.
  */
@@ -1235,6 +1289,14 @@ export const PersonOutRole = {
   other: 'other',
 } as const;
 
+export type PersonOutSource = typeof PersonOutSource[keyof typeof PersonOutSource];
+
+
+export const PersonOutSource = {
+  manual: 'manual',
+  linkedin_export: 'linkedin_export',
+} as const;
+
 export interface PersonOut {
   applications: LinkedApplication[];
   company: string | null;
@@ -1247,7 +1309,7 @@ export interface PersonOut {
   notes: string | null;
   phone: string | null;
   role: PersonOutRole;
-  source: 'manual';
+  source: PersonOutSource;
   tags: string[];
   title: string | null;
   updated_at: string;
@@ -3498,6 +3560,166 @@ export const useCreatePerson = <TError = ErrorOut,
         TContext
       > => {
       return useMutation(getCreatePersonMutationOptions(options), queryClient);
+    }
+
+export const getImportLinkedinUrl = () => {
+
+
+
+
+  return `/api/v1/contacts/import/linkedin`
+}
+
+/**
+ * The same file again: its new rows become contacts (source linkedin_export, role other).
+ * Running it twice adds nobody twice.
+ * @summary Import Linkedin
+ */
+export const importLinkedin = async (bodyImportLinkedin: BodyImportLinkedin, options?: Parameters<typeof apiFetch>[1]): Promise<ImportResultOut> => {
+    const formData = new FormData();
+formData.append(`file`, bodyImportLinkedin.file);
+
+  return apiFetch<ImportResultOut>(getImportLinkedinUrl(),
+  {
+    ...options,
+    method: 'POST'
+    ,
+    body: formData
+  }
+);}
+
+
+
+
+
+export const getImportLinkedinMutationKey = () => ['importLinkedin'] as const;
+
+export const getImportLinkedinMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importLinkedin>>, TError,ImportLinkedinMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof importLinkedin>>, TError,ImportLinkedinMutationVariables, TContext> => {
+
+const mutationKey = getImportLinkedinMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof importLinkedin>>, ImportLinkedinMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  importLinkedin(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ImportLinkedinMutationResult = NonNullable<Awaited<ReturnType<typeof importLinkedin>>>
+    export type ImportLinkedinMutationBody = BodyImportLinkedin
+    export type ImportLinkedinMutationError = ErrorOut
+    export type ImportLinkedinMutationVariables = {data: BodyImportLinkedin}
+
+    /**
+ * The same file again: its new rows become contacts (source linkedin_export, role other).
+ * Running it twice adds nobody twice.
+ * @summary Import Linkedin
+ */
+export const useImportLinkedin = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importLinkedin>>, TError,ImportLinkedinMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof importLinkedin>>,
+        TError,
+        ImportLinkedinMutationVariables,
+        TContext
+      > => {
+      return useMutation(getImportLinkedinMutationOptions(options), queryClient);
+    }
+
+export const getPreviewLinkedinImportUrl = () => {
+
+
+
+
+  return `/api/v1/contacts/import/linkedin/preview`
+}
+
+/**
+ * Connections.csv from the user's own LinkedIn data export (at most 2 MB and 5,000 rows):
+ * each row new, existing or bad. Nothing is stored; LinkedIn is never contacted.
+ * @summary Preview Linkedin Import
+ */
+export const previewLinkedinImport = async (bodyPreviewLinkedinImport: BodyPreviewLinkedinImport, options?: Parameters<typeof apiFetch>[1]): Promise<ImportPreviewOut> => {
+    const formData = new FormData();
+formData.append(`file`, bodyPreviewLinkedinImport.file);
+
+  return apiFetch<ImportPreviewOut>(getPreviewLinkedinImportUrl(),
+  {
+    ...options,
+    method: 'POST'
+    ,
+    body: formData
+  }
+);}
+
+
+
+
+
+export const getPreviewLinkedinImportMutationKey = () => ['previewLinkedinImport'] as const;
+
+export const getPreviewLinkedinImportMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewLinkedinImport>>, TError,PreviewLinkedinImportMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof previewLinkedinImport>>, TError,PreviewLinkedinImportMutationVariables, TContext> => {
+
+const mutationKey = getPreviewLinkedinImportMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof previewLinkedinImport>>, PreviewLinkedinImportMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  previewLinkedinImport(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PreviewLinkedinImportMutationResult = NonNullable<Awaited<ReturnType<typeof previewLinkedinImport>>>
+    export type PreviewLinkedinImportMutationBody = BodyPreviewLinkedinImport
+    export type PreviewLinkedinImportMutationError = ErrorOut
+    export type PreviewLinkedinImportMutationVariables = {data: BodyPreviewLinkedinImport}
+
+    /**
+ * Connections.csv from the user's own LinkedIn data export (at most 2 MB and 5,000 rows):
+ * each row new, existing or bad. Nothing is stored; LinkedIn is never contacted.
+ * @summary Preview Linkedin Import
+ */
+export const usePreviewLinkedinImport = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewLinkedinImport>>, TError,PreviewLinkedinImportMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof previewLinkedinImport>>,
+        TError,
+        PreviewLinkedinImportMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPreviewLinkedinImportMutationOptions(options), queryClient);
     }
 
 export const getDeletePersonUrl = (contactId: string,) => {

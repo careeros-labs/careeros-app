@@ -18,9 +18,9 @@ _SELECT = sql.SQL(
 
 async def insert(conn: AsyncConnection, values: dict[str, Any]) -> None:
     await conn.execute(
-        "INSERT INTO contacts (id, workspace_id, user_id, role, last_contacted_on, private_enc)"
-        " VALUES (%(id)s, %(workspace_id)s, %(user_id)s, %(role)s, %(last_contacted_on)s,"
-        " %(private_enc)s)",
+        "INSERT INTO contacts (id, workspace_id, user_id, role, source, last_contacted_on,"
+        " private_enc) VALUES (%(id)s, %(workspace_id)s, %(user_id)s, %(role)s, %(source)s,"
+        " %(last_contacted_on)s, %(private_enc)s)",
         values,
     )
 

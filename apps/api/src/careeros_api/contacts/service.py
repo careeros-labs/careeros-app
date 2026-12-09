@@ -13,9 +13,20 @@ from psycopg_pool import AsyncConnectionPool
 
 from careeros_api.applications import jobs_of
 from careeros_api.contacts import repo
+from careeros_api.contacts.linkedin_export import (
+    NotConnectionsError,
+    Row,
+    match_key,
+    read_connections,
+)
 from careeros_api.contacts.schemas import (
     PRIVATE,
     REQUIRED,
+    ImportCounts,
+    ImportPreviewOut,
+    ImportResultOut,
+    ImportRowOut,
+    ImportStatus,
     LinkedApplication,
     PersonIn,
     PersonListOut,
@@ -54,6 +65,7 @@ async def add(pool: AsyncConnectionPool, kek: Kek, who: Principal, body: PersonI
             "id": contact_id,
             "workspace_id": who.workspace_id,
             "user_id": who.user_id,
+            "source": "manual",
             "private_enc": _seal(dek, where, values),
         }
         await repo.insert(conn, values)
@@ -129,10 +141,111 @@ async def contact_owner(conn: AsyncConnection, workspace_id: UUID, contact_id: U
     return row["user_id"] if row else None
 
 
+async def names_of(
+    conn: AsyncConnection, kek: Kek, workspace_id: UUID, contact_ids: list[UUID]
+) -> dict[UUID, str]:
+    """contact id → name, opened, for lists of things on contacts; other ids are left out."""
+    rows = [await repo.get(conn, workspace_id, i) for i in dict.fromkeys(contact_ids)]
+    found = [row for row in rows if row]
+    return {p.id: p.name for p in await _opened(conn, kek, workspace_id, found)}
+
+
 async def linked_application_ids(
     conn: AsyncConnection, workspace_id: UUID, contact_id: UUID
 ) -> list[UUID]:
     return [app_id for _, app_id in await repo.links(conn, workspace_id, [contact_id])]
+
+
+async def preview_linkedin(
+    pool: AsyncConnectionPool, kek: Kek, who: Principal, raw: bytes
+) -> ImportPreviewOut:
+    """What Confirm would do with this Connections.csv. Nothing is stored."""
+    rows, has_contact_columns = _read(raw)
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        statuses = await _sort(conn, kek, who.workspace_id, rows)
+    items = [
+        ImportRowOut(
+            line=r.line,
+            status=status,
+            name=r.name,
+            company=r.company,
+            title=r.title,
+            email=r.email,
+            linkedin_url=r.linkedin_url,
+            reason=r.reason
+            or ("Already a contact, or earlier in this file." if status == "existing" else None),
+        )
+        for r, status in zip(rows, statuses, strict=True)
+    ]
+    return ImportPreviewOut(
+        rows=items, counts=_counts(statuses), has_contact_columns=has_contact_columns
+    )
+
+
+async def import_linkedin(
+    pool: AsyncConnectionPool, kek: Kek, who: Principal, raw: bytes
+) -> ImportResultOut:
+    """Makes the new rows contacts (source linkedin_export, role other), in one transaction."""
+    rows, _ = _read(raw)
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        statuses = await _sort(conn, kek, who.workspace_id, rows)
+        dek = await crypto.data_key(conn, kek, who.user_id)
+        for row, status in zip(rows, statuses, strict=True):
+            if status != "new" or row.person is None:
+                continue
+            contact_id = uuid7()
+            values = row.person.model_dump() | {
+                "id": contact_id,
+                "workspace_id": who.workspace_id,
+                "user_id": who.user_id,
+                "source": "linkedin_export",
+            }
+            values["private_enc"] = _seal(dek, (who.workspace_id, who.user_id, contact_id), values)
+            await repo.insert(conn, values)
+    counts = _counts(statuses)
+    return ImportResultOut(created=counts.new, existing=counts.existing, bad=counts.bad)
+
+
+def _read(raw: bytes) -> tuple[list[Row], bool]:
+    try:
+        return read_connections(raw)
+    except NotConnectionsError as exc:
+        raise PersonNotValidError("file", str(exc)) from None
+
+
+async def _sort(
+    conn: AsyncConnection, kek: Kek, workspace_id: UUID, rows: list[Row]
+) -> list[ImportStatus]:
+    """new, existing (same LinkedIn page or email as a contact, or an earlier row) or bad."""
+    # shortcut: opens every contact of the workspace; fine for a few thousand, index keys if more.
+    known = await _opened(
+        conn, kek, workspace_id, await repo.list_page(conn, workspace_id, None, 1_000_000)
+    )
+    seen = {match_key(p.linkedin_url) for p in known if p.linkedin_url}
+    seen |= {p.email.casefold() for p in known if p.email}
+    seen |= {_name_key(p.name, p.company) for p in known}
+    out: list[ImportStatus] = []
+    for row in rows:
+        keys = {match_key(row.linkedin_url)} if row.linkedin_url else set()
+        keys |= {row.email.casefold()} if row.email else set()
+        # Without a link or an email, the same name at the same company is the same person.
+        keys = keys or {_name_key(row.name, row.company)}
+        if row.person is None:
+            out.append("bad")
+        elif keys & seen:
+            out.append("existing")
+        else:
+            out.append("new")
+            seen |= keys
+    return out
+
+
+def _name_key(name: str, company: str | None) -> str:
+    return f"{name.casefold()}|{(company or '').casefold()}"
+
+
+def _counts(statuses: list[ImportStatus]) -> ImportCounts:
+    return ImportCounts(**{s: statuses.count(s) for s in ("new", "existing", "bad")})
 
 
 def _linkedin(link: str | None) -> str | None:

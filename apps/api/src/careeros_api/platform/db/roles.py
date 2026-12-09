@@ -64,6 +64,8 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
         "call_applications": frozenset({"SELECT", "INSERT"}),
         # UPDATE is a column grant (not listed here): only marking a promise done.
         "promises": frozenset({"SELECT", "INSERT"}),
+        # UPDATE is a column grant (not listed here); an ask goes only with its contact.
+        "referral_asks": frozenset({"SELECT", "INSERT"}),
         "account_exports": frozenset({"SELECT", "INSERT", "DELETE"}),
         # INSERT and UPDATE are column grants (not listed here): no dates, and only cancelling.
         "account_deletions": frozenset({"SELECT"}),

@@ -1,12 +1,20 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header, Query, Request, Response
+from fastapi import APIRouter, Depends, Header, Query, Request, Response, UploadFile
 
 from careeros_api.contacts import service
-from careeros_api.contacts.schemas import PersonIn, PersonListOut, PersonOut, PersonUpdateIn
+from careeros_api.contacts.linkedin_export import MAX_BYTES
+from careeros_api.contacts.schemas import (
+    ImportPreviewOut,
+    ImportResultOut,
+    PersonIn,
+    PersonListOut,
+    PersonOut,
+    PersonUpdateIn,
+)
 from careeros_api.identity import Principal, signed_in, signed_in_write
-from careeros_api.platform.errors import ErrorOut, version_from
+from careeros_api.platform.errors import ErrorOut, PayloadTooLargeError, version_from
 from careeros_api.platform.pagination import DEFAULT_LIMIT, MAX_LIMIT
 
 router = APIRouter(
@@ -17,6 +25,7 @@ router = APIRouter(
         403: {"model": ErrorOut},
         404: {"model": ErrorOut},
         409: {"model": ErrorOut},
+        413: {"model": ErrorOut},
         422: {"model": ErrorOut},
     },
 )
@@ -35,6 +44,31 @@ async def create_person(
     """A new contact. application_ids must be the workspace's own applications (else 422)."""
     state = request.app.state
     return _with_etag(response, await service.add(state.pool, state.kek, who, body))
+
+
+@router.post("/import/linkedin/preview", operation_id="previewLinkedinImport")
+async def preview_linkedin_import(
+    file: UploadFile, request: Request, who: Writer
+) -> ImportPreviewOut:
+    """Connections.csv from the user's own LinkedIn data export (at most 2 MB and 5,000 rows):
+    each row new, existing or bad. Nothing is stored; LinkedIn is never contacted."""
+    state = request.app.state
+    return await service.preview_linkedin(state.pool, state.kek, who, await _upload(file))
+
+
+@router.post("/import/linkedin", operation_id="importLinkedin", status_code=201)
+async def import_linkedin(file: UploadFile, request: Request, who: Writer) -> ImportResultOut:
+    """The same file again: its new rows become contacts (source linkedin_export, role other).
+    Running it twice adds nobody twice."""
+    state = request.app.state
+    return await service.import_linkedin(state.pool, state.kek, who, await _upload(file))
+
+
+async def _upload(file: UploadFile) -> bytes:
+    body = await file.read(MAX_BYTES + 1)
+    if len(body) > MAX_BYTES:
+        raise PayloadTooLargeError(limit=MAX_BYTES)
+    return body
 
 
 @router.get("", operation_id="listPeople")
