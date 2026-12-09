@@ -28,6 +28,17 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
+      - name: Install age (the backup script test encrypts with it)
+        env:
+          AGE_VERSION: 1.4.0
+          AGE_SHA256: 63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/age.tgz" \
+            "https://github.com/FiloSottile/age/releases/download/v${AGE_VERSION}/age-v${AGE_VERSION}-linux-amd64.tar.gz"
+          echo "$AGE_SHA256  $RUNNER_TEMP/age.tgz" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/age"
+          tar xzf "$RUNNER_TEMP/age.tgz" -C "$RUNNER_TEMP/age" --strip-components=1 age/age age/age-keygen
+          echo "$RUNNER_TEMP/age" >> "$GITHUB_PATH"
       - run: make setup
       - run: make check
       - name: Read the Playwright version
@@ -91,3 +102,44 @@ jobs:
           node-version: 24
       - run: make audit
       - run: make report # prints possible dead code and copies; never fails yet
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - name: Lint the Dockerfile
+        env:
+          HADOLINT_VERSION: 2.16.1
+          HADOLINT_SHA256: a61d39d96e6567f80066a978f37374116392ebae7024f1e09130eb1c96402244
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/hadolint" \
+            "https://github.com/hadolint/hadolint/releases/download/v${HADOLINT_VERSION}/hadolint-linux-x86_64"
+          echo "$HADOLINT_SHA256  $RUNNER_TEMP/hadolint" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/hadolint"
+          "$RUNNER_TEMP/hadolint" infra/docker/api.Dockerfile
+      - name: Lint the backup script
+        env:
+          SHELLCHECK_VERSION: 0.12.0
+          SHELLCHECK_SHA256: 11b3672390576d2dc9d7172d52d51a90f917100b07e0f840a1a96bcc6bc9294e
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/shellcheck.tgz" \
+            "https://github.com/koalaman/shellcheck/releases/download/v${SHELLCHECK_VERSION}/shellcheck-v${SHELLCHECK_VERSION}.linux.x86_64.tar.gz"
+          echo "$SHELLCHECK_SHA256  $RUNNER_TEMP/shellcheck.tgz" | sha256sum -c -
+          tar xzf "$RUNNER_TEMP/shellcheck.tgz" -C "$RUNNER_TEMP" --strip-components=1 \
+            "shellcheck-v${SHELLCHECK_VERSION}/shellcheck"
+          "$RUNNER_TEMP/shellcheck" infra/backup.sh
+      - name: Check the compose file with the example settings
+        run: docker compose -f infra/compose.yaml --env-file infra/.env.example config --quiet
+      - name: Build the API image (never pushed)
+        run: docker build -f infra/docker/api.Dockerfile -t careeros-api:ci .
+      - name: Run the image read-only and wait for its own healthcheck
+        run: |
+          docker run -d --name api --read-only --tmpfs /tmp --health-interval 2s \
+            -p 127.0.0.1:8000:8000 careeros-api:ci
+          for _ in $(seq 30); do
+            [ "$(docker inspect -f '{{.State.Health.Status}}' api)" = healthy ] && break
+            sleep 2
+          done
+          docker inspect -f '{{.State.Health.Status}}' api | grep -qx healthy || { docker logs api; exit 1; }
+          curl -fsS http://127.0.0.1:8000/api/v1/health
+          curl -fsS http://127.0.0.1:8000/jobs | grep -q '<html'
