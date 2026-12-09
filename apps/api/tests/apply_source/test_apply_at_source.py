@@ -10,7 +10,8 @@ import pytest
 from fastapi.testclient import TestClient
 from psycopg_pool import AsyncConnectionPool
 
-from careeros_api.apply_source.service import key_evidence
+from careeros_api.apply_source.repo import MAX_CANDIDATES
+from careeros_api.apply_source.service import apply_link, key_evidence
 from careeros_api.jobs import repo
 from careeros_api.jobs.schemas import RawJob
 from careeros_api.platform.db import scoped_tx
@@ -194,3 +195,31 @@ async def test_another_persons_captured_page_is_never_offered(world: World) -> N
         capture(meera, page | {"description": "Remote work."})
     with signed_in_client("ravi@example.com") as ravi:
         assert detail(ravi, capture(ravi, page | {"description": "Remote work."})) is None
+
+
+async def test_too_many_look_alike_companies_is_unsure_so_no_match(
+    ingest_pool: AsyncConnectionPool, world: World
+) -> None:
+    """One true posting first, then more decoys than are read (their names contain the name),
+    then a second true posting: the second must still stop a guess."""
+    m = mark()
+    employer = f"Zebra Park {m}"
+    job = {"id": "x", "title": f"Planner {m}", "text": "Plan.", "workplace": "remote"}
+    await board_jobs(ingest_pool, employer, "lever", [job | {"id": "x1"}])
+    for n in range(MAX_CANDIDATES + 1):
+        await board_jobs(ingest_pool, f"{employer} Holdings {n}", "lever", [job])
+    await board_jobs(ingest_pool, f"{employer} Inc", "ashby", [job | {"id": "x2"}])
+    with signed_in_client("ravi@example.com") as client:
+        page = {"title": f"Planner {m}", "company": employer, "location": "Remote"}
+        assert detail(client, capture(client, page | {"description": "Remote."})) is None
+
+
+def test_the_apply_link_is_https_only() -> None:
+    assert apply_link(
+        {"apply_url": "http://jobs.example.com/a", "url": "https://jobs.example.com/p"}
+    ) == ("https://jobs.example.com/p")
+    assert apply_link({"apply_url": "https://jobs.example.com/a", "url": None}) == (
+        "https://jobs.example.com/a"
+    )
+    assert apply_link({"apply_url": "http://jobs.example.com/a", "url": "http://x.example"}) == ""
+    assert apply_link({"apply_url": "javascript:alert(1)", "url": None}) == ""

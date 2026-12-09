@@ -30,7 +30,7 @@ async def find(conn: AsyncConnection, job: Row) -> ApplyAtSourceOut | None:
     company = job["company_name"] or _fact(job, "company_as_given")
     keys = proof_keys(company, job["url"], job["apply_url"], job["raw_text"] or "")
     rows = await repo.same_opening(conn, job["id"], job["requisition_id"], sorted(keys))
-    copies = [r for r in rows if _poster(r) not in MIDDLEMEN and _link(r)]
+    copies = [r for r in rows if _poster(r) not in MIDDLEMEN and apply_link(r)]
     if copies:
         if len({r["requisition_id"] or r["id"] for r in copies}) > 1:
             return None  # two different openings share a key: never guess
@@ -47,13 +47,16 @@ async def _possible(conn: AsyncConnection, job: Row) -> ApplyAtSourceOut | None:
     name = norm_company(employer)
     if not name:
         return None
+    rows = await repo.at_company(conn, job["id"], name, norm_title(job["title"]))
+    if len(rows) >= repo.MAX_CANDIDATES:
+        return None  # more look-alikes than we read: a true second posting may be among the rest
     found = []
-    for r in await repo.at_company(conn, job["id"], name):
+    for r in rows:
         place = _same_place(job, r)
         if (
             place
             and _poster(r) not in MIDDLEMEN
-            and _link(r)
+            and apply_link(r)
             and norm_company(r["company_name"]) == name
             and norm_title(r["title"]) == norm_title(job["title"])
         ):
@@ -89,15 +92,16 @@ def _out(match: str, r: Row, evidence: list[str]) -> ApplyAtSourceOut:
         job_id=r["id"],
         title=r["title"],
         company=r["company_name"],
-        apply_url=_link(r),
+        apply_url=apply_link(r),
         evidence=evidence,
     )
 
 
-def _link(r: Row) -> str:
-    """The apply link, else the posting's page; only plain http(s)."""
+def apply_link(r: Row) -> str:
+    """The apply link, else the posting's page; https only, so the person never leaves on a
+    plain http link."""
     for link in (r["apply_url"], r["url"]):
-        if link and link.startswith(("https://", "http://")):
+        if link and str(link).startswith("https://"):
             return str(link)
     return ""
 
