@@ -34,3 +34,18 @@ test("Ravi writes, edits and deletes a private journal entry, with the 988 line 
   await page.getByRole("button", { name: "Yes, delete" }).click();
   await expect(page.getByText("No entries yet. Write the first one above.")).toBeVisible();
 });
+
+test("A job with no pay shows the pay-range reminder and the rights box", async ({ page }) => {
+  await page.goto("/jobs");
+  await page
+    .getByRole("list", { name: "Jobs" })
+    .getByRole("link", { name: /Java Backend/ })
+    .click();
+  const facts = page.getByRole("region", { name: "Contract facts" });
+  await expect(facts.getByText("you can ask for it")).toBeVisible();
+  await expect(facts.getByText("E-Verify checks that a new hire")).toBeHidden();
+  await facts.getByText("Know your rights").click();
+  await expect(facts.getByText("E-Verify checks that a new hire")).toBeVisible();
+  await expect(facts.getByText("General information, not legal advice.")).toBeVisible();
+  await expectNoSeriousAccessibilityProblems(page);
+});

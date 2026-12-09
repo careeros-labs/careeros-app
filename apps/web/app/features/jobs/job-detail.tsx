@@ -16,6 +16,7 @@ import {
   placeLine,
 } from "./job-facts";
 import { WarningList } from "./job-warnings";
+import { KnowYourRights } from "./know-your-rights";
 import { HowWeEstimate, RateEstimate } from "./rate-estimate";
 import { SaveButton } from "./save-button";
 import { Skeleton } from "./skeleton";
@@ -48,6 +49,7 @@ function ContractFacts({ job }: { job: Job }) {
           quote={job.end_client.quote}
         />
       </dl>
+      {!pay && <KnowYourRights />}
       <div className="flex flex-col gap-1 pt-2">
         <RateEstimate job={job} />
         <HowWeEstimate />
