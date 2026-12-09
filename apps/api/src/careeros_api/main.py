@@ -4,6 +4,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path, PurePath
 
+import httpx2
 from fastapi import APIRouter, FastAPI
 from pydantic import BaseModel
 from starlette.exceptions import HTTPException
@@ -12,6 +13,7 @@ from starlette.staticfiles import StaticFiles
 from starlette.types import Scope
 
 from careeros_api.applications.router import router as applications_router
+from careeros_api.identity.google import KeyCache
 from careeros_api.identity.oauth_router import router as oauth_router
 from careeros_api.identity.router import router as identity_router
 from careeros_api.insights.router import router as insights_router
@@ -67,7 +69,12 @@ def mount_web(app: FastAPI, web_dir: Path) -> None:
     app.mount("/", WebApp(directory=web_dir, html=True), name="web")
 
 
-def create_app(settings: Settings | None = None, mailer: Mailer | None = None) -> FastAPI:
+def create_app(
+    settings: Settings | None = None,
+    mailer: Mailer | None = None,
+    google_http: httpx2.AsyncClient | None = None,
+) -> FastAPI:
+    """google_http: how the API talks to Google; tests pass a fake."""
     settings = settings or get_settings()
 
     @asynccontextmanager
@@ -87,6 +94,10 @@ def create_app(settings: Settings | None = None, mailer: Mailer | None = None) -
         )
         app.state.kek = crypto.load_kek(settings)
         app.state.mailer = mailer or mailer_for(settings)
+        app.state.google_http = google_http or httpx2.AsyncClient(
+            timeout=httpx2.Timeout(10.0), follow_redirects=False
+        )
+        app.state.google_keys = KeyCache()
         app.state.pool = make_pool(settings.database_url)
         await app.state.pool.open()
         try:
@@ -94,6 +105,8 @@ def create_app(settings: Settings | None = None, mailer: Mailer | None = None) -
             yield
         finally:
             await app.state.pool.close()
+            if google_http is None:
+                await app.state.google_http.aclose()
 
     # Outside dev there is no public contract or docs page (/docs and /redoc need openapi_url).
     # `make gen` still works: app.openapi() builds the contract either way.

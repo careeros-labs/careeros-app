@@ -31,7 +31,12 @@ TEST_DB = f"careeros_test_{uuid7().hex[-12:]}"
 ADMIN_URL = os.environ.get("CAREEROS_TEST_ADMIN_URL", "postgresql://localhost:5433/postgres")
 # Every test client comes from one address and the counters live for the whole run, so other
 # tests get high limits; tests/platform/test_limits.py sets small ones in its own Settings.
-for _limit in ("EMAIL_START_PER_IP", "EMAIL_VERIFY_PER_IP", "OAUTH_TOKEN_PER_IP"):
+for _limit in (
+    "EMAIL_START_PER_IP",
+    "EMAIL_VERIFY_PER_IP",
+    "OAUTH_TOKEN_PER_IP",
+    "GOOGLE_CALLBACK_PER_IP",
+):
     os.environ.setdefault(f"CAREEROS_LIMIT_{_limit}", "100000")
 for _limit in ("JOB_CAPTURE_PER_USER", "READS_PER_USER", "WRITES_PER_USER"):
     os.environ.setdefault(f"CAREEROS_LIMIT_{_limit}", "100000")

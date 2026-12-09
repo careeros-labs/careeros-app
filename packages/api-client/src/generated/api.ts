@@ -1644,6 +1644,17 @@ export type UnsubscribeFromAlertsBody = {
   token: string;
 };
 
+export type FinishGoogleSignInParams = {
+  code?: string | null;
+  state?: string | null;
+  error?: string | null;
+};
+
+export type StartGoogleSignInParams = {
+  /** @maxLength 2000 */
+  next?: string;
+};
+
 export type AnswerOAuthConsentBody = {
   client_id: string;
   code_challenge: string;
@@ -5961,6 +5972,268 @@ export const useVerifyEmailSignIn = <TError = ErrorOut | HTTPValidationError,
       > => {
       return useMutation(getVerifyEmailSignInMutationOptions(options), queryClient);
     }
+
+export const getFinishGoogleSignInUrl = (params?: FinishGoogleSignInParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/auth/google/callback?${stringifiedParams}` : `/auth/google/callback`
+}
+
+/**
+ * Google sends the browser here. Signed in: the session and CSRF cookies are set and the
+ * browser goes to `next`. Otherwise it goes to /sign-in?error= with one of denied, bad_state,
+ * bad_token, not_allowed, rate_limited, google_unavailable, not_configured.
+ * @summary Finish Google Sign In
+ */
+export const finishGoogleSignIn = async (params?: FinishGoogleSignInParams, options?: Parameters<typeof apiFetch>[1]): Promise<unknown> => {
+
+  return apiFetch<unknown>(getFinishGoogleSignInUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getFinishGoogleSignInQueryKey = (params?: FinishGoogleSignInParams,) => {
+    return [
+    `/auth/google/callback`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getFinishGoogleSignInQueryOptions = <TData = Awaited<ReturnType<typeof finishGoogleSignIn>>, TError = void | ErrorOut | HTTPValidationError>(params?: FinishGoogleSignInParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof finishGoogleSignIn>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getFinishGoogleSignInQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof finishGoogleSignIn>>> = ({ signal }) => finishGoogleSignIn(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof finishGoogleSignIn>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type FinishGoogleSignInQueryResult = NonNullable<Awaited<ReturnType<typeof finishGoogleSignIn>>>
+export type FinishGoogleSignInQueryError = void | ErrorOut | HTTPValidationError
+
+
+/**
+ * Google sends the browser here. Signed in: the session and CSRF cookies are set and the
+ * browser goes to `next`. Otherwise it goes to /sign-in?error= with one of denied, bad_state,
+ * bad_token, not_allowed, rate_limited, google_unavailable, not_configured.
+ * @summary Finish Google Sign In
+ */
+export function useFinishGoogleSignIn<TData = Awaited<ReturnType<typeof finishGoogleSignIn>>, TError = void | ErrorOut | HTTPValidationError>(
+ params: undefined |  FinishGoogleSignInParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof finishGoogleSignIn>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof finishGoogleSignIn>>,
+          TError,
+          Awaited<ReturnType<typeof finishGoogleSignIn>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Google sends the browser here. Signed in: the session and CSRF cookies are set and the
+ * browser goes to `next`. Otherwise it goes to /sign-in?error= with one of denied, bad_state,
+ * bad_token, not_allowed, rate_limited, google_unavailable, not_configured.
+ * @summary Finish Google Sign In
+ */
+export function useFinishGoogleSignIn<TData = Awaited<ReturnType<typeof finishGoogleSignIn>>, TError = void | ErrorOut | HTTPValidationError>(
+ params?: FinishGoogleSignInParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof finishGoogleSignIn>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof finishGoogleSignIn>>,
+          TError,
+          Awaited<ReturnType<typeof finishGoogleSignIn>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Google sends the browser here. Signed in: the session and CSRF cookies are set and the
+ * browser goes to `next`. Otherwise it goes to /sign-in?error= with one of denied, bad_state,
+ * bad_token, not_allowed, rate_limited, google_unavailable, not_configured.
+ * @summary Finish Google Sign In
+ */
+export function useFinishGoogleSignIn<TData = Awaited<ReturnType<typeof finishGoogleSignIn>>, TError = void | ErrorOut | HTTPValidationError>(
+ params?: FinishGoogleSignInParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof finishGoogleSignIn>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Google sends the browser here. Signed in: the session and CSRF cookies are set and the
+ * browser goes to `next`. Otherwise it goes to /sign-in?error= with one of denied, bad_state,
+ * bad_token, not_allowed, rate_limited, google_unavailable, not_configured.
+ * @summary Finish Google Sign In
+ */
+export function useFinishGoogleSignIn<TData = Awaited<ReturnType<typeof finishGoogleSignIn>>, TError = void | ErrorOut | HTTPValidationError>(
+ params?: FinishGoogleSignInParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof finishGoogleSignIn>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getFinishGoogleSignInQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getStartGoogleSignInUrl = (params?: StartGoogleSignInParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/auth/google/start?${stringifiedParams}` : `/auth/google/start`
+}
+
+/**
+ * Sends the browser to Google (scope "openid email" only). `next` is a path on this site to
+ * open after sign-in; anything else means Today. 503 not_configured when this server has no
+ * Google client id and secret.
+ * @summary Start Google Sign In
+ */
+export const startGoogleSignIn = async (params?: StartGoogleSignInParams, options?: Parameters<typeof apiFetch>[1]): Promise<unknown> => {
+
+  return apiFetch<unknown>(getStartGoogleSignInUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getStartGoogleSignInQueryKey = (params?: StartGoogleSignInParams,) => {
+    return [
+    `/auth/google/start`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getStartGoogleSignInQueryOptions = <TData = Awaited<ReturnType<typeof startGoogleSignIn>>, TError = void | ErrorOut | HTTPValidationError>(params?: StartGoogleSignInParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof startGoogleSignIn>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getStartGoogleSignInQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof startGoogleSignIn>>> = ({ signal }) => startGoogleSignIn(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof startGoogleSignIn>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type StartGoogleSignInQueryResult = NonNullable<Awaited<ReturnType<typeof startGoogleSignIn>>>
+export type StartGoogleSignInQueryError = void | ErrorOut | HTTPValidationError
+
+
+/**
+ * Sends the browser to Google (scope "openid email" only). `next` is a path on this site to
+ * open after sign-in; anything else means Today. 503 not_configured when this server has no
+ * Google client id and secret.
+ * @summary Start Google Sign In
+ */
+export function useStartGoogleSignIn<TData = Awaited<ReturnType<typeof startGoogleSignIn>>, TError = void | ErrorOut | HTTPValidationError>(
+ params: undefined |  StartGoogleSignInParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof startGoogleSignIn>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof startGoogleSignIn>>,
+          TError,
+          Awaited<ReturnType<typeof startGoogleSignIn>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Sends the browser to Google (scope "openid email" only). `next` is a path on this site to
+ * open after sign-in; anything else means Today. 503 not_configured when this server has no
+ * Google client id and secret.
+ * @summary Start Google Sign In
+ */
+export function useStartGoogleSignIn<TData = Awaited<ReturnType<typeof startGoogleSignIn>>, TError = void | ErrorOut | HTTPValidationError>(
+ params?: StartGoogleSignInParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof startGoogleSignIn>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof startGoogleSignIn>>,
+          TError,
+          Awaited<ReturnType<typeof startGoogleSignIn>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Sends the browser to Google (scope "openid email" only). `next` is a path on this site to
+ * open after sign-in; anything else means Today. 503 not_configured when this server has no
+ * Google client id and secret.
+ * @summary Start Google Sign In
+ */
+export function useStartGoogleSignIn<TData = Awaited<ReturnType<typeof startGoogleSignIn>>, TError = void | ErrorOut | HTTPValidationError>(
+ params?: StartGoogleSignInParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof startGoogleSignIn>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Sends the browser to Google (scope "openid email" only). `next` is a path on this site to
+ * open after sign-in; anything else means Today. 503 not_configured when this server has no
+ * Google client id and secret.
+ * @summary Start Google Sign In
+ */
+export function useStartGoogleSignIn<TData = Awaited<ReturnType<typeof startGoogleSignIn>>, TError = void | ErrorOut | HTTPValidationError>(
+ params?: StartGoogleSignInParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof startGoogleSignIn>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getStartGoogleSignInQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getSignOutUrl = () => {
 

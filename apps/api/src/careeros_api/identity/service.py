@@ -74,6 +74,28 @@ async def sign_in_with_link(
         if email is None or email not in settings.allowed_email_set:
             raise LinkExpiredError
         user_id, workspace_id = await repo.sign_in(conn, "email", email, email)
+    return await _new_session(pool, user_id, workspace_id, user_agent)
+
+
+async def sign_in_with_google(
+    pool: AsyncConnectionPool, settings: Settings, subject: str, email: str, user_agent: str | None
+) -> NewSession | None:
+    """None when the account is not on the invite list. `email` must be one Google verified.
+
+    An account already linked to this Google subject is checked by its own sign-in address, so a
+    person whose Google address changed still reaches their account.
+    """
+    async with scoped_tx(pool, user_id=None, workspace_id=None) as conn:
+        linked = await repo.account_email(conn, "google", subject)
+        if (linked or email).lower() not in settings.allowed_email_set:
+            return None
+        user_id, workspace_id = await repo.sign_in(conn, "google", subject, email)
+    return await _new_session(pool, user_id, workspace_id, user_agent)
+
+
+async def _new_session(
+    pool: AsyncConnectionPool, user_id: UUID, workspace_id: UUID, user_agent: str | None
+) -> NewSession:
     cookie_value = new_secret()
     principal = Principal(user_id, workspace_id, digest(cookie_value))
     async with scoped_tx(pool, user_id=user_id, workspace_id=workspace_id) as conn:
@@ -118,7 +140,7 @@ async def get_me(pool: AsyncConnectionPool, settings: Settings, principal: Princ
         name=name,
         role=role,
         workspace_id=principal.workspace_id,
-        flags=FEATURE_FLAGS,
+        flags=FEATURE_FLAGS | {"google_sign_in": settings.google_sign_in},
         needs_acceptance=not accepted,
     )
 

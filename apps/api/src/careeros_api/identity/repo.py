@@ -33,6 +33,13 @@ async def sign_in(
     return row[0], row[1]
 
 
+async def account_email(conn: AsyncConnection, provider: str, subject: str) -> str | None:
+    """The sign-in address of the account this outside identity is linked to, if any."""
+    cur = await conn.execute("SELECT identity_account_email(%s, %s)", (provider, subject))
+    row = await cur.fetchone()
+    return row[0] if row else None
+
+
 async def create_session(
     conn: AsyncConnection,
     session_hash: bytes,

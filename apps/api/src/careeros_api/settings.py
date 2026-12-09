@@ -43,6 +43,9 @@ class Settings(BaseSettings):
     # true = the extension must sign in with DPoP (RFC 9449): plain Bearer grants are refused.
     # false = a sign-in with a DPoP proof is key-bound, one without stays Bearer (older extensions).
     oauth_require_dpop: bool = False
+    # Sign in with Google (web app). Both unset = the button's start address answers 503.
+    google_client_id: str | None = None
+    google_client_secret: SecretStr | None = None
     # The terms and privacy notice people accept at sign-up. A new version asks everyone again.
     terms_version: str = "draft-2026-12"
     privacy_version: str = "draft-2026-12"
@@ -55,6 +58,7 @@ class Settings(BaseSettings):
     limit_writes_per_user: PositiveInt = 30
     limit_email_start_per_ip: PositiveInt = 10
     limit_email_verify_per_ip: PositiveInt = 10
+    limit_google_callback_per_ip: PositiveInt = 10
     limit_oauth_token_per_ip: PositiveInt = 30
     limit_job_capture_per_user: PositiveInt = 30
 
@@ -70,6 +74,10 @@ class Settings(BaseSettings):
     @property
     def allowed_email_set(self) -> frozenset[str]:
         return frozenset(e.strip().lower() for e in self.allowed_emails.split(",") if e.strip())
+
+    @property
+    def google_sign_in(self) -> bool:
+        return bool(self.google_client_id and self.google_client_secret)
 
     @property
     def extension_redirect_set(self) -> frozenset[str]:

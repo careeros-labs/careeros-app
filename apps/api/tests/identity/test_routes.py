@@ -21,6 +21,7 @@ from tests.conftest import DATA_KEY, World, as_role
 # showOAuthConsent, answerOAuthConsent: HTML pages that check the cookie themselves and show a
 #   sign-in link instead of a 401 (a person sees them, not a script).
 # getOAuthToken, revokeOAuthToken: the extension calls them with a code or token, no cookie.
+# startGoogleSignIn, finishGoogleSignIn: the browser goes through them to sign in.
 PUBLIC = {
     "getHealth",
     "startEmailSignIn",
@@ -31,6 +32,8 @@ PUBLIC = {
     "answerOAuthConsent",
     "getOAuthToken",
     "revokeOAuthToken",
+    "startGoogleSignIn",
+    "finishGoogleSignIn",
 }
 
 

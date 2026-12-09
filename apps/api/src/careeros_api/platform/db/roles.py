@@ -67,6 +67,7 @@ APP_UPDATABLE_USER_COLUMNS = frozenset({"name", "country", "settings", "last_fee
 # them.
 APP_FUNCTIONS: dict[str, str] = {
     "identity_sign_in": AUTH_ROLE,
+    "identity_account_email": AUTH_ROLE,
     "session_resolve": AUTH_ROLE,
     "magic_link_issue": AUTH_ROLE,
     "magic_link_consume": AUTH_ROLE,
