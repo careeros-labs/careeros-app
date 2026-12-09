@@ -1620,6 +1620,16 @@
             "title": "Quality Flags",
             "type": "array"
           },
+          "requisition": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RequisitionOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "tax_terms": {
             "$ref": "#/components/schemas/TaxTermsFact"
           },
@@ -1786,6 +1796,16 @@
             },
             "title": "Quality Flags",
             "type": "array"
+          },
+          "requisition": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RequisitionOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "source": {
             "$ref": "#/components/schemas/SourceOut"
@@ -2541,6 +2561,37 @@
           "period"
         ],
         "title": "RateFloor",
+        "type": "object"
+      },
+      "RequisitionOut": {
+        "description": "The real opening this posting is a copy of. Copies join only on proof: the same\nrequisition id for the same employer, the same link, or the same ATS posting.",
+        "properties": {
+          "copies": {
+            "title": "Copies",
+            "type": "integer"
+          },
+          "first_seen_at": {
+            "format": "date-time",
+            "title": "First Seen At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "repost_count": {
+            "title": "Repost Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "copies",
+          "first_seen_at",
+          "repost_count"
+        ],
+        "title": "RequisitionOut",
         "type": "object"
       },
       "ResumeLine": {

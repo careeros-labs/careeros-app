@@ -624,6 +624,17 @@ export interface QualityFlagOut {
   reason: string;
 }
 
+/**
+ * The real opening this posting is a copy of. Copies join only on proof: the same
+ * requisition id for the same employer, the same link, or the same ATS posting.
+ */
+export interface RequisitionOut {
+  copies: number;
+  first_seen_at: string;
+  id: string;
+  repost_count: number;
+}
+
 export type TaxTermsFactSource = typeof TaxTermsFactSource[keyof typeof TaxTermsFactSource] | null;
 
 
@@ -656,6 +667,7 @@ export interface JobCard {
   pay: PayOut | null;
   posted_at: string | null;
   quality_flags: QualityFlagOut[];
+  requisition?: RequisitionOut | null;
   tax_terms: TaxTermsFact;
   title: string;
   workplace: JobCardWorkplace;
@@ -730,6 +742,7 @@ export interface JobDetail {
   pay: PayOut | null;
   posted_at: string | null;
   quality_flags: QualityFlagOut[];
+  requisition?: RequisitionOut | null;
   source: SourceOut;
   tax_terms: TaxTermsFact;
   title: string;

@@ -32,6 +32,7 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
                 "auth_identities",
                 "companies",
                 "boards",
+                "requisitions",
             )
         },
         # Private jobs only: row-level security limits inserts to the request's own workspace.
@@ -55,7 +56,7 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
     "careeros_queue": {t: _CRUD for t in ("tasks", "leader_leases")},
     "careeros_ingest": {
         t: frozenset({"SELECT", "INSERT", "UPDATE"})
-        for t in ("companies", "boards", "jobs", "job_facts")
+        for t in ("companies", "boards", "jobs", "job_facts", "requisitions")
     },
 }
 # The only users columns the app may UPDATE (never role, email, id or age_confirmed_18).
