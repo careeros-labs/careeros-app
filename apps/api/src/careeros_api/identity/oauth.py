@@ -2,6 +2,8 @@
 
 One public client, `careeros-extension`: authorization code with PKCE S256 only, access tokens of
 15 minutes, refresh tokens of 7 days that rotate on every use. Only SHA-256 hashes are stored.
+A code swapped with a DPoP proof makes a grant bound to that proof's key (identity/dpop.py): its
+refresh and access tokens then work only with a fresh proof by the same key.
 """
 
 import base64
@@ -12,9 +14,10 @@ from dataclasses import dataclass
 from datetime import timedelta
 from urllib.parse import urlencode, urlsplit
 
+from psycopg import AsyncConnection
 from psycopg_pool import AsyncConnectionPool
 
-from careeros_api.identity import repo
+from careeros_api.identity import dpop, repo
 from careeros_api.identity.service import Principal
 from careeros_api.identity.tokens import digest, new_secret
 from careeros_api.platform.db import scoped_tx
@@ -63,6 +66,7 @@ class Tokens:
     access: str
     refresh: str
     scopes: tuple[str, ...]
+    jkt: str | None  # the DPoP key the grant is bound to; None = Bearer
 
 
 def single(pairs: list[tuple[str, str]]) -> dict[str, str]:
@@ -124,7 +128,11 @@ async def create_code(pool: AsyncConnectionPool, who: Principal, request: AuthRe
 
 
 async def exchange_code(
-    pool: AsyncConnectionPool, code: str, verifier: str, redirect_uri: str
+    pool: AsyncConnectionPool,
+    code: str,
+    verifier: str,
+    redirect_uri: str,
+    proof: dpop.Proof | None = None,
 ) -> Tokens:
     if not _VERIFIER.fullmatch(verifier):
         raise OAuthError("invalid_request", "code_verifier must be 43-128 characters (RFC 7636).")
@@ -133,6 +141,7 @@ async def exchange_code(
     started = False
     if len(code) <= MAX_TOKEN:
         async with scoped_tx(pool, user_id=None, workspace_id=None) as conn:
+            await _use_proof(conn, proof)
             found = await repo.use_oauth_code(conn, digest(code))
             if (
                 found is not None
@@ -141,24 +150,39 @@ async def exchange_code(
                 and hmac.compare_digest(s256(verifier), found[2])
             ):
                 pair = (digest(access), digest(refresh))
-                started = await repo.start_oauth_grant(conn, digest(code), pair, _TTLS)
+                jkt = proof.jkt if proof else None
+                started = await repo.start_oauth_grant(conn, digest(code), pair, _TTLS, jkt)
     # Refused only after the commit, so a code that failed a check stays spent.
     if found is None or not started:
         raise OAuthError("invalid_grant", "The code is wrong, used or expired.")
-    return Tokens(access, refresh, tuple(found[3]))
+    return Tokens(access, refresh, tuple(found[3]), proof.jkt if proof else None)
 
 
-async def refresh(pool: AsyncConnectionPool, refresh_token: str) -> Tokens:
+async def refresh(
+    pool: AsyncConnectionPool, refresh_token: str, proof: dpop.Proof | None = None
+) -> Tokens:
+    """A bound grant needs a proof by its key; a Bearer grant needs none. A wrong or missing key
+    is refused without spending the token or ending the grant."""
     access, new_refresh = new_secret(), new_secret()
     scopes = None
+    jkt = proof.jkt if proof else None
     if len(refresh_token) <= MAX_TOKEN:
         pair = (digest(access), digest(new_refresh))
+        old = digest(refresh_token)
         async with scoped_tx(pool, user_id=None, workspace_id=None) as conn:
-            scopes = await repo.refresh_oauth(conn, digest(refresh_token), CLIENT_ID, pair, _TTLS)
+            await _use_proof(conn, proof)
+            scopes = await repo.refresh_oauth(conn, old, CLIENT_ID, pair, _TTLS, jkt)
     # Refused only after the commit, so reuse detection's revoke is kept.
     if scopes is None:
         raise OAuthError("invalid_grant", "The refresh token is wrong, used, expired or revoked.")
-    return Tokens(access, new_refresh, tuple(scopes))
+    return Tokens(access, new_refresh, tuple(scopes), jkt)
+
+
+async def _use_proof(conn: AsyncConnection, proof: dpop.Proof | None) -> None:
+    """Records the proof's id first: a replayed proof changes nothing (the rollback undoes no
+    work, because none was done yet)."""
+    if proof is not None and not await repo.use_dpop_jti(conn, proof.jti_hash, dpop.REPLAY_TTL):
+        raise OAuthError("invalid_dpop_proof", "This DPoP proof was used before.")
 
 
 async def revoke(pool: AsyncConnectionPool, token: str) -> None:
@@ -168,14 +192,23 @@ async def revoke(pool: AsyncConnectionPool, token: str) -> None:
 
 
 async def principal_from_token(
-    pool: AsyncConnectionPool, token: str
+    pool: AsyncConnectionPool, token: str, proof: dpop.Proof | None
 ) -> tuple[Principal, tuple[str, ...]] | None:
+    """None = no live token of this kind: a bound token needs a proof (the DPoP scheme), a Bearer
+    token must come without one. Raises dpop.ProofError when the proof's key is not the token's,
+    or the proof was used before."""
     if len(token) > MAX_TOKEN:
         return None
     token_hash = digest(token)
     async with scoped_tx(pool, user_id=None, workspace_id=None) as conn:
         found = await repo.resolve_oauth_token(conn, token_hash)
-    if found is None:
-        return None
-    user_id, workspace_id, scopes = found
+        if found is None or (found[3] is None) != (proof is None):
+            return None
+        if proof is not None:
+            if not hmac.compare_digest(str(found[3]), proof.jkt):
+                raise dpop.ProofError("The proof is not signed by the token's key.")
+            # Recorded only for a real token and the right key, so strangers cannot fill the store.
+            if not await repo.use_dpop_jti(conn, proof.jti_hash, dpop.REPLAY_TTL):
+                raise dpop.ProofError("This DPoP proof was used before.")
+    user_id, workspace_id, scopes, _ = found
     return Principal(user_id, workspace_id, token_hash), tuple(scopes)

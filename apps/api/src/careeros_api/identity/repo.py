@@ -127,10 +127,15 @@ async def use_oauth_code(
 
 
 async def start_oauth_grant(
-    conn: AsyncConnection, code_hash: bytes, pair: tuple[bytes, bytes], ttls: tuple[timedelta, ...]
+    conn: AsyncConnection,
+    code_hash: bytes,
+    pair: tuple[bytes, bytes],
+    ttls: tuple[timedelta, ...],
+    jkt: str | None,
 ) -> bool:
+    """jkt = the DPoP key thumbprint the grant is bound to; None = a Bearer grant."""
     cur = await conn.execute(
-        "SELECT oauth_grant_start(%s, %s, %s, %s, %s)", (code_hash, *pair, *ttls)
+        "SELECT oauth_grant_start(%s, %s, %s, %s, %s, %s)", (code_hash, *pair, *ttls, jkt)
     )
     row = await cur.fetchone()
     return bool(row and row[0])
@@ -142,9 +147,12 @@ async def refresh_oauth(
     client_id: str,
     pair: tuple[bytes, bytes],
     ttls: tuple[timedelta, ...],
+    jkt: str | None,
 ) -> list[str] | None:
+    """jkt = the thumbprint of the proof sent with this refresh; it must equal the grant's."""
     cur = await conn.execute(
-        "SELECT oauth_refresh(%s, %s, %s, %s, %s, %s)", (old_hash, client_id, *pair, *ttls)
+        "SELECT oauth_refresh(%s, %s, %s, %s, %s, %s, %s)",
+        (old_hash, client_id, *pair, *ttls, jkt),
     )
     row = await cur.fetchone()
     return list(row[0]) if row and row[0] is not None else None
@@ -152,12 +160,21 @@ async def refresh_oauth(
 
 async def resolve_oauth_token(
     conn: AsyncConnection, token_hash: bytes
-) -> tuple[UUID, UUID, list[str]] | None:
+) -> tuple[UUID, UUID, list[str], str | None] | None:
+    """(user, workspace, scopes, jkt); jkt None = a Bearer token."""
     cur = await conn.execute(
-        "SELECT user_id, workspace_id, scopes FROM oauth_token_resolve(%s)", (token_hash,)
+        "SELECT user_id, workspace_id, scopes, jkt FROM oauth_token_resolve_jkt(%s)",
+        (token_hash,),
     )
     row = await cur.fetchone()
-    return (row[0], row[1], list(row[2])) if row else None
+    return (row[0], row[1], list(row[2]), row[3]) if row else None
+
+
+async def use_dpop_jti(conn: AsyncConnection, jti_hash: bytes, ttl: timedelta) -> bool:
+    """False = this proof was used before (a replay)."""
+    cur = await conn.execute("SELECT dpop_jti_use(%s, %s)", (jti_hash, ttl))
+    row = await cur.fetchone()
+    return bool(row and row[0])
 
 
 async def revoke_oauth(conn: AsyncConnection, token_hash: bytes) -> None:

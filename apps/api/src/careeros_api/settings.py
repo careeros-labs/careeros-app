@@ -40,6 +40,9 @@ class Settings(BaseSettings):
     # Browser-extension sign-in: comma-separated redirect addresses, matched exactly, e.g.
     # https://<extension-id>.chromiumapp.org/cb. Empty = the extension cannot sign in.
     extension_redirects: str = ""
+    # true = the extension must sign in with DPoP (RFC 9449): plain Bearer grants are refused.
+    # false = a sign-in with a DPoP proof is key-bound, one without stays Bearer (older extensions).
+    oauth_require_dpop: bool = False
     # The terms and privacy notice people accept at sign-up. A new version asks everyone again.
     terms_version: str = "draft-2026-12"
     privacy_version: str = "draft-2026-12"

@@ -32,6 +32,7 @@ from careeros_api.jobs.schemas import (
     PayPeriod,
     QualityCode,
     QualityFlagOut,
+    RequisitionOut,
     SourceOut,
     Sponsorship,
     SponsorshipFact,
@@ -160,6 +161,14 @@ def _card(row: dict[str, Any], mine: MyApplication | None, prefs: dict[str, Any]
         my_application=mine,
         apply_url=row["apply_url"],
         quality_flags=_quality_flags(facts.get("quality_flags")),
+        requisition=RequisitionOut(
+            id=row["requisition_id"],
+            copies=row["copies"],
+            first_seen_at=row["requisition_first_seen_at"],
+            repost_count=row["repost_count"],
+        )
+        if row["requisition_id"]
+        else None,
     )
     if prefs is None:
         return card

@@ -1,0 +1,106 @@
+from typing import Annotated
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, Header, Query, Request, Response
+
+from careeros_api.identity import Principal, signed_in, signed_in_write
+from careeros_api.interviews import service
+from careeros_api.interviews.schemas import (
+    InterviewListOut,
+    RoundIn,
+    RoundListOut,
+    RoundOut,
+    RoundUpdateIn,
+)
+from careeros_api.platform.errors import ErrorOut, InvalidVersionError
+from careeros_api.platform.pagination import DEFAULT_LIMIT, MAX_LIMIT
+
+router = APIRouter(
+    prefix="/api/v1",
+    tags=["interviews"],
+    responses={
+        401: {"model": ErrorOut},
+        403: {"model": ErrorOut},
+        404: {"model": ErrorOut},
+        409: {"model": ErrorOut},
+        422: {"model": ErrorOut},
+    },
+)
+
+Reader = Annotated[Principal, Depends(signed_in)]
+Writer = Annotated[Principal, Depends(signed_in_write)]
+IfMatch = Annotated[
+    str, Header(max_length=20, description='The ETag you loaded, e.g. "3"; an older one gives 409')
+]
+
+
+@router.post("/applications/{application_id}/rounds", operation_id="createInterviewRound")
+async def create_round(
+    application_id: UUID, body: RoundIn, request: Request, response: Response, who: Writer
+) -> RoundOut:
+    """201 for a new round; 200 with the existing one when this application already has this
+    round type at this moment (a double click). Adding a round never changes the stage."""
+    state = request.app.state
+    made, created = await service.add(state.pool, state.kek, who, application_id, body)
+    response.status_code = 201 if created else 200
+    return _with_etag(response, made)
+
+
+@router.get("/applications/{application_id}/rounds", operation_id="listInterviewRounds")
+async def list_rounds(application_id: UUID, request: Request, who: Reader) -> RoundListOut:
+    """All rounds of one application, soonest first."""
+    state = request.app.state
+    return await service.for_application(state.pool, state.kek, who, application_id)
+
+
+@router.get("/rounds/{round_id}", operation_id="getInterviewRound")
+async def get_round(round_id: UUID, request: Request, response: Response, who: Reader) -> RoundOut:
+    state = request.app.state
+    return _with_etag(response, await service.get(state.pool, state.kek, who, round_id))
+
+
+@router.patch("/rounds/{round_id}", operation_id="updateInterviewRound")
+async def update_round(
+    round_id: UUID,
+    body: RoundUpdateIn,
+    request: Request,
+    response: Response,
+    who: Writer,
+    if_match: IfMatch,
+) -> RoundOut:
+    """Only the fields sent change. outcome other than pending needs a round that has started."""
+    state = request.app.state
+    changed = await service.change(state.pool, state.kek, who, round_id, _version(if_match), body)
+    return _with_etag(response, changed)
+
+
+@router.delete("/rounds/{round_id}", operation_id="deleteInterviewRound", status_code=204)
+async def delete_round(round_id: UUID, request: Request, who: Writer, if_match: IfMatch) -> None:
+    await service.remove(request.app.state.pool, who, round_id, _version(if_match))
+
+
+@router.get("/interviews", operation_id="listInterviews")
+async def list_interviews(
+    request: Request,
+    who: Reader,
+    upcoming: bool = True,
+    limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = DEFAULT_LIMIT,
+) -> InterviewListOut:
+    """The person's rounds across applications, each with its job. upcoming=true: not ended yet
+    (a round without an end counts as one hour), soonest first; upcoming=false: ended, latest
+    first."""
+    state = request.app.state
+    return await service.interviews(state.pool, state.kek, who, upcoming, limit)
+
+
+def _version(if_match: str) -> int:
+    """Reads "3", W/"3" or 3, like the applications endpoints."""
+    tag = if_match.strip().removeprefix("W/").strip('"')
+    if not tag.isdigit():
+        raise InvalidVersionError
+    return int(tag)
+
+
+def _with_etag(response: Response, round_out: RoundOut) -> RoundOut:
+    response.headers["ETag"] = f'"{round_out.version}"'
+    return round_out

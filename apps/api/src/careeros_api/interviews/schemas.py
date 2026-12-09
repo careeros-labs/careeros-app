@@ -1,0 +1,127 @@
+from datetime import datetime
+from typing import Annotated, Literal
+from uuid import UUID
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+from pydantic import (
+    AfterValidator,
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    StringConstraints,
+    field_validator,
+)
+
+from careeros_api.applications import ApplicationJobOut
+
+# Contract roles usually go vendor screen → prime vendor screen → client rounds → HR → offer.
+RoundType = Literal[
+    "vendor_screen",
+    "prime_screen",
+    "client_technical",
+    "client_coding",
+    "client_manager",
+    "client_panel",
+    "hr_final",
+    "other",
+]
+RoundFormat = Literal["phone", "video", "onsite"]
+# pending until it happens; a result only after the round has started (checked in the service).
+RoundOutcome = Literal["pending", "passed", "failed"]
+
+
+def _zone(name: str) -> str:
+    """An IANA time zone name such as America/Chicago."""
+    try:
+        ZoneInfo(name)
+    except ZoneInfoNotFoundError, ValueError:  # ValueError: a path such as ../../etc/passwd
+        raise ValueError("not a known time zone, e.g. America/Chicago") from None
+    return name
+
+
+TimeZone = Annotated[
+    str, StringConstraints(strip_whitespace=True, max_length=64), AfterValidator(_zone)
+]
+Name = Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)]
+# Meeting links are checked in the service (public http(s) only), like contact links.
+Link = Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)]
+Notes = Annotated[str, StringConstraints(strip_whitespace=True, max_length=5000)]
+
+
+class _Form(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    @field_validator("*", mode="before")
+    @classmethod
+    def blank_is_none(cls, value: object) -> object:
+        """An emptied form box means "not set", not a 422."""
+        return None if isinstance(value, str) and not value.strip() else value
+
+
+class RoundIn(_Form):
+    """Times need their offset ("2027-03-16T10:00:00-05:00" or "…Z"): a time without one is
+    refused, because nobody could tell whose 10 am it is."""
+
+    round_type: RoundType
+    format: RoundFormat | None = None
+    starts_at: AwareDatetime
+    ends_at: AwareDatetime | None = None
+    other_tz: TimeZone
+    outcome: RoundOutcome = "pending"
+    with_whom: Name | None = None
+    location: Name | None = None
+    meeting_link: Link | None = None
+    notes: Notes | None = None
+
+
+class RoundUpdateIn(_Form):
+    """Only the fields sent change; null clears an optional field. round_type, starts_at,
+    other_tz and outcome cannot be null."""
+
+    round_type: RoundType | None = None
+    format: RoundFormat | None = None
+    starts_at: AwareDatetime | None = None
+    ends_at: AwareDatetime | None = None
+    other_tz: TimeZone | None = None
+    outcome: RoundOutcome | None = None
+    with_whom: Name | None = None
+    location: Name | None = None
+    meeting_link: Link | None = None
+    notes: Notes | None = None
+
+
+REQUIRED = ("round_type", "starts_at", "other_tz", "outcome")
+# Personal data about the round: stored only sealed (see the migration).
+PRIVATE = ("with_whom", "location", "meeting_link", "notes")
+
+
+class RoundOut(BaseModel):
+    id: UUID
+    application_id: UUID
+    round_type: RoundType
+    format: RoundFormat | None
+    starts_at: datetime
+    ends_at: datetime | None
+    other_tz: str
+    outcome: RoundOutcome
+    with_whom: str | None
+    location: str | None
+    meeting_link: str | None
+    notes: str | None
+    created_at: datetime
+    updated_at: datetime
+    version: int
+
+
+class RoundListOut(BaseModel):
+    items: list[RoundOut]
+
+
+class InterviewOut(RoundOut):
+    """A round with the job it is for, for lists across applications."""
+
+    job: ApplicationJobOut
+
+
+class InterviewListOut(BaseModel):
+    items: list[InterviewOut]

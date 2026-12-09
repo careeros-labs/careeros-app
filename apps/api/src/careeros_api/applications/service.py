@@ -1,5 +1,8 @@
 """The tracker: save a job, list applications, move one to another stage."""
 
+import csv
+import io
+from datetime import UTC, datetime
 from typing import Any, get_args
 from uuid import UUID
 
@@ -66,6 +69,78 @@ async def move(
         return await _load(conn, who.workspace_id, application_id)
 
 
+CSV_HEADER = (
+    "Job title",
+    "Company",
+    "Stage",
+    "Saved at (UTC)",
+    "Applied at (UTC)",
+    "Last change (UTC)",
+    "Workplace",
+    "Pay",
+    "Tax terms",
+    "Job link",
+    "Apply link",
+)
+# Excel runs a cell that starts with one of these as a formula, even in a CSV file.
+_FORMULA_START = ("=", "+", "-", "@", "\t", "\r", "\n")
+
+
+async def export_csv(pool: AsyncConnectionPool, who: Principal) -> str:
+    """Every application of the workspace as CSV text for Excel: a BOM first, CRLF line ends."""
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        found = await repo.export_rows(conn, who.workspace_id)
+    out = io.StringIO()
+    writer = csv.writer(out, lineterminator="\r\n")
+    writer.writerow(CSV_HEADER)
+    for row in found:
+        writer.writerow(
+            _cell(value)
+            for value in (
+                row["job_title"],
+                row["company_name"],
+                row["stage"].replace("_", " ").capitalize(),
+                _when(row["created_at"]),
+                _when(row["applied_at"]),
+                _when(row["stage_changed_at"]),
+                _workplace(row["job_workplace"]),
+                _pay_text(row["job_pay"]),
+                ", ".join(row["job_tax_terms"]) if isinstance(row["job_tax_terms"], list) else "",
+                row["job_url"],
+                row["job_apply_url"],
+            )
+        )
+    return "\ufeff" + out.getvalue()
+
+
+def _cell(value: str | None) -> str:
+    text = value or ""
+    return "'" + text if text.startswith(_FORMULA_START) else text
+
+
+def _when(at: datetime | None) -> str:
+    return at.astimezone(UTC).strftime("%Y-%m-%d %H:%M") if at else ""
+
+
+def _pay_text(pay: Any) -> str:
+    """70-85 USD/hour; 70+ when only a minimum is known, up to 85 when only a maximum."""
+    if not isinstance(pay, dict):
+        return ""
+    low, high = pay.get("min"), pay.get("max")
+    if low and high:
+        text = str(low) if low == high else f"{low}-{high}"
+    elif low or high:
+        text = f"{low}+" if low else f"up to {high}"
+    else:
+        return ""
+    currency, period = pay.get("currency"), pay.get("period")
+    if currency and currency != "unknown":
+        text += f" {currency}"
+    if period and period != "unknown":
+        text += f"/{period}"
+    return text
+
+
 async def my_applications(
     conn: AsyncConnection, workspace_id: UUID, job_ids: list[UUID]
 ) -> dict[UUID, MyApplication]:
@@ -75,6 +150,21 @@ async def my_applications(
         job: MyApplication.model_validate({"id": app, "stage": stage})
         for job, (app, stage) in found.items()
     }
+
+
+async def application_owner(
+    conn: AsyncConnection, workspace_id: UUID, application_id: UUID
+) -> UUID | None:
+    """For modules that hang rows on an application: its owner, or None when it is not here."""
+    return await repo.owner(conn, workspace_id, application_id)
+
+
+async def jobs_of(
+    conn: AsyncConnection, workspace_id: UUID, application_ids: list[UUID]
+) -> dict[UUID, ApplicationJobOut]:
+    """application id → its job (title, company, workplace), for lists of things on applications."""
+    rows = await repo.get_many(conn, workspace_id, application_ids)
+    return {row["id"]: _out(row).job for row in rows}
 
 
 async def _load(conn: AsyncConnection, workspace_id: UUID, application_id: UUID) -> ApplicationOut:
