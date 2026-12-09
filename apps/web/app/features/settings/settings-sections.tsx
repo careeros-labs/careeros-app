@@ -1,4 +1,4 @@
-import { getExportApplicationsUrl } from "@careeros/api-client";
+import { getExportApplicationsUrl, getExportWorkbookUrl } from "@careeros/api-client";
 import { useId, useState } from "react";
 
 import { SecondaryButton } from "../../components/button";
@@ -135,7 +135,9 @@ export function ExportSection() {
         Export
       </h2>
       <p className="text-muted">
-        A CSV file with all your applications. It opens in Excel, Numbers or Google Sheets.
+        A CSV file with all your applications, or one Excel workbook with everything: applications,
+        interview rounds, saved searches and job sources. Both open in Excel, Numbers or Google
+        Sheets.
       </p>
       <a
         href={getExportApplicationsUrl()}
@@ -143,6 +145,13 @@ export function ExportSection() {
         className="min-h-6 font-medium text-primary underline"
       >
         Download my applications (CSV)
+      </a>
+      <a
+        href={getExportWorkbookUrl()}
+        download
+        className="min-h-6 font-medium text-primary underline"
+      >
+        Download everything (Excel)
       </a>
     </section>
   );

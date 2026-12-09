@@ -3618,6 +3618,135 @@ export const useUpdateDocumentChange = <TError = ErrorOut,
       return useMutation(getUpdateDocumentChangeMutationOptions(options), queryClient);
     }
 
+export const getExportWorkbookUrl = () => {
+
+
+
+
+  return `/api/v1/export/workbook.xlsx`
+}
+
+/**
+ * Sheets: Dashboard (counts by stage and tax term, applied this week), Applications,
+ * Interview rounds, Saved searches, Job sources. Header rows are bold and frozen. Times are
+ * Excel dates in UTC; pay is a number with its currency and period in their own columns. A text
+ * cell that starts with = + - @, a tab or a line break gets a leading ' so Excel never runs it.
+ * @summary Export Workbook
+ */
+export const exportWorkbook = async ( options?: Parameters<typeof apiFetch>[1]): Promise<Blob> => {
+
+  return apiFetch<Blob>(getExportWorkbookUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getExportWorkbookQueryKey = () => {
+    return [
+    `/api/v1/export/workbook.xlsx`
+    ] as const;
+    }
+
+
+export const getExportWorkbookQueryOptions = <TData = Awaited<ReturnType<typeof exportWorkbook>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportWorkbook>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getExportWorkbookQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof exportWorkbook>>> = ({ signal }) => exportWorkbook({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof exportWorkbook>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ExportWorkbookQueryResult = NonNullable<Awaited<ReturnType<typeof exportWorkbook>>>
+export type ExportWorkbookQueryError = ErrorOut
+
+
+/**
+ * Sheets: Dashboard (counts by stage and tax term, applied this week), Applications,
+ * Interview rounds, Saved searches, Job sources. Header rows are bold and frozen. Times are
+ * Excel dates in UTC; pay is a number with its currency and period in their own columns. A text
+ * cell that starts with = + - @, a tab or a line break gets a leading ' so Excel never runs it.
+ * @summary Export Workbook
+ */
+export function useExportWorkbook<TData = Awaited<ReturnType<typeof exportWorkbook>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportWorkbook>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof exportWorkbook>>,
+          TError,
+          Awaited<ReturnType<typeof exportWorkbook>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Sheets: Dashboard (counts by stage and tax term, applied this week), Applications,
+ * Interview rounds, Saved searches, Job sources. Header rows are bold and frozen. Times are
+ * Excel dates in UTC; pay is a number with its currency and period in their own columns. A text
+ * cell that starts with = + - @, a tab or a line break gets a leading ' so Excel never runs it.
+ * @summary Export Workbook
+ */
+export function useExportWorkbook<TData = Awaited<ReturnType<typeof exportWorkbook>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportWorkbook>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof exportWorkbook>>,
+          TError,
+          Awaited<ReturnType<typeof exportWorkbook>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Sheets: Dashboard (counts by stage and tax term, applied this week), Applications,
+ * Interview rounds, Saved searches, Job sources. Header rows are bold and frozen. Times are
+ * Excel dates in UTC; pay is a number with its currency and period in their own columns. A text
+ * cell that starts with = + - @, a tab or a line break gets a leading ' so Excel never runs it.
+ * @summary Export Workbook
+ */
+export function useExportWorkbook<TData = Awaited<ReturnType<typeof exportWorkbook>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportWorkbook>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Sheets: Dashboard (counts by stage and tax term, applied this week), Applications,
+ * Interview rounds, Saved searches, Job sources. Header rows are bold and frozen. Times are
+ * Excel dates in UTC; pay is a number with its currency and period in their own columns. A text
+ * cell that starts with = + - @, a tab or a line break gets a leading ' so Excel never runs it.
+ * @summary Export Workbook
+ */
+export function useExportWorkbook<TData = Awaited<ReturnType<typeof exportWorkbook>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportWorkbook>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getExportWorkbookQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
 export const getListFollowUpsUrl = () => {
 
 
