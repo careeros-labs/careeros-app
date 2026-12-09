@@ -151,7 +151,6 @@ def test_co_prof_05_level_one_step_out_hurts_less_than_three() -> None:
         ({"level_floor": "senior", "level_ceiling": None}, "principal", ("match", "senior and up")),
         ({"level_floor": None, "level_ceiling": "junior"}, "internship", ("match", "up to junior")),
         ({"level_floor": "senior", "level_ceiling": "senior"}, "staff", ("check", ": senior.")),
-        ({"level_floor": None, "level_ceiling": None}, "senior", ("check", "Set the level range")),
     ],
 )
 def test_co_prof_05_level_range_may_be_open_or_unset(
@@ -162,9 +161,18 @@ def test_co_prof_05_level_range_may_be_open_or_unset(
     assert expected[1] in reason
 
 
+def test_co_prof_05_an_unset_level_range_leaves_the_score_unchanged() -> None:
+    unset = PREFS | {"level_floor": None, "level_ceiling": None}
+    facts = {"level": {"value": "internship"}}
+    with_level = score(unset, "Engineer", "", facts)
+    without = score(unset, "Engineer", "", {})
+    assert "level" not in {p.name for p in with_level.parts}
+    assert with_level.score == without.score
+
+
 def test_co_fit_01_every_part_has_a_weight() -> None:
     parts = {p.name for p in score(PREFS, "Engineer", "", {}).parts}
-    assert parts == set(weights()["parts"])
+    assert parts == set(weights()["parts"])  # PREFS sets a level range
 
 
 def test_co_fit_01_keywords_weigh_under_20_percent() -> None:

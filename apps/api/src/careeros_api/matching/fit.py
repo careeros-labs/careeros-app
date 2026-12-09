@@ -68,12 +68,15 @@ def score(prefs: dict[str, Any], title: str, text: str, facts: dict[str, Any]) -
         _workplace(prefs.get("workplace"), facts.get("workplace")),
         _pay(prefs.get("rate_floors"), facts),
         FitPart("eligibility", *astuple(eligibility(prefs.get("work_status"), facts))),
-        _level(prefs.get("level_floor"), prefs.get("level_ceiling"), facts.get("level")),
     )
+    level = _level(prefs.get("level_floor"), prefs.get("level_ceiling"), facts.get("level"))
+    # An optional range only adds signal when set; unset, it is left out of the total.
+    parts += (level,) if level else ()
     rules = weights()
     value = {"match": 1.0, "check": 0.5, "miss": 0.0}
     total = sum(rules["parts"][p.name] * value[p.status] for p in parts)
-    points = int(total * 100 / sum(rules["parts"].values()) + 0.5)  # half up: 72.5 shows as 73
+    possible = sum(rules["parts"][p.name] for p in parts)
+    points = int(total * 100 / possible + 0.5)  # half up: 72.5 shows as 73
     # One cap, with the weightier reason: a job the person cannot take before a type they excluded.
     blocker = next(
         (p for name in BLOCKERS for p in parts if p.name == name and p.status == "miss"), None
@@ -163,9 +166,9 @@ def _workplace(wanted: str | None, stated: str | None) -> FitPart:
     )
 
 
-def _level(floor: str | None, ceiling: str | None, fact: Any) -> FitPart:
+def _level(floor: str | None, ceiling: str | None, fact: Any) -> FitPart | None:
     if not floor and not ceiling:
-        return FitPart("level", "check", "Set the level range you want.")
+        return None
     stated = fact.get("value") if isinstance(fact, dict) else None
     if not stated:
         return FitPart("level", "check", "The title does not state a level.")
