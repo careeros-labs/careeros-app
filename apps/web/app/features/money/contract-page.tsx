@@ -14,6 +14,7 @@ import { Link, useParams } from "react-router";
 import { PrimaryButton } from "../../components/button";
 import { NoAccess, isForbidden } from "../../lib/no-access";
 import { PageHeader } from "../../shell/page-header";
+import { TimesheetsSection } from "./timesheets-section";
 import {
   CONTRACT_STATUS_LABELS,
   TERM_STATE_LABELS,
@@ -217,7 +218,7 @@ export function ContractPage() {
       </Link>
       <PageHeader
         title={c.client ?? "Client unknown"}
-        purpose="One contract: terms, end date and rate."
+        purpose="One contract: terms, timesheets, end date and rate."
       />
       <div className="flex max-w-2xl flex-col gap-6">
         <section aria-label="Facts" className="flex flex-col gap-1">
@@ -247,6 +248,7 @@ export function ContractPage() {
           )}
         </section>
         <TermsSection contractId={c.id} />
+        <TimesheetsSection contractId={c.id} />
         {!over && <ExtendForm contract={c} />}
         {!over && <EndForm contract={c} />}
       </div>

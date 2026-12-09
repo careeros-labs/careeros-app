@@ -5,6 +5,9 @@ import type {
   ReminderOut,
   TermsOut,
   TermsPatch,
+  TimesheetIn,
+  TimesheetOut,
+  TimesheetPatch,
   OfferCompareOut,
   OfferIn,
   OfferOut,
@@ -134,6 +137,7 @@ export function moneyApi(start: OfferOut[] = [], startContracts: ContractOut[] =
   const contracts: ContractOut[] = [...startContracts];
   const terms = new Map<string, Record<string, string>>();
   const reminders: ReminderOut[] = [];
+  const timesheets: TimesheetOut[] = [];
   const accepted: { offerId: string; key: string | null }[] = [];
   const undone: string[] = [];
   const handlers = [
@@ -289,6 +293,49 @@ export function moneyApi(start: OfferOut[] = [], startContracts: ContractOut[] =
       return json(termsOut(id, terms.get(id) ?? {}));
     }),
     http.get("/api/v1/reminders", () => json({ items: reminders })),
+    http.get("/api/v1/timesheets", ({ request }) => {
+      const contractId = new URL(request.url).searchParams.get("contract_id");
+      if (!contracts.some((c) => c.id === contractId)) return error(404, "not_found");
+      const items = timesheets
+        .filter((t) => t.contract_id === contractId)
+        .sort((a, b) => b.week_start.localeCompare(a.week_start));
+      return json({ items });
+    }),
+    http.post("/api/v1/timesheets", async ({ request }) => {
+      const body = (await request.json()) as TimesheetIn;
+      if (new Date(`${body.week_start}T00:00:00Z`).getUTCDay() !== 1) {
+        const fields = [{ loc: ["body", "week_start"], msg: "A week starts on a Monday." }];
+        return error(422, "validation_failed", { fields });
+      }
+      if (
+        timesheets.some(
+          (t) => t.contract_id === body.contract_id && t.week_start === body.week_start,
+        )
+      )
+        return error(409, "conflict");
+      const sheet: TimesheetOut = {
+        id: crypto.randomUUID(),
+        contract_id: body.contract_id,
+        week_start: body.week_start,
+        hours: Number(body.hours).toFixed(2),
+        submitted_on: body.submitted_on ?? null,
+        approved_on: null,
+        status: body.submitted_on ? "submitted" : "draft",
+        working_days_waiting: 0,
+        created_at: new Date().toISOString(),
+      };
+      timesheets.push(sheet);
+      return json(sheet, 201);
+    }),
+    http.patch("/api/v1/timesheets/:id", async ({ request, params }) => {
+      const at = timesheets.findIndex((t) => t.id === params.id);
+      const current = timesheets[at];
+      if (!current) return error(404, "not_found");
+      const next = { ...current, ...((await request.json()) as TimesheetPatch) } as TimesheetOut;
+      next.status = next.approved_on ? "approved" : next.submitted_on ? "submitted" : "draft";
+      timesheets[at] = next;
+      return json(next);
+    }),
   ];
-  return { handlers, offers, contracts, accepted, undone, terms, reminders };
+  return { handlers, offers, contracts, accepted, undone, terms, reminders, timesheets };
 }

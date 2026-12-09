@@ -58,6 +58,14 @@ test("Ravi accepts an offer, then checks the contract's terms and extends it", a
   await expect(terms.getByText("1 of 11 checked · 1 to ask")).toBeVisible();
   await expectNoSeriousAccessibilityProblems(page);
 
+  const timesheets = page.getByRole("region", { name: "Timesheets" });
+  await timesheets.getByLabel("Week starting (a Monday)").fill("2027-03-01");
+  await timesheets.getByLabel("Hours").fill("40");
+  await timesheets.getByRole("button", { name: "Add week" }).click();
+  await timesheets.getByRole("button", { name: "Mark submitted" }).click();
+  await expect(timesheets.getByText("Submitted", { exact: true })).toBeVisible();
+  await expectNoSeriousAccessibilityProblems(page);
+
   const extend = page.getByRole("form", { name: "Extend the contract" });
   await extend.getByLabel("New end date").fill("2027-12-31");
   await extend.getByRole("button", { name: "Save extension" }).click();
