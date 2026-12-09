@@ -5,6 +5,10 @@ import type {
   ApplicationCreateIn,
   ApplicationOut,
   ApplicationUpdateIn,
+  ApplicationViewIn,
+  ApplicationViewOut,
+  BulkResult,
+  BulkUpdateIn,
   ContactDetails,
   DismissIn,
   DeletionOut,
@@ -51,6 +55,37 @@ const JOBS = [...TEST_JOBS, CONTRACT_JOB];
 
 // Saved jobs live only in this page's memory, so a reload starts empty.
 const saved = new Map<string, ApplicationOut>();
+const views = new Map<string, ApplicationViewOut>();
+
+// shortcut: the mock does not check the stage rules; the real API does.
+function bulkChange(body: BulkUpdateIn, item: BulkUpdateIn["items"][number]): BulkResult {
+  const current = [...saved.values()].find((a) => a.id === item.id);
+  if (!current) return { id: item.id, outcome: "not_found", application: null };
+  if (current.version !== item.version)
+    return { id: item.id, outcome: "conflict", application: null };
+  const tag = (body.tag ?? "").toLowerCase();
+  const next: ApplicationOut = {
+    ...current,
+    stage: body.stage ?? current.stage,
+    tags:
+      body.action === "add_tag" && !current.tags.includes(tag)
+        ? [...current.tags, tag]
+        : body.action === "remove_tag"
+          ? current.tags.filter((t) => t !== tag)
+          : current.tags,
+    archived_at:
+      body.action === "archive"
+        ? (current.archived_at ?? new Date().toISOString())
+        : body.action === "unarchive"
+          ? null
+          : current.archived_at,
+  };
+  if (JSON.stringify(next) === JSON.stringify(current))
+    return { id: item.id, outcome: "unchanged", application: current };
+  const changed = { ...next, version: current.version + 1 };
+  saved.set(current.job.id, changed);
+  return { id: item.id, outcome: "changed", application: changed };
+}
 
 // An e2e test sets this key to start as a new person who still has to accept the terms.
 const NEW_PERSON = "careeros.mock.new-person";
@@ -227,12 +262,43 @@ export const worker = setupWorker(
     return HttpResponse.json(saved.get(job.id), { status: 201 });
   }),
   http.get("/api/v1/applications", ({ request }) => {
-    const stages = new URL(request.url).searchParams.getAll("stage");
+    const params = new URL(request.url).searchParams;
+    const stages = params.getAll("stage");
+    const tag = params.get("tag");
+    const archived = params.get("archived") === "true";
     const items = [...saved.values()].filter(
-      (a) => stages.length === 0 || stages.includes(a.stage),
+      (a) =>
+        (stages.length === 0 || stages.includes(a.stage)) &&
+        (!tag || a.tags.includes(tag)) &&
+        (a.archived_at !== null) === archived,
     );
+    if (params.get("sort") === "changed_asc") items.reverse();
     return HttpResponse.json(applicationPage(items));
   }),
+  http.post("/api/v1/applications/bulk", async ({ request }) => {
+    const body = (await request.json()) as BulkUpdateIn;
+    return HttpResponse.json({ results: body.items.map((item) => bulkChange(body, item)) });
+  }),
+  http.get("/api/v1/applications/views", () =>
+    HttpResponse.json([...views.values()].sort((a, b) => a.name.localeCompare(b.name))),
+  ),
+  http.post("/api/v1/applications/views", async ({ request }) => {
+    const body = (await request.json()) as ApplicationViewIn;
+    const before = [...views.values()].find((v) => v.name === body.name);
+    const view = {
+      id: before?.id ?? crypto.randomUUID(),
+      name: body.name,
+      settings: body.settings,
+      updated_at: new Date().toISOString(),
+    };
+    views.set(view.id, view);
+    return HttpResponse.json(view, { status: before ? 200 : 201 });
+  }),
+  http.delete("/api/v1/applications/views/:id", ({ params }) =>
+    views.delete(String(params.id))
+      ? new HttpResponse(null, { status: 204 })
+      : HttpResponse.json({ error: { code: "not_found", message: "" } }, { status: 404 }),
+  ),
   http.get("/api/v1/applications/:id", ({ params }) => {
     const current = [...saved.values()].find((a) => a.id === params.id);
     return current

@@ -73,7 +73,8 @@ describe("Applications", () => {
 
     const table = await screen.findByRole("table");
     const rows = within(table).getAllByRole("row").slice(1);
-    expect(rows.map((row) => within(row).getAllByRole("cell")[0]?.textContent)).toEqual([
+    // Cell 0 is the row's select box.
+    expect(rows.map((row) => within(row).getAllByRole("cell")[1]?.textContent)).toEqual([
       "Senior Data Engineer",
       "Java Backend Developer",
     ]);

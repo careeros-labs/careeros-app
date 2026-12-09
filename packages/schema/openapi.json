@@ -317,6 +317,18 @@
             ],
             "title": "Applied At"
           },
+          "archived_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Archived At"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -353,6 +365,13 @@
             "title": "Stage Changed At",
             "type": "string"
           },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Tags",
+            "type": "array"
+          },
           "version": {
             "title": "Version",
             "type": "integer"
@@ -365,6 +384,8 @@
           "applied_at",
           "created_at",
           "version",
+          "tags",
+          "archived_at",
           "job"
         ],
         "title": "ApplicationOut",
@@ -396,6 +417,55 @@
           "stage"
         ],
         "title": "ApplicationUpdateIn",
+        "type": "object"
+      },
+      "ApplicationViewIn": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/ViewSettings"
+          }
+        },
+        "required": [
+          "name",
+          "settings"
+        ],
+        "title": "ApplicationViewIn",
+        "type": "object"
+      },
+      "ApplicationViewOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/ViewSettings"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "settings",
+          "updated_at"
+        ],
+        "title": "ApplicationViewOut",
         "type": "object"
       },
       "AssumptionOut": {
@@ -694,6 +764,153 @@
           "told"
         ],
         "title": "BriefingOut",
+        "type": "object"
+      },
+      "BulkItem": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "version": {
+            "description": "The version you loaded; an older one gives conflict",
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "version"
+        ],
+        "title": "BulkItem",
+        "type": "object"
+      },
+      "BulkResult": {
+        "description": "changed; unchanged (it already was so); conflict (your version is old: reload);\nnot_found; too_many_tags (it has 20 tags already). `application` is the row after a change\nor when unchanged, else null.",
+        "properties": {
+          "application": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ApplicationOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "outcome": {
+            "enum": [
+              "changed",
+              "unchanged",
+              "conflict",
+              "not_found",
+              "too_many_tags"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "outcome",
+          "application"
+        ],
+        "title": "BulkResult",
+        "type": "object"
+      },
+      "BulkUpdateIn": {
+        "additionalProperties": false,
+        "description": "One action on up to 100 applications. set_stage needs `stage`; add_tag and remove_tag\nneed `tag`; archive and unarchive need neither.",
+        "properties": {
+          "action": {
+            "enum": [
+              "set_stage",
+              "add_tag",
+              "remove_tag",
+              "archive",
+              "unarchive"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/BulkItem"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Items",
+            "type": "array"
+          },
+          "stage": {
+            "anyOf": [
+              {
+                "enum": [
+                  "saved",
+                  "applied",
+                  "submitted_by_vendor",
+                  "screening",
+                  "assessment",
+                  "interview",
+                  "offer",
+                  "negotiating",
+                  "accepted",
+                  "rejected",
+                  "withdrawn",
+                  "ghosted"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stage"
+          },
+          "tag": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "minLength": 1,
+                "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tag"
+          }
+        },
+        "required": [
+          "action",
+          "items"
+        ],
+        "title": "BulkUpdateIn",
+        "type": "object"
+      },
+      "BulkUpdateOut": {
+        "properties": {
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/BulkResult"
+            },
+            "title": "Results",
+            "type": "array"
+          }
+        },
+        "required": [
+          "results"
+        ],
+        "title": "BulkUpdateOut",
         "type": "object"
       },
       "CallIn": {
@@ -10071,7 +10288,7 @@
             "type": "string"
           },
           "waiting_since": {
-            "description": "When the stage last changed",
+            "description": "Last sign of life: the stage change, or for a follow-up the latest timeline row or interview round",
             "format": "date-time",
             "title": "Waiting Since",
             "type": "string"
@@ -10101,6 +10318,11 @@
             "title": "Interviews Soon",
             "type": "integer"
           },
+          "maybe_ghosted": {
+            "description": "Applications the follow-ups rule calls maybe ghosted (GET /follow-ups, reason maybe_ghosted); they are not in follow_ups_due",
+            "title": "Maybe Ghosted",
+            "type": "integer"
+          },
           "new_matches": {
             "title": "New Matches",
             "type": "integer"
@@ -10114,7 +10336,8 @@
           "follow_ups_due",
           "new_matches",
           "saved_not_applied",
-          "interviews_soon"
+          "interviews_soon",
+          "maybe_ghosted"
         ],
         "title": "TodayCounts",
         "type": "object"
@@ -10125,7 +10348,7 @@
             "$ref": "#/components/schemas/TodayCounts"
           },
           "follow_ups_due": {
-            "description": "Applied, submitted by a vendor or screening, no change for 7 days; oldest first; at most 7",
+            "description": "The follow-ups due that GET /follow-ups lists with reason follow_up (one rule for both); oldest first; at most 7",
             "items": {
               "$ref": "#/components/schemas/TodayApplication"
             },
@@ -10677,6 +10900,82 @@
           "max_rate_per_hour"
         ],
         "title": "VendorScorecard",
+        "type": "object"
+      },
+      "ViewSettings": {
+        "additionalProperties": false,
+        "properties": {
+          "archived": {
+            "default": false,
+            "title": "Archived",
+            "type": "boolean"
+          },
+          "columns": {
+            "default": [
+              "company",
+              "stage",
+              "changed",
+              "interviews",
+              "tags"
+            ],
+            "items": {
+              "enum": [
+                "company",
+                "stage",
+                "changed",
+                "interviews",
+                "tags"
+              ],
+              "type": "string"
+            },
+            "maxItems": 5,
+            "title": "Columns",
+            "type": "array"
+          },
+          "layout": {
+            "default": "table",
+            "enum": [
+              "table",
+              "board"
+            ],
+            "title": "Layout",
+            "type": "string"
+          },
+          "sort": {
+            "default": "changed_desc",
+            "enum": [
+              "changed_desc",
+              "changed_asc"
+            ],
+            "title": "Sort",
+            "type": "string"
+          },
+          "tab": {
+            "default": "active",
+            "enum": [
+              "active",
+              "closed",
+              "interviews"
+            ],
+            "title": "Tab",
+            "type": "string"
+          },
+          "tag": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "minLength": 1,
+                "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tag"
+          }
+        },
+        "title": "ViewSettings",
         "type": "object"
       },
       "WeekCount": {
@@ -11390,6 +11689,7 @@
     },
     "/api/v1/applications": {
       "get": {
+        "description": "Newest stage change first (sort=changed_asc: oldest first). Archived ones are left out\nunless archived=true, which lists only them. A cursor belongs to the sort it came from.",
         "operationId": "listApplications",
         "parameters": [
           {
@@ -11424,6 +11724,51 @@
                 }
               ],
               "title": "Stage"
+            }
+          },
+          {
+            "in": "query",
+            "name": "tag",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 40,
+                  "minLength": 1,
+                  "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tag"
+            }
+          },
+          {
+            "description": "true lists only archived ones",
+            "in": "query",
+            "name": "archived",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "true lists only archived ones",
+              "title": "Archived",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "changed_desc",
+              "enum": [
+                "changed_desc",
+                "changed_asc"
+              ],
+              "title": "Sort",
+              "type": "string"
             }
           },
           {
@@ -11640,6 +11985,106 @@
         ]
       }
     },
+    "/api/v1/applications/bulk": {
+      "post": {
+        "description": "One action on up to 100 applications, each with the version you loaded. Always 200: every\nrow has its own outcome, so a conflict on one row never stops the others. Undo = send the\nopposite action with the versions this answer gave.",
+        "operationId": "bulkUpdateApplications",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkUpdateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BulkUpdateOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Bulk Update Applications",
+        "tags": [
+          "applications"
+        ]
+      }
+    },
     "/api/v1/applications/export.csv": {
       "get": {
         "description": "Every application of the workspace as a CSV file Excel opens. Times are UTC. A cell that\nstarts with = + - @, a tab or a line break gets a leading ' so Excel never runs it.",
@@ -11725,6 +12170,291 @@
           }
         },
         "summary": "Export Applications",
+        "tags": [
+          "applications"
+        ]
+      }
+    },
+    "/api/v1/applications/views": {
+      "get": {
+        "operationId": "listApplicationViews",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ApplicationViewOut"
+                  },
+                  "title": "Response Listapplicationviews",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "List Application Views",
+        "tags": [
+          "applications"
+        ]
+      },
+      "post": {
+        "description": "201 for a new name; 200 when you already have a view with this name (it is replaced).\n409 view_cap_reached past 30 views.",
+        "operationId": "saveApplicationView",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplicationViewIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationViewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Save Application View",
+        "tags": [
+          "applications"
+        ]
+      }
+    },
+    "/api/v1/applications/views/{view_id}": {
+      "delete": {
+        "operationId": "deleteApplicationView",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "view_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "View Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Delete Application View",
         "tags": [
           "applications"
         ]

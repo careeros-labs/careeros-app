@@ -62,7 +62,7 @@ def job_ids(client: TestClient, marker: str) -> dict[str, str]:
 
 
 def track(client: TestClient, admin_db: str, job_id: str, stage: str, age: timedelta) -> str:
-    """An application in `stage` that has not changed for `age`."""
+    """An application in `stage` with no sign of life for `age`: its whole history is older."""
     app = client.post("/api/v1/applications", json={"job_id": job_id}).json()
     if stage != "saved":
         moved = client.patch(
@@ -74,6 +74,10 @@ def track(client: TestClient, admin_db: str, job_id: str, stage: str, age: timed
     with psycopg.connect(admin_db, autocommit=True) as conn:
         conn.execute(
             "UPDATE applications SET stage_changed_at = now() - %s WHERE id = %s",
+            (age, app["id"]),
+        )
+        conn.execute(
+            "UPDATE application_events SET at = now() - %s WHERE application_id = %s",
             (age, app["id"]),
         )
     application_id: str = app["id"]
@@ -111,7 +115,7 @@ async def test_co_trk_04_follow_ups_are_due_after_7_days_oldest_first(
         apps = {
             "ten": track(client, admin_db, ids["ten"], "applied", days(10)),
             "seven": track(client, admin_db, ids["seven"], "applied", days(7, 1)),
-            "almost": track(client, admin_db, ids["almost"], "applied", days(7, -60)),
+            "almost": track(client, admin_db, ids["almost"], "applied", days(6)),
             "screen": track(client, admin_db, ids["screen"], "screening", days(8)),
             "vendor": track(client, admin_db, ids["vendor"], "submitted_by_vendor", days(9)),
             "interview": track(client, admin_db, ids["interview"], "interview", days(20)),
@@ -123,22 +127,18 @@ async def test_co_trk_04_follow_ups_are_due_after_7_days_oldest_first(
     assert response.status_code == 200, response.text
     body = response.json()
     due = body["follow_ups_due"]
-    assert [item["id"] for item in due] == [apps[n] for n in ("ten", "vendor", "screen", "seven")]
+    # Moving into Screening is itself a reply, so the follow-up rule never nudges it.
+    assert [item["id"] for item in due] == [apps[n] for n in ("ten", "vendor", "seven")]
     assert meeras not in [item["id"] for item in due]
-    assert [item["days_waiting"] for item in due] == [10, 9, 8, 7]
-    assert [item["stage"] for item in due] == [
-        "applied",
-        "submitted_by_vendor",
-        "screening",
-        "applied",
-    ]
+    assert [item["days_waiting"] for item in due] == [10, 9, 7]
+    assert [item["stage"] for item in due] == ["applied", "submitted_by_vendor", "applied"]
     first = due[0]
     assert first["job_id"] == ids["ten"]
     assert first["job_title"] == f"Zebra Keeper {marker} ten"
     assert first["company_name"] == f"Zebra Park {marker}"
     assert f"Zebra Park {marker}" in first["next_step"]
     assert all(item["next_step"] for item in due)
-    assert body["counts"]["follow_ups_due"] == 4
+    assert body["counts"]["follow_ups_due"] == 3
     assert body["new_matches"] == []  # no profile yet: no fit, so nothing is called a match
     assert body["saved_not_applied"] == []
 
@@ -293,6 +293,7 @@ def test_g40_an_empty_account_gets_empty_lists(world: World) -> None:
             "new_matches": 0,
             "saved_not_applied": 0,
             "interviews_soon": 0,
+            "maybe_ghosted": 0,
         },
     }
 
@@ -303,3 +304,82 @@ def test_g40_not_signed_in_is_401(world: World) -> None:
         response = client.get(TODAY)
     assert response.status_code == 401
     assert response.json()["error"]["code"] == "unauthenticated"
+
+
+async def test_co_trk_04_an_archived_application_is_never_due(
+    ingest_pool: AsyncConnectionPool, world: World, admin_db: str
+) -> None:
+    marker = f"zq{uuid7().hex[-10:]}"
+    await post_jobs(ingest_pool, marker, {"kept": ({}, 30), "shelved": ({}, 30)})
+    with signed_in_client(fresh_email()) as client:
+        ids = job_ids(client, marker)
+        kept = track(client, admin_db, ids["kept"], "applied", days(10))
+        shelved = track(client, admin_db, ids["shelved"], "applied", days(10))
+        version = client.get(f"/api/v1/applications/{shelved}").json()["version"]
+        client.post(
+            "/api/v1/applications/bulk",
+            json={"action": "archive", "items": [{"id": shelved, "version": version}]},
+        )
+        body = client.get(TODAY).json()
+    assert [item["id"] for item in body["follow_ups_due"]] == [kept]
+    assert body["counts"]["follow_ups_due"] == 1
+
+
+async def test_co_met_01_today_and_follow_ups_use_one_definition_of_due(
+    ingest_pool: AsyncConnectionPool, world: World, admin_db: str
+) -> None:
+    marker = f"zq{uuid7().hex[-10:]}"
+    await post_jobs(ingest_pool, marker, {"nudged": ({}, 30), "quiet": ({}, 30)})
+    with signed_in_client(fresh_email()) as client:
+        ids = job_ids(client, marker)
+        nudged = track(client, admin_db, ids["nudged"], "applied", days(9))
+        quiet = track(client, admin_db, ids["quiet"], "applied", days(8))
+        sent = client.post(f"/api/v1/applications/{nudged}/events", json={"type": "follow_up_sent"})
+        assert sent.status_code == 201, sent.text
+        today = client.get(TODAY).json()
+        follow_ups = client.get("/api/v1/follow-ups").json()["items"]
+    due = [i["application_id"] for i in follow_ups if i["reason"] == "follow_up"]
+    assert [item["id"] for item in today["follow_ups_due"]] == due == [quiet]
+    assert today["counts"]["follow_ups_due"] == len(due)
+
+
+async def test_co_int_01_an_archived_applications_interview_is_not_coming_up(
+    ingest_pool: AsyncConnectionPool, world: World, admin_db: str
+) -> None:
+    marker = f"zq{uuid7().hex[-10:]}"
+    await post_jobs(ingest_pool, marker, {"one": ({}, 30)})
+    with signed_in_client(fresh_email()) as client:
+        app = track(client, admin_db, job_ids(client, marker)["one"], "interview", days(1))
+        starts = (datetime.now(UTC) + days(1)).isoformat()
+        made = client.post(
+            f"/api/v1/applications/{app}/rounds",
+            json={"round_type": "vendor_screen", "starts_at": starts, "other_tz": "UTC"},
+        )
+        assert made.status_code == 201, made.text
+        before = client.get(TODAY).json()["counts"]["interviews_soon"]
+        version = client.get(f"/api/v1/applications/{app}").json()["version"]
+        client.post(
+            "/api/v1/applications/bulk",
+            json={"action": "archive", "items": [{"id": app, "version": version}]},
+        )
+        body = client.get(TODAY).json()
+    assert before == 1
+    assert body["interviews_soon"] == []
+    assert body["counts"]["interviews_soon"] == 0
+
+
+async def test_co_trk_01_today_counts_applications_that_look_ghosted(
+    ingest_pool: AsyncConnectionPool, world: World, admin_db: str
+) -> None:
+    marker = f"zq{uuid7().hex[-10:]}"
+    await post_jobs(ingest_pool, marker, {"silent": ({}, 30), "due": ({}, 30)})
+    with signed_in_client(fresh_email()) as client:
+        ids = job_ids(client, marker)
+        silent = track(client, admin_db, ids["silent"], "applied", days(30))
+        track(client, admin_db, ids["due"], "applied", days(8))
+        body = client.get(TODAY).json()
+        follow_ups = client.get("/api/v1/follow-ups").json()["items"]
+    ghosted = [i["application_id"] for i in follow_ups if i["reason"] == "maybe_ghosted"]
+    assert ghosted == [silent]
+    assert body["counts"]["maybe_ghosted"] == len(ghosted)
+    assert silent not in [item["id"] for item in body["follow_ups_due"]]

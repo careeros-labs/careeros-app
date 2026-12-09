@@ -16,8 +16,12 @@ import { STAGE_LABELS } from "../../lib/stages";
 import { PageHeader } from "../../shell/page-header";
 import { placeById } from "../../shell/places";
 import { ApplicationsBoard, ApplicationsTable } from "./application-views";
+import { BulkBar } from "./bulk-bar";
 import { InterviewsTab } from "./interviews-tab";
 import { FollowUps } from "./follow-ups";
+import { type ListSettings, readSettings } from "./list-settings";
+import { ListFilters } from "./list-filters";
+import { SavedViews } from "./saved-views";
 import { cacheApplication, reloadTracker } from "./stage-select";
 import { type Tab, stagesIn } from "./stage-groups";
 
@@ -25,9 +29,15 @@ const applications = placeById("applications");
 const UNDO_MS = 10_000;
 
 // orval makes no infinite-query hook, so the generated listApplications and its key are used here.
-function useApplicationPages(tab: Tab, view: "table" | "board", enabled: boolean) {
+function useApplicationPages(tab: Tab, settings: ListSettings, enabled: boolean) {
   // The board asks once for up to 100 and groups them here.
-  const params = { stage: stagesIn(tab), limit: view === "board" ? 100 : 25 };
+  const params = {
+    stage: stagesIn(tab),
+    limit: settings.layout === "board" ? 100 : 25,
+    ...(settings.tag && { tag: settings.tag }),
+    ...(settings.archived && { archived: true }),
+    ...(settings.sort === "changed_asc" && { sort: settings.sort }),
+  };
   return useInfiniteQuery({
     queryKey: [...getListApplicationsQueryKey(params), "pages"],
     queryFn: ({ pageParam, signal }) =>
@@ -49,11 +59,13 @@ type Moved = {
 export function ApplicationsPage() {
   const me = useGetMe();
   const [url, setUrl] = useSearchParams();
-  const interviews = url.get("tab") === "interviews";
-  const tab: Tab = url.get("tab") === "closed" ? "closed" : "active";
-  const view = url.get("view") === "board" ? "board" : "table";
-  const pages = useApplicationPages(tab, view, !interviews);
+  const settings = readSettings(url);
+  const interviews = settings.tab === "interviews";
+  const tab: Tab = settings.tab === "closed" ? "closed" : "active";
+  const view = settings.layout;
+  const pages = useApplicationPages(tab, settings, !interviews);
   const queryClient = useQueryClient();
+  const [selection, setSelection] = useState<ReadonlySet<string>>(new Set());
 
   const [moved, setMoved] = useState<Moved | null>(null);
   const hideTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -82,7 +94,7 @@ export function ApplicationsPage() {
   }
 
   // The default value leaves the URL, so the plain /applications link stays the same page.
-  function choose(key: "tab" | "view", value: string, fallback: string) {
+  function choose(key: string, value: string, fallback: string) {
     setUrl((current) => {
       const next = new URLSearchParams(current);
       if (value === fallback) next.delete(key);
@@ -102,10 +114,12 @@ export function ApplicationsPage() {
 
   const items = pages.data?.pages.flatMap((page) => page.items) ?? [];
   const views = { onMoved: showMoved, items };
+  const selected = items.filter((item) => selection.has(item.id));
 
   return (
     <>
       <PageHeader title={applications.label} purpose={applications.purpose} />
+      <SavedViews />
       <div className="mb-4 flex flex-wrap items-center gap-4">
         <fieldset className="flex gap-1.5">
           <legend className="sr-only">Show</legend>
@@ -135,6 +149,14 @@ export function ApplicationsPage() {
           </Chip>
         </fieldset>
       </div>
+      {!interviews && <ListFilters key={settings.tag} settings={settings} choose={choose} />}
+      {!interviews && view === "table" && (
+        <BulkBar
+          selected={selected}
+          archived={settings.archived}
+          onClear={() => setSelection(new Set())}
+        />
+      )}
       <output className="block">
         {moved && !undo.isPending && (
           <span className="inline-flex items-center gap-3 rounded-full bg-ink px-4 py-2 text-page">
@@ -166,7 +188,9 @@ export function ApplicationsPage() {
           <SecondaryButton onClick={() => void pages.refetch()}>Try again</SecondaryButton>
         </div>
       ) : items.length === 0 ? (
-        tab === "active" ? (
+        settings.tag || settings.archived ? (
+          <p className="py-6">Nothing matches these filters.</p>
+        ) : tab === "active" ? (
           <div className="flex flex-col items-start gap-2 py-6">
             <p>No applications yet. Save a job in Jobs and it shows up here.</p>
             <Link to="/jobs" className="font-medium text-primary underline">
@@ -179,7 +203,12 @@ export function ApplicationsPage() {
       ) : view === "board" ? (
         <ApplicationsBoard {...views} stages={stagesIn(tab)} />
       ) : (
-        <ApplicationsTable {...views} />
+        <ApplicationsTable
+          {...views}
+          columns={settings.columns}
+          selection={selection}
+          onSelect={setSelection}
+        />
       )}
       {!interviews && pages.hasNextPage && (
         <div className="mt-4">

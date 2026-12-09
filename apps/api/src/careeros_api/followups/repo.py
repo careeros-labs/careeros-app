@@ -38,6 +38,7 @@ SELECT a.id, a.stage,
 FROM applications a
 LEFT JOIN application_events e ON e.workspace_id = a.workspace_id AND e.application_id = a.id
 WHERE a.workspace_id = %(workspace_id)s AND a.user_id = %(user_id)s AND a.stage = ANY(%(stages)s)
+  AND a.archived_at IS NULL
 GROUP BY a.id
 """).format(reply=sql.SQL(REPLY_EVENT))
 

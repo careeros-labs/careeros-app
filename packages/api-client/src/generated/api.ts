@@ -128,11 +128,13 @@ export const ApplicationOutStage = {
 
 export interface ApplicationOut {
   applied_at: string | null;
+  archived_at: string | null;
   created_at: string;
   id: string;
   job: ApplicationJobOut;
   stage: ApplicationOutStage;
   stage_changed_at: string;
+  tags: string[];
   version: number;
 }
 
@@ -161,6 +163,68 @@ export const ApplicationUpdateInStage = {
 
 export interface ApplicationUpdateIn {
   stage: ApplicationUpdateInStage;
+}
+
+export type ViewSettingsColumnsItem = typeof ViewSettingsColumnsItem[keyof typeof ViewSettingsColumnsItem];
+
+
+export const ViewSettingsColumnsItem = {
+  company: 'company',
+  stage: 'stage',
+  changed: 'changed',
+  interviews: 'interviews',
+  tags: 'tags',
+} as const;
+
+export type ViewSettingsLayout = typeof ViewSettingsLayout[keyof typeof ViewSettingsLayout];
+
+
+export const ViewSettingsLayout = {
+  table: 'table',
+  board: 'board',
+} as const;
+
+export type ViewSettingsSort = typeof ViewSettingsSort[keyof typeof ViewSettingsSort];
+
+
+export const ViewSettingsSort = {
+  changed_desc: 'changed_desc',
+  changed_asc: 'changed_asc',
+} as const;
+
+export type ViewSettingsTab = typeof ViewSettingsTab[keyof typeof ViewSettingsTab];
+
+
+export const ViewSettingsTab = {
+  active: 'active',
+  closed: 'closed',
+  interviews: 'interviews',
+} as const;
+
+export interface ViewSettings {
+  archived?: boolean;
+  /** @maxItems 5 */
+  columns?: ViewSettingsColumnsItem[];
+  layout?: ViewSettingsLayout;
+  sort?: ViewSettingsSort;
+  tab?: ViewSettingsTab;
+  tag?: string | null;
+}
+
+export interface ApplicationViewIn {
+  /**
+     * @minLength 1
+     * @maxLength 60
+     */
+  name: string;
+  settings: ViewSettings;
+}
+
+export interface ApplicationViewOut {
+  id: string;
+  name: string;
+  settings: ViewSettings;
+  updated_at: string;
 }
 
 export type AssumptionOutLabel = typeof AssumptionOutLabel[keyof typeof AssumptionOutLabel];
@@ -344,6 +408,85 @@ export interface BriefingOut {
   last_call: CallOut | null;
   open_promises: PromiseOut[];
   told: ToldSummary;
+}
+
+export interface BulkItem {
+  id: string;
+  /**
+     * The version you loaded; an older one gives conflict
+     * @minimum 1
+     */
+  version: number;
+}
+
+export type BulkResultOutcome = typeof BulkResultOutcome[keyof typeof BulkResultOutcome];
+
+
+export const BulkResultOutcome = {
+  changed: 'changed',
+  unchanged: 'unchanged',
+  conflict: 'conflict',
+  not_found: 'not_found',
+  too_many_tags: 'too_many_tags',
+} as const;
+
+/**
+ * changed; unchanged (it already was so); conflict (your version is old: reload);
+ * not_found; too_many_tags (it has 20 tags already). `application` is the row after a change
+ * or when unchanged, else null.
+ */
+export interface BulkResult {
+  application: ApplicationOut | null;
+  id: string;
+  outcome: BulkResultOutcome;
+}
+
+export type BulkUpdateInAction = typeof BulkUpdateInAction[keyof typeof BulkUpdateInAction];
+
+
+export const BulkUpdateInAction = {
+  set_stage: 'set_stage',
+  add_tag: 'add_tag',
+  remove_tag: 'remove_tag',
+  archive: 'archive',
+  unarchive: 'unarchive',
+} as const;
+
+export type BulkUpdateInStage = typeof BulkUpdateInStage[keyof typeof BulkUpdateInStage] | null;
+
+
+export const BulkUpdateInStage = {
+  saved: 'saved',
+  applied: 'applied',
+  submitted_by_vendor: 'submitted_by_vendor',
+  screening: 'screening',
+  assessment: 'assessment',
+  interview: 'interview',
+  offer: 'offer',
+  negotiating: 'negotiating',
+  accepted: 'accepted',
+  rejected: 'rejected',
+  withdrawn: 'withdrawn',
+  ghosted: 'ghosted',
+} as const;
+
+/**
+ * One action on up to 100 applications. set_stage needs `stage`; add_tag and remove_tag
+ * need `tag`; archive and unarchive need neither.
+ */
+export interface BulkUpdateIn {
+  action: BulkUpdateInAction;
+  /**
+     * @minItems 1
+     * @maxItems 100
+     */
+  items: BulkItem[];
+  stage?: BulkUpdateInStage;
+  tag?: string | null;
+}
+
+export interface BulkUpdateOut {
+  results: BulkResult[];
 }
 
 export type PromiseInWhoOwes = typeof PromiseInWhoOwes[keyof typeof PromiseInWhoOwes];
@@ -3299,7 +3442,7 @@ export interface TodayApplication {
   /** One suggested next step, in plain words */
   next_step: string;
   stage: TodayApplicationStage;
-  /** When the stage last changed */
+  /** Last sign of life: the stage change, or for a follow-up the latest timeline row or interview round */
   waiting_since: string;
 }
 
@@ -3310,13 +3453,15 @@ export interface TodayApplication {
 export interface TodayCounts {
   follow_ups_due: number;
   interviews_soon: number;
+  /** Applications the follow-ups rule calls maybe ghosted (GET /follow-ups, reason maybe_ghosted); they are not in follow_ups_due */
+  maybe_ghosted: number;
   new_matches: number;
   saved_not_applied: number;
 }
 
 export interface TodayOut {
   counts: TodayCounts;
-  /** Applied, submitted by a vendor or screening, no change for 7 days; oldest first; at most 7 */
+  /** The follow-ups due that GET /follow-ups lists with reason follow_up (one rule for both); oldest first; at most 7 */
   follow_ups_due: TodayApplication[];
   /** Interview rounds not ended yet that start within 7 days; soonest first; at most 7 */
   interviews_soon: InterviewOut[];
@@ -3440,6 +3585,10 @@ export interface VendorPatch {
 
 export type ListApplicationsParams = {
   stage?: ('saved' | 'applied' | 'submitted_by_vendor' | 'screening' | 'assessment' | 'interview' | 'offer' | 'negotiating' | 'accepted' | 'rejected' | 'withdrawn' | 'ghosted')[] | null;
+  tag?: string | null;
+  /** true lists only archived ones */
+  archived?: boolean;
+  sort?: ListApplicationsSort;
   /**
    * @minimum 1
    * @maximum 100
@@ -3447,6 +3596,14 @@ export type ListApplicationsParams = {
   limit?: number;
   cursor?: string | null;
 };
+
+export type ListApplicationsSort = typeof ListApplicationsSort[keyof typeof ListApplicationsSort];
+
+
+export const ListApplicationsSort = {
+  changed_desc: 'changed_desc',
+  changed_asc: 'changed_asc',
+} as const;
 
 export type ListPeopleParams = {
   /**
@@ -4454,6 +4611,8 @@ export const getListApplicationsUrl = (params?: ListApplicationsParams,) => {
 }
 
 /**
+ * Newest stage change first (sort=changed_asc: oldest first). Archived ones are left out
+ * unless archived=true, which lists only them. A cursor belongs to the sort it came from.
  * @summary List Applications
  */
 export const listApplications = async (params?: ListApplicationsParams, options?: Parameters<typeof apiFetch>[1]): Promise<ApplicationListOut> => {
@@ -4500,7 +4659,11 @@ export type ListApplicationsQueryResult = NonNullable<Awaited<ReturnType<typeof 
 export type ListApplicationsQueryError = ErrorOut
 
 
-/** @summary List Applications */
+/**
+ * Newest stage change first (sort=changed_asc: oldest first). Archived ones are left out
+ * unless archived=true, which lists only them. A cursor belongs to the sort it came from.
+ * @summary List Applications
+ */
 export function useListApplications<TData = Awaited<ReturnType<typeof listApplications>>, TError = ErrorOut>(
  params: undefined |  ListApplicationsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listApplications>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -4511,7 +4674,11 @@ export function useListApplications<TData = Awaited<ReturnType<typeof listApplic
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary List Applications */
+/**
+ * Newest stage change first (sort=changed_asc: oldest first). Archived ones are left out
+ * unless archived=true, which lists only them. A cursor belongs to the sort it came from.
+ * @summary List Applications
+ */
 export function useListApplications<TData = Awaited<ReturnType<typeof listApplications>>, TError = ErrorOut>(
  params?: ListApplicationsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listApplications>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -4522,12 +4689,20 @@ export function useListApplications<TData = Awaited<ReturnType<typeof listApplic
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary List Applications */
+/**
+ * Newest stage change first (sort=changed_asc: oldest first). Archived ones are left out
+ * unless archived=true, which lists only them. A cursor belongs to the sort it came from.
+ * @summary List Applications
+ */
 export function useListApplications<TData = Awaited<ReturnType<typeof listApplications>>, TError = ErrorOut>(
  params?: ListApplicationsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listApplications>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary List Applications */
+/**
+ * Newest stage change first (sort=changed_asc: oldest first). Archived ones are left out
+ * unless archived=true, which lists only them. A cursor belongs to the sort it came from.
+ * @summary List Applications
+ */
 export function useListApplications<TData = Awaited<ReturnType<typeof listApplications>>, TError = ErrorOut>(
  params?: ListApplicationsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listApplications>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
@@ -4624,6 +4799,86 @@ export const useCreateApplication = <TError = ErrorOut,
         TContext
       > => {
       return useMutation(getCreateApplicationMutationOptions(options), queryClient);
+    }
+
+export const getBulkUpdateApplicationsUrl = () => {
+
+
+
+
+  return `/api/v1/applications/bulk`
+}
+
+/**
+ * One action on up to 100 applications, each with the version you loaded. Always 200: every
+ * row has its own outcome, so a conflict on one row never stops the others. Undo = send the
+ * opposite action with the versions this answer gave.
+ * @summary Bulk Update Applications
+ */
+export const bulkUpdateApplications = async (bulkUpdateIn: BulkUpdateIn, options?: Parameters<typeof apiFetch>[1]): Promise<BulkUpdateOut> => {
+
+  return apiFetch<BulkUpdateOut>(getBulkUpdateApplicationsUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(bulkUpdateIn)
+  }
+);}
+
+
+
+
+
+export const getBulkUpdateApplicationsMutationKey = () => ['bulkUpdateApplications'] as const;
+
+export const getBulkUpdateApplicationsMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof bulkUpdateApplications>>, TError,BulkUpdateApplicationsMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof bulkUpdateApplications>>, TError,BulkUpdateApplicationsMutationVariables, TContext> => {
+
+const mutationKey = getBulkUpdateApplicationsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof bulkUpdateApplications>>, BulkUpdateApplicationsMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  bulkUpdateApplications(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type BulkUpdateApplicationsMutationResult = NonNullable<Awaited<ReturnType<typeof bulkUpdateApplications>>>
+    export type BulkUpdateApplicationsMutationBody = BulkUpdateIn
+    export type BulkUpdateApplicationsMutationError = ErrorOut
+    export type BulkUpdateApplicationsMutationVariables = {data: BulkUpdateIn}
+
+    /**
+ * One action on up to 100 applications, each with the version you loaded. Always 200: every
+ * row has its own outcome, so a conflict on one row never stops the others. Undo = send the
+ * opposite action with the versions this answer gave.
+ * @summary Bulk Update Applications
+ */
+export const useBulkUpdateApplications = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof bulkUpdateApplications>>, TError,BulkUpdateApplicationsMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof bulkUpdateApplications>>,
+        TError,
+        BulkUpdateApplicationsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getBulkUpdateApplicationsMutationOptions(options), queryClient);
     }
 
 export const getExportApplicationsUrl = () => {
@@ -4744,6 +4999,257 @@ export function useExportApplications<TData = Awaited<ReturnType<typeof exportAp
 
 
 
+
+export const getListApplicationViewsUrl = () => {
+
+
+
+
+  return `/api/v1/applications/views`
+}
+
+/**
+ * @summary List Application Views
+ */
+export const listApplicationViews = async ( options?: Parameters<typeof apiFetch>[1]): Promise<ApplicationViewOut[]> => {
+
+  return apiFetch<ApplicationViewOut[]>(getListApplicationViewsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListApplicationViewsQueryKey = () => {
+    return [
+    `/api/v1/applications/views`
+    ] as const;
+    }
+
+
+export const getListApplicationViewsQueryOptions = <TData = Awaited<ReturnType<typeof listApplicationViews>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listApplicationViews>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListApplicationViewsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listApplicationViews>>> = ({ signal }) => listApplicationViews({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listApplicationViews>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListApplicationViewsQueryResult = NonNullable<Awaited<ReturnType<typeof listApplicationViews>>>
+export type ListApplicationViewsQueryError = ErrorOut
+
+
+/** @summary List Application Views */
+export function useListApplicationViews<TData = Awaited<ReturnType<typeof listApplicationViews>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listApplicationViews>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listApplicationViews>>,
+          TError,
+          Awaited<ReturnType<typeof listApplicationViews>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Application Views */
+export function useListApplicationViews<TData = Awaited<ReturnType<typeof listApplicationViews>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listApplicationViews>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listApplicationViews>>,
+          TError,
+          Awaited<ReturnType<typeof listApplicationViews>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Application Views */
+export function useListApplicationViews<TData = Awaited<ReturnType<typeof listApplicationViews>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listApplicationViews>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Application Views */
+export function useListApplicationViews<TData = Awaited<ReturnType<typeof listApplicationViews>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listApplicationViews>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListApplicationViewsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getSaveApplicationViewUrl = () => {
+
+
+
+
+  return `/api/v1/applications/views`
+}
+
+/**
+ * 201 for a new name; 200 when you already have a view with this name (it is replaced).
+ * 409 view_cap_reached past 30 views.
+ * @summary Save Application View
+ */
+export const saveApplicationView = async (applicationViewIn: ApplicationViewIn, options?: Parameters<typeof apiFetch>[1]): Promise<ApplicationViewOut> => {
+
+  return apiFetch<ApplicationViewOut>(getSaveApplicationViewUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(applicationViewIn)
+  }
+);}
+
+
+
+
+
+export const getSaveApplicationViewMutationKey = () => ['saveApplicationView'] as const;
+
+export const getSaveApplicationViewMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveApplicationView>>, TError,SaveApplicationViewMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof saveApplicationView>>, TError,SaveApplicationViewMutationVariables, TContext> => {
+
+const mutationKey = getSaveApplicationViewMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof saveApplicationView>>, SaveApplicationViewMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  saveApplicationView(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SaveApplicationViewMutationResult = NonNullable<Awaited<ReturnType<typeof saveApplicationView>>>
+    export type SaveApplicationViewMutationBody = ApplicationViewIn
+    export type SaveApplicationViewMutationError = ErrorOut
+    export type SaveApplicationViewMutationVariables = {data: ApplicationViewIn}
+
+    /**
+ * 201 for a new name; 200 when you already have a view with this name (it is replaced).
+ * 409 view_cap_reached past 30 views.
+ * @summary Save Application View
+ */
+export const useSaveApplicationView = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveApplicationView>>, TError,SaveApplicationViewMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof saveApplicationView>>,
+        TError,
+        SaveApplicationViewMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSaveApplicationViewMutationOptions(options), queryClient);
+    }
+
+export const getDeleteApplicationViewUrl = (viewId: string,) => {
+
+
+
+
+  return `/api/v1/applications/views/${viewId}`
+}
+
+/**
+ * @summary Delete Application View
+ */
+export const deleteApplicationView = async (viewId: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getDeleteApplicationViewUrl(viewId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteApplicationViewMutationKey = () => ['deleteApplicationView'] as const;
+
+export const getDeleteApplicationViewMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteApplicationView>>, TError,DeleteApplicationViewMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteApplicationView>>, TError,DeleteApplicationViewMutationVariables, TContext> => {
+
+const mutationKey = getDeleteApplicationViewMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteApplicationView>>, DeleteApplicationViewMutationVariables> = (props) => {
+          const {viewId} = props ?? {};
+
+          return  deleteApplicationView(viewId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteApplicationViewMutationResult = NonNullable<Awaited<ReturnType<typeof deleteApplicationView>>>
+
+    export type DeleteApplicationViewMutationError = ErrorOut
+    export type DeleteApplicationViewMutationVariables = {viewId: string}
+
+    /** @summary Delete Application View */
+export const useDeleteApplicationView = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteApplicationView>>, TError,DeleteApplicationViewMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteApplicationView>>,
+        TError,
+        DeleteApplicationViewMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteApplicationViewMutationOptions(options), queryClient);
+    }
 
 export const getGetApplicationUrl = (applicationId: string,) => {
 

@@ -14,7 +14,10 @@ class TodayApplication(BaseModel):
     job_title: str
     company_name: str | None
     stage: ApplicationStage
-    waiting_since: datetime = Field(description="When the stage last changed")
+    waiting_since: datetime = Field(
+        description="Last sign of life: the stage change, or for a follow-up the latest timeline "
+        "row or interview round"
+    )
     days_waiting: int = Field(description="Whole days since then")
     next_step: str = Field(description="One suggested next step, in plain words")
 
@@ -27,12 +30,16 @@ class TodayCounts(BaseModel):
     new_matches: int
     saved_not_applied: int
     interviews_soon: int
+    maybe_ghosted: int = Field(
+        description="Applications the follow-ups rule calls maybe ghosted (GET /follow-ups, "
+        "reason maybe_ghosted); they are not in follow_ups_due"
+    )
 
 
 class TodayOut(BaseModel):
     follow_ups_due: list[TodayApplication] = Field(
-        description="Applied, submitted by a vendor or screening, no change for 7 days; oldest "
-        "first; at most 7"
+        description="The follow-ups due that GET /follow-ups lists with reason follow_up (one "
+        "rule for both); oldest first; at most 7"
     )
     new_matches: list[JobCard] = Field(
         description="Open jobs first seen in the last 24 hours with an excellent or good fit, not "

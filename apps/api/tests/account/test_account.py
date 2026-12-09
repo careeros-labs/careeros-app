@@ -41,6 +41,7 @@ PERSONAL = {
     "applications": "user_id",
     "interview_rounds": "user_id",
     "saved_searches": "user_id",
+    "application_views": "user_id",
     "account_exports": "user_id",
     "contacts": "user_id",
     "contact_applications": "user_id",
@@ -98,6 +99,14 @@ def fill_account(client: TestClient, marker: str) -> dict[str, Any]:
     note = {"type": "note", "note": "Lina will call on Friday."}
     added = client.post(f"/api/v1/applications/{application['id']}/events", json=note)
     assert added.status_code == 201, added.text
+    version = client.get(f"/api/v1/applications/{application['id']}").json()["version"]
+    shelved = client.post(
+        "/api/v1/applications/bulk",
+        json={"action": "archive", "items": [{"id": application["id"], "version": version}]},
+    )
+    assert shelved.json()["results"][0]["outcome"] == "changed", shelved.text
+    view = {"name": "Archived", "settings": {"archived": True}}
+    assert client.post("/api/v1/applications/views", json=view).status_code == 201
     waits = {"follow_up_days": 5, "ghost_days": 30}
     assert client.put("/api/v1/follow-ups/settings", json=waits).status_code == 200
     search = {"name": "Remote data", "filters": {"q": "data"}, "notify": True}
@@ -178,6 +187,8 @@ async def test_co_adm_01_export_holds_everything_the_person_owns_opened(
     assert "Spark and Kafka" in [line["text"] for line in data["resumes"][0]["lines"]]
     application = data["applications"][0]
     assert application["id"] == filled["application"]["id"]
+    assert application["archived_at"] is not None  # archived ones are the person's data too
+    assert data["application_views"][0]["name"] == "Archived"
     assert application["interview_rounds"][0]["notes"] == "Ask about the end client."
     notes = [e for e in application["timeline"] if e["type"] == "note"]
     assert [e["note"] for e in notes] == ["Lina will call on Friday."]

@@ -47,6 +47,8 @@ export const server = setupServer(
   http.get("/api/v1/sources/health", () => HttpResponse.json([])),
   http.get("/api/v1/plan", () => HttpResponse.json(makePlan())),
   http.get("/api/v1/admin/sources/suggestions", () => HttpResponse.json([])),
+  // No saved Applications views, unless a test says otherwise.
+  http.get("/api/v1/applications/views", () => HttpResponse.json([])),
   // No account deletion waiting.
   http.get("/api/v1/me/deletion", () => HttpResponse.json(null)),
   http.get("/api/v1/mail/status", () => HttpResponse.json(NO_MAILBOX)),

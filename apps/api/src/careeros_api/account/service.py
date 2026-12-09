@@ -19,7 +19,7 @@ from psycopg_pool import AsyncConnectionPool
 
 from careeros_api.account import repo
 from careeros_api.account.schemas import DeletionOut, ExportOut, ExportStatus
-from careeros_api.applications import list_applications, timeline
+from careeros_api.applications import ListFilters, list_applications, list_views, timeline
 from careeros_api.calls import every_call
 from careeros_api.contacts import list_people
 from careeros_api.followups import get_waits
@@ -136,6 +136,7 @@ async def build_export(pool: AsyncConnectionPool, kek: Kek, who: Principal, now:
         "applications": await _applications(pool, kek, who),
         "follow_up_settings": (await get_waits(pool, who)).model_dump(mode="json"),
         "saved_searches": [s.model_dump(mode="json") for s in await list_searches(pool, who)],
+        "application_views": [v.model_dump(mode="json") for v in await list_views(pool, who)],
         "consents": consents,
         "captured_jobs": captured,
         "contacts": await _contacts(pool, kek, who),
@@ -149,20 +150,23 @@ async def _applications(
     pool: AsyncConnectionPool, kek: Kek, who: Principal
 ) -> list[dict[str, Any]]:
     found: list[dict[str, Any]] = []
-    cursor = None
-    while True:
-        page = await list_applications(pool, who, (), cursor, MAX_LIMIT)
-        for application in page.items:
-            rounds = await rounds_of_application(pool, kek, who, application.id)
-            events = await timeline(pool, kek, who, application.id)
-            found.append(
-                application.model_dump(mode="json")
-                | {"interview_rounds": rounds.model_dump(mode="json")["items"]}
-                | {"timeline": events.model_dump(mode="json")["items"]}
-            )
-        if page.next_cursor is None:
-            return found
-        cursor = page.next_cursor
+    # The list leaves archived ones out by default; they are the person's data too.
+    for filters in (ListFilters(), ListFilters(archived=True)):
+        cursor = None
+        while True:
+            page = await list_applications(pool, who, filters, cursor, MAX_LIMIT)
+            for application in page.items:
+                rounds = await rounds_of_application(pool, kek, who, application.id)
+                events = await timeline(pool, kek, who, application.id)
+                found.append(
+                    application.model_dump(mode="json")
+                    | {"interview_rounds": rounds.model_dump(mode="json")["items"]}
+                    | {"timeline": events.model_dump(mode="json")["items"]}
+                )
+            if page.next_cursor is None:
+                break
+            cursor = page.next_cursor
+    return found
 
 
 async def _contacts(pool: AsyncConnectionPool, kek: Kek, who: Principal) -> list[dict[str, Any]]:
