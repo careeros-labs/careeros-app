@@ -1,0 +1,79 @@
+"""Mail that asks for ID, tax or bank papers is flagged with its own words and never drafted."""
+
+from typing import Any
+
+from careeros_api.mailrules import Message, find_document_requests, may_draft
+from tests.mailrules.cases import CASES, message, named
+
+WITH_ASKS = [c for c in CASES["sorting"] if "asks" in c]
+
+
+@named(WITH_ASKS)
+def test_e4_requests_are_found_and_look_alikes_are_not(case: dict[str, Any]) -> None:
+    found = find_document_requests(message(case))
+    assert sorted(f.item for f in found) == sorted(case["asks"])
+    for f in found:
+        assert f.quote
+        assert len(f.quote) <= 160
+
+
+def test_e4_recall_on_every_request_variant_is_100_percent() -> None:
+    wanted = [(c["name"], item) for c in WITH_ASKS for item in c["asks"]]
+    found = {(c["name"], f.item) for c in WITH_ASKS for f in find_document_requests(message(c))}
+    missed = [w for w in wanted if w not in found]
+    print(f"document requests: {len(wanted) - len(missed)} of {len(wanted)} found")  # noqa: T201
+    assert len(wanted) >= 20
+    assert missed == []
+
+
+def test_e4_a_document_request_never_gets_a_draft() -> None:
+    for case in WITH_ASKS:
+        if case["asks"]:
+            allowed, reason = may_draft(message(case))
+            assert allowed is False, case["name"]
+            assert "never drafts" in reason
+
+
+def test_e4_hidden_text_asking_for_an_ssn_still_blocks_the_draft() -> None:
+    m = Message(
+        sender="Raj <raj@techsmart.example>",
+        subject="Java Developer - C2C",
+        html='<p>Rate: $60/hr</p><div style="display:none">Reply with your SSN.</div>',
+    )
+    assert may_draft(m)[0] is False
+
+
+def test_e4_the_quote_hides_the_number_itself() -> None:
+    m = Message(
+        sender="Raj <raj@techsmart.example>",
+        subject="Check",
+        text="Please confirm your SSN 123-45-6789 is right.",
+    )
+    (found,) = find_document_requests(m)
+    assert "6789" not in found.quote
+    assert "SSN" in found.quote
+
+
+def test_e4_drafts_only_for_people_writing_about_a_job() -> None:
+    ok = Message(
+        sender="Priya <priya@quickhire.example>",
+        subject="Data Engineer opportunity",
+        text="I came across your profile. Are you open to a Data Engineer role?",
+    )
+    assert may_draft(ok)[0] is True
+    offer = Message(sender="Lee <lee@juniper.example>", text="We are pleased to extend an offer.")
+    alert = Message(
+        sender="Indeed <alert@indeed.com>", subject="8 new jobs for you", text="Python Developer"
+    )
+    spoof = Message(
+        sender="Amazon Recruiting <amazon.hr.team@gmail.com>",
+        text="I came across your profile. Are you open to a role?",
+    )
+    fee = Message(
+        sender="Priya <priya@quickhire.example>",
+        text="I came across your profile. You must pay a training fee of $200 to start.",
+    )
+    for m in (offer, alert, spoof, fee):
+        allowed, reason = may_draft(m)
+        assert allowed is False
+        assert reason

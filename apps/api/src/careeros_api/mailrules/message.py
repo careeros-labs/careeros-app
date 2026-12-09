@@ -1,0 +1,245 @@
+# Parts ported from the old CareerOS inbox/intake.py (parse_eml, drop_style_script, unquoted).
+"""One email as plain data, and safe ways to read its text.
+
+Mail text is untrusted: these functions only read it. Every text is cut to a fixed size before
+any pattern runs, and every pattern is linear, so hostile mail cannot make the rules slow."""
+
+import email
+import re
+from collections.abc import Iterator
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from email import policy
+from email.errors import HeaderParseError
+from email.header import decode_header, make_header
+from email.message import Message as EmailPart
+from email.parser import BytesParser
+from email.utils import parseaddr, parsedate_to_datetime
+
+from careeros_api.jobs.text import MAX_TEXT, html_to_text
+
+MAX_HEADER = 2_000
+# Characters of each body the rules read. A real job mail is far shorter; the cap keeps every
+# rule fast on hostile mail (all rules together stay well under a second).
+RULES_TEXT = 50_000
+MAX_CALENDAR = 256_000
+MAX_ATTACHMENTS = 50
+MAX_PARTS = 500
+QUOTE = 160
+
+
+@dataclass(frozen=True)
+class Attachment:
+    name: str
+    content_type: str
+    data: bytes = b""  # kept only for calendar files; the rules read no other file
+
+
+@dataclass(frozen=True)
+class Message:
+    sender: str  # the From header, e.g. "Lee Park <lee@juniper.example>"
+    subject: str = ""
+    text: str = ""
+    html: str = ""
+    reply_to: str = ""
+    to: str = ""
+    date: datetime | None = None
+    attachments: tuple[Attachment, ...] = ()
+    auto_reply: bool = False  # "Auto-Submitted: auto-replied": an answer a machine sent to you
+    automatic: bool = False  # any sign a machine sent it (Auto-Submitted, Precedence, List-*)
+
+
+def parse_eml(raw: bytes) -> Message:
+    """The bytes of one .eml file (or Gmail's raw format) as a Message. Never raises on a bad
+    date, a broken header or an unknown character set; those parts are left empty or read as
+    UTF-8."""
+    # compat32 leaves header values as text: the newer header parser is slow and recursive
+    # on hostile headers.
+    try:
+        m = email.message_from_bytes(raw, policy=policy.compat32)
+    except RecursionError:  # parts nested thousands deep: only the headers are read
+        m = BytesParser(policy=policy.compat32).parsebytes(raw, headersonly=True)
+        m.set_payload("")
+    plain: EmailPart | None = None
+    html: EmailPart | None = None
+    attachments: list[Attachment] = []
+    for part in _parts(m):
+        kind, name = part.get_content_type(), _filename(part)
+        if kind == "text/plain" and not name and plain is None:
+            plain = part
+        elif kind == "text/html" and not name and html is None:
+            html = part
+        elif (kind == "text/calendar" or name) and len(attachments) < MAX_ATTACHMENTS:
+            attachments.append(_attachment(part, kind, name))
+    auto = _header(m, "auto-submitted").lower()
+    return Message(
+        sender=_header(m, "from"),
+        subject=_header(m, "subject"),
+        text=_content(plain) if plain else "",
+        html=_content(html) if html else "",
+        reply_to=_header(m, "reply-to"),
+        to=_header(m, "to"),
+        date=_date(_header(m, "date")),
+        attachments=tuple(attachments),
+        auto_reply=auto.startswith("auto-replied"),
+        automatic=auto not in ("", "no")
+        or bool(_header(m, "x-autoreply") or _header(m, "list-unsubscribe"))
+        or _header(m, "precedence").lower() in ("bulk", "list", "junk"),
+    )
+
+
+def address_of(header: str) -> tuple[str, str]:
+    """(display name, lower-case address) of a From or Reply-To header; empty when unreadable."""
+    try:
+        name, address = parseaddr(header[:MAX_HEADER])
+    except RecursionError:  # the standard parser recurses once per ":" group
+        return "", ""
+    return name, address.lower()
+
+
+def _parts(m: EmailPart) -> Iterator[EmailPart]:
+    """The leaf parts, without recursion (hostile mail nests thousands of levels), at most
+    MAX_PARTS of them, each with its type headers cut to MAX_HEADER."""
+    stack, seen = [m], 0
+    while stack and seen < MAX_PARTS:
+        part, seen = stack.pop(), seen + 1
+        for name in ("content-type", "content-disposition"):
+            if len(value := str(part.get(name, ""))) > MAX_HEADER:
+                part.replace_header(name, value[:MAX_HEADER])
+        payload = part.get_payload()
+        if isinstance(payload, list):
+            stack.extend(p for p in reversed(payload) if isinstance(p, EmailPart))
+        else:
+            yield part
+
+
+def _header(m: EmailPart, name: str) -> str:
+    value = " ".join(str(m.get(name, ""))[:MAX_HEADER].split())
+    try:
+        return str(make_header(decode_header(value)))[:MAX_HEADER]
+    except HeaderParseError, LookupError, UnicodeError, ValueError:  # shown as written
+        return value
+
+
+def _filename(part: EmailPart) -> str:
+    try:
+        return str(part.get_filename() or "")[:MAX_HEADER]
+    except LookupError, UnicodeError, ValueError:
+        return ""
+
+
+def _content(part: EmailPart) -> str:
+    payload = part.get_payload(decode=True)
+    if not isinstance(payload, bytes):
+        return ""
+    data = payload[: MAX_TEXT * 4]  # at most 4 bytes a character
+    try:
+        return data.decode(part.get_content_charset() or "utf-8", "replace")[:MAX_TEXT]
+    except LookupError:  # an unknown character set
+        return data.decode("utf-8", "replace")[:MAX_TEXT]
+
+
+def _attachment(part: EmailPart, kind: str, name: str) -> Attachment:
+    data = part.get_payload(decode=True) if kind == "text/calendar" else b""
+    keep = isinstance(data, bytes) and len(data) <= MAX_CALENDAR
+    return Attachment(name, kind, data if keep and isinstance(data, bytes) else b"")
+
+
+def _date(value: str) -> datetime | None:
+    try:
+        sent = parsedate_to_datetime(value)
+    except ValueError, TypeError, IndexError:
+        return None
+    return (sent if sent.tzinfo else sent.replace(tzinfo=UTC)).astimezone(UTC)
+
+
+TAG = re.compile(r"<[^<>]+>")  # stops at the next "<": linear time on "<<<<" text
+STYLE_OPEN = re.compile(r"(?i)<(style|script)\b")
+STYLE_CLOSE = {kind: re.compile(rf"(?i)</{kind}\s*>") for kind in ("style", "script")}
+
+
+def drop_style_script(text: str) -> str:
+    """Remove closed <style>/<script> blocks in linear time: once one kind has no closing tag
+    left, its later openers are skipped instead of searched to the end again."""
+    out, pos, unclosed = [], 0, set[str]()
+    for start in STYLE_OPEN.finditer(text):
+        kind = start[1].casefold()
+        if start.start() < pos or kind in unclosed:
+            continue
+        end = STYLE_CLOSE[kind].search(text, start.end())
+        if not end:
+            unclosed.add(kind)
+            continue
+        out.append(text[pos : start.start()] + " ")
+        pos = end.end()
+    return "".join(out) + text[pos:]
+
+
+_ANY_TAG = re.compile(r"<(/?)([a-zA-Z][\w:-]{0,30})([^<>]*)>")
+_HIDDEN = re.compile(
+    r"display\s*:\s*none|visibility\s*:\s*hidden|(?:font-size|opacity)\s*:\s*0(?![.\d]*[1-9])"
+    r"|\shidden(?=[\s=/]|$)",
+    re.I,
+)
+_VOID = frozenset({"br", "img", "hr", "meta", "input", "link", "area", "base", "col", "wbr"})
+
+
+def drop_hidden(html: str) -> str:
+    """Remove elements a reader cannot see (display:none, zero size, the hidden attribute), so
+    hidden words cannot change a label. A hidden element that is never closed is kept."""
+    out, pos = [], 0
+    hiding: tuple[str, int, int] | None = None  # tag name, open depth, where it starts
+    for tag in _ANY_TAG.finditer(html):
+        closing, name = tag[1] == "/", tag[2].lower()
+        if hiding is None:
+            if not closing and name not in _VOID and _HIDDEN.search(tag[3]):
+                hiding = (name, 1, tag.start())
+            continue
+        if name == hiding[0]:
+            depth = hiding[1] + (-1 if closing else 1)
+            hiding = (name, depth, hiding[2])
+            if depth == 0:
+                out.append(html[pos : hiding[2]] + " ")
+                pos, hiding = tag.end(), None
+    return "".join(out) + html[pos:]
+
+
+def visible_text(message: Message) -> str:
+    """What the person sees: the HTML body without hidden parts when there is one, else the
+    plain body."""
+    if message.html.strip():
+        return html_to_text(drop_hidden(drop_style_script(message.html[:MAX_TEXT])))[:RULES_TEXT]
+    return message.text[:RULES_TEXT]
+
+
+def all_text(message: Message) -> str:
+    """Subject and every body, hidden parts and quoted history included: the safety checks read
+    all of it."""
+    html = html_to_text(drop_style_script(message.html[:MAX_TEXT])) if message.html else ""
+    return f"{message.subject[:MAX_HEADER]}\n{message.text[:RULES_TEXT]}\n{html[:RULES_TEXT]}"
+
+
+QUOTE_START = re.compile(
+    r"^(on .{3,200} wrote:|-{2,} ?original message ?-{2,}|from: .+)$", re.I | re.M
+)
+
+
+def unquoted(body: str) -> str:
+    """Drop quoted history: lines starting with '>' and everything after 'On ... wrote:' or
+    'Original message'."""
+    cut = QUOTE_START.search(body)
+    body = body[: cut.start()] if cut else body
+    return "\n".join(line for line in body.splitlines() if not line.lstrip().startswith(">"))
+
+
+_LONG_NUMBER = re.compile(r"\d(?:[ -]?\d){5,}")
+
+
+def quote(text: str, start: int, end: int) -> str:
+    """The words around text[start:end] on their own line, at most QUOTE characters, with long
+    numbers (an SSN, an account) replaced, so a quote never carries a secret."""
+    begin = max(text.rfind("\n", 0, start) + 1, start - 60)
+    stop = text.find("\n", end, end + QUOTE)
+    stop = min(end + QUOTE, len(text)) if stop < 0 else stop
+    words = " ".join(text[begin:stop].split())
+    return _LONG_NUMBER.sub("[number]", words)[:QUOTE]

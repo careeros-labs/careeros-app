@@ -1,0 +1,28 @@
+"""The one gate the reply-drafting code asks before it offers a draft."""
+
+from careeros_api.jobs.quality import quality_flags
+from careeros_api.mailrules.documents import ITEM_NAMES, find_document_requests
+from careeros_api.mailrules.message import Message, visible_text
+from careeros_api.mailrules.senders import sender_checks
+from careeros_api.mailrules.sorting import classify
+
+DRAFTABLE = frozenset({"recruiter_outreach", "vendor_requirement", "interview"})
+
+
+def may_draft(message: Message) -> tuple[bool, str]:
+    """(True, why) when a reply draft may be offered for the person to read and send; else
+    (False, the reason in plain words). A request for ID, tax or bank papers is always False."""
+    if asks := find_document_requests(message):
+        return False, (
+            f"It asks for your {ITEM_NAMES[asks[0].item]}. CareerOS never drafts a reply to a"
+            " request for ID, tax or bank papers: answer it yourself, and send such papers only"
+            " after a written offer."
+        )
+    category = classify(message).category
+    if category not in DRAFTABLE:
+        return False, f"No reply draft for this kind of mail ({category.replace('_', ' ')})."
+    if flags := sender_checks(message):
+        return False, f"Check the sender first: {flags[0].reason}"
+    if scam := [f for f in quality_flags(visible_text(message)) if f["level"] == "high"]:
+        return False, f"It shows a scam sign: {scam[0]['reason']}"
+    return True, "A draft may be offered; you read it and send it yourself."
