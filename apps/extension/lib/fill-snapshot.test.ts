@@ -8,8 +8,10 @@ import {
   MEERA_SNAPSHOT,
   popup,
   problem,
+  silentFrame,
 } from "./fake-api";
 import { FILL_MESSAGES, fillReply, profileFromSnapshot } from "./fill-snapshot";
+import { seenByUser } from "./visibility";
 
 const MEERA = {
   firstName: "Meera",
@@ -161,6 +163,18 @@ describe("filling on the user's click", () => {
       error: "The form on this page is hidden, so CareerOS won't fill it.",
     });
     expect(checkVisible).toHaveBeenCalledWith(7, FRAME);
+    expect(snapshotCalls()).toEqual([]);
+    expect(sendToFrame).not.toHaveBeenCalled();
+  });
+
+  it("treats a frame whose visibility check never answers as hidden, after 2 s", async () => {
+    await server.ask("sign-in");
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+    const { win } = silentFrame();
+    checkVisible.mockImplementationOnce(() => seenByUser(win, {} as Element));
+    const reply = fill();
+    await vi.advanceTimersByTimeAsync(2_000);
+    await expect(reply).resolves.toEqual({ ok: false, error: FILL_MESSAGES.hidden });
     expect(snapshotCalls()).toEqual([]);
     expect(sendToFrame).not.toHaveBeenCalled();
   });

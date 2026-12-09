@@ -13,6 +13,8 @@ type Win = {
 
 // The browser checks covering and opacity at most once per `delay` ms (100 ms is the minimum).
 const OPTIONS = { threshold: [1], trackVisibility: true, delay: 100 };
+// No answer by then counts as hidden: the check fails closed.
+const TIMEOUT_MS = 2_000;
 
 /** True when `target` is fully on screen and nothing hides or covers it. */
 export function seenByUser(win: Win | null, target: Element): Promise<boolean> {
@@ -21,7 +23,12 @@ export function seenByUser(win: Win | null, target: Element): Promise<boolean> {
   // isVisible is Chromium-only; without it an embedded form cannot be proven visible.
   if (!("isVisible" in win.IntersectionObserverEntry.prototype)) return Promise.resolve(false);
   return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      observer.disconnect();
+      resolve(false);
+    }, TIMEOUT_MS);
     const observer = new win.IntersectionObserver(([entry]) => {
+      clearTimeout(timer);
       observer.disconnect();
       resolve(
         entry !== undefined &&
