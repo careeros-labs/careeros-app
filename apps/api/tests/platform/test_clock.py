@@ -8,9 +8,11 @@ import psycopg
 import pytest
 from psycopg_pool import AsyncConnectionPool
 
+from careeros_api.platform import clock
 from careeros_api.platform.clock import accepted_zones, local_today, person_zone
 from careeros_api.platform.db import scoped_tx
 from tests.conftest import World
+from tests.support.client import signed_in_client
 
 LATE_ON_DEC_9 = datetime(2026, 12, 9, 23, 30, tzinfo=UTC)
 
@@ -102,3 +104,24 @@ async def test_co_adm_01_postgres_knows_every_accepted_zone(
         assert await cur.fetchall() == []
     assert {"America/Chicago", "Asia/Kolkata", "UTC"} <= accepted_zones()
     assert "posixrules" not in accepted_zones()
+
+
+def _no_zone_events(caplog: pytest.LogCaptureFixture) -> list[logging.LogRecord]:
+    return [r for r in caplog.records if r.msg == "clock.no_time_zone_data"]
+
+
+def test_co_adm_01_startup_says_once_when_the_server_has_no_time_zone_data(
+    world: World, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setattr(clock, "accepted_zones", frozenset)
+    with caplog.at_level(logging.ERROR), signed_in_client("ravi@example.com") as client:
+        assert client.get("/api/v1/me").status_code == 200
+    assert [r.levelno for r in _no_zone_events(caplog)] == [logging.ERROR]
+
+
+def test_co_adm_01_startup_is_quiet_when_time_zone_data_is_there(
+    world: World, caplog: pytest.LogCaptureFixture
+) -> None:
+    with caplog.at_level(logging.ERROR), signed_in_client("ravi@example.com"):
+        pass
+    assert _no_zone_events(caplog) == []

@@ -23,6 +23,12 @@ def accepted_zones() -> frozenset[str]:
     return frozenset(available_timezones())
 
 
+def check_time_zone_data() -> None:
+    """At startup: without the system's zone files every person silently gets UTC, so say so."""
+    if "America/Chicago" not in accepted_zones():
+        logger.error("clock.no_time_zone_data")
+
+
 def _zone(name: str) -> str:
     """An IANA time zone name such as America/Chicago."""
     if name not in accepted_zones():
