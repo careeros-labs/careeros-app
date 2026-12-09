@@ -25,8 +25,8 @@ from careeros_api.platform import crypto, limits
 from careeros_api.platform.crypto import Kek
 from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.errors import (
+    AiNotConfiguredError,
     ConflictError,
-    NotConfiguredError,
     NotFoundError,
     UsageLimitReachedError,
 )
@@ -79,7 +79,7 @@ async def start(
     state = request.app.state
     settings: Settings = state.settings
     if settings.anthropic_api_key is None:
-        raise NotConfiguredError
+        raise AiNotConfiguredError
     row: dict[str, Any] = {"workspace_id": who.workspace_id, "user_id": who.user_id}
     row |= {"job_id": job_id, "resume_id": body.resume_id, "key": key}
     if isinstance(body, TailorIn):

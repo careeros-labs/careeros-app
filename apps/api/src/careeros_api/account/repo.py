@@ -78,6 +78,19 @@ async def captured_jobs(conn: AsyncConnection, workspace_id: UUID) -> list[dict[
         return await cur.fetchall()
 
 
+async def passed_jobs(
+    conn: AsyncConnection, workspace_id: UUID, user_id: UUID
+) -> list[dict[str, Any]]:
+    """Jobs the person said are not for them, with their reason and note."""
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(
+            "SELECT job_id, reason, note, passed_at FROM passed_jobs"
+            " WHERE workspace_id = %s AND user_id = %s ORDER BY passed_at",
+            (workspace_id, user_id),
+        )
+        return await cur.fetchall()
+
+
 async def add_deletion(conn: AsyncConnection, workspace_id: UUID, user_id: UUID) -> None:
     """A second request while one is open changes nothing (a double click)."""
     await conn.execute(
@@ -114,6 +127,17 @@ async def lock_due_deletion(conn: AsyncConnection, deletion_id: UUID) -> bool:
         (deletion_id,),
     )
     return await cur.fetchone() is not None
+
+
+async def due_deletion_workspace(conn: AsyncConnection, deletion_id: UUID) -> UUID | None:
+    """The workspace of a request that is due and still open, read without a lock."""
+    cur = await conn.execute(
+        "SELECT workspace_id FROM account_deletions WHERE id = %s AND cancelled_at IS NULL"
+        " AND done_at IS NULL AND due_at <= now()",
+        (deletion_id,),
+    )
+    row = await cur.fetchone()
+    return row[0] if row else None
 
 
 async def revoke_grants(conn: AsyncConnection) -> None:

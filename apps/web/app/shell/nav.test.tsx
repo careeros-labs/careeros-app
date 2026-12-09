@@ -25,13 +25,14 @@ const expected = [
   ["Applications", "/applications"],
   ["Inbox", "/inbox"],
   ["Network", "/network"],
+  ["Money", "/money"],
   ["Me", "/me"],
   ["Autopilot", "/autopilot"],
   ["Settings", "/settings"],
 ];
 
 describe("Sidebar", () => {
-  it("shows the 8 places and Settings, in order, with their URLs", () => {
+  it("shows the 9 places and Settings, in order, with their URLs", () => {
     renderSidebarAt("/");
     expect(mainLinks().map((a) => [a.textContent, a.getAttribute("href")])).toEqual(expected);
   });

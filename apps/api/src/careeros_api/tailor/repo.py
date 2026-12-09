@@ -23,6 +23,19 @@ async def _one(conn: AsyncConnection, query: str, params: tuple[Any, ...]) -> di
         return await cur.fetchone()
 
 
+async def runs_and_document_ids_of(
+    conn: AsyncConnection, user_id: UUID
+) -> tuple[list[dict[str, Any]], list[UUID]]:
+    """The person's own runs and document ids; RLS is per workspace, so filter by user too."""
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(_RUN + " WHERE user_id = %s ORDER BY created_at", (user_id,))
+        runs = await cur.fetchall()
+        await cur.execute(
+            "SELECT id FROM documents WHERE user_id = %s ORDER BY created_at", (user_id,)
+        )
+        return runs, [row["id"] for row in await cur.fetchall()]
+
+
 async def run_by_key(conn: AsyncConnection, user_id: UUID, key: UUID) -> dict[str, Any] | None:
     return await _one(conn, _RUN + " WHERE user_id = %s AND idempotency_key = %s", (user_id, key))
 

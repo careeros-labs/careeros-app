@@ -351,7 +351,7 @@ async def test_co_tlr_05_each_change_is_accepted_rejected_or_undone_then_approve
 async def test_h10_the_same_click_sent_twice_at_once_uses_one_slot(
     pools: Any, world: World
 ) -> None:
-    with signed_in_client("arjun@example.com", limit_tailorings_per_day=2, **KEY) as client:
+    with signed_in_client("kiran@example.com", limit_tailorings_per_day=2, **KEY) as client:
         s = await setup(client, pools[0])
         key = str(uuid7())
         with ThreadPoolExecutor(max_workers=2) as threads:

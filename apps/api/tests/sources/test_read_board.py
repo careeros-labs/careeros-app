@@ -273,3 +273,8 @@ async def test_one_read_sends_at_most_sixty_requests_and_stops_in_time(
     monkeypatch.setattr(service, "READ_SECONDS", 0.0)
     await service.make_read_board(ingest_pool, client, resolver, pause=0)(task_for(board_id))
     assert sent == []
+
+
+@pytest.mark.parametrize("value", ["\u00b2", "\u0661\u0662\u0660", "\uff11\uff12\uff10"])
+def test_a_non_ascii_digit_retry_after_is_ignored(value: str) -> None:
+    assert retry_after(value, datetime.now(UTC)) is None

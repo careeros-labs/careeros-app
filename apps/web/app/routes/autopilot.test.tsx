@@ -3,6 +3,7 @@ import { fireEvent, screen, within } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
 
+import { autopilotApi } from "../mocks/autopilot";
 import { EMPTY_INSIGHTS, INSIGHTS } from "../mocks/insights";
 import { renderScreens, server } from "../mocks/test-server";
 import Autopilot from "./autopilot";
@@ -116,12 +117,14 @@ describe("Weekly review", () => {
     expect(await screen.findByText("23 applications sent · 12 jobs saved")).toBeTruthy();
   });
 
-  it("has an Autopilot runs tab that says it is coming soon", async () => {
+  it("has an Autopilot runs tab with today's list and the settings", async () => {
     api();
+    server.use(...autopilotApi().handlers);
     open();
 
     fireEvent.click(screen.getByRole("button", { name: "Autopilot runs" }));
-    expect(await screen.findByText("Autopilot runs: coming soon.")).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Prepare today's list" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Save settings" })).toBeTruthy();
     expect(screen.getByRole("status", { name: "Address" }).textContent).toBe("/autopilot?tab=runs");
   });
 });

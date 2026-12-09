@@ -1,0 +1,209 @@
+"""Mail accounts: keep a connected mailbox with its refresh token sealed, show it, sync it now,
+forget it.
+
+The refresh token is sealed with the person's data key (platform/crypto.py), bound to its row,
+and opened only to revoke it. It is never returned, logged or stored in plain text.
+"""
+
+import logging
+from uuid import UUID, uuid7
+
+import anyio
+import httpx2
+from psycopg import AsyncConnection
+from psycopg_pool import AsyncConnectionPool
+
+from careeros_api.identity import Principal, email_of
+from careeros_api.mail import gmail, repo
+from careeros_api.mail.schemas import (
+    MailCategoryCount,
+    MailCountsOut,
+    MailRunOut,
+    MailStatusOut,
+)
+from careeros_api.platform import crypto
+from careeros_api.platform.crypto import Kek
+from careeros_api.platform.db import scoped_tx
+from careeros_api.platform.errors import MailNotConnectedError, MailPausedError
+from careeros_api.settings import Settings
+
+logger = logging.getLogger(__name__)
+# The longest Google gets to revoke for a deleted account, so it never holds the deletion up.
+REVOKE_WAIT = 5.0
+
+
+async def may_connect(pool: AsyncConnectionPool, settings: Settings, who: Principal) -> bool:
+    """The person's sign-in address is on the Gmail list (empty list = nobody)."""
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        email = await email_of(conn, who.user_id)
+    return email is not None and email.lower() in settings.gmail_allowed_set
+
+
+async def save(
+    pool: AsyncConnectionPool,
+    kek: Kek,
+    who: Principal,
+    address: str,
+    scopes: list[str],
+    refresh_token: str,
+) -> None:
+    """Connecting again replaces the old connection."""
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        dek = await crypto.data_key(conn, kek, who.user_id)
+        row_id = uuid7()
+        sealed = crypto.seal(dek, refresh_token.encode(), _ad(who, row_id))
+        await conn.execute(
+            "DELETE FROM mail_accounts WHERE workspace_id = %s AND user_id = %s",
+            (who.workspace_id, who.user_id),
+        )
+        await conn.execute(
+            "INSERT INTO mail_accounts (id, workspace_id, user_id, provider, address, scopes,"
+            " token_enc) VALUES (%s, %s, %s, 'google', %s, %s, %s)",
+            (row_id, who.workspace_id, who.user_id, address, scopes, sealed),
+        )
+
+
+async def status(pool: AsyncConnectionPool, settings: Settings, who: Principal) -> MailStatusOut:
+    can_connect = settings.google_sign_in and await may_connect(pool, settings, who)
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        cur = await conn.execute(
+            "SELECT provider, address, scopes, connected_at, last_sync_at, needs_reconnect,"
+            " paused, last_run FROM mail_accounts WHERE workspace_id = %s AND user_id = %s",
+            (who.workspace_id, who.user_id),
+        )
+        row = await cur.fetchone()
+        messages, jobs = await repo.counts(conn, _scope(who))
+        by_category = await repo.category_counts(conn, _scope(who))
+    counts = MailCountsOut(
+        messages=messages,
+        jobs=jobs,
+        by_category=[
+            MailCategoryCount.model_validate({"category": category, "messages": n})
+            for category, n in sorted(by_category.items())
+        ],
+    )
+    if row is None:
+        return MailStatusOut(
+            connected=False,
+            can_connect=can_connect,
+            provider=None,
+            address=None,
+            scopes=[],
+            connected_at=None,
+            last_sync_at=None,
+            needs_reconnect=False,
+            paused=False,
+            last_run=None,
+            counts=counts,
+        )
+    provider, address, scopes, connected_at, last_sync_at, needs_reconnect, paused, run = row
+    return MailStatusOut(
+        connected=True,
+        can_connect=can_connect,
+        provider=provider,
+        address=address,
+        scopes=scopes,
+        connected_at=connected_at,
+        last_sync_at=last_sync_at,
+        needs_reconnect=needs_reconnect,
+        paused=paused,
+        last_run=MailRunOut.model_validate(run) if run else None,
+        counts=counts,
+    )
+
+
+async def request_sync(pool: AsyncConnectionPool, who: Principal) -> None:
+    """The scheduler starts the sync within seconds. Raises MailNotConnectedError, or
+    MailPausedError while reading is paused."""
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        cur = await conn.execute(
+            "UPDATE mail_accounts SET sync_requested_at = now()"
+            " WHERE workspace_id = %s AND user_id = %s AND NOT needs_reconnect"
+            " RETURNING paused",
+            (who.workspace_id, who.user_id),
+        )
+        row = await cur.fetchone()
+        if row is None:
+            raise MailNotConnectedError
+        if row[0]:
+            raise MailPausedError  # rolls the request back
+
+
+async def set_paused(pool: AsyncConnectionPool, who: Principal, paused: bool) -> None:
+    """Raises MailNotConnectedError without a mailbox."""
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        cur = await conn.execute(
+            "UPDATE mail_accounts SET paused = %s WHERE workspace_id = %s AND user_id = %s",
+            (paused, who.workspace_id, who.user_id),
+        )
+    if cur.rowcount != 1:
+        raise MailNotConnectedError
+
+
+async def disconnect(
+    pool: AsyncConnectionPool,
+    kek: Kek,
+    http: httpx2.AsyncClient,
+    who: Principal,
+    delete_data: bool = False,
+) -> None:
+    """Deletes the connection, then asks Google to forget the grant. A failed revoke still leaves
+    nothing here; the person can also remove CareerOS in their Google account. delete_data also
+    deletes the kept job mail and the jobs that came only from it (not jobs with an application)."""
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        if delete_data:
+            await repo.delete_data(conn, _scope(who))
+        cur = await conn.execute(
+            "DELETE FROM mail_accounts WHERE workspace_id = %s AND user_id = %s"
+            " RETURNING id, token_enc",
+            (who.workspace_id, who.user_id),
+        )
+        row = await cur.fetchone()
+        if row is None:
+            return
+        token = await _open_token(conn, kek, who, row)
+    await _revoke(http, who, token)
+
+
+async def revoke_grant(
+    pool: AsyncConnectionPool, kek: Kek, http: httpx2.AsyncClient, who: Principal
+) -> None:
+    """Asks Google to forget the grant and leaves the row as it is, for an account being deleted.
+    A failure, or no answer within REVOKE_WAIT, is only logged: Google never holds up a
+    deletion."""
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        cur = await conn.execute(
+            "SELECT id, token_enc FROM mail_accounts WHERE workspace_id = %s AND user_id = %s",
+            (who.workspace_id, who.user_id),
+        )
+        row = await cur.fetchone()
+        if row is None:
+            return
+        token = await _open_token(conn, kek, who, row)
+    with anyio.move_on_after(REVOKE_WAIT) as waited:
+        await _revoke(http, who, token)
+    if waited.cancelled_caught:
+        logger.warning("mail.revoke_failed", extra={"user_id": str(who.user_id)})
+
+
+async def _open_token(
+    conn: AsyncConnection, kek: Kek, who: Principal, row: tuple[UUID, bytes]
+) -> str | None:
+    try:
+        dek = await crypto.data_key(conn, kek, who.user_id)
+        return crypto.unseal(dek, row[1], _ad(who, row[0])).decode()
+    except crypto.UnreadableError:
+        return None
+
+
+async def _revoke(http: httpx2.AsyncClient, who: Principal, token: str | None) -> None:
+    if token is None or not await gmail.revoke(http, token):
+        logger.warning("mail.revoke_failed", extra={"user_id": str(who.user_id)})
+
+
+def _scope(who: Principal) -> repo.Scope:
+    return repo.Scope(who.workspace_id, who.user_id)
+
+
+def _ad(who: Principal, row_id: UUID) -> bytes:
+    return crypto.bound_to("mail_accounts", "token_enc", who.workspace_id, who.user_id, row_id)

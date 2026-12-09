@@ -4,10 +4,13 @@ import { SecondaryButton } from "../../components/button";
 import { PageHeader } from "../../shell/page-header";
 import { placeById } from "../../shell/places";
 import { useDefaultProfile } from "../../lib/default-profile";
+import { AnswersSection } from "./answers-section";
 import { ContactForm } from "./contact-form";
 import { PreferencesForm } from "./preferences-form";
 import { EMPTY_PREFERENCES } from "./preferences";
 import { ResumesSection } from "./resumes-section";
+import { LinkedInCheck } from "../linkedin-check/linkedin-check";
+import { JsonResumeLink } from "../resume-export/json-resume";
 
 const me = placeById("me");
 
@@ -74,9 +77,35 @@ export function ProfilePage() {
           The browser extension uses these to fill job applications. Only fields you fill are used.
         </p>
         {contactBody}
+        {account.data && contact.data && preferences.isSuccess && (
+          <p className="text-small">
+            <JsonResumeLink
+              email={account.data.email}
+              contact={contact.data}
+              preferences={preferences.data}
+            />{" "}
+            <span className="text-muted">
+              Your name, contact links, title and skills in a standard file; never your work status
+              or pay.
+            </span>
+          </p>
+        )}
+      </section>
+      <section aria-labelledby="answers-heading" className="mt-10 flex flex-col gap-4">
+        <h2 id="answers-heading" className="text-h2 font-semibold">
+          Answers to form questions
+        </h2>
+        {profile ? (
+          <AnswersSection profileId={profile.id} />
+        ) : (
+          <p>Save what you are looking for first. Then add your answers here.</p>
+        )}
       </section>
       <div className="mt-10">
         <ResumesSection />
+      </div>
+      <div className="mt-10">
+        <LinkedInCheck />
       </div>
     </>
   );

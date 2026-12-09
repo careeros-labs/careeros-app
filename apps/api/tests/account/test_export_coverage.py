@@ -1,0 +1,105 @@
+"""No personal table can be forgotten by "Download everything": every table that holds a
+person's or a workspace's rows is either in the export or listed here with the reason it is not."""
+
+import json
+from datetime import UTC, datetime
+from uuid import uuid7
+
+import psycopg
+import pytest
+from psycopg_pool import AsyncConnectionPool
+
+from careeros_api.account.service import EXPORTED, build_export
+from careeros_api.identity import Principal
+from careeros_api.platform import crypto
+from careeros_api.settings import Settings
+from tests.conftest import DATA_KEY, World
+from tests.support.client import signed_in_client
+
+KEK = crypto.load_kek(Settings(data_key=DATA_KEY))
+
+# Kept out of the export on purpose. Each needs a reason a reader agrees with.
+NOT_EXPORTED = {
+    "sessions": "sign-in sessions: secrets for this browser, not the person's data",
+    "user_keys": "the person's data key, wrapped: exporting it would leak the lock",
+    "memberships": "which workspace the person is in; the export is of that workspace",
+    "account_exports": "the export files themselves",
+    "account_deletions": "the pending delete request; shown in Settings",
+    "auth_identities": "which Google account signs you in; your email is in the account part",
+    "oauth_codes": "one-minute sign-in codes for the browser extension: secrets",
+    "oauth_grants": "connected apps' token fingerprints: secrets; listed in Settings",
+    "tasks": "the server's own background jobs, not the person's data",
+    "unsubscribe_tokens": "hashed one-click unsubscribe links: secrets",
+}
+
+
+def test_co_adm_01_every_personal_table_is_exported_or_explained(admin_db: str) -> None:
+    with psycopg.connect(admin_db) as conn:
+        rows = conn.execute(
+            "SELECT DISTINCT table_name FROM information_schema.columns"
+            " WHERE table_schema = 'public'"
+            " AND column_name IN ('user_id', 'workspace_id', 'owner_workspace_id')"
+        ).fetchall()
+    personal = {r[0] for r in rows} - {"users", "workspaces"}
+    assert not (set(EXPORTED) & set(NOT_EXPORTED)), "a table is both exported and not"
+    missing = sorted(personal - set(EXPORTED) - set(NOT_EXPORTED))
+    assert missing == [], f"add these to EXPORTED or NOT_EXPORTED (with a reason): {missing}"
+    stale = sorted((set(EXPORTED) | set(NOT_EXPORTED)) - personal)
+    assert stale == [], f"these tables no longer hold personal rows: {stale}"
+
+
+@pytest.mark.anyio
+async def test_co_adm_01_export_holds_money_and_mail_rows_opened(
+    app_pool: AsyncConnectionPool, world: World
+) -> None:
+    secret = f"RTR text {uuid7().hex[-8:]}"
+    with signed_in_client("ravi@example.com") as client:
+        client.post(
+            "/api/v1/rtr",
+            json={"vendor": "Apex Staffing", "title": "SRE", "rtr_text": secret},
+            headers={"Idempotency-Key": str(uuid7())},
+        )
+        offer = client.post(
+            "/api/v1/offers", json={"tax_term": "c2c", "rate_amount": "85", "notes": secret}
+        ).json()
+        contract = client.post(
+            f"/api/v1/offers/{offer['id']}/accept",
+            json={"start_date": "2026-01-05"},
+            headers={"Idempotency-Key": str(uuid7())},
+        ).json()
+        client.post(
+            "/api/v1/timesheets",
+            json={"contract_id": contract["id"], "week_start": "2026-01-05", "hours": "40"},
+        )
+        client.post(
+            "/api/v1/invoices",
+            json={
+                "contract_id": contract["id"],
+                "number": f"INV-{uuid7().hex[-6:]}",
+                "period_start": "2026-01-05",
+                "period_end": "2026-01-11",
+                "amount": "3400.00",
+            },
+        )
+    who = Principal(world.ravi.user_id, world.ravi.workspace_id, b"")
+    data = json.loads(await build_export(app_pool, KEK, who, datetime.now(UTC)))
+    money = data["money"]
+    assert secret in [r["rtr_text"] for r in money["rtrs"]]
+    assert "Apex Staffing" in [v["name"] for v in money["vendors"]]
+    assert secret in [o["notes"] for o in money["offers"]]
+    ours = next(c for c in money["contracts"] if c["id"] == contract["id"])
+    assert len(ours["terms"]["items"]) == 11
+    assert [t["week_start"] for t in ours["timesheets"]] == ["2026-01-05"]
+    assert contract["id"] in [i["contract_id"] for i in money["invoices"]]
+    assert set(data["mail"]) == {"mailbox", "messages", "job_sources", "suggestions"}
+
+
+def test_co_adm_01_one_unreadable_mail_field_does_not_stop_the_export() -> None:
+    from careeros_api.mail.export import open_field
+    from careeros_api.mail.repo import Scope
+
+    who = Scope(uuid7(), uuid7())
+    row: dict[str, object] = {"id": uuid7(), "body_enc": b"not a sealed value at all"}
+    assert open_field(b"k" * 32, row, who, "mail_messages", "body_enc") is None
+    assert row["unreadable"] == ["body"]
+    assert "body_enc" not in row
