@@ -43,3 +43,6 @@ A reviewer reads every pull request and answers with a comment whose first line 
 
 Changes to sign-in, the database, encryption, sending mail, applying, the contract or a migration are also read
 by the other founder (book: build/workflow.md §3). Who may merge, and when: AGENTS.md "Never".
+
+`docs/api-changelog.md` merges with `merge=union` (.gitattributes): a local `git merge` keeps both sides' new
+lines. GitHub's merge button may still show a conflict; then merge main into the branch locally and push.
