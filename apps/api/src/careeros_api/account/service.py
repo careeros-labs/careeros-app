@@ -71,6 +71,7 @@ EXPORTED = {
     "timesheets": "money.contracts",
     "invoices": "money.invoices",
     "status_dates": "work_permits",
+    "status_unemployment": "work_permits",
     "mail_accounts": "mail.mailbox",
     "mail_messages": "mail.messages",
     "mail_job_sources": "mail.job_sources",
