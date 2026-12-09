@@ -52,6 +52,7 @@ describe("Timesheets", () => {
     const fake = api();
     fake.timesheets.push({
       id: "0193b0a0-0000-7000-8000-0000000000e1",
+      version: 1,
       contract_id: bank.id,
       week_start: "2027-03-08",
       hours: "40.00",
