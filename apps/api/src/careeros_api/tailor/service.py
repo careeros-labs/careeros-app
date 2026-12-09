@@ -50,7 +50,8 @@ from careeros_api.tailor.schemas import (
 
 TASK_KIND = "tailor"
 DAY = 86_400
-# A worker that dies mid-run gets one more try; the AI calls are not repeated more than that.
+# The second try only closes a run whose worker died (see _tailor), so a run calls the AI at
+# most twice: one draft, one check.
 MAX_ATTEMPTS = 2
 ERRORS = {
     "ai_output_invalid": "The AI answer could not be used, so nothing was changed. Try again.",
@@ -69,30 +70,29 @@ async def start(
     settings: Settings = state.settings
     if settings.anthropic_api_key is None:
         raise NotConfiguredError
+    row: dict[str, Any] = {"workspace_id": who.workspace_id, "user_id": who.user_id}
+    row |= {"job_id": job_id, "resume_id": body.resume_id, "strength": body.strength, "key": key}
     async with _tx(state.pool, who) as conn:
+        # Two copies of one click wait here for each other: one run, one slot of the daily limit.
+        lock = f"tailor:{who.user_id}:{key}"
+        await conn.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (lock,))
         found = await repo.run_by_key(conn, who.user_id, key)
-        if found is None and (
+        if found is not None:
+            return TaskStarted(task_id=found["id"], state=found["state"])
+        if (
             await get_job(conn, job_id) is None
             or await profile_repo.resume_text(conn, who.workspace_id, body.resume_id) is None
         ):
             raise NotFoundError
-    if found is not None:
-        return TaskStarted(task_id=found["id"], state=found["state"])
-    wait = await limits.over_limit(
-        request, "tailor", str(who.user_id), settings.limit_tailorings_per_day, DAY
-    )
-    if wait is not None:
-        resets_at = (datetime.now(UTC) + timedelta(seconds=wait)).isoformat()
-        raise UsageLimitReachedError(headers={"Retry-After": str(wait)}, resets_at=resets_at)
-    row: dict[str, Any] = {"workspace_id": who.workspace_id, "user_id": who.user_id}
-    row |= {"job_id": job_id, "resume_id": body.resume_id, "strength": body.strength, "key": key}
-    async with _tx(state.pool, who) as conn:
+        wait = await limits.over_limit(
+            request, "tailor", str(who.user_id), settings.limit_tailorings_per_day, DAY
+        )
+        if wait is not None:
+            resets_at = (datetime.now(UTC) + timedelta(seconds=wait)).isoformat()
+            raise UsageLimitReachedError(headers={"Retry-After": str(wait)}, resets_at=resets_at)
         run_id = await repo.add_run(conn, row)
-        raced = None if run_id else await repo.run_by_key(conn, who.user_id, key)
-    if raced is not None:  # the same click raced this one and won
-        return TaskStarted(task_id=raced["id"], state=raced["state"])
-    if run_id is None:
-        raise ConflictError
+        if run_id is None:
+            raise ConflictError
     # Queued after the run is saved, so the worker always finds it.
     # shortcut: if this process dies between the two steps the run stays "queued"; a sweep of
     # old queued runs can fix that once there is a scheduler step for tailoring.
@@ -160,13 +160,14 @@ async def update_change(
 
 
 async def approve(
-    pool: AsyncConnectionPool, kek: Kek, who: Principal, document_id: UUID
+    pool: AsyncConnectionPool, kek: Kek, who: Principal, document_id: UUID, version: int
 ) -> DocumentOut:
+    """Approves the version the person saw; approving it again changes nothing."""
     async with _tx(pool, who) as conn:
         found = await repo.get_document(conn, document_id, lock=True)
         if found is None:
             raise NotFoundError
-        if found["status"] == "sent":
+        if found["status"] == "sent" or found["version"] != version:
             raise ConflictError
         if found["status"] == "draft":
             await repo.set_document(conn, document_id, "approved")
@@ -205,6 +206,10 @@ async def _tailor(
     async with task_tx(app_pool, task) as conn:
         run = await repo.begin_run(conn, run_id, "Writing suggested changes")
         if run is None:
+            # A worker that died mid-run left it "running". Its AI calls may already be paid
+            # for, so this retry does not call the AI again; it only ends the run as failed
+            # (the person can start again, which counts as a new run).
+            await repo.end_run(conn, run_id, None, ("internal", ERRORS["internal"]))
             return
         job = await get_job(conn, run["job_id"])
         lines = await open_resume_lines(conn, kek, task.workspace_id, run["resume_id"])

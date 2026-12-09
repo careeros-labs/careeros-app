@@ -5485,6 +5485,7 @@
     },
     "/api/v1/documents/{document_id}/approve": {
       "post": {
+        "description": "Approves the version the person saw (If-Match); 409 when the draft changed since.",
         "operationId": "approveDocument",
         "parameters": [
           {
@@ -5494,6 +5495,15 @@
             "schema": {
               "format": "uuid",
               "title": "Document Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "schema": {
+              "title": "If-Match",
               "type": "string"
             }
           }

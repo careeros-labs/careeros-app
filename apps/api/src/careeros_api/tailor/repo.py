@@ -44,11 +44,11 @@ async def get_run(conn: AsyncConnection, run_id: UUID) -> dict[str, Any] | None:
 
 
 async def begin_run(conn: AsyncConnection, run_id: UUID, step: str) -> dict[str, Any] | None:
-    """Marks a waiting run as running; None when it is already finished."""
+    """Marks a waiting run as running; None when it was started before or is finished."""
     return await _one(
         conn,
         "UPDATE tailor_runs SET state = 'running', progress = 20, step = %s, updated_at = now()"
-        " WHERE id = %s AND state IN ('queued', 'running')"
+        " WHERE id = %s AND state = 'queued'"
         " RETURNING workspace_id, user_id, job_id, resume_id, strength",
         (step, run_id),
     )

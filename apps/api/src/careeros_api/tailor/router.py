@@ -114,10 +114,12 @@ async def update_document_change(
 
 @router.post("/documents/{document_id}/approve", operation_id="approveDocument")
 async def approve_document(
-    document_id: UUID, who: Writer, request: Request, response: Response
+    document_id: UUID, who: Writer, if_match: IfMatch, request: Request, response: Response
 ) -> DocumentOut:
+    """Approves the version the person saw (If-Match); 409 when the draft changed since."""
     state = request.app.state
-    return _with_etag(response, await service.approve(state.pool, state.kek, who, document_id))
+    approved = await service.approve(state.pool, state.kek, who, document_id, _version(if_match))
+    return _with_etag(response, approved)
 
 
 def _require(idempotency_key: UUID | None) -> UUID:
