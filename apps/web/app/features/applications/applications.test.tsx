@@ -199,4 +199,83 @@ describe("Applications", () => {
     expect(await screen.findByText("You don't have access to this.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
   });
+
+  it("a failed Undo keeps the toast and says so", async () => {
+    listReturns(applicationPage([ravisJob]));
+    let calls = 0;
+    server.use(
+      http.patch("/api/v1/applications/:id", async ({ request }) => {
+        calls += 1;
+        const body = (await request.json()) as { stage: ApplicationOut["stage"] };
+        return calls === 1
+          ? HttpResponse.json(makeApplication({ ...ravisJob, stage: body.stage, version: 4 }))
+          : HttpResponse.json({ error: { code: "internal_error", message: "" } }, { status: 500 });
+      }),
+    );
+    open();
+    await screen.findByRole("table");
+    fireEvent.change(stageSelect("Senior Data Engineer"), { target: { value: "applied" } });
+
+    fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
+
+    expect(await screen.findByText("Couldn't undo. Try again.")).toBeTruthy();
+    expect(screen.getByText("Moved to Applied")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Undo" })).toBeTruthy();
+  });
+
+  /** A server that keeps one application and refuses an old version, like the real API. */
+  function liveServer() {
+    let current = ravisJob;
+    let lists = 0;
+    const sent: (string | null)[] = [];
+    server.use(
+      http.get("/api/v1/applications", async () => {
+        lists += 1;
+        // The reload after a change is slow, so the next change comes before it.
+        if (lists > 1) await delay(300);
+        return HttpResponse.json(applicationPage([current]));
+      }),
+      http.patch("/api/v1/applications/:id", async ({ request }) => {
+        const ifMatch = request.headers.get("If-Match");
+        sent.push(ifMatch);
+        await delay(50);
+        if (ifMatch !== `"${current.version}"`) {
+          return HttpResponse.json({ error: { code: "conflict", message: "" } }, { status: 409 });
+        }
+        const body = (await request.json()) as { stage: ApplicationOut["stage"] };
+        current = makeApplication({ ...current, stage: body.stage, version: current.version + 1 });
+        return HttpResponse.json(current);
+      }),
+    );
+    return sent;
+  }
+
+  it("a second quick stage change uses the version the server just gave", async () => {
+    const sent = liveServer();
+    open();
+    await screen.findByRole("table");
+
+    fireEvent.change(stageSelect("Senior Data Engineer"), { target: { value: "applied" } });
+    expect(await screen.findByText("Moved to Applied")).toBeTruthy();
+    await waitFor(() => expect(stageSelect("Senior Data Engineer").disabled).toBe(false));
+    fireEvent.change(stageSelect("Senior Data Engineer"), { target: { value: "interview" } });
+
+    expect(await screen.findByText("Moved to Interview")).toBeTruthy();
+    expect(screen.queryByText(/changed in another tab/)).toBeNull();
+    expect(sent).toEqual(['"3"', '"4"']);
+  });
+
+  it("the stage cannot change again while a change is saving", async () => {
+    const sent = liveServer();
+    open();
+    await screen.findByRole("table");
+
+    fireEvent.change(stageSelect("Senior Data Engineer"), { target: { value: "applied" } });
+    await waitFor(() => expect(stageSelect("Senior Data Engineer").disabled).toBe(true));
+    fireEvent.change(stageSelect("Senior Data Engineer"), { target: { value: "interview" } });
+
+    expect(await screen.findByText("Moved to Applied")).toBeTruthy();
+    expect(screen.queryByText(/changed in another tab/)).toBeNull();
+    expect(sent).toEqual(['"3"']);
+  });
 });

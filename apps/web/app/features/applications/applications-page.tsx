@@ -16,6 +16,7 @@ import { STAGE_LABELS } from "../../lib/stages";
 import { PageHeader } from "../../shell/page-header";
 import { placeById } from "../../shell/places";
 import { ApplicationsBoard, ApplicationsTable } from "./application-views";
+import { cacheApplication } from "./stage-select";
 import { type Tab, stagesIn } from "./stage-groups";
 
 const applications = placeById("applications");
@@ -55,18 +56,25 @@ export function ApplicationsPage() {
   const undo = useUpdateApplication({
     request: { headers: { "If-Match": `"${moved?.version}"` } },
     mutation: {
-      // The toast keeps its version until the undo is sent; then it goes away.
-      onSettled: () => {
+      // The toast keeps its version until the undo is done; on an error it stays, so Undo can be tried again.
+      onSuccess: (updated) => {
         setMoved(null);
-        return queryClient.invalidateQueries({ queryKey: getListApplicationsQueryKey() });
+        cacheApplication(queryClient, updated);
       },
+      onError: () => restartHideTimer(),
+      onSettled: () => queryClient.invalidateQueries({ queryKey: getListApplicationsQueryKey() }),
     },
   });
 
-  function showMoved(updated: ApplicationOut, from: ApplicationOut["stage"]) {
-    setMoved({ id: updated.id, from, to: updated.stage, version: updated.version });
+  function restartHideTimer() {
     clearTimeout(hideTimer.current);
     hideTimer.current = setTimeout(() => setMoved(null), UNDO_MS);
+  }
+
+  function showMoved(updated: ApplicationOut, from: ApplicationOut["stage"]) {
+    setMoved({ id: updated.id, from, to: updated.stage, version: updated.version });
+    undo.reset();
+    restartHideTimer();
   }
 
   // The default value leaves the URL, so the plain /applications link stays the same page.
@@ -125,6 +133,7 @@ export function ApplicationsPage() {
             >
               Undo
             </button>
+            {undo.isError && <span>Couldn't undo. Try again.</span>}
           </span>
         )}
       </output>
