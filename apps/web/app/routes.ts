@@ -1,6 +1,6 @@
 import { type RouteConfig, index, layout, route } from "@react-router/dev/routes";
 
-import { PLACES } from "./shell/places";
+import { MORE, PLACES } from "./shell/places";
 
 const placesWithAScreen = new Set(["today", "jobs"]);
 
@@ -12,7 +12,7 @@ export default [
     ...PLACES.filter((place) => !placesWithAScreen.has(place.id)).map((place) =>
       route(place.path, "routes/place.tsx", { id: place.id }),
     ),
-    route("more", "routes/more.tsx"),
+    route(MORE.path, "routes/more.tsx"),
     route("*", "routes/not-found.tsx"),
   ]),
 ] satisfies RouteConfig;

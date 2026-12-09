@@ -63,6 +63,8 @@
   --color-surface: var(--surface);
   --color-soft: var(--soft);
   --color-sidebar: var(--sidebar);
+  --color-tone: var(--tone);
+  --color-tone-footer: var(--tone-footer);
   --color-primary-soft: var(--primary-soft);
   --color-ink: var(--ink);
   --color-muted: var(--muted);

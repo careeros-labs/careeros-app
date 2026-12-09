@@ -83,6 +83,9 @@ export const PLACES: readonly Place[] = [
   },
 ];
 
+// On a phone, the places that are not on the tab bar are listed on this page.
+export const MORE = { path: "/more", label: "More" };
+
 export function placeById(id: string | undefined): Place {
   const place = PLACES.find((p) => p.id === id);
   if (!place) throw new Error(`No place with id ${id}`);
