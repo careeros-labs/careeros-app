@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager
 from fastapi import APIRouter, FastAPI
 from pydantic import BaseModel
 
+from careeros_api.account.router import router as account_router
 from careeros_api.applications.router import router as applications_router
 from careeros_api.identity.oauth_router import router as oauth_router
 from careeros_api.identity.router import router as identity_router
@@ -78,6 +79,7 @@ def create_app(settings: Settings | None = None, mailer: Mailer | None = None) -
     app.include_router(profile_router)
     app.include_router(tailor_router)
     app.include_router(sources_router)
+    app.include_router(account_router)
     return app
 
 

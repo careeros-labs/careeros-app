@@ -1,0 +1,159 @@
+"""Export all my data (book api.md §12 `POST /me/export`; security.md §5.3).
+
+The export is one JSON file of everything the person owns. Sealed values (work status, contact
+details, resume text, interview notes) are opened only by the owning modules' own functions, and
+the finished file is sealed again with the person's data key until it is fetched or expires.
+"""
+
+import json
+from datetime import datetime, timedelta
+from typing import Any
+from uuid import UUID
+
+from psycopg_pool import AsyncConnectionPool
+
+from careeros_api.account import repo
+from careeros_api.account.schemas import ExportOut, ExportStatus
+from careeros_api.applications import list_applications
+from careeros_api.identity import Principal, account_of
+from careeros_api.interviews import rounds_of_application
+from careeros_api.jobs.saved import list_searches
+from careeros_api.platform import crypto
+from careeros_api.platform.crypto import Kek
+from careeros_api.platform.db import scoped_tx
+from careeros_api.platform.errors import AppError, NotFoundError
+from careeros_api.platform.pagination import MAX_LIMIT
+from careeros_api.profile import (
+    get_contact,
+    get_preferences,
+    list_profiles,
+    list_resumes,
+    resume_lines,
+)
+
+EXPORT_LIFETIME = timedelta(hours=24)
+# An export not ready by then counts as failed; the person may ask again.
+EXPORT_GIVE_UP = timedelta(days=1)
+# Sending all data out and deleting the account need a sign-in this recent (book api.md §3.3).
+RECENT_SIGN_IN = timedelta(minutes=10)
+FORMAT = "careeros-export-1"
+
+
+class ReauthRequiredError(AppError):
+    status = 403
+    code = "reauth_required"
+    message = "Sign in again first: this needs a sign-in from the last 10 minutes."
+
+
+def export_status(row: dict[str, Any], now: datetime) -> ExportStatus:
+    if row["ready_at"] is None:
+        return "preparing" if now - row["requested_at"] < EXPORT_GIVE_UP else "failed"
+    return "ready" if now < row["expires_at"] else "expired"
+
+
+async def require_recent_sign_in(pool: AsyncConnectionPool, who: Principal, now: datetime) -> None:
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=None) as conn:
+        signed_in = await repo.signed_in_at(conn, who.session_hash)
+    if signed_in is None or now - signed_in > RECENT_SIGN_IN:
+        raise ReauthRequiredError
+
+
+async def request_export(pool: AsyncConnectionPool, who: Principal, now: datetime) -> ExportOut:
+    """The worker builds it next. Old finished or failed exports of the person go now."""
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        # shortcut: an expired file stays (sealed) until the next request or the account's
+        # deletion; add a sweep to the scheduler if exports become common.
+        await repo.drop_old_exports(conn, who.user_id, EXPORT_GIVE_UP)
+        row = await repo.add_export(conn, who.workspace_id, who.user_id)
+    return ExportOut(**row, status=export_status(row, now))
+
+
+async def get_export(
+    pool: AsyncConnectionPool, who: Principal, export_id: UUID, now: datetime
+) -> ExportOut:
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        row = await repo.get_export(conn, export_id)
+    if row is None:
+        raise NotFoundError
+    row.pop("body_enc")
+    return ExportOut(**row, status=export_status(row, now))
+
+
+async def export_file(
+    pool: AsyncConnectionPool, kek: Kek, who: Principal, export_id: UUID, now: datetime
+) -> bytes:
+    """The JSON file, while it is ready; another person's export is not found."""
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        row = await repo.get_export(conn, export_id)
+        if row is None or export_status(row, now) != "ready":
+            raise NotFoundError
+        dek = await crypto.data_key(conn, kek, who.user_id)
+    return crypto.unseal(dek, row["body_enc"], _export_ad(who, export_id))
+
+
+async def store_export(
+    pool: AsyncConnectionPool, kek: Kek, who: Principal, export_id: UUID, body: bytes
+) -> None:
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        dek = await crypto.data_key(conn, kek, who.user_id)
+        sealed = crypto.seal(dek, body, _export_ad(who, export_id))
+        await repo.finish_export(conn, export_id, sealed, EXPORT_LIFETIME)
+
+
+async def build_export(pool: AsyncConnectionPool, kek: Kek, who: Principal, now: datetime) -> bytes:
+    """Everything the person owns, through each module's own read functions."""
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        email, name = await account_of(conn, who.user_id)
+        consents = await repo.consents(conn, who.user_id)
+        captured = await repo.captured_jobs(conn, who.workspace_id)
+    profiles = []
+    for profile in await list_profiles(pool, who):
+        preferences = await get_preferences(pool, kek, who, profile.id)
+        contact = await get_contact(pool, kek, who, profile.id)
+        profiles.append(
+            profile.model_dump(mode="json")
+            | {"preferences": preferences.model_dump(mode="json")}
+            | {"contact": contact.model_dump(mode="json")}
+        )
+    resumes = []
+    for resume in await list_resumes(pool, who):
+        lines = await resume_lines(pool, kek, who, resume.id)
+        resumes.append(resume.model_dump(mode="json") | lines.model_dump(mode="json"))
+    data = {
+        "format": FORMAT,
+        "exported_at": now,
+        "account": {"id": who.user_id, "email": email, "name": name},
+        "profiles": profiles,
+        "resumes": resumes,
+        "applications": await _applications(pool, kek, who),
+        "saved_searches": [s.model_dump(mode="json") for s in await list_searches(pool, who)],
+        "consents": consents,
+        "captured_jobs": captured,
+    }
+    return json.dumps(data, ensure_ascii=False, indent=2, default=_plain).encode()
+
+
+async def _applications(
+    pool: AsyncConnectionPool, kek: Kek, who: Principal
+) -> list[dict[str, Any]]:
+    found: list[dict[str, Any]] = []
+    cursor = None
+    while True:
+        page = await list_applications(pool, who, (), cursor, MAX_LIMIT)
+        for application in page.items:
+            rounds = await rounds_of_application(pool, kek, who, application.id)
+            found.append(
+                application.model_dump(mode="json")
+                | {"interview_rounds": rounds.model_dump(mode="json")["items"]}
+            )
+        if page.next_cursor is None:
+            return found
+        cursor = page.next_cursor
+
+
+def _plain(value: object) -> str:
+    return value.isoformat() if isinstance(value, datetime) else str(value)
+
+
+def _export_ad(who: Principal, export_id: UUID) -> bytes:
+    return crypto.bound_to("account_exports", "body_enc", who.workspace_id, who.user_id, export_id)

@@ -1,0 +1,86 @@
+"""SQL for account exports. Runs as careeros_app; row-level security limits every
+query to the scope's own person."""
+
+from datetime import datetime, timedelta
+from typing import Any
+from uuid import UUID
+
+from psycopg import AsyncConnection
+from psycopg.rows import dict_row
+
+
+async def signed_in_at(conn: AsyncConnection, session_hash: bytes) -> datetime | None:
+    """When this session last proved who it is (its sign-in)."""
+    cur = await conn.execute("SELECT reauth_at FROM sessions WHERE id = %s", (session_hash,))
+    row = await cur.fetchone()
+    return row[0] if row else None
+
+
+async def drop_old_exports(conn: AsyncConnection, user_id: UUID, give_up: timedelta) -> None:
+    await conn.execute(
+        "DELETE FROM account_exports WHERE user_id = %s"
+        " AND (expires_at < now() OR (ready_at IS NULL AND requested_at < now() - %s))",
+        (user_id, give_up),
+    )
+
+
+async def add_export(conn: AsyncConnection, workspace_id: UUID, user_id: UUID) -> dict[str, Any]:
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(
+            "INSERT INTO account_exports (workspace_id, user_id) VALUES (%s, %s)"
+            " RETURNING id, requested_at, ready_at, expires_at",
+            (workspace_id, user_id),
+        )
+        row = await cur.fetchone()
+    if row is None:
+        raise RuntimeError("export insert returned no row")
+    return row
+
+
+async def get_export(conn: AsyncConnection, export_id: UUID) -> dict[str, Any] | None:
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(
+            "SELECT id, requested_at, ready_at, expires_at, body_enc FROM account_exports"
+            " WHERE id = %s",
+            (export_id,),
+        )
+        return await cur.fetchone()
+
+
+async def finish_export(
+    conn: AsyncConnection, export_id: UUID, body_enc: bytes, lifetime: timedelta
+) -> None:
+    await conn.execute(
+        "UPDATE account_exports SET body_enc = %s, ready_at = now(), expires_at = now() + %s"
+        " WHERE id = %s AND ready_at IS NULL",
+        (body_enc, lifetime, export_id),
+    )
+
+
+async def consents(conn: AsyncConnection, user_id: UUID) -> list[dict[str, Any]]:
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(
+            "SELECT grantee, data_kind, purpose, scope, notice_version, language, channel,"
+            " granted_at, revoked_at FROM consents WHERE user_id = %s ORDER BY granted_at",
+            (user_id,),
+        )
+        return await cur.fetchall()
+
+
+async def captured_jobs(conn: AsyncConnection, workspace_id: UUID) -> list[dict[str, Any]]:
+    """Jobs the person captured from other pages (private to the workspace), with the text."""
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(
+            "SELECT id, title, url, apply_url, first_seen_at AS captured_at, raw_text AS text"
+            " FROM jobs WHERE owner_workspace_id = %s ORDER BY first_seen_at",
+            (workspace_id,),
+        )
+        return await cur.fetchall()
+
+
+async def work_due(
+    conn: AsyncConnection, export_window: timedelta
+) -> list[tuple[str, UUID, UUID, UUID]]:
+    """(kind 'export' or 'delete', row id, workspace, person) across everyone; IDs only."""
+    cur = await conn.execute("SELECT * FROM account_work_due(%s)", (export_window,))
+    return [(row[0], row[1], row[2], row[3]) for row in await cur.fetchall()]

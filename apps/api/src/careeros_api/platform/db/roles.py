@@ -54,6 +54,9 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
         "user_keys": frozenset({"SELECT", "INSERT"}),
         # Append-only: a consent is never changed or deleted by the app.
         "consents": frozenset({"SELECT", "INSERT"}),
+        "account_exports": frozenset({"SELECT", "INSERT", "DELETE"}),
+        # INSERT and UPDATE are column grants (not listed here): no dates, and only cancelling.
+        "account_deletions": frozenset({"SELECT"}),
     },
     "careeros_queue": {t: _CRUD for t in ("tasks", "leader_leases")},
     "careeros_ingest": {
@@ -78,6 +81,9 @@ APP_FUNCTIONS: dict[str, str] = {
     "dpop_jti_use": AUTH_ROLE,
     "oauth_revoke": AUTH_ROLE,
     "user_confirm_age_18": AUTH_ROLE,
+    # Account deletion: the due list for the scheduler (IDs only), and the erase itself.
+    "account_work_due": AUTH_ROLE,
+    "account_erase": AUTH_ROLE,
     "task_lease_is_current": FENCE_ROLE,
     "digests_due": NOTIFY_ROLE,
     "unsubscribe_owner": NOTIFY_ROLE,
