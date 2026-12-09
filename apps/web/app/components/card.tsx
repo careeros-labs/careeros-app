@@ -16,7 +16,7 @@ export function Card({
     <article
       data-tone={tone}
       aria-labelledby={labelledBy}
-      className="flex flex-col overflow-hidden rounded-card bg-tone"
+      className="flex flex-col overflow-hidden rounded-card border border-line bg-tone"
     >
       {children}
     </article>
