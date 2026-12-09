@@ -22,7 +22,7 @@ CREATE TABLE offers (
   vendor_chain text[] NOT NULL DEFAULT '{}' CHECK (cardinality(vendor_chain) <= 6),
   end_client text CHECK (length(end_client) <= 200),
   rate_amount numeric(12, 2) NOT NULL CHECK (rate_amount > 0),
-  rate_currency char(3) NOT NULL DEFAULT 'USD' CHECK (rate_currency = 'USD'),
+  rate_currency text NOT NULL DEFAULT 'USD' CHECK (rate_currency = 'USD'),
   tax_term text NOT NULL CHECK (tax_term IN ('c2c', '1099', 'w2', 'salary')),
   net_days int CHECK (net_days BETWEEN 0 AND 180),
   pay_when_paid boolean NOT NULL DEFAULT false,
