@@ -244,3 +244,39 @@ class ReminderOut(BaseModel):
 
 class ReminderListOut(BaseModel):
     items: list[ReminderOut]
+
+
+TermItem = Literal[
+    "payment_terms",
+    "pay_when_paid",
+    "termination_notice",
+    "non_compete",
+    "non_solicit",
+    "right_to_hire_fee",
+    "insurance",
+    "hours_cap",
+    "renewal",
+    "intellectual_property",
+    "exclusivity",
+]
+TermState = Literal["unchecked", "in_contract", "not_in_contract", "ask"]
+
+
+class TermsPatch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    items: Annotated[dict[TermItem, TermState], Field(min_length=1)]
+
+
+class TermOut(BaseModel):
+    item: TermItem
+    label: str
+    what_to_check: str
+    state: TermState
+
+
+class TermsOut(BaseModel):
+    contract_id: UUID
+    items: list[TermOut] = Field(description="Always all 11, in a fixed order")
+    checked: int = Field(description="Items no longer unchecked")
+    to_ask: int = Field(description="Items marked ask")
+    note: str

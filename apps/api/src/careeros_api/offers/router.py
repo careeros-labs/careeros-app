@@ -22,8 +22,10 @@ from careeros_api.offers.schemas import (
     RateConvertIn,
     RateConvertOut,
     ReminderListOut,
+    TermsOut,
+    TermsPatch,
 )
-from careeros_api.platform.errors import ErrorOut, IdempotencyKeyRequiredError
+from careeros_api.platform.errors import ErrorOut, IdempotencyKeyRequiredError, NotBuiltError
 from careeros_api.platform.pagination import DEFAULT_LIMIT, MAX_LIMIT
 
 router = APIRouter(
@@ -143,6 +145,7 @@ contracts_router = APIRouter(
     prefix="/api/v1/contracts",
     tags=["offers"],
     responses={
+        501: {"model": ErrorOut},
         422: {"model": ErrorOut},
         401: {"model": ErrorOut},
         403: {"model": ErrorOut},
@@ -205,3 +208,15 @@ async def list_reminders(
     contract's end date and on the last day, soonest first. "Today" is the UTC date until people
     have a time zone, so for Chicago a day turns over at 6 pm local time."""
     return await contracts.reminders(request.app.state.pool, who, before)
+
+
+@contracts_router.get("/{contract_id}/terms", operation_id="getContractTerms")
+async def get_contract_terms(contract_id: UUID, who: Reader) -> TermsOut:
+    """The term checklist for this contract: 11 items, each with what to look for and its state."""
+    raise NotBuiltError
+
+
+@contracts_router.patch("/{contract_id}/terms", operation_id="updateContractTerms")
+async def update_contract_terms(contract_id: UUID, body: TermsPatch, who: Writer) -> TermsOut:
+    """Set the state of one or more items; the others stay as they were."""
+    raise NotBuiltError

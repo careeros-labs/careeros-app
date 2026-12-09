@@ -1809,6 +1809,55 @@ export interface TaskStarted {
   task_id: string;
 }
 
+export type TermOutItem = typeof TermOutItem[keyof typeof TermOutItem];
+
+
+export const TermOutItem = {
+  payment_terms: 'payment_terms',
+  pay_when_paid: 'pay_when_paid',
+  termination_notice: 'termination_notice',
+  non_compete: 'non_compete',
+  non_solicit: 'non_solicit',
+  right_to_hire_fee: 'right_to_hire_fee',
+  insurance: 'insurance',
+  hours_cap: 'hours_cap',
+  renewal: 'renewal',
+  intellectual_property: 'intellectual_property',
+  exclusivity: 'exclusivity',
+} as const;
+
+export type TermOutState = typeof TermOutState[keyof typeof TermOutState];
+
+
+export const TermOutState = {
+  unchecked: 'unchecked',
+  in_contract: 'in_contract',
+  not_in_contract: 'not_in_contract',
+  ask: 'ask',
+} as const;
+
+export interface TermOut {
+  item: TermOutItem;
+  label: string;
+  state: TermOutState;
+  what_to_check: string;
+}
+
+export interface TermsOut {
+  /** Items no longer unchecked */
+  checked: number;
+  contract_id: string;
+  /** Always all 11, in a fixed order */
+  items: TermOut[];
+  note: string;
+  /** Items marked ask */
+  to_ask: number;
+}
+
+export interface TermsPatch {
+  items: Partial<Record<'payment_terms' | 'pay_when_paid' | 'termination_notice' | 'non_compete' | 'non_solicit' | 'right_to_hire_fee' | 'insurance' | 'hours_cap' | 'renewal' | 'intellectual_property' | 'exclusivity', 'unchecked' | 'in_contract' | 'not_in_contract' | 'ask'>>;
+}
+
 export interface TokenOut {
   access_token: string;
   expires_in: number;
@@ -3080,6 +3129,197 @@ export const useExtendContract = <TError = ErrorOut,
         TContext
       > => {
       return useMutation(getExtendContractMutationOptions(options), queryClient);
+    }
+
+export const getGetContractTermsUrl = (contractId: string,) => {
+
+
+
+
+  return `/api/v1/contracts/${contractId}/terms`
+}
+
+/**
+ * The term checklist for this contract: 11 items, each with what to look for and its state.
+ * @summary Get Contract Terms
+ */
+export const getContractTerms = async (contractId: string, options?: Parameters<typeof apiFetch>[1]): Promise<TermsOut> => {
+
+  return apiFetch<TermsOut>(getGetContractTermsUrl(contractId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetContractTermsQueryKey = (contractId: string,) => {
+    return [
+    `/api/v1/contracts/${contractId}/terms`
+    ] as const;
+    }
+
+
+export const getGetContractTermsQueryOptions = <TData = Awaited<ReturnType<typeof getContractTerms>>, TError = ErrorOut>(contractId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContractTerms>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetContractTermsQueryKey(contractId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getContractTerms>>> = ({ signal }) => getContractTerms(contractId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: contractId !== null && contractId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getContractTerms>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetContractTermsQueryResult = NonNullable<Awaited<ReturnType<typeof getContractTerms>>>
+export type GetContractTermsQueryError = ErrorOut
+
+
+/**
+ * The term checklist for this contract: 11 items, each with what to look for and its state.
+ * @summary Get Contract Terms
+ */
+export function useGetContractTerms<TData = Awaited<ReturnType<typeof getContractTerms>>, TError = ErrorOut>(
+ contractId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContractTerms>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getContractTerms>>,
+          TError,
+          Awaited<ReturnType<typeof getContractTerms>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The term checklist for this contract: 11 items, each with what to look for and its state.
+ * @summary Get Contract Terms
+ */
+export function useGetContractTerms<TData = Awaited<ReturnType<typeof getContractTerms>>, TError = ErrorOut>(
+ contractId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContractTerms>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getContractTerms>>,
+          TError,
+          Awaited<ReturnType<typeof getContractTerms>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The term checklist for this contract: 11 items, each with what to look for and its state.
+ * @summary Get Contract Terms
+ */
+export function useGetContractTerms<TData = Awaited<ReturnType<typeof getContractTerms>>, TError = ErrorOut>(
+ contractId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContractTerms>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The term checklist for this contract: 11 items, each with what to look for and its state.
+ * @summary Get Contract Terms
+ */
+export function useGetContractTerms<TData = Awaited<ReturnType<typeof getContractTerms>>, TError = ErrorOut>(
+ contractId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContractTerms>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetContractTermsQueryOptions(contractId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUpdateContractTermsUrl = (contractId: string,) => {
+
+
+
+
+  return `/api/v1/contracts/${contractId}/terms`
+}
+
+/**
+ * Set the state of one or more items; the others stay as they were.
+ * @summary Update Contract Terms
+ */
+export const updateContractTerms = async (contractId: string,
+    termsPatch: TermsPatch, options?: Parameters<typeof apiFetch>[1]): Promise<TermsOut> => {
+
+  return apiFetch<TermsOut>(getUpdateContractTermsUrl(contractId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(termsPatch)
+  }
+);}
+
+
+
+
+
+export const getUpdateContractTermsMutationKey = () => ['updateContractTerms'] as const;
+
+export const getUpdateContractTermsMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateContractTerms>>, TError,UpdateContractTermsMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateContractTerms>>, TError,UpdateContractTermsMutationVariables, TContext> => {
+
+const mutationKey = getUpdateContractTermsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateContractTerms>>, UpdateContractTermsMutationVariables> = (props) => {
+          const {contractId,data} = props ?? {};
+
+          return  updateContractTerms(contractId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateContractTermsMutationResult = NonNullable<Awaited<ReturnType<typeof updateContractTerms>>>
+    export type UpdateContractTermsMutationBody = TermsPatch
+    export type UpdateContractTermsMutationError = ErrorOut
+    export type UpdateContractTermsMutationVariables = {contractId: string;data: TermsPatch}
+
+    /**
+ * Set the state of one or more items; the others stay as they were.
+ * @summary Update Contract Terms
+ */
+export const useUpdateContractTerms = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateContractTerms>>, TError,UpdateContractTermsMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateContractTerms>>,
+        TError,
+        UpdateContractTermsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateContractTermsMutationOptions(options), queryClient);
     }
 
 export const getGetDocumentUrl = (documentId: string,) => {

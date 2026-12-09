@@ -5785,6 +5785,132 @@
         "title": "TaxTermsFact",
         "type": "object"
       },
+      "TermOut": {
+        "properties": {
+          "item": {
+            "enum": [
+              "payment_terms",
+              "pay_when_paid",
+              "termination_notice",
+              "non_compete",
+              "non_solicit",
+              "right_to_hire_fee",
+              "insurance",
+              "hours_cap",
+              "renewal",
+              "intellectual_property",
+              "exclusivity"
+            ],
+            "title": "Item",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "unchecked",
+              "in_contract",
+              "not_in_contract",
+              "ask"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "what_to_check": {
+            "title": "What To Check",
+            "type": "string"
+          }
+        },
+        "required": [
+          "item",
+          "label",
+          "what_to_check",
+          "state"
+        ],
+        "title": "TermOut",
+        "type": "object"
+      },
+      "TermsOut": {
+        "properties": {
+          "checked": {
+            "description": "Items no longer unchecked",
+            "title": "Checked",
+            "type": "integer"
+          },
+          "contract_id": {
+            "format": "uuid",
+            "title": "Contract Id",
+            "type": "string"
+          },
+          "items": {
+            "description": "Always all 11, in a fixed order",
+            "items": {
+              "$ref": "#/components/schemas/TermOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "to_ask": {
+            "description": "Items marked ask",
+            "title": "To Ask",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "contract_id",
+          "items",
+          "checked",
+          "to_ask",
+          "note"
+        ],
+        "title": "TermsOut",
+        "type": "object"
+      },
+      "TermsPatch": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "additionalProperties": {
+              "enum": [
+                "unchecked",
+                "in_contract",
+                "not_in_contract",
+                "ask"
+              ],
+              "type": "string"
+            },
+            "minProperties": 1,
+            "propertyNames": {
+              "enum": [
+                "payment_terms",
+                "pay_when_paid",
+                "termination_notice",
+                "non_compete",
+                "non_solicit",
+                "right_to_hire_fee",
+                "insurance",
+                "hours_cap",
+                "renewal",
+                "intellectual_property",
+                "exclusivity"
+              ]
+            },
+            "title": "Items",
+            "type": "object"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "TermsPatch",
+        "type": "object"
+      },
       "TextFact": {
         "properties": {
           "confidence": {
@@ -6910,6 +7036,16 @@
               }
             },
             "description": "Unprocessable Content"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Implemented"
           }
         },
         "summary": "List Contracts",
@@ -6983,6 +7119,16 @@
               }
             },
             "description": "Unprocessable Content"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Implemented"
           }
         },
         "summary": "Get Contract",
@@ -7065,6 +7211,16 @@
               }
             },
             "description": "Unprocessable Content"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Implemented"
           }
         },
         "summary": "Update Contract",
@@ -7149,9 +7305,195 @@
               }
             },
             "description": "Unprocessable Content"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Implemented"
           }
         },
         "summary": "Extend Contract",
+        "tags": [
+          "offers"
+        ]
+      }
+    },
+    "/api/v1/contracts/{contract_id}/terms": {
+      "get": {
+        "description": "The term checklist for this contract: 11 items, each with what to look for and its state.",
+        "operationId": "getContractTerms",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "contract_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Contract Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TermsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "summary": "Get Contract Terms",
+        "tags": [
+          "offers"
+        ]
+      },
+      "patch": {
+        "description": "Set the state of one or more items; the others stay as they were.",
+        "operationId": "updateContractTerms",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "contract_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Contract Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TermsPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TermsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "summary": "Update Contract Terms",
         "tags": [
           "offers"
         ]
