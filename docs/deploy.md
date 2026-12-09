@@ -43,7 +43,7 @@ SSH in (`ssh ubuntu@<vm-ip>`) and follow Docker's
 ```sh
 sudo usermod -aG docker "$USER"   # log out and in again after this
 docker compose version            # must print a version
-sudo apt install age              # encrypts the backups (step 9)
+sudo apt install age              # encrypts the backups (key in step 5, backups in step 10)
 ```
 
 ## 3. Get the code (your GitHub account)
@@ -97,6 +97,10 @@ Every line in `.env.example` has a comment saying what it is. The ones that matt
 - `CAREEROS_PUBLIC_URL` and `CAREEROS_API_URL`: both `https://app.<your-domain>` (one address for the app and the API).
 - `CAREEROS_ALLOWED_EMAILS`: the two founders' emails. Empty means nobody can sign in.
 - `CAREEROS_SMTP_*` and `CAREEROS_MAIL_FROM`: from your email provider. Without them the API will not start.
+- `CAREEROS_GOOGLE_CLIENT_ID` and `CAREEROS_GOOGLE_CLIENT_SECRET`: the Google OAuth client, for "Sign in with Google"
+  and Gmail connect. In Google Cloud, add both redirect addresses to that client:
+  `https://app.<your-domain>/auth/google/callback` and `https://app.<your-domain>/api/v1/mail/callback/google`.
+  Empty means no Google button. `CAREEROS_GMAIL_ALLOWED_EMAILS`: who may connect Gmail; empty means nobody.
 - One password per database role (`APP_`, `MIGRATOR_`, `QUEUE_`, `INGEST_DB_PASSWORD`): each process logs in as its own
   role, and none of them as the superuser.
 
@@ -144,14 +148,15 @@ A second copy in Cloudflare R2 is planned but not built yet.
 
 Restore. The key stays on your Mac: the Mac opens the file and sends the plain dump straight into the server's database
 through SSH, so the plain dump is never saved anywhere. This **replaces** everything in the database with the backup,
-so take a fresh backup first.
+so take a fresh backup first. Stop everything that writes to the database (the worker and the scheduler too), or
+the restore can stall on their locks and their new rows can mix with the restored ones.
 
 ```sh
-ssh ubuntu@<vm-ip> 'cd careeros-app/infra && docker compose stop api cloudflared'
+ssh ubuntu@<vm-ip> 'cd careeros-app/infra && docker compose stop api worker scheduler cloudflared'
 age -d -i ~/careeros-backup-key.txt ~/careeros-backups/daily/careeros-2026-12-09.dump.age |
   ssh ubuntu@<vm-ip> 'cd careeros-app/infra && docker compose exec -T postgres sh -c \
     "pg_restore -U \$POSTGRES_USER -d \$POSTGRES_DB --clean --if-exists --single-transaction"'
-ssh ubuntu@<vm-ip> 'cd careeros-app/infra && docker compose start api cloudflared'
+ssh ubuntu@<vm-ip> 'cd careeros-app/infra && docker compose start api worker scheduler cloudflared'
 ```
 
 Once a month, check on your Mac that the newest backup really opens (needs Postgres tools: `brew install postgresql@18`):
@@ -172,10 +177,20 @@ infra/backup.sh
 cd infra && API_TAG=$(git rev-parse --short HEAD) docker compose up -d --build
 ```
 
-Roll back to an earlier image (`docker image ls careeros-api` lists the tags):
+Roll back to an earlier image (`docker image ls careeros-api` lists the tags; each tag is a git commit). First check
+whether the bad update changed the database:
 
 ```sh
-cd ~/careeros-app/infra && API_TAG=<old-tag> docker compose up -d --no-build
+cd ~/careeros-app && git diff --quiet <old-tag> HEAD -- apps/api/migrations && echo "no database change"
 ```
 
-If the bad update also changed the database, restore the backup you took before it (step 10).
+- **No database change:** start the old image.
+
+  ```sh
+  cd ~/careeros-app/infra && API_TAG=<old-tag> docker compose up -d --no-build
+  ```
+
+- **The database changed:** the old image cannot start on the newer database. Its `migrate` step does not know the
+  new migration, fails, and then `api`, `worker` and `scheduler` never start. So restore the backup you took just
+  before the update first (step 10, but skip its last `start` line), then start the old image with the command above.
+  Anything written since that backup is lost.

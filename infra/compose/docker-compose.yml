@@ -1,8 +1,9 @@
 # For machines with Docker. The founders' Macs use Homebrew Postgres 18 on port 5433 instead (see README).
+# Same image as infra/compose.yaml. Only this machine can reach it: the password is the well-known "postgres".
 services:
   postgres:
-    image: pgvector/pgvector:pg18
+    image: pgvector/pgvector:1.0.0-pg18-trixie@sha256:63e9cea029fb69c2afb405eadc3e39e40d0619028d7745d203c04fd3352d3f2d
     environment:
       POSTGRES_PASSWORD: postgres
       POSTGRES_DB: careeros
-    ports: ["5433:5432"]
+    ports: ["127.0.0.1:5433:5432"]
