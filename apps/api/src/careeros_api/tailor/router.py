@@ -16,12 +16,14 @@ from careeros_api.platform.errors import (
 )
 from careeros_api.tailor import service
 from careeros_api.tailor.schemas import (
+    AiPauseIn,
     ChangeUpdateIn,
     CoverLetterIn,
     DocumentOut,
     TailorIn,
     TaskOut,
     TaskStarted,
+    UsageOut,
 )
 
 router = APIRouter(
@@ -46,8 +48,8 @@ IfMatch = Annotated[str, Header(alias="If-Match")]
 TAILOR_ERRORS: dict[int | str, dict[str, Any]] = {
     429: {
         "model": ErrorOut,
-        "description": "Too many requests (rate_limited), or today's tailorings are used up"
-        " (usage_limit_reached, details.resets_at)",
+        "description": "Too many requests (rate_limited), or today's or this month's tailorings"
+        " are used up (usage_limit_reached, details.resets_at)",
         "headers": RETRY_AFTER,
     },
     503: {"model": ErrorOut, "description": "No AI key on the server (not_configured)"},
@@ -65,7 +67,8 @@ async def tailor_resume(
     response: Response,
     idempotency_key: IdempotencyKey = None,
 ) -> TaskStarted:
-    """Starts a tailored resume draft; follow it with getTask."""
+    """Starts a tailored resume draft; follow it with getTask. 409 ai_paused while the person
+    has paused AI."""
     key = _require(idempotency_key)
     started = await service.start(request, who, job_id, body, key)
     response.headers["Location"] = f"/api/v1/tasks/{started.task_id}"
@@ -120,6 +123,23 @@ async def approve_document(
     state = request.app.state
     approved = await service.approve(state.pool, state.kek, who, document_id, _version(if_match))
     return _with_etag(response, approved)
+
+
+@router.get("/usage", operation_id="getUsage")
+async def get_usage(who: Reader, request: Request) -> UsageOut:
+    """AI runs today and this month against their limits, when each starts again, and whether
+    AI is paused. Counts and dates only."""
+    state = request.app.state
+    return await service.usage(state.pool, state.settings, who)
+
+
+@router.patch("/usage", operation_id="updateUsage")
+async def update_usage(body: AiPauseIn, who: Writer, request: Request) -> UsageOut:
+    """Pause or resume AI (cookie + CSRF). Paused: tailoring answers 409 ai_paused and waiting
+    runs end without calling the AI."""
+    state = request.app.state
+    await service.set_ai_paused(state.pool, who, body.ai_paused)
+    return await service.usage(state.pool, state.settings, who)
 
 
 def _require(idempotency_key: UUID | None) -> UUID:

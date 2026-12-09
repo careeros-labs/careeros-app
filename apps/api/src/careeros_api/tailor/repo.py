@@ -1,6 +1,7 @@
 """SQL for tailoring runs, documents and their changes. Every call runs as careeros_app inside a
 scoped transaction, so row-level security keeps each workspace to itself."""
 
+from datetime import datetime
 from typing import Any
 from uuid import UUID
 
@@ -145,3 +146,30 @@ async def set_document(conn: AsyncConnection, document_id: UUID, status: str) ->
         "UPDATE documents SET status = %s, version = version + 1 WHERE id = %s",
         (status, document_id),
     )
+
+
+async def ai_paused(conn: AsyncConnection, user_id: UUID) -> bool:
+    cur = await conn.execute(
+        "SELECT coalesce((settings->>'ai_paused')::boolean, false) FROM users WHERE id = %s",
+        (user_id,),
+    )
+    found = await cur.fetchone()
+    return bool(found and found[0])
+
+
+async def set_ai_paused(conn: AsyncConnection, user_id: UUID, paused: bool) -> None:
+    await conn.execute(
+        "UPDATE users SET settings = settings || jsonb_build_object('ai_paused', %s::boolean)"
+        " WHERE id = %s",
+        (paused, user_id),
+    )
+
+
+async def runs_since(conn: AsyncConnection, user_id: UUID, since: datetime) -> int:
+    """The person's own runs; RLS is per workspace, so filter by user too."""
+    cur = await conn.execute(
+        "SELECT count(*) FROM tailor_runs WHERE user_id = %s AND created_at >= %s",
+        (user_id, since),
+    )
+    found = await cur.fetchone()
+    return found[0] if found else 0

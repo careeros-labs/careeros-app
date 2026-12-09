@@ -53,6 +53,10 @@ export interface ActivityOut {
   days_open: number;
 }
 
+export interface AiPauseIn {
+  ai_paused: boolean;
+}
+
 /**
  * The person's own answer. The key decides its kind: yes_no takes true/false, number a
  * number from 0 to 60, text 1 to 2,000 characters. A legal or work-status answer (`legal` on
@@ -3362,6 +3366,30 @@ export interface TokenOut {
   refresh_token: string;
   scope: string;
   token_type: string;
+}
+
+export type UsageItemPeriod = typeof UsageItemPeriod[keyof typeof UsageItemPeriod];
+
+
+export const UsageItemPeriod = {
+  day: 'day',
+  month: 'month',
+} as const;
+
+export interface UsageItem {
+  feature: 'tailor';
+  limit: number;
+  period: UsageItemPeriod;
+  resets_at: string;
+  used: number;
+}
+
+/**
+ * Counts and dates only: never credits, money or tokens.
+ */
+export interface UsageOut {
+  ai_paused: boolean;
+  items: UsageItem[];
 }
 
 export type VendorDetailKind = typeof VendorDetailKind[keyof typeof VendorDetailKind] | null;
@@ -8834,7 +8862,8 @@ export const getTailorResumeUrl = (jobId: string,) => {
 }
 
 /**
- * Starts a tailored resume draft; follow it with getTask.
+ * Starts a tailored resume draft; follow it with getTask. 409 ai_paused while the person
+ * has paused AI.
  * @summary Tailor Resume
  */
 export const tailorResume = async (jobId: string,
@@ -8888,7 +8917,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type TailorResumeMutationVariables = {jobId: string;data: TailorIn}
 
     /**
- * Starts a tailored resume draft; follow it with getTask.
+ * Starts a tailored resume draft; follow it with getTask. 409 ai_paused while the person
+ * has paused AI.
  * @summary Tailor Resume
  */
 export const useTailorResume = <TError = ErrorOut,
@@ -15481,6 +15511,203 @@ export function useGetToday<TData = Awaited<ReturnType<typeof getToday>>, TError
 
 
 
+
+export const getGetUsageUrl = () => {
+
+
+
+
+  return `/api/v1/usage`
+}
+
+/**
+ * AI runs today and this month against their limits, when each starts again, and whether
+ * AI is paused. Counts and dates only.
+ * @summary Get Usage
+ */
+export const getUsage = async ( options?: Parameters<typeof apiFetch>[1]): Promise<UsageOut> => {
+
+  return apiFetch<UsageOut>(getGetUsageUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetUsageQueryKey = () => {
+    return [
+    `/api/v1/usage`
+    ] as const;
+    }
+
+
+export const getGetUsageQueryOptions = <TData = Awaited<ReturnType<typeof getUsage>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getUsage>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetUsageQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getUsage>>> = ({ signal }) => getUsage({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getUsage>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetUsageQueryResult = NonNullable<Awaited<ReturnType<typeof getUsage>>>
+export type GetUsageQueryError = ErrorOut
+
+
+/**
+ * AI runs today and this month against their limits, when each starts again, and whether
+ * AI is paused. Counts and dates only.
+ * @summary Get Usage
+ */
+export function useGetUsage<TData = Awaited<ReturnType<typeof getUsage>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getUsage>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getUsage>>,
+          TError,
+          Awaited<ReturnType<typeof getUsage>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * AI runs today and this month against their limits, when each starts again, and whether
+ * AI is paused. Counts and dates only.
+ * @summary Get Usage
+ */
+export function useGetUsage<TData = Awaited<ReturnType<typeof getUsage>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getUsage>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getUsage>>,
+          TError,
+          Awaited<ReturnType<typeof getUsage>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * AI runs today and this month against their limits, when each starts again, and whether
+ * AI is paused. Counts and dates only.
+ * @summary Get Usage
+ */
+export function useGetUsage<TData = Awaited<ReturnType<typeof getUsage>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getUsage>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * AI runs today and this month against their limits, when each starts again, and whether
+ * AI is paused. Counts and dates only.
+ * @summary Get Usage
+ */
+export function useGetUsage<TData = Awaited<ReturnType<typeof getUsage>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getUsage>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetUsageQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUpdateUsageUrl = () => {
+
+
+
+
+  return `/api/v1/usage`
+}
+
+/**
+ * Pause or resume AI (cookie + CSRF). Paused: tailoring answers 409 ai_paused and waiting
+ * runs end without calling the AI.
+ * @summary Update Usage
+ */
+export const updateUsage = async (aiPauseIn: AiPauseIn, options?: Parameters<typeof apiFetch>[1]): Promise<UsageOut> => {
+
+  return apiFetch<UsageOut>(getUpdateUsageUrl(),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(aiPauseIn)
+  }
+);}
+
+
+
+
+
+export const getUpdateUsageMutationKey = () => ['updateUsage'] as const;
+
+export const getUpdateUsageMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateUsage>>, TError,UpdateUsageMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateUsage>>, TError,UpdateUsageMutationVariables, TContext> => {
+
+const mutationKey = getUpdateUsageMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateUsage>>, UpdateUsageMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  updateUsage(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateUsageMutationResult = NonNullable<Awaited<ReturnType<typeof updateUsage>>>
+    export type UpdateUsageMutationBody = AiPauseIn
+    export type UpdateUsageMutationError = ErrorOut
+    export type UpdateUsageMutationVariables = {data: AiPauseIn}
+
+    /**
+ * Pause or resume AI (cookie + CSRF). Paused: tailoring answers 409 ai_paused and waiting
+ * runs end without calling the AI.
+ * @summary Update Usage
+ */
+export const useUpdateUsage = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateUsage>>, TError,UpdateUsageMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateUsage>>,
+        TError,
+        UpdateUsageMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateUsageMutationOptions(options), queryClient);
+    }
 
 export const getStartEmailSignInUrl = () => {
 

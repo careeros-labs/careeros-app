@@ -26,7 +26,7 @@ class Call:
 
 
 class AiFailedError(Exception):
-    """code is a stable task error code: upstream_unavailable or ai_output_invalid."""
+    """code is a stable task error code: upstream_unavailable, ai_output_invalid or ai_paused."""
 
     def __init__(self, code: str) -> None:
         super().__init__(code)
