@@ -204,6 +204,15 @@ function describedBy(input: HTMLElement) {
 const CONSENT =
   "I agree CareerOS stores my work status to check which jobs I can take. It is sensitive, and it is never sent to an AI.";
 
+describe("JSON Resume", () => {
+  it("offers the profile as a JSON Resume download under Contact", async () => {
+    savedProfile();
+    open();
+    const link = await screen.findByRole("link", { name: "Download as JSON Resume" });
+    expect(link.getAttribute("download")).toBe("resume.json");
+  });
+});
+
 describe("Work status", () => {
   it("sends the status with its consent in the same save", async () => {
     const sent = savedProfile();
