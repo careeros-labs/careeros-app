@@ -25,9 +25,16 @@ test("Ravi adds a note to the timeline once, then moves a quiet application to N
   await expect(panel.getByText("Moved from Saved to Applied")).toBeVisible();
   await panel.getByLabel("Note", { exact: true }).fill("Lina will call on Friday.");
   await expectNoSeriousAccessibilityProblems(page);
-  await panel.getByRole("button", { name: "Add" }).dblclick();
+  await panel.getByRole("button", { name: "Add", exact: true }).dblclick();
   await expect(panel.getByText("Lina will call on Friday.")).toHaveCount(1);
   await expect(panel.getByLabel("Note", { exact: true })).toHaveValue("");
+
+  const proof = panel.getByRole("region", { name: "Proof" });
+  await proof.getByRole("button", { name: "Save the posting now" }).click();
+  await expect(proof.getByRole("list", { name: "Proof kept" })).toContainText(
+    "The posting as it was when you saved it",
+  );
+  await expectNoSeriousAccessibilityProblems(page);
 
   // Nothing moved on its own; the click is the person's choice, and Undo is there.
   await expect(page.getByRole("combobox", { name: "Stage for Senior Data Engineer" })).toHaveValue(

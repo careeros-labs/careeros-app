@@ -22,6 +22,7 @@ import { PassButton } from "./pass-button";
 import { SameOpening } from "./same-opening";
 import { SaveButton } from "./save-button";
 import { Skeleton } from "./skeleton";
+import { TailorSection } from "./tailor-section";
 import { WorkAuthorization } from "./work-authorization";
 
 function ContractFacts({ job }: { job: Job }) {
@@ -137,6 +138,7 @@ export function JobDetail({ jobId, listHref, focusRef }: JobDetailProps) {
         <SaveButton job={job} />
         <PassButton job={job} />
       </div>
+      <TailorSection key={job.id} jobId={job.id} />
       <WarningList flags={job.quality_flags} />
       {job.fit ? <WhyThisJob fit={job.fit} /> : <PreferencesHint />}
       <ContractFacts job={job} />

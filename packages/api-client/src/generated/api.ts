@@ -354,6 +354,10 @@ export interface BenchCase {
   yearly_value: string;
 }
 
+export interface BodyAddFileReceipt {
+  file: Blob | File;
+}
+
 export interface BodyUploadResume {
   file: Blob | File;
 }
@@ -444,6 +448,49 @@ export const ChangeUpdateInStatus = {
 
 export interface ChangeUpdateIn {
   status: ChangeUpdateInStatus;
+}
+
+export type ChannelRowChannel = typeof ChannelRowChannel[keyof typeof ChannelRowChannel];
+
+
+export const ChannelRowChannel = {
+  direct_employer: 'direct_employer',
+  staffing_vendor: 'staffing_vendor',
+  vendor_mail: 'vendor_mail',
+  referral: 'referral',
+  other: 'other',
+} as const;
+
+export interface ChannelRow {
+  answers: number;
+  /** Sent in the window, counted by the channel of the job */
+  applications: number;
+  channel: ChannelRowChannel;
+  label: string;
+  rate: Rate;
+}
+
+export type ChannelsOutSuggestion = {[key: string]: number} | null;
+
+export type PlanOutShares = {[key: string]: number};
+
+export interface PlanOut {
+  /** null: the default split, never approved */
+  approved_at: string | null;
+  shares: PlanOutShares;
+}
+
+/**
+ * Measured from the person's own applications; the suggestion changes nothing by itself.
+ */
+export interface ChannelsOut {
+  /** Approved splits, newest first, at most 10 */
+  history: PlanOut[];
+  plan: PlanOut;
+  rows: ChannelRow[];
+  suggestion: ChannelsOutSuggestion;
+  why: string[];
+  window_days: number;
 }
 
 export type CitizenshipFactSource = typeof CitizenshipFactSource[keyof typeof CitizenshipFactSource] | null;
@@ -666,6 +713,7 @@ export interface DeletionOut {
 
 export interface DocumentLine {
   n: number;
+  proof: ProofOut[];
   text: string;
 }
 
@@ -2163,6 +2211,13 @@ export const Period = {
 } as const;
 
 /**
+ * A whole split: every channel once, whole percents from 0 to 100 that add up to 100.
+ */
+export interface PlanIn {
+  shares: Partial<Record<'direct_employer' | 'staffing_vendor' | 'vendor_mail' | 'referral' | 'other', number>>;
+}
+
+/**
  * Days. An enum (not Literal) so the query string "3" is read as the number 3.
  */
 export type PostedWithin = typeof PostedWithin[keyof typeof PostedWithin];
@@ -2552,6 +2607,41 @@ export interface RateConvertOut {
   cases: BenchCase[];
   from_tax_type: RateConvertOutFromTaxType;
   note: string;
+}
+
+export type ReceiptOutKind = typeof ReceiptOutKind[keyof typeof ReceiptOutKind];
+
+
+export const ReceiptOutKind = {
+  posting: 'posting',
+  confirmation_text: 'confirmation_text',
+  file: 'file',
+} as const;
+
+export interface ReceiptOut {
+  /** The posting copy taken when the application was applied */
+  automatic: boolean;
+  content_type: string;
+  created_at: string;
+  happened_at: string;
+  id: string;
+  kind: ReceiptOutKind;
+  size_bytes: number;
+}
+
+export interface ReceiptListOut {
+  /** Newest first */
+  items: ReceiptOut[];
+}
+
+export interface ReceiptTextIn {
+  /** Default: now */
+  happened_at?: string | null;
+  /**
+     * @minLength 1
+     * @maxLength 20000
+     */
+  text: string;
 }
 
 export interface ReminderDraftOut {
@@ -3113,6 +3203,73 @@ export interface SourceHealth {
   url: string;
 }
 
+export type StatusClockKind = typeof StatusClockKind[keyof typeof StatusClockKind];
+
+
+export const StatusClockKind = {
+  ead_end: 'ead_end',
+  opt_end: 'opt_end',
+  stem_opt_end: 'stem_opt_end',
+} as const;
+
+export interface StatusClock {
+  /** What the person can do now, when a rule says so */
+  act: string | null;
+  confirmed_at: string;
+  /** Days from today (UTC) to the end date; below 0 = passed */
+  days_left: number;
+  ends_on: string;
+  id: string;
+  kind: StatusClockKind;
+  label: string;
+  /** Not confirmed for 90 days: ask the person again */
+  needs_confirm: boolean;
+  source: string;
+  version: number;
+}
+
+export interface StatusDateIn {
+  /** Must be true: an immigration date is stored only with the person's OK */
+  consent: boolean;
+  ends_on: string;
+}
+
+/**
+ * Worked out on read. An estimate from the contracts in Money unless a DSO count was typed.
+ */
+export interface UnemploymentOut {
+  confirmed_at: string;
+  days_left: number;
+  days_used: number;
+  from_sevis: boolean;
+  id: string;
+  /** 90 on OPT; 150 in total once a STEM OPT end date is stored */
+  limit: number;
+  needs_confirm: boolean;
+  note: string;
+  opt_start: string;
+  sevis_as_of: string | null;
+  sevis_days: number | null;
+  source: string;
+  version: number;
+  /** From 30, 15 and 5 days before the limit */
+  warning: string | null;
+}
+
+/**
+ * Worked out on read from the person's own dates; nothing here is stored.
+ */
+export interface StatusOut {
+  /** When the rules behind these clocks were last checked */
+  checked: string;
+  /** Soonest end first */
+  clocks: StatusClock[];
+  note: string;
+  /** The rules were checked over 90 days ago */
+  rules_may_have_changed: boolean;
+  unemployment?: UnemploymentOut | null;
+}
+
 export type TailorInStrength = typeof TailorInStrength[keyof typeof TailorInStrength];
 
 
@@ -3411,6 +3568,15 @@ export interface TokenOut {
   refresh_token: string;
   scope: string;
   token_type: string;
+}
+
+export interface UnemploymentIn {
+  consent: boolean;
+  opt_start: string;
+  /** The date that count is from */
+  sevis_as_of?: string | null;
+  /** Days without work as your DSO's SEVIS record says */
+  sevis_days?: number | null;
 }
 
 export type VendorDetailKind = typeof VendorDetailKind[keyof typeof VendorDetailKind] | null;
@@ -4620,6 +4786,524 @@ export const useAddApplicationEvent = <TError = ErrorOut,
       > => {
       return useMutation(getAddApplicationEventMutationOptions(options), queryClient);
     }
+
+export const getListReceiptsUrl = (applicationId: string,) => {
+
+
+
+
+  return `/api/v1/applications/${applicationId}/receipts`
+}
+
+/**
+ * @summary List Receipts
+ */
+export const listReceipts = async (applicationId: string, options?: Parameters<typeof apiFetch>[1]): Promise<ReceiptListOut> => {
+
+  return apiFetch<ReceiptListOut>(getListReceiptsUrl(applicationId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListReceiptsQueryKey = (applicationId: string,) => {
+    return [
+    `/api/v1/applications/${applicationId}/receipts`
+    ] as const;
+    }
+
+
+export const getListReceiptsQueryOptions = <TData = Awaited<ReturnType<typeof listReceipts>>, TError = ErrorOut>(applicationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listReceipts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListReceiptsQueryKey(applicationId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listReceipts>>> = ({ signal }) => listReceipts(applicationId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: applicationId !== null && applicationId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listReceipts>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListReceiptsQueryResult = NonNullable<Awaited<ReturnType<typeof listReceipts>>>
+export type ListReceiptsQueryError = ErrorOut
+
+
+/** @summary List Receipts */
+export function useListReceipts<TData = Awaited<ReturnType<typeof listReceipts>>, TError = ErrorOut>(
+ applicationId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listReceipts>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listReceipts>>,
+          TError,
+          Awaited<ReturnType<typeof listReceipts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Receipts */
+export function useListReceipts<TData = Awaited<ReturnType<typeof listReceipts>>, TError = ErrorOut>(
+ applicationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listReceipts>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listReceipts>>,
+          TError,
+          Awaited<ReturnType<typeof listReceipts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Receipts */
+export function useListReceipts<TData = Awaited<ReturnType<typeof listReceipts>>, TError = ErrorOut>(
+ applicationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listReceipts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Receipts */
+export function useListReceipts<TData = Awaited<ReturnType<typeof listReceipts>>, TError = ErrorOut>(
+ applicationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listReceipts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListReceiptsQueryOptions(applicationId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getAddFileReceiptUrl = (applicationId: string,) => {
+
+
+
+
+  return `/api/v1/applications/${applicationId}/receipts/files`
+}
+
+/**
+ * A screenshot (PNG, JPEG, WebP) or a PDF up to 10 MB, sealed with your key; the type is read
+ * from the file itself. 415 for other files, 413 when too large.
+ * @summary Add File
+ */
+export const addFileReceipt = async (applicationId: string,
+    bodyAddFileReceipt: BodyAddFileReceipt, options?: Parameters<typeof apiFetch>[1]): Promise<ReceiptOut> => {
+    const formData = new FormData();
+formData.append(`file`, bodyAddFileReceipt.file);
+
+  return apiFetch<ReceiptOut>(getAddFileReceiptUrl(applicationId),
+  {
+    ...options,
+    method: 'POST'
+    ,
+    body: formData
+  }
+);}
+
+
+
+
+
+export const getAddFileReceiptMutationKey = () => ['addFileReceipt'] as const;
+
+export const getAddFileReceiptMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addFileReceipt>>, TError,AddFileReceiptMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof addFileReceipt>>, TError,AddFileReceiptMutationVariables, TContext> => {
+
+const mutationKey = getAddFileReceiptMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addFileReceipt>>, AddFileReceiptMutationVariables> = (props) => {
+          const {applicationId,data} = props ?? {};
+
+          return  addFileReceipt(applicationId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AddFileReceiptMutationResult = NonNullable<Awaited<ReturnType<typeof addFileReceipt>>>
+    export type AddFileReceiptMutationBody = BodyAddFileReceipt
+    export type AddFileReceiptMutationError = ErrorOut
+    export type AddFileReceiptMutationVariables = {applicationId: string;data: BodyAddFileReceipt}
+
+    /**
+ * A screenshot (PNG, JPEG, WebP) or a PDF up to 10 MB, sealed with your key; the type is read
+ * from the file itself. 415 for other files, 413 when too large.
+ * @summary Add File
+ */
+export const useAddFileReceipt = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addFileReceipt>>, TError,AddFileReceiptMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof addFileReceipt>>,
+        TError,
+        AddFileReceiptMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAddFileReceiptMutationOptions(options), queryClient);
+    }
+
+export const getSavePostingReceiptUrl = (applicationId: string,) => {
+
+
+
+
+  return `/api/v1/applications/${applicationId}/receipts/posting`
+}
+
+/**
+ * Copy the job posting as it is now (never fetched). 200 when the same text is kept already.
+ * @summary Save Posting
+ */
+export const savePostingReceipt = async (applicationId: string, options?: Parameters<typeof apiFetch>[1]): Promise<ReceiptOut> => {
+
+  return apiFetch<ReceiptOut>(getSavePostingReceiptUrl(applicationId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getSavePostingReceiptMutationKey = () => ['savePostingReceipt'] as const;
+
+export const getSavePostingReceiptMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof savePostingReceipt>>, TError,SavePostingReceiptMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof savePostingReceipt>>, TError,SavePostingReceiptMutationVariables, TContext> => {
+
+const mutationKey = getSavePostingReceiptMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof savePostingReceipt>>, SavePostingReceiptMutationVariables> = (props) => {
+          const {applicationId} = props ?? {};
+
+          return  savePostingReceipt(applicationId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SavePostingReceiptMutationResult = NonNullable<Awaited<ReturnType<typeof savePostingReceipt>>>
+
+    export type SavePostingReceiptMutationError = ErrorOut
+    export type SavePostingReceiptMutationVariables = {applicationId: string}
+
+    /**
+ * Copy the job posting as it is now (never fetched). 200 when the same text is kept already.
+ * @summary Save Posting
+ */
+export const useSavePostingReceipt = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof savePostingReceipt>>, TError,SavePostingReceiptMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof savePostingReceipt>>,
+        TError,
+        SavePostingReceiptMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSavePostingReceiptMutationOptions(options), queryClient);
+    }
+
+export const getAddTextReceiptUrl = (applicationId: string,) => {
+
+
+
+
+  return `/api/v1/applications/${applicationId}/receipts/text`
+}
+
+/**
+ * A pasted confirmation, sealed with your key. 200 when the same text is kept already.
+ * @summary Add Text
+ */
+export const addTextReceipt = async (applicationId: string,
+    receiptTextIn: ReceiptTextIn, options?: Parameters<typeof apiFetch>[1]): Promise<ReceiptOut> => {
+
+  return apiFetch<ReceiptOut>(getAddTextReceiptUrl(applicationId),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(receiptTextIn)
+  }
+);}
+
+
+
+
+
+export const getAddTextReceiptMutationKey = () => ['addTextReceipt'] as const;
+
+export const getAddTextReceiptMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addTextReceipt>>, TError,AddTextReceiptMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof addTextReceipt>>, TError,AddTextReceiptMutationVariables, TContext> => {
+
+const mutationKey = getAddTextReceiptMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addTextReceipt>>, AddTextReceiptMutationVariables> = (props) => {
+          const {applicationId,data} = props ?? {};
+
+          return  addTextReceipt(applicationId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AddTextReceiptMutationResult = NonNullable<Awaited<ReturnType<typeof addTextReceipt>>>
+    export type AddTextReceiptMutationBody = ReceiptTextIn
+    export type AddTextReceiptMutationError = ErrorOut
+    export type AddTextReceiptMutationVariables = {applicationId: string;data: ReceiptTextIn}
+
+    /**
+ * A pasted confirmation, sealed with your key. 200 when the same text is kept already.
+ * @summary Add Text
+ */
+export const useAddTextReceipt = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addTextReceipt>>, TError,AddTextReceiptMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof addTextReceipt>>,
+        TError,
+        AddTextReceiptMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAddTextReceiptMutationOptions(options), queryClient);
+    }
+
+export const getDeleteReceiptUrl = (applicationId: string,
+    receiptId: string,) => {
+
+
+
+
+  return `/api/v1/applications/${applicationId}/receipts/${receiptId}`
+}
+
+/**
+ * @summary Delete
+ */
+export const deleteReceipt = async (applicationId: string,
+    receiptId: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getDeleteReceiptUrl(applicationId,receiptId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteReceiptMutationKey = () => ['deleteReceipt'] as const;
+
+export const getDeleteReceiptMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteReceipt>>, TError,DeleteReceiptMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteReceipt>>, TError,DeleteReceiptMutationVariables, TContext> => {
+
+const mutationKey = getDeleteReceiptMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteReceipt>>, DeleteReceiptMutationVariables> = (props) => {
+          const {applicationId,receiptId} = props ?? {};
+
+          return  deleteReceipt(applicationId,receiptId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteReceiptMutationResult = NonNullable<Awaited<ReturnType<typeof deleteReceipt>>>
+
+    export type DeleteReceiptMutationError = ErrorOut
+    export type DeleteReceiptMutationVariables = {applicationId: string;receiptId: string}
+
+    /** @summary Delete */
+export const useDeleteReceipt = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteReceipt>>, TError,DeleteReceiptMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteReceipt>>,
+        TError,
+        DeleteReceiptMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteReceiptMutationOptions(options), queryClient);
+    }
+
+export const getDownloadReceiptUrl = (applicationId: string,
+    receiptId: string,) => {
+
+
+
+
+  return `/api/v1/applications/${applicationId}/receipts/${receiptId}/download`
+}
+
+/**
+ * @summary Download
+ */
+export const downloadReceipt = async (applicationId: string,
+    receiptId: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getDownloadReceiptUrl(applicationId,receiptId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getDownloadReceiptQueryKey = (applicationId: string,
+    receiptId: string,) => {
+    return [
+    `/api/v1/applications/${applicationId}/receipts/${receiptId}/download`
+    ] as const;
+    }
+
+
+export const getDownloadReceiptQueryOptions = <TData = Awaited<ReturnType<typeof downloadReceipt>>, TError = ErrorOut>(applicationId: string,
+    receiptId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadReceipt>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getDownloadReceiptQueryKey(applicationId,receiptId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof downloadReceipt>>> = ({ signal }) => downloadReceipt(applicationId,receiptId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: applicationId !== null && applicationId !== undefined && receiptId !== null && receiptId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof downloadReceipt>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type DownloadReceiptQueryResult = NonNullable<Awaited<ReturnType<typeof downloadReceipt>>>
+export type DownloadReceiptQueryError = ErrorOut
+
+
+/** @summary Download */
+export function useDownloadReceipt<TData = Awaited<ReturnType<typeof downloadReceipt>>, TError = ErrorOut>(
+ applicationId: string,
+    receiptId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadReceipt>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof downloadReceipt>>,
+          TError,
+          Awaited<ReturnType<typeof downloadReceipt>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Download */
+export function useDownloadReceipt<TData = Awaited<ReturnType<typeof downloadReceipt>>, TError = ErrorOut>(
+ applicationId: string,
+    receiptId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadReceipt>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof downloadReceipt>>,
+          TError,
+          Awaited<ReturnType<typeof downloadReceipt>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Download */
+export function useDownloadReceipt<TData = Awaited<ReturnType<typeof downloadReceipt>>, TError = ErrorOut>(
+ applicationId: string,
+    receiptId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadReceipt>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Download */
+export function useDownloadReceipt<TData = Awaited<ReturnType<typeof downloadReceipt>>, TError = ErrorOut>(
+ applicationId: string,
+    receiptId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadReceipt>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getDownloadReceiptQueryOptions(applicationId,receiptId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getListInterviewRoundsUrl = (applicationId: string,) => {
 
@@ -7137,6 +7821,206 @@ export function useGetInsights<TData = Awaited<ReturnType<typeof getInsights>>, 
 
 
 
+export const getGetChannelSharesUrl = () => {
+
+
+
+
+  return `/api/v1/insights/channels`
+}
+
+/**
+ * Applications and answers per channel in the last 56 days (the channel comes from the job:
+ * vendor email, staffing vendor or direct employer), the split in force, and a suggestion that
+ * changes nothing until approved.
+ * @summary Get Channels
+ */
+export const getChannelShares = async ( options?: Parameters<typeof apiFetch>[1]): Promise<ChannelsOut> => {
+
+  return apiFetch<ChannelsOut>(getGetChannelSharesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetChannelSharesQueryKey = () => {
+    return [
+    `/api/v1/insights/channels`
+    ] as const;
+    }
+
+
+export const getGetChannelSharesQueryOptions = <TData = Awaited<ReturnType<typeof getChannelShares>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getChannelShares>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetChannelSharesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getChannelShares>>> = ({ signal }) => getChannelShares({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getChannelShares>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetChannelSharesQueryResult = NonNullable<Awaited<ReturnType<typeof getChannelShares>>>
+export type GetChannelSharesQueryError = ErrorOut
+
+
+/**
+ * Applications and answers per channel in the last 56 days (the channel comes from the job:
+ * vendor email, staffing vendor or direct employer), the split in force, and a suggestion that
+ * changes nothing until approved.
+ * @summary Get Channels
+ */
+export function useGetChannelShares<TData = Awaited<ReturnType<typeof getChannelShares>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getChannelShares>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getChannelShares>>,
+          TError,
+          Awaited<ReturnType<typeof getChannelShares>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Applications and answers per channel in the last 56 days (the channel comes from the job:
+ * vendor email, staffing vendor or direct employer), the split in force, and a suggestion that
+ * changes nothing until approved.
+ * @summary Get Channels
+ */
+export function useGetChannelShares<TData = Awaited<ReturnType<typeof getChannelShares>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getChannelShares>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getChannelShares>>,
+          TError,
+          Awaited<ReturnType<typeof getChannelShares>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Applications and answers per channel in the last 56 days (the channel comes from the job:
+ * vendor email, staffing vendor or direct employer), the split in force, and a suggestion that
+ * changes nothing until approved.
+ * @summary Get Channels
+ */
+export function useGetChannelShares<TData = Awaited<ReturnType<typeof getChannelShares>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getChannelShares>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Applications and answers per channel in the last 56 days (the channel comes from the job:
+ * vendor email, staffing vendor or direct employer), the split in force, and a suggestion that
+ * changes nothing until approved.
+ * @summary Get Channels
+ */
+export function useGetChannelShares<TData = Awaited<ReturnType<typeof getChannelShares>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getChannelShares>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetChannelSharesQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getApproveChannelPlanUrl = () => {
+
+
+
+
+  return `/api/v1/insights/channels/plan`
+}
+
+/**
+ * Save a split the person approved; earlier ones stay in the history.
+ * @summary Approve Plan
+ */
+export const approveChannelPlan = async (planIn: PlanIn, options?: Parameters<typeof apiFetch>[1]): Promise<PlanOut> => {
+
+  return apiFetch<PlanOut>(getApproveChannelPlanUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(planIn)
+  }
+);}
+
+
+
+
+
+export const getApproveChannelPlanMutationKey = () => ['approveChannelPlan'] as const;
+
+export const getApproveChannelPlanMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approveChannelPlan>>, TError,ApproveChannelPlanMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof approveChannelPlan>>, TError,ApproveChannelPlanMutationVariables, TContext> => {
+
+const mutationKey = getApproveChannelPlanMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof approveChannelPlan>>, ApproveChannelPlanMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  approveChannelPlan(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApproveChannelPlanMutationResult = NonNullable<Awaited<ReturnType<typeof approveChannelPlan>>>
+    export type ApproveChannelPlanMutationBody = PlanIn
+    export type ApproveChannelPlanMutationError = ErrorOut
+    export type ApproveChannelPlanMutationVariables = {data: PlanIn}
+
+    /**
+ * Save a split the person approved; earlier ones stay in the history.
+ * @summary Approve Plan
+ */
+export const useApproveChannelPlan = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approveChannelPlan>>, TError,ApproveChannelPlanMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof approveChannelPlan>>,
+        TError,
+        ApproveChannelPlanMutationVariables,
+        TContext
+      > => {
+      return useMutation(getApproveChannelPlanMutationOptions(options), queryClient);
+    }
+
 export const getGetSignalOutcomesUrl = (params?: GetSignalOutcomesParams,) => {
   const normalizedParams = new URLSearchParams();
 
@@ -8655,6 +9539,8 @@ export const getWriteCoverLetterUrl = (jobId: string,) => {
 }
 
 /**
+ * Starts a cover letter draft (at most 250 words); follow it with getTask. It counts toward
+ * the same daily limit as tailorResume.
  * @summary Write Cover Letter
  */
 export const writeCoverLetter = async (jobId: string,
@@ -8707,7 +9593,11 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type WriteCoverLetterMutationError = ErrorOut
     export type WriteCoverLetterMutationVariables = {jobId: string;data: CoverLetterIn}
 
-    /** @summary Write Cover Letter */
+    /**
+ * Starts a cover letter draft (at most 250 words); follow it with getTask. It counts toward
+ * the same daily limit as tailorResume.
+ * @summary Write Cover Letter
+ */
 export const useWriteCoverLetter = <TError = ErrorOut,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof writeCoverLetter>>, TError,WriteCoverLetterMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -10866,6 +11756,497 @@ export function useDownloadAccountExport<TData = Awaited<ReturnType<typeof downl
 
 
 
+
+export const getDeleteStatusDatesUrl = () => {
+
+
+
+
+  return `/api/v1/me/status`
+}
+
+/**
+ * Delete every stored date at once.
+ * @summary Delete Status Dates
+ */
+export const deleteStatusDates = async ( options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getDeleteStatusDatesUrl(),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteStatusDatesMutationKey = () => ['deleteStatusDates'] as const;
+
+export const getDeleteStatusDatesMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteStatusDates>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteStatusDates>>, TError,void, TContext> => {
+
+const mutationKey = getDeleteStatusDatesMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteStatusDates>>, void> = () => {
+
+
+          return  deleteStatusDates(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteStatusDatesMutationResult = NonNullable<Awaited<ReturnType<typeof deleteStatusDates>>>
+
+    export type DeleteStatusDatesMutationError = ErrorOut
+
+
+    /**
+ * Delete every stored date at once.
+ * @summary Delete Status Dates
+ */
+export const useDeleteStatusDates = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteStatusDates>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteStatusDates>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getDeleteStatusDatesMutationOptions(options), queryClient);
+    }
+
+export const getGetStatusClocksUrl = () => {
+
+
+
+
+  return `/api/v1/me/status`
+}
+
+/**
+ * The person's own permit end dates with days left, worked out on read. Not legal advice.
+ * @summary Get Status
+ */
+export const getStatusClocks = async ( options?: Parameters<typeof apiFetch>[1]): Promise<StatusOut> => {
+
+  return apiFetch<StatusOut>(getGetStatusClocksUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetStatusClocksQueryKey = () => {
+    return [
+    `/api/v1/me/status`
+    ] as const;
+    }
+
+
+export const getGetStatusClocksQueryOptions = <TData = Awaited<ReturnType<typeof getStatusClocks>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStatusClocks>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetStatusClocksQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getStatusClocks>>> = ({ signal }) => getStatusClocks({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getStatusClocks>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetStatusClocksQueryResult = NonNullable<Awaited<ReturnType<typeof getStatusClocks>>>
+export type GetStatusClocksQueryError = ErrorOut
+
+
+/**
+ * The person's own permit end dates with days left, worked out on read. Not legal advice.
+ * @summary Get Status
+ */
+export function useGetStatusClocks<TData = Awaited<ReturnType<typeof getStatusClocks>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStatusClocks>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getStatusClocks>>,
+          TError,
+          Awaited<ReturnType<typeof getStatusClocks>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The person's own permit end dates with days left, worked out on read. Not legal advice.
+ * @summary Get Status
+ */
+export function useGetStatusClocks<TData = Awaited<ReturnType<typeof getStatusClocks>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStatusClocks>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getStatusClocks>>,
+          TError,
+          Awaited<ReturnType<typeof getStatusClocks>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The person's own permit end dates with days left, worked out on read. Not legal advice.
+ * @summary Get Status
+ */
+export function useGetStatusClocks<TData = Awaited<ReturnType<typeof getStatusClocks>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStatusClocks>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The person's own permit end dates with days left, worked out on read. Not legal advice.
+ * @summary Get Status
+ */
+export function useGetStatusClocks<TData = Awaited<ReturnType<typeof getStatusClocks>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStatusClocks>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetStatusClocksQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getDeleteOptUnemploymentUrl = () => {
+
+
+
+
+  return `/api/v1/me/status/unemployment`
+}
+
+/**
+ * @summary Delete Unemployment
+ */
+export const deleteOptUnemployment = async ( options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getDeleteOptUnemploymentUrl(),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteOptUnemploymentMutationKey = () => ['deleteOptUnemployment'] as const;
+
+export const getDeleteOptUnemploymentMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteOptUnemployment>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteOptUnemployment>>, TError,void, TContext> => {
+
+const mutationKey = getDeleteOptUnemploymentMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteOptUnemployment>>, void> = () => {
+
+
+          return  deleteOptUnemployment(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteOptUnemploymentMutationResult = NonNullable<Awaited<ReturnType<typeof deleteOptUnemployment>>>
+
+    export type DeleteOptUnemploymentMutationError = ErrorOut
+
+
+    /** @summary Delete Unemployment */
+export const useDeleteOptUnemployment = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteOptUnemployment>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteOptUnemployment>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getDeleteOptUnemploymentMutationOptions(options), queryClient);
+    }
+
+export const getPutOptUnemploymentUrl = () => {
+
+
+
+
+  return `/api/v1/me/status/unemployment`
+}
+
+/**
+ * The OPT start date, and optionally the days-without-work count from your DSO with its date
+ * (it wins over the estimate). 422 consent_required unless consent is true.
+ * @summary Put Unemployment
+ */
+export const putOptUnemployment = async (unemploymentIn: UnemploymentIn, options?: Parameters<typeof apiFetch>[1]): Promise<UnemploymentOut> => {
+
+  return apiFetch<UnemploymentOut>(getPutOptUnemploymentUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(unemploymentIn)
+  }
+);}
+
+
+
+
+
+export const getPutOptUnemploymentMutationKey = () => ['putOptUnemployment'] as const;
+
+export const getPutOptUnemploymentMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putOptUnemployment>>, TError,PutOptUnemploymentMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof putOptUnemployment>>, TError,PutOptUnemploymentMutationVariables, TContext> => {
+
+const mutationKey = getPutOptUnemploymentMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof putOptUnemployment>>, PutOptUnemploymentMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  putOptUnemployment(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PutOptUnemploymentMutationResult = NonNullable<Awaited<ReturnType<typeof putOptUnemployment>>>
+    export type PutOptUnemploymentMutationBody = UnemploymentIn
+    export type PutOptUnemploymentMutationError = ErrorOut
+    export type PutOptUnemploymentMutationVariables = {data: UnemploymentIn}
+
+    /**
+ * The OPT start date, and optionally the days-without-work count from your DSO with its date
+ * (it wins over the estimate). 422 consent_required unless consent is true.
+ * @summary Put Unemployment
+ */
+export const usePutOptUnemployment = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putOptUnemployment>>, TError,PutOptUnemploymentMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof putOptUnemployment>>,
+        TError,
+        PutOptUnemploymentMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPutOptUnemploymentMutationOptions(options), queryClient);
+    }
+
+export const getDeleteStatusDateUrl = (kind: 'ead_end' | 'opt_end' | 'stem_opt_end',) => {
+
+
+
+
+  return `/api/v1/me/status/${kind}`
+}
+
+/**
+ * @summary Delete Status Date
+ */
+export const deleteStatusDate = async (kind: 'ead_end' | 'opt_end' | 'stem_opt_end', options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getDeleteStatusDateUrl(kind),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteStatusDateMutationKey = () => ['deleteStatusDate'] as const;
+
+export const getDeleteStatusDateMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteStatusDate>>, TError,DeleteStatusDateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteStatusDate>>, TError,DeleteStatusDateMutationVariables, TContext> => {
+
+const mutationKey = getDeleteStatusDateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteStatusDate>>, DeleteStatusDateMutationVariables> = (props) => {
+          const {kind} = props ?? {};
+
+          return  deleteStatusDate(kind,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteStatusDateMutationResult = NonNullable<Awaited<ReturnType<typeof deleteStatusDate>>>
+
+    export type DeleteStatusDateMutationError = ErrorOut
+    export type DeleteStatusDateMutationVariables = {kind: 'ead_end' | 'opt_end' | 'stem_opt_end'}
+
+    /** @summary Delete Status Date */
+export const useDeleteStatusDate = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteStatusDate>>, TError,DeleteStatusDateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteStatusDate>>,
+        TError,
+        DeleteStatusDateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteStatusDateMutationOptions(options), queryClient);
+    }
+
+export const getPutStatusDateUrl = (kind: 'ead_end' | 'opt_end' | 'stem_opt_end',) => {
+
+
+
+
+  return `/api/v1/me/status/${kind}`
+}
+
+/**
+ * Store or replace one end date, sealed with the person's key. 422 consent_required unless
+ * consent is true. Saving again confirms the date.
+ * @summary Put Status Date
+ */
+export const putStatusDate = async (kind: 'ead_end' | 'opt_end' | 'stem_opt_end',
+    statusDateIn: StatusDateIn, options?: Parameters<typeof apiFetch>[1]): Promise<StatusClock> => {
+
+  return apiFetch<StatusClock>(getPutStatusDateUrl(kind),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(statusDateIn)
+  }
+);}
+
+
+
+
+
+export const getPutStatusDateMutationKey = () => ['putStatusDate'] as const;
+
+export const getPutStatusDateMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putStatusDate>>, TError,PutStatusDateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof putStatusDate>>, TError,PutStatusDateMutationVariables, TContext> => {
+
+const mutationKey = getPutStatusDateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof putStatusDate>>, PutStatusDateMutationVariables> = (props) => {
+          const {kind,data} = props ?? {};
+
+          return  putStatusDate(kind,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PutStatusDateMutationResult = NonNullable<Awaited<ReturnType<typeof putStatusDate>>>
+    export type PutStatusDateMutationBody = StatusDateIn
+    export type PutStatusDateMutationError = ErrorOut
+    export type PutStatusDateMutationVariables = {kind: 'ead_end' | 'opt_end' | 'stem_opt_end';data: StatusDateIn}
+
+    /**
+ * Store or replace one end date, sealed with the person's key. 422 consent_required unless
+ * consent is true. Saving again confirms the date.
+ * @summary Put Status Date
+ */
+export const usePutStatusDate = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putStatusDate>>, TError,PutStatusDateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof putStatusDate>>,
+        TError,
+        PutStatusDateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPutStatusDateMutationOptions(options), queryClient);
+    }
 
 export const getListVendorsUrl = (params?: ListVendorsParams,) => {
   const normalizedParams = new URLSearchParams();

@@ -1,0 +1,7 @@
+{
+  "_about": "J4b channel shares, ported from careeros rules/allocation.json (R-038). How the person plans to split their application effort by channel. window_days: how far back answers are counted. min_sample: a channel needs this many applications before its answer rate can move its share. floor: no measured channel drops below this percent, so a small sample never shuts a channel. A suggestion is only shown; nothing changes until the person approves it, and every approved split is kept.",
+  "window_days": 56,
+  "min_sample": 5,
+  "floor": 5,
+  "default": {"direct_employer": 40, "staffing_vendor": 25, "vendor_mail": 15, "referral": 15, "other": 5}
+}
