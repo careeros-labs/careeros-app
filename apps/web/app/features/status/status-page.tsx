@@ -13,6 +13,7 @@ import { Checkbox } from "../../components/checkbox";
 import { LoadError } from "../../lib/load-error";
 import { PageHeader } from "../../shell/page-header";
 import { dateText } from "../money/words";
+import { OptCounterCard, OptCounterForm } from "./opt-counter";
 
 const KINDS: Record<StatusClock["kind"], string> = {
   ead_end: "EAD end date",
@@ -186,7 +187,10 @@ export function StatusPage() {
           </div>
         )}
         <AddDate />
-        {data.clocks.length > 0 && <DeleteAll />}
+        <h2 className="text-h2 font-semibold">Days without a job on OPT</h2>
+        {data.unemployment && <OptCounterCard counter={data.unemployment} />}
+        <OptCounterForm key={data.unemployment?.version ?? 0} counter={data.unemployment} />
+        {(data.clocks.length > 0 || data.unemployment) && <DeleteAll />}
       </>
     );
   }

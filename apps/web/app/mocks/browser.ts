@@ -60,6 +60,30 @@ const OPEN_ROUTES = [
 ];
 
 const statusDates = new Map<string, { kind: string; ends_on: string }>();
+let optStart: string | null = null;
+// Like the API without contracts: every day from the start counts, the start day is day 1.
+function optCounter(start: string) {
+  const today = Date.parse(new Date().toISOString().slice(0, 10));
+  const used = Math.max(0, Math.round((today - Date.parse(start)) / 86_400_000) + 1);
+  const limit = statusDates.has("stem_opt_end") ? 150 : 90;
+  return {
+    id: "0193b0a0-0000-7000-8000-0000000000e9",
+    opt_start: start,
+    days_used: used,
+    limit,
+    days_left: Math.max(0, limit - used),
+    from_sevis: false,
+    sevis_days: null,
+    sevis_as_of: null,
+    warning:
+      used >= limit - 30 ? `Day ${used} of ${limit} without a job. Talk to your DSO now.` : null,
+    note: "Your estimate, counted from the contracts in Money. Your DSO's SEVIS count is official: type it here and it wins.",
+    source: "CareerOS book idea/people.md",
+    needs_confirm: false,
+    confirmed_at: new Date().toISOString(),
+    version: 1,
+  };
+}
 const STATUS_LABELS: Record<string, string> = {
   ead_end: "EAD ends",
   opt_end: "OPT ends",
@@ -348,11 +372,17 @@ export const worker = setupWorker(
   http.get("/api/v1/me/status", () =>
     HttpResponse.json({
       clocks: [...statusDates.values()].map(statusClock),
+      unemployment: optStart ? optCounter(optStart) : null,
       checked: "2026-12-09",
       rules_may_have_changed: false,
       note: "General information, not legal advice. Your school's DSO or an immigration lawyer decides your case.",
     }),
   ),
+  http.put("/api/v1/me/status/unemployment", async ({ request }) => {
+    const body = (await request.json()) as { opt_start: string; consent: boolean };
+    optStart = body.opt_start;
+    return HttpResponse.json(optCounter(body.opt_start));
+  }),
   http.put("/api/v1/me/status/:kind", async ({ request, params }) => {
     const body = (await request.json()) as { ends_on: string; consent: boolean };
     if (!body.consent) {
@@ -370,6 +400,7 @@ export const worker = setupWorker(
   }),
   http.delete("/api/v1/me/status", () => {
     statusDates.clear();
+    optStart = null;
     return new HttpResponse(null, { status: 204 });
   }),
   http.get("/api/v1/insights", ({ request }) => {

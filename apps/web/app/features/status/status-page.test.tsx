@@ -1,4 +1,4 @@
-import type { StatusClock, StatusOut } from "@careeros/api-client";
+import type { StatusClock, StatusOut, UnemploymentOut } from "@careeros/api-client";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
@@ -21,6 +21,23 @@ const ead: StatusClock = {
 };
 
 type Sent = { method: string; path: string; body: unknown };
+
+const counter: UnemploymentOut = {
+  id: "0193b0a0-0000-7000-8000-0000000000e9",
+  opt_start: "2027-06-01",
+  days_used: 65,
+  limit: 90,
+  days_left: 25,
+  from_sevis: false,
+  sevis_days: null,
+  sevis_as_of: null,
+  warning: "Day 65 of 90 without a job. Talk to your DSO now.",
+  note: "Your estimate, counted from the contracts in Money. Your DSO's SEVIS count is official: type it here and it wins.",
+  source: "CareerOS book idea/people.md",
+  needs_confirm: false,
+  confirmed_at: "2026-12-09T12:00:00Z",
+  version: 1,
+};
 
 function fake(start: StatusClock[], extra: Partial<StatusOut> = {}) {
   let clocks = [...start];
@@ -46,6 +63,11 @@ function fake(start: StatusClock[], extra: Partial<StatusOut> = {}) {
       };
       clocks = [...clocks.filter((c) => c.kind !== clock.kind), clock];
       return HttpResponse.json(clock);
+    }),
+    http.put("/api/v1/me/status/unemployment", async ({ request }) => {
+      const body = (await request.json()) as Record<string, unknown>;
+      sent.push({ method: "PUT", path: "unemployment", body });
+      return HttpResponse.json({ ...counter, opt_start: String(body.opt_start) });
     }),
     http.delete("/api/v1/me/status/:kind", ({ params }) => {
       sent.push({ method: "DELETE", path: String(params.kind), body: null });
@@ -132,5 +154,52 @@ describe("Work permit dates", () => {
     fake([ead], { rules_may_have_changed: true });
     open();
     expect(await screen.findByText(/rules may have changed/i)).toBeTruthy();
+  });
+
+  it("shows the OPT days-without-work count with its warning and says it is an estimate", async () => {
+    fake([], { unemployment: counter });
+    open();
+
+    const card = await screen.findByRole("article", { name: "Days without a job on OPT" });
+    expect(card.textContent).toContain("Day 65 of 90");
+    expect(card.textContent).toContain("25 days left");
+    expect(card.textContent).toContain("Talk to your DSO now.");
+    expect(card.textContent).toContain("Your estimate");
+  });
+
+  it("stores the OPT start and the DSO count only with the box ticked", async () => {
+    const sent = fake([]);
+    open();
+    const form = await screen.findByRole("form", { name: "OPT counter" });
+    fireEvent.change(within(form).getByLabelText("OPT start date"), {
+      target: { value: "2027-06-01" },
+    });
+    fireEvent.change(within(form).getByLabelText("Days your DSO counted (optional)"), {
+      target: { value: "30" },
+    });
+    fireEvent.change(within(form).getByLabelText("Counted as of"), {
+      target: { value: "2027-06-30" },
+    });
+    fireEvent.click(within(form).getByRole("button", { name: "Save counter" }));
+    expect(await within(form).findByText("Tick the box to store these dates.")).toBeTruthy();
+    expect(sent).toEqual([]);
+
+    fireEvent.click(within(form).getByRole("checkbox"));
+    fireEvent.click(within(form).getByRole("button", { name: "Save counter" }));
+
+    await waitFor(() =>
+      expect(sent).toEqual([
+        {
+          method: "PUT",
+          path: "unemployment",
+          body: {
+            opt_start: "2027-06-01",
+            sevis_days: 30,
+            sevis_as_of: "2027-06-30",
+            consent: true,
+          },
+        },
+      ]),
+    );
   });
 });

@@ -27,6 +27,16 @@ test("Lina stores her EAD end date only after ticking the box, then deletes it",
   await expect(card).toContainText("You can file to renew now.");
   await expectNoSeriousAccessibilityProblems(page);
 
+  const counter = page.getByRole("form", { name: "OPT counter" });
+  const startedAgo = new Date(Date.now() - 64 * 86_400_000).toISOString().slice(0, 10);
+  await counter.getByLabel("OPT start date").fill(startedAgo);
+  await counter.getByRole("checkbox").check();
+  await counter.getByRole("button", { name: "Save counter" }).click();
+  const days = page.getByRole("article", { name: "Days without a job on OPT" });
+  await expect(days).toContainText("Day 65 of 90");
+  await expect(days).toContainText("Talk to your DSO now.");
+  await expectNoSeriousAccessibilityProblems(page);
+
   await page.getByRole("button", { name: "Delete all my dates" }).click();
   await page.getByRole("button", { name: "Yes, delete all" }).click();
   await expect(
