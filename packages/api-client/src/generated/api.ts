@@ -321,6 +321,41 @@ export interface CoverLetterIn {
   resume_id: string;
 }
 
+/**
+ * Your daily time budget
+ */
+export type DayOutMinutes = typeof DayOutMinutes[keyof typeof DayOutMinutes] | null;
+
+
+export const DayOutMinutes = {
+  NUMBER_15: 15,
+  NUMBER_30: 30,
+  NUMBER_60: 60,
+  NUMBER_120: 120,
+} as const;
+
+export interface DayTask {
+  done?: boolean;
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  text: string;
+}
+
+export interface DayOut {
+  /** Applications sent today */
+  applied: number;
+  /** Today, in your time zone */
+  day: string;
+  /** Your daily time budget */
+  minutes: DayOutMinutes;
+  /** What got done today, in one plain sentence */
+  summary: string;
+  /** Today's tasks; empty on a new day */
+  tasks: DayTask[];
+}
+
 export interface DocumentLine {
   n: number;
   text: string;
@@ -483,6 +518,29 @@ export interface FillSnapshot {
   state: string | null;
   website_url: string | null;
   years_experience: number | null;
+}
+
+/**
+ * done = you refreshed your Dice and LinkedIn profiles; snooze = ask again in 7 days
+ */
+export type FindableInAction = typeof FindableInAction[keyof typeof FindableInAction];
+
+
+export const FindableInAction = {
+  done: 'done',
+  snooze: 'snooze',
+} as const;
+
+export interface FindableIn {
+  /** done = you refreshed your Dice and LinkedIn profiles; snooze = ask again in 7 days */
+  action: FindableInAction;
+}
+
+export interface FindableOut {
+  /** Never done, or done 14 or more days ago, and not snoozed */
+  due: boolean;
+  last_done_at: string | null;
+  snoozed_until: string | null;
 }
 
 export type FitOutLabel = typeof FitOutLabel[keyof typeof FitOutLabel];
@@ -932,6 +990,52 @@ export const Period = {
   NUMBER_30: 30,
   NUMBER_90: 90,
 } as const;
+
+export type PlanInDayMinutes = typeof PlanInDayMinutes[keyof typeof PlanInDayMinutes] | null;
+
+
+export const PlanInDayMinutes = {
+  NUMBER_15: 15,
+  NUMBER_30: 30,
+  NUMBER_60: 60,
+  NUMBER_120: 120,
+} as const;
+
+/**
+ * The whole plan; a field left out is cleared. Tasks are for today in your time zone.
+ */
+export interface PlanIn {
+  applications_target?: number | null;
+  day_minutes?: PlanInDayMinutes;
+  messages_target?: number | null;
+  /** @maxItems 5 */
+  tasks?: DayTask[];
+}
+
+export interface WeekOut {
+  applications_target: number | null;
+  /** Applications sent since Monday */
+  applied: number;
+  /** Applications that reached an interview since Monday */
+  interviews: number;
+  /** CareerOS does not count sent messages yet */
+  messages_target: number | null;
+  /** Applications that got a first reply since Monday */
+  replies: number;
+  /** This week's Monday, in your time zone */
+  week_start: string;
+}
+
+export interface PlanOut {
+  day: DayOut;
+  findable: FindableOut;
+  /** A calm line about silence and rejections */
+  rejection_line: string;
+  time_zone: string;
+  week: WeekOut;
+  /** Plain text to copy and share; nothing is sent */
+  weekly_summary: string;
+}
 
 /**
  * Days. An enum (not Literal) so the query string "3" is read as the number 3.
@@ -1642,6 +1746,21 @@ export type UnsubscribeFromAlertsParams = {
 
 export type UnsubscribeFromAlertsBody = {
   token: string;
+};
+
+export type GetPlanParams = {
+  /** @maxLength 64 */
+  tz?: string;
+};
+
+export type PutPlanParams = {
+  /** @maxLength 64 */
+  tz?: string;
+};
+
+export type MarkFindableParams = {
+  /** @maxLength 64 */
+  tz?: string;
 };
 
 export type AnswerOAuthConsentBody = {
@@ -3892,6 +4011,312 @@ export const useUnsubscribeFromAlerts = <TError = ErrorOut,
         TContext
       > => {
       return useMutation(getUnsubscribeFromAlertsMutationOptions(options), queryClient);
+    }
+
+export const getGetPlanUrl = (params?: GetPlanParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/plan?${stringifiedParams}` : `/api/v1/plan`
+}
+
+/**
+ * Your weekly targets against applications really sent since Monday, today's time budget
+ * and tasks, the "be findable" reminder, a calm line about silence and rejections, and a weekly
+ * summary to copy. `tz` (an IANA name such as America/Chicago) sets when your week and day
+ * start.
+ * @summary Get Plan
+ */
+export const getPlan = async (params?: GetPlanParams, options?: Parameters<typeof apiFetch>[1]): Promise<PlanOut> => {
+
+  return apiFetch<PlanOut>(getGetPlanUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPlanQueryKey = (params?: GetPlanParams,) => {
+    return [
+    `/api/v1/plan`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetPlanQueryOptions = <TData = Awaited<ReturnType<typeof getPlan>>, TError = ErrorOut>(params?: GetPlanParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPlan>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPlanQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPlan>>> = ({ signal }) => getPlan(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPlan>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetPlanQueryResult = NonNullable<Awaited<ReturnType<typeof getPlan>>>
+export type GetPlanQueryError = ErrorOut
+
+
+/**
+ * Your weekly targets against applications really sent since Monday, today's time budget
+ * and tasks, the "be findable" reminder, a calm line about silence and rejections, and a weekly
+ * summary to copy. `tz` (an IANA name such as America/Chicago) sets when your week and day
+ * start.
+ * @summary Get Plan
+ */
+export function useGetPlan<TData = Awaited<ReturnType<typeof getPlan>>, TError = ErrorOut>(
+ params: undefined |  GetPlanParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPlan>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPlan>>,
+          TError,
+          Awaited<ReturnType<typeof getPlan>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Your weekly targets against applications really sent since Monday, today's time budget
+ * and tasks, the "be findable" reminder, a calm line about silence and rejections, and a weekly
+ * summary to copy. `tz` (an IANA name such as America/Chicago) sets when your week and day
+ * start.
+ * @summary Get Plan
+ */
+export function useGetPlan<TData = Awaited<ReturnType<typeof getPlan>>, TError = ErrorOut>(
+ params?: GetPlanParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPlan>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPlan>>,
+          TError,
+          Awaited<ReturnType<typeof getPlan>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Your weekly targets against applications really sent since Monday, today's time budget
+ * and tasks, the "be findable" reminder, a calm line about silence and rejections, and a weekly
+ * summary to copy. `tz` (an IANA name such as America/Chicago) sets when your week and day
+ * start.
+ * @summary Get Plan
+ */
+export function useGetPlan<TData = Awaited<ReturnType<typeof getPlan>>, TError = ErrorOut>(
+ params?: GetPlanParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPlan>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Your weekly targets against applications really sent since Monday, today's time budget
+ * and tasks, the "be findable" reminder, a calm line about silence and rejections, and a weekly
+ * summary to copy. `tz` (an IANA name such as America/Chicago) sets when your week and day
+ * start.
+ * @summary Get Plan
+ */
+export function useGetPlan<TData = Awaited<ReturnType<typeof getPlan>>, TError = ErrorOut>(
+ params?: GetPlanParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPlan>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetPlanQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getPutPlanUrl = (params?: PutPlanParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/plan?${stringifiedParams}` : `/api/v1/plan`
+}
+
+/**
+ * Replaces the whole plan. Tasks are saved for today in `tz`; a new day starts empty.
+ * @summary Put Plan
+ */
+export const putPlan = async (planIn: PlanIn,
+    params?: PutPlanParams, options?: Parameters<typeof apiFetch>[1]): Promise<PlanOut> => {
+
+  return apiFetch<PlanOut>(getPutPlanUrl(params),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(planIn)
+  }
+);}
+
+
+
+
+
+export const getPutPlanMutationKey = () => ['putPlan'] as const;
+
+export const getPutPlanMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putPlan>>, TError,PutPlanMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof putPlan>>, TError,PutPlanMutationVariables, TContext> => {
+
+const mutationKey = getPutPlanMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof putPlan>>, PutPlanMutationVariables> = (props) => {
+          const {data,params} = props ?? {};
+
+          return  putPlan(data,params,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PutPlanMutationResult = NonNullable<Awaited<ReturnType<typeof putPlan>>>
+    export type PutPlanMutationBody = PlanIn
+    export type PutPlanMutationError = ErrorOut
+    export type PutPlanMutationVariables = {data: PlanIn;params?: PutPlanParams}
+
+    /**
+ * Replaces the whole plan. Tasks are saved for today in `tz`; a new day starts empty.
+ * @summary Put Plan
+ */
+export const usePutPlan = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putPlan>>, TError,PutPlanMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof putPlan>>,
+        TError,
+        PutPlanMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPutPlanMutationOptions(options), queryClient);
+    }
+
+export const getMarkFindableUrl = (params?: MarkFindableParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/plan/findable?${stringifiedParams}` : `/api/v1/plan/findable`
+}
+
+/**
+ * done: you refreshed your job-board profiles; the reminder comes back in 14 days.
+ * snooze: ask again in 7 days.
+ * @summary Mark Findable
+ */
+export const markFindable = async (findableIn: FindableIn,
+    params?: MarkFindableParams, options?: Parameters<typeof apiFetch>[1]): Promise<PlanOut> => {
+
+  return apiFetch<PlanOut>(getMarkFindableUrl(params),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(findableIn)
+  }
+);}
+
+
+
+
+
+export const getMarkFindableMutationKey = () => ['markFindable'] as const;
+
+export const getMarkFindableMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markFindable>>, TError,MarkFindableMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof markFindable>>, TError,MarkFindableMutationVariables, TContext> => {
+
+const mutationKey = getMarkFindableMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof markFindable>>, MarkFindableMutationVariables> = (props) => {
+          const {data,params} = props ?? {};
+
+          return  markFindable(data,params,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MarkFindableMutationResult = NonNullable<Awaited<ReturnType<typeof markFindable>>>
+    export type MarkFindableMutationBody = FindableIn
+    export type MarkFindableMutationError = ErrorOut
+    export type MarkFindableMutationVariables = {data: FindableIn;params?: MarkFindableParams}
+
+    /**
+ * done: you refreshed your job-board profiles; the reminder comes back in 14 days.
+ * snooze: ask again in 7 days.
+ * @summary Mark Findable
+ */
+export const useMarkFindable = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markFindable>>, TError,MarkFindableMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof markFindable>>,
+        TError,
+        MarkFindableMutationVariables,
+        TContext
+      > => {
+      return useMutation(getMarkFindableMutationOptions(options), queryClient);
     }
 
 export const getListProfilesUrl = () => {
