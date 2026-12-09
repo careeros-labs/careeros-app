@@ -128,6 +128,18 @@ async def remove(pool: AsyncConnectionPool, who: Principal, contact_id: UUID, ve
         raise ConflictError
 
 
+async def contact_owner(conn: AsyncConnection, workspace_id: UUID, contact_id: UUID) -> UUID | None:
+    """For modules that hang rows on a contact: its owner, or None when it is not here."""
+    row = await repo.get(conn, workspace_id, contact_id)
+    return row["user_id"] if row else None
+
+
+async def linked_application_ids(
+    conn: AsyncConnection, workspace_id: UUID, contact_id: UUID
+) -> list[UUID]:
+    return [app_id for _, app_id in await repo.links(conn, workspace_id, [contact_id])]
+
+
 def _check_linkedin(link: str | None) -> None:
     """Public http(s) on linkedin.com; same shape as profile/service.py:_check_link."""
     if link is None:
