@@ -5,6 +5,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
+from careeros_api.insights.schemas import Rate
 from careeros_api.platform.sensitive import NoSensitive
 from careeros_api.rtr.schemas import RtrOut
 
@@ -45,6 +46,11 @@ class VendorScorecard(BaseModel):
     end_clients: list[str] = Field(description="Distinct end clients named, newest first, max 10")
     min_rate_per_hour: Decimal | None
     max_rate_per_hour: Decimal | None
+    submissions: int = Field(description="RTRs whose job you also have an application for")
+    replies: int = Field(description="Of those, how many got an answer (a reply stage or a reply)")
+    reply_rate: Rate = Field(
+        description="replies of submissions, by the insights small-number rule"
+    )
 
 
 class VendorOut(BaseModel):

@@ -9773,8 +9773,22 @@
             ],
             "title": "Min Rate Per Hour"
           },
+          "replies": {
+            "description": "Of those, how many got an answer (a reply stage or a reply)",
+            "title": "Replies",
+            "type": "integer"
+          },
+          "reply_rate": {
+            "$ref": "#/components/schemas/Rate",
+            "description": "replies of submissions, by the insights small-number rule"
+          },
           "rtrs": {
             "title": "Rtrs",
+            "type": "integer"
+          },
+          "submissions": {
+            "description": "RTRs whose job you also have an application for",
+            "title": "Submissions",
             "type": "integer"
           }
         },
@@ -9785,7 +9799,10 @@
           "last_rtr_at",
           "end_clients",
           "min_rate_per_hour",
-          "max_rate_per_hour"
+          "max_rate_per_hour",
+          "submissions",
+          "replies",
+          "reply_rate"
         ],
         "title": "VendorScorecard",
         "type": "object"
