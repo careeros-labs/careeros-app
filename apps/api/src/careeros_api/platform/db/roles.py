@@ -76,13 +76,17 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
         "boards": frozenset({"SELECT", "INSERT", "UPDATE"}),
         "companies": frozenset({"SELECT", "INSERT"}),
         "worker_heartbeats": frozenset({"SELECT"}),
+        "board_suggestion_dismissals": frozenset({"SELECT", "INSERT"}),
     },
 }
 # careeros_admin's column grants: {table: {privilege: columns}}. Never a task's payload or key.
 ADMIN_COLUMN_GRANTS: dict[str, dict[str, frozenset[str]]] = {
     "users": {"SELECT": frozenset({"id", "role", "deleted_at"})},
     "jobs": {
-        "SELECT": frozenset({"id", "board_id", "status", "owner_workspace_id"}),
+        # url, apply_url and title only inside admin_board_links(), which returns no private text.
+        "SELECT": frozenset(
+            {"id", "board_id", "status", "owner_workspace_id", "url", "apply_url", "title"}
+        ),
         "UPDATE": frozenset({"status"}),
     },
     "tasks": {"SELECT": frozenset({"state", "due_at"})},
@@ -119,6 +123,8 @@ APP_FUNCTIONS: dict[str, str] = {
     "admin_board_set": ADMIN_ROLE,
     "admin_board_check": ADMIN_ROLE,
     "admin_system_health": ADMIN_ROLE,
+    "admin_board_links": ADMIN_ROLE,
+    "admin_dismiss_board": ADMIN_ROLE,
 }
 # Functions only the scheduler's role may call: they list or change every person's rows (IDs only).
 QUEUE_FUNCTIONS: dict[str, str] = {

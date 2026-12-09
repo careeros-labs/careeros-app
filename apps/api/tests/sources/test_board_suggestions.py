@@ -1,0 +1,148 @@
+"""Suggested boards: job links to ATS boards we do not read yet. Admins only; fictional data."""
+
+from collections.abc import Iterator
+from uuid import UUID, uuid7
+
+import psycopg
+import pytest
+from fastapi.testclient import TestClient
+from psycopg_pool import AsyncConnectionPool
+
+from careeros_api.main import create_app
+from careeros_api.platform.db import scoped_tx
+from careeros_api.platform.mail import MemoryMailer
+from careeros_api.settings import Settings
+from tests.conftest import DATA_KEY, World, as_role
+from tests.support.client import signed_in_client
+
+pytestmark = pytest.mark.anyio
+
+SUGGESTIONS = "/api/v1/admin/sources/suggestions"
+DISMISS = f"{SUGGESTIONS}/dismiss"
+LINA = "lina@example.com"
+PRIVATE_TITLE = "Private role Meera saved"
+
+
+@pytest.fixture
+def lina(admin_db: str, world: World) -> Iterator[TestClient]:
+    with signed_in_client(LINA) as client:
+        with psycopg.connect(admin_db, autocommit=True) as conn:
+            conn.execute("UPDATE users SET role = 'admin' WHERE email = %s", (LINA,))
+        yield client
+
+
+def job(
+    admin_db: str,
+    url: str,
+    apply_url: str | None = None,
+    owner: UUID | None = None,
+    title: str = "Analyst",
+) -> None:
+    """A public job (owner None) or a job someone captured into their workspace."""
+    with psycopg.connect(admin_db, autocommit=True) as conn:
+        conn.execute(
+            "INSERT INTO jobs (source, source_job_id, url, apply_url, title, raw_text, raw_json,"
+            " content_hash, first_seen_at, last_seen_at, owner_workspace_id)"
+            " VALUES (%s, %s, %s, %s, %s, '', '{}', '\\x00', now(), now(), %s)",
+            ("capture" if owner else "test", uuid7().hex, url, apply_url, title, owner),
+        )
+
+
+def mine(client: TestClient, marker: str) -> list[dict[str, object]]:
+    response = client.get(SUGGESTIONS)
+    assert response.status_code == 200, response.text
+    return [s for s in response.json() if marker in str(s["url"])]
+
+
+def test_co_src_04_links_to_boards_we_do_not_read_are_suggested(
+    lina: TestClient, admin_db: str, world: World
+) -> None:
+    m = uuid7().hex[-8:]
+    # A public job whose apply link goes to another company's Lever board, twice.
+    job(
+        admin_db,
+        f"https://example.com/{m}/1",
+        f"https://jobs.lever.co/lev{m}/1",
+        title="Data Analyst",
+    )
+    job(admin_db, f"https://example.com/{m}/2", f"https://jobs.lever.co/lev{m}/2/apply")
+    # A job Meera captured from a Workday board: counted, but never shown.
+    job(
+        admin_db,
+        f"https://wd{m}.wd5.myworkdayjobs.com/en-US/External/job/Austin/Role_R1",
+        owner=world.meera.workspace_id,
+        title=PRIVATE_TITLE,
+    )
+    # Not boards: a Greenhouse embed page, a plain web site.
+    job(admin_db, f"https://boards.greenhouse.io/embed/job_app?for=x{m}")
+    job(admin_db, f"https://careers.example.com/{m}")
+
+    lever = mine(lina, f"lev{m}")
+    assert lever == [
+        {
+            "url": f"https://jobs.lever.co/lev{m}",
+            "reader": "lever",
+            "company_guess": f"Lev{m}",
+            "jobs": 2,
+            "public_jobs": 2,
+            "example_title": "Data Analyst",
+            "example_url": f"https://jobs.lever.co/lev{m}/1",
+        }
+    ]
+    workday = mine(lina, f"wd{m}")
+    assert len(workday) == 1
+    assert workday[0]["url"] == f"https://wd{m}.wd5.myworkdayjobs.com/External"
+    assert (workday[0]["jobs"], workday[0]["public_jobs"]) == (1, 0)
+    assert workday[0]["example_title"] is None
+    assert workday[0]["example_url"] is None
+    response = lina.get(SUGGESTIONS)
+    assert PRIVATE_TITLE not in response.text
+    assert "embed" not in {str(s["url"]).rsplit("/", 1)[-1] for s in response.json()}
+
+
+def test_co_src_04_a_board_we_read_or_dismissed_is_not_suggested(
+    lina: TestClient, admin_db: str
+) -> None:
+    m = uuid7().hex[-8:]
+    job(admin_db, f"https://example.com/{m}/1", f"https://jobs.ashbyhq.com/ash{m}/1")
+    job(admin_db, f"https://example.com/{m}/2", f"https://boards.greenhouse.io/gh{m}/jobs/2")
+    assert len(mine(lina, m)) == 2
+
+    added = lina.post(
+        "/api/v1/admin/sources", json={"url": f"https://jobs.ashbyhq.com/ash{m}", "company": "Ash"}
+    )
+    assert added.status_code == 201
+    dismissed = lina.post(DISMISS, json={"url": f"https://boards.greenhouse.io/gh{m}/"})
+    assert dismissed.status_code == 204, dismissed.text
+    assert (
+        lina.post(DISMISS, json={"url": f"https://boards.greenhouse.io/gh{m}"}).status_code == 204
+    )
+    assert mine(lina, m) == []
+
+
+def test_co_src_04_dismissing_a_link_we_cannot_read_is_refused(lina: TestClient) -> None:
+    response = lina.post(DISMISS, json={"url": "https://example.com/jobs"})
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "validation_failed"
+
+
+@pytest.mark.parametrize(("method", "path"), [("get", SUGGESTIONS), ("post", DISMISS)])
+def test_co_adm_04_suggestions_are_admin_only(world: World, method: str, path: str) -> None:
+    kwargs = {} if method == "get" else {"json": {"url": "https://jobs.lever.co/acme"}}
+    with signed_in_client("ravi@example.com") as client:
+        assert getattr(client, method)(path, **kwargs).status_code == 404
+    settings = Settings(env="dev", database_url=as_role("careeros_app"), data_key=DATA_KEY)
+    with TestClient(create_app(settings, MemoryMailer()), base_url="https://testserver") as anon:
+        assert getattr(anon, method)(path, **kwargs).status_code in (401, 403)
+
+
+async def test_co_adm_04_the_database_refuses_suggestions_to_a_non_admin(
+    app_pool: AsyncConnectionPool, world: World
+) -> None:
+    ravi = world.ravi
+    for sql in ("SELECT * FROM admin_board_links('lever')", "SELECT admin_dismiss_board('x')"):
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            async with scoped_tx(
+                app_pool, user_id=ravi.user_id, workspace_id=ravi.workspace_id
+            ) as c:
+                await c.execute(sql)

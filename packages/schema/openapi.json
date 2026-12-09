@@ -921,6 +921,22 @@
         "title": "DeletionOut",
         "type": "object"
       },
+      "DismissIn": {
+        "additionalProperties": false,
+        "properties": {
+          "url": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "title": "DismissIn",
+        "type": "object"
+      },
       "DocumentLine": {
         "properties": {
           "n": {
@@ -4349,6 +4365,70 @@
         "title": "SourceOut",
         "type": "object"
       },
+      "SourceSuggestion": {
+        "description": "A board we do not read yet that job links point at. Nothing was fetched to find it.",
+        "properties": {
+          "company_guess": {
+            "description": "From the link; check it before adding",
+            "title": "Company Guess",
+            "type": "string"
+          },
+          "example_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A public job's title; never a private one",
+            "title": "Example Title"
+          },
+          "example_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "That public job's link",
+            "title": "Example Url"
+          },
+          "jobs": {
+            "description": "Jobs whose link points at this board",
+            "title": "Jobs",
+            "type": "integer"
+          },
+          "public_jobs": {
+            "description": "Of those, public jobs (the rest are people's saves)",
+            "title": "Public Jobs",
+            "type": "integer"
+          },
+          "reader": {
+            "title": "Reader",
+            "type": "string"
+          },
+          "url": {
+            "description": "The board's link, ready for addSource",
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "reader",
+          "company_guess",
+          "jobs",
+          "public_jobs",
+          "example_title",
+          "example_url"
+        ],
+        "title": "SourceSuggestion",
+        "type": "object"
+      },
       "SourceUpdateIn": {
         "additionalProperties": false,
         "description": "Leave a field out to keep it. Resuming (active) wakes the board now.",
@@ -5420,6 +5500,143 @@
           }
         },
         "summary": "Add Source",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/sources/suggestions": {
+      "get": {
+        "description": "Boards we do not read yet that job links point at (public jobs and people's saves; a\nprivate job shows only in the counts). Nothing is fetched; add one with addSource.",
+        "operationId": "listSourceSuggestions",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SourceSuggestion"
+                  },
+                  "title": "Response Listsourcesuggestions",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "List Source Suggestions",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/sources/suggestions/dismiss": {
+      "post": {
+        "description": "Hides a suggested board for the whole team. 422 for a link that names no board.",
+        "operationId": "dismissSourceSuggestion",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DismissIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Dismiss Source Suggestion",
         "tags": [
           "admin"
         ]

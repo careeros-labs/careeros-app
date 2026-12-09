@@ -208,3 +208,31 @@ async def admin_system_health(conn: AsyncConnection) -> SystemHealthRow:
     if row is None:
         raise RuntimeError("admin_system_health returned no row")
     return row
+
+
+@dataclass(frozen=True)
+class BoardLinks:
+    prefix: str
+    jobs: int
+    public_jobs: int
+    example_title: str | None
+    example_url: str | None
+
+
+async def admin_board_links(conn: AsyncConnection, pattern: str) -> list[BoardLinks]:
+    """Job links on ATS sites, grouped by their first path part; counts only for private jobs."""
+    async with conn.cursor(row_factory=class_row(BoardLinks)) as cur:
+        await cur.execute("SELECT * FROM admin_board_links(%s)", (pattern,))
+        return await cur.fetchall()
+
+
+async def known_board_urls(conn: AsyncConnection) -> set[str]:
+    """Every board we read and every suggestion the team dismissed."""
+    cur = await conn.execute(
+        "SELECT url FROM boards UNION SELECT url FROM board_suggestion_dismissals"
+    )
+    return {row[0] for row in await cur.fetchall()}
+
+
+async def admin_dismiss_board(conn: AsyncConnection, url: str) -> None:
+    await conn.execute("SELECT admin_dismiss_board(%s)", (url,))

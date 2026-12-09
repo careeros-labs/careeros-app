@@ -47,3 +47,21 @@ class SystemHealth(BaseModel):
     tasks_waiting: int = Field(description="Tasks due and not yet picked up")
     tasks_failed: int = Field(description="Tasks that gave up after their last try")
     oldest_waiting_at: datetime | None = Field(description="Due time of the oldest waiting task")
+
+
+class SourceSuggestion(BaseModel):
+    """A board we do not read yet that job links point at. Nothing was fetched to find it."""
+
+    url: str = Field(description="The board's link, ready for addSource")
+    reader: str
+    company_guess: str = Field(description="From the link; check it before adding")
+    jobs: int = Field(description="Jobs whose link points at this board")
+    public_jobs: int = Field(description="Of those, public jobs (the rest are people's saves)")
+    example_title: str | None = Field(description="A public job's title; never a private one")
+    example_url: str | None = Field(description="That public job's link")
+
+
+class DismissIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    url: str = Field(min_length=1, max_length=500)

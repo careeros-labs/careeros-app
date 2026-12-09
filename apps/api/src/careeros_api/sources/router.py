@@ -7,7 +7,14 @@ from careeros_api.identity import Principal, signed_in, signed_in_write
 from careeros_api.platform import limits
 from careeros_api.platform.errors import ErrorOut
 from careeros_api.sources import service
-from careeros_api.sources.schemas import SourceHealth, SourceIn, SourceUpdateIn, SystemHealth
+from careeros_api.sources.schemas import (
+    DismissIn,
+    SourceHealth,
+    SourceIn,
+    SourceSuggestion,
+    SourceUpdateIn,
+    SystemHealth,
+)
 
 router = APIRouter(prefix="/api/v1/sources", tags=["sources"], responses={401: {"model": ErrorOut}})
 # Team only (users.role = admin). Anyone else gets 404, as if these pages did not exist.
@@ -60,6 +67,24 @@ async def add_source(
     source, created = await service.add_source(request.app.state.pool, who, body)
     response.status_code = 201 if created else 200
     return source
+
+
+@admin_router.get("/sources/suggestions", operation_id="listSourceSuggestions")
+async def list_source_suggestions(request: Request, who: AdminReader) -> list[SourceSuggestion]:
+    """Boards we do not read yet that job links point at (public jobs and people's saves; a
+    private job shows only in the counts). Nothing is fetched; add one with addSource."""
+    return await service.suggest_sources(request.app.state.pool, who)
+
+
+@admin_router.post(
+    "/sources/suggestions/dismiss",
+    operation_id="dismissSourceSuggestion",
+    status_code=204,
+    responses={422: {"model": ErrorOut}},
+)
+async def dismiss_source_suggestion(body: DismissIn, request: Request, who: AdminWriter) -> None:
+    """Hides a suggested board for the whole team. 422 for a link that names no board."""
+    await service.dismiss_suggestion(request.app.state.pool, who, body.url)
 
 
 @admin_router.patch("/sources/{source_id}", operation_id="updateSource")
