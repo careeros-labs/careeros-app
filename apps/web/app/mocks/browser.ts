@@ -4,10 +4,12 @@ import type {
   ApplicationOut,
   ApplicationUpdateIn,
   ContactDetails,
+  FindableIn,
   Health,
   FitOut,
   JobDetail,
   MeOut,
+  PlanIn,
   PreferencesInput,
   PreferencesOutput,
   ProfileOut,
@@ -20,6 +22,7 @@ import { setupWorker } from "msw/browser";
 
 import { applicationPage, makeApplication } from "./applications";
 import { INSIGHTS } from "./insights";
+import { planApi } from "./plan";
 import { PROFILE } from "./profile";
 import { roundsApi } from "./rounds";
 import { SOURCES } from "./sources";
@@ -47,6 +50,7 @@ const rounds = roundsApi((id) => [...saved.values()].find((a) => a.id === id)?.j
 let searches: SavedSearchOut[] = [];
 let preferences: PreferencesOutput | null = null;
 let contact: ContactDetails = { phone_consent: false };
+const plan = planApi();
 
 // shortcut: a tiny stand-in for the backend's fit, only the C2C pay floor; enough to show the screens.
 function fitFor(job: JobDetail): FitOut | null {
@@ -196,6 +200,13 @@ export const worker = setupWorker(
       }),
     );
   }),
+  http.get("/api/v1/plan", () => HttpResponse.json(plan.get())),
+  http.put("/api/v1/plan", async ({ request }) =>
+    HttpResponse.json(plan.put((await request.json()) as PlanIn)),
+  ),
+  http.post("/api/v1/plan/findable", async ({ request }) =>
+    HttpResponse.json(plan.findable((await request.json()) as FindableIn)),
+  ),
   http.get("/api/v1/insights", ({ request }) => {
     const days = new URL(request.url).searchParams.get("days");
     return HttpResponse.json(
