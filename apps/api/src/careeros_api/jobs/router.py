@@ -13,6 +13,7 @@ from careeros_api.jobs.schemas import (
     JobCard,
     JobDetail,
     JobSearchOut,
+    Level,
     PostedWithin,
     TaxTerm,
     Workplace,
@@ -45,6 +46,7 @@ async def search_jobs(
     workplace: Annotated[list[Workplace] | None, Query(max_length=3)] = None,
     employment_type: Annotated[list[EmploymentType] | None, Query(max_length=6)] = None,
     tax_terms: Annotated[list[TaxTerm] | None, Query(max_length=6)] = None,
+    level: Annotated[list[Level] | None, Query(max_length=12)] = None,
     posted_within: Annotated[PostedWithin | None, Query(description="days")] = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 25,
     cursor: Annotated[str | None, Query(max_length=300)] = None,
@@ -55,6 +57,7 @@ async def search_jobs(
         workplace=tuple(workplace or ()),
         employment_type=tuple(employment_type or ()),
         tax_terms=tuple(tax_terms or ()),
+        level=tuple(level or ()),
         posted_within_days=int(posted_within) if posted_within else None,
     )
     return await service.search(_pool(request), request.app.state.kek, who, filters, cursor, limit)

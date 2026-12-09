@@ -1449,6 +1449,16 @@
       "FitReason": {
         "properties": {
           "fact": {
+            "enum": [
+              "title",
+              "skills",
+              "employment_type",
+              "tax_terms",
+              "workplace",
+              "pay",
+              "eligibility",
+              "level"
+            ],
             "title": "Fact",
             "type": "string"
           },
@@ -2511,6 +2521,46 @@
             "title": "Employment Types",
             "type": "array"
           },
+          "level_ceiling": {
+            "anyOf": [
+              {
+                "enum": [
+                  "internship",
+                  "entry_level",
+                  "junior",
+                  "mid_level",
+                  "senior",
+                  "staff",
+                  "principal"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level Ceiling"
+          },
+          "level_floor": {
+            "anyOf": [
+              {
+                "enum": [
+                  "internship",
+                  "entry_level",
+                  "junior",
+                  "mid_level",
+                  "senior",
+                  "staff",
+                  "principal"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level Floor"
+          },
           "places": {
             "default": [],
             "items": {
@@ -2635,6 +2685,46 @@
             "maxItems": 6,
             "title": "Employment Types",
             "type": "array"
+          },
+          "level_ceiling": {
+            "anyOf": [
+              {
+                "enum": [
+                  "internship",
+                  "entry_level",
+                  "junior",
+                  "mid_level",
+                  "senior",
+                  "staff",
+                  "principal"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level Ceiling"
+          },
+          "level_floor": {
+            "anyOf": [
+              {
+                "enum": [
+                  "internship",
+                  "entry_level",
+                  "junior",
+                  "mid_level",
+                  "senior",
+                  "staff",
+                  "principal"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level Floor"
           },
           "places": {
             "default": [],
@@ -3770,6 +3860,29 @@
             },
             "maxItems": 6,
             "title": "Employment Type",
+            "type": "array"
+          },
+          "level": {
+            "default": [],
+            "items": {
+              "enum": [
+                "internship",
+                "entry_level",
+                "junior",
+                "mid_level",
+                "senior",
+                "staff",
+                "principal",
+                "lead",
+                "architect",
+                "manager",
+                "director",
+                "executive"
+              ],
+              "type": "string"
+            },
+            "maxItems": 12,
+            "title": "Level",
             "type": "array"
           },
           "location": {
@@ -6271,6 +6384,40 @@
                 }
               ],
               "title": "Tax Terms"
+            }
+          },
+          {
+            "in": "query",
+            "name": "level",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "enum": [
+                      "internship",
+                      "entry_level",
+                      "junior",
+                      "mid_level",
+                      "senior",
+                      "staff",
+                      "principal",
+                      "lead",
+                      "architect",
+                      "manager",
+                      "director",
+                      "executive"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 12,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Level"
             }
           },
           {

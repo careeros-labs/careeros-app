@@ -23,6 +23,8 @@ PREFS: dict[str, Any] = {
     "tax_terms": ["c2c"],
     "workplace": "remote_preferred",
     "work_status": "green_card",
+    "level_floor": "mid_level",
+    "level_ceiling": "senior",
     "rate_floors": [
         {"tax_term": "c2c", "amount": "75.00", "currency": "USD", "period": "hour"},
         {"tax_term": "w2", "amount": "62.00", "currency": "USD", "period": "hour"},
@@ -32,6 +34,7 @@ JAVA_FACTS: dict[str, Any] = {
     "employment_type": {"value": ["contract"]},
     "tax_terms": {"value": ["c2c", "w2"]},
     "workplace": "remote",
+    "level": {"value": "senior"},
     "pay": {"min": None, "max": {"amount": "85", "currency": "USD", "period": "hour"}},
 }
 
@@ -60,8 +63,9 @@ def test_co_fit_01_unknown_facts_score_halfway_and_say_check() -> None:
         "workplace": "check",
         "pay": "check",
         "eligibility": "check",
+        "level": "check",
     }
-    assert result.score == 70
+    assert result.score == 69
 
 
 def test_co_fit_01_an_excluded_employment_type_caps_the_score() -> None:
@@ -98,6 +102,69 @@ def test_co_fit_01_each_part_reads_the_facts(facts: dict[str, Any], part: str, s
 def test_co_fit_01_remote_only_misses_an_onsite_job() -> None:
     prefs = PREFS | {"workplace": "remote_only"}
     assert reasons(prefs, JAVA_FACTS | {"workplace": "onsite"})["workplace"] == "miss"
+
+
+def level_part(prefs: dict[str, Any], level: str | None) -> tuple[str, str]:
+    result = score(prefs, "Engineer", "", JAVA_FACTS | {"level": {"value": level}})
+    part = next(p for p in result.parts if p.name == "level")
+    return part.status, part.reason
+
+
+@pytest.mark.parametrize(
+    ("level", "status", "reason"),
+    [
+        ("mid_level", "match", "Level mid level is in your range: mid level to senior."),
+        ("senior", "match", "Level senior is in your range: mid level to senior."),
+        ("junior", "check", "Level junior is 1 step below your range: mid level to senior."),
+        (
+            "entry_level",
+            "miss",
+            "Level entry level is 2 steps below your range: mid level to senior.",
+        ),
+        ("staff", "check", "Level staff is 1 step above your range: mid level to senior."),
+        ("principal", "miss", "Level principal is 2 steps above your range: mid level to senior."),
+        (None, "check", "The title does not state a level."),
+        (
+            "manager",
+            "check",
+            "Manager is on another track than the internship-to-principal ladder;"
+            " check it against your range: mid level to senior.",
+        ),
+    ],
+)
+def test_co_prof_05_level_range_in_below_above_and_unknown(
+    level: str | None, status: str, reason: str
+) -> None:
+    assert level_part(PREFS, level) == (status, reason)
+
+
+def test_co_prof_05_level_one_step_out_hurts_less_than_three() -> None:
+    def points(level: str) -> int:
+        return score(PREFS, "Engineer", "", JAVA_FACTS | {"level": {"value": level}}).score
+
+    assert points("senior") > points("junior") > points("internship")
+
+
+@pytest.mark.parametrize(
+    ("prefs", "level", "expected"),
+    [
+        ({"level_floor": "senior", "level_ceiling": None}, "principal", ("match", "senior and up")),
+        ({"level_floor": None, "level_ceiling": "junior"}, "internship", ("match", "up to junior")),
+        ({"level_floor": "senior", "level_ceiling": "senior"}, "staff", ("check", ": senior.")),
+        ({"level_floor": None, "level_ceiling": None}, "senior", ("check", "Set the level range")),
+    ],
+)
+def test_co_prof_05_level_range_may_be_open_or_unset(
+    prefs: dict[str, Any], level: str, expected: tuple[str, str]
+) -> None:
+    status, reason = level_part(PREFS | prefs, level)
+    assert status == expected[0]
+    assert expected[1] in reason
+
+
+def test_co_fit_01_every_part_has_a_weight() -> None:
+    parts = {p.name for p in score(PREFS, "Engineer", "", {}).parts}
+    assert parts == set(weights()["parts"])
 
 
 def test_co_fit_01_keywords_weigh_under_20_percent() -> None:

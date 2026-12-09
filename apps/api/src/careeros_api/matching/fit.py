@@ -2,7 +2,8 @@
 
 Each part is "match", "miss" or "check". Check means we do not know (the job did not say), which
 never drops a job: it scores halfway and tells the user to look. An excluded employment type, or a
-job the person's work status does not fit (eligibility), caps the score. Keywords (skills) stay
+job the person's work status does not fit (eligibility), caps the score. A job one level outside
+the person's range is a check, two or more levels out a miss. Keywords (skills) stay
 under 20% of the total, so a keyword list alone is never a fit.
 """
 
@@ -12,12 +13,22 @@ from dataclasses import astuple, dataclass
 from decimal import Decimal, InvalidOperation
 from functools import cache
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Literal, get_args
 
 from careeros_api.matching.eligibility import eligibility
 from careeros_api.matching.skills import exact_word, mentions
 
 Status = Literal["match", "miss", "check"]
+Fact = Literal[
+    "title", "skills", "employment_type", "tax_terms", "workplace", "pay", "eligibility", "level"
+]
+# The one ordered ladder, lowest first; a level range is set on it. Lead, architect, manager,
+# director and executive name another track (people or design, not a step above principal), so a
+# job with one of them is a check, never a match or a miss.
+LadderLevel = Literal[
+    "internship", "entry_level", "junior", "mid_level", "senior", "staff", "principal"
+]
+LADDER: tuple[str, ...] = get_args(LadderLevel)
 Label = Literal["excellent", "good", "fair", "low"]
 WEIGHTS_FILE = Path(__file__).resolve().parents[3] / "rules" / "weights.json"
 _WORD = re.compile(r"[a-z0-9+#.]+")
@@ -26,7 +37,7 @@ BLOCKERS = ("eligibility", "employment_type")
 
 @dataclass(frozen=True)
 class FitPart:
-    name: str
+    name: Fact
     status: Status
     reason: str
 
@@ -57,6 +68,7 @@ def score(prefs: dict[str, Any], title: str, text: str, facts: dict[str, Any]) -
         _workplace(prefs.get("workplace"), facts.get("workplace")),
         _pay(prefs.get("rate_floors"), facts),
         FitPart("eligibility", *astuple(eligibility(prefs.get("work_status"), facts))),
+        _level(prefs.get("level_floor"), prefs.get("level_ceiling"), facts.get("level")),
     )
     rules = weights()
     value = {"match": 1.0, "check": 0.5, "miss": 0.0}
@@ -116,7 +128,9 @@ def _skills(skills: list[str], text: str) -> FitPart:
     return FitPart("skills", status, f"Mentions {', '.join(found[:6])}.")
 
 
-def _overlap(name: str, wanted: list[str], fact: Any) -> FitPart:
+def _overlap(
+    name: Literal["employment_type", "tax_terms"], wanted: list[str], fact: Any
+) -> FitPart:
     stated = fact.get("value") if isinstance(fact, dict) else None
     label = name.replace("_", " ")
     if not wanted:
@@ -147,6 +161,43 @@ def _workplace(wanted: str | None, stated: str | None) -> FitPart:
         "match" if stated == preferred else "check",
         f"Job is {stated}; you prefer {preferred}.",
     )
+
+
+def _level(floor: str | None, ceiling: str | None, fact: Any) -> FitPart:
+    if not floor and not ceiling:
+        return FitPart("level", "check", "Set the level range you want.")
+    stated = fact.get("value") if isinstance(fact, dict) else None
+    if not stated:
+        return FitPart("level", "check", "The title does not state a level.")
+    low = LADDER.index(floor) if floor else 0
+    high = LADDER.index(ceiling) if ceiling else len(LADDER) - 1
+    wanted = _range_text(floor, ceiling)
+    if stated not in LADDER:
+        return FitPart(
+            "level",
+            "check",
+            f"{stated.capitalize()} is on another track than the internship-to-principal"
+            f" ladder; check it against your range: {wanted}.",
+        )
+    name, at = stated.replace("_", " "), LADDER.index(stated)
+    if low <= at <= high:
+        return FitPart("level", "match", f"Level {name} is in your range: {wanted}.")
+    steps = low - at if at < low else at - high
+    side = "below" if at < low else "above"
+    return FitPart(
+        "level",
+        "check" if steps == 1 else "miss",
+        f"Level {name} is {steps} step{'s' * (steps > 1)} {side} your range: {wanted}.",
+    )
+
+
+def _range_text(floor: str | None, ceiling: str | None) -> str:
+    low, high = (v.replace("_", " ") if v else None for v in (floor, ceiling))
+    if not high:
+        return f"{low} and up"
+    if not low:
+        return f"up to {high}"
+    return low if low == high else f"{low} to {high}"
 
 
 # A job's tax terms map to the floor the user set for that way of being paid.

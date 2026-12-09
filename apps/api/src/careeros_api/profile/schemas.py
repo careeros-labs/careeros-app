@@ -3,10 +3,18 @@ from decimal import Decimal
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    field_validator,
+    model_validator,
+)
 
 from careeros_api.jobs.schemas import EmploymentType, PayPeriod, TaxTerm
 from careeros_api.matching.eligibility import WorkStatus
+from careeros_api.matching.fit import LADDER, LadderLevel
 
 Short = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
 # CO-PROF-05: a 4-step scale, not a yes/no.
@@ -55,6 +63,9 @@ class Preferences(BaseModel):
     # request, and never sent to an AI step.
     work_status: WorkStatus | None = None
     work_status_consent: bool = False
+    # Level range on the ladder (internship .. principal); either end may stay open.
+    level_floor: LadderLevel | None = None
+    level_ceiling: LadderLevel | None = None
 
     @field_validator("rate_floors")
     @classmethod
@@ -63,6 +74,16 @@ class Preferences(BaseModel):
         if len(terms) != len(set(terms)):
             raise ValueError("one rate floor per tax term")
         return floors
+
+    @model_validator(mode="after")
+    def floor_not_above_ceiling(self) -> Preferences:
+        if (
+            self.level_floor
+            and self.level_ceiling
+            and LADDER.index(self.level_floor) > LADDER.index(self.level_ceiling)
+        ):
+            raise ValueError("level_floor is above level_ceiling")
+        return self
 
 
 class ResumeOut(BaseModel):

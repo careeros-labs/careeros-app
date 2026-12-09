@@ -261,6 +261,7 @@ class JobFilters:
     workplace: tuple[str, ...] = ()
     employment_type: tuple[str, ...] = ()
     tax_terms: tuple[str, ...] = ()
+    level: tuple[str, ...] = ()
     posted_within_days: int | None = None
     seen_after: datetime | None = None  # only jobs we first saw after this time (alert digests)
 
@@ -301,6 +302,9 @@ def _where(filters: JobFilters) -> tuple[sql.Composable, list[object]]:
             )
         )
         params.append(list(filters.tax_terms))
+    if filters.level:
+        parts.append(sql.SQL("f.facts->'level'->>'value' = ANY(%s)"))
+        params.append(list(filters.level))
     if filters.posted_within_days:
         parts.append(
             sql.SQL("coalesce(j.posted_at, j.first_seen_at) >= now() - make_interval(days => %s)")

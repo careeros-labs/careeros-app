@@ -15,6 +15,7 @@ async def seed(
     ingest_pool: AsyncConnectionPool,
     java_text: str = "Spring Boot. C2C or W2.",
     analyst_text: str = "SQL.",
+    java_title: str = "Java Developer",
 ) -> str:
     """Three public jobs on a fresh board; returns a word only these jobs contain."""
     marker = f"zq{uuid7().hex[-10:]}"
@@ -22,7 +23,7 @@ async def seed(
     jobs = [
         RawJob(
             source_job_id=f"{marker}-1",
-            title=f"Java Developer {marker}",
+            title=f"{java_title} {marker}",
             url=f"https://jobs.example.com/{marker}/1",
             apply_url=f"https://jobs.example.com/{marker}/1/apply",
             text=java_text,
