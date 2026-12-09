@@ -59,7 +59,24 @@ describe("keyboard shortcuts", () => {
     expect(actions.go).not.toHaveBeenCalled();
   });
 
-  it("never fires while the user types in a field", () => {
+  it("leaves Cmd+Shift+B and other Shift or Alt combinations to the browser", () => {
+    const { actions, press } = setup();
+    expect(press("b", { metaKey: true, shiftKey: true }).defaultPrevented).toBe(false);
+    expect(press("B", { ctrlKey: true, shiftKey: true }).defaultPrevented).toBe(false);
+    expect(press("k", { metaKey: true, altKey: true }).defaultPrevented).toBe(false);
+    expect(actions.foldSidebar).not.toHaveBeenCalled();
+    expect(actions.openPalette).not.toHaveBeenCalled();
+  });
+
+  it("opens the palette with Cmd+K even from a text field", () => {
+    const { actions, press } = setup();
+    const event = press("k", { metaKey: true }, document.createElement("input"));
+    press("k", { ctrlKey: true }, document.createElement("textarea"));
+    expect(event.defaultPrevented).toBe(true);
+    expect(actions.openPalette).toHaveBeenCalledTimes(2);
+  });
+
+  it("never fires the letter shortcuts or Cmd+B while the user types in a field", () => {
     const { actions, press } = setup();
     const input = document.createElement("input");
     const editable = document.createElement("div");
@@ -70,11 +87,11 @@ describe("keyboard shortcuts", () => {
       document.createElement("select"),
       editable,
     ]) {
-      press("k", { metaKey: true }, target);
+      press("b", { metaKey: true }, target);
       press("g", {}, target);
       press("j", {}, target);
     }
-    expect(actions.openPalette).not.toHaveBeenCalled();
+    expect(actions.foldSidebar).not.toHaveBeenCalled();
     expect(actions.go).not.toHaveBeenCalled();
   });
 });

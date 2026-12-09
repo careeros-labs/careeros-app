@@ -3,7 +3,7 @@ type Actions = { openPalette: () => void; foldSidebar: () => void; go: (path: st
 const GO_TO: Record<string, string> = { t: "/", j: "/jobs", a: "/applications", m: "/me" };
 const SEQUENCE_MS = 1000;
 
-/** Shortcuts never fire while the user types in a field. */
+/** Letter shortcuts and Cmd+B never fire while the user types in a field; Cmd+K does. */
 function isTyping(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
   return target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName);
@@ -13,15 +13,18 @@ function isTyping(target: EventTarget | null): boolean {
 export function createShortcuts(actions: Actions, now: () => number = Date.now) {
   let gPressedAt = Number.NEGATIVE_INFINITY;
   return (event: KeyboardEvent) => {
-    if (isTyping(event.target)) return;
     const key = event.key.toLowerCase();
+    const typing = isTyping(event.target);
     if (event.metaKey || event.ctrlKey) {
+      // With Shift or Alt it is the browser's (Cmd+Shift+B shows the bookmarks bar).
+      if (event.shiftKey || event.altKey) return;
       if (key === "k") actions.openPalette();
-      else if (key === "b") actions.foldSidebar();
+      else if (key === "b" && !typing) actions.foldSidebar();
       else return;
       event.preventDefault();
       return;
     }
+    if (typing) return;
     if (event.altKey) return;
     if (key === "g") {
       gPressedAt = now();
