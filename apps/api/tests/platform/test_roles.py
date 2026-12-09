@@ -7,6 +7,7 @@ from careeros_api.platform.db.roles import (
     APP_FUNCTIONS,
     APP_UPDATABLE_USER_COLUMNS,
     AUTH_ROLE,
+    FENCE_ROLE,
     LOGIN_ROLES,
     NOLOGIN_ROLES,
     OWNER_ROLE,
@@ -50,7 +51,7 @@ def test_nfr_09_table_grants_match_role_table(admin_db: str) -> None:
         rows = conn.execute(
             "SELECT grantee, table_name, privilege_type FROM information_schema.role_table_grants "
             "WHERE grantee LIKE 'careeros%%' AND grantee <> ALL(%s) AND table_schema = 'public'",
-            ([OWNER_ROLE, AUTH_ROLE],),
+            ([OWNER_ROLE, AUTH_ROLE, FENCE_ROLE],),
         ).fetchall()
     live: dict[str, dict[str, set[str]]] = {}
     for grantee, table, privilege in rows:
@@ -84,11 +85,12 @@ def test_nfr_09_only_the_app_role_may_run_owner_functions(admin_db: str) -> None
             " FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace"
             " WHERE n.nspname = 'public' AND p.prosecdef"
         ).fetchall()
-    assert {r[0] for r in rows} == APP_FUNCTIONS
-    assert all(app and not other and owner == AUTH_ROLE for _, app, other, owner in rows)
+    assert {r[0]: r[3] for r in rows} == APP_FUNCTIONS
+    assert all(app and not other for _, app, other, _ in rows)
     with psycopg.connect(admin_db) as conn:
-        kept = conn.execute("SELECT has_schema_privilege(%s, 'public', 'CREATE')", (AUTH_ROLE,))
-        assert kept.fetchone() == (False,)
+        for role in (AUTH_ROLE, FENCE_ROLE):
+            kept = conn.execute("SELECT has_schema_privilege(%s, 'public', 'CREATE')", (role,))
+            assert kept.fetchone() == (False,), role
 
 
 def test_nfr_09_login_roles_do_not_inherit_owner_rights(admin_db: str) -> None:

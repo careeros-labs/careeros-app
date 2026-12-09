@@ -36,3 +36,16 @@ async def scoped_tx(
 
 def _text(value: UUID | None) -> str:
     return "" if value is None else str(value)
+
+
+@asynccontextmanager
+async def system_tx(
+    pool: AsyncConnectionPool, *, workspace_id: UUID | None
+) -> AsyncIterator[AsyncConnection]:
+    """A transaction for a background task our own code queued for a workspace, with no user.
+
+    There is no membership check because no person asked for it; never use this for a request.
+    """
+    async with pool.connection() as conn, conn.transaction():
+        await conn.execute(_SET_SCOPE, ("", _text(workspace_id)))
+        yield conn
