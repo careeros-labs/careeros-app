@@ -30,6 +30,8 @@ export const server = setupServer(
   http.get("/api/v1/sources/health", () => HttpResponse.json([])),
   // No account deletion waiting.
   http.get("/api/v1/me/deletion", () => HttpResponse.json(null)),
+  // No resumes, so a job shows "Add a resume" instead of "Tailor my resume".
+  http.get("/api/v1/resumes", () => HttpResponse.json([])),
 );
 beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 afterEach(() => {

@@ -1,0 +1,250 @@
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { HttpResponse, http } from "msw";
+import { beforeEach, describe, expect, it } from "vitest";
+
+import { JOBS } from "../../mocks/jobs";
+import { makeResume } from "../../mocks/profile";
+import { tailorApi } from "../../mocks/tailor";
+import { openJobs, server } from "../jobs/test-setup";
+
+const job = JOBS[0]!;
+const POLLING = { timeout: 4000 };
+let api: ReturnType<typeof tailorApi>;
+
+beforeEach(() => {
+  api = tailorApi();
+  server.use(
+    http.get(`/api/v1/jobs/${job.id}`, () => HttpResponse.json(job)),
+    http.get("/api/v1/resumes", () => HttpResponse.json([makeResume()])),
+    ...api.handlers,
+  );
+});
+
+/** Records every request to `path` that the handlers above then answer. */
+function record(method: "post" | "get" | "patch", path: string) {
+  const seen: Request[] = [];
+  server.use(
+    http[method](path, ({ request }) => {
+      seen.push(request.clone());
+    }),
+  );
+  return seen;
+}
+
+async function startTailoring() {
+  openJobs(`/jobs/${job.id}`);
+  fireEvent.click(await screen.findByRole("button", { name: "Tailor my resume" }));
+}
+
+async function openDraft() {
+  await startTailoring();
+  return screen.findByRole("heading", { name: "Tailored resume draft" }, POLLING);
+}
+
+function change(n: number) {
+  return screen.getAllByRole("listitem", { name: /^Change \d/ })[n]!;
+}
+
+function failWith(status: number, body: object) {
+  server.use(http.post("/api/v1/jobs/:jobId/tailor", () => HttpResponse.json(body, { status })));
+}
+
+describe("Tailoring a resume", () => {
+  it("h3_start_shows_progress_then_the_draft_with_focus_on_it", async () => {
+    const started = record("post", "/api/v1/jobs/:jobId/tailor");
+    await startTailoring();
+
+    await screen.findByText("Reading the job");
+    expect(screen.getAllByRole("status").map((s) => s.textContent)).toContain("Reading the job");
+    const heading = await screen.findByRole("heading", { name: "Tailored resume draft" }, POLLING);
+    expect(document.activeElement).toBe(heading);
+    expect(started).toHaveLength(1);
+    expect(await started[0]!.json()).toEqual({ resume_id: makeResume().id });
+    expect(started[0]!.headers.get("Idempotency-Key")).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it("h3_a_double_click_starts_one_task", async () => {
+    const started = record("post", "/api/v1/jobs/:jobId/tailor");
+    openJobs(`/jobs/${job.id}`);
+    const button = await screen.findByRole("button", { name: "Tailor my resume" });
+    fireEvent.click(button);
+    fireEvent.click(button);
+
+    await screen.findByRole("heading", { name: "Tailored resume draft" }, POLLING);
+    const keys = new Set(started.map((r) => r.headers.get("Idempotency-Key")));
+    expect(keys.size).toBe(1);
+  });
+
+  it("h3_with_several_resumes_the_newest_is_picked_and_can_be_changed", async () => {
+    const older = makeResume({ id: "0193b0a0-0000-7000-8000-0000000000e0", filename: "old.pdf" });
+    const newer = makeResume({ created_at: "2026-12-09T08:00:00Z", filename: "new.pdf" });
+    server.use(http.get("/api/v1/resumes", () => HttpResponse.json([older, newer])));
+    const started = record("post", "/api/v1/jobs/:jobId/tailor");
+    openJobs(`/jobs/${job.id}`);
+
+    const pick = (await screen.findByRole("combobox", { name: "Resume" })) as HTMLSelectElement;
+    expect(pick.value).toBe(newer.id);
+    fireEvent.change(pick, { target: { value: older.id } });
+    fireEvent.click(screen.getByRole("button", { name: "Tailor my resume" }));
+    await waitFor(() => expect(started).toHaveLength(1));
+    expect(await started[0]!.json()).toEqual({ resume_id: older.id });
+  });
+
+  it("h4_shows_before_and_after_the_reason_and_the_proof_lines", async () => {
+    await openDraft();
+
+    const first = within(change(0));
+    expect(first.getByText("Before").nextElementSibling?.textContent).toBe(
+      "Built daily data pipelines in Python and Spark at Example Bank.",
+    );
+    expect(first.getByText("After").nextElementSibling?.textContent).toBe(
+      "Built daily Spark data pipelines in Python at Example Bank.",
+    );
+    expect(first.getByText("Puts Spark first, as the job asks for Spark.")).toBeTruthy();
+    const proof = first.getByRole("list", { name: "Proof from your resume" });
+    expect(proof.textContent).toContain(
+      "Line 2: “Built daily data pipelines in Python and Spark at Example Bank.”",
+    );
+    expect(within(change(1)).getByText("Before").nextElementSibling?.textContent).toBe(
+      "(new line)",
+    );
+  });
+
+  it("h4_says_how_many_suggestions_were_dropped_and_that_nothing_is_sent", async () => {
+    await openDraft();
+
+    expect(
+      screen.getByText("2 suggestions were dropped because your resume did not support them."),
+    ).toBeTruthy();
+    expect(screen.getByText(/Nothing is sent anywhere/)).toBeTruthy();
+  });
+
+  it("h5_accept_and_reject_send_the_loaded_version_as_if_match", async () => {
+    const patches = record("patch", "/api/v1/documents/:id/changes/:changeId");
+    await openDraft();
+
+    fireEvent.click(within(change(0)).getByRole("button", { name: "Accept" }));
+    await waitFor(() =>
+      expect(
+        within(change(0)).getByRole("button", { name: "Accept" }).getAttribute("aria-pressed"),
+      ).toBe("true"),
+    );
+    fireEvent.click(within(change(1)).getByRole("button", { name: "Reject" }));
+    await waitFor(() =>
+      expect(
+        within(change(1)).getByRole("button", { name: "Reject" }).getAttribute("aria-pressed"),
+      ).toBe("true"),
+    );
+
+    expect(patches.map((r) => r.headers.get("If-Match"))).toEqual(['"1"', '"2"']);
+    expect(await patches[0]!.json()).toEqual({ status: "accepted" });
+    expect(await patches[1]!.json()).toEqual({ status: "rejected" });
+  });
+
+  it("h5_a_409_reloads_the_draft_and_says_so", async () => {
+    await openDraft();
+    const document = [...api.documents.values()][0]!;
+    api.documents.set(document.id, { ...document, version: 5 });
+    const patches = record("patch", "/api/v1/documents/:id/changes/:changeId");
+
+    fireEvent.click(within(change(0)).getByRole("button", { name: "Accept" }));
+    expect(await screen.findByText("This changed elsewhere; reloaded.")).toBeTruthy();
+    fireEvent.click(within(change(0)).getByRole("button", { name: "Accept" }));
+    await waitFor(() => expect(patches).toHaveLength(2));
+    expect(patches[1]!.headers.get("If-Match")).toBe('"5"');
+  });
+
+  it("h6_approve_sends_if_match_and_shows_a_read_only_draft", async () => {
+    const approvals = record("post", "/api/v1/documents/:id/approve");
+    await openDraft();
+
+    fireEvent.click(screen.getByRole("button", { name: "Approve this draft" }));
+    expect(await screen.findByText(/Approved\. Nothing is sent anywhere/)).toBeTruthy();
+    expect(approvals[0]!.headers.get("If-Match")).toBe('"1"');
+    expect(screen.queryByRole("button", { name: "Accept" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Reject" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Approve this draft" })).toBeNull();
+  });
+
+  it("h3_without_an_ai_key_says_how_to_turn_it_on_with_no_retry", async () => {
+    failWith(503, { error: { code: "not_configured", message: "" } });
+    await startTailoring();
+
+    expect((await screen.findByRole("alert")).textContent).toBe("Add the AI key to turn this on.");
+    expect(screen.queryByRole("button", { name: /Try again|Tailor my resume/ })).toBeNull();
+  });
+
+  it("h3_at_the_daily_limit_without_a_reset_time_says_tomorrow", async () => {
+    failWith(429, { error: { code: "usage_limit_reached", message: "" } });
+    await startTailoring();
+
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "Daily limit reached. Try again tomorrow.",
+    );
+  });
+
+  it("h3_at_the_daily_limit_says_when_it_starts_again", async () => {
+    const resets = "2026-12-10T00:00:00Z";
+    failWith(429, {
+      error: { code: "usage_limit_reached", message: "", details: { resets_at: resets } },
+    });
+    await startTailoring();
+
+    // The reset is midnight UTC, which is still today in America, so the local day and time are shown.
+    const when = new Date(resets).toLocaleString([], {
+      weekday: "short",
+      hour: "numeric",
+      minute: "2-digit",
+    });
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      `Daily limit reached. Try again after ${when}.`,
+    );
+  });
+
+  it("h3_a_missing_job_or_resume_says_not_found", async () => {
+    failWith(404, { error: { code: "not_found", message: "" } });
+    await startTailoring();
+
+    expect((await screen.findByRole("alert")).textContent).toBe("Not found.");
+  });
+
+  it("h3_a_failed_task_explains_and_try_again_starts_a_new_one", async () => {
+    server.use(
+      http.get("/api/v1/tasks/:id", ({ params }) =>
+        HttpResponse.json({
+          id: params.id,
+          kind: "tailor",
+          state: "failed",
+          progress: 40,
+          step: null,
+          result: null,
+          error: { code: "ai_output_invalid", message: "" },
+          created_at: "2026-12-09T10:00:00Z",
+          updated_at: "2026-12-09T10:00:00Z",
+        }),
+      ),
+    );
+    const started = record("post", "/api/v1/jobs/:jobId/tailor");
+    await startTailoring();
+
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "The AI answer could not be used, so nothing was changed.",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(started).toHaveLength(2));
+    expect(started[0]!.headers.get("Idempotency-Key")).not.toBe(
+      started[1]!.headers.get("Idempotency-Key"),
+    );
+  });
+
+  it("h3_leaving_the_page_stops_polling", async () => {
+    const polls = record("get", "/api/v1/tasks/:id");
+    const { unmount } = openJobs(`/jobs/${job.id}`);
+    fireEvent.click(await screen.findByRole("button", { name: "Tailor my resume" }));
+    await waitFor(() => expect(polls).toHaveLength(1));
+
+    unmount();
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    expect(polls).toHaveLength(1);
+  });
+});
