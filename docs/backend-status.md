@@ -88,6 +88,7 @@ Set `CAREEROS_ALLOWED_EMAILS` (founders only) in `.env`. Browser extension: set 
 - Requisition counts (`copies`, `repost_count`) must never feed ranking or fit until there is a lock per key and a person to judge the groups.
 - Go-live checklist: `CAREEROS_OAUTH_REQUIRE_DPOP=true`.
 - Legal log (built on `feature/legal-log`), still open: its **own small database** (`careeros_legal`, own nightly dump kept 30 days) instead of the `legal` schema inside the main database (today its rows are in the main backups; `pg_dump --exclude-schema=legal` / `-n legal` splits them); the legal-log key in a **KMS** instead of an environment variable, with key versions for rotation (no key id per row yet); NTP clock sync on the server; exports written to `audit_log` (it does not exist; today the export writes its own `admin.read` row, without the founder's identity); workers write no rows yet (`mail.read`, `apply.submit` when those exist); full IPv6 addresses (today the /64); `auth.failed` for a refused extension code or refresh token; the privacy notice must say rows are kept 1 year after deletion (lawyer to confirm the number).
+- Legal log: a failed write (`legal_log.write_failed` in the app log) must raise an alert (error tracking or a metric with a threshold) before any outside user; today it is only a log line, and the action still succeeds.
 
 ## Open blockers
 
