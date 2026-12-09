@@ -15,6 +15,7 @@ import anyio
 import httpx2
 from psycopg_pool import AsyncConnectionPool
 
+from careeros_api.identity import Principal
 from careeros_api.jobs import repo as jobs_repo
 from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.errors import AppError
@@ -26,6 +27,7 @@ from careeros_api.sources import repo
 from careeros_api.sources.readers import BadExtractionError, board_url, parse_board_url
 from careeros_api.sources.readers.common import BoardRead, Fetch, ReadBudgetSpentError
 from careeros_api.sources.readers.common import BoardReadError as BoardReadError  # old home
+from careeros_api.sources.schemas import SourceHealth
 
 TASK_KIND = "ingest.board"
 READ_EVERY = {"hot": timedelta(minutes=15), "normal": timedelta(hours=8), "cold": timedelta(days=7)}
@@ -35,6 +37,22 @@ MAX_WAIT = timedelta(hours=24)
 MAX_REQUESTS = 60  # Workday: 10 list pages and 50 job texts
 READ_SECONDS = 90.0  # checked before each request; each request also stops after 15 s
 PAUSE_SECONDS = 1.0  # between the requests of one read
+
+HTTP_WORDS = {
+    401: "the site refused access",
+    403: "the site refused access",
+    404: "the site answered 'not found'",
+    410: "the site says this board is gone",
+    429: "the site asked CareerOS to slow down",
+}
+UNREADABLE = "the site sent something CareerOS could not read"
+CODE_WORDS = {
+    "upstream_timeout": "the site did not answer in time",
+    "url_not_allowed": "the board's link is not a public web address",
+    "payload_too_large": UNREADABLE,
+    "unsupported_media_type": UNREADABLE,
+    "BadExtractionError": UNREADABLE,
+}
 
 logger = logging.getLogger(__name__)
 
@@ -122,7 +140,7 @@ def make_read_board(
             if reader.paged is not None:
                 got = await reader.paged(fetch, slug, known, now)
             else:
-                got = BoardRead(reader.parse(await fetch("GET", reader.api_url(slug), None)))
+                got = BoardRead(reader.parse(await fetch("GET", reader.api_url(slug), None), slug))
         except (BoardReadError, BadExtractionError, AppError, httpx2.TransportError) as exc:
             await _record_failure(ingest_pool, board, exc)
             return
@@ -214,3 +232,47 @@ async def _record_failure(pool: AsyncConnectionPool, board: repo.Board, exc: Exc
     async with scoped_tx(pool, user_id=None, workspace_id=None) as conn:
         await repo.record_failure(conn, board.id, code, wait, PAUSE_AFTER_FAILURES)
     logger.warning("board.read_failed", extra={"board_id": str(board.id), "error": code})
+
+
+async def source_health(pool: AsyncConnectionPool, who: Principal) -> list[SourceHealth]:
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        boards = await repo.board_health(conn)
+    return [
+        SourceHealth(
+            id=b.id,
+            company=b.company,
+            reader=b.reader,
+            url=b.url,
+            tier=b.tier,
+            status="paused" if b.status == "paused" else "failing" if b.fail_count else "ok",
+            last_read_at=b.last_ok_at,
+            next_read_at=None if b.status == "paused" else b.next_read_at,
+            jobs=b.jobs,
+            jobs_today=b.jobs_today,
+            last_error=plain_reason(b.last_error),
+            fail_count=b.fail_count,
+        )
+        for b in boards
+    ]
+
+
+def plain_reason(code: str | None) -> str | None:
+    """A stored failure code in plain words. Always one of our own sentences, never the code."""
+    if code is None:
+        return None
+    status = code.removeprefix("http_")
+    if code.startswith("http_") and status.isdigit() and len(status) == 3:
+        n = int(status)
+        words = HTTP_WORDS.get(n) or (
+            "the site had a problem on its side" if n >= 500 else "the site answered with an error"
+        )
+        return f"{words} ({n})"
+    if code in CODE_WORDS:
+        return CODE_WORDS[code]
+    # Network failures are stored by their httpx2 class name, e.g. ReadTimeout or ConnectError.
+    error = getattr(httpx2, code, None)
+    if isinstance(error, type) and issubclass(error, httpx2.TimeoutException):
+        return CODE_WORDS["upstream_timeout"]
+    if isinstance(error, type) and issubclass(error, httpx2.TransportError):
+        return "CareerOS could not reach the site"
+    return "the last read failed"

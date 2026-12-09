@@ -24,7 +24,7 @@ def api_url(slug: str) -> str:
     return f"https://api.lever.co/v0/postings/{quote(slug, safe='')}?mode=json"
 
 
-def parse(body: bytes) -> list[RawJob]:
+def parse(body: bytes, slug: str) -> list[RawJob]:
     return checked([_job(row) for row in rows_under(load_json(body), None)])
 
 

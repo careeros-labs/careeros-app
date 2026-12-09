@@ -1,7 +1,8 @@
-"""SQL for boards. Runs as careeros_ingest."""
+"""SQL for boards. Runs as careeros_ingest, except board_health (read-only, also careeros_app)."""
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from typing import Literal
 from uuid import UUID
 
 from psycopg import AsyncConnection
@@ -103,3 +104,38 @@ async def record_failure(
         " AND EXISTS (SELECT 1 FROM boards WHERE id = %s AND status = 'paused')",
         (board_id, board_id),
     )
+
+
+@dataclass(frozen=True)
+class BoardHealth:
+    id: UUID
+    company: str
+    reader: str
+    url: str
+    tier: Literal["hot", "normal", "cold"]
+    status: str
+    fail_count: int
+    last_ok_at: datetime | None
+    next_read_at: datetime
+    last_error: str | None
+    jobs: int
+    jobs_today: int
+
+
+async def board_health(conn: AsyncConnection) -> list[BoardHealth]:
+    """Every board with its counts of active public jobs; ok, then failing, then paused.
+    shortcut: one unpaged list; add a cursor past a few thousand boards."""
+    async with conn.cursor(row_factory=class_row(BoardHealth)) as cur:
+        await cur.execute(
+            "SELECT b.id, c.name AS company, b.reader, b.url, b.tier, b.status, b.fail_count,"
+            " b.last_ok_at, b.next_read_at, b.last_error,"
+            " count(j.id) AS jobs,"
+            " count(j.id) FILTER (WHERE j.first_seen_at > now() - interval '1 day') AS jobs_today"
+            " FROM boards b JOIN companies c ON c.id = b.company_id"
+            " LEFT JOIN jobs j ON j.board_id = b.id AND j.status = 'active'"
+            " AND j.owner_workspace_id IS NULL"
+            " GROUP BY b.id, c.name"
+            " ORDER BY CASE WHEN b.status = 'paused' THEN 2 WHEN b.fail_count > 0 THEN 1 ELSE 0"
+            " END, lower(c.name), b.url"
+        )
+        return await cur.fetchall()

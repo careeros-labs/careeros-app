@@ -247,6 +247,13 @@
             "title": "Code Challenge Methods Supported",
             "type": "array"
           },
+          "dpop_signing_alg_values_supported": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Dpop Signing Alg Values Supported",
+            "type": "array"
+          },
           "grant_types_supported": {
             "items": {
               "type": "string"
@@ -298,7 +305,8 @@
           "code_challenge_methods_supported",
           "token_endpoint_auth_methods_supported",
           "scopes_supported",
-          "authorization_response_iss_parameter_supported"
+          "authorization_response_iss_parameter_supported",
+          "dpop_signing_alg_values_supported"
         ],
         "title": "AuthServerMetadata",
         "type": "object"
@@ -316,6 +324,32 @@
           "file"
         ],
         "title": "Body_uploadResume",
+        "type": "object"
+      },
+      "Breakdown": {
+        "properties": {
+          "applied": {
+            "title": "Applied",
+            "type": "integer"
+          },
+          "applied_to_interview": {
+            "$ref": "#/components/schemas/Rate"
+          },
+          "applied_to_reply": {
+            "$ref": "#/components/schemas/Rate"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "applied",
+          "applied_to_reply",
+          "applied_to_interview"
+        ],
+        "title": "Breakdown",
         "type": "object"
       },
       "CapturedPostingIn": {
@@ -1471,6 +1505,284 @@
         "title": "Health",
         "type": "object"
       },
+      "InsightsOut": {
+        "properties": {
+          "applied": {
+            "title": "Applied",
+            "type": "integer"
+          },
+          "applied_to_interview": {
+            "$ref": "#/components/schemas/Rate"
+          },
+          "applied_to_reply": {
+            "$ref": "#/components/schemas/Rate"
+          },
+          "by_poster_kind": {
+            "items": {
+              "$ref": "#/components/schemas/Breakdown"
+            },
+            "title": "By Poster Kind",
+            "type": "array"
+          },
+          "by_source": {
+            "items": {
+              "$ref": "#/components/schemas/Breakdown"
+            },
+            "title": "By Source",
+            "type": "array"
+          },
+          "by_tax_term": {
+            "items": {
+              "$ref": "#/components/schemas/Breakdown"
+            },
+            "title": "By Tax Term",
+            "type": "array"
+          },
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "interview_to_offer": {
+            "$ref": "#/components/schemas/Rate"
+          },
+          "median_days_to_first_reply": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median Days To First Reply"
+          },
+          "replied_by_day": {
+            "items": {
+              "$ref": "#/components/schemas/ReplyByDay"
+            },
+            "title": "Replied By Day",
+            "type": "array"
+          },
+          "saved": {
+            "title": "Saved",
+            "type": "integer"
+          },
+          "since": {
+            "format": "date-time",
+            "title": "Since",
+            "type": "string"
+          },
+          "stages": {
+            "items": {
+              "$ref": "#/components/schemas/StageCount"
+            },
+            "title": "Stages",
+            "type": "array"
+          },
+          "timed_replies": {
+            "title": "Timed Replies",
+            "type": "integer"
+          },
+          "weekly": {
+            "items": {
+              "$ref": "#/components/schemas/WeekCount"
+            },
+            "title": "Weekly",
+            "type": "array"
+          }
+        },
+        "required": [
+          "days",
+          "since",
+          "saved",
+          "applied",
+          "stages",
+          "applied_to_reply",
+          "applied_to_interview",
+          "interview_to_offer",
+          "replied_by_day",
+          "median_days_to_first_reply",
+          "timed_replies",
+          "by_source",
+          "by_tax_term",
+          "by_poster_kind",
+          "weekly"
+        ],
+        "title": "InsightsOut",
+        "type": "object"
+      },
+      "InterviewListOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/InterviewOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "InterviewListOut",
+        "type": "object"
+      },
+      "InterviewOut": {
+        "description": "A round with the job it is for, for lists across applications.",
+        "properties": {
+          "application_id": {
+            "format": "uuid",
+            "title": "Application Id",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "ends_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends At"
+          },
+          "format": {
+            "anyOf": [
+              {
+                "enum": [
+                  "phone",
+                  "video",
+                  "onsite"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Format"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "job": {
+            "$ref": "#/components/schemas/ApplicationJobOut"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          },
+          "meeting_link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meeting Link"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "other_tz": {
+            "title": "Other Tz",
+            "type": "string"
+          },
+          "outcome": {
+            "enum": [
+              "pending",
+              "passed",
+              "failed"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "round_type": {
+            "enum": [
+              "vendor_screen",
+              "prime_screen",
+              "client_technical",
+              "client_coding",
+              "client_manager",
+              "client_panel",
+              "hr_final",
+              "other"
+            ],
+            "title": "Round Type",
+            "type": "string"
+          },
+          "starts_at": {
+            "format": "date-time",
+            "title": "Starts At",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "with_whom": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "With Whom"
+          }
+        },
+        "required": [
+          "id",
+          "application_id",
+          "round_type",
+          "format",
+          "starts_at",
+          "ends_at",
+          "other_tz",
+          "outcome",
+          "with_whom",
+          "location",
+          "meeting_link",
+          "notes",
+          "created_at",
+          "updated_at",
+          "version",
+          "job"
+        ],
+        "title": "InterviewOut",
+        "type": "object"
+      },
       "JobCaptureIn": {
         "additionalProperties": false,
         "properties": {
@@ -1611,6 +1923,16 @@
             },
             "title": "Quality Flags",
             "type": "array"
+          },
+          "requisition": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RequisitionOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "tax_terms": {
             "$ref": "#/components/schemas/TaxTermsFact"
@@ -1778,6 +2100,16 @@
             },
             "title": "Quality Flags",
             "type": "array"
+          },
+          "requisition": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RequisitionOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "source": {
             "$ref": "#/components/schemas/SourceOut"
@@ -2059,6 +2391,16 @@
         ],
         "title": "PayOut",
         "type": "object"
+      },
+      "Period": {
+        "description": "Days. An enum (not Literal) so the query string \"30\" is read as the number 30.",
+        "enum": [
+          7,
+          30,
+          90
+        ],
+        "title": "Period",
+        "type": "integer"
       },
       "PostedWithin": {
         "description": "Days. An enum (not Literal) so the query string \"3\" is read as the number 3.",
@@ -2437,6 +2779,80 @@
         "title": "QualityFlagOut",
         "type": "object"
       },
+      "Rate": {
+        "description": "numerator of denominator, shown by one small-number rule: under 5 only \"x of n\"; 5 to 29\n\"x of n\" with the 95% Wilson range; 30 or more the percent with the range. rate is null below\n30 (enough_data false); the range is null below 5. maturity is final once every counted\napplication is old enough for most answers to have come (30 days; offers 60).",
+        "properties": {
+          "denominator": {
+            "title": "Denominator",
+            "type": "integer"
+          },
+          "enough_data": {
+            "title": "Enough Data",
+            "type": "boolean"
+          },
+          "maturity": {
+            "enum": [
+              "final",
+              "still_open"
+            ],
+            "title": "Maturity",
+            "type": "string"
+          },
+          "numerator": {
+            "title": "Numerator",
+            "type": "integer"
+          },
+          "rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "wilson_high": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wilson High"
+          },
+          "wilson_low": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wilson Low"
+          }
+        },
+        "required": [
+          "numerator",
+          "denominator",
+          "rate",
+          "wilson_low",
+          "wilson_high",
+          "enough_data",
+          "maturity",
+          "text"
+        ],
+        "title": "Rate",
+        "type": "object"
+      },
       "RateFloor-Input": {
         "additionalProperties": false,
         "description": "The lowest pay the user will consider for one tax term. Money is Decimal, never float.",
@@ -2535,6 +2951,55 @@
         "title": "RateFloor",
         "type": "object"
       },
+      "ReplyByDay": {
+        "description": "Of the applications sent at least `day` days ago, how many had a reply within `day` days.",
+        "properties": {
+          "day": {
+            "title": "Day",
+            "type": "integer"
+          },
+          "rate": {
+            "$ref": "#/components/schemas/Rate"
+          }
+        },
+        "required": [
+          "day",
+          "rate"
+        ],
+        "title": "ReplyByDay",
+        "type": "object"
+      },
+      "RequisitionOut": {
+        "description": "The real opening this posting is a copy of. Copies join only on proof: the same\nrequisition id for the same employer, the same link, or the same ATS posting.",
+        "properties": {
+          "copies": {
+            "title": "Copies",
+            "type": "integer"
+          },
+          "first_seen_at": {
+            "format": "date-time",
+            "title": "First Seen At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "repost_count": {
+            "title": "Repost Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "copies",
+          "first_seen_at",
+          "repost_count"
+        ],
+        "title": "RequisitionOut",
+        "type": "object"
+      },
       "ResumeLine": {
         "properties": {
           "n": {
@@ -2617,6 +3082,441 @@
           "created_at"
         ],
         "title": "ResumeOut",
+        "type": "object"
+      },
+      "RoundIn": {
+        "additionalProperties": false,
+        "description": "Times need their offset (\"2027-03-16T10:00:00-05:00\" or \"\u2026Z\"): a time without one is\nrefused, because nobody could tell whose 10 am it is.",
+        "properties": {
+          "ends_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends At"
+          },
+          "format": {
+            "anyOf": [
+              {
+                "enum": [
+                  "phone",
+                  "video",
+                  "onsite"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Format"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          },
+          "meeting_link": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meeting Link"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 5000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "other_tz": {
+            "maxLength": 64,
+            "title": "Other Tz",
+            "type": "string"
+          },
+          "outcome": {
+            "default": "pending",
+            "enum": [
+              "pending",
+              "passed",
+              "failed"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "round_type": {
+            "enum": [
+              "vendor_screen",
+              "prime_screen",
+              "client_technical",
+              "client_coding",
+              "client_manager",
+              "client_panel",
+              "hr_final",
+              "other"
+            ],
+            "title": "Round Type",
+            "type": "string"
+          },
+          "starts_at": {
+            "format": "date-time",
+            "title": "Starts At",
+            "type": "string"
+          },
+          "with_whom": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "With Whom"
+          }
+        },
+        "required": [
+          "round_type",
+          "starts_at",
+          "other_tz"
+        ],
+        "title": "RoundIn",
+        "type": "object"
+      },
+      "RoundListOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RoundOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "RoundListOut",
+        "type": "object"
+      },
+      "RoundOut": {
+        "properties": {
+          "application_id": {
+            "format": "uuid",
+            "title": "Application Id",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "ends_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends At"
+          },
+          "format": {
+            "anyOf": [
+              {
+                "enum": [
+                  "phone",
+                  "video",
+                  "onsite"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Format"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          },
+          "meeting_link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meeting Link"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "other_tz": {
+            "title": "Other Tz",
+            "type": "string"
+          },
+          "outcome": {
+            "enum": [
+              "pending",
+              "passed",
+              "failed"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "round_type": {
+            "enum": [
+              "vendor_screen",
+              "prime_screen",
+              "client_technical",
+              "client_coding",
+              "client_manager",
+              "client_panel",
+              "hr_final",
+              "other"
+            ],
+            "title": "Round Type",
+            "type": "string"
+          },
+          "starts_at": {
+            "format": "date-time",
+            "title": "Starts At",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "with_whom": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "With Whom"
+          }
+        },
+        "required": [
+          "id",
+          "application_id",
+          "round_type",
+          "format",
+          "starts_at",
+          "ends_at",
+          "other_tz",
+          "outcome",
+          "with_whom",
+          "location",
+          "meeting_link",
+          "notes",
+          "created_at",
+          "updated_at",
+          "version"
+        ],
+        "title": "RoundOut",
+        "type": "object"
+      },
+      "RoundUpdateIn": {
+        "additionalProperties": false,
+        "description": "Only the fields sent change; null clears an optional field. round_type, starts_at,\nother_tz and outcome cannot be null.",
+        "properties": {
+          "ends_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends At"
+          },
+          "format": {
+            "anyOf": [
+              {
+                "enum": [
+                  "phone",
+                  "video",
+                  "onsite"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Format"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          },
+          "meeting_link": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meeting Link"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 5000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "other_tz": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Other Tz"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "enum": [
+                  "pending",
+                  "passed",
+                  "failed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome"
+          },
+          "round_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "vendor_screen",
+                  "prime_screen",
+                  "client_technical",
+                  "client_coding",
+                  "client_manager",
+                  "client_panel",
+                  "hr_final",
+                  "other"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Round Type"
+          },
+          "starts_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts At"
+          },
+          "with_whom": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "With Whom"
+          }
+        },
+        "title": "RoundUpdateIn",
         "type": "object"
       },
       "SavedSearchIn": {
@@ -2863,6 +3763,115 @@
         "title": "SearchFilters",
         "type": "object"
       },
+      "SourceHealth": {
+        "properties": {
+          "company": {
+            "title": "Company",
+            "type": "string"
+          },
+          "fail_count": {
+            "description": "Failed reads in a row; paused after 6",
+            "title": "Fail Count",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "jobs": {
+            "description": "Active public jobs on this board",
+            "title": "Jobs",
+            "type": "integer"
+          },
+          "jobs_today": {
+            "description": "Of those, first seen in the last 24 hours",
+            "title": "Jobs Today",
+            "type": "integer"
+          },
+          "last_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the last read failed, in plain words",
+            "title": "Last Error"
+          },
+          "last_read_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Last good read",
+            "title": "Last Read At"
+          },
+          "next_read_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null while paused",
+            "title": "Next Read At"
+          },
+          "reader": {
+            "description": "greenhouse, lever, ashby, workday, ...",
+            "title": "Reader",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "failing",
+              "paused"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "tier": {
+            "enum": [
+              "hot",
+              "normal",
+              "cold"
+            ],
+            "title": "Tier",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "company",
+          "reader",
+          "url",
+          "tier",
+          "status",
+          "last_read_at",
+          "next_read_at",
+          "jobs",
+          "jobs_today",
+          "last_error",
+          "fail_count"
+        ],
+        "title": "SourceHealth",
+        "type": "object"
+      },
       "SourceOut": {
         "properties": {
           "name": {
@@ -2940,6 +3949,38 @@
           }
         },
         "title": "SponsorshipFact",
+        "type": "object"
+      },
+      "StageCount": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "stage": {
+            "enum": [
+              "saved",
+              "applied",
+              "submitted_by_vendor",
+              "screening",
+              "assessment",
+              "interview",
+              "offer",
+              "negotiating",
+              "accepted",
+              "rejected",
+              "withdrawn",
+              "ghosted"
+            ],
+            "title": "Stage",
+            "type": "string"
+          }
+        },
+        "required": [
+          "stage",
+          "count"
+        ],
+        "title": "StageCount",
         "type": "object"
       },
       "TailorIn": {
@@ -3234,6 +4275,159 @@
         "title": "TextFact",
         "type": "object"
       },
+      "TodayApplication": {
+        "properties": {
+          "company_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company Name"
+          },
+          "days_waiting": {
+            "description": "Whole days since then",
+            "title": "Days Waiting",
+            "type": "integer"
+          },
+          "id": {
+            "description": "The application",
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "job_id": {
+            "format": "uuid",
+            "title": "Job Id",
+            "type": "string"
+          },
+          "job_title": {
+            "title": "Job Title",
+            "type": "string"
+          },
+          "next_step": {
+            "description": "One suggested next step, in plain words",
+            "title": "Next Step",
+            "type": "string"
+          },
+          "stage": {
+            "enum": [
+              "saved",
+              "applied",
+              "submitted_by_vendor",
+              "screening",
+              "assessment",
+              "interview",
+              "offer",
+              "negotiating",
+              "accepted",
+              "rejected",
+              "withdrawn",
+              "ghosted"
+            ],
+            "title": "Stage",
+            "type": "string"
+          },
+          "waiting_since": {
+            "description": "When the stage last changed",
+            "format": "date-time",
+            "title": "Waiting Since",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "job_id",
+          "job_title",
+          "company_name",
+          "stage",
+          "waiting_since",
+          "days_waiting",
+          "next_step"
+        ],
+        "title": "TodayApplication",
+        "type": "object"
+      },
+      "TodayCounts": {
+        "description": "How many items each list has before its cap.",
+        "properties": {
+          "follow_ups_due": {
+            "title": "Follow Ups Due",
+            "type": "integer"
+          },
+          "interviews_soon": {
+            "title": "Interviews Soon",
+            "type": "integer"
+          },
+          "new_matches": {
+            "title": "New Matches",
+            "type": "integer"
+          },
+          "saved_not_applied": {
+            "title": "Saved Not Applied",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "follow_ups_due",
+          "new_matches",
+          "saved_not_applied",
+          "interviews_soon"
+        ],
+        "title": "TodayCounts",
+        "type": "object"
+      },
+      "TodayOut": {
+        "properties": {
+          "counts": {
+            "$ref": "#/components/schemas/TodayCounts"
+          },
+          "follow_ups_due": {
+            "description": "Applied, submitted by a vendor or screening, no change for 7 days; oldest first; at most 7",
+            "items": {
+              "$ref": "#/components/schemas/TodayApplication"
+            },
+            "title": "Follow Ups Due",
+            "type": "array"
+          },
+          "interviews_soon": {
+            "description": "Interview rounds not ended yet that start within 7 days; soonest first; at most 7",
+            "items": {
+              "$ref": "#/components/schemas/InterviewOut"
+            },
+            "title": "Interviews Soon",
+            "type": "array"
+          },
+          "new_matches": {
+            "description": "Open jobs first seen in the last 24 hours with an excellent or good fit, not saved yet; best first; at most 5. Empty until the person has a profile",
+            "items": {
+              "$ref": "#/components/schemas/JobCard"
+            },
+            "title": "New Matches",
+            "type": "array"
+          },
+          "saved_not_applied": {
+            "description": "Saved 3 or more days ago and still saved; oldest first; at most 7",
+            "items": {
+              "$ref": "#/components/schemas/TodayApplication"
+            },
+            "title": "Saved Not Applied",
+            "type": "array"
+          }
+        },
+        "required": [
+          "follow_ups_due",
+          "new_matches",
+          "saved_not_applied",
+          "interviews_soon",
+          "counts"
+        ],
+        "title": "TodayOut",
+        "type": "object"
+      },
       "TokenOut": {
         "properties": {
           "access_token": {
@@ -3305,6 +4499,26 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "WeekCount": {
+        "description": "Applications sent in the week (Monday to Sunday, UTC) that starts on week_start.",
+        "properties": {
+          "applied": {
+            "title": "Applied",
+            "type": "integer"
+          },
+          "week_start": {
+            "format": "date",
+            "title": "Week Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "week_start",
+          "applied"
+        ],
+        "title": "WeekCount",
         "type": "object"
       },
       "WorkAuthorizationOut": {
@@ -3583,6 +4797,78 @@
         ]
       }
     },
+    "/api/v1/applications/export.csv": {
+      "get": {
+        "description": "Every application of the workspace as a CSV file Excel opens. Times are UTC. A cell that\nstarts with = + - @, a tab or a line break gets a leading ' so Excel never runs it.",
+        "operationId": "exportApplications",
+        "responses": {
+          "200": {
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Every application as CSV (UTF-8 with BOM, CRLF), newest change first"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Export Applications",
+        "tags": [
+          "applications"
+        ]
+      }
+    },
     "/api/v1/applications/{application_id}": {
       "get": {
         "operationId": "getApplication",
@@ -3766,6 +5052,182 @@
         "summary": "Update Application",
         "tags": [
           "applications"
+        ]
+      }
+    },
+    "/api/v1/applications/{application_id}/rounds": {
+      "get": {
+        "description": "All rounds of one application, soonest first.",
+        "operationId": "listInterviewRounds",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Application Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoundListOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "List Rounds",
+        "tags": [
+          "interviews"
+        ]
+      },
+      "post": {
+        "description": "201 for a new round. When this application already has a round of this type at this\nmoment (a double click), 200 with that round unchanged: the rest of this second body, e.g.\nother notes, is ignored; change a round with updateInterviewRound. Adding a round never\nchanges the stage.",
+        "operationId": "createInterviewRound",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Application Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoundIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoundOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Create Round",
+        "tags": [
+          "interviews"
         ]
       }
     },
@@ -4126,6 +5588,165 @@
         "summary": "Health",
         "tags": [
           "system"
+        ]
+      }
+    },
+    "/api/v1/insights": {
+      "get": {
+        "description": "Your own numbers for the last 7, 30 or 90 days. Rates count applications sent in the\nperiod (by the day they were sent); `saved` counts jobs saved in it. A rate is a percent only\nfrom 30 applications, with a 95% range from 5; below that only \"x of n\".",
+        "operationId": "getInsights",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Period",
+              "default": 30
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InsightsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Get Insights",
+        "tags": [
+          "insights"
+        ]
+      }
+    },
+    "/api/v1/interviews": {
+      "get": {
+        "description": "The person's rounds across applications, each with its job. upcoming=true: not ended yet\n(a round without an end counts as one hour), soonest first; upcoming=false: ended, latest\nfirst.",
+        "operationId": "listInterviews",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "upcoming",
+            "required": false,
+            "schema": {
+              "default": true,
+              "title": "Upcoming",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InterviewListOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "List Interviews",
+        "tags": [
+          "interviews"
         ]
       }
     },
@@ -5995,6 +7616,279 @@
         ]
       }
     },
+    "/api/v1/rounds/{round_id}": {
+      "delete": {
+        "operationId": "deleteInterviewRound",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "round_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Round Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The ETag you loaded, e.g. \"3\"; an older one gives 409",
+            "in": "header",
+            "name": "if-match",
+            "required": true,
+            "schema": {
+              "description": "The ETag you loaded, e.g. \"3\"; an older one gives 409",
+              "maxLength": 20,
+              "title": "If-Match",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Delete Round",
+        "tags": [
+          "interviews"
+        ]
+      },
+      "get": {
+        "operationId": "getInterviewRound",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "round_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Round Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoundOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Get Round",
+        "tags": [
+          "interviews"
+        ]
+      },
+      "patch": {
+        "description": "Only the fields sent change. outcome other than pending needs a round that has started.",
+        "operationId": "updateInterviewRound",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "round_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Round Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The ETag you loaded, e.g. \"3\"; an older one gives 409",
+            "in": "header",
+            "name": "if-match",
+            "required": true,
+            "schema": {
+              "description": "The ETag you loaded, e.g. \"3\"; an older one gives 409",
+              "maxLength": 20,
+              "title": "If-Match",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoundUpdateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoundOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Update Round",
+        "tags": [
+          "interviews"
+        ]
+      }
+    },
     "/api/v1/saved-searches": {
       "get": {
         "operationId": "listSavedSearches",
@@ -6317,6 +8211,42 @@
         ]
       }
     },
+    "/api/v1/sources/health": {
+      "get": {
+        "description": "Every public job board we read and how healthy it is: ok, then failing, then paused,\nby company. Boards are added by the team, not here.",
+        "operationId": "listSources",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SourceHealth"
+                  },
+                  "title": "Response Listsources",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          }
+        },
+        "summary": "List Sources",
+        "tags": [
+          "sources"
+        ]
+      }
+    },
     "/api/v1/tasks/{task_id}": {
       "get": {
         "operationId": "getTask",
@@ -6417,6 +8347,38 @@
         "summary": "Get Task",
         "tags": [
           "tailor"
+        ]
+      }
+    },
+    "/api/v1/today": {
+      "get": {
+        "description": "What to do today, in one answer: follow-ups due, new strong matches and saved jobs\nwaiting, each list capped, with the full counts. Only this workspace's own data.",
+        "operationId": "getToday",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TodayOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          }
+        },
+        "summary": "Get Today",
+        "tags": [
+          "today"
         ]
       }
     },
@@ -6773,7 +8735,7 @@
     },
     "/oauth/token": {
       "post": {
-        "description": "RFC 6749 token endpoint: grant_type authorization_code (with code_verifier) or\nrefresh_token (each use gives a new refresh token; an old one used again ends the sign-in).\n429 with error slow_down and Retry-After when this IP address asked too often. There is no\nlimit shared by all callers: the extension is one public client for everyone, so a shared\ncount would let one attacker block every person's token refresh.",
+        "description": "RFC 6749 token endpoint: grant_type authorization_code (with code_verifier) or\nrefresh_token (each use gives a new refresh token; an old one used again ends the sign-in).\nDPoP (RFC 9449): a `DPoP` proof header (ES256) on the code swap binds the sign-in to that key\nand the answer's token_type is DPoP; each refresh then needs a fresh proof by the same key.\n400 invalid_dpop_proof for a bad or reused proof, or none when the server requires DPoP.\n429 with error slow_down and Retry-After when this IP address asked too often. There is no\nlimit shared by all callers: the extension is one public client for everyone, so a shared\ncount would let one attacker block every person's token refresh.",
         "operationId": "getOAuthToken",
         "requestBody": {
           "content": {

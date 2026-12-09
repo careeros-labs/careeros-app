@@ -7,12 +7,14 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from typing import Any
+from urllib.parse import urlsplit
 
 from careeros_api.jobs.schemas import RawJob
 from careeros_api.jobs.text import MAX_TEXT, safe_text
 from careeros_api.platform.net.fetch import MAX_BYTES
 
 MAX_PAY = Decimal(10_000_000)
+MAX_LINK = 2_000  # characters; a longer job link is junk
 
 
 class BadExtractionError(Exception):
@@ -50,7 +52,7 @@ class Reader:
     name: str
     host: str
     api_url: Callable[[str], str]
-    parse: Callable[[bytes], list[RawJob]]
+    parse: Callable[[bytes, str], list[RawJob]]  # (the one answer, the board's slug)
     max_bytes: int = MAX_BYTES
     paged: PagedRead | None = None  # set when one GET cannot hold the board (Workday)
 
@@ -65,7 +67,7 @@ def load_json(body: bytes) -> Any:
 
 
 def rows_under(data: Any, key: str | None) -> list[dict[str, Any]]:
-    rows = data.get(key) if key and isinstance(data, dict) else data
+    rows = data if key is None else data.get(key) if isinstance(data, dict) else None
     if not isinstance(rows, list):
         raise BadExtractionError("no list of jobs")
     return [row for row in rows if isinstance(row, dict)]
@@ -95,6 +97,26 @@ def as_text(value: Any) -> str | None:
 def web_link(value: Any) -> str | None:
     text = as_text(value)
     return text if text and text.lower().startswith(("https://", "http://")) else None
+
+
+def link_on(value: Any, *hosts: str) -> str | None:
+    """A plain https link on exactly one of hosts, or None. A job link that points away from the
+    board's own site is not trusted."""
+    link = web_link(value)
+    if not link or len(link) > MAX_LINK or any(char <= " " or char == "\\" for char in link):
+        return None
+    try:
+        parts = urlsplit(link)
+    except ValueError:
+        return None
+    host = (parts.hostname or "").lower()
+    # The address is the bare host: no user, no port (not even an empty or default one).
+    plain = parts.scheme.lower() == "https" and parts.netloc.lower() == host
+    return link if host in hosts and plain else None
+
+
+def positive_int(value: Any) -> int:
+    return value if isinstance(value, int) and not isinstance(value, bool) and value > 0 else 0
 
 
 def money(value: Any) -> Decimal | None:

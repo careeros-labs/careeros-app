@@ -10,6 +10,7 @@ from psycopg import AsyncConnection, sql
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
+from careeros_api.jobs import requisitions
 from careeros_api.jobs.facts import RULES_VERSION, SCHEMA_VERSION, content_hash, to_facts
 from careeros_api.jobs.schemas import RawJob
 
@@ -63,12 +64,17 @@ async def upsert_postings(
     postings: Sequence[RawJob],
     seen_at: datetime,
 ) -> UpsertCounts:
-    """board = (board_id, company_id, source). New and changed jobs get fresh facts."""
+    """board = (board_id, company_id, source). New and changed jobs get fresh facts and are linked
+    to their requisition again."""
     board_id, company_id, source = board
     cur = await conn.execute("SELECT name FROM companies WHERE id = %s", (company_id,))
     found = await cur.fetchone()
     company: str | None = found[0] if found else None
+    ids = [job.source_job_id for job in postings]
+    # First, so a closed job that is back counts as a repost before its copies are linked.
+    await _seen(conn, source, ids, seen_at)
     new = changed = 0
+    touched: list[UUID] = []
     for job in postings:
         cur = await conn.execute(
             _UPSERT,
@@ -91,21 +97,118 @@ async def upsert_postings(
         if row is None:
             continue
         new, changed = (new + 1, changed) if row[1] else (new, changed + 1)
+        touched.append(row[0])
         await conn.execute(
             _FACTS, (row[0], SCHEMA_VERSION, RULES_VERSION, Jsonb(to_facts(job, company)), seen_at)
         )
-    await mark_seen(conn, source, [job.source_job_id for job in postings], seen_at)
+    await _link_seen(conn, source, ids, touched)
     return UpsertCounts(new=new, changed=changed, seen=len(postings))
 
 
 async def mark_seen(
     conn: AsyncConnection, source: str, source_job_ids: Sequence[str], seen_at: datetime
 ) -> None:
+    await _seen(conn, source, source_job_ids, seen_at)
+    await _link_seen(conn, source, source_job_ids, [])
+
+
+async def _seen(
+    conn: AsyncConnection, source: str, source_job_ids: Sequence[str], seen_at: datetime
+) -> None:
+    """Moves last_seen_at and opens closed jobs again. A requisition whose every copy was closed
+    and that comes back counts one repost."""
+    ids = list(source_job_ids)
+    await conn.execute(
+        "UPDATE requisitions r SET repost_count = repost_count + 1"
+        " WHERE r.id IN (SELECT requisition_id FROM jobs WHERE source = %s"
+        "  AND source_job_id = ANY(%s) AND owner_workspace_id IS NULL AND status = 'expired')"
+        " AND NOT EXISTS (SELECT 1 FROM jobs o WHERE o.requisition_id = r.id"
+        "  AND o.status = 'active')",
+        (source, ids),
+    )
     await conn.execute(
         "UPDATE jobs SET last_seen_at = %s, status = 'active'"
         " WHERE source = %s AND source_job_id = ANY(%s) AND owner_workspace_id IS NULL",
-        (seen_at, source, list(source_job_ids)),
+        (seen_at, source, ids),
     )
+
+
+async def _link_seen(
+    conn: AsyncConnection, source: str, source_job_ids: Sequence[str], changed: list[UUID]
+) -> None:
+    """Links the changed jobs, and seen jobs not linked yet (saved before requisitions existed),
+    oldest first."""
+    cur = await conn.execute(
+        "SELECT id FROM jobs WHERE source = %s AND source_job_id = ANY(%s)"
+        " AND owner_workspace_id IS NULL AND (requisition_id IS NULL OR id = ANY(%s))"
+        " ORDER BY first_seen_at, id",
+        (source, list(source_job_ids), changed),
+    )
+    for (job_id,) in await cur.fetchall():
+        await _link_requisition(conn, job_id)
+
+
+async def _link_requisition(conn: AsyncConnection, job_id: UUID) -> UUID:
+    """Puts one public job into the requisition it is proven to belong to, or a new one."""
+    # shortcut: two board reads at the same moment can each start a requisition for one opening
+    # (a missed link, never a wrong one); lock per proof key if that shows up.
+    cur = await conn.execute(
+        "SELECT j.board_id, c.name, j.url, j.apply_url, j.raw_text, j.title, j.company_id,"
+        " j.first_seen_at, j.requisition_id"
+        " FROM jobs j LEFT JOIN companies c ON c.id = j.company_id"
+        " WHERE j.id = %s AND j.owner_workspace_id IS NULL",
+        (job_id,),
+    )
+    row = await cur.fetchone()
+    if row is None:
+        raise RuntimeError("only a public job joins a requisition")
+    board_id, company, url, apply_url, text, title, company_id, first_seen, current = row
+    me = requisitions.Copy(board_id, requisitions.proof_keys(company, url, apply_url, text))
+    # Every posting of every requisition that shares a key with me, so pick() sees my board's too.
+    cur = await conn.execute(
+        "SELECT o.requisition_id, o.board_id, o.proof_keys FROM jobs o"
+        " WHERE o.owner_workspace_id IS NULL AND o.id <> %s AND o.requisition_id IN ("
+        "  SELECT k.requisition_id FROM jobs k WHERE k.owner_workspace_id IS NULL"
+        "  AND k.proof_keys && %s AND k.id <> %s)",
+        (job_id, list(me.keys), job_id),
+    )
+    others = [(r, requisitions.Copy(b, frozenset(k or ()))) for r, b, k in await cur.fetchall()]
+    chosen = requisitions.pick(me, others)
+    if chosen is not None and chosen != current:
+        await conn.execute(
+            "UPDATE requisitions r SET first_seen_at = least(r.first_seen_at, %s),"
+            " repost_count = r.repost_count + (NOT EXISTS (SELECT 1 FROM jobs o"
+            "  WHERE o.requisition_id = r.id AND o.status = 'active' AND o.id <> %s))::int"
+            " WHERE r.id = %s",
+            (first_seen, job_id, chosen),
+        )
+    elif chosen is None and current is not None and not await _has_others(conn, current, job_id):
+        chosen = current  # nobody else is in it: keep the id (and its dates)
+    elif chosen is None:
+        cur = await conn.execute(
+            "INSERT INTO requisitions (company_id, title_key, first_seen_at) VALUES (%s, %s, %s)"
+            " RETURNING id",
+            (company_id, requisitions.norm_title(title), first_seen),
+        )
+        made = await cur.fetchone()
+        if made is None:
+            raise RuntimeError("requisition insert returned no row")
+        chosen = made[0]
+    await conn.execute(
+        "UPDATE jobs SET requisition_id = %s, proof_keys = %s WHERE id = %s",
+        (chosen, sorted(me.keys), job_id),
+    )
+    req_id: UUID = chosen
+    return req_id
+
+
+async def _has_others(conn: AsyncConnection, req_id: UUID, job_id: UUID) -> bool:
+    cur = await conn.execute(
+        "SELECT EXISTS (SELECT 1 FROM jobs WHERE requisition_id = %s AND id <> %s)",
+        (req_id, job_id),
+    )
+    row = await cur.fetchone()
+    return bool(row and row[0])
 
 
 async def board_job_ids(conn: AsyncConnection, board_id: UUID) -> frozenset[str]:
@@ -135,12 +238,15 @@ async def expire_missing(
 
 _CARD_COLUMNS = """
 j.id, j.title, j.status, j.url, j.apply_url, j.source, j.posted_at, j.first_seen_at,
-c.id AS company_id, c.name AS company_name, coalesce(f.facts, '{}'::jsonb) AS facts, j.raw_text
+c.id AS company_id, c.name AS company_name, coalesce(f.facts, '{}'::jsonb) AS facts, j.raw_text,
+r.id AS requisition_id, r.first_seen_at AS requisition_first_seen_at, r.repost_count,
+(SELECT count(*) FROM jobs o WHERE o.requisition_id = r.id AND o.status = 'active') AS copies
 """
 _FROM = """
 FROM jobs j
 LEFT JOIN companies c ON c.id = j.company_id
 LEFT JOIN job_facts f ON f.job_id = j.id
+LEFT JOIN requisitions r ON r.id = j.requisition_id
 """
 
 
@@ -230,6 +336,28 @@ async def search_jobs(
         )
         total = await cur.fetchone()
     return rows, int(total["n"]) if total else 0
+
+
+async def fresh_jobs(
+    conn: AsyncConnection,
+    workspace_id: UUID,
+    seen_after: datetime,
+    title_words: list[str],
+    limit: int,
+) -> list[dict[str, Any]]:
+    """Open jobs first seen after `seen_after` that the workspace has not saved: titles with one of
+    `title_words` first, then the newest."""
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(
+            sql.SQL(
+                "SELECT {cols} {frm} WHERE j.status = 'active' AND j.first_seen_at > %s"
+                " AND NOT EXISTS (SELECT 1 FROM applications a"
+                "  WHERE a.workspace_id = %s AND a.job_id = j.id)"
+                " ORDER BY j.title ILIKE ANY(%s) DESC, j.first_seen_at DESC, j.id DESC LIMIT %s"
+            ).format(cols=sql.SQL(_CARD_COLUMNS), frm=sql.SQL(_FROM)),
+            (seen_after, workspace_id, [_contains(w) for w in title_words], limit),
+        )
+        return await cur.fetchall()
 
 
 async def get_job(conn: AsyncConnection, job_id: UUID) -> dict[str, Any] | None:

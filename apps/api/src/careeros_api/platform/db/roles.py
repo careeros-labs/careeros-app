@@ -32,6 +32,7 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
                 "auth_identities",
                 "companies",
                 "boards",
+                "requisitions",
             )
         },
         # Private jobs only: row-level security limits inserts to the request's own workspace.
@@ -40,6 +41,8 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
         "sessions": frozenset({"SELECT", "INSERT"}),
         "applications": frozenset({"SELECT", "INSERT"}),
         "application_events": frozenset({"SELECT", "INSERT"}),
+        # UPDATE is a column grant (not listed here): the round's fields, never its owner.
+        "interview_rounds": frozenset({"SELECT", "INSERT", "DELETE"}),
         "profiles": frozenset({"SELECT", "INSERT"}),
         # DELETE only for the two work-status facts (a restrictive policy), on withdrawn consent.
         "profile_facts": frozenset({"SELECT", "INSERT", "DELETE"}),
@@ -55,7 +58,7 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
     "careeros_queue": {t: _CRUD for t in ("tasks", "leader_leases")},
     "careeros_ingest": {
         t: frozenset({"SELECT", "INSERT", "UPDATE"})
-        for t in ("companies", "boards", "jobs", "job_facts")
+        for t in ("companies", "boards", "jobs", "job_facts", "requisitions")
     },
 }
 # The only users columns the app may UPDATE (never role, email, id or age_confirmed_18).
@@ -71,6 +74,8 @@ APP_FUNCTIONS: dict[str, str] = {
     "oauth_grant_start": AUTH_ROLE,
     "oauth_refresh": AUTH_ROLE,
     "oauth_token_resolve": AUTH_ROLE,
+    "oauth_token_resolve_jkt": AUTH_ROLE,
+    "dpop_jti_use": AUTH_ROLE,
     "oauth_revoke": AUTH_ROLE,
     "user_confirm_age_18": AUTH_ROLE,
     "task_lease_is_current": FENCE_ROLE,
