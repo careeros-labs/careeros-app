@@ -11,6 +11,7 @@ import { type FormEvent, useId, useState } from "react";
 
 import { PrimaryButton, SecondaryButton } from "../../components/button";
 import { serverReason } from "../money/words";
+import { explanations } from "./explanations";
 
 function useReload() {
   const queryClient = useQueryClient();
@@ -24,6 +25,45 @@ const PARTS: [keyof CaseStudyOut, string][] = [
   ["result", "Result"],
   ["learned", "What I learned"],
 ];
+
+const SPOKEN = [
+  ["short", "30 seconds"],
+  ["medium", "1 minute"],
+  ["long", "2 minutes"],
+] as const;
+
+/** H9: the same story said in 30 seconds, 1 minute and 2 minutes; copied, never sent. */
+function SayItOutLoud({ study }: { study: CaseStudyOut }) {
+  const versions = explanations(study);
+  const [copied, setCopied] = useState<string | null>(null);
+  return (
+    <ul aria-label="Say it out loud" className="flex flex-col gap-2 text-small">
+      {SPOKEN.map(([size, label]) =>
+        versions[size] ? (
+          <li key={size} className="flex flex-col gap-1">
+            <span>
+              <span className="font-medium">{label}:</span> <bdi>{versions[size]}</bdi>
+            </span>
+            <span className="flex items-center gap-2">
+              <SecondaryButton
+                aria-label={`Copy the ${label} version`}
+                onClick={() =>
+                  navigator.clipboard.writeText(versions[size]).then(
+                    () => setCopied(size),
+                    () => setCopied(null),
+                  )
+                }
+              >
+                Copy
+              </SecondaryButton>
+              {copied === size && <output>Copied.</output>}
+            </span>
+          </li>
+        ) : null,
+      )}
+    </ul>
+  );
+}
 
 function Study({ study }: { study: CaseStudyOut }) {
   const id = useId();
@@ -53,6 +93,7 @@ function Study({ study }: { study: CaseStudyOut }) {
           Check this case study.
         </p>
       ) : null}
+      <SayItOutLoud study={study} />
       {study.skills?.length ? (
         <p className="text-small text-muted">{study.skills.join(", ")}</p>
       ) : null}
