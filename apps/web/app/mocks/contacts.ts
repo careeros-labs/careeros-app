@@ -41,7 +41,81 @@ export function peopleApi(jobOf: (applicationId: string) => ApplicationJobOut | 
       const job = jobOf(id);
       return job ? [{ application_id: id, job }] : [];
     });
+  // shortcut: a tiny Connections.csv reader (no quoted commas); enough for the screens and tests.
+  async function readFile(request: Request) {
+    const file = (await request.formData()).get("file");
+    const lines = typeof file === "string" || !file ? [] : (await file.text()).split(/\r?\n/);
+    const start = lines.findIndex((line) => line.startsWith("First Name,"));
+    if (start < 0) return null;
+    const header = (lines[start] ?? "").split(",");
+    const seen = new Set(people.map((p) => p.linkedin_url).filter(Boolean));
+    const rows = lines.slice(start + 1).flatMap((line, at) => {
+      if (!line.trim()) return [];
+      const cells = line.split(",");
+      const cell = (name: string) => cells[header.indexOf(name)]?.trim() || null;
+      const name = [cell("First Name"), cell("Last Name")].filter(Boolean).join(" ");
+      const url = cell("URL");
+      const status = !name ? "bad" : url && seen.has(url) ? "existing" : "new";
+      if (url) seen.add(url);
+      const reason =
+        status === "bad"
+          ? "No name in this row."
+          : status === "existing"
+            ? "Already a contact."
+            : null;
+      return [
+        {
+          line: start + at + 2,
+          status,
+          name,
+          company: cell("Company"),
+          title: cell("Position"),
+          email: cell("Email Address"),
+          linkedin_url: url,
+          reason,
+        } as const,
+      ];
+    });
+    const count = (status: string) => rows.filter((r) => r.status === status).length;
+    return {
+      rows,
+      counts: { new: count("new"), existing: count("existing"), bad: count("bad") },
+      has_contact_columns: header.includes("Company"),
+    };
+  }
+  const notConnections = () =>
+    HttpResponse.json(
+      { error: { code: "validation_failed", message: "Not a Connections.csv" } },
+      { status: 422 },
+    );
   const handlers = [
+    http.post("/api/v1/contacts/import/linkedin/preview", async ({ request }) => {
+      const preview = await readFile(request);
+      return preview ? HttpResponse.json(preview) : notConnections();
+    }),
+    http.post("/api/v1/contacts/import/linkedin", async ({ request }) => {
+      const preview = await readFile(request);
+      if (!preview) return notConnections();
+      for (const row of preview.rows.filter((r) => r.status === "new")) {
+        people.push(
+          makePerson({
+            id: crypto.randomUUID(),
+            name: row.name,
+            role: "other",
+            company: row.company,
+            title: row.title,
+            email: row.email,
+            linkedin_url: row.linkedin_url,
+            notes: null,
+            tags: [],
+            last_contacted_on: null,
+            source: "linkedin_export",
+          }),
+        );
+      }
+      const { new: created, existing, bad } = preview.counts;
+      return HttpResponse.json({ created, existing, bad }, { status: 201 });
+    }),
     http.get("/api/v1/contacts", () =>
       HttpResponse.json({ items: [...people].reverse(), next_cursor: null }),
     ),
