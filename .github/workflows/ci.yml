@@ -8,7 +8,7 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25  # make check plus e2e takes 7-13 min; a slow runner hit 15 twice
     services:
       postgres:
         image: pgvector/pgvector:pg18
