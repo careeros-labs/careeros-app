@@ -4,7 +4,7 @@ WEB := apps/web
 UV := env -u VIRTUAL_ENV uv --directory $(API)
 PG_PORT ?= 5433
 
-.PHONY: setup db api web gen check check-api check-web check-contract
+.PHONY: setup db api web gen check check-api check-web check-contract audit
 
 setup:            ## install everything
 	$(UV) sync
@@ -42,3 +42,9 @@ check-web:
 check-contract:   ## fails if the contract or the generated client is out of date (never edit them by hand)
 	$(MAKE) gen
 	git diff --exit-code packages/schema/openapi.json packages/api-client/src/generated
+
+audit:            ## known security holes in locked packages (needs the internet, so not part of check)
+	@req=$$(mktemp) && $(UV) export --frozen --no-emit-project --quiet -o $$req \
+	  && env -u VIRTUAL_ENV uvx --from pip-audit==2.10.1 pip-audit -r $$req --require-hashes --disable-pip; \
+	  status=$$?; rm -f $$req; exit $$status
+	pnpm audit --audit-level high
