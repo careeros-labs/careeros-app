@@ -2,6 +2,7 @@ import { ApiError, type JobDetail as Job, useGetJob } from "@careeros/api-client
 import { type RefObject, useState } from "react";
 import { Link } from "react-router";
 
+import { ComparePay, payToCompare } from "../../lib/compare-pay";
 import { SafeLink, safeHref } from "../../lib/safe-link";
 import { EMPLOYMENT_LABELS, TAX_TERM_LABELS } from "../../lib/job-labels";
 import { NoAccess, isForbidden } from "../../lib/no-access";
@@ -51,6 +52,11 @@ function ContractFacts({ job }: { job: Job }) {
       <div className="flex flex-col gap-1 pt-2">
         <RateEstimate job={job} />
         <HowWeEstimate />
+        {pay && (
+          <div className="pt-1">
+            <ComparePay initial={payToCompare(job.pay, job.tax_terms)} />
+          </div>
+        )}
       </div>
     </section>
   );

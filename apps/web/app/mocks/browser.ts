@@ -19,6 +19,7 @@ import { HttpResponse, http } from "msw";
 import { setupWorker } from "msw/browser";
 
 import { applicationPage, makeApplication } from "./applications";
+import { networkApi } from "./network";
 import { PROFILE } from "./profile";
 import { roundsApi } from "./rounds";
 import { SOURCES } from "./sources";
@@ -210,6 +211,7 @@ export const worker = setupWorker(
   http.get("/api/v1/resumes", () => HttpResponse.json([])),
   http.get("/api/v1/sources/health", () => HttpResponse.json(SOURCES)),
   ...rounds.handlers,
+  ...networkApi().handlers,
   http.get("/api/v1/saved-searches", () => HttpResponse.json(searches)),
   http.post("/api/v1/saved-searches", async ({ request }) => {
     const body = (await request.json()) as SavedSearchIn;
