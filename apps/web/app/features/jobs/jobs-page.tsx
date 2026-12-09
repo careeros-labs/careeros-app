@@ -6,6 +6,7 @@ import { Chip } from "../../components/chip";
 import { SearchBar } from "../../components/search-bar";
 import { PageHeader } from "../../shell/page-header";
 import { placeById } from "../../shell/places";
+import { CompareBar } from "./compare-picker";
 import { FilterBar } from "./filter-bar";
 import { type JobFilters, hasFilters, readFilters, writeFilters } from "./filters";
 import { JobDetail } from "./job-detail";
@@ -85,6 +86,7 @@ export function JobsPage() {
           </fieldset>
         </div>
         <SaveSearch filters={filters} />
+        <CompareBar />
       </div>
       <div className={`mt-4 grid gap-6 ${split ? "grid-cols-[420px_minmax(0,1fr)]" : ""}`}>
         <JobResults

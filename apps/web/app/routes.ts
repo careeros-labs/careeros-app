@@ -24,6 +24,7 @@ export default [
     layout("routes/shell.tsx", [
       index("routes/today.tsx"),
       route("jobs", "routes/jobs.tsx"),
+      route("jobs/compare", "routes/compare.tsx"),
       route("jobs/:jobId", "routes/job.tsx"),
       route("saved-searches", "routes/saved-searches.tsx"),
       route("applications", "routes/applications.tsx"),
