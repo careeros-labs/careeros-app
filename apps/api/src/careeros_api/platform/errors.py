@@ -168,6 +168,24 @@ class FastLaneTakenError(AppError):
     message = "Another saved search is your Fast lane. Turn that one off first."
 
 
+class RtrConflictError(AppError):
+    """details: rtr_id, vendor, end_client, signed_at of the RTR that already holds the opening, and
+    can_override: false when it is the same job or opening (a reason never skips that)."""
+
+    status = 409
+    code = "rtr_conflict"
+    message = (
+        "Another vendor already holds your RTR for this opening. "
+        "A second submission can get you rejected."
+    )
+
+
+class UndoWindowPassedError(AppError):
+    status = 409
+    code = "undo_window_passed"
+    message = "The time to undo this has passed."
+
+
 class InvalidVersionError(AppError):
     status = 422
     code = "validation_failed"

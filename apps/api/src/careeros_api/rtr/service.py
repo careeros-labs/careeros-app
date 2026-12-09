@@ -1,0 +1,240 @@
+"""The RTR ledger and the double-submission check.
+
+Two RTRs hold the same opening when the vendors differ and they name the same job, or two postings
+grouped as one opening: that is refused, a reason cannot skip it. The same end client with a
+similar title is only a warning, which a reason can override; the reason is kept. Example: Apex
+holds "Python Developer" at Example Bank; Blue Vendor's "Sr. Python Developer" there is warned,
+Blue's "Java Developer" is not.
+
+The RTR text, notes and override reason are sealed with the owner's data key and opened only here.
+"""
+
+from datetime import UTC, datetime, timedelta
+from typing import Any
+from uuid import UUID, uuid7
+
+from psycopg import AsyncConnection
+from psycopg_pool import AsyncConnectionPool
+
+from careeros_api.identity import Principal
+from careeros_api.jobs.requisitions import norm_company, norm_title
+from careeros_api.network import repo as vendors
+from careeros_api.platform import crypto
+from careeros_api.platform.crypto import Kek
+from careeros_api.platform.db import scoped_tx
+from careeros_api.platform.errors import (
+    IdempotencyKeyReusedError,
+    NotFoundError,
+    RtrConflictError,
+)
+from careeros_api.platform.pagination import read_cursor, write_cursor
+from careeros_api.rtr import repo
+from careeros_api.rtr.schemas import RtrCheckIn, RtrCheckOut, RtrIn, RtrListOut, RtrOut, RtrPatch
+
+DEFAULT_DAYS = 90
+SEALED = ("rtr_text", "notes", "override_reason")
+# Words that change the level, not the role: "Sr. Python Developer" is still a Python Developer.
+_LEVEL_WORDS = {
+    "sr",
+    "senior",
+    "jr",
+    "junior",
+    "lead",
+    "principal",
+    "staff",
+    "i",
+    "ii",
+    "iii",
+    "iv",
+}
+
+
+def _role_words(title: str) -> frozenset[str]:
+    return frozenset(norm_title(title).split()) - _LEVEL_WORDS
+
+
+def similar_titles(a: str, b: str) -> bool:
+    """One title's role words all appear in the other: "Data Engineer" ~ "Senior Data Engineer
+    AWS". Abbreviations do not match ("Dev" is not "Developer"), so only clear cases warn."""
+    x, y = _role_words(a), _role_words(b)
+    return bool(x and y) and (x <= y or y <= x)
+
+
+def same_opening(held: dict[str, Any], want: RtrCheckIn, requisition: UUID | None) -> str | None:
+    """'block' for the same job or opening, 'warn' for the same client and a similar title."""
+    if held["vendor_key"] == norm_company(want.vendor):
+        return None
+    if want.job_id is not None and held["job_id"] == want.job_id:
+        return "block"
+    if requisition is not None and held["requisition_id"] == requisition:
+        return "block"
+    client = norm_company(want.end_client)
+    if client and held["end_client_key"] == client and similar_titles(held["title"], want.title):
+        return "warn"
+    return None
+
+
+class Opener:
+    """Opens sealed RTR fields, reading each owner's data key once."""
+
+    def __init__(self, conn: AsyncConnection, kek: Kek) -> None:
+        self.conn, self.kek, self.keys = conn, kek, dict[UUID, bytes]()
+
+    async def key(self, owner: UUID) -> bytes:
+        if owner not in self.keys:
+            self.keys[owner] = await crypto.data_key(self.conn, self.kek, owner)
+        return self.keys[owner]
+
+    async def out(self, workspace_id: UUID, row: dict[str, Any]) -> RtrOut:
+        dek = await self.key(row["user_id"])
+        opened = {
+            name: crypto.unseal(dek, sealed, _ad(name, workspace_id, row)).decode()
+            if (sealed := row[f"{name}_enc"]) is not None
+            else None
+            for name in SEALED
+        }
+        return RtrOut.model_validate(row | opened | {"client_unknown": row["end_client"] is None})
+
+
+def _ad(name: str, workspace_id: UUID, row: dict[str, Any]) -> bytes:
+    return crypto.bound_to("rtr_records", f"{name}_enc", workspace_id, row["user_id"], row["id"])
+
+
+def _seal(
+    dek: bytes, name: str, text: str | None, workspace_id: UUID, row: dict[str, Any]
+) -> bytes | None:
+    return None if text is None else crypto.seal(dek, text.encode(), _ad(name, workspace_id, row))
+
+
+async def _holders(
+    conn: AsyncConnection, workspace_id: UUID, want: RtrCheckIn
+) -> list[tuple[dict[str, Any], str]]:
+    requisition = None
+    if want.job_id is not None:
+        visible, requisition = await repo.job_requisition(conn, want.job_id)
+        if not visible:
+            raise NotFoundError
+    found = [(r, same_opening(r, want, requisition)) for r in await repo.active(conn, workspace_id)]
+    # Blocks first, so the 409 names the RTR that cannot be overridden.
+    return sorted([(r, how) for r, how in found if how], key=lambda pair: pair[1] != "block")
+
+
+async def check(
+    pool: AsyncConnectionPool, kek: Kek, who: Principal, want: RtrCheckIn
+) -> RtrCheckOut:
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        holders = await _holders(conn, who.workspace_id, want)
+        opener = Opener(conn, kek)
+        conflicts = [await opener.out(who.workspace_id, r) for r, _ in holders]
+    return RtrCheckOut(
+        conflicts=conflicts,
+        client_unknown=want.end_client is None,
+        blocked=any(how == "block" for _, how in holders),
+    )
+
+
+async def create_rtr(
+    pool: AsyncConnectionPool, kek: Kek, who: Principal, want: RtrIn, key: UUID
+) -> RtrOut:
+    signed_at = want.signed_at or datetime.now(UTC)
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        opener = Opener(conn, kek)
+        dek = await opener.key(who.user_id)
+        mac = crypto.file_mac(dek, want.model_dump_json().encode())
+        await repo.lock_workspace(conn, who.workspace_id)
+        if (earlier := await repo.by_key(conn, who.workspace_id, key)) is not None:
+            if earlier["request_mac"] != mac:
+                raise IdempotencyKeyReusedError
+            return await opener.out(who.workspace_id, earlier)
+        holders = await _holders(conn, who.workspace_id, want)
+        if holders and (holders[0][1] == "block" or want.override_reason is None):
+            first, how = holders[0]
+            raise RtrConflictError(
+                rtr_id=str(first["id"]),
+                vendor=first["vendor"],
+                end_client=first["end_client"],
+                signed_at=first["signed_at"].isoformat(),
+                can_override=how != "block",
+            )
+        row: dict[str, Any] = {"id": uuid7(), "user_id": who.user_id}
+        sealed = {
+            f"{name}_enc": _seal(dek, name, getattr(want, name), who.workspace_id, row)
+            for name in SEALED
+        }
+        await repo.insert(
+            conn,
+            want.model_dump(exclude={"signed_at", "expires_on", *SEALED})
+            | row
+            | sealed
+            | {
+                "workspace_id": who.workspace_id,
+                "idempotency_key": key,
+                "request_mac": mac,
+                "vendor_key": norm_company(want.vendor),
+                "end_client_key": norm_company(want.end_client),
+                "signed_at": signed_at,
+                "expires_on": want.expires_on or (signed_at.date() + timedelta(DEFAULT_DAYS)),
+            },
+        )
+        await vendors.ensure(
+            conn,
+            who.workspace_id,
+            who.user_id,
+            {"name": want.vendor, "vendor_key": norm_company(want.vendor)},
+        )
+        saved = await repo.get(conn, who.workspace_id, row["id"])
+        if saved is None:
+            raise RuntimeError("rtr vanished after insert")
+        return await opener.out(who.workspace_id, saved)
+
+
+async def list_rtrs(
+    pool: AsyncConnectionPool,
+    kek: Kek,
+    who: Principal,
+    status: str | None,
+    vendor: str | None,
+    end_client: str | None,
+    cursor: str | None,
+    limit: int,
+) -> RtrListOut:
+    after = read_cursor(cursor) if cursor else None
+    vendor_key = norm_company(vendor) if vendor is not None else None
+    client_key = norm_company(end_client) if end_client is not None else None
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        rows = await repo.list_page(
+            conn, who.workspace_id, status, vendor_key, client_key, after, limit + 1
+        )
+        opener = Opener(conn, kek)
+        items = [await opener.out(who.workspace_id, r) for r in rows[:limit]]
+    last = rows[limit - 1] if len(rows) > limit else None
+    return RtrListOut(
+        items=items,
+        next_cursor=write_cursor(last["signed_at"], last["id"]) if last else None,
+    )
+
+
+async def get_rtr(pool: AsyncConnectionPool, kek: Kek, who: Principal, rtr_id: UUID) -> RtrOut:
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        row = await repo.get(conn, who.workspace_id, rtr_id)
+        if row is None:
+            raise NotFoundError
+        return await Opener(conn, kek).out(who.workspace_id, row)
+
+
+async def update_rtr(
+    pool: AsyncConnectionPool, kek: Kek, who: Principal, rtr_id: UUID, change: RtrPatch
+) -> RtrOut:
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        row = await repo.get(conn, who.workspace_id, rtr_id)
+        if row is None:
+            raise NotFoundError
+        opener = Opener(conn, kek)
+        notes = _seal(
+            await opener.key(row["user_id"]), "notes", change.notes, who.workspace_id, row
+        )
+        await repo.update(conn, who.workspace_id, rtr_id, change.status == "withdrawn", notes)
+        row = await repo.get(conn, who.workspace_id, rtr_id)
+        if row is None:
+            raise NotFoundError
+        return await opener.out(who.workspace_id, row)

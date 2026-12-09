@@ -1,0 +1,23 @@
+{
+ "_about": "Numbers for the rate converter (compare C2C, 1099, W2 hourly and salary as a yearly value in salary dollars). Copied on 9 Dec 2026 from the architecture book's research note research/notes/parts/offers.md section 1, with the labels and sources it gives; the sources were not re-fetched that day. Constants are fixed facts for the year; defaults are editable assumptions. label: fact, guess or company_claim. Update each October (SSA wage base) and after the December BLS release. Not tax advice.",
+ "year": 2026,
+ "constants": {
+  "ss_wage_base": {"value": 184500, "label": "fact", "source_url": "https://www.ssa.gov/news/en/cola/factsheets/2026.html", "checked_on": "2026-12-09"},
+  "se_share": {"value": 0.9235, "label": "fact", "source_url": "https://www.irs.gov/taxtopics/tc554", "checked_on": "2026-12-09"},
+  "ss_rate": {"value": 0.124, "label": "fact", "source_url": "https://www.irs.gov/taxtopics/tc554", "checked_on": "2026-12-09"},
+  "medicare_rate": {"value": 0.029, "label": "fact", "source_url": "https://www.irs.gov/taxtopics/tc554", "checked_on": "2026-12-09"}
+ },
+ "defaults": {
+  "hours_per_week": {"value": 40, "label": "guess", "source_url": null, "checked_on": null},
+  "holidays": {"value": 8, "label": "fact", "source_url": "https://www.bls.gov/opub/ted/2018/workers-in-private-industry-received-an-average-of-8-paid-holidays-in-2017.htm", "checked_on": "2026-12-09"},
+  "vacation": {"value": 11, "label": "fact", "source_url": "https://www.bls.gov/charts/employee-benefits/paid-leave-sick-vacation-days-by-service-requirement.htm", "checked_on": "2026-12-09"},
+  "sick_used": {"value": 3, "label": "guess", "source_url": null, "checked_on": null},
+  "business_costs": {"value": 3068, "label": "guess", "source_url": "https://www.insureon.com/technology-business-insurance/it-consultants/cost", "checked_on": "2026-12-09"},
+  "net_days": {"value": 45, "label": "guess", "source_url": null, "checked_on": null},
+  "interest_rate": {"value": 0.04, "label": "guess", "source_url": null, "checked_on": null},
+  "employer_health": {"value": 8132, "label": "fact", "source_url": "https://www.kff.org/health-costs/2026-employer-health-benefits-survey/", "checked_on": "2026-12-09"},
+  "match_pct": {"value": 0.04, "label": "guess", "source_url": null, "checked_on": null},
+  "w2_health_value": {"value": 0, "label": "guess", "source_url": null, "checked_on": null},
+  "w2_match_pct": {"value": 0, "label": "guess", "source_url": null, "checked_on": null}
+ }
+}
