@@ -45,7 +45,7 @@ async def add_run(conn: AsyncConnection, row: dict[str, Any]) -> UUID | None:
     cur = await conn.execute(
         "INSERT INTO tailor_runs (workspace_id, user_id, job_id, resume_id, kind, strength,"
         " idempotency_key) VALUES (%(workspace_id)s, %(user_id)s, %(job_id)s, %(resume_id)s,"
-        " 'tailor', %(strength)s, %(key)s) ON CONFLICT DO NOTHING RETURNING id",
+        " %(kind)s, %(strength)s, %(key)s) ON CONFLICT DO NOTHING RETURNING id",
         row,
     )
     found = await cur.fetchone()
@@ -62,7 +62,7 @@ async def begin_run(conn: AsyncConnection, run_id: UUID, step: str) -> dict[str,
         conn,
         "UPDATE tailor_runs SET state = 'running', progress = 20, step = %s, updated_at = now()"
         " WHERE id = %s AND state = 'queued'"
-        " RETURNING workspace_id, user_id, job_id, resume_id, strength",
+        " RETURNING workspace_id, user_id, job_id, resume_id, kind, strength",
         (step, run_id),
     )
 
@@ -96,7 +96,7 @@ async def add_document(conn: AsyncConnection, row: dict[str, Any]) -> None:
     await conn.execute(
         "INSERT INTO documents (id, workspace_id, user_id, job_id, resume_id, kind, fact_check,"
         " refused_count, lines_enc, prompt_version) VALUES (%(id)s, %(workspace_id)s,"
-        " %(user_id)s, %(job_id)s, %(resume_id)s, 'resume', 'passed', %(refused_count)s,"
+        " %(user_id)s, %(job_id)s, %(resume_id)s, %(kind)s, 'passed', %(refused_count)s,"
         " %(lines_enc)s, %(prompt_version)s)",
         row,
     )

@@ -1800,6 +1800,13 @@
             "title": "N",
             "type": "integer"
           },
+          "proof": {
+            "items": {
+              "$ref": "#/components/schemas/ProofOut"
+            },
+            "title": "Proof",
+            "type": "array"
+          },
           "text": {
             "title": "Text",
             "type": "string"
@@ -1807,7 +1814,8 @@
         },
         "required": [
           "n",
-          "text"
+          "text",
+          "proof"
         ],
         "title": "DocumentLine",
         "type": "object"
@@ -14316,16 +14324,6 @@
                 }
               }
             }
-          },
-          "501": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorOut"
-                }
-              }
-            },
-            "description": "Not Implemented"
           }
         },
         "summary": "Get Document",
@@ -14447,16 +14445,6 @@
                 }
               }
             }
-          },
-          "501": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorOut"
-                }
-              }
-            },
-            "description": "Not Implemented"
           }
         },
         "summary": "Approve Document",
@@ -14598,16 +14586,6 @@
                 }
               }
             }
-          },
-          "501": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorOut"
-                }
-              }
-            },
-            "description": "Not Implemented"
           }
         },
         "summary": "Update Document Change",
@@ -16730,6 +16708,7 @@
     },
     "/api/v1/jobs/{job_id}/cover-letter": {
       "post": {
+        "description": "Starts a cover letter draft (at most 250 words); follow it with getTask. It counts toward\nthe same daily limit as tailorResume.",
         "operationId": "writeCoverLetter",
         "parameters": [
           {
@@ -16849,7 +16828,7 @@
                 }
               }
             },
-            "description": "Too many requests (rate_limited)",
+            "description": "Too many requests (rate_limited), or today's tailorings are used up (usage_limit_reached, details.resets_at)",
             "headers": {
               "Retry-After": {
                 "description": "Seconds to wait first",
@@ -16859,7 +16838,7 @@
               }
             }
           },
-          "501": {
+          "503": {
             "content": {
               "application/json": {
                 "schema": {
@@ -16867,7 +16846,7 @@
                 }
               }
             },
-            "description": "Not Implemented"
+            "description": "No AI key on the server (not_configured)"
           }
         },
         "summary": "Write Cover Letter",
@@ -17165,16 +17144,6 @@
                 }
               }
             }
-          },
-          "501": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorOut"
-                }
-              }
-            },
-            "description": "Not Implemented"
           },
           "503": {
             "content": {
@@ -24137,16 +24106,6 @@
                 }
               }
             }
-          },
-          "501": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorOut"
-                }
-              }
-            },
-            "description": "Not Implemented"
           }
         },
         "summary": "Get Task",

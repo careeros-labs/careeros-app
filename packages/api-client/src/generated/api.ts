@@ -713,6 +713,7 @@ export interface DeletionOut {
 
 export interface DocumentLine {
   n: number;
+  proof: ProofOut[];
   text: string;
 }
 
@@ -9489,6 +9490,8 @@ export const getWriteCoverLetterUrl = (jobId: string,) => {
 }
 
 /**
+ * Starts a cover letter draft (at most 250 words); follow it with getTask. It counts toward
+ * the same daily limit as tailorResume.
  * @summary Write Cover Letter
  */
 export const writeCoverLetter = async (jobId: string,
@@ -9541,7 +9544,11 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type WriteCoverLetterMutationError = ErrorOut
     export type WriteCoverLetterMutationVariables = {jobId: string;data: CoverLetterIn}
 
-    /** @summary Write Cover Letter */
+    /**
+ * Starts a cover letter draft (at most 250 words); follow it with getTask. It counts toward
+ * the same daily limit as tailorResume.
+ * @summary Write Cover Letter
+ */
 export const useWriteCoverLetter = <TError = ErrorOut,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof writeCoverLetter>>, TError,WriteCoverLetterMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient): UseMutationResult<
