@@ -41,10 +41,15 @@ describe("Jobs list", () => {
     const [first, second, third] = rows().map((row) => row.textContent ?? "");
 
     expect(first).toContain("$70–$75/hr · from the posting");
-    expect(first).toContain("Direct employer");
+    expect(first).toContain("Acme Analytics · Employer");
     expect(first).toContain("C2C");
     expect(second).toContain("Pay not stated");
     expect(second).toContain("Staffing agency");
+    // A warning never hides the job: the row stays, with the reason in words.
+    expect(second).toContain("Be careful: Asks for a fee");
+    expect(second).toContain("Check: Wants to talk only on a chat app");
+    expect(second).toContain("Hybrid, 3 days a week in Dallas · from the posting");
+    expect(first).not.toContain("Be careful");
     expect(second).toContain("Found");
     // Unknown kind and unknown tax terms show nothing; the match only when there is one.
     expect(third).not.toContain("Unknown");

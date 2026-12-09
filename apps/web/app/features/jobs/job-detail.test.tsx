@@ -2,7 +2,7 @@ import { fireEvent, screen, within } from "@testing-library/react";
 import { HttpResponse, type JsonBodyType, delay, http } from "msw";
 import { describe, expect, it } from "vitest";
 
-import { makeJob } from "../../mocks/jobs";
+import { JOBS, makeJob } from "../../mocks/jobs";
 import { openJobs, server } from "./test-setup";
 
 const job = makeJob({
@@ -155,5 +155,84 @@ describe("Why this job", () => {
 
     expect(await screen.findByText("You don't have access to this.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  });
+});
+
+describe("Company, warnings and work authorization", () => {
+  const staffing = JOBS[1]!;
+
+  function showOther(answer: typeof staffing) {
+    server.use(http.get(`/api/v1/jobs/${answer.id}`, () => HttpResponse.json(answer)));
+    openJobs(`/jobs/${answer.id}`);
+  }
+
+  it("proves the company kind with the posting's words, or says it comes from our list", async () => {
+    showOther(staffing);
+    const title = await screen.findByRole("heading", { name: staffing.title });
+    expect(title.closest("header")?.textContent).toContain(
+      "Lakeside Talent Partners · Staffing agencyFrom the posting: “We are an IT staffing firm hiring for our client.”",
+    );
+  });
+
+  it("says Listed as a staffing firm when there is no quote for the kind", async () => {
+    showOther({ ...staffing, company: { ...staffing.company!, kind_quote: null } });
+    expect(await screen.findByText("Listed as a staffing firm")).toBeTruthy();
+  });
+
+  it("shows each warning's reason and the posting's words, and keeps the job", async () => {
+    showOther(staffing);
+    const warnings = await screen.findByRole("region", { name: "Before you apply" });
+    expect(
+      within(warnings)
+        .getAllByRole("listitem")
+        .map((li) => li.textContent),
+    ).toEqual([
+      "Be careful: Asks for a feeFrom the posting: “A $200 onboarding fee is due before you start.”",
+      "Check: Wants to talk only on a chat appFrom the posting: “Message our recruiter on a chat app to apply.”",
+    ]);
+    expect(document.body.textContent).not.toMatch(/fraud|scam/i);
+    expect(screen.getByRole("link", { name: "Apply on the employer's site" })).toBeTruthy();
+  });
+
+  it("has no warnings section when the job has no flags", async () => {
+    showJob(job);
+    openJobs(`/jobs/${job.id}`);
+    await screen.findByRole("heading", { name: job.title });
+    expect(screen.queryByRole("region", { name: "Before you apply" })).toBeNull();
+  });
+
+  it("shows each work authorization fact with its quote or Not stated, and that it is not legal advice", async () => {
+    showOther(staffing);
+    const panel = await screen.findByRole("region", { name: "Work authorization" });
+    const value = (name: string) => within(panel).getByText(name).nextElementSibling?.textContent;
+    expect(value("Citizenship")).toBe(
+      "US citizens or green card holdersFrom the posting: “US citizens and green card holders only.”",
+    );
+    expect(value("Sponsorship")).toBe("Not offeredFrom the posting: “No visa sponsorship.”");
+    expect(value("Clearance")).toBe("Not stated");
+    expect(value("Export control")).toBe("Not stated");
+    expect(panel.textContent).toContain(
+      "Not legal advice. General information from the posting text, not legal advice.",
+    );
+  });
+
+  it("shows a value this screen has no words for as it came, never as Not stated", async () => {
+    const newer = { quote: "Must hold a Public Trust.", source: "rules", confidence: 0.9 };
+    server.use(
+      http.get(`/api/v1/jobs/${staffing.id}`, () =>
+        HttpResponse.json({
+          ...staffing,
+          work_authorization: {
+            ...staffing.work_authorization,
+            clearance: { ...newer, value: "public_trust" },
+          },
+        }),
+      ),
+    );
+    openJobs(`/jobs/${staffing.id}`);
+    const panel = await screen.findByRole("region", { name: "Work authorization" });
+    expect(within(panel).getByText("Clearance").nextElementSibling?.textContent).toBe(
+      "public_trustFrom the posting: “Must hold a Public Trust.”",
+    );
   });
 });
