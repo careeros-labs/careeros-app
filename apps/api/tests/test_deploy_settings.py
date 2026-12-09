@@ -30,7 +30,9 @@ def setting_names() -> set[str]:
 
 def compose_app_env() -> set[str]:
     text = (INFRA / "compose.yaml").read_text()
-    block = text.split("x-app-env: &app-env\n", 1)[1].split("\n\n", 1)[0]
+    block = text.split("x-app-env: &app-env\n", 1)[1]
+    # The block ends at the next top-level key, so blank lines inside it do not cut it short.
+    block = re.split(r"^\S", block, maxsplit=1, flags=re.MULTILINE)[0]
     return set(re.findall(r"^  (CAREEROS_[A-Z0-9_]+):", block, flags=re.MULTILINE))
 
 
