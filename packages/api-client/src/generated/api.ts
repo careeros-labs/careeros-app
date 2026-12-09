@@ -120,6 +120,31 @@ export interface ApplicationUpdateIn {
   stage: ApplicationUpdateInStage;
 }
 
+export type ApplyAtSourceOutMatch = typeof ApplyAtSourceOutMatch[keyof typeof ApplyAtSourceOutMatch];
+
+
+export const ApplyAtSourceOutMatch = {
+  same_opening: 'same_opening',
+  possibly_same: 'possibly_same',
+} as const;
+
+/**
+ * The same opening on the employer's own job board, for a job from an agency or a page you
+ * captured. same_opening: proven (a shared requisition ID, link or posting); possibly_same: the
+ * same company, title and place, for you to judge.
+ */
+export interface ApplyAtSourceOut {
+  /** Where to apply on the employer's site */
+  apply_url: string;
+  company: string;
+  /** Why we think so, in plain words */
+  evidence: string[];
+  /** The employer's own posting */
+  job_id: string;
+  match: ApplyAtSourceOutMatch;
+  title: string;
+}
+
 export interface AuthServerMetadata {
   authorization_endpoint: string;
   authorization_response_iss_parameter_supported: boolean;
@@ -1024,6 +1049,8 @@ export interface WorkAuthorizationOut {
 
 export interface JobDetail {
   activity: ActivityOut;
+  /** For a job from an agency or a captured page: the same opening on the employer's own board, with the evidence; null when none is found */
+  apply_at_source?: ApplyAtSourceOut | null;
   apply_url: string | null;
   closed: boolean;
   company: CompanyOut | null;

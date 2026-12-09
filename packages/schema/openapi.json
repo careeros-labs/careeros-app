@@ -230,6 +230,56 @@
         "title": "ApplicationUpdateIn",
         "type": "object"
       },
+      "ApplyAtSourceOut": {
+        "description": "The same opening on the employer's own job board, for a job from an agency or a page you\ncaptured. same_opening: proven (a shared requisition ID, link or posting); possibly_same: the\nsame company, title and place, for you to judge.",
+        "properties": {
+          "apply_url": {
+            "description": "Where to apply on the employer's site",
+            "title": "Apply Url",
+            "type": "string"
+          },
+          "company": {
+            "title": "Company",
+            "type": "string"
+          },
+          "evidence": {
+            "description": "Why we think so, in plain words",
+            "items": {
+              "type": "string"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "job_id": {
+            "description": "The employer's own posting",
+            "format": "uuid",
+            "title": "Job Id",
+            "type": "string"
+          },
+          "match": {
+            "enum": [
+              "same_opening",
+              "possibly_same"
+            ],
+            "title": "Match",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "match",
+          "job_id",
+          "title",
+          "company",
+          "apply_url",
+          "evidence"
+        ],
+        "title": "ApplyAtSourceOut",
+        "type": "object"
+      },
       "AuthServerMetadata": {
         "properties": {
           "authorization_endpoint": {
@@ -2229,6 +2279,17 @@
         "properties": {
           "activity": {
             "$ref": "#/components/schemas/ActivityOut"
+          },
+          "apply_at_source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ApplyAtSourceOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For a job from an agency or a captured page: the same opening on the employer's own board, with the evidence; null when none is found"
           },
           "apply_url": {
             "anyOf": [

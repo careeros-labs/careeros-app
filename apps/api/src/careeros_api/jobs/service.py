@@ -7,6 +7,7 @@ from uuid import UUID
 from psycopg_pool import AsyncConnectionPool
 
 from careeros_api.applications import MyApplication, my_applications
+from careeros_api.apply_source import service as apply_source
 from careeros_api.identity import Principal
 from careeros_api.jobs import capture, repo
 from careeros_api.jobs.repo import JobFilters
@@ -77,6 +78,7 @@ async def get(pool: AsyncConnectionPool, kek: Kek, who: Principal, job_id: UUID)
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         row = await repo.get_job(conn, job_id)
         mine = await my_applications(conn, who.workspace_id, [job_id]) if row else {}
+        at_source = await apply_source.find(conn, row) if row else None
         prefs = await default_preferences(conn, kek, who.workspace_id)
     if row is None:
         raise NotFoundError
@@ -88,6 +90,7 @@ async def get(pool: AsyncConnectionPool, kek: Kek, who: Principal, job_id: UUID)
         source=SourceOut(name=row["source"], url=row["url"]),
         activity=ActivityOut(days_open=max(0, (datetime.now(UTC) - opened).days)),
         work_authorization=_work_authorization(row["facts"]),
+        apply_at_source=at_source,
     )
 
 
