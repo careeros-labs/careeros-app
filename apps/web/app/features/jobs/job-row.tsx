@@ -6,7 +6,7 @@ import { rememberJob } from "../../lib/recent-jobs";
 
 import { fitText, payLine, seenText } from "./format";
 import { RateEstimate } from "./rate-estimate";
-import { CompanyLine, StatusPills, TaxTags, placeLine } from "./job-facts";
+import { CompanyLine, StatusPills, TaxTags, WatchingChip, placeLine } from "./job-facts";
 import { WarningChips } from "./job-warnings";
 
 type JobRowProps = { job: JobCard; href: string; selected: boolean; onPick: () => void };
@@ -40,6 +40,7 @@ export function JobRow({ job, href, selected, onPick }: JobRowProps) {
       <span className="flex flex-wrap items-center gap-2 text-small text-muted">
         {seenText(job, now)}
         <StatusPills job={job} />
+        <WatchingChip names={job.watching} />
       </span>
       <WarningChips flags={job.quality_flags} />
     </Link>

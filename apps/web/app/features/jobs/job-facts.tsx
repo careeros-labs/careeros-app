@@ -23,6 +23,16 @@ export function TaxTags({ terms }: { terms: JobCard["tax_terms"] }) {
   );
 }
 
+/** "Watching: Example Bank": the watched names this job matches. */
+export function WatchingChip({ names }: { names: JobCard["watching"] }) {
+  if (!names?.length) return null;
+  return (
+    <span className={`${pill} bg-primary-soft text-ink`}>
+      Watching: <bdi>{names.join(", ")}</bdi>
+    </span>
+  );
+}
+
 /** Grey pills for a closed job and for the job's stage in Applications. Grey, never red. */
 export function StatusPills({ job }: { job: Pick<JobCard, "closed" | "my_application"> }) {
   return (

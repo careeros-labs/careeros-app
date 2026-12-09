@@ -1,6 +1,6 @@
 import { useGetMe } from "@careeros/api-client";
 import { useRef } from "react";
-import { useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 
 import { Chip } from "../../components/chip";
 import { SearchBar } from "../../components/search-bar";
@@ -71,6 +71,9 @@ export function JobsPage() {
               Clear filters
             </button>
           )}
+          <Link to="/saved-searches#watchlist" className="text-small text-primary underline">
+            Edit watchlist
+          </Link>
           <fieldset className="ml-auto flex gap-1.5">
             <legend className="sr-only">View</legend>
             <Chip selected={view === "list"} onClick={() => setUrl(withParam("view", null))}>

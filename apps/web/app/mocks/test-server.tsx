@@ -28,6 +28,8 @@ export const server = setupServer(
     HttpResponse.json({ follow_up_days: 7, ghost_days: 21 }),
   ),
   http.get("/api/v1/sources/health", () => HttpResponse.json([])),
+  // Nothing watched, unless a test says otherwise.
+  http.get("/api/v1/watches", () => HttpResponse.json({ items: [] })),
   // No account deletion waiting.
   http.get("/api/v1/me/deletion", () => HttpResponse.json(null)),
 );
