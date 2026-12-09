@@ -66,6 +66,10 @@ FLAG_WORDS = {
     " address.",
     "reply_to_differs": "Your answer would go to a different address from the one that sent"
     " this mail.",
+    "dmarc_fail": "Gmail says this mail failed the sender's own check, so someone else may have"
+    " sent it.",
+    "spf_dkim_fail": "Gmail could not confirm that the sender's address really sent this mail.",
+    "auth_missing": "This mail has no sender check from Gmail, so who sent it is not confirmed.",
 }
 CHECK_SENDER = "Check who sent this before you answer."
 MAX_FLAGS = 10

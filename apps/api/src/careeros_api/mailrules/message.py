@@ -8,7 +8,7 @@ import base64
 import binascii
 import email
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from email import policy
@@ -17,11 +17,16 @@ from email.header import decode_header, make_header
 from email.message import Message as EmailPart
 from email.parser import BytesParser
 from email.utils import parseaddr, parsedate_to_datetime
+from itertools import islice
 from typing import Any
 
 from careeros_api.jobs.text import MAX_TEXT, html_to_text
 
 MAX_HEADER = 2_000
+# Gmail's Authentication-Results grows with each signature the mail carries; at most this many
+# headers of this size are kept.
+MAX_AUTH = 8_000
+MAX_AUTH_HEADERS = 20
 # Characters of each body the rules read. A real job mail is far shorter; the cap keeps every
 # rule fast on hostile mail (all rules together stay well under a second).
 RULES_TEXT = 50_000
@@ -29,6 +34,7 @@ MAX_CALENDAR = 256_000
 MAX_ATTACHMENTS = 50
 MAX_PARTS = 500
 QUOTE = 160
+_AUTH = "authentication-results"
 
 
 @dataclass(frozen=True)
@@ -51,6 +57,8 @@ class Message:
     auto_reply: bool = False  # "Auto-Submitted: auto-replied": an answer a machine sent to you
     automatic: bool = False  # any sign a machine sent it (Auto-Submitted, Precedence, List-*)
     truncated: bool = False  # a size, part or nesting limit stopped the reading early
+    # Every Authentication-Results header, topmost first; None when the headers were not read.
+    auth_results: tuple[str, ...] | None = None
 
 
 def parse_eml(raw: bytes) -> Message:
@@ -83,7 +91,13 @@ def parse_eml(raw: bytes) -> Message:
         auto_reply=auto_reply,
         automatic=automatic,
         truncated=nested_too_deep or cut or text_cut or html_cut or body.cut,
+        auth_results=_auth_results(m.get_all(_AUTH) or []),
     )
+
+
+def _auth_results(values: Iterable[object]) -> tuple[str, ...]:
+    """The first MAX_AUTH_HEADERS values, each cut to MAX_AUTH and unfolded to one line."""
+    return tuple(" ".join(str(v)[:MAX_AUTH].split()) for v in islice(values, MAX_AUTH_HEADERS))
 
 
 def machine_signs(header: Callable[[str], str]) -> tuple[bool, bool]:
@@ -101,11 +115,12 @@ def machine_signs(header: Callable[[str], str]) -> tuple[bool, bool]:
 def parse_gmail(payload: dict[str, Any], received: datetime) -> Message:
     """One Gmail message's payload (format=full) as a Message. Gmail leaves out the data of most
     files there, so only calendar files sent inline are read; received is when Gmail got it."""
+    listed = [h for h in payload.get("headers") or [] if isinstance(h, dict)]
     headers = {
         str(h.get("name", "")).lower(): " ".join(str(h.get("value", ""))[:MAX_HEADER].split())
-        for h in payload.get("headers") or []
-        if isinstance(h, dict)
+        for h in listed
     }
+    auth = (h.get("value", "") for h in listed if str(h.get("name", "")).lower() == _AUTH)
     leaves, cut = _gmail_leaves(payload)
     plain: list[str] = []
     html: list[str] = []
@@ -137,6 +152,7 @@ def parse_gmail(payload: dict[str, Any], received: datetime) -> Message:
         auto_reply=auto_reply,
         automatic=automatic,
         truncated=cut or text_cut or html_cut,
+        auth_results=_auth_results(auth),
     )
 
 
