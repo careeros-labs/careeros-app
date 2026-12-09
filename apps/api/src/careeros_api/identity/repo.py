@@ -23,14 +23,21 @@ async def consume_magic_link(conn: AsyncConnection, token_hash: bytes) -> str | 
 
 async def sign_in(
     conn: AsyncConnection, provider: str, subject: str, email: str
-) -> tuple[UUID, UUID]:
+) -> tuple[UUID, UUID] | None:
+    """(user, workspace); None when the account is deleted or already has another identity of
+    this provider."""
     cur = await conn.execute(
         "SELECT user_id, workspace_id FROM identity_sign_in(%s, %s, %s)", (provider, subject, email)
     )
     row = await cur.fetchone()
-    if row is None:
-        raise RuntimeError("identity_sign_in returned no row")
-    return row[0], row[1]
+    return (row[0], row[1]) if row else None
+
+
+async def account_email(conn: AsyncConnection, provider: str, subject: str) -> str | None:
+    """The sign-in address of the account this outside identity is linked to, if any."""
+    cur = await conn.execute("SELECT identity_account_email(%s, %s)", (provider, subject))
+    row = await cur.fetchone()
+    return row[0] if row else None
 
 
 async def create_session(

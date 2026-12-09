@@ -106,6 +106,26 @@ class LinkExpiredError(AppError):
     message = "This sign-in link was already used or has expired. Ask for a new one."
 
 
+class NotConfiguredError(AppError):
+    """This server was started without the settings this feature needs."""
+
+    status = 503
+    code = "not_configured"
+    message = "This sign-in option is not set up on this server."
+
+
+class MailNotConfiguredError(NotConfiguredError):
+    message = "Connecting Gmail is not set up on this server."
+
+
+class NotAllowedError(AppError):
+    """Open only to a list of people for now (for example Gmail: the founders)."""
+
+    status = 403
+    code = "not_allowed"
+    message = "This is not open to your account yet."
+
+
 class CsrfFailedError(AppError):
     status = 403
     code = "csrf_failed"
