@@ -2892,6 +2892,50 @@ export interface SourceHealth {
   url: string;
 }
 
+export type StatusClockKind = typeof StatusClockKind[keyof typeof StatusClockKind];
+
+
+export const StatusClockKind = {
+  ead_end: 'ead_end',
+  opt_end: 'opt_end',
+  stem_opt_end: 'stem_opt_end',
+} as const;
+
+export interface StatusClock {
+  /** What the person can do now, when a rule says so */
+  act: string | null;
+  confirmed_at: string;
+  /** Days from today (UTC) to the end date; below 0 = passed */
+  days_left: number;
+  ends_on: string;
+  id: string;
+  kind: StatusClockKind;
+  label: string;
+  /** Not confirmed for 90 days: ask the person again */
+  needs_confirm: boolean;
+  source: string;
+  version: number;
+}
+
+export interface StatusDateIn {
+  /** Must be true: an immigration date is stored only with the person's OK */
+  consent: boolean;
+  ends_on: string;
+}
+
+/**
+ * Worked out on read from the person's own dates; nothing here is stored.
+ */
+export interface StatusOut {
+  /** When the rules behind these clocks were last checked */
+  checked: string;
+  /** Soonest end first */
+  clocks: StatusClock[];
+  note: string;
+  /** The rules were checked over 90 days ago */
+  rules_may_have_changed: boolean;
+}
+
 export type TailorInStrength = typeof TailorInStrength[keyof typeof TailorInStrength];
 
 
@@ -9978,6 +10022,347 @@ export function useDownloadAccountExport<TData = Awaited<ReturnType<typeof downl
 
 
 
+
+export const getDeleteStatusDatesUrl = () => {
+
+
+
+
+  return `/api/v1/me/status`
+}
+
+/**
+ * Delete every stored date at once.
+ * @summary Delete Status Dates
+ */
+export const deleteStatusDates = async ( options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getDeleteStatusDatesUrl(),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteStatusDatesMutationKey = () => ['deleteStatusDates'] as const;
+
+export const getDeleteStatusDatesMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteStatusDates>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteStatusDates>>, TError,void, TContext> => {
+
+const mutationKey = getDeleteStatusDatesMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteStatusDates>>, void> = () => {
+
+
+          return  deleteStatusDates(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteStatusDatesMutationResult = NonNullable<Awaited<ReturnType<typeof deleteStatusDates>>>
+
+    export type DeleteStatusDatesMutationError = ErrorOut
+
+
+    /**
+ * Delete every stored date at once.
+ * @summary Delete Status Dates
+ */
+export const useDeleteStatusDates = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteStatusDates>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteStatusDates>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getDeleteStatusDatesMutationOptions(options), queryClient);
+    }
+
+export const getGetStatusClocksUrl = () => {
+
+
+
+
+  return `/api/v1/me/status`
+}
+
+/**
+ * The person's own permit end dates with days left, worked out on read. Not legal advice.
+ * @summary Get Status
+ */
+export const getStatusClocks = async ( options?: Parameters<typeof apiFetch>[1]): Promise<StatusOut> => {
+
+  return apiFetch<StatusOut>(getGetStatusClocksUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetStatusClocksQueryKey = () => {
+    return [
+    `/api/v1/me/status`
+    ] as const;
+    }
+
+
+export const getGetStatusClocksQueryOptions = <TData = Awaited<ReturnType<typeof getStatusClocks>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStatusClocks>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetStatusClocksQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getStatusClocks>>> = ({ signal }) => getStatusClocks({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getStatusClocks>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetStatusClocksQueryResult = NonNullable<Awaited<ReturnType<typeof getStatusClocks>>>
+export type GetStatusClocksQueryError = ErrorOut
+
+
+/**
+ * The person's own permit end dates with days left, worked out on read. Not legal advice.
+ * @summary Get Status
+ */
+export function useGetStatusClocks<TData = Awaited<ReturnType<typeof getStatusClocks>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStatusClocks>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getStatusClocks>>,
+          TError,
+          Awaited<ReturnType<typeof getStatusClocks>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The person's own permit end dates with days left, worked out on read. Not legal advice.
+ * @summary Get Status
+ */
+export function useGetStatusClocks<TData = Awaited<ReturnType<typeof getStatusClocks>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStatusClocks>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getStatusClocks>>,
+          TError,
+          Awaited<ReturnType<typeof getStatusClocks>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The person's own permit end dates with days left, worked out on read. Not legal advice.
+ * @summary Get Status
+ */
+export function useGetStatusClocks<TData = Awaited<ReturnType<typeof getStatusClocks>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStatusClocks>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The person's own permit end dates with days left, worked out on read. Not legal advice.
+ * @summary Get Status
+ */
+export function useGetStatusClocks<TData = Awaited<ReturnType<typeof getStatusClocks>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStatusClocks>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetStatusClocksQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getDeleteStatusDateUrl = (kind: 'ead_end' | 'opt_end' | 'stem_opt_end',) => {
+
+
+
+
+  return `/api/v1/me/status/${kind}`
+}
+
+/**
+ * @summary Delete Status Date
+ */
+export const deleteStatusDate = async (kind: 'ead_end' | 'opt_end' | 'stem_opt_end', options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getDeleteStatusDateUrl(kind),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteStatusDateMutationKey = () => ['deleteStatusDate'] as const;
+
+export const getDeleteStatusDateMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteStatusDate>>, TError,DeleteStatusDateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteStatusDate>>, TError,DeleteStatusDateMutationVariables, TContext> => {
+
+const mutationKey = getDeleteStatusDateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteStatusDate>>, DeleteStatusDateMutationVariables> = (props) => {
+          const {kind} = props ?? {};
+
+          return  deleteStatusDate(kind,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteStatusDateMutationResult = NonNullable<Awaited<ReturnType<typeof deleteStatusDate>>>
+
+    export type DeleteStatusDateMutationError = ErrorOut
+    export type DeleteStatusDateMutationVariables = {kind: 'ead_end' | 'opt_end' | 'stem_opt_end'}
+
+    /** @summary Delete Status Date */
+export const useDeleteStatusDate = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteStatusDate>>, TError,DeleteStatusDateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteStatusDate>>,
+        TError,
+        DeleteStatusDateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteStatusDateMutationOptions(options), queryClient);
+    }
+
+export const getPutStatusDateUrl = (kind: 'ead_end' | 'opt_end' | 'stem_opt_end',) => {
+
+
+
+
+  return `/api/v1/me/status/${kind}`
+}
+
+/**
+ * Store or replace one end date, sealed with the person's key. 422 consent_required unless
+ * consent is true. Saving again confirms the date.
+ * @summary Put Status Date
+ */
+export const putStatusDate = async (kind: 'ead_end' | 'opt_end' | 'stem_opt_end',
+    statusDateIn: StatusDateIn, options?: Parameters<typeof apiFetch>[1]): Promise<StatusClock> => {
+
+  return apiFetch<StatusClock>(getPutStatusDateUrl(kind),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(statusDateIn)
+  }
+);}
+
+
+
+
+
+export const getPutStatusDateMutationKey = () => ['putStatusDate'] as const;
+
+export const getPutStatusDateMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putStatusDate>>, TError,PutStatusDateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof putStatusDate>>, TError,PutStatusDateMutationVariables, TContext> => {
+
+const mutationKey = getPutStatusDateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof putStatusDate>>, PutStatusDateMutationVariables> = (props) => {
+          const {kind,data} = props ?? {};
+
+          return  putStatusDate(kind,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PutStatusDateMutationResult = NonNullable<Awaited<ReturnType<typeof putStatusDate>>>
+    export type PutStatusDateMutationBody = StatusDateIn
+    export type PutStatusDateMutationError = ErrorOut
+    export type PutStatusDateMutationVariables = {kind: 'ead_end' | 'opt_end' | 'stem_opt_end';data: StatusDateIn}
+
+    /**
+ * Store or replace one end date, sealed with the person's key. 422 consent_required unless
+ * consent is true. Saving again confirms the date.
+ * @summary Put Status Date
+ */
+export const usePutStatusDate = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putStatusDate>>, TError,PutStatusDateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof putStatusDate>>,
+        TError,
+        PutStatusDateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPutStatusDateMutationOptions(options), queryClient);
+    }
 
 export const getListVendorsUrl = (params?: ListVendorsParams,) => {
   const normalizedParams = new URLSearchParams();

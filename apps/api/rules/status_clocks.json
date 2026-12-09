@@ -1,0 +1,27 @@
+{
+  "_about": "L1 work permit clocks. Written 2026-12-09 from the CareerOS book (careeros-architecture idea/people.md, the EAD and OPT parts); the official pages were not re-read that day. General information, not legal advice. Change `checked` whenever a rule here is re-checked; after `review_days` the page says the rules may have changed.",
+  "checked": "2026-12-09",
+  "review_days": 90,
+  "confirm_days": 90,
+  "note": "General information, not legal advice. Your school's DSO or an immigration lawyer decides your case.",
+  "clocks": {
+    "ead_end": {
+      "label": "EAD ends",
+      "act_from_days": 180,
+      "act": "You can file to renew now. Automatic extensions ended on 30 Oct 2025, so file early.",
+      "source": "USCIS Form I-765 page (as summed up in the CareerOS book)"
+    },
+    "opt_end": {
+      "label": "OPT ends",
+      "act_from_days": null,
+      "act": null,
+      "source": "Your school's DSO"
+    },
+    "stem_opt_end": {
+      "label": "STEM OPT ends",
+      "act_from_days": null,
+      "act": null,
+      "source": "Your school's DSO"
+    }
+  }
+}
