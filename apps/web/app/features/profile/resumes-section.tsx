@@ -121,7 +121,9 @@ export function ResumesSection() {
         />
       </label>
       <output className="block">{upload.isPending ? "Uploading…" : message}</output>
-      {resumes.isError ? (
+      {resumes.isPending ? (
+        <p className="text-muted">Loading your resumes…</p>
+      ) : resumes.isError ? (
         <p role="alert">
           Your resumes could not be loaded.{" "}
           <button type="button" onClick={() => void resumes.refetch()} className="underline">

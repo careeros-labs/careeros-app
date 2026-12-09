@@ -1,5 +1,5 @@
 import { fireEvent, screen, within } from "@testing-library/react";
-import { HttpResponse, http } from "msw";
+import { HttpResponse, delay, http } from "msw";
 import { describe, expect, it } from "vitest";
 
 import { makeResume } from "../../mocks/profile";
@@ -103,5 +103,19 @@ describe("Resumes", () => {
       ["2", "Data Engineer"],
       ["3", "<b>Python</b>, Spark"],
     ]);
+  });
+
+  it("says the resumes are loading until the list arrives", async () => {
+    server.use(
+      http.get("/api/v1/resumes", async () => {
+        await delay(50);
+        return HttpResponse.json([makeResume()]);
+      }),
+    );
+    open();
+
+    expect(screen.getByText("Loading your resumes…")).toBeTruthy();
+    expect(await screen.findByText("ravi-resume.pdf")).toBeTruthy();
+    expect(screen.queryByText("Loading your resumes…")).toBeNull();
   });
 });
