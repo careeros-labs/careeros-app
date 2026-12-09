@@ -69,6 +69,11 @@ _AUTH = re.compile(
 )
 _ASKS_AUTH = re.compile(r"\bare you (legally |currently )*(authori[sz]ed|eligible|entitled)\b")
 
+# Negations and statement frames, in cleaned form ("isn't" becomes "isn t").
+_NEGATED = re.compile(
+    r"\b(not|no longer|never|neither|nor|unable|cannot|without|\w+n t"
+    r"|is it true that|i am|i have|i do|i confirm)\b"
+)
 # (key, pattern), first match wins. Order matters: never-filled questions first, then legal ones.
 _NEVER_RULES = (
     (
@@ -148,20 +153,32 @@ def classify(question: str) -> str | None:
     text = _clean(question)
     if not text:
         return None
-    for key, pattern in _NEVER_RULES + _EEO_RULES:
+    for key, pattern in _NEVER_RULES:
         if re.search(pattern, text):
             return key
-    for key, pattern, unless in _GUARDED:
-        if re.search(pattern, text):
-            return None if unless and re.search(unless, text) else key
-    if "sponsor" in text or "citizen" in text or _AUTH.search(text):
-        return _work_status(text)
+    topic, found = _legal_or_yes_no(text)
+    if topic:
+        # A saved yes/no would answer the opposite of a negated or statement-style question.
+        return None if _NEGATED.search(text) else found
     for key, pattern in _PLAIN_RULES:
         if re.search(pattern, text):
             return key
     if re.search(r"\byears?\b", text):
         return _years(text)
     return None
+
+
+def _legal_or_yes_no(text: str) -> tuple[bool, str | None]:
+    """(whether the question is on a legal or yes/no topic, its key or None when unsure)."""
+    for key, pattern in _EEO_RULES:
+        if re.search(pattern, text):
+            return True, key
+    for key, pattern, unless in _GUARDED:
+        if re.search(pattern, text):
+            return True, None if unless and re.search(unless, text) else key
+    if "sponsor" in text or "citizen" in text or _AUTH.search(text):
+        return True, _work_status(text)
+    return False, None
 
 
 def _work_status(text: str) -> str | None:

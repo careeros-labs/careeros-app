@@ -293,15 +293,14 @@ def test_co_app_02_fill_read_token_can_read_and_match_but_not_write(world: World
         client.put(answers_url(profile_id, "notice_period"), json={"answer": "Two weeks"})
         headers = bearer(client, "fill:read")
         body = {"questions": [question("Notice period")]}
-        listed = client.get(answers_url(profile_id), headers=headers)
+        listed = client.get(answers_url(profile_id), headers=headers)  # cookie-only route
         matched = client.post(MATCH, json=body, headers=headers)
         write = client.put(
             answers_url(profile_id, "notice_period"), json={"answer": "Now"}, headers=headers
         )
         delete = client.delete(answers_url(profile_id, "notice_period"), headers=headers)
         wrong_scope = client.post(MATCH, json=body, headers=save_only)
-    assert listed.status_code == 200
-    assert listed.json()["items"][0]["answer"] == "Two weeks"
+    assert (listed.status_code, listed.json()["error"]["code"]) == (401, "unauthenticated")
     assert matched.json()["items"][0]["value"] == "Two weeks"
     assert (write.status_code, delete.status_code) == (401, 401)
     assert (wrong_scope.status_code, wrong_scope.json()["error"]["code"]) == (
@@ -332,3 +331,29 @@ def test_co_prof_03_match_refuses_odd_requests(world: World) -> None:
             client.post(MATCH, json={"questions": [question("Notice", "select", ["a"] * 201)]}),
         ]
     assert [a.status_code for a in answers] == [422] * 5
+
+
+def test_h2_a_negated_legal_question_is_never_filled(world: World) -> None:
+    """With "US citizen: No" saved, "No" to "Are you NOT a US citizen?" would claim citizenship."""
+    with person("ravi.negated@example.com") as client:
+        profile_id = new_profile(client)
+        client.put(answers_url(profile_id, "us_citizen"), json={"answer": False, "consent": True})
+        items = client.post(
+            MATCH,
+            json={
+                "questions": [
+                    question("Are you NOT a US citizen?", "radio", ["Yes", "No"]),
+                    question("Are you a US citizen?", "radio", ["Yes", "No"]),
+                ]
+            },
+        ).json()["items"]
+    assert items == [
+        {
+            "key": None,
+            "status": "needs_answer",
+            "value": None,
+            "legal": False,
+            "reason": "unknown_question",
+        },
+        {"key": "us_citizen", "status": "filled", "value": "No", "legal": True, "reason": None},
+    ]

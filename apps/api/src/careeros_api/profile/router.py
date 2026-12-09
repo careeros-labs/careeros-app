@@ -109,10 +109,10 @@ async def get_fill_snapshot(request: Request, response: Response, who: Filler) -
 
 @router.get("/profiles/{profile_id}/answers", operation_id="listAnswers")
 async def list_answers(
-    profile_id: UUID, request: Request, response: Response, who: Filler
+    profile_id: UUID, request: Request, response: Response, who: Reader
 ) -> AnswerListOut:
-    """The person's saved answers, by key. Cookie session, or `Authorization: Bearer` with scope
-    fill:read."""
+    """The person's saved answers, by key. Cookie session only: the extension never reads the
+    whole bank, it asks matchAnswers for one form's questions."""
     response.headers["Cache-Control"] = "no-store"
     return await service.list_answers(
         request.app.state.pool, request.app.state.kek, who, profile_id
