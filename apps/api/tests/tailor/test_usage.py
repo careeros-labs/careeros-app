@@ -10,6 +10,7 @@ import pytest
 
 from tests.conftest import World
 from tests.support.client import signed_in_client
+from tests.tailor.test_cover_letter import start as start_letter
 from tests.tailor.test_tailoring import GOOD, KEY, fake, setup, start, work
 
 pytestmark = pytest.mark.anyio
@@ -29,19 +30,22 @@ async def test_k4_pause_blocks_tailoring_before_any_ai_call_and_unpause_works(
     await work(pools[1], pools[2], fake(GOOD))  # other tests' waiting runs, so only ours is left
     with signed_in_client("arjun.ai@example.com", **KEY) as client:
         s = await setup(client, pools[0])
-        queued = start(client, s).json()["task_id"]
+        queued = [start(client, s).json()["task_id"], start_letter(client, s).json()["task_id"]]
         paused = client.patch("/api/v1/usage", json={"ai_paused": True})
-        refused = start(client, s)
-        # A run that waited in the queue is not done while AI is paused.
+        refused = [start(client, s), start_letter(client, s)]
+        # Runs that waited in the queue are not done while AI is paused.
         await work(pools[1], pools[2], model)
-        task = client.get(f"/api/v1/tasks/{queued}").json()
+        tasks = [client.get(f"/api/v1/tasks/{q}").json() for q in queued]
         resumed = client.patch("/api/v1/usage", json={"ai_paused": False})
         again = start(client, s)
         await work(pools[1], pools[2], model)
         done = client.get(f"/api/v1/tasks/{again.json()['task_id']}").json()
     assert (paused.status_code, paused.json()["ai_paused"]) == (200, True)
-    assert (refused.status_code, refused.json()["error"]["code"]) == (409, "ai_paused")
-    assert (task["state"], task["error"]["code"]) == ("failed", "ai_paused")
+    assert [(r.status_code, r.json()["error"]["code"]) for r in refused] == [(409, "ai_paused")] * 2
+    assert [(t["kind"], t["state"], t["error"]["code"]) for t in tasks] == [
+        ("tailor", "failed", "ai_paused"),
+        ("cover_letter", "failed", "ai_paused"),
+    ]
     assert (resumed.status_code, resumed.json()["ai_paused"]) == (200, False)
     assert (again.status_code, done["state"]) == (202, "succeeded")
     assert len(model.calls) == 2  # only the run after the pause ended: one draft, one check

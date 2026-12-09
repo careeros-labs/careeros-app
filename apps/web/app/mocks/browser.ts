@@ -34,9 +34,10 @@ import { autopilotApi } from "./autopilot";
 import { INSIGHTS } from "./insights";
 import { moneyApi } from "./money";
 import { networkApi } from "./network";
-import { PROFILE } from "./profile";
+import { PROFILE, makeResume } from "./profile";
 import { roundsApi } from "./rounds";
 import { SOURCES } from "./sources";
+import { makeDocument, tailorApi } from "./tailor";
 import { makeSavedSearch } from "./saved-searches";
 import { makeEvent, timelineApi } from "./timeline";
 import { makeToday } from "./today";
@@ -66,6 +67,62 @@ const OPEN_ROUTES = [
   "/api/v1/auth/options",
 ];
 
+const statusDates = new Map<string, { kind: string; ends_on: string }>();
+let optStart: string | null = null;
+// Like the API without contracts: every day from the start counts, the start day is day 1.
+function optCounter(start: string) {
+  const today = Date.parse(new Date().toISOString().slice(0, 10));
+  const used = Math.max(0, Math.round((today - Date.parse(start)) / 86_400_000) + 1);
+  const limit = statusDates.has("stem_opt_end") ? 150 : 90;
+  return {
+    id: "0193b0a0-0000-7000-8000-0000000000e9",
+    opt_start: start,
+    days_used: used,
+    limit,
+    days_left: Math.max(0, limit - used),
+    from_sevis: false,
+    sevis_days: null,
+    sevis_as_of: null,
+    warning:
+      used >= limit - 30 ? `Day ${used} of ${limit} without a job. Talk to your DSO now.` : null,
+    note: "Your estimate, counted from the contracts in Money. Your DSO's SEVIS count is official: type it here and it wins.",
+    source: "CareerOS book idea/people.md",
+    needs_confirm: false,
+    confirmed_at: new Date().toISOString(),
+    version: 1,
+  };
+}
+const STATUS_LABELS: Record<string, string> = {
+  ead_end: "EAD ends",
+  opt_end: "OPT ends",
+  stem_opt_end: "STEM OPT ends",
+};
+function statusClock({ kind, ends_on }: { kind: string; ends_on: string }) {
+  const today = Date.parse(new Date().toISOString().slice(0, 10));
+  const days = Math.round((Date.parse(ends_on) - today) / 86_400_000);
+  const ead = kind === "ead_end";
+  return {
+    id: `0193b0a0-0000-7000-8000-${kind === "ead_end" ? "0000000000e1" : kind === "opt_end" ? "0000000000e2" : "0000000000e3"}`,
+    kind,
+    label: STATUS_LABELS[kind] ?? kind,
+    ends_on,
+    days_left: days,
+    act:
+      ead && days >= 0 && days <= 180
+        ? "You can file to renew now. For most renewals filed on or after 30 Oct 2025 there is no automatic extension (TPS and a STEM OPT extension differ), so file early."
+        : null,
+    source: ead
+      ? "Federal Register 2025-19702 (30 Oct 2025) and 2026-20955 (14 Oct 2026)"
+      : "Your school's DSO",
+    needs_confirm: false,
+    confirmed_at: new Date().toISOString(),
+    version: 1,
+  };
+}
+const receipts = new Map<string, { id: string }[]>();
+const receiptsOf = (applicationId: string) => receipts.get(applicationId) ?? [];
+
+let channelPlan: Record<string, number> | null = null;
 let profiles: ProfileOut[] = [];
 // AI use: a little used, AI on; Pause lives only in this page's memory.
 const usage: UsageOut = {
@@ -346,6 +403,41 @@ export const worker = setupWorker(
       }),
     );
   }),
+  // Work permit dates: kept in this page only; days left counted like the API, in UTC.
+  http.get("/api/v1/me/status", () =>
+    HttpResponse.json({
+      clocks: [...statusDates.values()].map(statusClock),
+      unemployment: optStart ? optCounter(optStart) : null,
+      checked: "2026-12-09",
+      rules_may_have_changed: false,
+      note: "General information, not legal advice. Your school's DSO or an immigration lawyer decides your case.",
+    }),
+  ),
+  http.put("/api/v1/me/status/unemployment", async ({ request }) => {
+    const body = (await request.json()) as { opt_start: string; consent: boolean };
+    optStart = body.opt_start;
+    return HttpResponse.json(optCounter(body.opt_start));
+  }),
+  http.put("/api/v1/me/status/:kind", async ({ request, params }) => {
+    const body = (await request.json()) as { ends_on: string; consent: boolean };
+    if (!body.consent) {
+      return HttpResponse.json(
+        { error: { code: "consent_required", message: "", details: { field: "consent" } } },
+        { status: 422 },
+      );
+    }
+    statusDates.set(String(params.kind), { kind: String(params.kind), ends_on: body.ends_on });
+    return HttpResponse.json(statusClock({ kind: String(params.kind), ends_on: body.ends_on }));
+  }),
+  http.delete("/api/v1/me/status/:kind", ({ params }) => {
+    statusDates.delete(String(params.kind));
+    return new HttpResponse(null, { status: 204 });
+  }),
+  http.delete("/api/v1/me/status", () => {
+    statusDates.clear();
+    optStart = null;
+    return new HttpResponse(null, { status: 204 });
+  }),
   // Fixed demo numbers; the API scores the week's jobs with a looser copy of the preferences.
   http.get("/api/v1/insights/what-if", () =>
     HttpResponse.json({
@@ -362,6 +454,34 @@ export const worker = setupWorker(
       ],
     }),
   ),
+  // Proof per application: kept in this page only.
+  http.get("/api/v1/applications/:id/receipts", ({ params }) =>
+    HttpResponse.json({ items: receiptsOf(String(params.id)) }),
+  ),
+  http.post("/api/v1/applications/:id/receipts/:what", ({ params }) => {
+    const what = String(params.what);
+    const kind = what === "posting" ? "posting" : what === "text" ? "confirmation_text" : "file";
+    const now = new Date().toISOString();
+    const receipt = {
+      id: crypto.randomUUID(),
+      kind,
+      content_type:
+        kind === "posting" ? "application/json" : kind === "file" ? "image/png" : "text/plain",
+      size_bytes: 1,
+      automatic: false,
+      happened_at: now,
+      created_at: now,
+    };
+    receipts.set(String(params.id), [receipt, ...receiptsOf(String(params.id))]);
+    return HttpResponse.json(receipt, { status: 201 });
+  }),
+  http.delete("/api/v1/applications/:id/receipts/:receiptId", ({ params }) => {
+    receipts.set(
+      String(params.id),
+      receiptsOf(String(params.id)).filter((r) => r.id !== params.receiptId),
+    );
+    return new HttpResponse(null, { status: 204 });
+  }),
   // LinkedIn check: a fixed demo answer; the real API compares with the newest resume.
   http.post("/api/v1/linkedin-check", () =>
     HttpResponse.json({
@@ -459,6 +579,74 @@ export const worker = setupWorker(
       note: "Fit is scored with your profile as it is now, not as it was when you applied.",
     }),
   ),
+  // Channel shares: fixed demo answers; approving keeps the split in this page only.
+  http.get("/api/v1/insights/channels", () =>
+    HttpResponse.json({
+      window_days: 56,
+      rows: ["direct_employer", "staffing_vendor", "vendor_mail", "referral", "other"].map(
+        (channel) => ({
+          channel,
+          label:
+            channel === "direct_employer"
+              ? "Direct employer"
+              : channel === "staffing_vendor"
+                ? "Staffing vendor"
+                : channel === "vendor_mail"
+                  ? "Vendor email"
+                  : channel === "referral"
+                    ? "Referral"
+                    : "Other",
+          applications: channel === "direct_employer" ? 10 : channel === "staffing_vendor" ? 10 : 0,
+          answers: 0,
+          rate: {
+            numerator: 0,
+            denominator: 0,
+            rate: null,
+            wilson_low: null,
+            wilson_high: null,
+            enough_data: false,
+            maturity: "still_open",
+            text: "0 of 0",
+          },
+        }),
+      ),
+      plan: {
+        shares: channelPlan ?? {
+          direct_employer: 40,
+          staffing_vendor: 25,
+          vendor_mail: 15,
+          referral: 15,
+          other: 5,
+        },
+        approved_at: channelPlan ? new Date().toISOString() : null,
+      },
+      suggestion: channelPlan
+        ? null
+        : {
+            ...{
+              direct_employer: 40,
+              staffing_vendor: 25,
+              vendor_mail: 15,
+              referral: 15,
+              other: 5,
+            },
+            direct_employer: 14,
+            staffing_vendor: 51,
+          },
+      why: [
+        "Direct employer: 1 answer from 10 applications",
+        "Staffing vendor: 6 answers from 10 applications",
+      ],
+      history: channelPlan ? [{ shares: channelPlan, approved_at: new Date().toISOString() }] : [],
+    }),
+  ),
+  http.post("/api/v1/insights/channels/plan", async ({ request }) => {
+    channelPlan = ((await request.json()) as { shares: Record<string, number> }).shares;
+    return HttpResponse.json(
+      { shares: channelPlan, approved_at: new Date().toISOString() },
+      { status: 201 },
+    );
+  }),
   http.get("/api/v1/insights", ({ request }) => {
     const days = new URL(request.url).searchParams.get("days");
     return HttpResponse.json(
@@ -496,6 +684,10 @@ export const worker = setupWorker(
     contact = (await request.json()) as ContactDetails;
     return HttpResponse.json(contact);
   }),
+  // One resume, so a job's "Tailor my resume" can be tried here.
+  http.get("/api/v1/resumes", () => HttpResponse.json([makeResume()])),
+  http.get("/api/v1/resumes/:id/lines", () => HttpResponse.json({ lines: makeDocument().lines })),
+  ...tailorApi().handlers,
   http.get("/api/v1/profiles/:id/answers", () =>
     HttpResponse.json({ items: [...answers.values()].sort((a, b) => a.key.localeCompare(b.key)) }),
   ),

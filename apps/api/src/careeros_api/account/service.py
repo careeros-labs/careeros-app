@@ -23,6 +23,7 @@ from careeros_api.account.schemas import DeletionOut, ExportOut, ExportStatus
 from careeros_api.applications import list_applications, timeline
 from careeros_api.autopilot import get_settings as autopilot_settings
 from careeros_api.autopilot import list_runs as autopilot_runs
+from careeros_api.channels.service import export_plans
 from careeros_api.followups import get_waits
 from careeros_api.identity import Principal, account_of
 from careeros_api.interviews import rounds_of_application
@@ -42,6 +43,8 @@ from careeros_api.profile import (
     list_resumes,
     resume_lines,
 )
+from careeros_api.receipts.service import export_receipts
+from careeros_api.status import clocks as work_permits
 from careeros_api.tailor.export import export_tailoring
 
 EXPORT_LIFETIME = timedelta(hours=24)
@@ -70,6 +73,10 @@ EXPORTED = {
     "contract_extensions": "money.contracts",
     "timesheets": "money.contracts",
     "invoices": "money.invoices",
+    "status_dates": "work_permits",
+    "status_unemployment": "work_permits",
+    "application_receipts": "receipts",
+    "channel_plans": "channel_plans",
     "mail_accounts": "mail.mailbox",
     "mail_messages": "mail.messages",
     "mail_job_sources": "mail.job_sources",
@@ -181,6 +188,9 @@ async def build_export(pool: AsyncConnectionPool, kek: Kek, who: Principal, now:
         "passed_jobs": passed,
         "tailoring": await export_tailoring(pool, kek, who),
         "money": await export_money(pool, kek, who),
+        "work_permits": (await work_permits.status(pool, kek, who)).model_dump(mode="json"),
+        "receipts": await export_receipts(pool, kek, who),
+        "channel_plans": await export_plans(pool, who),
         "mail": await export_mail(pool, kek, who),
     }
     return json.dumps(data, ensure_ascii=False, indent=2, default=_plain).encode()

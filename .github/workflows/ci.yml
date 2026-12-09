@@ -110,6 +110,8 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           fetch-depth: 0 # the secret scan reads every commit, not only the last one
+      - name: No merge conflict markers left in any file
+        run: "! git grep -nE '^(<<<<<<<|>>>>>>>) ' -- ."
       - name: Scan every commit for leaked secrets
         env:
           GITLEAKS_VERSION: 8.30.1
