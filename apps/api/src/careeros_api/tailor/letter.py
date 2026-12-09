@@ -3,9 +3,10 @@
 The same wall as tailoring (drafting.py): the posting and the resume sit in data blocks, code checks
 every sentence against what it cites, then the checker model does. A sentence about the person
 cites one resume line, inside a job or section (never the name or contact lines), so it cannot mix
-two jobs. A sentence about the job cites "job" and may name only what the posting names, with no
-number and no degree, so an instruction hidden in the posting cannot become a claim about the
-person. A letter over 250 words is written again once (book ai.md §4.1 "sent back once").
+two jobs. A sentence about the job cites "job", says nothing in the first person, and may name
+only what the posting names, with no number and no degree, so an instruction hidden in the
+posting cannot become a claim about the person. A letter over 250 words is written again once
+(book ai.md §4.1 "sent back once").
 """
 
 import dataclasses
@@ -22,6 +23,7 @@ from careeros_api.tailor.drafting import (
     MAX_JOB_TEXT,
     MAX_TEXT,
     as_data,
+    clean,
     names_a_credential,
     no_links,
     numbered,
@@ -36,6 +38,12 @@ MAX_WORDS = 250
 MAX_SENTENCES = 20
 # Fewer kept sentences than this, or none from the resume, is no letter worth keeping.
 MIN_SENTENCES = 3
+# A "job" sentence that speaks as the person ("I know Python", "My experience ...") is a claim
+# about the person with no resume line behind it. Straight or curly apostrophe; text is NFKC first.
+_FIRST_PERSON = re.compile(
+    r"(?<![\w'\u2019])(?:i(?:['\u2019](?:m|ve|d|ll))?|my|me|myself|mine)(?![\w'\u2019])",
+    re.IGNORECASE,
+)
 # Words that often start a letter sentence and never name anything. The shared check reads any
 # first word that is not a verb as a name (a resume bullet starts with a verb; a letter does not).
 _OPENERS = frozenset(
@@ -56,7 +64,8 @@ Rules:
 never add an employer, title, date, degree, certificate, number, tool or skill it does not state, \
 even if the job asks for it.
 - A sentence about the company or the job has source "job" and evidence []. It uses only what the \
-posting says, has no numbers, and says nothing about what the person has or did.
+posting says, has no numbers, and never says "I", "my" or "me": anything about the person, even \
+being excited, is a "resume" sentence or is left out.
 - Name what the job needs most, then tell one or two short stories from the resume that show it. \
 Keep the person's own words where you can. Plain and specific, no buzzwords."""
 
@@ -168,6 +177,7 @@ def _holds(s: Sentence, lines: list[str], job: str) -> bool:
     if s.source == "job":
         return (
             not s.evidence
+            and _FIRST_PERSON.search(clean(text)) is None
             and re.search(r"\d", text) is None
             and not names_a_credential(text)
             and supported_by(_as_later_words(text), job)
