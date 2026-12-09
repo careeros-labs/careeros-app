@@ -2,6 +2,8 @@
 
 from typing import Any
 
+import pytest
+
 from careeros_api.mailrules import Message, find_document_requests, may_draft
 from tests.mailrules.cases import CASES, message, named
 
@@ -77,3 +79,50 @@ def test_e4_drafts_only_for_people_writing_about_a_job() -> None:
         allowed, reason = may_draft(m)
         assert allowed is False
         assert reason
+
+
+ASKS = [
+    ("Do not forget to send your SSN.", "ssn"),
+    ("Please don't hesitate to share your EAD card copy.", "ead"),
+    ("Don't forget to attach your passport.", "passport"),
+    ("Please send a copy of your green card, the original is not required.", "green_card"),
+    ("Send your passport copy, photo not required.", "passport"),
+    ("Please don't wait to send your SSN.", "ssn"),
+    ("We need your passport details before we submit you.", "passport"),
+    ("Passport: please send it today.", "passport"),
+    ("Visa: H1B copy", "visa"),
+    ("Please share your bank acct number.", "bank"),
+    ("Please send your DL.", "id_card"),
+    ("Please send your social.", "ssn"),
+    ("Send your SocSec number.", "ssn"),
+    ("Please send your I 94.", "i94"),
+    ("Please send your I 797.", "i797"),
+    ("Please send your I\u201194 today.", "i94"),
+    ("Please send your I\u201394 today.", "i94"),
+    ("Please share your green-card copy.", "green_card"),
+    ("Please send your pass port copy.", "passport"),
+    ("Send a picture of your license.", "id_card"),
+    ("Please upload your work authorization document.", "visa"),
+]
+NOT_ASKS = [
+    "We do not need your SSN.",
+    "We do not require your passport at this stage.",
+    "No need to send your SSN.",
+    "We never ask for your bank details.",
+    "Do not send your passport copy by email.",
+    "Work authorization: USC/GC only.",
+    "Share your social media profile if you like.",
+]
+
+
+@pytest.mark.parametrize(("text", "item"), ASKS, ids=[a[0] for a in ASKS])
+def test_e4_idioms_and_spellings_still_count_as_requests(text: str, item: str) -> None:
+    m = Message(sender="Raj <raj@techsmart.example>", subject="Profile", text=text)
+    assert item in {f.item for f in find_document_requests(m)}
+    assert may_draft(m)[0] is False
+
+
+@pytest.mark.parametrize("text", NOT_ASKS)
+def test_e4_a_negation_of_the_ask_itself_is_not_a_request(text: str) -> None:
+    m = Message(sender="Raj <raj@techsmart.example>", subject="Profile", text=text)
+    assert find_document_requests(m) == []

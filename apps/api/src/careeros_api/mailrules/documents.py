@@ -26,50 +26,68 @@ ITEM_NAMES = {
 # These are nothing but personal identifiers: any mention counts unless it is negated.
 _ALWAYS = {
     "ssn": r"\blast (?:4|four)(?: digits)?(?: of)?(?: (?:your|the))? (?:ssn|social)\b"
-    r"|\b(?:s\.?\s?s\.?\s?n|itin)\b|\bsocial security(?: number| no\.?| card)?\b(?! admin)",
+    r"|\b(?:s\.?\s?s\.?\s?n|itin)\b|\bsocial security(?: number| no\.?| card)?\b(?! admin)"
+    r"|\bsoc\.?\s?sec\b|\byour social\b(?!\s+(?:media|profiles?|links?|handles?|accounts?"
+    r"|network\w*|security admin\w*))",
     "date_of_birth": r"\b(?:date of birth|birth ?date|d\.?o\.?b)\b",
-    "i94": r"\bi-?94\b",
-    "i797": r"\bi-?797[a-c]?\b",
-    "bank": r"\bbank (?:account|details|info\w*|statements?)\b|\brouting (?:number|no\b|#)"
-    r"|\bvoid(?:ed)? (?:check|cheque)\b|\bdirect deposit (?:form|details|info\w*)\b",
+    "i94": r"\bi[-\s]?94\b",
+    "i797": r"\bi[-\s]?797[a-c]?\b",
+    "bank": r"\bbank (?:acc(?:oun)?t|acct|a/c|details|info\w*|statements?)\b"
+    r"|\brouting (?:number|no\b|#)|\bvoid(?:ed)? (?:check|cheque)\b"
+    r"|\bdirect deposit (?:form|details|info\w*)\b",
     "a_number": r"\b(?:a-?number|alien (?:registration )?number|uscis (?:number|#))",
 }
 # These words also name a status or a requirement, so they count only with an ask ("send",
-# "share") before them or a copy word ("copy", "scan", "number") next to them.
+# "share") in the same sentence or a copy word ("copy", "scan", "number") next to them.
 _WITH_ASK = {
-    "passport": r"\bpassports?\b",
-    "visa": r"\b(?:visas?(?!\s*(?:status|sponsor\w*|types?|transfer|:))|work permit|i-?20)\b",
-    "green_card": r"\b(?:green card|gc)\b(?!\s*(?:holders?|status|-?ead))",
+    "passport": r"\bpass ?ports?\b",
+    "visa": r"\b(?:visas?(?!\s*(?:status|sponsor\w*|types?|transfer|details))|work permit"
+    r"|work authori[sz]ation|i-?20)\b",
+    "green_card": r"\b(?:green[\s-]?card|gc)\b(?!\s*(?:holders?|status|-?ead))",
     "ead": r"\bead\b(?!\s*(?:holders?|status))",
-    "id_card": r"\b(?:driver[\u2019']?s?|driving) licen[cs]es?\b"
+    "id_card": r"\b(?:driver[\u2019']?s?|driving) licen[cs]es?\b|\byour\s+dl\b"
     r"|\bdl\b(?=\s*(?:cop|scan|photo|number|#))"
     r"|\b(?:state|photo|government)[- ]?(?:issued )?(?:photo )?id\b|\bid (?:card|proof)\b"
-    r"|\b(?:copy|photo|scan|picture) of (?:your |a )?(?:photo )?id\b",
+    r"|\b(?:copy|photo|scan|picture|image) of (?:your |a |the )?(?:photo id|id"
+    r"|(?:driver[\u2019']?s?|driving) licen[cs]e|licen[cs]e)\b",
 }
 _ITEMS = re.compile(
     "|".join(f"(?P<{name}>{pattern})" for name, pattern in (_ALWAYS | _WITH_ASK).items()), re.I
 )
 _ASK = re.compile(
     r"\b(?:send|share|provide|upload|attach|e-?mail|submit|forward|text (?:me|us)|reply with"
-    r"|furnish|give us)\b",
+    r"|furnish|give us|need your|needs your|require your)\b",
     re.I,
 )
 _COPY = re.compile(
     r"\b(?:cop(?:y|ies)|scan(?:ned|s)?|photos?|pictures?|images?|front and back|pdf|numbers?"
-    r"|documents?)\b|#",
+    r"|documents?|details)\b|#",
     re.I,
 )
-_NEGATED_BEFORE = re.compile(
-    r"(?:\bnever|\bnot|n[\u2019']t|\bno need to)\s+(?:\w+\s+){0,2}"
-    r"(?:ask|request|require|need|send|share|e-?mail|provide|collect|give|upload|submit|attach)"
-    r"|\bno\s*$",
+# A negation counts only when it governs the ask itself ("we do not need your SSN", "never
+# ask for", "no need to send"). "Don't forget to send" and "don't hesitate to share" are asks.
+_NEGATED_ASK = re.compile(
+    r"(?:\bnever|\bnot|n[\u2019']t|\bno need to)\s+(?:(?:ever|even|really)\s+)?"
+    r"(?:ask|request|require|need|want|send|share|e-?mail|provide|collect|give|upload|submit"
+    r"|attach|store|keep)\w*(?:\s+for)?\b",
     re.I,
 )
+_FRESH_CLAUSE = re.compile(r"\b(?:but|please|instead|then|just|only)\b", re.I)
+_NO_BEFORE = re.compile(r"\bno\s*$", re.I)
 _NEGATED_AFTER = re.compile(
-    r"[^.;\n]{0,40}?\b(?:not|never)\s+(?:be\s+)?(?:required|needed|requested|asked|necessary)\b",
+    r"(?:\s+(?:numbers?|cop(?:y|ies)|cards?|details))?\s*(?::|is|are|was|will be)?\s*"
+    r"(?:not|never)\s+(?:be\s+)?(?:required|needed|requested|asked|necessary)\b",
     re.I,
 )
-_CLAUSE_MARK = re.compile(r"[,;:\n—(]")
+_CLAUSE_MARK = re.compile(r"[,;:\n(]|\s-\s")
+_SENTENCE_END = re.compile(r"[.?!](?:\s|$)|[;\n]")
+# Look-alike letters, every dash and every no-break space read as their plain forms, one
+# letter for one, so a quote found in the folded text sits at the same place.
+_NORMAL: dict[int, int | str] = {
+    **_FOLD,
+    **{ord(c): "-" for c in "\u2010\u2011\u2012\u2013\u2014\u2015\u2212\ufe58\ufe63\uff0d"},
+    **{ord(c): " " for c in "\u00a0\u2007\u202f"},
+}
 WINDOW = 300  # characters read before a match, so long text stays fast
 
 
@@ -83,7 +101,7 @@ def find_document_requests(message: Message) -> list[DocumentRequest]:
     """Every kind of paper the mail asks for, once each, with a quote. Reads the subject, the
     plain and HTML bodies, hidden parts and quoted history, with look-alike letters folded."""
     original = all_text(message)
-    text = original.translate(_FOLD)
+    text = original.translate(_NORMAL)
     found: dict[str, DocumentRequest] = {}
     for m in _ITEMS.finditer(text):
         item = str(m.lastgroup)
@@ -94,9 +112,7 @@ def find_document_requests(message: Message) -> list[DocumentRequest]:
 
 def _is_request(text: str, m: re.Match[str], needs_ask: bool) -> bool:
     before = _lead_in(text, m.start())
-    if _NEGATED_BEFORE.search(_CLAUSE_MARK.split(before)[-1]):
-        return False
-    if _NEGATED_AFTER.match(text, m.end(), m.end() + 60):
+    if _negated(_CLAUSE_MARK.split(before)[-1]) or _NEGATED_AFTER.match(text, m.end()):
         return False
     if not needs_ask:
         return True
@@ -105,7 +121,21 @@ def _is_request(text: str, m: re.Match[str], needs_ask: bool) -> bool:
     line_end = text.find("\n", m.end(), m.end() + 30)
     after = text[m.end() : line_end if line_end >= 0 else m.end() + 30]
     near = f"{text[line_start : m.start()]} {after}"
-    return bool(_COPY.search(near) or _ASK.search(before.rpartition(";")[2]))
+    end = _SENTENCE_END.search(text, m.end(), m.end() + 80)
+    rest = text[m.end() : end.start() if end else m.end() + 80]
+    return bool(_COPY.search(near) or _ASK.search(before.rpartition(";")[2]) or _ASK.search(rest))
+
+
+def _negated(clause: str) -> bool:
+    """True only when a negation governs the ask whose object is this item, with at most a few
+    words between them and no new clause ("never share your SSN, but please send your DOB")."""
+    if _NO_BEFORE.search(clause):
+        return True
+    asks = list(_NEGATED_ASK.finditer(clause))
+    if not asks:
+        return False
+    gap = clause[asks[-1].end() :]
+    return len(gap.split()) <= 6 and not _FRESH_CLAUSE.search(gap) and not _ASK.search(gap)
 
 
 def _lead_in(text: str, start: int) -> str:
