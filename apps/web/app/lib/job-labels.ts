@@ -63,6 +63,10 @@ export const CITIZENSHIP_LABELS: Record<Citizenship, string> = {
   us_person: "US persons only",
 };
 
+// The Justice Department's page on green card holders' job rights: citizens-only posts, document abuse.
+export const GREEN_CARD_RIGHTS_URL =
+  "https://www.justice.gov/crt/lawful-permanent-residents-employment-rights-under-immigration-and-nationality-act";
+
 export const SPONSORSHIP_LABELS: Record<Sponsorship, string> = {
   offered: "Offered",
   not_offered: "Not offered",
