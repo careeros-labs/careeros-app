@@ -3612,6 +3612,8 @@ export const getGetMeUrl = () => {
 }
 
 /**
+ * Also gives a fresh CSRF cookie when the one sent is missing or no longer valid (for
+ * example after the server key changed), so writes work again without a new sign-in.
  * @summary Get Me
  */
 export const getMe = async ( options?: Parameters<typeof apiFetch>[1]): Promise<MeOut> => {
@@ -3658,7 +3660,11 @@ export type GetMeQueryResult = NonNullable<Awaited<ReturnType<typeof getMe>>>
 export type GetMeQueryError = ErrorOut
 
 
-/** @summary Get Me */
+/**
+ * Also gives a fresh CSRF cookie when the one sent is missing or no longer valid (for
+ * example after the server key changed), so writes work again without a new sign-in.
+ * @summary Get Me
+ */
 export function useGetMe<TData = Awaited<ReturnType<typeof getMe>>, TError = ErrorOut>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMe>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -3669,7 +3675,11 @@ export function useGetMe<TData = Awaited<ReturnType<typeof getMe>>, TError = Err
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary Get Me */
+/**
+ * Also gives a fresh CSRF cookie when the one sent is missing or no longer valid (for
+ * example after the server key changed), so writes work again without a new sign-in.
+ * @summary Get Me
+ */
 export function useGetMe<TData = Awaited<ReturnType<typeof getMe>>, TError = ErrorOut>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMe>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -3680,12 +3690,20 @@ export function useGetMe<TData = Awaited<ReturnType<typeof getMe>>, TError = Err
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary Get Me */
+/**
+ * Also gives a fresh CSRF cookie when the one sent is missing or no longer valid (for
+ * example after the server key changed), so writes work again without a new sign-in.
+ * @summary Get Me
+ */
 export function useGetMe<TData = Awaited<ReturnType<typeof getMe>>, TError = ErrorOut>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMe>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary Get Me */
+/**
+ * Also gives a fresh CSRF cookie when the one sent is missing or no longer valid (for
+ * example after the server key changed), so writes work again without a new sign-in.
+ * @summary Get Me
+ */
 export function useGetMe<TData = Awaited<ReturnType<typeof getMe>>, TError = ErrorOut>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMe>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
