@@ -36,7 +36,8 @@ NOW = checked by `make check` today. NEXT = added later, each as its own small P
 - MUST: errors are codes: `AppError` subclasses → `{"error": {"code", "message", "details", "request_id"}}`. No
   `HTTPException` outside `platform/http`. No bare / blind `except` except at the 3 isolation points; fail closed.
 - MUST: SQL values only `%s` / `%(name)s`; names only via `psycopg.sql`. Never f-strings, `+` or `?`.
-- MUST: one short transaction per request / task step; first `set_config('app.workspace_id', %s, true)`; never call AI,
+- MUST: one short transaction per request / task step; first check that a `memberships` row exists for this user and workspace, only then
+  `set_config('app.workspace_id', %s, true)`; never call AI,
   mail or HTTP while it is open.
 - MUST: every outside call has a timeout; outbound HTTP only through the one helper in `platform/net/`; retries only for
   idempotent work, capped backoff, obey `Retry-After`, in the task queue.
@@ -97,6 +98,14 @@ NEXT, in order, each its own small PR (steps 1-10 add a package → decision-log
 4. pip-audit (vulnerable packages) · 5. gitleaks pre-commit (secrets) · 6. dependency-cruiser (web import walls) ·
 7. knip (unused files / exports / packages) · 8. size-limit (deferred until first screens) · 9. Playwright · 10. axe.
 Tied to slices: squawk (DB layer), Schemathesis + oasdiff (contract slice), Claude Code hooks, Storybook (later).
+- Order note: the CI safety items (pip-audit, pnpm audit, secret scan) are independent, so they may land first.
+
+## 7a. Code that reads like a careful person wrote it
+- MUST: names say what a thing is (`fetcher.ts`, `list_jobs`, `JobCard`), not how it was made (`helper2`, `newUtils`).
+- MUST: comments only for a non-obvious "why", in plain words. No decision, requirement or review IDs in code comments;
+  those belong in the PR body and in test names.
+- MUST: no comment on every line, no banner comments, no "AI", "agent" or tool names in code, branches or commits.
+- SHOULD: branch `feature/<two-or-three-words>` (`feature/job-search`), commit subject a plain sentence under 72 chars.
 
 ## 7. Rules for AI agents
 - MUST: search before writing; stay inside the files your spec owns; two live tasks never own one file.
@@ -114,10 +123,10 @@ Tied to slices: squawk (DB layer), Schemathesis + oasdiff (contract slice), Clau
 ## 8. PR and merge
 - MUST: branches `feature/<topic>` (or `fix/`, `docs/`, `chore/`), ≤ 2 days, no AI names.
 - MUST: commit subject = one plain human sentence < ~72 chars; no task codes; no AI co-author lines.
-- MUST: each author merges their own PR after CI is green and the reviewer agent has looked. Agents never merge, push
-  to `main` or force-push. Squash merge; unfinished work behind a flag.
+- MUST: each builder (person or agent) merges only their OWN PR, only after CI is green and the reviewer wrote
+  "REVIEW: OK" (interim owner rule, 9 Dec). Nobody pushes to `main` directly or force-pushes. Squash merge; unfinished work behind a flag.
 - MUST: shared files need the other founder's OK (CODEOWNERS): `packages/schema`, `packages/api-client`, `.github/`,
   `docs/decisions/`. A human reads auth, migrations / RLS, secrets, mail / apply code and the contract.
-- MUST: if `main` breaks, revert first, fix later. Rule changes only in a `rules:` PR by the owner.
+- MUST: if `main` breaks, revert first, fix later. Rule changes only in a `docs/rules-*` PR that quotes the owner's dated words.
 
 Full version and sources: careeros-architecture/build/rules.md

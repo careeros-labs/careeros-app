@@ -30,10 +30,14 @@ Owner (Phanindra) prefers simple English. Read first: README.md, docs/rules.md (
 - Requirement IDs go in the PR body and in test names (test_co_tlr_04_...), not in commit subjects.
 - Branch names: feature/<topic>, fix/<topic>, docs/<topic>, chore/<topic>.
 
+## Write like a careful person
+- Comments only for a non-obvious why, in plain words. No decision/requirement/review IDs or tool names in code.
+- Natural names for files, functions and branches. See docs/rules.md §7a.
+
 ## Never
 - Never push to main or force-push. Merge only your OWN PR, only after CI is green and the reviewer chat wrote
   "REVIEW: OK" (interim owner rule, 9 Dec night). Never change AGENTS.md, CODEOWNERS or docs/decisions/log.md
-  except in a docs/rules PR that quotes the owner's dated words.
+  except in a docs/rules-* PR that quotes the owner's dated words.
 - Never read, copy or commit real data: .env, dumps, exports, *.db, data/, backups/. Fictional data only
   (Ravi, Meera, Arjun, Lina, Priya, Sam, "Example Bank", ravi@example.com).
 - Never put secrets in code, tests, logs, screenshots or the web bundle. Logs carry IDs only.
