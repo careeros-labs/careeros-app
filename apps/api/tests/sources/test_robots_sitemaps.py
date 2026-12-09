@@ -1,0 +1,104 @@
+"""robots.txt and sitemaps of a careers site, read before any job page is fetched. Pure parsing:
+the files are untrusted, so junk gives "nothing found", never a crash."""
+
+import time
+
+from careeros_api.sources.readers.sitemaps import (
+    MAX_LOCATIONS,
+    Robots,
+    parse_robots,
+    parse_sitemap,
+)
+
+SITE = "https://careers.example-bank.com"
+
+
+def test_c2_robots_rules_for_us_and_for_everyone() -> None:
+    robots = parse_robots(
+        b"User-agent: *\nDisallow: /search\n\n"
+        b"User-agent: CareerOS\nDisallow: /internal\n\n"
+        b"Sitemap: https://careers.example-bank.com/sitemap-jobs.xml\n",
+        SITE,
+    )
+    assert robots.allows(f"{SITE}/jobs/1042")
+    assert not robots.allows(f"{SITE}/internal/jobs")
+    # our own group replaces the * group, as the robots standard says
+    assert robots.allows(f"{SITE}/search")
+    assert robots.sitemaps == (f"{SITE}/sitemap-jobs.xml",)
+
+
+def test_c2_everything_blocked_means_no_request() -> None:
+    robots = parse_robots(b"User-agent: *\nDisallow: /\n", SITE)
+    assert not robots.allows(f"{SITE}/jobs/1042")
+
+
+def test_c2_no_robots_file_allows_all_and_lists_no_sitemaps() -> None:
+    assert Robots.missing().allows(f"{SITE}/jobs/1042")
+    assert Robots.missing().sitemaps == ()
+
+
+def test_c2_robots_sitemaps_must_be_on_the_same_site() -> None:
+    robots = parse_robots(
+        b"Sitemap: https://evil.example.net/s.xml\nSitemap: http://careers.example-bank.com/s.xml\n"
+        b"Sitemap: https://careers.example-bank.com/ok.xml\n",
+        SITE,
+    )
+    assert robots.sitemaps == (f"{SITE}/ok.xml",)
+
+
+def test_c2_broken_robots_file_is_read_as_far_as_it_goes() -> None:
+    robots = parse_robots(b"\xff\xfe\x00garbage\nUser-agent: *\nDisallow: /x\n", SITE)
+    assert not robots.allows(f"{SITE}/x/1")
+    assert robots.allows(f"{SITE}/jobs/1")
+
+
+def test_c2_a_sitemap_lists_pages_and_child_sitemaps() -> None:
+    body = b"""<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://careers.example-bank.com/jobs/1042</loc><lastmod>2027-01-04</lastmod></url>
+  <url><loc> https://careers.example-bank.com/jobs/2001?src=a&amp;b=c </loc></url>
+</urlset>"""
+    pages, children = parse_sitemap(body, SITE)
+    assert pages == (f"{SITE}/jobs/1042", f"{SITE}/jobs/2001?src=a&b=c")
+    assert children == ()
+
+    index = b"""<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <sitemap><loc>https://careers.example-bank.com/sitemap-jobs-1.xml</loc></sitemap>
+</sitemapindex>"""
+    assert parse_sitemap(index, SITE) == ((), (f"{SITE}/sitemap-jobs-1.xml",))
+
+
+def test_c2_sitemap_addresses_off_the_site_or_not_https_are_dropped() -> None:
+    body = b"""<urlset>
+  <url><loc>https://evil.example.net/jobs/1</loc></url>
+  <url><loc>http://careers.example-bank.com/jobs/2</loc></url>
+  <url><loc>javascript:alert(1)</loc></url>
+  <url><loc>https://careers.example-bank.com/jobs/3</loc></url>
+</urlset>"""
+    assert parse_sitemap(body, SITE) == ((f"{SITE}/jobs/3",), ())
+
+
+def test_c2_a_huge_or_junk_sitemap_is_capped_or_empty() -> None:
+    many = "".join(f"<url><loc>{SITE}/jobs/{n}</loc></url>" for n in range(MAX_LOCATIONS + 100))
+    pages, _ = parse_sitemap(f"<urlset>{many}</urlset>".encode(), SITE)
+    assert len(pages) == MAX_LOCATIONS
+    assert parse_sitemap(b"\x1f\x8b gzip bytes", SITE) == ((), ())
+    assert parse_sitemap(b"<!DOCTYPE x [<!ENTITY a 'b'>]><urlset>&a;</urlset>", SITE) == ((), ())
+
+
+def test_c2_a_hostile_sitemap_is_read_in_linear_time() -> None:
+    # Tags with no <loc> once made each match scan to the end of the file: hours for 5 MB.
+    body = b"<urlset>" + b"<url>x</url>" * 50_000 + b"</urlset>"
+    started = time.process_time()
+    assert parse_sitemap(body, SITE) == ((), ())
+    assert time.process_time() - started < 0.5
+
+
+def test_c2_the_root_element_decides_pages_or_child_sitemaps() -> None:
+    mixed = (
+        b"<sitemapindex><sitemap></sitemap></sitemapindex>"
+        b"<urlset><url><loc>https://careers.example-bank.com/jobs/1</loc></url></urlset>"
+    )
+    assert parse_sitemap(mixed, SITE) == ((), ())  # both kinds: junk, never a page as a sitemap
+    no_root = b"<loc>https://careers.example-bank.com/jobs/1</loc>"
+    assert parse_sitemap(no_root, SITE) == ((), ())
