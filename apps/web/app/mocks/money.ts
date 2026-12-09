@@ -259,9 +259,14 @@ export function moneyApi(start: OfferOut[] = [], startContracts: ContractOut[] =
       contracts.splice(at, 1);
       return new HttpResponse(null, { status: 204 });
     }),
-    http.get("/api/v1/contracts", () =>
-      json({ items: [...contracts].reverse(), next_cursor: null }),
-    ),
+    http.get("/api/v1/contracts", ({ request }) => {
+      const only = new URL(request.url).searchParams.getAll("application_id");
+      const items = [...contracts].reverse();
+      return json({
+        items: only.length ? items.filter((c) => only.includes(c.application_id ?? "")) : items,
+        next_cursor: null,
+      });
+    }),
     http.get("/api/v1/contracts/:id", ({ params }) => {
       const contract = contracts.find((c) => c.id === params.id);
       return contract ? json(contract) : error(404, "not_found");

@@ -10564,6 +10564,29 @@
               ],
               "title": "Cursor"
             }
+          },
+          {
+            "description": "Only the contracts of these applications",
+            "in": "query",
+            "name": "application_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "maxItems": 100,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only the contracts of these applications",
+              "title": "Application Id"
+            }
           }
         ],
         "responses": {
