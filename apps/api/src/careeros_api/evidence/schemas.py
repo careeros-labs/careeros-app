@@ -63,7 +63,7 @@ class EvidencePatch(Story):
 class EvidenceOut(Story):
     model_config = ConfigDict(extra="ignore")
     id: UUID
-    origin: Literal["typed", "resume"]
+    origin: Literal["typed", "resume", "interview"]
     verified: bool = Field(
         description="Confirmed by the person; only confirmed items prove a skill"
     )
@@ -139,3 +139,32 @@ class CaseStudyOut(CaseStudyText):
 
 class CaseStudyListOut(BaseModel):
     items: list[CaseStudyOut] = Field(description="Oldest first")
+
+
+class EvidenceInterviewIn(BaseModel):
+    """CO-EVD-04: three required answers and two optional ones, about one skill."""
+
+    model_config = ConfigDict(extra="forbid")
+    skill: Name
+    built: Text
+    tools_how: Text
+    result: Text
+    collaboration: Text | None = None
+    challenge: Text | None = None
+
+
+class SkillToProve(BaseModel):
+    skill: str
+    jobs: int = Field(description="Matching jobs of the last 30 days that name it")
+    level: ProofLevel
+
+
+class Question(BaseModel):
+    key: Literal["built", "tools_how", "result", "collaboration", "challenge"]
+    text: str
+    required: bool
+
+
+class EvidenceInterviewOut(BaseModel):
+    skills: list[SkillToProve] = Field(description="At most 5, most needed first")
+    questions: list[Question]

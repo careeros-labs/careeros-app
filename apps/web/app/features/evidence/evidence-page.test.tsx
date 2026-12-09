@@ -71,6 +71,7 @@ function fake(items: EvidenceOut[], proof: EvidenceListOut["proof"]) {
       sent.push({ what: `delete ${params.id}`, body: null });
       return new HttpResponse(null, { status: 204 });
     }),
+    http.get("/api/v1/evidence/interview", () => HttpResponse.json({ skills: [], questions: [] })),
     http.post("/api/v1/evidence/import-resume", () => {
       sent.push({ what: "import", body: null });
       return HttpResponse.json({

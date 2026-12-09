@@ -5,13 +5,15 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request, Response
 
-from careeros_api.evidence import importer, service
+from careeros_api.evidence import importer, interview, service
 from careeros_api.evidence.schemas import (
     EvidenceIn,
     EvidenceListOut,
     EvidenceOut,
     EvidencePatch,
     ImportOut,
+    EvidenceInterviewIn,
+    EvidenceInterviewOut,
 )
 from careeros_api.identity import Principal, signed_in, signed_in_write
 from careeros_api.platform.errors import ErrorOut
@@ -80,3 +82,16 @@ async def import_from_resume(request: Request, who: Writer) -> ImportOut:
     return ImportOut(
         **await importer.import_resume(request.app.state.pool, request.app.state.kek, who)
     )
+
+
+@router.get("/interview", operation_id="getEvidenceInterview")
+async def get_interview(request: Request, who: Reader) -> EvidenceInterviewOut:
+    """CO-EVD-04: up to 5 skills your matching jobs need that no confirmed story proves yet, and
+    the questions (3 required, 2 optional)."""
+    return await interview.skills_to_prove(request.app.state.pool, request.app.state.kek, who)
+
+
+@router.post("/interview", operation_id="answerEvidenceInterview", status_code=201)
+async def answer_interview(body: EvidenceInterviewIn, request: Request, who: Writer) -> EvidenceOut:
+    """Your answers become a DRAFT story about that skill; it counts once you confirm it."""
+    return await interview.answer(request.app.state.pool, request.app.state.kek, who, body)

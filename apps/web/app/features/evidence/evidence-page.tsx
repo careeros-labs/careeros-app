@@ -15,6 +15,7 @@ import { LoadError } from "../../lib/load-error";
 import { PageHeader } from "../../shell/page-header";
 import { serverReason } from "../money/words";
 import { CaseStudies } from "./case-studies";
+import { Interview } from "./interview";
 
 const box = "rounded-2xl border border-line-strong bg-surface p-2";
 
@@ -245,6 +246,7 @@ export function EvidencePage() {
             </ul>
           )}
         </section>
+        <Interview />
         <AddStory />
         <CaseStudies stories={stories} />
       </>

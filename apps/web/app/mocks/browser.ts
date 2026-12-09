@@ -741,6 +741,37 @@ export const worker = setupWorker(
       message: "1 draft made. Check them: none count until you confirm.",
     });
   }),
+  http.get("/api/v1/evidence/interview", () =>
+    HttpResponse.json({
+      skills: evidence.some((e) => (e.skills as string[] | undefined)?.includes("Kafka"))
+        ? []
+        : [{ skill: "Kafka", jobs: 3, level: "mentioned" }],
+      questions: [
+        { key: "built", text: "What did you build or change with {skill}?", required: true },
+        { key: "tools_how", text: "Which tools did you use, and how?", required: true },
+        {
+          key: "result",
+          text: "What changed after? Give a number only if you know it.",
+          required: true,
+        },
+        { key: "collaboration", text: "Who did you work with?", required: false },
+        { key: "challenge", text: "What was hard, and how did you solve it?", required: false },
+      ],
+    }),
+  ),
+  http.post("/api/v1/evidence/interview", async ({ request }) => {
+    const body = (await request.json()) as Record<string, string>;
+    const made = evidenceItem({
+      origin: "interview",
+      verified: false,
+      built: body.built,
+      tools: [{ tool: body.skill, how_used: body.tools_how }],
+      result: body.result,
+      skills: [body.skill],
+    });
+    evidence.push(made);
+    return HttpResponse.json(made, { status: 201 });
+  }),
   http.patch("/api/v1/evidence/:id", async ({ request, params }) => {
     const body = (await request.json()) as Record<string, unknown>;
     const at = evidence.findIndex((e) => e.id === params.id);
