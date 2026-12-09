@@ -37,7 +37,8 @@ def ai_words_added(text: str, original: str) -> list[str]:
 
 def both_ways(line: str, job_text: str) -> tuple[str, list[str]]:
     """-> the line with each skill it names one way and the job the other way written both
-    ways, and those skills' short names. A skill the line does not name is never added."""
+    ways, and those skills' short names. A skill the line does not name is never added.
+    The full name is spelled as in the rules file ("Machine Learning"), not as in the job."""
     names = []
     for short, both, short_re, full_re in _rules()[1]:
         has_short, has_full = short_re.search(line), full_re.search(line)

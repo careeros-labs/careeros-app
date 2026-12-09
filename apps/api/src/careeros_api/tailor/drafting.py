@@ -354,12 +354,14 @@ def code_check(edits: list[Edit], lines: list[str]) -> tuple[list[Edit], int]:
 def both_ways_edits(job_text: str, lines: list[str], edits: list[Edit]) -> list[Edit]:
     """Code-made rewrites that write a skill both ways where the job names it the other way.
     Truthful by construction: the line already names the skill. Never a locked line, nor a line
-    one of `edits` already rewrites."""
+    one of `edits` already rewrites, and never past the length and count limits AI changes have."""
     taken = locked_lines(lines) | {e.line_n for e in edits if e.action == "rewrite"}
-    out = []
+    out: list[Edit] = []
     for n, line in enumerate(lines, 1):
+        if len(edits) + len(out) >= MAX_CHANGES:
+            break
         text, names = wording.both_ways(line, job_text)
-        if names and n not in taken:
+        if names and n not in taken and len(text) <= MAX_TEXT:
             reason = f"Writes {', '.join(names)} both ways, so a reader and a search find either"
             out.append(Edit(action="rewrite", line_n=n, text=text, reason=reason, evidence=[n]))
     return out

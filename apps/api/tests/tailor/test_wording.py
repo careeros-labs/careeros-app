@@ -2,7 +2,7 @@
 
 import pytest
 
-from careeros_api.tailor.drafting import Edit, both_ways_edits, code_check
+from careeros_api.tailor.drafting import MAX_CHANGES, MAX_TEXT, Edit, both_ways_edits, code_check
 from careeros_api.tailor.wording import ai_words_added, both_ways
 
 RESUME = [
@@ -52,6 +52,19 @@ def test_r160_locked_lines_and_lines_the_ai_rewrites_are_never_touched() -> None
     # Line 4 (a role line, locked) names AWS too, and line 5 already has an AI rewrite.
     ai = rewrite("Moved the nightly reports to AWS", 5)
     assert both_ways_edits("Amazon Web Services", RESUME, [ai]) == []
+
+
+def test_r160_both_ways_edits_keep_the_length_and_count_limits() -> None:
+    head = ["Experience", "Data Engineer, Example Bank, 2021 - 2024"]
+    long_line = ("Moved reports from GCP to AWS " + "and kept them tidy " * 14)[:280]
+    assert len(long_line) == 280
+    job = "Amazon Web Services and Google Cloud Platform"
+    assert both_ways_edits(job, [*head, long_line], []) == []
+    many = [f"Ran report number {n} on AWS" for n in range(25)]
+    ai = [Edit(action="add", line_n=3, text="SQL", reason="Fits", evidence=[3])] * 3
+    edits = both_ways_edits(job, [*head, *many], ai)
+    assert len(ai) + len(edits) == MAX_CHANGES
+    assert all(len(e.text) <= MAX_TEXT for e in edits)
 
 
 @pytest.mark.parametrize(
