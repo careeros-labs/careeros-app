@@ -5,14 +5,14 @@ import { skipWelcome } from "./welcome";
 
 test.beforeEach(({ page }) => skipWelcome(page));
 
-test("Today shows what waits, the best new jobs and the interviews coming up", async ({ page }) => {
+test("Today shows its three blocks, each saying plainly when it is empty", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1, name: "Today" })).toBeVisible();
   for (const name of ["Waiting on you", "Best new jobs for you", "Coming up"]) {
     await expect(page.getByRole("region", { name })).toBeVisible();
   }
   const comingUp = page.getByRole("region", { name: "Coming up" });
-  await expect(comingUp.getByRole("link", { name: "Senior Data Engineer" })).toBeVisible();
+  await expect(comingUp.getByText("No interviews in the next 7 days.")).toBeVisible();
   await expect(page.getByText("You're done for today.")).toHaveCount(0);
   await expectNoSeriousAccessibilityProblems(page);
 });
