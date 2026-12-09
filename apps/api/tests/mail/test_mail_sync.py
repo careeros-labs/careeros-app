@@ -5,6 +5,7 @@ Nothing goes over the network.
 """
 
 import base64
+import logging
 import secrets
 from collections.abc import Callable, Iterator
 from dataclasses import replace
@@ -686,6 +687,89 @@ async def test_co_mail_a_message_that_always_fails_is_skipped_and_recorded(
     assert "skipped_ids" not in last_run
 
 
+def set_streak(admin_db: str, streak: int) -> None:
+    with psycopg.connect(admin_db, autocommit=True) as conn:
+        conn.execute("UPDATE mail_accounts SET skip_streak = %s", (streak,))
+
+
+async def sync_one_broken(app_pool: AsyncConnectionPool, gmail: FakeGmail, who: Person) -> None:
+    """One run that reads one new mail and cannot read it."""
+    broken = gmail.add(at(replace(SAME_REQUIREMENT[0], subject="Java Developer SECRETSUBJECT"), 5))
+    gmail.broken.add(broken)
+    gmail.added = [broken]
+    await run_sync(app_pool, gmail, who)
+
+
+async def test_co_mail_skip_streak_grows_resets_and_holds_on_busy(
+    app_pool: AsyncConnectionPool, connected: Person, gmail: FakeGmail, admin_db: str
+) -> None:
+    assert account(admin_db)["skip_streak"] == 0
+    await sync_one_broken(app_pool, gmail, connected)
+    await sync_one_broken(app_pool, gmail, connected)
+    assert account(admin_db)["skip_streak"] == 2
+
+    busy = gmail.add(at(SAME_REQUIREMENT[1], 4))
+    gmail.busy[busy] = 99
+    gmail.added = [busy]
+    with pytest.raises(sync.GmailBusyError):
+        await run_sync(app_pool, gmail, connected)
+    assert account(admin_db)["skip_streak"] == 2
+
+    gmail.busy.clear()
+    await run_sync(app_pool, gmail, connected)
+    assert account(admin_db)["last_run"]["result"] == "ok"
+    assert account(admin_db)["skip_streak"] == 0
+
+
+async def test_co_mail_skips_repeat_logs_one_error_at_3_and_every_10_runs_after(
+    app_pool: AsyncConnectionPool,
+    connected: Person,
+    gmail: FakeGmail,
+    admin_db: str,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    caplog.set_level(logging.DEBUG)
+    fired: list[int] = []
+    for streak in range(2, 14):
+        set_streak(admin_db, streak - 1)
+        caplog.clear()
+        await sync_one_broken(app_pool, gmail, connected)
+        assert account(admin_db)["skip_streak"] == streak
+        alerts = [r for r in caplog.records if r.getMessage() == "mail.skips_repeat"]
+        fired += [streak] * len(alerts)
+        for alert in alerts:
+            assert alert.levelno == logging.ERROR
+            fields = vars(alert)
+            assert (fields["user_id"], fields["streak"]) == (str(connected.user_id), streak)
+            assert fields["errors"] == ["GmailError"]
+            for value in fields.values():
+                assert "SECRETSUBJECT" not in str(value)
+                assert not any(mail_id in str(value) for mail_id in gmail.raw)
+    assert fired == [3, 13]
+
+
+async def test_co_mail_status_says_reading_is_broken_after_3_runs_with_skips(
+    app_pool: AsyncConnectionPool, connected: Person, gmail: FakeGmail, admin_db: str
+) -> None:
+    with signed_in_client("ravi@example.com") as client:
+        status = client.get("/api/v1/mail/status").json()
+        assert (status["skip_streak"], status["reading_broken"]) == (0, False)
+        set_streak(admin_db, 2)
+        status = client.get("/api/v1/mail/status").json()
+        assert (status["skip_streak"], status["reading_broken"]) == (2, False)
+        set_streak(admin_db, 3)
+        status = client.get("/api/v1/mail/status").json()
+        assert (status["skip_streak"], status["reading_broken"]) == (3, True)
+    clean(admin_db)
+    with signed_in_client("ravi@example.com") as client:
+        status = client.get("/api/v1/mail/status").json()
+    assert (status["connected"], status["skip_streak"], status["reading_broken"]) == (
+        False,
+        0,
+        False,
+    )
+
+
 async def test_co_mail_pause_stops_reading_until_resumed(
     app_pool: AsyncConnectionPool,
     queue_pool: AsyncConnectionPool,
@@ -798,7 +882,7 @@ async def test_nfr_09_app_may_update_only_the_sync_columns_of_a_mailbox(
         await conn.execute(
             "UPDATE mail_accounts SET last_sync_at = now(), history_id = '1',"
             " sync_requested_at = now(), needs_reconnect = false, paused = false,"
-            " pending_ids = '{}', pending_history_id = NULL, last_run = '{}'"
+            " pending_ids = '{}', pending_history_id = NULL, last_run = '{}', skip_streak = 0"
         )
     with pytest.raises(psycopg.errors.InsufficientPrivilege):
         async with scoped_tx(

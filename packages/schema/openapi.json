@@ -5456,6 +5456,11 @@
             ],
             "title": "Provider"
           },
+          "reading_broken": {
+            "description": "skip_streak reached the alert threshold: some job mail is not being read",
+            "title": "Reading Broken",
+            "type": "boolean"
+          },
           "scopes": {
             "description": "What Google allowed; gmail.readonly = read only",
             "items": {
@@ -5463,6 +5468,11 @@
             },
             "title": "Scopes",
             "type": "array"
+          },
+          "skip_streak": {
+            "description": "How many reads in a row left out a mail they could not read; 0 after a clean read",
+            "title": "Skip Streak",
+            "type": "integer"
           }
         },
         "required": [
@@ -5476,6 +5486,8 @@
           "needs_reconnect",
           "paused",
           "last_run",
+          "skip_streak",
+          "reading_broken",
           "counts"
         ],
         "title": "MailStatusOut",

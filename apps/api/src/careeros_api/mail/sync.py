@@ -52,6 +52,7 @@ __all__ = ["TASK_KIND", "GmailBusyError", "enqueue_due_syncs", "forget_old", "ma
 TASK_KIND = "mail.sync"
 MAX_MESSAGES = 200
 MAX_SKIPPED_IDS = 50
+SKIP_ALERT_EVERY = 10
 
 logger = logging.getLogger(__name__)
 
@@ -87,6 +88,7 @@ class Run:
     senders: set[str] = field(default_factory=set)  # who sent the person job mail before
     done: int = 0
     skipped: list[str] = field(default_factory=list)
+    skip_errors: set[str] = field(default_factory=set)
     stopped: Exception | None = None
 
     def record(self) -> dict[str, object]:
@@ -140,13 +142,28 @@ def make_sync_mail(
             for kept in run.kept:
                 await inbox.keep(conn, kek, who, kept)
             finished = run.stopped is None
-            await repo.progress(
+            streak = await repo.progress(
                 conn, who, ids[run.done :], next_history_id, run.record(), finished=finished
             )
+        _alert_on_repeated_skips(run, who, streak, settings.mail_skip_alert_runs)
         if run.stopped is not None:
             raise run.stopped  # what was read is kept; the queue tries the rest again later
 
     return sync_mail
+
+
+def _alert_on_repeated_skips(run: Run, who: Scope, streak: int, threshold: int) -> None:
+    """One error when the streak reaches the threshold, then one every 10 more runs: enough for an
+    alert rule to fire without flooding it. Error kinds only, never mail content or ids."""
+    if run.skipped and streak >= threshold and (streak - threshold) % SKIP_ALERT_EVERY == 0:
+        logger.error(
+            "mail.skips_repeat",
+            extra={
+                "user_id": str(who.user_id),
+                "streak": streak,
+                "errors": sorted(run.skip_errors),
+            },
+        )
 
 
 async def _to_read(gmail: Gmail, account: repo.Account) -> tuple[list[str], str]:
@@ -178,6 +195,7 @@ async def _read(
             break
         except Exception as exc:  # one bad mail must not stop the whole mailbox
             run.skipped.append(provider_id)
+            run.skip_errors.add(type(exc).__name__)
             logger.warning(
                 "mail.message_skipped",
                 extra={"message_id": provider_id, "error": type(exc).__name__},
