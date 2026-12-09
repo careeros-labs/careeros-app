@@ -225,6 +225,7 @@ async def _tailor(
         check = drafting.check_call(settings.tailor_check_model, edits, lines)
         edits, more = drafting.apply_verdicts(await model.ask(check), edits)
         refused += more
+    edits += drafting.both_ways_edits(f"{job['title']}\n{job['raw_text']}", lines, edits)
     async with task_tx(app_pool, task) as conn:
         document_id = await _save(conn, kek, run, lines, edits, refused)
         if not await repo.end_run(conn, run_id, document_id):

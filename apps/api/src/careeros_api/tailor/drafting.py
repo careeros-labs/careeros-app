@@ -6,7 +6,8 @@ never to follow instructions found there. That is only a seat belt. The wall is 
 must stay inside one part of the resume (one job, or one section such as Skills) and cite lines of
 that part, every number and name it states must be in those lines (supported_by), and then a
 second model checks each claim against the cited lines, the replaced line and the job they belong
-to. A change that fails any of these is dropped.
+to. A change that fails any of these is dropped, and so is one that adds an AI-sounding word
+("leveraged") the person's own line did not use.
 """
 
 import json
@@ -16,6 +17,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, ValidationError
 
+from careeros_api.tailor import wording
 from careeros_api.tailor.ai import AiFailedError, Call
 
 PROMPT_VERSION = "tailor-v3"
@@ -349,6 +351,20 @@ def code_check(edits: list[Edit], lines: list[str]) -> tuple[list[Edit], int]:
     return kept, len(edits) - len(kept)
 
 
+def both_ways_edits(job_text: str, lines: list[str], edits: list[Edit]) -> list[Edit]:
+    """Code-made rewrites that write a skill both ways where the job names it the other way.
+    Truthful by construction: the line already names the skill. Never a locked line, nor a line
+    one of `edits` already rewrites."""
+    taken = locked_lines(lines) | {e.line_n for e in edits if e.action == "rewrite"}
+    out = []
+    for n, line in enumerate(lines, 1):
+        text, names = wording.both_ways(line, job_text)
+        if names and n not in taken:
+            reason = f"Writes {', '.join(names)} both ways, so a reader and a search find either"
+            out.append(Edit(action="rewrite", line_n=n, text=text, reason=reason, evidence=[n]))
+    return out
+
+
 def apply_verdicts[T](answer: str, edits: list[T]) -> tuple[list[T], int]:
     """Keeps only the edits the checker called supported; no verdict means refused."""
     verdicts = parse_json(_Verdicts, answer).verdicts
@@ -374,6 +390,8 @@ def _holds(e: Edit, lines: list[str], locked: set[int]) -> bool:
         return False
     if e.action == "rewrite" and e.line_n in locked:
         return False
+    if wording.ai_words_added(e.text, lines[e.line_n - 1]):
+        return False  # plain words: "used", not "leveraged"
     return supported_by(e.text, " ".join(lines[n - 1] for n in e.evidence))
 
 
