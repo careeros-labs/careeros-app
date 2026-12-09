@@ -46,6 +46,15 @@ async def default_profile(conn: AsyncConnection, workspace_id: UUID) -> tuple[UU
     return (row[0], row[1]) if row else None
 
 
+async def lock_profile(conn: AsyncConnection, workspace_id: UUID, profile_id: UUID) -> None:
+    """Holds the profile row until the transaction ends, so its facts change one writer at a
+    time."""
+    await conn.execute(
+        "SELECT 1 FROM profiles WHERE workspace_id = %s AND id = %s FOR UPDATE",
+        (workspace_id, profile_id),
+    )
+
+
 async def rename_profile(
     conn: AsyncConnection, workspace_id: UUID, profile_id: UUID, name: str
 ) -> dict[str, Any] | None:

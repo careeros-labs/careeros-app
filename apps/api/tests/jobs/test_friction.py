@@ -140,3 +140,7 @@ def test_long_hostile_text_is_read_in_well_under_half_a_second(text: str) -> Non
     skills_cpu = time.process_time() - started
     assert flags_cpu < 0.5, flags_cpu
     assert skills_cpu < 0.5, skills_cpu
+
+
+def test_a_task_named_twice_after_one_no_is_still_no_task() -> None:
+    assert "long_unpaid_task" not in friction("No take-home exercise; a 4 hour onsite.")

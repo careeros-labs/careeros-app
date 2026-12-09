@@ -91,7 +91,11 @@ async def get(pool: AsyncConnectionPool, kek: Kek, who: Principal, job_id: UUID)
         activity=ActivityOut(days_open=max(0, (datetime.now(UTC) - opened).days)),
         work_authorization=_work_authorization(row["facts"]),
         skills=JobSkillsOut(
-            **job_skills(f"{row['title']}\n{row['raw_text']}", (prefs or {}).get("skills") or [])
+            **job_skills(
+                f"{row['title']}\n{row['raw_text'] or ''}",
+                (prefs or {}).get("skills") or [],
+                row["company_name"],
+            )
         ),
     )
 

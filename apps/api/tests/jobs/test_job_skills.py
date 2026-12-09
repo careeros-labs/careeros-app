@@ -1,14 +1,19 @@
 """Job detail shows the skills a posting asks for, split into required and nice-to-have, and
 "I have this" adds one to the person's profile skills. Fictional data only."""
 
-from uuid import uuid7
+from uuid import UUID, uuid7
 
+import anyio
 import pytest
 from fastapi.testclient import TestClient
 from psycopg_pool import AsyncConnectionPool
 
+from careeros_api.identity import Principal
 from careeros_api.main import create_app
+from careeros_api.platform import crypto
+from careeros_api.platform.db import make_pool
 from careeros_api.platform.mail import MemoryMailer
+from careeros_api.profile.service import add_skill
 from careeros_api.settings import Settings
 from tests.conftest import DATA_KEY, World, as_role
 from tests.support.client import signed_in_client
@@ -88,3 +93,23 @@ async def test_adding_a_skill_needs_sign_in(world: World) -> None:
         response = client.post(ADD, json={"skill": "Kafka"})
     assert response.status_code == 401
     assert response.json()["error"]["code"] == "unauthenticated"
+
+
+async def test_two_quick_adds_both_land(world: World) -> None:
+    with signed_in_client(new_email()) as client:
+        profile_with(client, ["python"])
+        me = client.get("/api/v1/me").json()
+    who = Principal(user_id=UUID(me["id"]), workspace_id=UUID(me["workspace_id"]), session_hash=b"")
+    kek = crypto.load_kek(Settings(data_key=DATA_KEY))
+    pool = make_pool(as_role("careeros_app"), max_size=2)
+    await pool.open()
+    try:
+        async with anyio.create_task_group() as tasks:
+            for skill in ("Kafka", "Snowflake"):
+                tasks.start_soon(add_skill, pool, kek, who, skill)
+    finally:
+        await pool.close()
+    with signed_in_client(me["email"]) as client:
+        profile = client.get("/api/v1/profiles").json()[0]["id"]
+        skills = client.get(f"/api/v1/profiles/{profile}/preferences").json()["skills"]
+    assert sorted(skills) == ["Kafka", "Snowflake", "python"]

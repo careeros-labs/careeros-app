@@ -87,15 +87,24 @@ def _first(sentences: list[str], code: str, rule: Rule) -> Found | None:
 
 
 def _long_task(s: str) -> re.Match[str] | None:
-    task = next((m for m in _TASK.finditer(s) if not _NO.search(s[_tail(m) : m.start()])), None)
+    task = _first_task_not_refused(s)
     if task is None or _PAID.search(s):
         return None
     hours = [int(m[2] or m[1]) for m in _HOURS.finditer(s)]
     return task if hours and max(hours) >= LONG_TASK_HOURS else None
 
 
-def _tail(m: re.Match[str]) -> int:
-    return max(0, m.start() - _NO_REACH)
+def _first_task_not_refused(s: str) -> re.Match[str] | None:
+    """The first task word not after "no". A task word right after a refused one is refused too:
+    "No take-home exercise" names one task, not two."""
+    refused, end = False, -1
+    for m in _TASK.finditer(s):
+        joined = refused and not s[end : m.start()].strip(" -")
+        refused = joined or _NO.search(s[max(0, m.start() - _NO_REACH) : m.start()]) is not None
+        end = m.end()
+        if not refused:
+            return m
+    return None
 
 
 def _many_assessments(sentences: list[str]) -> Found | None:

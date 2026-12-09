@@ -4,6 +4,8 @@ from the dictionary (rules/skill_synonyms.json) plus the person's own skills. Fi
 
 import time
 
+import pytest
+
 from careeros_api.matching.coverage import job_skills, split_parts
 from careeros_api.matching.skills import known_skills
 
@@ -100,3 +102,55 @@ def test_long_hostile_text_is_read_quickly() -> None:
     started = time.process_time()
     job_skills("Python, Kafka and Go. " * 20_000 + "\n" * 50_000, ["Fivetran", "R"])
     assert time.process_time() - started < 2
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "We value swift delivery.",
+        "A typical workday starts at nine.",
+        "You spark ideas in the team.",
+        "Our office is a hive of activity.",
+        "You must be agile and calm.",
+    ],
+)
+def test_plain_words_are_not_skills(text: str) -> None:
+    out = job_skills(text, [])
+    assert out["required"] + out["nice_to_have"] == []
+
+
+def test_the_capitalised_names_are_still_skills() -> None:
+    text = "Swift, Spark, Hive, Workday and Agile teams."
+    assert names(job_skills(text, [])["required"]) == ["Swift", "Spark", "Hive", "Agile", "Workday"]
+
+
+def test_the_employers_own_name_is_not_a_skill() -> None:
+    out = job_skills("Oracle is hiring. You know Java.", [], company="Oracle")
+    assert names(out["required"]) == ["Java"]
+
+
+def test_a_skill_inside_a_longer_one_is_not_named_twice() -> None:
+    assert names(job_skills("Strong SQL Server skills.", [])["required"]) == ["SQL Server"]
+    assert names(job_skills("SQL Server and plain SQL.", [])["required"]) == ["SQL", "SQL Server"]
+
+
+@pytest.mark.parametrize(
+    ("posting", "mine"),
+    [("React", "React Native"), ("Java", "Java EE"), ("SQL Server", "SQL"), ("Terraform", "IaC")],
+)
+def test_i_have_counts_only_the_same_skill_or_one_that_implies_it(posting: str, mine: str) -> None:
+    out = job_skills(f"You know {posting}.", [mine])
+    assert [(i["name"], i["have"]) for i in out["required"] if i["name"] == posting] == [
+        (posting, False)
+    ]
+
+
+def test_another_name_of_the_same_skill_still_counts() -> None:
+    out = job_skills("You know PostgreSQL.", ["postgres"])
+    assert [(i["name"], i["have"]) for i in out["required"]] == [("PostgreSQL", True)]
+
+
+def test_each_clause_of_a_sentence_has_its_own_part() -> None:
+    out = job_skills("Python required; AWS preferred.", [])
+    assert names(out["required"]) == ["Python"]
+    assert names(out["nice_to_have"]) == ["AWS"]

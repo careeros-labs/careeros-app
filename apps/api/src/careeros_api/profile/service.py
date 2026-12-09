@@ -109,6 +109,8 @@ async def add_skill(pool: AsyncConnectionPool, kek: Kek, who: Principal, skill: 
         found = await repo.default_profile(conn, who.workspace_id)
         if found is None:
             raise NotFoundError
+        # Two quick clicks: the second waits here, then reads the first one's skills.
+        await repo.lock_profile(conn, who.workspace_id, found[0])
         facts = await _open_facts(conn, kek, who.workspace_id, *found, PREFIX + "skills")
         skills: list[str] = _values(facts, PREFIX).get("skills") or []
         if skill.casefold() in {s.casefold() for s in skills}:
