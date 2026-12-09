@@ -1,11 +1,12 @@
 import type { SavedSearchOut } from "@careeros/api-client";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
+import { useState } from "react";
 import { describe, expect, it } from "vitest";
 
 import { makeSavedSearch } from "../../mocks/saved-searches";
 import { renderScreens, server } from "../../mocks/test-server";
-import { GoQuiet } from "./go-quiet";
+import { GoQuiet, type QuietState } from "./go-quiet";
 
 const loud = makeSavedSearch({ id: "s1", name: "Data jobs", notify: true, fast_lane: true });
 const daily = makeSavedSearch({ id: "s2", name: "Remote Java", notify: true, fast_lane: false });
@@ -26,8 +27,13 @@ function fake(start: SavedSearchOut[]) {
   return sent;
 }
 
+function Holder() {
+  const [state, setState] = useState<QuietState | null>(null);
+  return <GoQuiet state={state} onChange={setState} />;
+}
+
 function open() {
-  return renderScreens({ "/": GoQuiet }, "/");
+  return renderScreens({ "/": Holder }, "/");
 }
 
 describe("Go quiet after a job", () => {
@@ -76,7 +82,10 @@ describe("Go quiet after a job", () => {
     open();
     fireEvent.click(await screen.findByRole("button", { name: "Go quiet" }));
     expect(await screen.findByText(/Alerts are off for 1 saved search\./)).toBeTruthy();
-    expect(screen.getByRole("alert").textContent).toContain("That did not work");
+    expect(screen.getByText(/Alerts stayed on for 1 saved search\. Turn them off in/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Saved searches" }).getAttribute("href")).toBe(
+      "/saved-searches",
+    );
     fireEvent.click(screen.getByRole("button", { name: "Turn alerts back on" }));
     await waitFor(() =>
       expect(sent).toEqual([
