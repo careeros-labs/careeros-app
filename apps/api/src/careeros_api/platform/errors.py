@@ -132,6 +132,12 @@ class FastLaneTakenError(AppError):
     message = "Another saved search is your Fast lane. Turn that one off first."
 
 
+class TooManySkillsError(AppError):
+    status = 422
+    code = "validation_failed"
+    message = "Your profile has 100 skills. Remove one first."
+
+
 class InvalidVersionError(AppError):
     status = 422
     code = "validation_failed"

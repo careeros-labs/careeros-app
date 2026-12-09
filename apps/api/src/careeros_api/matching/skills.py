@@ -19,6 +19,20 @@ def synonyms() -> dict[str, Any]:
     return data
 
 
+def known_skills() -> list[str]:
+    """The skills dictionary a posting is read for, written the way people write them."""
+    known: list[str] = synonyms()["known"]
+    return known
+
+
+def has_skill(skill: str, text: str) -> bool:
+    """Short skills (Go, R, C) need their own capitals and a whole word (exact_word). Longer
+    skills match as whole words in any case, also by their other names (Postgres = PostgreSQL)."""
+    if len(skill.strip()) <= 2:
+        return exact_word(skill.strip(), text)
+    return mentions(skill, text)
+
+
 def mentions(skill: str, text: str) -> bool:
     exact, other = _patterns(skill)
     return other.search(text) is not None or any(exact_word(word, text) for word in exact)

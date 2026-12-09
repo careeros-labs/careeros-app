@@ -27,6 +27,7 @@ from careeros_api.jobs.schemas import (
     JobCard,
     JobDetail,
     JobSearchOut,
+    JobSkillsOut,
     Level,
     LevelFact,
     Money,
@@ -44,6 +45,7 @@ from careeros_api.jobs.schemas import (
     Workplace,
 )
 from careeros_api.matching import score
+from careeros_api.matching.coverage import job_skills
 from careeros_api.platform.crypto import Kek
 from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.errors import NotBuiltError, NotFoundError, NothingToCaptureError
@@ -88,6 +90,9 @@ async def get(pool: AsyncConnectionPool, kek: Kek, who: Principal, job_id: UUID)
         source=SourceOut(name=row["source"], url=row["url"]),
         activity=ActivityOut(days_open=max(0, (datetime.now(UTC) - opened).days)),
         work_authorization=_work_authorization(row["facts"]),
+        skills=JobSkillsOut(
+            **job_skills(f"{row['title']}\n{row['raw_text']}", (prefs or {}).get("skills") or [])
+        ),
     )
 
 

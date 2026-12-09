@@ -230,11 +230,27 @@ class ActivityOut(BaseModel):
     days_open: int
 
 
+class SkillAsked(BaseModel):
+    name: str
+    quote: str  # the posting's sentence that asks for it (at most 120 characters)
+    have: bool  # in your profile skills (also by another name: Postgres = PostgreSQL)
+
+
+class JobSkillsOut(BaseModel):
+    """Skills from the skills dictionary and your own skills that the posting names. Required
+    unless the posting puts them under a nice-to-have heading or says "is a plus"."""
+
+    required: list[SkillAsked]
+    nice_to_have: list[SkillAsked]
+    summary: str  # "You match 6 of 8 required skills and 2 of 5 nice-to-have."
+
+
 class JobDetail(JobCard):
     description: str
     source: SourceOut
     activity: ActivityOut
     work_authorization: WorkAuthorizationOut
+    skills: JobSkillsOut
 
 
 class JobSearchOut(BaseModel):
