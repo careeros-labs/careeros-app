@@ -1621,6 +1621,7 @@ export type ListInterviewsParams = {
 };
 
 export type SearchJobsParams = {
+  /** Words, or a search language: "exact phrase", a OR b (capital OR), -word to leave out, company:, title:, skill: (a whole word); a field takes a quoted value too (company:"Example Bank"). Plain words are one text, as before. Text it cannot read (an unclosed quote, company: alone) is searched as plain text. */
   q?: string | null;
   location?: string | null;
   workplace?: ('remote' | 'hybrid' | 'onsite')[] | null;

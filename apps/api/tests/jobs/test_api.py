@@ -1,5 +1,6 @@
 """Job search and detail: filters, paging, facts with proof, private jobs staying private."""
 
+import random
 from uuid import UUID, uuid7
 
 import psycopg
@@ -152,3 +153,46 @@ async def test_co_srch_01_percent_and_underscore_are_plain_characters(
         underscore = client.get("/api/v1/jobs/search", params={"q": f"{marker[:3]}_{marker[4:]}"})
     assert percent["items"] == []
     assert underscore.json()["items"] == []
+
+
+@pytest.mark.parametrize(
+    ("q", "expected"),
+    [
+        ('"react engineer" {m}', ["React Engineer"]),
+        ("{m} java OR typescript", ["React Engineer", "Java Developer"]),
+        ("{m} -analyst", ["React Engineer", "Java Developer"]),
+        ('{m} -"spring boot"', ["Data Analyst", "React Engineer"]),
+        ("title:{m} title:data", ["Data Analyst"]),
+        ('company:"example health {m}" title:java', ["Java Developer"]),
+        ('{m} -company:"Example Health"', []),
+        ("{m} skill:spring skill:c2c", ["Java Developer"]),
+        ("{m} skill:spr", []),  # a skill is a whole word
+        ("{m} skill:SQL OR skill:typescript", ["Data Analyst", "React Engineer"]),
+        ("company:{m}%", []),
+        ("skill:{m}.", []),
+    ],
+)
+async def test_co_srch_01_search_language(
+    ingest_pool: AsyncConnectionPool, world: World, q: str, expected: list[str]
+) -> None:
+    marker = await seed(ingest_pool)
+    with signed_in_client("ravi@example.com") as client:
+        body = client.get("/api/v1/jobs/search", params={"q": q.format(m=marker)}).json()
+    assert titles(body) == expected
+
+
+async def test_co_srch_01_broken_search_text_still_answers(
+    ingest_pool: AsyncConnectionPool, world: World
+) -> None:
+    marker = await seed(ingest_pool)
+    odd = ['"', "-", "company:", 'skill:"', "OR", "-OR", "c++ (x|y)* [a", "\\"]
+    odd += ["'; DROP TABLE jobs"]
+    odd += ['skill:"c++ (x|y)* [a{2,"', "skill:\\", "-skill:***=", "skill:é\u0301"]
+    pieces = ['"', "-", "OR", "company:", "skill:", "title:", "a", "+", "\\", "(", "[", "%"]
+    rng = random.Random(11)  # noqa: S311 - a fixed seed for repeatable fuzz text, not secrets
+    odd += ["".join(rng.choice([*pieces, " "]) for _ in range(12)) for _ in range(20)]
+    with signed_in_client("ravi@example.com") as client:
+        for q in odd:
+            assert client.get("/api/v1/jobs/search", params={"q": q}).status_code == 200, q
+        unclosed = client.get("/api/v1/jobs/search", params={"q": f'title:"{marker}'}).json()
+    assert titles(unclosed) == ["Data Analyst", "React Engineer", "Java Developer"]
