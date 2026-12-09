@@ -55,12 +55,42 @@ describe("Submit card", () => {
     await waitFor(() => expect(card()).toContain("Ravi Kumar"));
     expect(card()).toContain("Data Engineer · 8 years of experience");
     expect(card()).toContain("Austin, TX");
-    expect(card()).toContain("Rate: $65/hr C2C · $55.50/hr W2");
+    // The floor is the lowest pay the person accepts: it is never on the card by itself.
+    expect(card()).not.toContain("Rate");
+    expect(card()).not.toContain("$65");
     expect(card()).toContain("Available: 2 weeks after an offer");
     expect(card()).toContain("Notice: 2 weeks");
     expect(card()).toContain("Top skills: Python, Spark");
     expect(card()).not.toContain("Work status");
-    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(screen.queryByRole("checkbox", { name: /work status/ })).toBeNull();
+  });
+
+  it("shows a rate only after the person turns it on, starting from the floor they can raise", async () => {
+    person({
+      ...PREFERENCES,
+      rate_floors: [
+        { tax_term: "c2c", amount: "65", currency: "USD", period: "hour" },
+        { tax_term: "w2", amount: "55.50", currency: "USD", period: "hour" },
+      ],
+    });
+    open();
+    await waitFor(() => expect(card()).toContain("Ravi Kumar"));
+    const tick = screen.getByRole("checkbox", { name: "Show a rate on this card" });
+    expect((tick as HTMLInputElement).checked).toBe(false);
+    expect(screen.queryByRole("textbox", { name: /rate/ })).toBeNull();
+
+    fireEvent.click(tick);
+    const c2c = screen.getByRole<HTMLInputElement>("textbox", { name: "C2C rate (USD per hour)" });
+    expect(c2c.value).toBe("65");
+    expect(card()).toContain("Rate: $65/hr C2C · $55.50/hr W2");
+
+    fireEvent.change(c2c, { target: { value: "80" } });
+    expect(card()).toContain("Rate: $80/hr C2C · $55.50/hr W2");
+
+    fireEvent.change(c2c, { target: { value: "eighty" } });
+    expect(card()).toContain("Rate: $55.50/hr W2");
+    expect(screen.getByText("Enter an amount like 85 or 85.50.")).toBeTruthy();
+    expect(c2c.getAttribute("aria-invalid")).toBe("true");
   });
 
   it("shows the work status only after the person turns it on", async () => {

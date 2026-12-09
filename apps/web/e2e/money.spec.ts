@@ -113,8 +113,10 @@ test("Ravi fills in a rate on his profile, then copies his submit card", async (
 
   await page.goBack();
   const card = page.getByRole("region", { name: "Your submit card" });
-  await expect(card).toContainText("Rate: $65/hr C2C");
-  await expect(page.getByRole("checkbox")).toHaveCount(0);
+  await expect(card).not.toContainText("Rate");
+  await page.getByRole("checkbox", { name: "Show a rate on this card" }).check();
+  await page.getByRole("textbox", { name: "C2C rate (USD per hour)" }).fill("80");
+  await expect(card).toContainText("Rate: $80/hr C2C");
   await expect(page.getByRole("button", { name: "Copy card" })).toBeEnabled();
   await expectNoSeriousAccessibilityProblems(page);
 });
