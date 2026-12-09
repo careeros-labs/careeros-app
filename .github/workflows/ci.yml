@@ -30,6 +30,8 @@ jobs:
           cache: pnpm
       - run: make setup
       - run: make check
+      - run: pnpm --dir apps/web exec playwright install --with-deps chromium
+      - run: make e2e
   audit:
     runs-on: ubuntu-latest
     timeout-minutes: 5
