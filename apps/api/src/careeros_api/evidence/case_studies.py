@@ -96,6 +96,19 @@ def filled_from(stories: list[EvidenceOut]) -> dict[str, Any]:
     }
 
 
+def _with_sources(study: CaseStudyOut, stories: dict[UUID, EvidenceOut]) -> CaseStudyOut:
+    """Built from confirmed stories only: say how many were deleted or unconfirmed since."""
+    study.sources_missing = sum(
+        1 for i in study.evidence_ids if i not in stories or not stories[i].verified
+    )
+    return study
+
+
+async def _answer(conn: AsyncConnection, dek: bytes, who: Principal, row_id: UUID) -> CaseStudyOut:
+    study = _out(dek, who, (await _rows(conn, who, row_id))[0])
+    return _with_sources(study, await items_by_id(conn, dek, who))
+
+
 async def list_case_studies(
     pool: AsyncConnectionPool, kek: Kek, who: Principal
 ) -> CaseStudyListOut:
@@ -103,15 +116,7 @@ async def list_case_studies(
         rows = await _rows(conn, who)
         dek = await crypto.data_key(conn, kek, who.user_id) if rows else b""
         stories = await items_by_id(conn, dek, who) if rows else {}
-    items = []
-    for row in rows:
-        study = _out(dek, who, row)
-        # Built from confirmed stories only: say when one was deleted or unconfirmed since.
-        study.sources_missing = sum(
-            1 for i in study.evidence_ids if i not in stories or not stories[i].verified
-        )
-        items.append(study)
-    return CaseStudyListOut(items=items)
+    return CaseStudyListOut(items=[_with_sources(_out(dek, who, row), stories) for row in rows])
 
 
 async def create(
@@ -136,7 +141,7 @@ async def create(
                 [s.id for s in stories],
             ),
         )
-        return _out(dek, who, (await _rows(conn, who, row_id))[0])
+        return await _answer(conn, dek, who, row_id)
 
 
 async def update(
@@ -168,7 +173,7 @@ async def update(
             " updated_at = now() WHERE workspace_id = %s AND id = %s",
             (_seal(dek, who, row_id, text), ids, who.workspace_id, row_id),
         )
-        return _out(dek, who, (await _rows(conn, who, row_id))[0])
+        return await _answer(conn, dek, who, row_id)
 
 
 async def delete(pool: AsyncConnectionPool, who: Principal, row_id: UUID) -> None:
