@@ -99,6 +99,30 @@ describe("Contracts", () => {
     expect(screen.getByText(/Planned end 31 Jul 2027/)).toBeTruthy();
   });
 
+  it("asks first even when Enter is pressed in the reason", async () => {
+    const fake = api();
+    openContract();
+    const end = await screen.findByRole("form", { name: "End the contract" });
+    fireEvent.change(within(end).getByLabelText("Reason (optional)"), {
+      target: { value: "Budget cut." },
+    });
+    fireEvent.submit(end); // what Enter in the only text field does
+    expect(await within(end).findByRole("button", { name: "Yes, end it" })).toBeTruthy();
+    expect(fake.contracts[0]?.status).toBe("active");
+  });
+
+  it("moves focus to the question and back", async () => {
+    api();
+    openContract();
+    const end = await screen.findByRole("form", { name: "End the contract" });
+    fireEvent.click(within(end).getByRole("button", { name: "End the contract" }));
+    const yes = within(end).getByRole("button", { name: "Yes, end it" });
+    await waitFor(() => expect(document.activeElement).toBe(yes));
+    fireEvent.click(within(end).getByRole("button", { name: "Keep it open" }));
+    const again = within(end).getByRole("button", { name: "End the contract" });
+    await waitFor(() => expect(document.activeElement).toBe(again));
+  });
+
   it("can keep a contract open after asking to end it", async () => {
     const fake = api();
     openContract();
