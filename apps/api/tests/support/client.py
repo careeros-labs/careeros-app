@@ -5,6 +5,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from typing import Any
 
+import httpx2
 import psycopg
 from fastapi.testclient import TestClient
 from psycopg.conninfo import make_conninfo
@@ -13,15 +14,20 @@ from pydantic import SecretStr
 from careeros_api.main import create_app
 from careeros_api.platform.mail import MemoryMailer
 from careeros_api.settings import Settings
-from tests.conftest import ADMIN_URL, DATA_KEY, TEST_DB, as_role
+from tests.conftest import ADMIN_URL, DATA_KEY, LEGAL_LOG_KEY, TEST_DB, as_role
 
 
 @contextmanager
 def signed_in_client(
-    email: str, extension_redirects: str = "", *, accept: bool = True, **changes: Any
+    email: str,
+    extension_redirects: str = "",
+    *,
+    accept: bool = True,
+    google_http: httpx2.AsyncClient | None = None,
+    **changes: Any,
 ) -> Iterator[TestClient]:
     """accept=False leaves a new person at the 18+ / terms question, for the gate's own tests.
-    `changes` are more settings, such as a small rate limit."""
+    `changes` are more settings, such as a small rate limit; google_http is a fake Google."""
     mailer = MemoryMailer()
     settings = Settings(
         env="dev",
@@ -29,6 +35,7 @@ def signed_in_client(
         queue_database_url=as_role("careeros_queue"),
         secret_key=SecretStr("test-only-secret"),
         data_key=DATA_KEY,
+        legal_log_key=LEGAL_LOG_KEY,
         allowed_emails=email,
         extension_redirects=extension_redirects,
         **changes,
@@ -36,7 +43,9 @@ def signed_in_client(
     # Many tests sign in as the same person; clear old links so the 3-an-hour limit never bites.
     with psycopg.connect(make_conninfo(ADMIN_URL, dbname=TEST_DB), autocommit=True) as conn:
         conn.execute("DELETE FROM magic_link_tokens WHERE email = %s", (email,))
-    with TestClient(create_app(settings, mailer), base_url="https://testserver") as client:
+    with TestClient(
+        create_app(settings, mailer, google_http), base_url="https://testserver"
+    ) as client:
         client.post("/auth/email/start", json={"email": email})
         token = re.search(r"#token=(\S+)", mailer.sent[-1].body)
         assert token is not None

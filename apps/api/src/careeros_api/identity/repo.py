@@ -23,14 +23,21 @@ async def consume_magic_link(conn: AsyncConnection, token_hash: bytes) -> str | 
 
 async def sign_in(
     conn: AsyncConnection, provider: str, subject: str, email: str
-) -> tuple[UUID, UUID]:
+) -> tuple[UUID, UUID] | None:
+    """(user, workspace); None when the account is deleted or already has another identity of
+    this provider."""
     cur = await conn.execute(
         "SELECT user_id, workspace_id FROM identity_sign_in(%s, %s, %s)", (provider, subject, email)
     )
     row = await cur.fetchone()
-    if row is None:
-        raise RuntimeError("identity_sign_in returned no row")
-    return row[0], row[1]
+    return (row[0], row[1]) if row else None
+
+
+async def account_email(conn: AsyncConnection, provider: str, subject: str) -> str | None:
+    """The sign-in address of the account this outside identity is linked to, if any."""
+    cur = await conn.execute("SELECT identity_account_email(%s, %s)", (provider, subject))
+    row = await cur.fetchone()
+    return row[0] if row else None
 
 
 async def create_session(
@@ -116,14 +123,16 @@ async def create_oauth_code(
 
 async def use_oauth_code(
     conn: AsyncConnection, code_hash: bytes
-) -> tuple[str, str, str, list[str]] | None:
-    """Spends the code; returns (client_id, redirect_uri, code_challenge, scopes)."""
+) -> tuple[str, str, str, list[str], UUID, UUID] | None:
+    """Spends the code; returns (client_id, redirect_uri, code_challenge, scopes, user_id,
+    workspace_id)."""
     cur = await conn.execute(
-        "SELECT client_id, redirect_uri, code_challenge, scopes FROM oauth_code_use(%s)",
+        "SELECT client_id, redirect_uri, code_challenge, scopes, user_id, workspace_id"
+        " FROM oauth_code_use(%s)",
         (code_hash,),
     )
     row = await cur.fetchone()
-    return (row[0], row[1], row[2], row[3]) if row else None
+    return (row[0], row[1], row[2], row[3], row[4], row[5]) if row else None
 
 
 async def start_oauth_grant(
@@ -132,13 +141,14 @@ async def start_oauth_grant(
     pair: tuple[bytes, bytes],
     ttls: tuple[timedelta, ...],
     jkt: str | None,
-) -> bool:
-    """jkt = the DPoP key thumbprint the grant is bound to; None = a Bearer grant."""
+) -> UUID | None:
+    """The new grant's id, or None. jkt = the DPoP key thumbprint the grant is bound to; None = a
+    Bearer grant."""
     cur = await conn.execute(
         "SELECT oauth_grant_start(%s, %s, %s, %s, %s, %s)", (code_hash, *pair, *ttls, jkt)
     )
     row = await cur.fetchone()
-    return bool(row and row[0])
+    return row[0] if row else None
 
 
 async def refresh_oauth(
@@ -177,5 +187,10 @@ async def use_dpop_jti(conn: AsyncConnection, jti_hash: bytes, ttl: timedelta) -
     return bool(row and row[0])
 
 
-async def revoke_oauth(conn: AsyncConnection, token_hash: bytes) -> None:
-    await conn.execute("SELECT oauth_revoke(%s)", (token_hash,))
+async def revoke_oauth(conn: AsyncConnection, token_hash: bytes) -> tuple[UUID, UUID, UUID] | None:
+    """(grant_id, user_id, workspace_id) of the grant this ended; None = nothing was live."""
+    cur = await conn.execute(
+        "SELECT grant_id, user_id, workspace_id FROM oauth_revoke_grant(%s)", (token_hash,)
+    )
+    row = await cur.fetchone()
+    return (row[0], row[1], row[2]) if row else None

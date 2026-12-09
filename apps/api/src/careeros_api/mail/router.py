@@ -1,0 +1,307 @@
+"""Mail endpoints: connect Gmail read-only, its status, sync now, disconnect, and the job-mail
+inbox with its suggestions."""
+
+import hmac
+import logging
+from typing import Annotated
+from uuid import UUID
+
+import httpx2
+import psycopg
+from fastapi import APIRouter, Depends, Header, Query, Request, Response
+from fastapi.responses import RedirectResponse
+from psycopg_pool import AsyncConnectionPool
+
+from careeros_api.identity import Principal, signed_in, signed_in_write
+from careeros_api.identity.google import FLOW_SECONDS, GoogleError, identity_in, swap_code
+from careeros_api.mail import gmail, inbox, service
+from careeros_api.mail.schemas import (
+    MailConnectOut,
+    MailMessageDetailOut,
+    MailMessageListOut,
+    MailMessageOut,
+    MailPauseIn,
+    MailStatusOut,
+)
+from careeros_api.mail.signals import MailCategory
+from careeros_api.platform import limits
+from careeros_api.platform.crypto import UnreadableError
+from careeros_api.platform.errors import (
+    AppError,
+    ErrorOut,
+    InvalidVersionError,
+    MailNotConfiguredError,
+    NotAllowedError,
+)
+from careeros_api.platform.pagination import DEFAULT_LIMIT, MAX_LIMIT
+
+logger = logging.getLogger(__name__)
+
+GMAIL_COOKIE = "__Host-gmail"
+SETTINGS_PAGE = "/settings"
+# What can really go wrong after the code swap; anything else is a bug and is not caught.
+KNOWN_FAILURES = (GoogleError, AppError, psycopg.Error, httpx2.HTTPError, UnreadableError)
+
+router = APIRouter(prefix="/api/v1/mail", tags=["mail"], responses={401: {"model": ErrorOut}})
+
+
+def _pool(request: Request) -> AsyncConnectionPool:
+    pool: AsyncConnectionPool = request.app.state.pool
+    return pool
+
+
+@router.post(
+    "/connect/google",
+    operation_id="connectGmail",
+    responses={403: {"model": ErrorOut}, 503: {"model": ErrorOut}},
+)
+async def connect_gmail(
+    request: Request, response: Response, who: Annotated[Principal, Depends(signed_in_write)]
+) -> MailConnectOut:
+    """The Google page that asks to read this person's Gmail (gmail.readonly only, offline,
+    PKCE); the web app opens it as a full-page visit. 403 not_allowed when the person's address
+    is not on CAREEROS_GMAIL_ALLOWED_EMAILS (empty = nobody); 503 not_configured without a
+    Google client."""
+    settings = request.app.state.settings
+    if not settings.google_sign_in:
+        raise MailNotConfiguredError
+    if not await service.may_connect(_pool(request), settings, who):
+        raise NotAllowedError
+    flow = gmail.new_flow(who.user_id)
+    response.set_cookie(
+        GMAIL_COOKIE,
+        gmail.seal(request.app.state.secret, flow),
+        max_age=FLOW_SECONDS,
+        path="/",
+        secure=True,
+        httponly=True,
+        samesite="lax",  # Google's redirect back is a top-level GET from another site.
+    )
+    return MailConnectOut(authorization_url=gmail.authorize_url(settings, flow))
+
+
+@router.get(
+    "/callback/google",
+    operation_id="finishGmailConnect",
+    status_code=302,
+    response_class=RedirectResponse,
+    responses={302: {"description": "To /settings?mail=connected or /settings?mail_error=<code>"}},
+)
+async def finish_gmail_connect(
+    request: Request,
+    code: Annotated[str | None, Query(max_length=2000)] = None,
+    state: Annotated[str | None, Query(max_length=200)] = None,
+    error: Annotated[str | None, Query(max_length=200)] = None,
+) -> Response:
+    """Google sends the browser here. Connected: the refresh token is stored sealed and the browser
+    goes to /settings?mail=connected. Otherwise /settings?mail_error= with one of not_configured,
+    unauthenticated, acceptance_required, rate_limited, denied, bad_state, wrong_person,
+    google_unavailable, bad_token, scope_missing, not_allowed, internal."""
+    try:
+        await _connect(request, code, state, error)
+    except GoogleError as exc:
+        target = f"{SETTINGS_PAGE}?mail_error={exc.code}"
+    except KNOWN_FAILURES as exc:  # a person lands here from Google; a 500 page strands them
+        logger.warning("mail.connect_failed", extra={"error": type(exc).__name__})
+        target = f"{SETTINGS_PAGE}?mail_error=internal"
+    else:
+        target = f"{SETTINGS_PAGE}?mail=connected"
+    response = RedirectResponse(target, status_code=302)
+    response.delete_cookie(GMAIL_COOKIE, path="/", secure=True, httponly=True, samesite="lax")
+    return response
+
+
+async def _connect(
+    request: Request, code: str | None, state: str | None, error: str | None
+) -> None:
+    app = request.app
+    settings = app.state.settings
+    if not settings.google_sign_in:
+        raise GoogleError("not_configured")
+    try:
+        who = await signed_in(request)
+    except AppError as exc:
+        raise GoogleError(exc.code) from exc
+    if error is not None:
+        raise GoogleError("denied")
+    flow = gmail.unseal(app.state.secret, request.cookies.get(GMAIL_COOKIE))
+    if flow is None or state is None or not hmac.compare_digest(state, flow.state) or not code:
+        raise GoogleError("bad_state")
+    if flow.user_id != str(who.user_id):
+        raise GoogleError("wrong_person")
+    http = app.state.google_http
+    answer = await swap_code(settings, http, code, flow.verifier, gmail.callback_url(settings))
+    try:
+        scopes, refresh_token = _granted(answer)
+        found = await identity_in(settings, http, app.state.google_keys, answer, flow.nonce)
+        if found.email not in settings.gmail_allowed_set:
+            raise GoogleError("not_allowed")
+        await service.save(_pool(request), app.state.kek, who, found.email, scopes, refresh_token)
+    except KNOWN_FAILURES:
+        # Not kept, so not left valid at Google either.
+        await _revoke_unused(http, answer, who)
+        raise
+
+
+async def _revoke_unused(
+    http: httpx2.AsyncClient, answer: dict[str, object], who: Principal
+) -> None:
+    token = answer.get("refresh_token") or answer.get("access_token")
+    if isinstance(token, str) and not await gmail.revoke(http, token):
+        logger.warning("mail.revoke_failed", extra={"user_id": str(who.user_id)})
+
+
+def _granted(answer: dict[str, object]) -> tuple[list[str], str]:
+    """The scopes Google really granted (gmail.readonly must be one) and the refresh token."""
+    scope, refresh_token = answer.get("scope"), answer.get("refresh_token")
+    scopes = scope.split() if isinstance(scope, str) else []
+    if gmail.READONLY not in scopes:
+        raise GoogleError("scope_missing")
+    if not isinstance(refresh_token, str) or not refresh_token:
+        raise GoogleError("bad_token")
+    return scopes, refresh_token
+
+
+@router.get("/status", operation_id="getMailStatus")
+async def get_mail_status(
+    request: Request, who: Annotated[Principal, Depends(signed_in)]
+) -> MailStatusOut:
+    """Whether a mailbox is connected, which one, what Google allowed, and whether this person
+    may connect one."""
+    return await service.status(_pool(request), request.app.state.settings, who)
+
+
+@router.delete("", operation_id="disconnectMail", status_code=204)
+async def disconnect_mail(
+    request: Request,
+    who: Annotated[Principal, Depends(signed_in_write)],
+    delete_data: Annotated[
+        bool,
+        Query(
+            description="Also delete the job mail CareerOS kept and the jobs that came only from"
+            " it; a job with an application stays"
+        ),
+    ] = False,
+) -> Response:
+    """Forgets the connection here and asks Google to revoke it; done here even when Google cannot
+    be reached. Already disconnected: 204 too."""
+    app = request.app
+    await service.disconnect(_pool(request), app.state.kek, app.state.google_http, who, delete_data)
+    return Response(status_code=204)
+
+
+@router.post(
+    "/sync",
+    operation_id="syncMailNow",
+    status_code=202,
+    responses={409: {"model": ErrorOut}},
+)
+async def sync_mail_now(
+    request: Request, who: Annotated[Principal, Depends(signed_in_write)]
+) -> Response:
+    """Read new mail now instead of at the next regular sync; it starts within seconds. Once a
+    minute per person (429 rate_limited with Retry-After); 409 mail_not_connected without a
+    mailbox, or when it must be connected again; 409 mail_paused while reading is paused."""
+    limit = request.app.state.settings.limit_mail_sync_per_user
+    await limits.enforce(request, "mail_sync:user", str(who.user_id), limit, limits.MINUTE)
+    await service.request_sync(_pool(request), who)
+    return Response(status_code=202)
+
+
+@router.patch("", operation_id="updateMail", responses={409: {"model": ErrorOut}})
+async def update_mail(
+    body: MailPauseIn, request: Request, who: Annotated[Principal, Depends(signed_in_write)]
+) -> MailStatusOut:
+    """Pause or resume mail reading (cookie + CSRF). Paused: no syncs, and Sync now answers 409
+    mail_paused. 409 mail_not_connected without a mailbox."""
+    await service.set_paused(_pool(request), who, body.paused)
+    return await service.status(_pool(request), request.app.state.settings, who)
+
+
+INBOX_ERRORS: dict[int | str, dict[str, object]] = {
+    403: {"model": ErrorOut},
+    404: {"model": ErrorOut},
+    429: {"model": ErrorOut},
+}
+
+
+@router.get("/messages", operation_id="listMailMessages", responses=INBOX_ERRORS)
+async def list_mail_messages(
+    request: Request,
+    who: Annotated[Principal, Depends(signed_in)],
+    category: MailCategory | None = None,
+    cursor: Annotated[str | None, Query(max_length=200)] = None,
+    limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = DEFAULT_LIMIT,
+) -> MailMessageListOut:
+    """The person's kept job mail, newest first, with each mail's open suggestions; never a
+    body. 429 rate_limited with Retry-After when over the per-minute reads."""
+    state = request.app.state
+    return await inbox.messages(state.pool, state.kek, who, category, cursor, limit)
+
+
+@router.get(
+    "/messages/{mail_id}",
+    operation_id="getMailMessage",
+    responses={**INBOX_ERRORS, 409: {"model": ErrorOut}, 502: {"model": ErrorOut}},
+)
+async def get_mail_message(
+    mail_id: UUID, request: Request, who: Annotated[Principal, Depends(signed_in)]
+) -> MailMessageDetailOut:
+    """One kept job mail with its text, as plain text. A vendor requirement opens from its
+    stored text; any other mail is read again from Gmail now and not stored. 404 not_found when
+    it is not this person's, 404 mail_gone when Gmail no longer has it; 409 mail_not_connected
+    (no mailbox, or Google refused it) or mail_paused; 502 upstream_unavailable when Gmail
+    failed or is busy."""
+    state = request.app.state
+    google = inbox.Google(state.settings, state.google_http)
+    return await inbox.message(state.pool, state.kek, google, who, mail_id)
+
+
+@router.post(
+    "/suggestions/{suggestion_id}/confirm",
+    operation_id="confirmMailSuggestion",
+    responses={**INBOX_ERRORS, 409: {"model": ErrorOut}, 422: {"model": ErrorOut}},
+)
+async def confirm_mail_suggestion(
+    suggestion_id: UUID,
+    request: Request,
+    who: Annotated[Principal, Depends(signed_in_write)],
+    if_match: Annotated[
+        str | None,
+        Header(
+            max_length=20,
+            description='For a stage move: the application\'s ETag you loaded, e.g. "3"',
+        ),
+    ] = None,
+) -> MailMessageOut:
+    """Do what the suggestion says (cookie + CSRF). stage: moves the application through the
+    tracker; needs If-Match (422 without, 409 conflict when the application changed). round: adds
+    the interview round to the mail's application (409 mail_not_linked without one). link: links
+    the mail to that application. 409 suggestion_decided when it was confirmed or dismissed
+    already. Returns the mail as it is now."""
+    state = request.app.state
+    version = _version(if_match) if if_match is not None else None
+    return await inbox.confirm(state.pool, state.kek, who, suggestion_id, version)
+
+
+@router.post(
+    "/suggestions/{suggestion_id}/dismiss",
+    operation_id="dismissMailSuggestion",
+    responses={**INBOX_ERRORS, 409: {"model": ErrorOut}},
+)
+async def dismiss_mail_suggestion(
+    suggestion_id: UUID, request: Request, who: Annotated[Principal, Depends(signed_in_write)]
+) -> MailMessageOut:
+    """Say no to the suggestion (cookie + CSRF); nothing else changes."""
+    state = request.app.state
+    return await inbox.dismiss(state.pool, state.kek, who, suggestion_id)
+
+
+def _version(if_match: str) -> int:
+    """Reads "3", W/"3" or 3."""
+    # shortcut: third copy (applications/router.py, interviews/router.py); move all three into
+    # platform/ in a refactor PR of its own.
+    tag = if_match.strip().removeprefix("W/").strip('"')
+    if not (tag.isascii() and tag.isdigit()):
+        raise InvalidVersionError
+    return int(tag)
