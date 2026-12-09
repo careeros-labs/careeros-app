@@ -22,7 +22,7 @@ export function Layout({ children }: { children: ReactNode }) {
   );
 }
 
-// One cache for all server data (rules: server state lives only in TanStack Query).
+// Shared cache for server data.
 const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000 } } });
 
 export default function App() {
