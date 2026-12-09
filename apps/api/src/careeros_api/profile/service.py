@@ -1,12 +1,13 @@
-"""Profiles, their preferences and contact details (stored as versioned facts), resume uploads,
-and the fill snapshot the browser extension reads.
+"""Profiles, their preferences, contact details and saved answers (stored as versioned facts),
+resume uploads, and what the browser extension reads to fill forms.
 
-Resume files and text, the work status and every contact value are stored sealed with the
-owner's data key (platform/crypto.py) and opened only here, when the API needs them.
+Resume files and text, the work status, every contact value and every answer are stored sealed
+with the owner's data key (platform/crypto.py) and opened only here, when the API needs them.
 """
 
 import hashlib
 import json
+from datetime import datetime
 from typing import Any
 from uuid import UUID, uuid7
 
@@ -18,13 +19,25 @@ from careeros_api.identity import Principal, account_of
 from careeros_api.platform import crypto, legal_log
 from careeros_api.platform.crypto import Kek
 from careeros_api.platform.db import scoped_tx
-from careeros_api.platform.errors import ConsentRequiredError, NotFoundError, UrlNotAllowedError
+from careeros_api.platform.errors import (
+    AppError,
+    ConsentRequiredError,
+    NotFoundError,
+    UrlNotAllowedError,
+)
 from careeros_api.platform.net import check_link
-from careeros_api.profile import repo
+from careeros_api.profile import answers, repo
 from careeros_api.profile.resume_text import file_type, text_lines
 from careeros_api.profile.schemas import (
+    CHOICE_FIELDS,
+    AnswerIn,
+    AnswerListOut,
+    AnswerOut,
     ContactDetails,
     FillSnapshot,
+    FormQuestion,
+    MatchItem,
+    MatchOut,
     Preferences,
     ProfileOut,
     ResumeLine,
@@ -45,6 +58,21 @@ PHONE_KEYS = ("contact.phone", "contact.phone_consent")
 LINK_SITES = {"linkedin_url": "linkedin.com", "github_url": "github.com", "website_url": None}
 # A form asks for one expected rate: contractors' C2C rate first, then W2, 1099, full-time.
 RATE_ORDER = ("c2c", "w2", "1099", "full_time")
+# The answer bank: every value is sealed (answers can hold work status and EEO facts).
+ANSWER = "answer."
+MAX_TEXT = 2000
+MAX_YEARS = 60
+
+
+class AnswerNotValidError(AppError):
+    """Same body as a request validation error, for rules that depend on the key."""
+
+    status = 422
+    code = "validation_failed"
+    message = "Some fields are not valid."
+
+    def __init__(self, field: str, msg: str) -> None:
+        super().__init__(fields=[{"loc": ["body", field], "msg": msg}])
 
 
 async def list_profiles(pool: AsyncConnectionPool, who: Principal) -> list[ProfileOut]:
@@ -235,6 +263,122 @@ async def fill_snapshot(pool: AsyncConnectionPool, kek: Kek, who: Principal) -> 
     )
 
 
+async def list_answers(
+    pool: AsyncConnectionPool, kek: Kek, who: Principal, profile_id: UUID
+) -> AnswerListOut:
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        owner = await repo.profile_owner(conn, who.workspace_id, profile_id)
+        if owner is None:
+            raise NotFoundError
+        facts = await _open_facts(conn, kek, who.workspace_id, profile_id, owner, ANSWER)
+    return AnswerListOut(items=[_answer(key, fact) for key, fact in sorted(facts.items())])
+
+
+async def put_answer(
+    pool: AsyncConnectionPool, kek: Kek, who: Principal, profile_id: UUID, key: str, body: AnswerIn
+) -> AnswerOut:
+    """A new sealed version only when the answer or its example changed. Only the person's own
+    typed answer is ever stored: nothing here derives one answer from another fact."""
+    info = answers.key_info(key)
+    if info is None:
+        raise AnswerNotValidError("key", "not a question the answer bank keeps")
+    kind, legal = info
+    _check_answer(kind, body.answer)
+    if legal and not body.consent:
+        raise ConsentRequiredError(field="consent")
+    value = {"answer": body.answer, "question_text_example": body.question_text_example}
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        owner = await repo.profile_owner(conn, who.workspace_id, profile_id)
+        if owner is None:
+            raise NotFoundError
+        name = ANSWER + key
+        await _write_facts(
+            conn, kek, who, (profile_id, owner), ANSWER, {key: value}, frozenset({name})
+        )
+        facts = await _open_facts(conn, kek, who.workspace_id, profile_id, owner, name)
+    return _answer(name, facts[name])
+
+
+async def delete_answer(
+    pool: AsyncConnectionPool, who: Principal, profile_id: UUID, key: str
+) -> None:
+    """Deletes every version, so an old answer cannot come back."""
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        removed = await repo.forget_key(conn, who.workspace_id, profile_id, ANSWER + key)
+    if not removed:
+        raise NotFoundError
+
+
+async def match_answers(
+    pool: AsyncConnectionPool, kek: Kek, who: Principal, questions: list[FormQuestion]
+) -> MatchOut:
+    """The default profile's saved answers for a form's questions; never an invented one."""
+    saved: dict[str, Any] = {}
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        found = await repo.default_profile(conn, who.workspace_id)
+        if found is not None:
+            profile_id, owner = found
+            where = (conn, kek, who.workspace_id, profile_id, owner)
+            saved = {
+                k: v["answer"]
+                for k, v in _values(await _open_facts(*where, ANSWER), ANSWER).items()
+            }
+            years = _values(await _open_facts(*where, "contact.years_experience"), CONTACT)
+            if years.get(answers.YEARS_TOTAL) is not None:
+                saved[answers.YEARS_TOTAL] = years[answers.YEARS_TOTAL]
+    return MatchOut(items=[_match(question, saved) for question in questions])
+
+
+def _match(question: FormQuestion, saved: dict[str, Any]) -> MatchItem:
+    key = answers.classify(question.text)
+    item = MatchItem(
+        key=key, status="needs_answer", value=None, legal=answers.is_legal(key), reason=None
+    )
+    if key is None:
+        return item.model_copy(update={"reason": "unknown_question"})
+    if key in answers.NEVER:
+        return item.model_copy(update={"reason": "never_filled"})
+    if key not in saved:
+        return item.model_copy(update={"reason": "no_saved_answer"})
+    answer = saved[key]
+    if question.options or question.field_type in CHOICE_FIELDS:
+        value = answers.pick(answer, question.options)
+    else:
+        value = answers.as_text(answer)
+    if value is None:
+        return item.model_copy(update={"reason": "no_matching_option"})
+    return item.model_copy(update={"status": "filled", "value": value})
+
+
+def _check_answer(kind: str, answer: Any) -> None:
+    if kind == "yes_no" and not isinstance(answer, bool):
+        raise AnswerNotValidError("answer", "must be true or false")
+    if kind == "number" and (isinstance(answer, bool) or not isinstance(answer, int | float)):
+        raise AnswerNotValidError("answer", "must be a number")
+    if kind == "number" and not 0 <= answer <= MAX_YEARS:
+        raise AnswerNotValidError("answer", f"must be from 0 to {MAX_YEARS}")
+    if kind == "text" and not (isinstance(answer, str) and 1 <= len(answer) <= MAX_TEXT):
+        raise AnswerNotValidError("answer", f"must be text of 1 to {MAX_TEXT} characters")
+
+
+def _answer(name: str, fact: tuple[UUID, int, Any, datetime]) -> AnswerOut:
+    _, version, value, saved_at = fact
+    key = name.removeprefix(ANSWER)
+    info = answers.key_info(key)
+    if info is None:
+        raise RuntimeError(f"stored answer under an unknown key {key}")
+    return AnswerOut(
+        key=key,
+        kind=info[0],
+        legal=info[1],
+        answer=value["answer"],
+        question_text_example=value["question_text_example"],
+        source="user",
+        version=version,
+        updated_at=saved_at,
+    )
+
+
 def _check_link(name: str, link: str, site: str | None) -> None:
     """Shape and public address via check_link (no DNS: the link is only stored and shown)."""
     try:
@@ -327,23 +471,24 @@ async def _log_consent(who: Principal, profile_id: UUID, kind: str, had: bool, n
         )
 
 
-def _values(facts: dict[str, tuple[UUID, int, Any]], prefix: str) -> dict[str, Any]:
-    return {key.removeprefix(prefix): value for key, (_, _, value) in facts.items()}
+def _values(facts: dict[str, tuple[UUID, int, Any, datetime]], prefix: str) -> dict[str, Any]:
+    return {key.removeprefix(prefix): fact[2] for key, fact in facts.items()}
 
 
 async def _open_facts(
     conn: AsyncConnection, kek: Kek, workspace_id: UUID, profile_id: UUID, owner: UUID, prefix: str
-) -> dict[str, tuple[UUID, int, Any]]:
-    """key → (fact id, version, value) with sealed values opened; the key is read only if needed."""
+) -> dict[str, tuple[UUID, int, Any, datetime]]:
+    """key → (fact id, version, value, saved at) with sealed values opened; the key is read only
+    if needed."""
     dek = None
     opened = {}
     found = await repo.current_facts(conn, workspace_id, profile_id, prefix)
-    for key, (fact_id, version, value, sealed) in found.items():
+    for key, (fact_id, version, value, sealed, saved_at) in found.items():
         if sealed is not None:
             dek = dek or await crypto.data_key(conn, kek, owner)
             plain = crypto.unseal(dek, sealed, _fact_ad(workspace_id, owner, fact_id))
             value = json.loads(plain)
-        opened[key] = (fact_id, version, value)
+        opened[key] = (fact_id, version, value, saved_at)
     return opened
 
 
