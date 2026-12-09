@@ -8,11 +8,14 @@ export type JobPosting = {
   pay: string;
   datePosted: string;
   applyUrl: string | null;
+  /** HTML or text, exactly as the page gave it: untrusted, never shown as HTML here. */
+  description: string;
 };
 
 type Json = Record<string, unknown>;
 const MAX_JSON = 1_000_000;
 const MAX_DEPTH = 6;
+const MAX_DESCRIPTION = 100_000;
 
 const isObject = (value: unknown): value is Json => typeof value === "object" && value !== null;
 const list = (value: unknown): unknown[] =>
@@ -73,6 +76,8 @@ function toJob(p: Json): JobPosting {
     pay: pay(p.baseSalary),
     datePosted: words(p.datePosted),
     applyUrl: safeHttpUrl(p.url),
+    description:
+      typeof p.description === "string" ? p.description.trim().slice(0, MAX_DESCRIPTION) : "",
   };
 }
 

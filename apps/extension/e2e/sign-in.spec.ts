@@ -1,6 +1,7 @@
 import { expect, test as base, type BrowserContext, type Page } from "@playwright/test";
 import { createHash } from "node:crypto";
 import path from "node:path";
+import { JOB_PAGE } from "./ats-pages";
 
 // The test build (`pnpm build:e2e`): the same code, except that the sign-in window is replaced by
 // a plain request to the authorize address, because Playwright cannot drive Chrome's window.
@@ -16,7 +17,11 @@ function fakeApi() {
     issued: [] as string[],
     refreshSent: [] as string[],
     revoked: [] as string[],
+    captured: [] as unknown[],
+    applied: [] as unknown[],
   };
+  // The next capture answer, when a test wants an error.
+  const next = { capture: null as { status: number; json: unknown } | null };
   let challenge = "";
   let issued = 0;
   let liveRefresh = "";
@@ -36,6 +41,7 @@ function fakeApi() {
   };
   return {
     seen,
+    next,
     async handle(url: URL, method: string, body: string, auth: string) {
       seen.paths.push(`${method} ${url.pathname}`);
       const form = new URLSearchParams(body);
@@ -70,8 +76,19 @@ function fakeApi() {
         liveRefresh = liveAccess = "";
         return { status: 200, body: "" };
       }
-      if (url.pathname === "/api/v1/me" && liveAccess && auth === `Bearer ${liveAccess}`)
+      if (!liveAccess || auth !== `Bearer ${liveAccess}`) return { status: 401, body: "" };
+      if (url.pathname === "/api/v1/me")
         return { status: 200, json: { email: "ravi@example.com", name: "Ravi" } };
+      if (url.pathname === "/api/v1/jobs/capture" && method === "POST") {
+        seen.captured.push(JSON.parse(body));
+        const forced = next.capture;
+        next.capture = null;
+        return forced ?? { status: 201, json: { id: "job-1", company: null } };
+      }
+      if (url.pathname === "/api/v1/applications" && method === "POST") {
+        seen.applied.push(JSON.parse(body));
+        return { status: 201, json: { id: "application-1" } };
+      }
       return { status: 401, body: "" };
     },
   };
@@ -92,6 +109,8 @@ const test = base.extend<{ api: ReturnType<typeof fakeApi>; context: BrowserCont
         const request = route.request();
         const url = new URL(request.url());
         if (!url.protocol.startsWith("http")) return route.continue();
+        if (url.href === JOB_PAGE.url)
+          return route.fulfill({ body: JOB_PAGE.html, contentType: "text/html; charset=utf-8" });
         if (url.origin !== API) return route.abort();
         const answer = await api.handle(
           url,
@@ -145,4 +164,48 @@ test("signs in, refreshes with a new token each time, and signs out", async ({ a
   await popup.reload();
   await expect(popup.getByRole("button", { name: "Sign in" })).toBeVisible();
   expect(api.seen.paths).toHaveLength(before);
+});
+
+// The popup acts on the active tab, so the job page is brought to the front first.
+async function signInAndOpenJob(context: BrowserContext, popup: Page) {
+  await popup.getByRole("button", { name: "Sign in" }).click();
+  await expect(popup.getByText("Signed in as ravi@example.com")).toBeVisible();
+  const page = await context.newPage();
+  await page.goto(JOB_PAGE.url);
+  await page.bringToFront();
+  await popup.getByRole("button", { name: "Save this job" }).click();
+}
+
+test("saves the job page to CareerOS after a click", async ({ api, context, popup }) => {
+  await signInAndOpenJob(context, popup);
+  await expect(popup.getByRole("status")).toContainText("Saved to CareerOS · Open in Applications");
+  await expect(popup.getByRole("link", { name: "Open in Applications" })).toHaveAttribute(
+    "href",
+    `${API}/applications`,
+  );
+  expect(api.seen.captured).toEqual([
+    {
+      url: JOB_PAGE.url,
+      posting: {
+        title: "Data Engineer",
+        company: "Example Bank",
+        location: "Austin, TX",
+        employment_type: "CONTRACTOR",
+        date_posted: "2026-12-01",
+        apply_url: JOB_PAGE.url,
+      },
+    },
+  ]);
+  expect(api.seen.applied).toEqual([{ job_id: "job-1" }]);
+});
+
+test("says in plain words when CareerOS refuses the page's address", async ({
+  api,
+  context,
+  popup,
+}) => {
+  api.next.capture = { status: 422, json: { error: { code: "url_not_allowed", message: "x" } } };
+  await signInAndOpenJob(context, popup);
+  await expect(popup.getByRole("status")).toContainText("This page's address can't be saved.");
+  expect(api.seen.applied).toEqual([]);
 });

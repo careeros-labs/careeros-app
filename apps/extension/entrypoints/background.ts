@@ -2,6 +2,7 @@ import { browser } from "wxt/browser";
 import { defineBackground } from "wxt/utils/define-background";
 import { authReply, createAuth } from "../lib/auth";
 import { launchWithoutWindow } from "../lib/launch-without-window";
+import { saveReply } from "../lib/save-job";
 
 export default defineBackground(() => {
   const auth = createAuth({
@@ -14,7 +15,10 @@ export default defineBackground(() => {
         : (details) => browser.identity.launchWebAuthFlow(details),
     session: browser.storage.session,
   });
-  browser.runtime.onMessage.addListener((message: unknown, sender) =>
-    authReply(message, sender, browser.runtime.getURL("/"), auth),
+  const ownPages = browser.runtime.getURL("/");
+  browser.runtime.onMessage.addListener(
+    async (message: unknown, sender) =>
+      (await authReply(message, sender, ownPages, auth)) ??
+      saveReply(message, sender, ownPages, auth),
   );
 });

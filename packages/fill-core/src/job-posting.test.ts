@@ -17,6 +17,7 @@ const posting = {
   },
   datePosted: "2026-12-01",
   url: "https://jobs.example.com/example-bank/4242",
+  description: "<p>Build data pipelines for Example Bank.</p>",
 };
 
 describe("job page from JSON-LD (CO-SRC-06)", () => {
@@ -29,7 +30,15 @@ describe("job page from JSON-LD (CO-SRC-06)", () => {
       pay: "USD 70–80 per hour",
       datePosted: "2026-12-01",
       applyUrl: "https://jobs.example.com/example-bank/4242",
+      description: "<p>Build data pipelines for Example Bank.</p>",
     });
+  });
+
+  it("keeps the description as the page gave it, up to 100,000 characters", () => {
+    const long = JSON.stringify({ ...posting, description: ` ${"x".repeat(150_000)} ` });
+    expect(jobFromJsonLd([long])?.description).toBe("x".repeat(100_000));
+    const none = JSON.stringify({ ...posting, description: { text: "not a string" } });
+    expect(jobFromJsonLd([none])?.description).toBe("");
   });
 
   it("finds the posting inside @graph and skips broken blocks", () => {

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it } from "vitest";
-import { previewFromBlocks, readJsonLdBlocks, showPreview } from "./job-preview";
+import { captureFromBlocks, previewFromBlocks, readJsonLdBlocks, showPreview } from "./job-preview";
 
 const posting = {
   "@type": "JobPosting",
@@ -11,6 +11,7 @@ const posting = {
   baseSalary: { currency: "USD", value: { minValue: 70, maxValue: 80, unitText: "HOUR" } },
   datePosted: "2026-12-01",
   url: "https://jobs.example.com/example-bank/4242",
+  description: "<p>Build data pipelines.</p>",
 };
 
 describe("readJsonLdBlocks (runs inside the page)", () => {
@@ -61,13 +62,33 @@ describe("previewFromBlocks", () => {
   });
 });
 
+describe("captureFromBlocks", () => {
+  it("names the posting fields the way the capture endpoint does, with the full apply link", () => {
+    expect(captureFromBlocks([JSON.stringify(posting)])).toEqual({
+      title: "Data Engineer <img src=x onerror=alert(1)>",
+      company: "Example Bank",
+      location: "Austin, TX",
+      employment_type: "CONTRACTOR",
+      pay_text: "USD 70–80 per hour",
+      date_posted: "2026-12-01",
+      apply_url: "https://jobs.example.com/example-bank/4242",
+      description: "<p>Build data pipelines.</p>",
+    });
+  });
+
+  it("treats anything but a list of strings from the page as no job", () => {
+    expect(captureFromBlocks("nope")).toBeNull();
+    expect(captureFromBlocks([JSON.stringify({ "@type": "Organization" })])).toBeNull();
+  });
+});
+
 describe("showPreview", () => {
-  it("shows the job as text and says saving needs sign-in", () => {
+  it("shows the job as text, with the company as the page names it", () => {
     const box = document.createElement("div");
     showPreview(box, previewFromBlocks([JSON.stringify(posting)]));
-    expect(box.textContent).toMatch(/Example Bank/);
+    expect(box.textContent).toMatch(/Company \(as the page says\)Example Bank/);
     expect(box.textContent).toMatch(/jobs\.example\.com/);
-    expect(box.textContent).toMatch(/Saving to CareerOS comes with sign-in/);
+    expect(box.textContent).not.toMatch(/Build data pipelines/);
     expect(box.querySelector("img")).toBeNull();
   });
 
