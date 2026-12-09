@@ -661,6 +661,89 @@ export interface Health {
   version: string;
 }
 
+export interface InvoiceIn {
+  amount: number | string;
+  contract_id: string;
+  hours?: number | string | null;
+  /** Default: the contract's */
+  net_days?: number | null;
+  /**
+     * @minLength 1
+     * @maxLength 50
+     */
+  number: string;
+  period_end: string;
+  period_start: string;
+  sent_on?: string | null;
+}
+
+export type InvoiceOutStatus = typeof InvoiceOutStatus[keyof typeof InvoiceOutStatus];
+
+
+export const InvoiceOutStatus = {
+  draft: 'draft',
+  open: 'open',
+  overdue: 'overdue',
+  paid: 'paid',
+  short_paid: 'short_paid',
+} as const;
+
+export interface InvoiceOut {
+  amount: string;
+  client: string | null;
+  contract_id: string;
+  created_at: string;
+  currency: 'USD';
+  /** Overdue: days past due today; paid: days paid after due */
+  days_late: number;
+  /** sent_on + net_days; null when either is missing */
+  due_on: string | null;
+  hours: string | null;
+  id: string;
+  /** The invoice's own, else the contract's */
+  net_days: number | null;
+  number: string;
+  paid_amount: string | null;
+  paid_on: string | null;
+  period_end: string;
+  period_start: string;
+  sent_on: string | null;
+  status: InvoiceOutStatus;
+}
+
+export interface InvoiceListOut {
+  items: InvoiceOut[];
+  next_cursor: string | null;
+}
+
+/**
+ * Send only what changes. paid_on without paid_amount means paid in full.
+ */
+export interface InvoicePatch {
+  amount?: number | string | null;
+  hours?: number | string | null;
+  net_days?: number | null;
+  number?: string | null;
+  paid_amount?: number | string | null;
+  paid_on?: string | null;
+  sent_on?: string | null;
+}
+
+export interface MonthTotal {
+  invoiced: string;
+  /** YYYY-MM of the period end (the month the work was done) */
+  month: string;
+  /** Sent and not yet paid in full */
+  owed: string;
+  paid: string;
+}
+
+export interface InvoiceSummaryOut {
+  currency?: 'USD';
+  /** Newest month first */
+  months: MonthTotal[];
+}
+
 export interface JobCaptureIn {
   posting?: CapturedPostingIn | null;
   /** Job text the person pasted */
@@ -1350,6 +1433,12 @@ export interface RateConvertOut {
   note: string;
 }
 
+export interface ReminderDraftOut {
+  body: string;
+  note?: string;
+  subject: string;
+}
+
 export type ReminderOutDaysBefore = typeof ReminderOutDaysBefore[keyof typeof ReminderOutDaysBefore];
 
 
@@ -1848,6 +1937,28 @@ export type ListContractsParams = {
   limit?: number;
   cursor?: string | null;
 };
+
+export type ListInvoicesParams = {
+  contract_id?: string | null;
+  status?: ListInvoicesStatus;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number;
+  cursor?: string | null;
+};
+
+export type ListInvoicesStatus = typeof ListInvoicesStatus[keyof typeof ListInvoicesStatus] | null;
+
+
+export const ListInvoicesStatus = {
+  draft: 'draft',
+  open: 'open',
+  overdue: 'overdue',
+  paid: 'paid',
+  short_paid: 'short_paid',
+} as const;
 
 export type SearchJobsParams = {
   q?: string | null;
@@ -3310,6 +3421,702 @@ export function useGetHealth<TData = Awaited<ReturnType<typeof getHealth>>, TErr
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetHealthQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListInvoicesUrl = (params?: ListInvoicesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/invoices?${stringifiedParams}` : `/api/v1/invoices`
+}
+
+/**
+ * Newest added first.
+ * @summary List Invoices
+ */
+export const listInvoices = async (params?: ListInvoicesParams, options?: Parameters<typeof apiFetch>[1]): Promise<InvoiceListOut> => {
+
+  return apiFetch<InvoiceListOut>(getListInvoicesUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListInvoicesQueryKey = (params?: ListInvoicesParams,) => {
+    return [
+    `/api/v1/invoices`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListInvoicesQueryOptions = <TData = Awaited<ReturnType<typeof listInvoices>>, TError = ErrorOut>(params?: ListInvoicesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listInvoices>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListInvoicesQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listInvoices>>> = ({ signal }) => listInvoices(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listInvoices>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListInvoicesQueryResult = NonNullable<Awaited<ReturnType<typeof listInvoices>>>
+export type ListInvoicesQueryError = ErrorOut
+
+
+/**
+ * Newest added first.
+ * @summary List Invoices
+ */
+export function useListInvoices<TData = Awaited<ReturnType<typeof listInvoices>>, TError = ErrorOut>(
+ params: undefined |  ListInvoicesParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listInvoices>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listInvoices>>,
+          TError,
+          Awaited<ReturnType<typeof listInvoices>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Newest added first.
+ * @summary List Invoices
+ */
+export function useListInvoices<TData = Awaited<ReturnType<typeof listInvoices>>, TError = ErrorOut>(
+ params?: ListInvoicesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listInvoices>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listInvoices>>,
+          TError,
+          Awaited<ReturnType<typeof listInvoices>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Newest added first.
+ * @summary List Invoices
+ */
+export function useListInvoices<TData = Awaited<ReturnType<typeof listInvoices>>, TError = ErrorOut>(
+ params?: ListInvoicesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listInvoices>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Newest added first.
+ * @summary List Invoices
+ */
+export function useListInvoices<TData = Awaited<ReturnType<typeof listInvoices>>, TError = ErrorOut>(
+ params?: ListInvoicesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listInvoices>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListInvoicesQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateInvoiceUrl = () => {
+
+
+
+
+  return `/api/v1/invoices`
+}
+
+/**
+ * 409 conflict when the contract already has an invoice with this number; 404 when the
+ * contract is not yours; 422 when the period ends before it starts.
+ * @summary Create Invoice
+ */
+export const createInvoice = async (invoiceIn: InvoiceIn, options?: Parameters<typeof apiFetch>[1]): Promise<InvoiceOut> => {
+
+  return apiFetch<InvoiceOut>(getCreateInvoiceUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(invoiceIn)
+  }
+);}
+
+
+
+
+
+export const getCreateInvoiceMutationKey = () => ['createInvoice'] as const;
+
+export const getCreateInvoiceMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createInvoice>>, TError,CreateInvoiceMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createInvoice>>, TError,CreateInvoiceMutationVariables, TContext> => {
+
+const mutationKey = getCreateInvoiceMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createInvoice>>, CreateInvoiceMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createInvoice(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateInvoiceMutationResult = NonNullable<Awaited<ReturnType<typeof createInvoice>>>
+    export type CreateInvoiceMutationBody = InvoiceIn
+    export type CreateInvoiceMutationError = ErrorOut
+    export type CreateInvoiceMutationVariables = {data: InvoiceIn}
+
+    /**
+ * 409 conflict when the contract already has an invoice with this number; 404 when the
+ * contract is not yours; 422 when the period ends before it starts.
+ * @summary Create Invoice
+ */
+export const useCreateInvoice = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createInvoice>>, TError,CreateInvoiceMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createInvoice>>,
+        TError,
+        CreateInvoiceMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateInvoiceMutationOptions(options), queryClient);
+    }
+
+export const getExportInvoicesUrl = () => {
+
+
+
+
+  return `/api/v1/invoices/export.csv`
+}
+
+/**
+ * A cell that starts with = + - @, a tab or a line break gets a leading ' so Excel never
+ * runs it.
+ * @summary Export Invoices
+ */
+export const exportInvoices = async ( options?: Parameters<typeof apiFetch>[1]): Promise<string> => {
+
+  return apiFetch<string>(getExportInvoicesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getExportInvoicesQueryKey = () => {
+    return [
+    `/api/v1/invoices/export.csv`
+    ] as const;
+    }
+
+
+export const getExportInvoicesQueryOptions = <TData = Awaited<ReturnType<typeof exportInvoices>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportInvoices>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getExportInvoicesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof exportInvoices>>> = ({ signal }) => exportInvoices({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof exportInvoices>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ExportInvoicesQueryResult = NonNullable<Awaited<ReturnType<typeof exportInvoices>>>
+export type ExportInvoicesQueryError = ErrorOut
+
+
+/**
+ * A cell that starts with = + - @, a tab or a line break gets a leading ' so Excel never
+ * runs it.
+ * @summary Export Invoices
+ */
+export function useExportInvoices<TData = Awaited<ReturnType<typeof exportInvoices>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportInvoices>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof exportInvoices>>,
+          TError,
+          Awaited<ReturnType<typeof exportInvoices>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * A cell that starts with = + - @, a tab or a line break gets a leading ' so Excel never
+ * runs it.
+ * @summary Export Invoices
+ */
+export function useExportInvoices<TData = Awaited<ReturnType<typeof exportInvoices>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportInvoices>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof exportInvoices>>,
+          TError,
+          Awaited<ReturnType<typeof exportInvoices>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * A cell that starts with = + - @, a tab or a line break gets a leading ' so Excel never
+ * runs it.
+ * @summary Export Invoices
+ */
+export function useExportInvoices<TData = Awaited<ReturnType<typeof exportInvoices>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportInvoices>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * A cell that starts with = + - @, a tab or a line break gets a leading ' so Excel never
+ * runs it.
+ * @summary Export Invoices
+ */
+export function useExportInvoices<TData = Awaited<ReturnType<typeof exportInvoices>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportInvoices>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getExportInvoicesQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getSummarizeInvoicesUrl = () => {
+
+
+
+
+  return `/api/v1/invoices/summary`
+}
+
+/**
+ * Totals per month of work: invoiced, paid and still owed.
+ * @summary Summarize Invoices
+ */
+export const summarizeInvoices = async ( options?: Parameters<typeof apiFetch>[1]): Promise<InvoiceSummaryOut> => {
+
+  return apiFetch<InvoiceSummaryOut>(getSummarizeInvoicesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getSummarizeInvoicesQueryKey = () => {
+    return [
+    `/api/v1/invoices/summary`
+    ] as const;
+    }
+
+
+export const getSummarizeInvoicesQueryOptions = <TData = Awaited<ReturnType<typeof summarizeInvoices>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof summarizeInvoices>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getSummarizeInvoicesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof summarizeInvoices>>> = ({ signal }) => summarizeInvoices({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof summarizeInvoices>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type SummarizeInvoicesQueryResult = NonNullable<Awaited<ReturnType<typeof summarizeInvoices>>>
+export type SummarizeInvoicesQueryError = ErrorOut
+
+
+/**
+ * Totals per month of work: invoiced, paid and still owed.
+ * @summary Summarize Invoices
+ */
+export function useSummarizeInvoices<TData = Awaited<ReturnType<typeof summarizeInvoices>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof summarizeInvoices>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof summarizeInvoices>>,
+          TError,
+          Awaited<ReturnType<typeof summarizeInvoices>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Totals per month of work: invoiced, paid and still owed.
+ * @summary Summarize Invoices
+ */
+export function useSummarizeInvoices<TData = Awaited<ReturnType<typeof summarizeInvoices>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof summarizeInvoices>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof summarizeInvoices>>,
+          TError,
+          Awaited<ReturnType<typeof summarizeInvoices>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Totals per month of work: invoiced, paid and still owed.
+ * @summary Summarize Invoices
+ */
+export function useSummarizeInvoices<TData = Awaited<ReturnType<typeof summarizeInvoices>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof summarizeInvoices>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Totals per month of work: invoiced, paid and still owed.
+ * @summary Summarize Invoices
+ */
+export function useSummarizeInvoices<TData = Awaited<ReturnType<typeof summarizeInvoices>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof summarizeInvoices>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getSummarizeInvoicesQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getDeleteInvoiceUrl = (invoiceId: string,) => {
+
+
+
+
+  return `/api/v1/invoices/${invoiceId}`
+}
+
+/**
+ * @summary Delete Invoice
+ */
+export const deleteInvoice = async (invoiceId: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getDeleteInvoiceUrl(invoiceId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteInvoiceMutationKey = () => ['deleteInvoice'] as const;
+
+export const getDeleteInvoiceMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteInvoice>>, TError,DeleteInvoiceMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteInvoice>>, TError,DeleteInvoiceMutationVariables, TContext> => {
+
+const mutationKey = getDeleteInvoiceMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteInvoice>>, DeleteInvoiceMutationVariables> = (props) => {
+          const {invoiceId} = props ?? {};
+
+          return  deleteInvoice(invoiceId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteInvoiceMutationResult = NonNullable<Awaited<ReturnType<typeof deleteInvoice>>>
+
+    export type DeleteInvoiceMutationError = ErrorOut
+    export type DeleteInvoiceMutationVariables = {invoiceId: string}
+
+    /** @summary Delete Invoice */
+export const useDeleteInvoice = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteInvoice>>, TError,DeleteInvoiceMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteInvoice>>,
+        TError,
+        DeleteInvoiceMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteInvoiceMutationOptions(options), queryClient);
+    }
+
+export const getUpdateInvoiceUrl = (invoiceId: string,) => {
+
+
+
+
+  return `/api/v1/invoices/${invoiceId}`
+}
+
+/**
+ * @summary Update Invoice
+ */
+export const updateInvoice = async (invoiceId: string,
+    invoicePatch: InvoicePatch, options?: Parameters<typeof apiFetch>[1]): Promise<InvoiceOut> => {
+
+  return apiFetch<InvoiceOut>(getUpdateInvoiceUrl(invoiceId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(invoicePatch)
+  }
+);}
+
+
+
+
+
+export const getUpdateInvoiceMutationKey = () => ['updateInvoice'] as const;
+
+export const getUpdateInvoiceMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateInvoice>>, TError,UpdateInvoiceMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateInvoice>>, TError,UpdateInvoiceMutationVariables, TContext> => {
+
+const mutationKey = getUpdateInvoiceMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateInvoice>>, UpdateInvoiceMutationVariables> = (props) => {
+          const {invoiceId,data} = props ?? {};
+
+          return  updateInvoice(invoiceId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateInvoiceMutationResult = NonNullable<Awaited<ReturnType<typeof updateInvoice>>>
+    export type UpdateInvoiceMutationBody = InvoicePatch
+    export type UpdateInvoiceMutationError = ErrorOut
+    export type UpdateInvoiceMutationVariables = {invoiceId: string;data: InvoicePatch}
+
+    /** @summary Update Invoice */
+export const useUpdateInvoice = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateInvoice>>, TError,UpdateInvoiceMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateInvoice>>,
+        TError,
+        UpdateInvoiceMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateInvoiceMutationOptions(options), queryClient);
+    }
+
+export const getDraftInvoiceReminderUrl = (invoiceId: string,) => {
+
+
+
+
+  return `/api/v1/invoices/${invoiceId}/reminder-draft`
+}
+
+/**
+ * A polite payment reminder to copy, for an overdue or short-paid invoice (422 otherwise).
+ * Never sent by CareerOS.
+ * @summary Draft Invoice Reminder
+ */
+export const draftInvoiceReminder = async (invoiceId: string, options?: Parameters<typeof apiFetch>[1]): Promise<ReminderDraftOut> => {
+
+  return apiFetch<ReminderDraftOut>(getDraftInvoiceReminderUrl(invoiceId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getDraftInvoiceReminderQueryKey = (invoiceId: string,) => {
+    return [
+    `/api/v1/invoices/${invoiceId}/reminder-draft`
+    ] as const;
+    }
+
+
+export const getDraftInvoiceReminderQueryOptions = <TData = Awaited<ReturnType<typeof draftInvoiceReminder>>, TError = ErrorOut>(invoiceId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof draftInvoiceReminder>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getDraftInvoiceReminderQueryKey(invoiceId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof draftInvoiceReminder>>> = ({ signal }) => draftInvoiceReminder(invoiceId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: invoiceId !== null && invoiceId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof draftInvoiceReminder>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type DraftInvoiceReminderQueryResult = NonNullable<Awaited<ReturnType<typeof draftInvoiceReminder>>>
+export type DraftInvoiceReminderQueryError = ErrorOut
+
+
+/**
+ * A polite payment reminder to copy, for an overdue or short-paid invoice (422 otherwise).
+ * Never sent by CareerOS.
+ * @summary Draft Invoice Reminder
+ */
+export function useDraftInvoiceReminder<TData = Awaited<ReturnType<typeof draftInvoiceReminder>>, TError = ErrorOut>(
+ invoiceId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof draftInvoiceReminder>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof draftInvoiceReminder>>,
+          TError,
+          Awaited<ReturnType<typeof draftInvoiceReminder>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * A polite payment reminder to copy, for an overdue or short-paid invoice (422 otherwise).
+ * Never sent by CareerOS.
+ * @summary Draft Invoice Reminder
+ */
+export function useDraftInvoiceReminder<TData = Awaited<ReturnType<typeof draftInvoiceReminder>>, TError = ErrorOut>(
+ invoiceId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof draftInvoiceReminder>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof draftInvoiceReminder>>,
+          TError,
+          Awaited<ReturnType<typeof draftInvoiceReminder>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * A polite payment reminder to copy, for an overdue or short-paid invoice (422 otherwise).
+ * Never sent by CareerOS.
+ * @summary Draft Invoice Reminder
+ */
+export function useDraftInvoiceReminder<TData = Awaited<ReturnType<typeof draftInvoiceReminder>>, TError = ErrorOut>(
+ invoiceId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof draftInvoiceReminder>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * A polite payment reminder to copy, for an overdue or short-paid invoice (422 otherwise).
+ * Never sent by CareerOS.
+ * @summary Draft Invoice Reminder
+ */
+export function useDraftInvoiceReminder<TData = Awaited<ReturnType<typeof draftInvoiceReminder>>, TError = ErrorOut>(
+ invoiceId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof draftInvoiceReminder>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getDraftInvoiceReminderQueryOptions(invoiceId,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
