@@ -3,6 +3,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { Link, Links, Meta, Outlet, Scripts, ScrollRestoration } from "react-router";
 import "./app.css";
 import { queryClient } from "./features/auth/query-client";
+import { SignInOutdated } from "./features/auth/sign-in-outdated";
 
 export function Layout({ children }: { children: ReactNode }) {
   return (
@@ -46,6 +47,7 @@ export function ErrorBoundary() {
 export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
+      <SignInOutdated />
       <Outlet />
     </QueryClientProvider>
   );

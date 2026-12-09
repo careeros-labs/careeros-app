@@ -60,7 +60,7 @@ test("Ravi adds an interview round, sees it under Interviews and on Today, and s
   await expectNoSeriousAccessibilityProblems(page);
 
   await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Today" }).click();
-  const next = page.getByRole("region", { name: "Next interview" });
+  const next = page.getByRole("region", { name: "Coming up" });
   await expect(next.getByText("Client technical · Video · Pending")).toBeVisible();
   await expect(next.getByRole("link", { name: "Join the meeting" })).toBeVisible();
   await expectNoSeriousAccessibilityProblems(page);

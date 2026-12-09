@@ -6,8 +6,8 @@ rtr_records.vendor_key, which is how a vendor's scorecard finds its RTRs.
 
 from alembic import op
 
-revision = "0031"
-down_revision = "0030"
+revision = "0025"
+down_revision = "0024"
 
 SQL = """
 SET LOCAL lock_timeout = '5s';

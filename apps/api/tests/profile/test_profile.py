@@ -29,6 +29,8 @@ PREFS = {
         {"tax_term": "w2", "amount": "60.00", "currency": "USD", "period": "hour"},
     ],
     "skills": ["Python", "Spark", "SQL"],
+    "level_floor": "mid_level",
+    "level_ceiling": "senior",
 }
 
 
@@ -69,6 +71,7 @@ def test_co_prof_05_preferences_round_trip_and_keep_history(world: World, admin_
         "period": "hour",
     }
     assert read["workplace"] == "remote_preferred"
+    assert (read["level_floor"], read["level_ceiling"]) == ("mid_level", "senior")
     with psycopg.connect(admin_db) as conn:
         versions: dict[str, int] = dict(
             conn.execute(
@@ -103,6 +106,9 @@ def test_co_prof_05_preferences_round_trip_and_keep_history(world: World, admin_
         },
         {"workplace": "anywhere"},
         {"surprise": 1},
+        {"level_floor": "senior", "level_ceiling": "junior"},
+        {"level_floor": "manager"},
+        {"level_ceiling": "unknown"},
     ],
 )
 def test_co_prof_05_bad_preferences_are_refused(world: World, bad: dict[str, object]) -> None:

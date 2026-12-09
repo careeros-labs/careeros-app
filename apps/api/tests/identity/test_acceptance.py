@@ -189,3 +189,24 @@ def test_a13_every_counted_route_lists_429_in_the_contract() -> None:
         if operation["operationId"] not in PUBLIC | EXEMPT and "429" not in operation["responses"]
     ]
     assert missing == []
+
+
+def test_co_adm_01_me_heals_a_csrf_cookie_that_no_longer_matches(world: World) -> None:
+    """After a dev restart with a new key the old CSRF cookie fails; the next /me replaces it."""
+    with signed_in_client("heal@example.com", accept=False) as client:
+        kept = client.get("/api/v1/me")
+        domain = next(c.domain for c in client.cookies.jar if c.name == "__Host-csrf")
+        client.cookies.delete("__Host-csrf")
+        client.cookies.set("__Host-csrf", "signed-with-an-old-key", domain=domain)
+        client.headers["X-CSRF-Token"] = "signed-with-an-old-key"
+        refused = client.post("/api/v1/me/acceptance", json={})
+        healed = client.get("/api/v1/me")
+        client.headers["X-CSRF-Token"] = client.cookies["__Host-csrf"]
+        settings = client.app.state.settings  # type: ignore[attr-defined]
+        body = {"terms_version": settings.terms_version, "is_18_or_older": True}
+        body["privacy_version"] = settings.privacy_version
+        accepted = client.post("/api/v1/me/acceptance", json=body)
+    assert "__Host-csrf" not in kept.headers.get("set-cookie", "")
+    assert refused.json()["error"]["code"] == "csrf_failed"
+    assert "__Host-csrf=" in healed.headers["set-cookie"]
+    assert accepted.status_code == 204

@@ -59,6 +59,10 @@ test("the main pages fit a small screen and pass the accessibility check", async
   await expect(page.getByText("Step 4 of 6")).toBeVisible();
   await checkPage(page);
 
+  await page.goto("/autopilot");
+  await expect(page.getByText("Not enough data yet (9 of 23)")).toBeVisible();
+  await checkPage(page);
+
   await page.goto("/me");
   await expect(page.getByRole("textbox", { name: "C2C lowest pay" })).toBeVisible();
   await checkPage(page);

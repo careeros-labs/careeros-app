@@ -4,8 +4,8 @@ a contract's life changes: end date, status, end reason and the rate history.
 
 from alembic import op
 
-revision = "0034"
-down_revision = "0033"
+revision = "0029"
+down_revision = "0028"
 
 SQL = """
 SET LOCAL lock_timeout = '5s';

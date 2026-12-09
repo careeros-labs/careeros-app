@@ -5,8 +5,8 @@ The status and the working days a submitted week has waited are worked out on re
 
 from alembic import op
 
-revision = "0037"
-down_revision = "0036"
+revision = "0051"
+down_revision = "0050"
 
 SQL = """
 SET LOCAL lock_timeout = '5s';

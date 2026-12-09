@@ -6,8 +6,8 @@ comparison. Notes are sealed with the owner's data key (platform/crypto.py). Dol
 
 from alembic import op
 
-revision = "0032"
-down_revision = "0031"
+revision = "0026"
+down_revision = "0025"
 
 SQL = """
 SET LOCAL lock_timeout = '5s';
