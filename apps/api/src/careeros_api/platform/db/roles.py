@@ -50,6 +50,9 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
         "interview_rounds": frozenset({"SELECT", "INSERT", "DELETE"}),
         # UPDATE is a column grant: the two waits, never the owner.
         "follow_up_settings": frozenset({"SELECT", "INSERT"}),
+        # UPDATE is a column grant on both: the rules or the run's state, never its owner.
+        "autopilot_settings": frozenset({"SELECT", "INSERT"}),
+        "autopilot_runs": frozenset({"SELECT", "INSERT"}),
         "profiles": frozenset({"SELECT", "INSERT"}),
         # DELETE only for the two work-status facts (a restrictive policy), on withdrawn consent.
         "profile_facts": frozenset({"SELECT", "INSERT", "DELETE"}),
@@ -81,6 +84,8 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
         "timesheets": frozenset({"SELECT", "INSERT", "DELETE"}),
         "insurance_policies": frozenset({"SELECT", "INSERT", "DELETE"}),
         "contract_insurance": frozenset({"SELECT", "INSERT", "DELETE"}),
+        # UPDATE is a column grant (not listed here): confirming or dismissing only.
+        "mail_suggestions": frozenset({"SELECT", "INSERT"}),
     },
     "careeros_queue": {t: _CRUD for t in ("tasks", "leader_leases")},
     "careeros_ingest": {

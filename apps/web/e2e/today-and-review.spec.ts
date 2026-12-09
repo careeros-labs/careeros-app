@@ -36,6 +36,6 @@ test("Ravi opens the weekly review from Autopilot and switches the period", asyn
   await expectNoSeriousAccessibilityProblems(page);
 
   await page.getByRole("button", { name: "Autopilot runs" }).click();
-  await expect(page.getByText("Autopilot runs: coming soon.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Prepare today's list" })).toBeVisible();
   await expectNoSeriousAccessibilityProblems(page);
 });

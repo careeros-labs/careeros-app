@@ -79,26 +79,39 @@ class FakeGmail:
         msg: Message,
         labels: tuple[str, ...] = ("INBOX",),
         received: datetime | None = None,
+        *,
+        thread: str | None = None,
+        headers: dict[str, str] | None = None,
+        calendar: str = "",
     ) -> str:
-        """received: when Gmail got it (internalDate); the Date line is the sender's msg.date."""
+        """received: when Gmail got it (internalDate); the Date line is the sender's msg.date.
+        thread: the Gmail thread (a new one by default); headers: more header lines; calendar:
+        an invite's .ics text, sent inline as Gmail does."""
         message_id = secrets.token_hex(8)
         parts = []
         if msg.text:
             parts.append({"mimeType": "text/plain", "body": {"data": b64url(msg.text)}})
         if msg.html:
             parts.append({"mimeType": "text/html", "body": {"data": b64url(msg.html)}})
-        headers = [
+        if calendar:
+            parts.append({"mimeType": "text/calendar", "body": {"data": b64url(calendar)}})
+        header_lines = [
             {"name": "From", "value": msg.sender},
             {"name": "Subject", "value": msg.subject},
             {"name": "Date", "value": format_datetime(msg.date)},
+            *({"name": name, "value": value} for name, value in (headers or {}).items()),
         ]
         self.raw[message_id] = {
             "id": message_id,
-            "threadId": f"t{message_id}",
+            "threadId": thread or f"t{message_id}",
             "labelIds": list(labels),
             "snippet": (msg.text or msg.subject)[:60],
             "internalDate": str(int((received or msg.date).timestamp() * 1000)),
-            "payload": {"mimeType": "multipart/alternative", "headers": headers, "parts": parts},
+            "payload": {
+                "mimeType": "multipart/alternative",
+                "headers": header_lines,
+                "parts": parts,
+            },
         }
         self.newest_first.insert(0, message_id)
         return message_id
@@ -123,7 +136,9 @@ class FakeGmail:
         if path == f"{GMAIL}/history":
             if self.added is None:
                 return httpx2.Response(404, json={"error": {"code": 404}})
-            added = [{"message": {"id": m, "threadId": f"t{m}"}} for m in self.added]
+            added = [
+                {"message": {"id": m, "threadId": self.raw[m]["threadId"]}} for m in self.added
+            ]
             history = [{"id": self.history_id, "messagesAdded": added}] if added else []
             return httpx2.Response(200, json={"history": history, "historyId": self.history_id})
         if path == f"{GMAIL}/messages":
@@ -280,7 +295,8 @@ async def test_e5_e6_first_sync_lists_14_days_and_keeps_only_job_mail(
     ]
     assert kept[0]["from_address"] == "arjun@talentbridge.example"
     assert kept[0]["thread_id"] == f"t{vendor}"
-    assert kept[0]["category"] is None
+    assert kept[0]["category"] == "recruiter_outreach"  # a vendor's requirement, by the rules
+    assert kept[1]["category"] == "unknown"  # an alert is kept for its jobs, not as mail
     assert kept[1]["body_enc"] is None  # an alert's links are kept as jobs; its body is not needed
     row = account(admin_db)
     assert row["history_id"] == "1000"
@@ -538,7 +554,11 @@ async def test_h7_another_workspace_never_sees_mail_jobs(
     with signed_in_client("meera@example.com") as meera:
         assert mail_cards(meera) == []
         assert meera.get(f"/api/v1/jobs/{job_id}").status_code == 404
-        assert meera.get("/api/v1/mail/status").json()["counts"] == {"messages": 0, "jobs": 0}
+        assert meera.get("/api/v1/mail/status").json()["counts"] == {
+            "messages": 0,
+            "jobs": 0,
+            "by_category": [],
+        }
 
 
 async def test_co_mail_01_co_ux_11_delete_data_removes_mail_and_mail_only_jobs_not_applied(
@@ -552,7 +572,11 @@ async def test_co_mail_01_co_ux_11_delete_data_removes_mail_and_mail_only_jobs_n
     with signed_in_client("ravi@example.com", google_http=google) as client:
         cards = mail_cards(client)
         assert len(cards) == 2
-        assert client.get("/api/v1/mail/status").json()["counts"] == {"messages": 2, "jobs": 2}
+        assert client.get("/api/v1/mail/status").json()["counts"] == {
+            "messages": 2,
+            "jobs": 2,
+            "by_category": [{"category": "recruiter_outreach", "messages": 2}],
+        }
         applied = cards[0]["id"]
         assert client.post("/api/v1/applications", json={"job_id": applied}).status_code == 201
 

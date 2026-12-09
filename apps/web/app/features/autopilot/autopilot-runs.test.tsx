@@ -1,0 +1,135 @@
+import { fireEvent, screen, within } from "@testing-library/react";
+import { HttpResponse, http } from "msw";
+import { describe, expect, it } from "vitest";
+
+import { PREPARED, SETTINGS, autopilotApi } from "../../mocks/autopilot";
+import { renderScreens, server } from "../../mocks/test-server";
+import Autopilot from "../../routes/autopilot";
+
+function open(path = "/autopilot?tab=runs") {
+  return renderScreens({ "/autopilot": Autopilot }, path);
+}
+
+function tab(name: RegExp) {
+  return screen.getByRole("button", { name });
+}
+
+describe("Autopilot runs", () => {
+  it("explains Careful mode, starts off, and shows every tab with a count", async () => {
+    server.use(...autopilotApi().handlers);
+    open();
+
+    expect(
+      await screen.findByText(/Careful mode: nothing is sent without your click/),
+    ).toBeTruthy();
+    expect(screen.getByRole<HTMLInputElement>("radio", { name: /^Off/ }).checked).toBe(true);
+    expect(
+      screen.getByRole<HTMLInputElement>("spinbutton", { name: /^New jobs a day/ }).value,
+    ).toBe("5");
+    expect(screen.getByText("Only Submitted means the employer got it.")).toBeTruthy();
+    for (const name of ["Queued", "Needs you", "Ready for you", "Submitted", "Failed", "Skipped"])
+      expect(await screen.findByRole("button", { name: new RegExp(`^${name} 0$`) })).toBeTruthy();
+    expect(await screen.findByText(/Nothing needs you/)).toBeTruthy();
+  });
+
+  it("saves Careful mode, prepares today's list and sorts the runs into tabs", async () => {
+    const api = autopilotApi();
+    server.use(...api.handlers);
+    const sent = (path: string) => api.sent.filter((s) => s.path === path);
+    open();
+
+    fireEvent.click(await screen.findByRole("radio", { name: /^Careful/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "C2C" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
+    expect(await screen.findByText("Settings saved.")).toBeTruthy();
+    expect(sent("/api/v1/autopilot/settings")[0]?.body).toMatchObject({
+      mode: "careful",
+      daily_cap: 5,
+      tax_terms: ["c2c"],
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Prepare today's list" }));
+    expect(
+      await screen.findByText("Prepared 2 jobs for you. Skipped 1 for your safety."),
+    ).toBeTruthy();
+    expect(sent("/api/v1/autopilot/runs/prepare")[0]?.headers.get("Idempotency-Key")).toMatch(
+      /^[0-9a-f-]{36}$/,
+    );
+    expect(await screen.findByRole("button", { name: /^Needs you 1$/ })).toBeTruthy();
+    expect(tab(/^Ready for you 1$/)).toBeTruthy();
+    expect(tab(/^Skipped 1$/)).toBeTruthy();
+    expect(screen.getByText(/security clearance/)).toBeTruthy();
+
+    fireEvent.click(tab(/^Skipped 1$/));
+    expect(await screen.findByText(/possible scam/)).toBeTruthy();
+    expect(screen.getByLabelText("Address").textContent).toBe("/autopilot?tab=runs&state=skipped");
+    // A closed run has no buttons to change it.
+    expect(screen.queryByRole("button", { name: /I applied/ })).toBeNull();
+  });
+
+  it("marks a run submitted only on the user's click, with the loaded version", async () => {
+    const api = autopilotApi({ settings: { ...SETTINGS, mode: "careful" }, runs: PREPARED });
+    server.use(...api.handlers);
+    const sent = api.sent;
+    open("/autopilot?tab=runs&state=ready_for_you");
+
+    const row = await screen.findByRole("listitem", { name: /Java Developer/ });
+    expect(
+      within(row)
+        .getByRole("link", { name: /Open the apply link/ })
+        .getAttribute("href"),
+    ).toBe("https://jobs.example.com/java/apply");
+    fireEvent.click(within(row).getByRole("button", { name: "I applied to Java Developer" }));
+    expect(await screen.findByRole("button", { name: /^Submitted 1$/ })).toBeTruthy();
+    expect(sent[0]?.body).toEqual({ state: "submitted" });
+    expect(sent[0]?.headers.get("If-Match")).toBe('"1"');
+  });
+
+  it("skips a run with the user's reason", async () => {
+    const api = autopilotApi({ settings: { ...SETTINGS, mode: "careful" }, runs: PREPARED });
+    server.use(...api.handlers);
+    const sent = api.sent;
+    open("/autopilot?tab=runs&state=needs_you");
+
+    const row = await screen.findByRole("listitem", { name: /Data Engineer/ });
+    fireEvent.click(within(row).getByRole("button", { name: "Skip Data Engineer" }));
+    fireEvent.change(within(row).getByRole("textbox", { name: "Why skip? (optional)" }), {
+      target: { value: "Pay too low" },
+    });
+    fireEvent.click(within(row).getByRole("button", { name: "Skip this job" }));
+    expect(await screen.findByRole("button", { name: /^Skipped 2$/ })).toBeTruthy();
+    expect(sent[0]?.body).toEqual({ state: "skipped", reason: "Pay too low" });
+  });
+
+  it("shows the pause banner and resumes on a click", async () => {
+    const paused = {
+      ...SETTINGS,
+      mode: "careful" as const,
+      pause_until: "2999-01-01",
+      paused: true,
+    };
+    const api = autopilotApi({ settings: paused });
+    server.use(...api.handlers);
+    const sent = api.sent;
+    open();
+
+    const banner = await screen.findByRole("status", { name: "Autopilot is paused" });
+    expect(banner.textContent).toContain("Paused until");
+    fireEvent.click(within(banner).getByRole("button", { name: "Resume now" }));
+    expect(await screen.findByRole("button", { name: "Pause for 7 days" })).toBeTruthy();
+    expect(sent[0]?.body).toEqual({ until: null });
+  });
+
+  it("says plainly when the runs cannot load, with a retry", async () => {
+    server.use(
+      http.get("/api/v1/autopilot/runs", () =>
+        HttpResponse.json({ error: { code: "x", message: "" } }, { status: 500 }),
+      ),
+      ...autopilotApi().handlers,
+    );
+    open();
+
+    expect(await screen.findByText(/Your runs could not be loaded/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+  });
+});
