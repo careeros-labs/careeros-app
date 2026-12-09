@@ -5,8 +5,10 @@ from typing import Any
 from uuid import uuid7
 
 import psycopg
+import pytest
 from fastapi.testclient import TestClient
 
+from careeros_api.profile import service as profile_service
 from tests.conftest import World
 from tests.support.client import signed_in_client
 
@@ -212,3 +214,20 @@ def test_co_ofr_04_an_offer_under_my_own_floor_is_flagged(world: World) -> None:
     assert items[fine["id"]] == []
     assert items[salary["id"]] == ["below_rate_floor"]
     assert items[no_floor["id"]] == []  # no W2 floor set: nothing is guessed
+
+
+def test_co_ofr_04_compare_opens_only_the_rate_floors(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    opened: list[str] = []
+    real = profile_service._open_facts
+
+    async def spy(*args: Any) -> Any:
+        opened.append(args[-1])
+        return await real(*args)
+
+    monkeypatch.setattr(profile_service, "_open_facts", spy)
+    with signed_in_client("sam@example.com") as client:
+        offer = add(client, rate_amount="85")
+        compare(client, offer)
+    assert opened == ["pref.rate_floors"]  # never the sealed work status

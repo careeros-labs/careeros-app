@@ -26,7 +26,7 @@ from careeros_api.platform.crypto import Kek
 from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.errors import NotFoundError
 from careeros_api.platform.pagination import read_cursor, write_cursor
-from careeros_api.profile.service import default_preferences
+from careeros_api.profile.service import default_rate_floors
 
 # A required field sent as null means "leave it", never "clear it".
 _REQUIRED = {"vendor_chain", "rate_amount", "tax_term", "pay_when_paid", "status"}
@@ -189,8 +189,8 @@ async def compare(
         rows = {r["id"]: r for r in await repo.select(conn, who.workspace_id, wanted)}
         if len(rows) != len(wanted):
             raise NotFoundError
-        prefs = await default_preferences(conn, kek, who.workspace_id) or {}
-        floors = {f["tax_term"]: f for f in prefs.get("rate_floors") or [] if isinstance(f, dict)}
+        found = await default_rate_floors(conn, kek, who.workspace_id)
+        floors = {f["tax_term"]: f for f in found if isinstance(f, dict)}
         items = []
         for offer_id in wanted:
             row = rows[offer_id]
