@@ -1001,6 +1001,104 @@
         "title": "ChangeUpdateIn",
         "type": "object"
       },
+      "ChannelRow": {
+        "properties": {
+          "answers": {
+            "title": "Answers",
+            "type": "integer"
+          },
+          "applications": {
+            "description": "Sent in the window, counted by the channel of the job",
+            "title": "Applications",
+            "type": "integer"
+          },
+          "channel": {
+            "enum": [
+              "direct_employer",
+              "staffing_vendor",
+              "vendor_mail",
+              "referral",
+              "other"
+            ],
+            "title": "Channel",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "rate": {
+            "$ref": "#/components/schemas/Rate"
+          }
+        },
+        "required": [
+          "channel",
+          "label",
+          "applications",
+          "answers",
+          "rate"
+        ],
+        "title": "ChannelRow",
+        "type": "object"
+      },
+      "ChannelsOut": {
+        "description": "Measured from the person's own applications; the suggestion changes nothing by itself.",
+        "properties": {
+          "history": {
+            "description": "Approved splits, newest first, at most 10",
+            "items": {
+              "$ref": "#/components/schemas/PlanOut"
+            },
+            "title": "History",
+            "type": "array"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/PlanOut"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/ChannelRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "suggestion": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "integer"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggestion"
+          },
+          "why": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Why",
+            "type": "array"
+          },
+          "window_days": {
+            "title": "Window Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "window_days",
+          "rows",
+          "plan",
+          "suggestion",
+          "why",
+          "history"
+        ],
+        "title": "ChannelsOut",
+        "type": "object"
+      },
       "CitizenshipFact": {
         "properties": {
           "confidence": {
@@ -5862,6 +5960,63 @@
         ],
         "title": "Period",
         "type": "integer"
+      },
+      "PlanIn": {
+        "additionalProperties": false,
+        "description": "A whole split: every channel once, whole percents from 0 to 100 that add up to 100.",
+        "properties": {
+          "shares": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "propertyNames": {
+              "enum": [
+                "direct_employer",
+                "staffing_vendor",
+                "vendor_mail",
+                "referral",
+                "other"
+              ]
+            },
+            "title": "Shares",
+            "type": "object"
+          }
+        },
+        "required": [
+          "shares"
+        ],
+        "title": "PlanIn",
+        "type": "object"
+      },
+      "PlanOut": {
+        "properties": {
+          "approved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: the default split, never approved",
+            "title": "Approved At"
+          },
+          "shares": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Shares",
+            "type": "object"
+          }
+        },
+        "required": [
+          "shares",
+          "approved_at"
+        ],
+        "title": "PlanOut",
+        "type": "object"
       },
       "PostedWithin": {
         "description": "Days. An enum (not Literal) so the query string \"3\" is read as the number 3.",
@@ -14786,6 +14941,156 @@
           }
         },
         "summary": "Get Insights",
+        "tags": [
+          "insights"
+        ]
+      }
+    },
+    "/api/v1/insights/channels": {
+      "get": {
+        "description": "Applications and answers per channel in the last 56 days (the channel comes from the job:\nvendor email, staffing vendor or direct employer), the split in force, and a suggestion that\nchanges nothing until approved.",
+        "operationId": "getChannelShares",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChannelsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Channels",
+        "tags": [
+          "insights"
+        ]
+      }
+    },
+    "/api/v1/insights/channels/plan": {
+      "post": {
+        "description": "Save a split the person approved; earlier ones stay in the history.",
+        "operationId": "approveChannelPlan",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Approve Plan",
         "tags": [
           "insights"
         ]

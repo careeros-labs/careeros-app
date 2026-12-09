@@ -450,6 +450,49 @@ export interface ChangeUpdateIn {
   status: ChangeUpdateInStatus;
 }
 
+export type ChannelRowChannel = typeof ChannelRowChannel[keyof typeof ChannelRowChannel];
+
+
+export const ChannelRowChannel = {
+  direct_employer: 'direct_employer',
+  staffing_vendor: 'staffing_vendor',
+  vendor_mail: 'vendor_mail',
+  referral: 'referral',
+  other: 'other',
+} as const;
+
+export interface ChannelRow {
+  answers: number;
+  /** Sent in the window, counted by the channel of the job */
+  applications: number;
+  channel: ChannelRowChannel;
+  label: string;
+  rate: Rate;
+}
+
+export type ChannelsOutSuggestion = {[key: string]: number} | null;
+
+export type PlanOutShares = {[key: string]: number};
+
+export interface PlanOut {
+  /** null: the default split, never approved */
+  approved_at: string | null;
+  shares: PlanOutShares;
+}
+
+/**
+ * Measured from the person's own applications; the suggestion changes nothing by itself.
+ */
+export interface ChannelsOut {
+  /** Approved splits, newest first, at most 10 */
+  history: PlanOut[];
+  plan: PlanOut;
+  rows: ChannelRow[];
+  suggestion: ChannelsOutSuggestion;
+  why: string[];
+  window_days: number;
+}
+
 export type CitizenshipFactSource = typeof CitizenshipFactSource[keyof typeof CitizenshipFactSource] | null;
 
 
@@ -2098,6 +2141,13 @@ export const Period = {
   NUMBER_30: 30,
   NUMBER_90: 90,
 } as const;
+
+/**
+ * A whole split: every channel once, whole percents from 0 to 100 that add up to 100.
+ */
+export interface PlanIn {
+  shares: Partial<Record<'direct_employer' | 'staffing_vendor' | 'vendor_mail' | 'referral' | 'other', number>>;
+}
 
 /**
  * Days. An enum (not Literal) so the query string "3" is read as the number 3.
@@ -7702,6 +7752,206 @@ export function useGetInsights<TData = Awaited<ReturnType<typeof getInsights>>, 
 
 
 
+
+export const getGetChannelSharesUrl = () => {
+
+
+
+
+  return `/api/v1/insights/channels`
+}
+
+/**
+ * Applications and answers per channel in the last 56 days (the channel comes from the job:
+ * vendor email, staffing vendor or direct employer), the split in force, and a suggestion that
+ * changes nothing until approved.
+ * @summary Get Channels
+ */
+export const getChannelShares = async ( options?: Parameters<typeof apiFetch>[1]): Promise<ChannelsOut> => {
+
+  return apiFetch<ChannelsOut>(getGetChannelSharesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetChannelSharesQueryKey = () => {
+    return [
+    `/api/v1/insights/channels`
+    ] as const;
+    }
+
+
+export const getGetChannelSharesQueryOptions = <TData = Awaited<ReturnType<typeof getChannelShares>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getChannelShares>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetChannelSharesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getChannelShares>>> = ({ signal }) => getChannelShares({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getChannelShares>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetChannelSharesQueryResult = NonNullable<Awaited<ReturnType<typeof getChannelShares>>>
+export type GetChannelSharesQueryError = ErrorOut
+
+
+/**
+ * Applications and answers per channel in the last 56 days (the channel comes from the job:
+ * vendor email, staffing vendor or direct employer), the split in force, and a suggestion that
+ * changes nothing until approved.
+ * @summary Get Channels
+ */
+export function useGetChannelShares<TData = Awaited<ReturnType<typeof getChannelShares>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getChannelShares>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getChannelShares>>,
+          TError,
+          Awaited<ReturnType<typeof getChannelShares>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Applications and answers per channel in the last 56 days (the channel comes from the job:
+ * vendor email, staffing vendor or direct employer), the split in force, and a suggestion that
+ * changes nothing until approved.
+ * @summary Get Channels
+ */
+export function useGetChannelShares<TData = Awaited<ReturnType<typeof getChannelShares>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getChannelShares>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getChannelShares>>,
+          TError,
+          Awaited<ReturnType<typeof getChannelShares>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Applications and answers per channel in the last 56 days (the channel comes from the job:
+ * vendor email, staffing vendor or direct employer), the split in force, and a suggestion that
+ * changes nothing until approved.
+ * @summary Get Channels
+ */
+export function useGetChannelShares<TData = Awaited<ReturnType<typeof getChannelShares>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getChannelShares>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Applications and answers per channel in the last 56 days (the channel comes from the job:
+ * vendor email, staffing vendor or direct employer), the split in force, and a suggestion that
+ * changes nothing until approved.
+ * @summary Get Channels
+ */
+export function useGetChannelShares<TData = Awaited<ReturnType<typeof getChannelShares>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getChannelShares>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetChannelSharesQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getApproveChannelPlanUrl = () => {
+
+
+
+
+  return `/api/v1/insights/channels/plan`
+}
+
+/**
+ * Save a split the person approved; earlier ones stay in the history.
+ * @summary Approve Plan
+ */
+export const approveChannelPlan = async (planIn: PlanIn, options?: Parameters<typeof apiFetch>[1]): Promise<PlanOut> => {
+
+  return apiFetch<PlanOut>(getApproveChannelPlanUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(planIn)
+  }
+);}
+
+
+
+
+
+export const getApproveChannelPlanMutationKey = () => ['approveChannelPlan'] as const;
+
+export const getApproveChannelPlanMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approveChannelPlan>>, TError,ApproveChannelPlanMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof approveChannelPlan>>, TError,ApproveChannelPlanMutationVariables, TContext> => {
+
+const mutationKey = getApproveChannelPlanMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof approveChannelPlan>>, ApproveChannelPlanMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  approveChannelPlan(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApproveChannelPlanMutationResult = NonNullable<Awaited<ReturnType<typeof approveChannelPlan>>>
+    export type ApproveChannelPlanMutationBody = PlanIn
+    export type ApproveChannelPlanMutationError = ErrorOut
+    export type ApproveChannelPlanMutationVariables = {data: PlanIn}
+
+    /**
+ * Save a split the person approved; earlier ones stay in the history.
+ * @summary Approve Plan
+ */
+export const useApproveChannelPlan = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approveChannelPlan>>, TError,ApproveChannelPlanMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof approveChannelPlan>>,
+        TError,
+        ApproveChannelPlanMutationVariables,
+        TContext
+      > => {
+      return useMutation(getApproveChannelPlanMutationOptions(options), queryClient);
+    }
 
 export const getGetSignalOutcomesUrl = (params?: GetSignalOutcomesParams,) => {
   const normalizedParams = new URLSearchParams();
