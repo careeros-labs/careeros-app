@@ -46,12 +46,15 @@ function money({ amount, currency, period }: Money): string {
   }
 }
 
-/** "$70/hr", "$145k–$160k/yr", "From $70/hr", or "Pay not stated". Never guesses. */
+/** "$70/hr", "$145k–$160k/yr", "$70/hr – $145k/yr", "From $70/hr", or "Pay not stated". Never guesses. */
 export function formatPay(pay: PayOut | null): string {
   const { min, max } = pay ?? {};
   const first = min ?? max;
   if (!first) return "Pay not stated";
   const per = PERIOD[first.period];
+  if (min && max && min.period !== max.period) {
+    return `${money(min)}${per} – ${money(max)}${PERIOD[max.period]}`;
+  }
   if (min && max) {
     return min.amount === max.amount ? `${money(min)}${per}` : `${money(min)}–${money(max)}${per}`;
   }

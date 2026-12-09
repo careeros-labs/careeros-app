@@ -30,6 +30,11 @@ describe("formatPay", () => {
     expect(formatPay(pay(null, usd("145000", "year")))).toBe("Up to $145k/yr");
   });
 
+  it("gives each end its own period when the two ends differ", () => {
+    expect(formatPay(pay(usd("70", "hour"), usd("145000", "year")))).toBe("$70/hr – $145k/yr");
+    expect(formatPay(pay(usd("70", "hour"), usd("70", "year")))).toBe("$70/hr – $70/yr");
+  });
+
   it("keeps big decimal amounts exact (no float maths)", () => {
     expect(formatPay(pay(usd("12345678901234567.89", "month"), null))).toBe(
       "From $12,345,678,901,234,567.89/mo",
