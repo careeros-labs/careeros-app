@@ -41,7 +41,16 @@ def _pool(request: Request) -> AsyncConnectionPool:
 async def search_jobs(
     request: Request,
     who: SignedIn,
-    q: Annotated[str | None, Query(max_length=200)] = None,
+    q: Annotated[
+        str | None,
+        Query(
+            max_length=200,
+            description='Words, or a search language: "exact phrase", a OR b (capital OR),'
+            " -word to leave out, company:, title:, skill: (a whole word); a field takes a quoted"
+            ' value too (company:"Example Bank"). Plain words are one text, as before. Text it'
+            " cannot read (an unclosed quote, company: alone) is searched as plain text.",
+        ),
+    ] = None,
     location: Annotated[str | None, Query(max_length=100)] = None,
     workplace: Annotated[list[Workplace] | None, Query(max_length=3)] = None,
     employment_type: Annotated[list[EmploymentType] | None, Query(max_length=6)] = None,

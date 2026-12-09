@@ -21,9 +21,16 @@ export const server = setupServer(
   http.get("/api/v1/me", () => HttpResponse.json(ravi)),
   // No profile yet, unless a test says otherwise.
   http.get("/api/v1/profiles", () => HttpResponse.json([])),
-  // No interviews and no job boards, unless a test says otherwise.
+  http.get("/api/v1/profiles/:id/answers", () => HttpResponse.json({ items: [] })),
+  // No interviews, follow-ups or job boards, unless a test says otherwise.
   http.get("/api/v1/interviews", () => HttpResponse.json({ items: [] })),
+  http.get("/api/v1/follow-ups", () => HttpResponse.json({ items: [] })),
+  http.get("/api/v1/follow-ups/settings", () =>
+    HttpResponse.json({ follow_up_days: 7, ghost_days: 21 }),
+  ),
   http.get("/api/v1/sources/health", () => HttpResponse.json([])),
+  // No account deletion waiting.
+  http.get("/api/v1/me/deletion", () => HttpResponse.json(null)),
 );
 beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 afterEach(() => {
