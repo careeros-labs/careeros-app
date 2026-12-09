@@ -239,13 +239,22 @@ async def list_mail_messages(
     return await inbox.messages(state.pool, state.kek, who, category, cursor, limit)
 
 
-@router.get("/messages/{mail_id}", operation_id="getMailMessage", responses=INBOX_ERRORS)
+@router.get(
+    "/messages/{mail_id}",
+    operation_id="getMailMessage",
+    responses={**INBOX_ERRORS, 409: {"model": ErrorOut}, 502: {"model": ErrorOut}},
+)
 async def get_mail_message(
     mail_id: UUID, request: Request, who: Annotated[Principal, Depends(signed_in)]
 ) -> MailMessageDetailOut:
-    """One kept job mail with its text, as plain text. 404 when it is not this person's."""
+    """One kept job mail with its text, as plain text. A vendor requirement opens from its
+    stored text; any other mail is read again from Gmail now and not stored. 404 not_found when
+    it is not this person's, 404 mail_gone when Gmail no longer has it; 409 mail_not_connected
+    (no mailbox, or Google refused it) or mail_paused; 502 upstream_unavailable when Gmail
+    failed or is busy."""
     state = request.app.state
-    return await inbox.message(state.pool, state.kek, who, mail_id)
+    google = inbox.Google(state.settings, state.google_http)
+    return await inbox.message(state.pool, state.kek, google, who, mail_id)
 
 
 @router.post(

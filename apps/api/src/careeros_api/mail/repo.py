@@ -59,6 +59,15 @@ async def account(conn: AsyncConnection, kek: Kek, who: Scope) -> Account | None
     return Account(row[0], token, row[2], list(row[3]), row[4])
 
 
+async def paused(conn: AsyncConnection, who: Scope) -> bool:
+    cur = await conn.execute(
+        "SELECT paused FROM mail_accounts WHERE workspace_id = %s AND user_id = %s",
+        (who.workspace_id, who.user_id),
+    )
+    row = await cur.fetchone()
+    return bool(row and row[0])
+
+
 async def needs_reconnect(conn: AsyncConnection, who: Scope, run: dict[str, Any]) -> None:
     await conn.execute(
         "UPDATE mail_accounts SET needs_reconnect = true, last_run = %s"
@@ -171,8 +180,9 @@ async def keep(
     dek = await crypto.data_key(conn, kek, who.user_id)
     row_id = uuid7()
     kind = jobs[0].kind if jobs else None
-    # An alert's jobs are kept as jobs; its text is not needed. Other mail is shown as text only.
-    body = "" if kind == "job_alert" else mailrules.visible_text(mail.rules)
+    # Only a vendor requirement keeps its text (the job's description); any other mail is read
+    # again from Gmail when the person opens it.
+    body = mailrules.visible_text(mail.rules) if kind == "vendor_requirement" else ""
     _, address = sender_of(mail.message.sender)
     cur = await conn.execute(
         "INSERT INTO mail_messages (id, workspace_id, user_id, provider_id, thread_id,"
@@ -252,8 +262,8 @@ async def add_suggestion(conn: AsyncConnection, who: Scope, values: dict[str, An
 
 
 async def delete_data(conn: AsyncConnection, who: Scope) -> None:
-    """The person's kept mail and their mail jobs; a job someone saved or applied to stays, and so
-    does a job another member's mail also sent."""
+    """The person's kept mail (its suggestions go with it) and their mail jobs; a job someone
+    saved or applied to stays, and so does a job another member's mail also sent."""
     await conn.execute(
         "DELETE FROM mail_messages WHERE workspace_id = %s AND user_id = %s",
         (who.workspace_id, who.user_id),
@@ -359,7 +369,7 @@ async def page(
 async def one(conn: AsyncConnection, who: Scope, mail_id: UUID) -> dict[str, Any] | None:
     async with conn.cursor(row_factory=dict_row) as cur:
         await cur.execute(
-            _MAIL + ", body_enc, snippet_enc FROM mail_messages"
+            _MAIL + ", provider_id, body_enc FROM mail_messages"
             " WHERE workspace_id = %s AND user_id = %s AND id = %s",
             (who.workspace_id, who.user_id, mail_id),
         )

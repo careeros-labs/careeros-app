@@ -154,4 +154,22 @@ describe("Inbox", () => {
     expect(screen.queryByRole("link", { name: /evil|see this/ })).toBeNull();
     expect(screen.getByLabelText("Address").textContent).toBe(`/inbox?mail=${mail.id}`);
   });
+
+  it("says plainly when Gmail cannot give the mail now", async () => {
+    const mail = makeMail();
+    connected([mail]);
+    server.use(
+      http.get("/api/v1/mail/messages/:id", () =>
+        HttpResponse.json(
+          { error: { code: "upstream_unavailable", message: "" } },
+          { status: 502 },
+        ),
+      ),
+    );
+    renderScreens({ "/inbox": InboxPage }, `/inbox?mail=${mail.id}`);
+
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "Gmail did not answer. Try again in a minute.",
+    );
+  });
 });

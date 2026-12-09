@@ -1,16 +1,27 @@
-import { useGetMailMessage } from "@careeros/api-client";
+import { ApiError, useGetMailMessage } from "@careeros/api-client";
 import { Link } from "react-router";
 
 import { LoadError } from "../../lib/load-error";
 import { MailWarnings } from "./mail-card";
 import { shownTime } from "./inbox-words";
 
+// Most mail is read again from Gmail when opened, so Gmail's answer decides what can be shown.
+const CANNOT_OPEN: Record<string, string> = {
+  mail_not_connected:
+    "Gmail is not connected (or Google stopped the access). Connect it again in Settings → Mail to open this mail.",
+  mail_paused: "Mail reading is paused. Turn it back on in Settings → Mail to open this mail.",
+  mail_gone: "This mail is no longer in your Gmail.",
+  upstream_unavailable: "Gmail did not answer. Try again in a minute.",
+};
+
 /** One mail as plain text: never its HTML, and its addresses are never links. */
 export function MailView({ mailId, closeHref }: { mailId: string; closeHref: string }) {
   const mail = useGetMailMessage(mailId);
   let body;
   if (mail.isPending) body = <p className="text-muted">Loading…</p>;
-  else if (mail.isError) {
+  else if (mail.error instanceof ApiError && CANNOT_OPEN[mail.error.code]) {
+    body = <p role="alert">{CANNOT_OPEN[mail.error.code]}</p>;
+  } else if (mail.isError) {
     body = <LoadError what="This mail" error={mail.error} onRetry={() => void mail.refetch()} />;
   } else {
     body = (

@@ -4,7 +4,8 @@
   so `kind` may be empty. New columns: the rules' one-line reason (a fixed sentence written by
   code, never words from the mail), the sender warnings as codes, the first ID, tax or bank paper
   the mail names (a code such as "passport"), and the application the mail is about. The person
-  may set the application only by confirming a suggestion.
+  may set the application only by confirming a suggestion. Only a vendor requirement keeps its
+  text (body_enc, sealed); any other job mail is read again from Gmail when the person opens it.
 - mail_suggestions: what a mail suggests and the person must confirm or dismiss; nothing moves on
   its own. "stage": move the application to proposed_stage. "round": add an interview round; its
   time, place, link and organizer come from the mail, so they are stored only sealed (round_enc,

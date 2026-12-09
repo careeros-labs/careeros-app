@@ -5373,7 +5373,11 @@ export const getGetMailMessageUrl = (mailId: string,) => {
 }
 
 /**
- * One kept job mail with its text, as plain text. 404 when it is not this person's.
+ * One kept job mail with its text, as plain text. A vendor requirement opens from its
+ * stored text; any other mail is read again from Gmail now and not stored. 404 not_found when
+ * it is not this person's, 404 mail_gone when Gmail no longer has it; 409 mail_not_connected
+ * (no mailbox, or Google refused it) or mail_paused; 502 upstream_unavailable when Gmail
+ * failed or is busy.
  * @summary Get Mail Message
  */
 export const getMailMessage = async (mailId: string, options?: Parameters<typeof apiFetch>[1]): Promise<MailMessageDetailOut> => {
@@ -5421,7 +5425,11 @@ export type GetMailMessageQueryError = ErrorOut | HTTPValidationError
 
 
 /**
- * One kept job mail with its text, as plain text. 404 when it is not this person's.
+ * One kept job mail with its text, as plain text. A vendor requirement opens from its
+ * stored text; any other mail is read again from Gmail now and not stored. 404 not_found when
+ * it is not this person's, 404 mail_gone when Gmail no longer has it; 409 mail_not_connected
+ * (no mailbox, or Google refused it) or mail_paused; 502 upstream_unavailable when Gmail
+ * failed or is busy.
  * @summary Get Mail Message
  */
 export function useGetMailMessage<TData = Awaited<ReturnType<typeof getMailMessage>>, TError = ErrorOut | HTTPValidationError>(
@@ -5435,7 +5443,11 @@ export function useGetMailMessage<TData = Awaited<ReturnType<typeof getMailMessa
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * One kept job mail with its text, as plain text. 404 when it is not this person's.
+ * One kept job mail with its text, as plain text. A vendor requirement opens from its
+ * stored text; any other mail is read again from Gmail now and not stored. 404 not_found when
+ * it is not this person's, 404 mail_gone when Gmail no longer has it; 409 mail_not_connected
+ * (no mailbox, or Google refused it) or mail_paused; 502 upstream_unavailable when Gmail
+ * failed or is busy.
  * @summary Get Mail Message
  */
 export function useGetMailMessage<TData = Awaited<ReturnType<typeof getMailMessage>>, TError = ErrorOut | HTTPValidationError>(
@@ -5449,7 +5461,11 @@ export function useGetMailMessage<TData = Awaited<ReturnType<typeof getMailMessa
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * One kept job mail with its text, as plain text. 404 when it is not this person's.
+ * One kept job mail with its text, as plain text. A vendor requirement opens from its
+ * stored text; any other mail is read again from Gmail now and not stored. 404 not_found when
+ * it is not this person's, 404 mail_gone when Gmail no longer has it; 409 mail_not_connected
+ * (no mailbox, or Google refused it) or mail_paused; 502 upstream_unavailable when Gmail
+ * failed or is busy.
  * @summary Get Mail Message
  */
 export function useGetMailMessage<TData = Awaited<ReturnType<typeof getMailMessage>>, TError = ErrorOut | HTTPValidationError>(
@@ -5457,7 +5473,11 @@ export function useGetMailMessage<TData = Awaited<ReturnType<typeof getMailMessa
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * One kept job mail with its text, as plain text. 404 when it is not this person's.
+ * One kept job mail with its text, as plain text. A vendor requirement opens from its
+ * stored text; any other mail is read again from Gmail now and not stored. 404 not_found when
+ * it is not this person's, 404 mail_gone when Gmail no longer has it; 409 mail_not_connected
+ * (no mailbox, or Google refused it) or mail_paused; 502 upstream_unavailable when Gmail
+ * failed or is busy.
  * @summary Get Mail Message
  */
 export function useGetMailMessage<TData = Awaited<ReturnType<typeof getMailMessage>>, TError = ErrorOut | HTTPValidationError>(

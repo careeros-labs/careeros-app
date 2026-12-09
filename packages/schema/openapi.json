@@ -8971,7 +8971,7 @@
     },
     "/api/v1/mail/messages/{mail_id}": {
       "get": {
-        "description": "One kept job mail with its text, as plain text. 404 when it is not this person's.",
+        "description": "One kept job mail with its text, as plain text. A vendor requirement opens from its\nstored text; any other mail is read again from Gmail now and not stored. 404 not_found when\nit is not this person's, 404 mail_gone when Gmail no longer has it; 409 mail_not_connected\n(no mailbox, or Google refused it) or mail_paused; 502 upstream_unavailable when Gmail\nfailed or is busy.",
         "operationId": "getMailMessage",
         "parameters": [
           {
@@ -9026,6 +9026,16 @@
             },
             "description": "Not Found"
           },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -9045,6 +9055,16 @@
               }
             },
             "description": "Too Many Requests"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Bad Gateway"
           }
         },
         "summary": "Get Mail Message",

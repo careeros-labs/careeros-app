@@ -9,6 +9,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import uuid7
 
+import httpx2
 import psycopg
 import pytest
 from fastapi.testclient import TestClient
@@ -26,11 +27,13 @@ from tests.mail.test_mail_sync import (
     READONLY,
     REFRESH,
     FakeGmail,
+    account,
     clean,
     ravi_principal,
     run_sync,
     stored,
 )
+from tests.mailjobs.mails import SAME_REQUIREMENT
 from tests.support.client import signed_in_client
 
 pytestmark = pytest.mark.anyio
@@ -108,6 +111,11 @@ def rejection(company_name: str, title: str = "Platform Engineer") -> Message:
         f"Hi Ravi,\nThank you for your interest in the {title} role at {company_name}."
         " We have decided to move forward with other candidates.",
     )
+
+
+def fake_google(gmail: FakeGmail) -> httpx2.AsyncClient:
+    """The API's Google client, answered by the fake Gmail."""
+    return httpx2.AsyncClient(transport=httpx2.MockTransport(gmail.handle))
 
 
 def inbox(client: TestClient, **params: str) -> list[dict[str, Any]]:
@@ -431,7 +439,7 @@ async def test_co_mail_list_has_no_body_and_one_mail_opens_as_text(
     gmail.add(CATEGORY_MAILS["offer"])
     gmail.add(CATEGORY_MAILS["recruiter_outreach"])
     await run_sync(app_pool, gmail, connected)
-    with signed_in_client("ravi@example.com") as client:
+    with signed_in_client("ravi@example.com", google_http=fake_google(gmail)) as client:
         everything = client.get("/api/v1/mail/messages", params={"limit": 1}).json()
         rest = client.get(
             "/api/v1/mail/messages", params={"limit": 1, "cursor": everything["next_cursor"]}
@@ -481,3 +489,94 @@ async def test_co_mail_inbox_needs_sign_in_and_csrf(world: World) -> None:
         anonymous = client.get("/api/v1/mail/messages")
     assert no_csrf.status_code == 403
     assert anonymous.status_code == 401
+
+
+async def test_co_mail_12_job_mail_other_than_a_vendor_requirement_keeps_no_body(
+    app_pool: AsyncConnectionPool, connected: Person, gmail: FakeGmail, admin_db: str
+) -> None:
+    offer = gmail.add(CATEGORY_MAILS["offer"])
+    vendor = gmail.add(SAME_REQUIREMENT[0])
+
+    await run_sync(app_pool, gmail, connected)
+
+    rows = {row["provider_id"]: row for row in stored(admin_db)}
+    assert rows[offer]["body_enc"] is None
+    assert rows[vendor]["body_enc"] is not None  # a vendor requirement is a job's description
+
+
+async def test_co_mail_12_opening_a_mail_reads_it_from_gmail_once_and_stores_nothing(
+    app_pool: AsyncConnectionPool, connected: Person, gmail: FakeGmail, admin_db: str
+) -> None:
+    offer = gmail.add(CATEGORY_MAILS["offer"])
+    await run_sync(app_pool, gmail, connected)
+    before = stored(admin_db)
+    gmail.calls.clear()
+    with signed_in_client("ravi@example.com", google_http=fake_google(gmail)) as client:
+        [item] = inbox(client)
+        detail = client.get(f"/api/v1/mail/messages/{item['id']}")
+
+    assert detail.status_code == 200, detail.text
+    assert "pleased to extend an offer" in detail.json()["body"]
+    assert gmail.fulls() == [offer]
+    assert stored(admin_db) == before
+
+
+async def test_co_mail_12_a_vendor_requirement_opens_from_its_sealed_text_without_gmail(
+    app_pool: AsyncConnectionPool, connected: Person, gmail: FakeGmail
+) -> None:
+    gmail.add(SAME_REQUIREMENT[0])
+    await run_sync(app_pool, gmail, connected)
+    gmail.calls.clear()
+    with signed_in_client("ravi@example.com", google_http=fake_google(gmail)) as client:
+        [item] = inbox(client)
+        detail = client.get(f"/api/v1/mail/messages/{item['id']}").json()
+
+    assert "Java Developer" in detail["body"]
+    assert gmail.calls == []
+
+
+async def test_co_mail_12_opening_when_gmail_fails_answers_a_clear_error(
+    app_pool: AsyncConnectionPool, connected: Person, gmail: FakeGmail, admin_db: str
+) -> None:
+    offer = gmail.add(CATEGORY_MAILS["offer"])
+    await run_sync(app_pool, gmail, connected)
+    with signed_in_client("ravi@example.com", google_http=fake_google(gmail)) as client:
+        [item] = inbox(client)
+        url = f"/api/v1/mail/messages/{item['id']}"
+        gmail.broken.add(offer)
+        broken = client.get(url)
+        gmail.broken.clear()
+        gmail.token_error = "invalid_grant"  # noqa: S105 (an OAuth error code, not a secret)
+        refused = client.get(url)
+        gmail.token_error = None
+        after_refusal = client.get(url)
+
+    assert (broken.status_code, broken.json()["error"]["code"]) == (502, "upstream_unavailable")
+    assert (refused.status_code, refused.json()["error"]["code"]) == (409, "mail_not_connected")
+    assert account(admin_db)["needs_reconnect"] is True  # as a sync would mark it
+    assert after_refusal.json()["error"]["code"] == "mail_not_connected"
+
+
+async def test_co_ux_11_deleting_mail_data_also_deletes_its_suggestions(
+    app_pool: AsyncConnectionPool,
+    ingest_pool: AsyncConnectionPool,
+    connected: Person,
+    gmail: FakeGmail,
+    admin_db: str,
+) -> None:
+    name = company()
+    google = httpx2.AsyncClient(transport=httpx2.MockTransport(lambda _: httpx2.Response(200)))
+    with signed_in_client("ravi@example.com", google_http=google) as client:
+        app = apply_to(client, await posting(ingest_pool, "Platform Engineer", name))
+        gmail.add(rejection(name))
+        await run_sync(app_pool, gmail, connected)
+        assert len(inbox(client)[0]["suggestions"]) == 1
+
+        assert client.delete("/api/v1/mail", params={"delete_data": "true"}).status_code == 204
+        kept_app = client.get(f"/api/v1/applications/{app['id']}")
+    with psycopg.connect(admin_db) as conn:
+        left = conn.execute(
+            "SELECT count(*) FROM mail_suggestions WHERE application_id = %s", (app["id"],)
+        ).fetchone()
+    assert left == (0,)
+    assert kept_app.status_code == 200  # the application itself stays

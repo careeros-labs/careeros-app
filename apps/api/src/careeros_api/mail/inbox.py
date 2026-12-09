@@ -4,23 +4,34 @@ and let the person confirm or dismiss each suggestion.
 Nothing moves on its own: a rejection, interview, offer or assessment mail only suggests a stage
 move, and an interview invite only suggests a round. Confirming a move goes through the
 tracker's change_stage (the person is the actor; the If-Match version as on the tracker) and the
-timeline row names the mail it came from. Mail text is untrusted: it is only stored sealed and
-returned as plain text.
+timeline row names the mail it came from. Mail text is untrusted: only a vendor
+requirement's text is stored (sealed); any other mail is read again from Gmail when opened, and
+it is returned as plain text only.
 """
 
 import json
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID, uuid7
 
+import httpx2
 from psycopg import AsyncConnection
 from psycopg_pool import AsyncConnectionPool
 
+from careeros_api import mailrules
 from careeros_api.applications import applications_by_id, change_stage
 from careeros_api.identity import Principal
 from careeros_api.interviews import RoundIn, add_round
 from careeros_api.mail import repo, signals
-from careeros_api.mail.reader import Fetched
+from careeros_api.mail.reader import (
+    Fetched,
+    Gmail,
+    GmailBusyError,
+    GmailError,
+    ReconnectNeededError,
+    access_token,
+)
 from careeros_api.mail.repo import Scope
 from careeros_api.mail.schemas import (
     InterviewProposalOut,
@@ -37,11 +48,16 @@ from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.errors import (
     ConflictError,
     InvalidVersionError,
+    MailGoneError,
+    MailNotConnectedError,
     MailNotLinkedError,
+    MailPausedError,
     NotFoundError,
     SuggestionDecidedError,
+    UpstreamUnavailableError,
 )
 from careeros_api.platform.pagination import read_cursor, write_cursor
+from careeros_api.settings import Settings
 
 MAX_LINK_QUESTIONS = 3
 
@@ -130,19 +146,60 @@ async def messages(
 
 
 async def message(
-    pool: AsyncConnectionPool, kek: Kek, who: Principal, mail_id: UUID
+    pool: AsyncConnectionPool,
+    kek: Kek,
+    google: Google,
+    who: Principal,
+    mail_id: UUID,
 ) -> MailMessageDetailOut:
-    """One mail with its text, opened from its seal for display as plain text."""
+    """One mail as plain text: a vendor requirement from its sealed text, any other mail read
+    again from Gmail now and never stored. Raises MailNotConnectedError (no mailbox, or Google
+    refused it: then it is marked as needing a reconnect), MailPausedError, MailGoneError (no
+    longer in Gmail) or UpstreamUnavailableError (Gmail failed or is busy)."""
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         out, row = await _one(conn, kek, who, mail_id)
-        dek = await crypto.data_key(conn, kek, who.user_id)
-    column = "body_enc" if row["body_enc"] else "snippet_enc"
-    body = (
-        repo.unseal(dek, row[column], _scope(who), "mail_messages", column, mail_id)
-        if row[column]
-        else ""
-    )
+        if row["body_enc"]:
+            dek = await crypto.data_key(conn, kek, who.user_id)
+            body = repo.unseal(
+                dek, row["body_enc"], _scope(who), "mail_messages", "body_enc", mail_id
+            )
+            return MailMessageDetailOut(**out.model_dump(), body=body)
+        mailbox = await repo.account(conn, kek, _scope(who))
+        if mailbox is None:
+            raise MailPausedError if await repo.paused(conn, _scope(who)) else MailNotConnectedError
+    body = await _from_gmail(pool, google, who, mailbox.refresh_token, row["provider_id"])
     return MailMessageDetailOut(**out.model_dump(), body=body)
+
+
+@dataclass(frozen=True)
+class Google:
+    settings: Settings
+    http: httpx2.AsyncClient
+
+
+async def _no_wait(_: float) -> None:
+    raise GmailBusyError  # the person is waiting: say Gmail is busy at once instead of retrying
+
+
+async def _from_gmail(
+    pool: AsyncConnectionPool, google: Google, who: Principal, token: str, provider_id: str
+) -> str:
+    """No transaction is open during these calls."""
+    try:
+        gmail = Gmail(
+            google.http, await access_token(google.settings, google.http, token), _no_wait
+        )
+        fetched = await gmail.message(provider_id)
+    except ReconnectNeededError:
+        async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+            run = {"result": "reconnect", "at": datetime.now(UTC).isoformat()}
+            await repo.needs_reconnect(conn, _scope(who), run)
+        raise MailNotConnectedError from None
+    except GmailBusyError, GmailError, httpx2.HTTPError:
+        raise UpstreamUnavailableError from None
+    if fetched is None:
+        raise MailGoneError
+    return mailrules.visible_text(fetched.rules)
 
 
 async def confirm(
