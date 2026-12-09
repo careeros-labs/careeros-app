@@ -4,6 +4,7 @@ import type {
   EmploymentFact,
   ExportControlFact,
   JobCard,
+  PassInReason,
   SavedSearchOutFrequency,
   SponsorshipFact,
   TaxTermsFact,
@@ -21,6 +22,19 @@ export const TAX_TERM_LABELS: Record<TaxTerm, string> = {
   w2_only: "W2 only",
   no_c2c: "No C2C",
   corp_to_corp_ok: "C2C ok",
+};
+
+export type PassReason = NonNullable<PassInReason>;
+
+export const PASS_REASON_LABELS: Record<PassReason, string> = {
+  not_my_field: "Not my field",
+  too_junior: "Too junior",
+  too_senior: "Too senior",
+  wrong_place: "Wrong place",
+  pay_too_low: "Pay too low",
+  no_c2c: "No C2C",
+  bad_company: "Bad company",
+  other: "Other reason",
 };
 
 export const WORKPLACE_LABELS: Record<Workplace, string> = {

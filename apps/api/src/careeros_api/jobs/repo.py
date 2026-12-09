@@ -284,6 +284,7 @@ j.id, j.title, j.status, j.url, j.apply_url, j.source, j.posted_at, j.first_seen
 c.id AS company_id, c.name AS company_name, coalesce(f.facts, '{}'::jsonb) AS facts, j.raw_text,
 r.id AS requisition_id, r.first_seen_at AS requisition_first_seen_at, r.repost_count,
 (SELECT count(*) FROM jobs o WHERE o.requisition_id = r.id AND o.status = 'active') AS copies,
+p.reason AS passed_reason, p.note AS passed_note, p.passed_at,
 (SELECT jsonb_build_object(
    'vendors', count(DISTINCT s.sender_email) FILTER (WHERE s.kind = 'vendor_requirement'),
    'vendor_names', coalesce(jsonb_agg(DISTINCT s.sender_name)
@@ -297,7 +298,10 @@ FROM jobs j
 LEFT JOIN companies c ON c.id = j.company_id
 LEFT JOIN job_facts f ON f.job_id = j.id
 LEFT JOIN requisitions r ON r.id = j.requisition_id
+LEFT JOIN passed_jobs p ON p.job_id = j.id
 """
+# Row-level security keeps only the signed-in person's own passes in passed_jobs, so the join
+# above finds at most one row per job.
 
 
 @dataclass(frozen=True)
@@ -310,6 +314,7 @@ class JobFilters:
     level: tuple[str, ...] = ()
     posted_within_days: int | None = None
     seen_after: datetime | None = None  # only jobs we first saw after this time (alert digests)
+    include_passed: bool = False  # jobs the person said are not for them
 
 
 def _contains(text: str) -> str:
@@ -393,6 +398,8 @@ def _where(filters: JobFilters) -> tuple[sql.Composable, list[object]]:
     if filters.seen_after:
         parts.append(sql.SQL("j.first_seen_at > %s"))
         params.append(filters.seen_after)
+    if not filters.include_passed:
+        parts.append(sql.SQL("p.job_id IS NULL"))
     return sql.SQL(" AND ").join(parts), params
 
 
@@ -434,13 +441,15 @@ async def fresh_jobs(
     title_words: list[str],
     limit: int,
 ) -> list[dict[str, Any]]:
-    """Open jobs first seen after `seen_after` that the workspace has not saved: titles with one of
+    """Open jobs first seen after `seen_after` that the workspace has not saved and the person has
+    not passed: titles with one of
     `title_words` first, then the newest."""
     async with conn.cursor(row_factory=dict_row) as cur:
         await cur.execute(
             sql.SQL(
                 "SELECT {cols} {frm} WHERE j.status = 'active' AND j.first_seen_at > %s"
                 " AND (j.owner_workspace_id IS NULL OR j.owner_workspace_id = %s)"
+                " AND p.job_id IS NULL"
                 " AND NOT EXISTS (SELECT 1 FROM applications a"
                 "  WHERE a.workspace_id = %s AND a.job_id = j.id)"
                 " ORDER BY j.title ILIKE ANY(%s) DESC, j.first_seen_at DESC, j.id DESC LIMIT %s"
@@ -495,6 +504,60 @@ async def get_job(conn: AsyncConnection, job_id: UUID) -> dict[str, Any] | None:
             (job_id,),
         )
         return await cur.fetchone()
+
+
+async def passed_jobs(
+    conn: AsyncConnection, after: tuple[datetime, UUID] | None, limit: int
+) -> list[dict[str, Any]]:
+    """The person's passed jobs, open or closed, the latest pass first."""
+    where = sql.SQL("p.job_id IS NOT NULL")
+    params: list[object] = []
+    if after is not None:
+        where = sql.SQL("p.job_id IS NOT NULL AND (p.passed_at, j.id) < (%s, %s)")
+        params = [after[0], after[1]]
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(
+            sql.SQL(
+                "SELECT {cols} {frm} WHERE {where} ORDER BY p.passed_at DESC, j.id DESC LIMIT %s"
+            ).format(cols=sql.SQL(_CARD_COLUMNS), frm=sql.SQL(_FROM), where=where),
+            [*params, limit],
+        )
+        return await cur.fetchall()
+
+
+async def pass_job(
+    conn: AsyncConnection,
+    who: tuple[UUID, UUID],
+    job_id: UUID,
+    reason: str | None,
+    note: str | None,
+) -> bool:
+    """who = (workspace_id, user_id). Passing again replaces the reason and note. False when the
+    person cannot see the job."""
+    workspace_id, user_id = who
+    # Selecting the job (not trusting the foreign key) keeps another workspace's private job unseen.
+    cur = await conn.execute(
+        "INSERT INTO passed_jobs (workspace_id, user_id, job_id, reason, note)"
+        " SELECT %s, %s, id, %s, %s FROM jobs WHERE id = %s"
+        " ON CONFLICT (workspace_id, user_id, job_id) DO UPDATE"
+        " SET reason = EXCLUDED.reason, note = EXCLUDED.note, passed_at = now()",
+        (workspace_id, user_id, reason, note, job_id),
+    )
+    return cur.rowcount == 1
+
+
+async def undo_pass(conn: AsyncConnection, who: tuple[UUID, UUID], job_id: UUID) -> bool:
+    """who = (workspace_id, user_id). True when the job is visible, passed or not, so a second undo
+    is fine; False when the person cannot see the job."""
+    workspace_id, user_id = who
+    cur = await conn.execute(
+        "DELETE FROM passed_jobs WHERE workspace_id = %s AND user_id = %s AND job_id = %s",
+        (workspace_id, user_id, job_id),
+    )
+    if cur.rowcount:
+        return True
+    cur = await conn.execute("SELECT 1 FROM jobs WHERE id = %s", (job_id,))
+    return await cur.fetchone() is not None
 
 
 # Capture runs as careeros_app: row-level security lets it add private jobs to its own workspace.

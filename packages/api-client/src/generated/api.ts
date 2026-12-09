@@ -1357,6 +1357,29 @@ export interface MyApplication {
   stage: MyApplicationStage;
 }
 
+export type PassedOutReason = typeof PassedOutReason[keyof typeof PassedOutReason] | null;
+
+
+export const PassedOutReason = {
+  not_my_field: 'not_my_field',
+  too_junior: 'too_junior',
+  too_senior: 'too_senior',
+  wrong_place: 'wrong_place',
+  pay_too_low: 'pay_too_low',
+  no_c2c: 'no_c2c',
+  bad_company: 'bad_company',
+  other: 'other',
+} as const;
+
+/**
+ * You said this job is not for you. Search and Today hide it from you until you undo.
+ */
+export interface PassedOut {
+  at: string;
+  note: string | null;
+  reason: PassedOutReason;
+}
+
 export type MoneyPeriod = typeof MoneyPeriod[keyof typeof MoneyPeriod];
 
 
@@ -1457,6 +1480,7 @@ export interface JobCard {
   level: LevelFact;
   locations: string[];
   my_application: MyApplication | null;
+  passed?: PassedOut | null;
   pay: PayOut | null;
   posted_at: string | null;
   quality_flags: QualityFlagOut[];
@@ -1534,6 +1558,7 @@ export interface JobDetail {
   level: LevelFact;
   locations: string[];
   my_application: MyApplication | null;
+  passed?: PassedOut | null;
   pay: PayOut | null;
   posted_at: string | null;
   quality_flags: QualityFlagOut[];
@@ -2026,6 +2051,30 @@ export interface OfferPatch {
   status?: OfferPatchStatus;
   tax_term?: OfferPatchTaxTerm;
   vendor_chain?: string[] | null;
+}
+
+export type PassInReason = typeof PassInReason[keyof typeof PassInReason] | null;
+
+
+export const PassInReason = {
+  not_my_field: 'not_my_field',
+  too_junior: 'too_junior',
+  too_senior: 'too_senior',
+  wrong_place: 'wrong_place',
+  pay_too_low: 'pay_too_low',
+  no_c2c: 'no_c2c',
+  bad_company: 'bad_company',
+  other: 'other',
+} as const;
+
+export interface PassIn {
+  note?: string | null;
+  reason?: PassInReason;
+}
+
+export interface PassedJobsOut {
+  items: JobCard[];
+  next_cursor: string | null;
 }
 
 export interface PauseIn {
@@ -3498,6 +3547,15 @@ export const ListInvoicesStatus = {
   short_paid: 'short_paid',
 } as const;
 
+export type ListPassedJobsParams = {
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number;
+  cursor?: string | null;
+};
+
 export type SearchJobsParams = {
   /** Words, or a search language: "exact phrase", a OR b (capital OR), -word to leave out, company:, title:, skill: (a whole word); a field takes a quoted value too (company:"Example Bank"). Plain words are one text, as before. Text it cannot read (an unclosed quote, company: alone) is searched as plain text. */
   q?: string | null;
@@ -3508,6 +3566,8 @@ export type SearchJobsParams = {
   level?: ('internship' | 'entry_level' | 'junior' | 'mid_level' | 'senior' | 'staff' | 'principal' | 'lead' | 'architect' | 'manager' | 'director' | 'executive')[] | null;
   /** days */
   posted_within?: PostedWithin | null;
+  /** Also jobs you passed (said are not for you) */
+  include_passed?: boolean;
   /**
    * @minimum 1
    * @maximum 100
@@ -8144,6 +8204,127 @@ export const useCaptureJob = <TError = ErrorOut,
       return useMutation(getCaptureJobMutationOptions(options), queryClient);
     }
 
+export const getListPassedJobsUrl = (params?: ListPassedJobsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/jobs/passed?${stringifiedParams}` : `/api/v1/jobs/passed`
+}
+
+/**
+ * Jobs you said are not for you, open or closed, the latest first. Undo with unpassJob.
+ * @summary List Passed Jobs
+ */
+export const listPassedJobs = async (params?: ListPassedJobsParams, options?: Parameters<typeof apiFetch>[1]): Promise<PassedJobsOut> => {
+
+  return apiFetch<PassedJobsOut>(getListPassedJobsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListPassedJobsQueryKey = (params?: ListPassedJobsParams,) => {
+    return [
+    `/api/v1/jobs/passed`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListPassedJobsQueryOptions = <TData = Awaited<ReturnType<typeof listPassedJobs>>, TError = ErrorOut>(params?: ListPassedJobsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPassedJobs>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListPassedJobsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listPassedJobs>>> = ({ signal }) => listPassedJobs(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listPassedJobs>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListPassedJobsQueryResult = NonNullable<Awaited<ReturnType<typeof listPassedJobs>>>
+export type ListPassedJobsQueryError = ErrorOut
+
+
+/**
+ * Jobs you said are not for you, open or closed, the latest first. Undo with unpassJob.
+ * @summary List Passed Jobs
+ */
+export function useListPassedJobs<TData = Awaited<ReturnType<typeof listPassedJobs>>, TError = ErrorOut>(
+ params: undefined |  ListPassedJobsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPassedJobs>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listPassedJobs>>,
+          TError,
+          Awaited<ReturnType<typeof listPassedJobs>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Jobs you said are not for you, open or closed, the latest first. Undo with unpassJob.
+ * @summary List Passed Jobs
+ */
+export function useListPassedJobs<TData = Awaited<ReturnType<typeof listPassedJobs>>, TError = ErrorOut>(
+ params?: ListPassedJobsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPassedJobs>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listPassedJobs>>,
+          TError,
+          Awaited<ReturnType<typeof listPassedJobs>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Jobs you said are not for you, open or closed, the latest first. Undo with unpassJob.
+ * @summary List Passed Jobs
+ */
+export function useListPassedJobs<TData = Awaited<ReturnType<typeof listPassedJobs>>, TError = ErrorOut>(
+ params?: ListPassedJobsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPassedJobs>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Jobs you said are not for you, open or closed, the latest first. Undo with unpassJob.
+ * @summary List Passed Jobs
+ */
+export function useListPassedJobs<TData = Awaited<ReturnType<typeof listPassedJobs>>, TError = ErrorOut>(
+ params?: ListPassedJobsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPassedJobs>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListPassedJobsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
 export const getSearchJobsUrl = (params?: SearchJobsParams,) => {
   const normalizedParams = new URLSearchParams();
 
@@ -8432,6 +8613,161 @@ export const useWriteCoverLetter = <TError = ErrorOut,
         TContext
       > => {
       return useMutation(getWriteCoverLetterMutationOptions(options), queryClient);
+    }
+
+export const getUnpassJobUrl = (jobId: string,) => {
+
+
+
+
+  return `/api/v1/jobs/${jobId}/pass`
+}
+
+/**
+ * Undo a pass. 204 also when the job was not passed; 404 when you cannot see the job.
+ * @summary Unpass Job
+ */
+export const unpassJob = async (jobId: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getUnpassJobUrl(jobId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getUnpassJobMutationKey = () => ['unpassJob'] as const;
+
+export const getUnpassJobMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unpassJob>>, TError,UnpassJobMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof unpassJob>>, TError,UnpassJobMutationVariables, TContext> => {
+
+const mutationKey = getUnpassJobMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof unpassJob>>, UnpassJobMutationVariables> = (props) => {
+          const {jobId} = props ?? {};
+
+          return  unpassJob(jobId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UnpassJobMutationResult = NonNullable<Awaited<ReturnType<typeof unpassJob>>>
+
+    export type UnpassJobMutationError = ErrorOut
+    export type UnpassJobMutationVariables = {jobId: string}
+
+    /**
+ * Undo a pass. 204 also when the job was not passed; 404 when you cannot see the job.
+ * @summary Unpass Job
+ */
+export const useUnpassJob = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unpassJob>>, TError,UnpassJobMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof unpassJob>>,
+        TError,
+        UnpassJobMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUnpassJobMutationOptions(options), queryClient);
+    }
+
+export const getPassJobUrl = (jobId: string,) => {
+
+
+
+
+  return `/api/v1/jobs/${jobId}/pass`
+}
+
+/**
+ * Say a job is not for you, with an optional reason and a short note. Search and Today then
+ * hide it from you (only you); the job itself stays. Passing again replaces the reason.
+ * @summary Pass Job
+ */
+export const passJob = async (jobId: string,
+    passIn: PassIn, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getPassJobUrl(jobId),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(passIn)
+  }
+);}
+
+
+
+
+
+export const getPassJobMutationKey = () => ['passJob'] as const;
+
+export const getPassJobMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof passJob>>, TError,PassJobMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof passJob>>, TError,PassJobMutationVariables, TContext> => {
+
+const mutationKey = getPassJobMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof passJob>>, PassJobMutationVariables> = (props) => {
+          const {jobId,data} = props ?? {};
+
+          return  passJob(jobId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PassJobMutationResult = NonNullable<Awaited<ReturnType<typeof passJob>>>
+    export type PassJobMutationBody = PassIn
+    export type PassJobMutationError = ErrorOut
+    export type PassJobMutationVariables = {jobId: string;data: PassIn}
+
+    /**
+ * Say a job is not for you, with an optional reason and a short note. Search and Today then
+ * hide it from you (only you); the job itself stays. Passing again replaces the reason.
+ * @summary Pass Job
+ */
+export const usePassJob = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof passJob>>, TError,PassJobMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof passJob>>,
+        TError,
+        PassJobMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPassJobMutationOptions(options), queryClient);
     }
 
 export const getTailorResumeUrl = (jobId: string,) => {

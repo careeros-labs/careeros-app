@@ -75,6 +75,7 @@ EXPORTED = {
     "mail_suggestions": "mail.suggestions",
     "autopilot_settings": "autopilot.settings",
     "autopilot_runs": "autopilot.runs",
+    "passed_jobs": "passed_jobs",
 }
 
 
@@ -144,6 +145,7 @@ async def build_export(pool: AsyncConnectionPool, kek: Kek, who: Principal, now:
         email, name = await account_of(conn, who.user_id)
         consents = await repo.consents(conn, who.user_id)
         captured = await repo.captured_jobs(conn, who.workspace_id)
+        passed = await repo.passed_jobs(conn, who.workspace_id, who.user_id)
     profiles = []
     for profile in await list_profiles(pool, who):
         preferences = await get_preferences(pool, kek, who, profile.id)
@@ -172,6 +174,7 @@ async def build_export(pool: AsyncConnectionPool, kek: Kek, who: Principal, now:
         "saved_searches": [s.model_dump(mode="json") for s in await list_searches(pool, who)],
         "consents": consents,
         "captured_jobs": captured,
+        "passed_jobs": passed,
         "money": await export_money(pool, kek, who),
         "mail": await export_mail(pool, kek, who),
     }

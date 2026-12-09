@@ -14,6 +14,9 @@ import type {
   FitOut,
   JobDetail,
   MeOut,
+  PassIn,
+  PassedJobsOut,
+  PassedOut,
   PreferencesInput,
   PreferencesOutput,
   ProfileOut,
@@ -36,12 +39,15 @@ import { SOURCES } from "./sources";
 import { makeSavedSearch } from "./saved-searches";
 import { makeEvent, timelineApi } from "./timeline";
 import { makeToday } from "./today";
-import { CONTRACT_JOB, JOBS as TEST_JOBS, searchPage } from "./jobs";
+import { CONTRACT_JOB, JOBS as TEST_JOBS, searchPage, toCard } from "./jobs";
 
 const JOBS = [...TEST_JOBS, CONTRACT_JOB];
 
 // Saved jobs live only in this page's memory, so a reload starts empty.
 const saved = new Map<string, ApplicationOut>();
+
+// Passes too: only in this page's memory.
+const passes = new Map<string, PassedOut>();
 
 // An e2e test sets this key to start as a new person who still has to accept the terms.
 const NEW_PERSON = "careeros.mock.new-person";
@@ -128,6 +134,7 @@ function withApplication(job: JobDetail): JobDetail {
     ...job,
     fit: fitFor(job),
     my_application: application ? { id: application.id, stage: application.stage } : null,
+    passed: passes.get(job.id) ?? null,
   };
 }
 
@@ -173,12 +180,27 @@ export const worker = setupWorker(
     const params = new URL(request.url).searchParams;
     const q = params.get("q")?.toLowerCase() ?? "";
     const terms = params.getAll("tax_terms");
+    const withPassed = params.get("include_passed") === "true";
     const found = JOBS.filter(
       (job) =>
+        (withPassed || !passes.has(job.id)) &&
         job.title.toLowerCase().includes(q) &&
         (terms.length === 0 || terms.some((t) => job.tax_terms.value?.some((v) => v === t))),
     );
     return HttpResponse.json(searchPage(found.map(withApplication)));
+  }),
+  http.get("/api/v1/jobs/passed", () => {
+    const items = JOBS.filter((job) => passes.has(job.id)).map(withApplication);
+    return HttpResponse.json<PassedJobsOut>({ items: items.map(toCard), next_cursor: null });
+  }),
+  http.post("/api/v1/jobs/:jobId/pass", async ({ request, params }) => {
+    const { reason = null, note = null } = (await request.json()) as PassIn;
+    passes.set(String(params.jobId), { reason, note, at: new Date().toISOString() });
+    return new HttpResponse(null, { status: 204 });
+  }),
+  http.delete("/api/v1/jobs/:jobId/pass", ({ params }) => {
+    passes.delete(String(params.jobId));
+    return new HttpResponse(null, { status: 204 });
   }),
   http.get("/api/v1/jobs/:jobId", ({ params }) => {
     const job = JOBS.find((j) => j.id === params.jobId);
@@ -306,7 +328,7 @@ export const worker = setupWorker(
     return HttpResponse.json(
       makeToday({
         new_matches: JOBS.map(withApplication)
-          .filter((job) => job.fit?.label === "excellent" && !job.my_application)
+          .filter((job) => job.fit?.label === "excellent" && !job.my_application && !job.passed)
           .slice(0, 5),
         interviews_soon: soon.flatMap((r) => {
           const job = [...saved.values()].find((a) => a.id === r.application_id)?.job;

@@ -31,6 +31,9 @@ from careeros_api.jobs.schemas import (
     Level,
     LevelFact,
     Money,
+    PassedJobsOut,
+    PassedOut,
+    PassIn,
     PayOut,
     PayPeriod,
     QualityCode,
@@ -89,6 +92,40 @@ async def get(pool: AsyncConnectionPool, kek: Kek, who: Principal, job_id: UUID)
         source=SourceOut(name=row["source"], url=row["url"]),
         activity=ActivityOut(days_open=max(0, (datetime.now(UTC) - opened).days)),
         work_authorization=_work_authorization(row["facts"]),
+    )
+
+
+async def pass_job(pool: AsyncConnectionPool, who: Principal, job_id: UUID, body: PassIn) -> None:
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        found = await repo.pass_job(
+            conn, (who.workspace_id, who.user_id), job_id, body.reason, body.note
+        )
+    if not found:
+        raise NotFoundError
+
+
+async def undo_pass(pool: AsyncConnectionPool, who: Principal, job_id: UUID) -> None:
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        found = await repo.undo_pass(conn, (who.workspace_id, who.user_id), job_id)
+    if not found:
+        raise NotFoundError
+
+
+async def passed(
+    pool: AsyncConnectionPool, kek: Kek, who: Principal, cursor: str | None, limit: int
+) -> PassedJobsOut:
+    after = read_cursor(cursor) if cursor else None
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        rows = await repo.passed_jobs(conn, after, limit + 1)
+        page = rows[:limit]
+        mine = await my_applications(conn, who.workspace_id, [row["id"] for row in page])
+        prefs = await default_preferences(conn, kek, who.workspace_id)
+    last = page[-1] if page else None
+    return PassedJobsOut(
+        items=[job_card(row, mine.get(row["id"]), prefs) for row in page],
+        next_cursor=write_cursor(last["passed_at"], last["id"])
+        if last and len(rows) > limit
+        else None,
     )
 
 
@@ -174,6 +211,9 @@ def job_card(
             repost_count=row["repost_count"],
         )
         if row["requisition_id"]
+        else None,
+        passed=PassedOut(reason=row["passed_reason"], note=row["passed_note"], at=row["passed_at"])
+        if row.get("passed_at")  # rows built elsewhere carry no pass
         else None,
         from_mail=FromMailOut.model_validate(row["from_mail"]) if row.get("from_mail") else None,
     )

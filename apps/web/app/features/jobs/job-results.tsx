@@ -6,6 +6,7 @@ import { NoAccess, isForbidden } from "../../lib/no-access";
 import { type JobFilters, hasFilters } from "./filters";
 import { JobCard } from "./job-card";
 import { JobRow } from "./job-row";
+import { PassButton } from "./pass-button";
 import { Skeleton } from "./skeleton";
 
 const PAGE_SIZE = 25;
@@ -79,13 +80,16 @@ export function JobResults({ filters, view, selected, jobHref, onPick, onClear }
       ) : (
         <ul aria-label="Jobs" className="flex flex-col gap-2">
           {jobs.map((job) => (
-            <li key={job.id}>
-              <JobRow
-                job={job}
-                href={jobHref(job.id)}
-                selected={job.id === selected}
-                onPick={onPick}
-              />
+            <li key={job.id} className="flex flex-wrap items-center gap-2">
+              <div className="min-w-0 flex-1">
+                <JobRow
+                  job={job}
+                  href={jobHref(job.id)}
+                  selected={job.id === selected}
+                  onPick={onPick}
+                />
+              </div>
+              <PassButton job={job} />
             </li>
           ))}
         </ul>
