@@ -8,11 +8,8 @@ const step = (percent: number) =>
 
 /** "$70 ÷ 1.25 = $56.00 and $70 ÷ 1.15 = $60.87, so $70/hr C2C ≈ $56–61/hr W2", from the user's range. */
 export function rateExample(gap: Gap): string {
-  const line = estimateLine(
-    { min: { amount: "70", currency: "USD", period: "hour" }, max: null, quote: null },
-    { value: ["c2c"] },
-    gap,
-  );
+  const seventy = { amount: "70", currency: "USD", period: "hour" } as const;
+  const line = estimateLine({ min: seventy, max: seventy, quote: null }, { value: ["c2c"] }, gap);
   const steps = gap.min === gap.max ? step(gap.max) : `${step(gap.max)} and ${step(gap.min)}`;
   return `${steps}, so $70/hr C2C ${line?.replace(" (rule of thumb)", "") ?? ""}`;
 }

@@ -99,6 +99,32 @@ describe("estimateLine", () => {
     expect(toC2cCents(5, 10)).toBe(6); // 5.5 rounds up
   });
 
+  it("keeps 'up to' and 'from' when the job gives only one end of the pay", () => {
+    // Up to $60 ÷ 1.15 = $52.17; from $60 ÷ 1.25 = $48.00
+    expect(estimateLine(hourly(null, "60"), terms("c2c"), DEFAULT_GAP)).toBe(
+      "≈ up to $52/hr W2 (rule of thumb)",
+    );
+    expect(estimateLine(hourly("60", null), terms("c2c"), DEFAULT_GAP)).toBe(
+      "≈ from $48/hr W2 (rule of thumb)",
+    );
+    // Up to $50 × 1.25 = $62.50; from $50 × 1.15 = $57.50
+    expect(estimateLine(hourly(null, "50"), terms("w2"), DEFAULT_GAP)).toBe(
+      "≈ up to $63/hr C2C (rule of thumb)",
+    );
+    expect(estimateLine(hourly("50", null), terms("w2"), DEFAULT_GAP)).toBe(
+      "≈ from $58/hr C2C (rule of thumb)",
+    );
+  });
+
+  it("says nothing when one end is hourly and the other is not", () => {
+    const mixed: PayOut = {
+      min: { amount: "70", currency: "USD", period: "hour" },
+      max: { amount: "145000", currency: "USD", period: "year" },
+      quote: null,
+    };
+    expect(estimateLine(mixed, terms("c2c"), DEFAULT_GAP)).toBeNull();
+  });
+
   it("says nothing for unknown or yearly pay, or an unknown tax term", () => {
     expect(estimateLine(null, terms("c2c"), DEFAULT_GAP)).toBeNull();
     expect(estimateLine(hourly(null), terms("c2c"), DEFAULT_GAP)).toBeNull();
@@ -124,7 +150,7 @@ describe("floorLine", () => {
     expect(floorLine(hourly("70", "75"), terms("c2c"), [floor("c2c", "65")])).toBe(
       "Meets your $65 C2C floor",
     );
-    expect(floorLine(hourly("55", "60"), terms("c2c"), [floor("c2c", "65")])).toBe(
+    expect(floorLine(hourly("50", "55"), terms("c2c"), [floor("c2c", "65")])).toBe(
       "Below your $65 C2C floor",
     );
     expect(floorLine(hourly("60", "70"), terms("c2c"), [floor("c2c", "65")])).toBe(
@@ -133,6 +159,38 @@ describe("floorLine", () => {
     expect(floorLine(hourly("65.50"), terms("c2c"), [floor("c2c", "65.50")])).toBe(
       "Meets your $65.50 C2C floor",
     );
+  });
+
+  it("never says 'Meets' for 'up to' pay, and never 'Below' for 'from' pay", () => {
+    const c2c65 = [floor("c2c", "65")];
+    expect(floorLine(hourly(null, "70"), terms("c2c"), c2c65)).toBe(
+      "Your $65 C2C floor is inside this range",
+    );
+    expect(floorLine(hourly(null, "50"), terms("c2c"), c2c65)).toBe("Below your $65 C2C floor");
+    expect(floorLine(hourly("70", null), terms("c2c"), c2c65)).toBe("Meets your $65 C2C floor");
+    expect(floorLine(hourly("60", null), terms("c2c"), c2c65)).toBe(
+      "Your $65 C2C floor is inside this range",
+    );
+    expect(floorLine(hourly("40", null), terms("c2c"), c2c65)).toBe(
+      "Your $65 C2C floor is inside this range",
+    );
+  });
+
+  it("says 'Check' when the pay is below the floor but within 10% of it", () => {
+    const c2c65 = [floor("c2c", "65")];
+    // 10% under $65 is $58.50.
+    expect(floorLine(hourly("59", "60"), terms("c2c"), c2c65)).toBe(
+      "Check: close to your $65 C2C floor",
+    );
+    expect(floorLine(hourly(null, "58.50"), terms("c2c"), c2c65)).toBe(
+      "Check: close to your $65 C2C floor",
+    );
+    expect(floorLine(hourly("55", "58.49"), terms("c2c"), c2c65)).toBe("Below your $65 C2C floor");
+  });
+
+  it("picks the floor in the pay's currency, so another currency's floor does not hide it", () => {
+    const floors = [{ ...floor("c2c", "5000"), currency: "INR" }, floor("c2c", "65")];
+    expect(floorLine(hourly("70"), terms("c2c"), floors)).toBe("Meets your $65 C2C floor");
   });
 
   it("never compares across tax terms or periods", () => {

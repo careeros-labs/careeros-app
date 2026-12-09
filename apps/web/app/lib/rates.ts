@@ -59,11 +59,14 @@ function hourlyUsdCents(value: Money | null | undefined): number | null {
     : null;
 }
 
-/** The job's hourly USD pay as a cents range, when both ends (or the one end) are hourly. */
-function hourlyRange(pay: PayOut | null): [number, number] | null {
-  const low = hourlyUsdCents(pay?.min ?? pay?.max);
-  const high = hourlyUsdCents(pay?.max ?? pay?.min);
-  return low === null || high === null ? null : [low, high];
+type CentsRange = { low: number | null; high: number | null };
+
+/** The job's hourly USD pay in cents; a missing end stays null ("up to" or "from" pay). */
+function hourlyRange(pay: PayOut | null): CentsRange | null {
+  if (!pay || (!pay.min && !pay.max)) return null;
+  const [low, high] = [pay.min, pay.max].map((end) => (end ? hourlyUsdCents(end) : null));
+  if ((pay.min && low === null) || (pay.max && high === null)) return null;
+  return { low: low ?? null, high: high ?? null };
 }
 
 /** C2C or 1099 cents ÷ (1 + p), in whole cents rounded half up, with whole numbers only. */
@@ -84,15 +87,24 @@ export function estimateLine(pay: PayOut | null, terms: TaxTermsFact, gap: Gap):
   const range = hourlyRange(pay);
   const family = rateFamily(terms);
   if (!range || !family) return null;
-  const [low, high] = range;
-  const text =
-    family === "w2"
-      ? `${dollarRange(toC2cCents(low, gap.min), toC2cCents(high, gap.max))}/hr C2C`
-      : `${dollarRange(toW2Cents(low, gap.max), toW2Cents(high, gap.min))}/hr W2`;
-  return `≈ ${text} (rule of thumb)`;
+  const toW2 = family !== "w2";
+  const lowEnd = (cents: number) => (toW2 ? toW2Cents(cents, gap.max) : toC2cCents(cents, gap.min));
+  const highEnd = (cents: number) =>
+    toW2 ? toW2Cents(cents, gap.min) : toC2cCents(cents, gap.max);
+  const { low, high } = range;
+  const amount =
+    low !== null && high !== null
+      ? dollarRange(lowEnd(low), highEnd(high))
+      : low !== null
+        ? `from $${wholeDollars(lowEnd(low))}`
+        : `up to $${wholeDollars(highEnd(high ?? 0))}`;
+  return `≈ ${amount}/hr ${toW2 ? "W2" : "C2C"} (rule of thumb)`;
 }
 
-/** How the pay compares with the user's floor for the same tax term, hourly only; else null. */
+/**
+ * How the pay compares with the user's floor for the same tax term and currency, hourly only; else
+ * null. Pay below the floor by at most 10% is a near miss to check, not a no.
+ */
 export function floorLine(
   pay: PayOut | null,
   terms: TaxTermsFact,
@@ -100,11 +112,16 @@ export function floorLine(
 ): string | null {
   const range = hourlyRange(pay);
   const family = rateFamily(terms);
-  const floor = floors.find((f) => f.tax_term === family && f.period === "hour");
-  const floorCents = floor && floor.currency === "USD" ? toCents(floor.amount) : null;
+  const floor = floors.find(
+    (f) => f.tax_term === family && f.period === "hour" && f.currency === "USD",
+  );
+  const floorCents = floor ? toCents(floor.amount) : null;
   if (!range || !family || floorCents === null) return null;
   const name = `${formatCents(floorCents)} ${FAMILY_WORDS[family]} floor`;
-  if (range[0] >= floorCents) return `Meets your ${name}`;
-  if (range[1] < floorCents) return `Below your ${name}`;
+  const { low, high } = range;
+  if (low !== null && low >= floorCents) return `Meets your ${name}`;
+  if (high !== null && high < floorCents) {
+    return high * 10 >= floorCents * 9 ? `Check: close to your ${name}` : `Below your ${name}`;
+  }
   return `Your ${name} is inside this range`;
 }
