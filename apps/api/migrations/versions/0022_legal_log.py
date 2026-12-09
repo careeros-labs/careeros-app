@@ -17,8 +17,8 @@ was, for the revoke row.
 
 from alembic import op
 
-revision = "0020"
-down_revision = "0019"
+revision = "0022"
+down_revision = "0021"
 
 SQL = r"""
 SET LOCAL lock_timeout = '5s';
