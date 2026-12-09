@@ -187,3 +187,28 @@ def test_co_ofr_04_compare_refuses_a_snapshot_with_too_few_hours(
         answer = compare(client, offer)
     assert answer.status_code == 422
     assert answer.json()["error"]["code"] == "validation_failed"
+
+
+def test_co_ofr_04_an_offer_under_my_own_floor_is_flagged(world: World) -> None:
+    floors = [
+        {"tax_term": "c2c", "amount": "90.00", "currency": "USD", "period": "hour"},
+        {"tax_term": "full_time", "amount": "150000.00", "currency": "USD", "period": "year"},
+    ]
+    with signed_in_client("sam@example.com") as client:
+        profile = client.post("/api/v1/profiles", json={"name": "Contracts"}).json()
+        saved = client.put(
+            f"/api/v1/profiles/{profile['id']}/preferences", json={"rate_floors": floors}
+        )
+        assert saved.status_code == 200, saved.text
+        low = add(client, rate_amount="85", end_client="Example Bank")
+        fine = add(client, rate_amount="95", end_client="Example Bank")
+        salary = add(client, tax_term="salary", rate_amount="140000")
+        no_floor = add(client, tax_term="w2", rate_amount="40", end_client="Example Bank")
+        items = {
+            i["offer"]["id"]: i["flags"]
+            for i in compare(client, low, fine, salary, no_floor).json()["items"]
+        }
+    assert items[low["id"]] == ["below_rate_floor"]
+    assert items[fine["id"]] == []
+    assert items[salary["id"]] == ["below_rate_floor"]
+    assert items[no_floor["id"]] == []  # no W2 floor set: nothing is guessed

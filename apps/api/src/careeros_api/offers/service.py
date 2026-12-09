@@ -26,6 +26,7 @@ from careeros_api.platform.crypto import Kek
 from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.errors import NotFoundError
 from careeros_api.platform.pagination import read_cursor, write_cursor
+from careeros_api.profile.service import default_preferences
 
 # A required field sent as null means "leave it", never "clear it".
 _REQUIRED = {"vendor_chain", "rate_amount", "tax_term", "pay_when_paid", "status"}
@@ -147,7 +148,25 @@ async def delete_offer(pool: AsyncConnectionPool, who: Principal, offer_id: UUID
             raise NotFoundError
 
 
-def flags(row: dict[str, Any]) -> list[OfferFlag]:
+# Which of the person's rate floors an offer is held against; salary is a full-time floor.
+_FLOOR_FOR = {"c2c": "c2c", "1099": "1099", "w2": "w2", "salary": "full_time"}
+
+
+def below_floor(row: dict[str, Any], floors: dict[str, Any]) -> bool:
+    """Only like with like: the same tax type, dollars, and per hour (per year for a salary).
+    A floor in another unit decides nothing, so nothing is guessed."""
+    floor = floors.get(_FLOOR_FOR[row["tax_term"]])
+    period = "year" if row["tax_term"] == "salary" else "hour"
+    if (
+        not isinstance(floor, dict)
+        or floor.get("currency") != "USD"
+        or floor.get("period") != period
+    ):
+        return False
+    return bool(row["rate_amount"] < Decimal(str(floor["amount"])))
+
+
+def flags(row: dict[str, Any], floors: dict[str, Any]) -> list[OfferFlag]:
     found: list[OfferFlag] = []
     if row["pay_when_paid"]:
         found.append("pay_when_paid")
@@ -157,6 +176,8 @@ def flags(row: dict[str, Any]) -> list[OfferFlag]:
         found.append("three_or_more_layers")
     if row["end_client"] is None and row["tax_term"] != "salary":
         found.append("client_unknown")
+    if below_floor(row, floors):
+        found.append("below_rate_floor")
     return found
 
 
@@ -168,6 +189,8 @@ async def compare(
         rows = {r["id"]: r for r in await repo.select(conn, who.workspace_id, wanted)}
         if len(rows) != len(wanted):
             raise NotFoundError
+        prefs = await default_preferences(conn, kek, who.workspace_id) or {}
+        floors = {f["tax_term"]: f for f in prefs.get("rate_floors") or [] if isinstance(f, dict)}
         items = []
         for offer_id in wanted:
             row = rows[offer_id]
@@ -194,7 +217,7 @@ async def compare(
                     contract_value=(middle * months / 12).quantize(Decimal(1), ROUND_HALF_UP)
                     if months
                     else None,
-                    flags=flags(row),
+                    flags=flags(row, floors),
                 )
             )
     return OfferCompareOut(items=items, note=rates.NOTE)
