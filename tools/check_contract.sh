@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Compare the API contract with the branch it will merge into, and fail on a breaking change.
+# CI runs it on every pull request; locally it needs oasdiff on PATH (brew install oasdiff).
+set -euo pipefail
+
+base=$(git merge-base "${1:-origin/main}" HEAD)
+contract=packages/schema/openapi.json
+changelog=docs/api-changelog.md
+
+if git diff --quiet "$base" HEAD -- "$contract"; then
+  echo "API contract unchanged."
+  exit 0
+fi
+if git diff --quiet "$base" HEAD -- "$changelog"; then
+  echo "The API contract changed: add a dated line to $changelog." >&2
+  exit 1
+fi
+
+old=$(mktemp)
+trap 'rm -f "$old"' EXIT
+git show "$base:$contract" > "$old"
+if oasdiff breaking "$old" "$contract" --fail-on ERR; then
+  exit 0
+fi
+# A breaking change is allowed only when the changelog says so out loud.
+if git diff "$base" HEAD -- "$changelog" | grep -q '^+.*BREAKING'; then
+  echo "Breaking change accepted: $changelog has a BREAKING line."
+  exit 0
+fi
+echo "Breaking API change. Add a new /api/v2 path, or a dated BREAKING line in $changelog" \
+  "that both founders sign off in the PR." >&2
+exit 1
