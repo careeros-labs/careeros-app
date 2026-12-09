@@ -11,11 +11,12 @@ import httpx2 as httpx
 import psycopg
 import pytest
 from fastapi.testclient import TestClient
+from psycopg import sql
 from psycopg_pool import AsyncConnectionPool
 
 from careeros_api.identity.service import device_label
 from careeros_api.platform.db import scoped_tx
-from tests.conftest import World
+from tests.conftest import World, as_role
 from tests.identity.test_extension_sign_in import (
     REDIRECT,
     answer,
@@ -171,6 +172,36 @@ def test_co_adm_01_sign_out_everywhere_needs_a_recent_sign_in(world: World, admi
         assert client.get(SESSIONS).status_code == 200
 
 
+def test_co_adm_01_expired_sessions_are_not_listed_and_cannot_be_ended(
+    world: World, admin_db: str
+) -> None:
+    """Idle too long or past the absolute end: not listed, and ending one answers 404."""
+    email = new_email("meera")
+    with person(email) as laptop, person(email) as idle, person(email) as old:
+        listed = laptop.get(SESSIONS).json()["sessions"]
+        idle_id = next(s["id"] for s in idle.get(SESSIONS).json()["sessions"] if s["current"])
+        old_id = next(s["id"] for s in old.get(SESSIONS).json()["sessions"] if s["current"])
+        assert len(listed) == 3
+        with psycopg.connect(admin_db, autocommit=True) as conn:
+            for column, public_id in (
+                ("idle_expires_at", idle_id),
+                ("absolute_expires_at", old_id),
+            ):
+                conn.execute(
+                    sql.SQL(
+                        "UPDATE sessions SET {} = now() - interval '1 second'"
+                        " WHERE encode(sha256(id), 'hex') = %s"
+                    ).format(sql.Identifier(column)),
+                    (public_id,),
+                )
+        left = [s["id"] for s in laptop.get(SESSIONS).json()["sessions"]]
+        assert idle_id not in left
+        assert old_id not in left
+        assert len(left) == 1
+        for public_id in (idle_id, old_id):
+            assert laptop.delete(f"{SESSIONS}/{public_id}").status_code == 404
+
+
 def test_co_adm_01_writes_need_the_csrf_token(world: World) -> None:
     with person(new_email("lina")) as client:
         client.headers.pop("X-CSRF-Token")
@@ -241,6 +272,21 @@ async def test_co_adm_01_app_cannot_read_or_end_grants_directly(
                 app_pool, user_id=ravi.user_id, workspace_id=ravi.workspace_id
             ) as c:
                 await c.execute(statement)
+
+
+def test_co_adm_01_app_cannot_call_the_refresh_without_a_lifetime(world: World) -> None:
+    """The older oauth_refresh versions do not check the lifetime, so the app may not run them."""
+    old_versions = (
+        "SELECT oauth_refresh(%s, 'careeros-extension', %s, %s, interval '15 minutes',"
+        " interval '7 days')",
+        "SELECT oauth_refresh(%s, 'careeros-extension', %s, %s, interval '15 minutes',"
+        " interval '7 days', NULL)",
+    )
+    with psycopg.connect(as_role("careeros_app")) as conn:
+        for statement in old_versions:
+            with pytest.raises(psycopg.errors.InsufficientPrivilege):
+                conn.execute(statement, (sha("old"), sha("new-a"), sha("new-r")))
+            conn.rollback()
 
 
 @pytest.mark.anyio

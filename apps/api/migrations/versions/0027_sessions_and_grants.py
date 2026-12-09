@@ -5,7 +5,8 @@ work only on the signed-in person's own grants (app.user_id, set per transaction
 oauth_refresh version takes the longest a grant may live: an older grant is refused and revoked,
 whatever its refresh token says (each rotation would otherwise keep it alive for ever).
 
-Expand only: the 0015 oauth_refresh keeps its arguments and stays for code from before this change.
+The 0009 and 0015 oauth_refresh versions stay, but the app may no longer run them: they would skip
+the lifetime. Nothing in the app calls them since this change.
 """
 
 from alembic import op
@@ -90,6 +91,9 @@ REVOKE ALL ON FUNCTION oauth_grants_list(interval), oauth_grants_revoke(uuid),
   oauth_refresh(bytea, text, bytea, bytea, interval, interval, text, interval) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION oauth_grants_list(interval), oauth_grants_revoke(uuid),
   oauth_refresh(bytea, text, bytea, bytea, interval, interval, text, interval) TO careeros_app;
+-- The older versions do not check the lifetime, so the app may no longer run them.
+REVOKE EXECUTE ON FUNCTION oauth_refresh(bytea, text, bytea, bytea, interval, interval),
+  oauth_refresh(bytea, text, bytea, bytea, interval, interval, text) FROM careeros_app;
 
 SET LOCAL ROLE careeros_owner;
 REVOKE CREATE ON SCHEMA public FROM careeros_auth;

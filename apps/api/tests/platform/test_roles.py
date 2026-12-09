@@ -79,17 +79,25 @@ def test_co_adm_01_email_is_unique_ignoring_case(admin_db: str) -> None:
         conn.execute("INSERT INTO users (email) VALUES ('RAVI@example.com')")
 
 
+# Older versions kept for the record but closed to everyone, because a newer one checks more.
+RETIRED = {
+    "oauth_refresh(bytea,text,bytea,bytea,interval,interval)",
+    "oauth_refresh(bytea,text,bytea,bytea,interval,interval,text)",
+}
+
+
 def test_nfr_09_only_the_app_role_may_run_owner_functions(admin_db: str) -> None:
     with psycopg.connect(admin_db) as conn:
         rows = conn.execute(
             "SELECT p.proname, has_function_privilege('careeros_app', p.oid, 'EXECUTE'),"
             " has_function_privilege('careeros_queue', p.oid, 'EXECUTE'),"
-            " pg_get_userbyid(p.proowner)"
+            " pg_get_userbyid(p.proowner), p.oid::regprocedure::text"
             " FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace"
             " WHERE n.nspname = 'public' AND p.prosecdef"
         ).fetchall()
     assert {r[0]: r[3] for r in rows} == APP_FUNCTIONS
-    assert all(app and not other for _, app, other, _ in rows)
+    assert {r[4] for r in rows} >= RETIRED
+    assert all(app == (sig not in RETIRED) and not other for _, app, other, _, sig in rows)
     with psycopg.connect(admin_db) as conn:
         for role in (AUTH_ROLE, FENCE_ROLE, NOTIFY_ROLE, KEYS_ROLE, LIMITS_ROLE):
             kept = conn.execute("SELECT has_schema_privilege(%s, 'public', 'CREATE')", (role,))

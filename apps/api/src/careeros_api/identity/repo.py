@@ -70,8 +70,9 @@ async def list_sessions(
     id is a hash of the stored hash, so the list never shows what the cookie check compares."""
     cur = await conn.execute(
         "SELECT encode(sha256(id), 'hex'), created_at, last_seen_at, user_agent, id = %s"
-        " FROM sessions WHERE user_id = %s AND workspace_id = %s AND revoked_at IS NULL"
-        " AND idle_expires_at > now() AND absolute_expires_at > now()"
+        " FROM sessions WHERE user_id = %s AND workspace_id = %s"
+        # Live as session_resolve decides it: not revoked, not idle too long, not past its end.
+        " AND revoked_at IS NULL AND idle_expires_at > now() AND absolute_expires_at > now()"
         " ORDER BY last_seen_at DESC",
         (current, user_id, workspace_id),
     )
@@ -84,7 +85,8 @@ async def end_session(
     """Returns the ended session's stored hash; None when the person has no such live session."""
     cur = await conn.execute(
         "UPDATE sessions SET revoked_at = now() WHERE user_id = %s AND workspace_id = %s"
-        " AND revoked_at IS NULL AND encode(sha256(id), 'hex') = %s RETURNING id",
+        " AND encode(sha256(id), 'hex') = %s AND revoked_at IS NULL"
+        " AND idle_expires_at > now() AND absolute_expires_at > now() RETURNING id",
         (user_id, workspace_id, public_id),
     )
     row = await cur.fetchone()

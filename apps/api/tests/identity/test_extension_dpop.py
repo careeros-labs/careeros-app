@@ -503,8 +503,9 @@ def test_co_ai_01_dpop_app_role_cannot_read_or_change_the_replay_store(admin_db:
 
 
 def test_co_ai_01_dpop_old_token_functions_never_serve_a_bound_grant(world: World) -> None:
-    """The functions as they were before DPoP stay callable for older code; they must treat every
-    call as "no proof" and so refuse a key-bound grant."""
+    """The token check as it was before DPoP stays callable for older code; it must treat every
+    call as "no proof" and so refuse a key-bound grant. The refresh as it was before DPoP may no
+    longer be run by the app at all (it skips the grant lifetime too)."""
     key = Key()
     with ravi() as client:
         tokens = bound_sign_in(client, key)
@@ -512,11 +513,12 @@ def test_co_ai_01_dpop_old_token_functions_never_serve_a_bound_grant(world: Worl
             resolved = conn.execute(
                 "SELECT * FROM oauth_token_resolve(%s)", (sha(tokens["access_token"]),)
             ).fetchall()
-            rotated = conn.execute(
-                "SELECT oauth_refresh(%s, %s, %s, %s, interval '15 minutes', interval '7 days')",
-                (sha(tokens["refresh_token"]), CLIENT, sha("new-a"), sha("new-r")),
-            ).fetchone()
+            with pytest.raises(psycopg.errors.InsufficientPrivilege):
+                conn.execute(
+                    "SELECT oauth_refresh(%s, %s, %s, %s, interval '15 minutes',"
+                    " interval '7 days')",
+                    (sha(tokens["refresh_token"]), CLIENT, sha("new-a"), sha("new-r")),
+                )
         assert resolved == []
-        assert rotated == (None,)
         still = refresh_with(client, tokens["refresh_token"], key.proof("POST", TOKEN_URL))
         assert still.status_code == 200, still.text
