@@ -1,16 +1,6 @@
-import { AxeBuilder } from "@axe-core/playwright";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 
-// WCAG 2.2 AA rules; a serious or critical problem fails the test, smaller ones only show in the report.
-async function expectNoSeriousAccessibilityProblems(page: Page) {
-  const results = await new AxeBuilder({ page })
-    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
-    .analyze();
-  const serious = results.violations.filter(
-    (v) => v.impact === "serious" || v.impact === "critical",
-  );
-  expect(serious.map((v) => `${v.id} (${v.nodes.length}): ${v.help}`)).toEqual([]);
-}
+import { expectNoSeriousAccessibilityProblems } from "./axe";
 
 test("opens Today, then Jobs from the sidebar", async ({ page }) => {
   await page.goto("/");
