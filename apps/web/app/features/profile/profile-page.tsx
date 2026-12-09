@@ -76,7 +76,7 @@ export function ProfilePage() {
           The browser extension uses these to fill job applications. Only fields you fill are used.
         </p>
         {contactBody}
-        {account.data && contact.data && (
+        {account.data && contact.data && preferences.isSuccess && (
           <p className="text-small">
             <JsonResumeLink
               email={account.data.email}

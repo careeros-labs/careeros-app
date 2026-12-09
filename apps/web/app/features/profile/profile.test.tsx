@@ -211,6 +211,18 @@ describe("JSON Resume", () => {
     const link = await screen.findByRole("link", { name: "Download as JSON Resume" });
     expect(link.getAttribute("download")).toBe("resume.json");
   });
+
+  it("hides the download while the skills could not be loaded, so no file misses them", async () => {
+    savedProfile();
+    server.use(
+      http.get(`/api/v1/profiles/${PROFILE.id}/preferences`, () =>
+        HttpResponse.json({ error: { code: "internal_error", message: "" } }, { status: 500 }),
+      ),
+    );
+    open();
+    expect(await screen.findByText("Your profile could not be loaded.")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Download as JSON Resume" })).toBeNull();
+  });
 });
 
 describe("Work status", () => {
