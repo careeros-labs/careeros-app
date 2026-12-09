@@ -31,3 +31,15 @@ test("Ravi pastes a job he found elsewhere and saves it", async ({ page }) => {
   ).toBeVisible();
   await expect(page.getByText("<script>alert(1)</script>")).toBeVisible();
 });
+
+test("Ravi taps C2C on a job and reads what it means", async ({ page }) => {
+  await page.goto("/jobs");
+  await page.getByRole("list", { name: "Jobs" }).getByRole("link").first().click();
+  const facts = page.getByRole("region", { name: "Contract facts" });
+  await facts.getByRole("button", { name: "C2C" }).click();
+  const meaning = page.getByText(/^C2C: Corp-to-corp/);
+  await expect(meaning).toBeVisible();
+  await expectNoSeriousAccessibilityProblems(page);
+  await page.keyboard.press("Escape");
+  await expect(meaning).toBeHidden();
+});

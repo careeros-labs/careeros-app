@@ -2,7 +2,9 @@ import type { ApplicationOut } from "@careeros/api-client";
 import { Fragment, useState } from "react";
 import { Link } from "react-router";
 
+import { Term } from "../../components/term";
 import { daysAgo } from "../../lib/days-ago";
+import type { GlossaryWord } from "../../lib/glossary";
 import { STAGE_LABELS } from "../../lib/stages";
 import { RoundsPanel } from "./rounds-panel";
 import { StageSelect } from "./stage-select";
@@ -79,6 +81,11 @@ export function ApplicationsTable({ items, onMoved }: ViewProps) {
   );
 }
 
+const STAGE_WORDS: Partial<Record<ApplicationOut["stage"], GlossaryWord>> = {
+  submitted_by_vendor: "vendor",
+  ghosted: "ghosted",
+};
+
 // No drag: every card has the same Stage dropdown, so nothing needs a mouse (WCAG 2.5.7).
 export function ApplicationsBoard({
   items,
@@ -94,7 +101,11 @@ export function ApplicationsBoard({
           className="flex w-64 shrink-0 flex-col gap-2 rounded-card bg-soft p-3"
         >
           <h2 id={`column-${stage}`} className="font-semibold">
-            {STAGE_LABELS[stage]}
+            {STAGE_WORDS[stage] ? (
+              <Term word={STAGE_WORDS[stage]}>{STAGE_LABELS[stage]}</Term>
+            ) : (
+              STAGE_LABELS[stage]
+            )}
           </h2>
           {items
             .filter((application) => application.stage === stage)

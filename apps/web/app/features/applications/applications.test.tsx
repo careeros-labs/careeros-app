@@ -189,6 +189,19 @@ describe("Applications", () => {
     ).toBeTruthy();
   });
 
+  it("board explains Submitted by vendor and No reply in place", async () => {
+    listReturns(applicationPage([ravisJob, vendorJob]));
+    open("/applications?view=board");
+
+    const button = await screen.findByRole("button", { name: "Submitted by vendor" });
+    const meaning = document.getElementById(button.getAttribute("popovertarget") ?? "");
+    expect(meaning?.textContent).toMatch(/^vendor: A staffing company/);
+
+    fireEvent.click(screen.getByRole("button", { name: "Closed" }));
+    const noReply = await screen.findByRole("button", { name: "No reply" });
+    expect(noReply.getAttribute("popovertarget")).toBeTruthy();
+  });
+
   it("says plainly when the account has no access to the list", async () => {
     server.use(
       http.get("/api/v1/applications", () =>

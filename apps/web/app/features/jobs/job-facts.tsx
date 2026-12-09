@@ -3,6 +3,7 @@ import { Check, CircleHelp, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 
+import { Term } from "../../components/term";
 import { STAGE_LABELS } from "../../lib/stages";
 import { TAX_TERM_LABELS, WORKPLACE_LABELS } from "../../lib/job-labels";
 import { fitText, kindLabel } from "./format";
@@ -86,7 +87,7 @@ export function FactItem({
   value,
   quote,
 }: {
-  label: string;
+  label: ReactNode;
   value: ReactNode;
   quote: string | null | undefined;
 }) {
@@ -126,7 +127,7 @@ export function WhyThisJob({ fit }: { fit: FitOut }) {
   return (
     <section aria-labelledby="why-this-job" className="rounded-card border border-line p-4">
       <h3 id="why-this-job" className="font-semibold">
-        Why this job: {fitText(fit)}
+        Why this job: <Term word="fit score">{fitText(fit)}</Term>
       </h3>
       <ul className="mt-2 flex flex-col gap-1.5">
         {fit.reasons.map((reason) => {
