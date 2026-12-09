@@ -40,6 +40,9 @@ class Settings(BaseSettings):
     # true = the extension must sign in with DPoP (RFC 9449): plain Bearer grants are refused.
     # false = a sign-in with a DPoP proof is key-bound, one without stays Bearer (older extensions).
     oauth_require_dpop: bool = False
+    # The longest an extension sign-in lives, however often its refresh token is swapped. Then the
+    # person signs the extension in again.
+    oauth_grant_max_age_days: PositiveInt = 30
     # The terms and privacy notice people accept at sign-up. A new version asks everyone again.
     terms_version: str = "draft-2026-12"
     privacy_version: str = "draft-2026-12"

@@ -9,12 +9,14 @@ from psycopg import AsyncConnection
 from psycopg_pool import AsyncConnectionPool
 
 from careeros_api.identity import repo
-from careeros_api.identity.schemas import MeOut
+from careeros_api.identity.schemas import ExtensionGrantOut, MeOut, SessionOut, SignedInOut
 from careeros_api.identity.tokens import digest, new_secret
 from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.errors import (
     AcceptanceRequiredError,
     LinkExpiredError,
+    NotFoundError,
+    ReauthRequiredError,
     StaleNoticeError,
     UnauthenticatedError,
 )
@@ -25,6 +27,24 @@ IDLE = timedelta(days=14)
 ABSOLUTE = timedelta(days=60)
 LINK_TTL = timedelta(minutes=15)
 LINKS_PER_HOUR = 3
+# Signing out everywhere needs a sign-in this recent.
+REAUTH_WINDOW = timedelta(minutes=10)
+# Checked in order: Edge and Chrome user agents also name Safari, iPhone ones also name Mac OS X.
+_BROWSERS = (
+    ("Edg/", "Edge"),
+    ("Firefox/", "Firefox"),
+    ("Chrome/", "Chrome"),
+    ("Safari/", "Safari"),
+)
+_SYSTEMS = (
+    ("iPhone", "iPhone"),
+    ("iPad", "iPad"),
+    ("Android", "Android"),
+    ("Windows", "Windows"),
+    ("Mac OS X", "Mac"),
+    ("CrOS", "ChromeOS"),
+    ("Linux", "Linux"),
+)
 # Turned on as each part of the product ships.
 FEATURE_FLAGS: dict[str, bool] = {"jobs": True, "tracker": True, "profile": True}
 
@@ -150,6 +170,75 @@ async def accept_terms(
         await repo.record_acceptance(
             conn, principal.user_id, principal.workspace_id, terms, privacy
         )
+
+
+async def signed_in_devices(
+    pool: AsyncConnectionPool, settings: Settings, principal: Principal
+) -> SignedInOut:
+    max_age = timedelta(days=settings.oauth_grant_max_age_days)
+    async with scoped_tx(
+        pool, user_id=principal.user_id, workspace_id=principal.workspace_id
+    ) as conn:
+        sessions = await repo.list_sessions(
+            conn, principal.user_id, principal.workspace_id, principal.session_hash
+        )
+        grants = await repo.list_oauth_grants(conn, max_age)
+    return SignedInOut(
+        sessions=[
+            SessionOut(
+                id=public_id,
+                device=device_label(agent),
+                created_at=created,
+                last_seen_at=seen,
+                current=current,
+            )
+            for public_id, created, seen, agent, current in sessions
+        ],
+        extensions=[
+            ExtensionGrantOut(
+                id=grant_id, client_id=client, scopes=scopes, created_at=created, last_used_at=used
+            )
+            for grant_id, client, scopes, created, used in grants
+        ],
+    )
+
+
+async def end_signed_in(pool: AsyncConnectionPool, principal: Principal, item_id: str) -> bool:
+    """Ends one of the person's sessions or extension sign-ins. True = it was this session."""
+    try:
+        grant_id = UUID(item_id)
+    except ValueError:
+        grant_id = None
+    async with scoped_tx(
+        pool, user_id=principal.user_id, workspace_id=principal.workspace_id
+    ) as conn:
+        if grant_id is not None:
+            if await repo.revoke_oauth_grants(conn, grant_id) == 0:
+                raise NotFoundError
+            return False
+        ended = await repo.end_session(conn, item_id, principal.user_id, principal.workspace_id)
+    if ended is None:
+        raise NotFoundError
+    return ended == principal.session_hash
+
+
+async def sign_out_everywhere(pool: AsyncConnectionPool, principal: Principal) -> None:
+    """Ends every session of the person, this one too, and every extension sign-in."""
+    async with scoped_tx(
+        pool, user_id=principal.user_id, workspace_id=principal.workspace_id
+    ) as conn:
+        if not await repo.signed_in_since(conn, principal.session_hash, REAUTH_WINDOW):
+            raise ReauthRequiredError
+        await repo.end_all_sessions(conn, principal.user_id)
+        await repo.revoke_oauth_grants(conn, None)
+
+
+def device_label(user_agent: str | None) -> str:
+    """A short name such as "Chrome on Mac", so the list never shows the whole user agent."""
+    agent = user_agent or ""
+    browser = next((name for key, name in _BROWSERS if key in agent), None)
+    system = next((name for key, name in _SYSTEMS if key in agent), None)
+    return f"{browser} on {system}" if browser and system else "Unknown device"
 
 
 def _link_text(link: str) -> str:

@@ -159,10 +159,14 @@ async def exchange_code(
 
 
 async def refresh(
-    pool: AsyncConnectionPool, refresh_token: str, proof: dpop.Proof | None = None
+    pool: AsyncConnectionPool,
+    refresh_token: str,
+    max_age: timedelta,
+    proof: dpop.Proof | None = None,
 ) -> Tokens:
     """A bound grant needs a proof by its key; a Bearer grant needs none. A wrong or missing key
-    is refused without spending the token or ending the grant."""
+    is refused without spending the token or ending the grant. A grant older than max_age is
+    refused and ended."""
     access, new_refresh = new_secret(), new_secret()
     scopes = None
     jkt = proof.jkt if proof else None
@@ -170,7 +174,7 @@ async def refresh(
         pair = (digest(access), digest(new_refresh))
         old = digest(refresh_token)
         async with scoped_tx(pool, user_id=None, workspace_id=None) as conn:
-            scopes = await repo.refresh_oauth(conn, old, CLIENT_ID, pair, _TTLS, jkt)
+            scopes = await repo.refresh_oauth(conn, old, CLIENT_ID, pair, _TTLS, jkt, max_age)
             await _use_proof(conn, proof, keep=scopes is not None)
     # Refused only after the commit, so reuse detection's revoke is kept.
     if scopes is None:

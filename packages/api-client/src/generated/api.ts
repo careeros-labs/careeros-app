@@ -430,6 +430,17 @@ export interface ExportControlFact {
   value?: 'mentioned' | null;
 }
 
+/**
+ * One sign-in of the browser extension.
+ */
+export interface ExtensionGrantOut {
+  client_id: string;
+  created_at: string;
+  id: string;
+  last_used_at: string;
+  scopes: string[];
+}
+
 export type RateFloorOutputPeriod = typeof RateFloorOutputPeriod[keyof typeof RateFloorOutputPeriod];
 
 
@@ -1421,6 +1432,22 @@ export interface SavedSearchPatch {
   frequency?: SavedSearchPatchFrequency;
   name?: string | null;
   notify?: boolean | null;
+}
+
+/**
+ * One signed-in browser. `device` is a short name such as "Chrome on Mac".
+ */
+export interface SessionOut {
+  created_at: string;
+  current: boolean;
+  device: string;
+  id: string;
+  last_seen_at: string;
+}
+
+export interface SignedInOut {
+  extensions: ExtensionGrantOut[];
+  sessions: SessionOut[];
 }
 
 export type SourceHealthStatus = typeof SourceHealthStatus[keyof typeof SourceHealthStatus];
@@ -6014,6 +6041,281 @@ export const useSignOut = <TError = ErrorOut,
         TContext
       > => {
       return useMutation(getSignOutMutationOptions(options), queryClient);
+    }
+
+export const getListSessionsUrl = () => {
+
+
+
+
+  return `/auth/sessions`
+}
+
+/**
+ * The person's signed-in browsers (the one asking is marked current) and extension sign-ins.
+ * Web session only; an extension token is refused.
+ * @summary List Sessions
+ */
+export const listSessions = async ( options?: Parameters<typeof apiFetch>[1]): Promise<SignedInOut> => {
+
+  return apiFetch<SignedInOut>(getListSessionsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListSessionsQueryKey = () => {
+    return [
+    `/auth/sessions`
+    ] as const;
+    }
+
+
+export const getListSessionsQueryOptions = <TData = Awaited<ReturnType<typeof listSessions>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSessions>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListSessionsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listSessions>>> = ({ signal }) => listSessions({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listSessions>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListSessionsQueryResult = NonNullable<Awaited<ReturnType<typeof listSessions>>>
+export type ListSessionsQueryError = ErrorOut
+
+
+/**
+ * The person's signed-in browsers (the one asking is marked current) and extension sign-ins.
+ * Web session only; an extension token is refused.
+ * @summary List Sessions
+ */
+export function useListSessions<TData = Awaited<ReturnType<typeof listSessions>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSessions>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSessions>>,
+          TError,
+          Awaited<ReturnType<typeof listSessions>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The person's signed-in browsers (the one asking is marked current) and extension sign-ins.
+ * Web session only; an extension token is refused.
+ * @summary List Sessions
+ */
+export function useListSessions<TData = Awaited<ReturnType<typeof listSessions>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSessions>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSessions>>,
+          TError,
+          Awaited<ReturnType<typeof listSessions>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The person's signed-in browsers (the one asking is marked current) and extension sign-ins.
+ * Web session only; an extension token is refused.
+ * @summary List Sessions
+ */
+export function useListSessions<TData = Awaited<ReturnType<typeof listSessions>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSessions>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The person's signed-in browsers (the one asking is marked current) and extension sign-ins.
+ * Web session only; an extension token is refused.
+ * @summary List Sessions
+ */
+export function useListSessions<TData = Awaited<ReturnType<typeof listSessions>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSessions>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListSessionsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getSignOutEverywhereUrl = () => {
+
+
+
+
+  return `/auth/sessions/revoke-all`
+}
+
+/**
+ * Ends every session, this one too, and every extension sign-in with all its tokens.
+ * 403 reauth_required unless this session signed in within the last 10 minutes.
+ * @summary Sign Out Everywhere
+ */
+export const signOutEverywhere = async ( options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getSignOutEverywhereUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getSignOutEverywhereMutationKey = () => ['signOutEverywhere'] as const;
+
+export const getSignOutEverywhereMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof signOutEverywhere>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof signOutEverywhere>>, TError,void, TContext> => {
+
+const mutationKey = getSignOutEverywhereMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof signOutEverywhere>>, void> = () => {
+
+
+          return  signOutEverywhere(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SignOutEverywhereMutationResult = NonNullable<Awaited<ReturnType<typeof signOutEverywhere>>>
+
+    export type SignOutEverywhereMutationError = ErrorOut
+
+
+    /**
+ * Ends every session, this one too, and every extension sign-in with all its tokens.
+ * 403 reauth_required unless this session signed in within the last 10 minutes.
+ * @summary Sign Out Everywhere
+ */
+export const useSignOutEverywhere = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof signOutEverywhere>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof signOutEverywhere>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getSignOutEverywhereMutationOptions(options), queryClient);
+    }
+
+export const getEndSessionUrl = (sessionId: string,) => {
+
+
+
+
+  return `/auth/sessions/${sessionId}`
+}
+
+/**
+ * Ends one session or extension sign-in (an id from listSessions). 404 not_found when the
+ * person has no such live one. Ending the current session also clears its cookies.
+ * @summary End Session
+ */
+export const endSession = async (sessionId: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getEndSessionUrl(sessionId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getEndSessionMutationKey = () => ['endSession'] as const;
+
+export const getEndSessionMutationOptions = <TError = ErrorOut | HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof endSession>>, TError,EndSessionMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof endSession>>, TError,EndSessionMutationVariables, TContext> => {
+
+const mutationKey = getEndSessionMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof endSession>>, EndSessionMutationVariables> = (props) => {
+          const {sessionId} = props ?? {};
+
+          return  endSession(sessionId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type EndSessionMutationResult = NonNullable<Awaited<ReturnType<typeof endSession>>>
+
+    export type EndSessionMutationError = ErrorOut | HTTPValidationError
+    export type EndSessionMutationVariables = {sessionId: string}
+
+    /**
+ * Ends one session or extension sign-in (an id from listSessions). 404 not_found when the
+ * person has no such live one. Ending the current session also clears its cookies.
+ * @summary End Session
+ */
+export const useEndSession = <TError = ErrorOut | HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof endSession>>, TError,EndSessionMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof endSession>>,
+        TError,
+        EndSessionMutationVariables,
+        TContext
+      > => {
+      return useMutation(getEndSessionMutationOptions(options), queryClient);
     }
 
 export const getShowOAuthConsentUrl = () => {

@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -44,3 +45,29 @@ class MeOut(BaseModel):
     # True until the person accepts the current terms and privacy notice; most routes answer 403
     # acceptance_required until then.
     needs_acceptance: bool
+
+
+class SessionOut(BaseModel):
+    """One signed-in browser. `device` is a short name such as "Chrome on Mac"."""
+
+    id: str
+    device: str
+    created_at: datetime
+    last_seen_at: datetime
+    # True for the session this request came from.
+    current: bool
+
+
+class ExtensionGrantOut(BaseModel):
+    """One sign-in of the browser extension."""
+
+    id: UUID
+    client_id: str
+    scopes: list[str]
+    created_at: datetime
+    last_used_at: datetime
+
+
+class SignedInOut(BaseModel):
+    sessions: list[SessionOut]
+    extensions: list[ExtensionGrantOut]

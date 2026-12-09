@@ -9,11 +9,17 @@ built on them is covered. Only /me, the acceptance itself and sign-out skip both
 from collections.abc import Awaitable, Callable
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, Depends, Path, Request, Response
 from psycopg_pool import AsyncConnectionPool
 
 from careeros_api.identity import dpop, oauth, service
-from careeros_api.identity.schemas import AcceptanceIn, EmailStartIn, EmailVerifyIn, MeOut
+from careeros_api.identity.schemas import (
+    AcceptanceIn,
+    EmailStartIn,
+    EmailVerifyIn,
+    MeOut,
+    SignedInOut,
+)
 from careeros_api.identity.service import Principal
 from careeros_api.identity.tokens import csrf_token, csrf_valid
 from careeros_api.platform import limits
@@ -213,6 +219,52 @@ async def sign_out(
     request: Request, principal: Annotated[Principal, Depends(_session_write)]
 ) -> Response:
     await service.sign_out(_pool(request), principal)
+    return _signed_out()
+
+
+@router.get("/auth/sessions", operation_id="listSessions", responses={429: RATE_LIMITED})
+async def list_sessions(
+    request: Request, principal: Annotated[Principal, Depends(signed_in)]
+) -> SignedInOut:
+    """The person's signed-in browsers (the one asking is marked current) and extension sign-ins.
+    Web session only; an extension token is refused."""
+    return await service.signed_in_devices(_pool(request), request.app.state.settings, principal)
+
+
+@router.delete(
+    "/auth/sessions/{session_id}",
+    operation_id="endSession",
+    status_code=204,
+    responses={404: {"model": ErrorOut}, 429: RATE_LIMITED},
+)
+async def end_session(
+    request: Request,
+    session_id: Annotated[str, Path(max_length=64)],
+    principal: Annotated[Principal, Depends(signed_in_write)],
+) -> Response:
+    """Ends one session or extension sign-in (an id from listSessions). 404 not_found when the
+    person has no such live one. Ending the current session also clears its cookies."""
+    if await service.end_signed_in(_pool(request), principal, session_id):
+        return _signed_out()
+    return Response(status_code=204)
+
+
+@router.post(
+    "/auth/sessions/revoke-all",
+    operation_id="signOutEverywhere",
+    status_code=204,
+    responses={429: RATE_LIMITED},
+)
+async def sign_out_everywhere(
+    request: Request, principal: Annotated[Principal, Depends(signed_in_write)]
+) -> Response:
+    """Ends every session, this one too, and every extension sign-in with all its tokens.
+    403 reauth_required unless this session signed in within the last 10 minutes."""
+    await service.sign_out_everywhere(_pool(request), principal)
+    return _signed_out()
+
+
+def _signed_out() -> Response:
     response = Response(status_code=204)
     for name in (SESSION_COOKIE, CSRF_COOKIE):
         response.delete_cookie(name, path="/", secure=True)

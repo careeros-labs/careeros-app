@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import datetime, timedelta
 from uuid import UUID
 
 from psycopg import AsyncConnection
@@ -61,6 +61,68 @@ async def resolve_session(
 
 async def revoke_session(conn: AsyncConnection, session_hash: bytes) -> None:
     await conn.execute("UPDATE sessions SET revoked_at = now() WHERE id = %s", (session_hash,))
+
+
+async def list_sessions(
+    conn: AsyncConnection, user_id: UUID, workspace_id: UUID, current: bytes
+) -> list[tuple[str, datetime, datetime, str | None, bool]]:
+    """Live sessions as (public id, created, last seen, user agent, is the current one). The public
+    id is a hash of the stored hash, so the list never shows what the cookie check compares."""
+    cur = await conn.execute(
+        "SELECT encode(sha256(id), 'hex'), created_at, last_seen_at, user_agent, id = %s"
+        " FROM sessions WHERE user_id = %s AND workspace_id = %s AND revoked_at IS NULL"
+        " AND idle_expires_at > now() AND absolute_expires_at > now()"
+        " ORDER BY last_seen_at DESC",
+        (current, user_id, workspace_id),
+    )
+    return [(r[0], r[1], r[2], r[3], r[4]) for r in await cur.fetchall()]
+
+
+async def end_session(
+    conn: AsyncConnection, public_id: str, user_id: UUID, workspace_id: UUID
+) -> bytes | None:
+    """Returns the ended session's stored hash; None when the person has no such live session."""
+    cur = await conn.execute(
+        "UPDATE sessions SET revoked_at = now() WHERE user_id = %s AND workspace_id = %s"
+        " AND revoked_at IS NULL AND encode(sha256(id), 'hex') = %s RETURNING id",
+        (user_id, workspace_id, public_id),
+    )
+    row = await cur.fetchone()
+    return bytes(row[0]) if row else None
+
+
+async def end_all_sessions(conn: AsyncConnection, user_id: UUID) -> None:
+    await conn.execute(
+        "UPDATE sessions SET revoked_at = now() WHERE user_id = %s AND revoked_at IS NULL",
+        (user_id,),
+    )
+
+
+async def signed_in_since(conn: AsyncConnection, session_hash: bytes, within: timedelta) -> bool:
+    """True when this session's sign-in happened in the last `within`."""
+    cur = await conn.execute(
+        "SELECT reauth_at > now() - %s FROM sessions WHERE id = %s", (within, session_hash)
+    )
+    row = await cur.fetchone()
+    return bool(row and row[0])
+
+
+async def list_oauth_grants(
+    conn: AsyncConnection, max_age: timedelta
+) -> list[tuple[UUID, str, list[str], datetime, datetime]]:
+    """The scoped person's live extension sign-ins in the scoped workspace."""
+    cur = await conn.execute(
+        "SELECT id, client_id, scopes, created_at, last_used_at FROM oauth_grants_list(%s)",
+        (max_age,),
+    )
+    return [(r[0], r[1], list(r[2]), r[3], r[4]) for r in await cur.fetchall()]
+
+
+async def revoke_oauth_grants(conn: AsyncConnection, grant_id: UUID | None) -> int:
+    """Ends one of the scoped person's grants, or all of them (None); returns how many."""
+    cur = await conn.execute("SELECT oauth_grants_revoke(%s)", (grant_id,))
+    row = await cur.fetchone()
+    return int(row[0]) if row else 0
 
 
 async def get_user(
@@ -148,11 +210,13 @@ async def refresh_oauth(
     pair: tuple[bytes, bytes],
     ttls: tuple[timedelta, ...],
     jkt: str | None,
+    max_age: timedelta,
 ) -> list[str] | None:
-    """jkt = the thumbprint of the proof sent with this refresh; it must equal the grant's."""
+    """jkt = the thumbprint of the proof sent with this refresh; it must equal the grant's. A grant
+    older than max_age is refused and ended."""
     cur = await conn.execute(
-        "SELECT oauth_refresh(%s, %s, %s, %s, %s, %s, %s)",
-        (old_hash, client_id, *pair, *ttls, jkt),
+        "SELECT oauth_refresh(%s, %s, %s, %s, %s, %s, %s, %s)",
+        (old_hash, client_id, *pair, *ttls, jkt, max_age),
     )
     row = await cur.fetchone()
     return list(row[0]) if row and row[0] is not None else None

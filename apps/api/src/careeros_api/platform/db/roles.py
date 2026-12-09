@@ -77,6 +77,8 @@ APP_FUNCTIONS: dict[str, str] = {
     "oauth_token_resolve_jkt": AUTH_ROLE,
     "dpop_jti_use": AUTH_ROLE,
     "oauth_revoke": AUTH_ROLE,
+    "oauth_grants_list": AUTH_ROLE,
+    "oauth_grants_revoke": AUTH_ROLE,
     "user_confirm_age_18": AUTH_ROLE,
     "task_lease_is_current": FENCE_ROLE,
     "digests_due": NOTIFY_ROLE,

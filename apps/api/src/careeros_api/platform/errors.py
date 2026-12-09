@@ -94,6 +94,14 @@ class StaleNoticeError(AppError):
     message = "The terms or privacy notice changed. Reload the page and read the new version."
 
 
+class ReauthRequiredError(AppError):
+    """This action needs a sign-in from the last few minutes."""
+
+    status = 403
+    code = "reauth_required"
+    message = "For your safety, sign in again, then try this within 10 minutes."
+
+
 class LinkExpiredError(AppError):
     status = 400
     code = "magic_link_used_or_expired"

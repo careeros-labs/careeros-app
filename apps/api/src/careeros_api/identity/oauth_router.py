@@ -6,6 +6,7 @@ endpoint is, and public by design (the route walker lists why).
 """
 
 import re
+from datetime import timedelta
 from html import escape
 from typing import Any
 from urllib.parse import parse_qsl, urlsplit
@@ -227,7 +228,8 @@ async def get_token(request: Request) -> Response:
         if params.get("client_id") != oauth.CLIENT_ID:
             raise oauth.OAuthError("invalid_client", "Unknown client_id.")
         proof = _token_proof(request)
-        tokens = await _grant(_pool(request), params, proof)
+        max_age = timedelta(days=settings.oauth_grant_max_age_days)
+        tokens = await _grant(_pool(request), params, proof, max_age)
     except oauth.OAuthError as exc:
         body = OAuthErrorOut(error=exc.error, error_description=exc.description)
         return JSONResponse(body.model_dump(), status_code=400, headers=NO_STORE)
@@ -265,7 +267,10 @@ def _token_proof(request: Request) -> dpop.Proof | None:
 
 
 async def _grant(
-    pool: AsyncConnectionPool, params: dict[str, str], proof: dpop.Proof | None
+    pool: AsyncConnectionPool,
+    params: dict[str, str],
+    proof: dpop.Proof | None,
+    max_age: timedelta,
 ) -> oauth.Tokens:
     grant_type = params.get("grant_type")
     if grant_type == "authorization_code":
@@ -282,7 +287,7 @@ async def _grant(
         # refused until a client needs it.
         if "scope" in params:
             raise oauth.OAuthError("invalid_scope", "The scope cannot change on refresh.")
-        return await oauth.refresh(pool, refresh_token, proof)
+        return await oauth.refresh(pool, refresh_token, max_age, proof)
     if grant_type is None:
         raise oauth.OAuthError("invalid_request", "Send grant_type.")
     raise oauth.OAuthError("unsupported_grant_type", "Use authorization_code or refresh_token.")
