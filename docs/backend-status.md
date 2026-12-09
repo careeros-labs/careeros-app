@@ -20,6 +20,7 @@ Read this first. Updated at the end of every slice. Last update: 2026-12-09 (aft
 | `feature/pay-from-text` | Pay read from the posting text when the board has none (54 test strings; gold set 140/140 right) | not yet reviewed |
 | `feature/alert-emails` | Daily/weekly alert digests by email (worker task per person, plain text, lease checked before sending), one-click unsubscribe (hashed random tokens, 90 days, no GET), `careeros_notify` role for `digests_due()` and `unsubscribe_owner()`, access log drops query strings, migration 0008 (also lets the app rename profiles) | not yet reviewed |
 | `feature/saved-searches` | Saved searches (`/api/v1/saved-searches`: filters as in search, daily/weekly, `notify` capped at 20 per workspace with an advisory lock, one `fast_lane` per workspace by a partial unique index), migration 0007 | not yet reviewed |
+| `feature/quality-flags` | `quality_flags` on job cards: scam signs (fee, fake cheque, chat app, text-only interview, SSN/bank before offer, high pay for simple work, crypto/gift cards) as high, early ID request and always-open wording as check, each with the posting's quote; ported from Achyuth's old `legit.py` rules and tests (145-posting gold set: no false high, 3 of 3 scams found) | not yet reviewed |
 
 Branch SHAs move when a lower branch is fixed; `git branch -v` shows them. Rebase the stack with
 `git rebase --update-refs origin/main` from the top branch; fix a lower commit with

@@ -48,6 +48,7 @@ async def test_co_srch_01_search_is_newest_first_with_facts_and_proof(
     }
     assert body["items"][0]["workplace"] is None
     assert body["items"][0]["closed"] is False
+    assert [item["quality_flags"] for item in body["items"]] == [[], [], []]  # no warning signs
 
 
 @pytest.mark.parametrize(

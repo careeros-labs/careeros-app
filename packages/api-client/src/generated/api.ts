@@ -458,6 +458,40 @@ export interface PayOut {
   quote: string | null;
 }
 
+export type QualityFlagOutCode = typeof QualityFlagOutCode[keyof typeof QualityFlagOutCode];
+
+
+export const QualityFlagOutCode = {
+  asks_fee: 'asks_fee',
+  equipment_cheque: 'equipment_cheque',
+  chat_app: 'chat_app',
+  text_interview: 'text_interview',
+  asks_ssn_or_bank: 'asks_ssn_or_bank',
+  high_pay_easy_work: 'high_pay_easy_work',
+  crypto_or_gift_cards: 'crypto_or_gift_cards',
+  early_id_request: 'early_id_request',
+  sender_mismatch: 'sender_mismatch',
+  ghost_evergreen: 'ghost_evergreen',
+} as const;
+
+export type QualityFlagOutLevel = typeof QualityFlagOutLevel[keyof typeof QualityFlagOutLevel];
+
+
+export const QualityFlagOutLevel = {
+  high: 'high',
+  check: 'check',
+} as const;
+
+/**
+ * A warning sign. high: a scam sign. check: look first; never a reason to hide the job.
+ */
+export interface QualityFlagOut {
+  code: QualityFlagOutCode;
+  level: QualityFlagOutLevel;
+  quote: string;
+  reason: string;
+}
+
 export type TaxTermsFactSource = typeof TaxTermsFactSource[keyof typeof TaxTermsFactSource] | null;
 
 
@@ -488,6 +522,7 @@ export interface JobCard {
   my_application: MyApplication | null;
   pay: PayOut | null;
   posted_at: string | null;
+  quality_flags: QualityFlagOut[];
   tax_terms: TaxTermsFact;
   title: string;
   workplace: JobCardWorkplace;
@@ -560,6 +595,7 @@ export interface JobDetail {
   my_application: MyApplication | null;
   pay: PayOut | null;
   posted_at: string | null;
+  quality_flags: QualityFlagOut[];
   source: SourceOut;
   tax_terms: TaxTermsFact;
   title: string;

@@ -1,0 +1,246 @@
+{
+ "_note": "Fictional texts only. Ported from the old CareerOS tests/jobs/test_scam_flags.py (scam, check, normal) and tests/resume/test_challenge_review_fixes.py (variants, calm). Names are first names only; domains are reserved .example names, except free-mail addresses where the free mailbox itself is the rule under test.",
+ "scam": [
+  {
+   "name": "training fee",
+   "text": "Welcome aboard! Before you start, you must pay a $150 training fee by Friday. It is refunded with your first salary.",
+   "code": "asks_fee",
+   "quote_has": "$150 training fee"
+  },
+  {
+   "name": "application fee",
+   "text": "Remote Data Clerk. A one-time application fee of $40 is required to process your file.",
+   "code": "asks_fee",
+   "quote_has": "application fee"
+  },
+  {
+   "name": "equipment cheque",
+   "text": "Congratulations. We will mail you a check to purchase your laptop and office equipment.",
+   "code": "equipment_cheque",
+   "quote_has": "check to purchase"
+  },
+  {
+   "name": "cheque deposit",
+   "text": "Deposit the cheque using mobile deposit and send the balance to our vendor for your software.",
+   "code": "equipment_cheque",
+   "quote_has": "Deposit the cheque"
+  },
+  {
+   "name": "approved vendor",
+   "text": "You will buy your home office supplies from our approved vendor and we reimburse you.",
+   "code": "equipment_cheque",
+   "quote_has": "approved vendor"
+  },
+  {
+   "name": "telegram move",
+   "text": "Thanks for applying. Please add the hiring manager on Telegram @nova_hr_desk for your interview.",
+   "code": "chat_app",
+   "quote_has": "Telegram"
+  },
+  {
+   "name": "whatsapp move",
+   "text": "Kindly contact our recruiter on WhatsApp at +1 555 0100 to continue the process.",
+   "code": "chat_app",
+   "quote_has": "WhatsApp"
+  },
+  {
+   "name": "wa.me link",
+   "text": "Next step: message us here https://wa.me/15550100 to start.",
+   "code": "chat_app",
+   "quote_has": "wa.me/"
+  },
+  {
+   "name": "signal app",
+   "text": "The interview will continue via Signal app, so please install it today.",
+   "code": "chat_app",
+   "quote_has": "Signal app"
+  },
+  {
+   "name": "text interview",
+   "text": "Your interview will be conducted via Google Chat text, so no video is needed.",
+   "code": "text_interview",
+   "quote_has": "via Google Chat text"
+  },
+  {
+   "name": "teams chat",
+   "text": "The screening is done over Teams chat only.",
+   "code": "text_interview",
+   "quote_has": "Teams chat"
+  },
+  {
+   "name": "ssn early",
+   "text": "To reserve your spot, please send your full SSN and date of birth today.",
+   "code": "asks_ssn_or_bank",
+   "quote_has": "SSN"
+  },
+  {
+   "name": "bank details",
+   "text": "Provide your bank account and routing number so we can set up payroll before the interview.",
+   "code": "asks_ssn_or_bank",
+   "quote_has": "bank account"
+  },
+  {
+   "name": "too-good pay",
+   "text": "Data entry assistant, work from home. Earn $45/hr typing simple forms. No experience needed and no interview.",
+   "code": "high_pay_easy_work",
+   "quote_has": "$45/hr"
+  },
+  {
+   "name": "crypto pay",
+   "text": "All salaries are paid in Bitcoin every Friday.",
+   "code": "crypto_or_gift_cards",
+   "quote_has": "Bitcoin"
+  },
+  {
+   "name": "gift cards",
+   "text": "Your first task: buy three gift cards for the office and send us the codes.",
+   "code": "crypto_or_gift_cards",
+   "quote_has": "gift cards"
+  }
+ ],
+ "check": [
+  {
+   "name": "free mail hiring manager",
+   "text": "Hello, I am the hiring manager at Lumen Freight (Fictional). We liked your profile.",
+   "sender_email": "hr.lumenfreight@freemail.example",
+   "company": "Lumen Freight (Fictional)",
+   "quote_has": "hiring manager"
+  },
+  {
+   "name": "domain mismatch",
+   "text": "I am the HR manager for Orchard Analytics (Fictional) and would like to talk.",
+   "sender_email": "jane@quickjobs-mail.example",
+   "company": "Orchard Analytics (Fictional)",
+   "quote_has": "HR manager"
+  },
+  {
+   "name": "dl copy",
+   "text": "Please share your DL copy and passport copy with your resume.",
+   "sender_email": "",
+   "company": "",
+   "quote_has": "DL copy"
+  }
+ ],
+ "normal": [
+  {
+   "name": "plain posting",
+   "text": "Backend Engineer. Build Python and FastAPI services. We offer health insurance and a 401(k)."
+  },
+  {
+   "name": "c2c vendor",
+   "text": "Hi Pat, Python Developer | Remote | C2C. End client: retail. Rate: $65/hr on C2C. Duration: 12 months. Please share your updated resume, visa status and the last 4 of SSN for submission. Implementation partner: Acme IT (Fictional)."
+  },
+  {
+   "name": "vendor w2",
+   "text": "Role: Data Engineer, W2 only, $70/hr. Prime vendor for a bank. Reply with your resume and rate."
+  },
+  {
+   "name": "no fee",
+   "text": "There is no application fee. We never ask you to pay for anything."
+  },
+  {
+   "name": "never ssn",
+   "text": "We will never ask for your SSN or bank account by email."
+  },
+  {
+   "name": "i9 after offer",
+   "text": "After the offer, you will provide your SSN and passport for the I-9 form on your first day."
+  },
+  {
+   "name": "background check",
+   "text": "The offer depends on a background check. Our office has new laptops and equipment for everyone."
+  },
+  {
+   "name": "employer pays visa",
+   "text": "H-1B processing fees are paid by the company. Relocation help available."
+  },
+  {
+   "name": "whatsapp product",
+   "text": "Build chat features for our WhatsApp and Telegram bot integrations using Python."
+  },
+  {
+   "name": "signal processing",
+   "text": "Experience with signal processing and Microsoft Teams integrations is a plus."
+  },
+  {
+   "name": "home office stipend",
+   "text": "We give every engineer a $500 home office stipend for equipment."
+  },
+  {
+   "name": "normal rate",
+   "text": "Senior Python Developer, $85/hr, 5+ years of experience, two interview rounds."
+  },
+  {
+   "name": "repost",
+   "text": "Reposted 45 days ago. Posted 90+ days ago. This job was reposted 3 times. Backend Engineer, Python."
+  },
+  {
+   "name": "company domain",
+   "text": "I am the hiring manager at Orchard Analytics and would like to talk.",
+   "sender_email": "jane@orchardanalytics.example",
+   "company": "Orchard Analytics"
+  },
+  {
+   "name": "vendor free mailbox",
+   "text": "Hi, I am a recruiter with Bright Staffing (Fictional). C2C role for a Java developer, rate $60/hr. I am reaching out on behalf of our client.",
+   "sender_email": "ravi.brightstaffing@freemail.example",
+   "company": ""
+  }
+ ],
+ "scam_variants": [
+  {
+   "name": "visa fee",
+   "text": "Pay a fee of $200 for visa sponsorship before you start."
+  },
+  {
+   "name": "h1b filing fee",
+   "text": "The H-1B filing fee is your responsibility."
+  },
+  {
+   "name": "sponsorship fee",
+   "text": "A sponsorship fee is due before we file your petition."
+  },
+  {
+   "name": "we pay weekly, you pay",
+   "text": "We pay weekly and you pay a fee of $200 to start."
+  },
+  {
+   "name": "colon clause",
+   "text": "Don't delay: pay the fee of $200 today."
+  },
+  {
+   "name": "fee of $",
+   "text": "Welcome aboard! Your equipment fee of $200 is due before training starts."
+  },
+  {
+   "name": "dotted ssn",
+   "text": "Send your S.S.N and routing no. now."
+  },
+  {
+   "name": "social security no.",
+   "text": "Reply with your social security no. today."
+  },
+  {
+   "name": "homoglyph telegram",
+   "text": "Contact me on Telegr\u0430m to continue."
+  },
+  {
+   "name": "spelled telegram",
+   "text": "Contact me on T-e-l-e-g-r-a-m to continue."
+  },
+  {
+   "name": "offer letter on telegram",
+   "text": "Your offer letter will be sent on Telegram."
+  }
+ ],
+ "calm": [
+  "The employer pays all H-1B fees.",
+  "We sponsor H-1B and pay all filing fees.",
+  "H-1B processing fees are paid by the company.",
+  "There is no fee for visa sponsorship.",
+  "The company covers visa and green card costs.",
+  "No fee to apply.",
+  "USCIS filing fees are covered by the employer.",
+  "We sponsor H-1B visas; no sponsorship is needed for green card holders."
+ ]
+}

@@ -7,6 +7,7 @@ from typing import Any
 
 from careeros_api.jobs.pay_text import pay_in_text
 from careeros_api.jobs.poster import poster_kind
+from careeros_api.jobs.quality import quality_flags
 from careeros_api.jobs.schemas import Pay, RawJob
 from careeros_api.jobs.text import SENTENCES, clip
 from careeros_api.jobs.work_authorization import work_authorization
@@ -72,6 +73,8 @@ def to_facts(job: RawJob, company: str | None = None) -> dict[str, Any]:
         "pay": _pay(job.pay) if job.pay else _pay_from_text(job.text),
         "poster_kind": poster_kind(company, job.text, own_board=company is not None),
         **work_authorization(job.text),
+        # The title too: "Software Engineer - Talent Pool" says it in the title only.
+        "quality_flags": quality_flags(f"{job.title}\n{job.text}", job.apply_url or job.url),
     }
 
 

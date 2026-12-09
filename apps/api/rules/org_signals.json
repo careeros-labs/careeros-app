@@ -1,5 +1,5 @@
 {
- "_about": "Who posts a job. Names are compared after removing Inc, LLC, Corp and similar endings. A consulting word in a company name alone never makes it a vendor: the posting must also say it hires for a client. Adapted from Job Hunter signals.py (by Achyuth Pothuganti) through the old CareerOS rules/org_signals.json. self_staffing_phrases: how a company describes itself as an agency; only these can overrule its own job board.",
+ "_about": "Who posts a job. Names are compared after removing Inc, LLC, Corp and similar endings. A consulting word in a company name alone never makes it a vendor: the posting must also say it hires for a client. Adapted from Job Hunter signals.py (by Achyuth Pothuganti) through the old CareerOS rules/org_signals.json. self_staffing_phrases: how a company describes itself as an agency; only these can overrule its own job board. evergreen_phrases: always-open wording (talent pool, always hiring); jobs/quality.py shows it as a fact to check, never a reason to hide.",
  "staffing_names": [
   "Robert Half",
   "TEKsystems",
@@ -161,5 +161,24 @@
   "our staffing firm",
   "our staffing agency",
   "our recruiting firm"
+ ],
+ "evergreen_phrases": [
+  "talent pool",
+  "talent community",
+  "talent network",
+  "talent pipeline",
+  "general application",
+  "general interest",
+  "future opportunities",
+  "future openings",
+  "future roles",
+  "open application",
+  "expression of interest",
+  "join our talent",
+  "evergreen",
+  "always hiring",
+  "always accepting",
+  "spontaneous application",
+  "pipeline requisition"
  ]
 }

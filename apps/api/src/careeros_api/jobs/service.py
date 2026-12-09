@@ -29,6 +29,8 @@ from careeros_api.jobs.schemas import (
     Money,
     PayOut,
     PayPeriod,
+    QualityCode,
+    QualityFlagOut,
     SourceOut,
     Sponsorship,
     SponsorshipFact,
@@ -125,6 +127,7 @@ def _card(row: dict[str, Any], mine: MyApplication | None, prefs: dict[str, Any]
         closed=row["status"] != "active",
         my_application=mine,
         apply_url=row["apply_url"],
+        quality_flags=_quality_flags(facts.get("quality_flags")),
     )
     if prefs is None:
         return card
@@ -175,6 +178,19 @@ def _one_of(stored: Any, allowed: Any) -> dict[str, Any]:
 
 def _allowed(value: Any, choices: Any) -> Any:
     return value if value in get_args(choices) else None
+
+
+def _quality_flags(stored: Any) -> list[QualityFlagOut]:
+    """Flags whose code and level this API version knows; others are left out, never an error."""
+    if not isinstance(stored, list):
+        return []
+    return [
+        QualityFlagOut.model_validate(f)
+        for f in stored
+        if isinstance(f, dict)
+        and f.get("code") in get_args(QualityCode)
+        and f.get("level") in ("high", "check")
+    ]
 
 
 def _pay(stored: Any) -> PayOut | None:

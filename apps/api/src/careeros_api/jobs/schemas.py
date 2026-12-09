@@ -56,6 +56,18 @@ Citizenship = Literal[
 ]  # us_person: citizen, green card, refugee, asylee
 Sponsorship = Literal["offered", "not_offered", "unclear"]  # unclear: the posting says both
 Clearance = Literal["required", "preferred"]
+QualityCode = Literal[
+    "asks_fee",
+    "equipment_cheque",
+    "chat_app",
+    "text_interview",
+    "asks_ssn_or_bank",
+    "high_pay_easy_work",
+    "crypto_or_gift_cards",
+    "early_id_request",
+    "sender_mismatch",
+    "ghost_evergreen",
+]
 
 
 class PostedWithin(IntEnum):
@@ -130,6 +142,15 @@ class CompanyOut(BaseModel):
     kind_quote: str | None  # the proof: the company name on a list, or the posting's sentence
 
 
+class QualityFlagOut(BaseModel):
+    """A warning sign. high: a scam sign. check: look first; never a reason to hide the job."""
+
+    code: QualityCode
+    level: Literal["high", "check"]
+    reason: str  # one plain sentence
+    quote: str  # the posting's exact words (at most 120 characters), or the apply link
+
+
 class FitReason(BaseModel):
     fact: str  # which part: title, skills, employment_type, tax_terms, workplace, pay
     status: Literal["match", "miss", "check"]
@@ -159,6 +180,7 @@ class JobCard(BaseModel):
     closed: bool
     my_application: MyApplication | None
     apply_url: str | None
+    quality_flags: list[QualityFlagOut]  # high first; empty when there are none
 
 
 class SourceOut(BaseModel):

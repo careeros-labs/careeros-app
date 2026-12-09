@@ -1001,6 +1001,13 @@
             ],
             "title": "Posted At"
           },
+          "quality_flags": {
+            "items": {
+              "$ref": "#/components/schemas/QualityFlagOut"
+            },
+            "title": "Quality Flags",
+            "type": "array"
+          },
           "tax_terms": {
             "$ref": "#/components/schemas/TaxTermsFact"
           },
@@ -1052,7 +1059,8 @@
           "fit",
           "closed",
           "my_application",
-          "apply_url"
+          "apply_url",
+          "quality_flags"
         ],
         "title": "JobCard",
         "type": "object"
@@ -1156,6 +1164,13 @@
             ],
             "title": "Posted At"
           },
+          "quality_flags": {
+            "items": {
+              "$ref": "#/components/schemas/QualityFlagOut"
+            },
+            "title": "Quality Flags",
+            "type": "array"
+          },
           "source": {
             "$ref": "#/components/schemas/SourceOut"
           },
@@ -1214,6 +1229,7 @@
           "closed",
           "my_application",
           "apply_url",
+          "quality_flags",
           "description",
           "source",
           "activity",
@@ -1692,6 +1708,51 @@
           "text"
         ],
         "title": "ProofOut",
+        "type": "object"
+      },
+      "QualityFlagOut": {
+        "description": "A warning sign. high: a scam sign. check: look first; never a reason to hide the job.",
+        "properties": {
+          "code": {
+            "enum": [
+              "asks_fee",
+              "equipment_cheque",
+              "chat_app",
+              "text_interview",
+              "asks_ssn_or_bank",
+              "high_pay_easy_work",
+              "crypto_or_gift_cards",
+              "early_id_request",
+              "sender_mismatch",
+              "ghost_evergreen"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "level": {
+            "enum": [
+              "high",
+              "check"
+            ],
+            "title": "Level",
+            "type": "string"
+          },
+          "quote": {
+            "title": "Quote",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "level",
+          "reason",
+          "quote"
+        ],
+        "title": "QualityFlagOut",
         "type": "object"
       },
       "RateFloor-Input": {
