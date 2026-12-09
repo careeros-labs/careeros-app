@@ -48,6 +48,13 @@ async def get_board(conn: AsyncConnection, board_id: UUID) -> Board | None:
         return await cur.fetchone()
 
 
+async def make_all_due(conn: AsyncConnection) -> int:
+    cur = await conn.execute(
+        "UPDATE boards SET next_read_at = now() WHERE status = 'active' AND next_read_at > now()"
+    )
+    return cur.rowcount
+
+
 async def due_boards(conn: AsyncConnection, limit: int) -> list[UUID]:
     cur = await conn.execute(
         "SELECT id FROM boards WHERE status = 'active' AND next_read_at <= now()"

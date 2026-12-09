@@ -3,6 +3,7 @@
 python -m careeros_api.worker_main worker      # read boards and send alert digests from the queue
 python -m careeros_api.worker_main scheduler   # queue due boards and digests; one leader at a time
 python -m careeros_api.worker_main add-board https://jobs.lever.co/example --company "Example"
+python -m careeros_api.worker_main read-now    # every board due now (after fact rules change)
 """
 
 import argparse
@@ -74,6 +75,12 @@ async def run_add_board(url: str, company: str, tier: str) -> None:
     sys.stdout.write(f"Board added: {board_id}\n")
 
 
+async def run_read_now() -> None:
+    async with make_pool(get_settings().ingest_database_url, max_size=1) as pool:
+        count = await service.read_all_now(pool)
+    sys.stdout.write(f"Boards due now: {count}\n")
+
+
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     parser = argparse.ArgumentParser(prog="careeros-worker")
@@ -84,11 +91,14 @@ def main() -> None:
     add.add_argument("url")
     add.add_argument("--company", required=True)
     add.add_argument("--tier", default="normal", choices=sorted(service.READ_EVERY))
+    commands.add_parser("read-now", help="make every active board due now")
     args = parser.parse_args()
     if args.command == "worker":
         asyncio.run(run_worker())
     elif args.command == "scheduler":
         asyncio.run(run_scheduler())
+    elif args.command == "read-now":
+        asyncio.run(run_read_now())
     else:
         asyncio.run(run_add_board(args.url, args.company, args.tier))
 

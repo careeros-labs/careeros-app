@@ -117,6 +117,24 @@ async def test_co_ing_04_scheduler_queues_each_due_board_once(
     assert rows == (1,)
 
 
+async def test_co_ing_04_read_now_makes_every_active_board_due(
+    ingest_pool: AsyncConnectionPool, admin_db: str
+) -> None:
+    board_id = await new_board(ingest_pool)
+    with psycopg.connect(admin_db) as conn:
+        conn.execute(
+            "UPDATE boards SET next_read_at = now() + interval '8 hours' WHERE id = %s",
+            (board_id,),
+        )
+    made_due = await service.read_all_now(ingest_pool)
+    with psycopg.connect(admin_db) as conn:
+        due = conn.execute(
+            "SELECT next_read_at <= now() FROM boards WHERE id = %s", (board_id,)
+        ).fetchone()
+    assert made_due >= 1
+    assert due == (True,)
+
+
 @pytest.mark.parametrize(
     ("error", "fails", "code", "wait"),
     [

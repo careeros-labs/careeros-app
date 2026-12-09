@@ -49,6 +49,13 @@ async def add_board(ingest_pool: AsyncConnectionPool, url: str, company: str, ti
         return await repo.add_board(conn, company_id, reader.name, canonical, reader.host, tier)
 
 
+async def read_all_now(ingest_pool: AsyncConnectionPool) -> int:
+    """Every active board becomes due. Facts are part of each job's content hash, so the next
+    read re-writes stored jobs with the current rules. Boards resting after errors stay resting."""
+    async with scoped_tx(ingest_pool, user_id=None, workspace_id=None) as conn:
+        return await repo.make_all_due(conn)
+
+
 async def enqueue_due_boards(
     ingest_pool: AsyncConnectionPool, queue_pool: AsyncConnectionPool, limit: int = 500
 ) -> int:
