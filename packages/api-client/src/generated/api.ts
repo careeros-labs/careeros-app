@@ -107,6 +107,47 @@ export interface BodyUploadResume {
   file: Blob | File;
 }
 
+export type ChangeOutStatus = typeof ChangeOutStatus[keyof typeof ChangeOutStatus];
+
+
+export const ChangeOutStatus = {
+  proposed: 'proposed',
+  accepted: 'accepted',
+  rejected: 'rejected',
+} as const;
+
+/**
+ * A line of the person's own resume that proves the change.
+ */
+export interface ProofOut {
+  line_n: number;
+  resume_id: string;
+  text: string;
+}
+
+export interface ChangeOut {
+  after: string | null;
+  before: string | null;
+  id: string;
+  line_n: number;
+  proof: ProofOut[];
+  reason: string;
+  status: ChangeOutStatus;
+}
+
+export type ChangeUpdateInStatus = typeof ChangeUpdateInStatus[keyof typeof ChangeUpdateInStatus];
+
+
+export const ChangeUpdateInStatus = {
+  proposed: 'proposed',
+  accepted: 'accepted',
+  rejected: 'rejected',
+} as const;
+
+export interface ChangeUpdateIn {
+  status: ChangeUpdateInStatus;
+}
+
 export type CitizenshipFactSource = typeof CitizenshipFactSource[keyof typeof CitizenshipFactSource] | null;
 
 
@@ -175,6 +216,57 @@ export interface CompanyOut {
   kind: CompanyOutKind;
   kind_quote: string | null;
   name: string;
+}
+
+export interface CoverLetterIn {
+  profile_id?: string | null;
+  resume_id: string;
+}
+
+export interface DocumentLine {
+  n: number;
+  text: string;
+}
+
+export type DocumentOutFactCheck = typeof DocumentOutFactCheck[keyof typeof DocumentOutFactCheck];
+
+
+export const DocumentOutFactCheck = {
+  passed: 'passed',
+  failed: 'failed',
+} as const;
+
+export type DocumentOutKind = typeof DocumentOutKind[keyof typeof DocumentOutKind];
+
+
+export const DocumentOutKind = {
+  resume: 'resume',
+  cover_letter: 'cover_letter',
+} as const;
+
+export type DocumentOutStatus = typeof DocumentOutStatus[keyof typeof DocumentOutStatus];
+
+
+export const DocumentOutStatus = {
+  draft: 'draft',
+  approved: 'approved',
+  sent: 'sent',
+} as const;
+
+export interface DocumentOut {
+  changes: ChangeOut[];
+  created_at: string;
+  fact_check: DocumentOutFactCheck;
+  frozen: boolean;
+  id: string;
+  job_id: string;
+  kind: DocumentOutKind;
+  lines: DocumentLine[];
+  resume_id: string;
+  sent_at: string | null;
+  sent_to: string | null;
+  status: DocumentOutStatus;
+  version: number;
 }
 
 export interface EmailStartIn {
@@ -833,6 +925,76 @@ export interface SavedSearchPatch {
   notify?: boolean | null;
 }
 
+export type TailorInStrength = typeof TailorInStrength[keyof typeof TailorInStrength];
+
+
+export const TailorInStrength = {
+  honest: 'honest',
+  strong: 'strong',
+} as const;
+
+export interface TailorIn {
+  profile_id?: string | null;
+  resume_id: string;
+  strength?: TailorInStrength;
+}
+
+export interface TaskError {
+  code: string;
+  message: string;
+}
+
+export type TaskOutKind = typeof TaskOutKind[keyof typeof TaskOutKind];
+
+
+export const TaskOutKind = {
+  tailor: 'tailor',
+  cover_letter: 'cover_letter',
+} as const;
+
+export type TaskOutState = typeof TaskOutState[keyof typeof TaskOutState];
+
+
+export const TaskOutState = {
+  queued: 'queued',
+  running: 'running',
+  succeeded: 'succeeded',
+  failed: 'failed',
+  cancelled: 'cancelled',
+} as const;
+
+export interface TaskOut {
+  created_at: string;
+  error: TaskError | null;
+  id: string;
+  kind: TaskOutKind;
+  /**
+     * @minimum 0
+     * @maximum 100
+     */
+  progress: number;
+  result: string | null;
+  state: TaskOutState;
+  step: string | null;
+  updated_at: string;
+}
+
+export type TaskStartedState = typeof TaskStartedState[keyof typeof TaskStartedState];
+
+
+export const TaskStartedState = {
+  queued: 'queued',
+  running: 'running',
+  succeeded: 'succeeded',
+  failed: 'failed',
+  cancelled: 'cancelled',
+} as const;
+
+export interface TaskStarted {
+  state: TaskStartedState;
+  task_id: string;
+}
+
 export type ListApplicationsParams = {
   stage?: ('saved' | 'applied' | 'submitted_by_vendor' | 'screening' | 'assessment' | 'interview' | 'offer' | 'negotiating' | 'accepted' | 'rejected' | 'withdrawn' | 'ghosted')[] | null;
   /**
@@ -1272,6 +1434,258 @@ export const useUpdateApplication = <TError = ErrorOut,
       return useMutation(getUpdateApplicationMutationOptions(options), queryClient);
     }
 
+export const getGetDocumentUrl = (documentId: string,) => {
+
+
+
+
+  return `/api/v1/documents/${documentId}`
+}
+
+/**
+ * @summary Get Document
+ */
+export const getDocument = async (documentId: string, options?: Parameters<typeof apiFetch>[1]): Promise<DocumentOut> => {
+
+  return apiFetch<DocumentOut>(getGetDocumentUrl(documentId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetDocumentQueryKey = (documentId: string,) => {
+    return [
+    `/api/v1/documents/${documentId}`
+    ] as const;
+    }
+
+
+export const getGetDocumentQueryOptions = <TData = Awaited<ReturnType<typeof getDocument>>, TError = ErrorOut>(documentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDocument>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetDocumentQueryKey(documentId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getDocument>>> = ({ signal }) => getDocument(documentId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: documentId !== null && documentId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getDocument>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetDocumentQueryResult = NonNullable<Awaited<ReturnType<typeof getDocument>>>
+export type GetDocumentQueryError = ErrorOut
+
+
+/** @summary Get Document */
+export function useGetDocument<TData = Awaited<ReturnType<typeof getDocument>>, TError = ErrorOut>(
+ documentId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDocument>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDocument>>,
+          TError,
+          Awaited<ReturnType<typeof getDocument>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Document */
+export function useGetDocument<TData = Awaited<ReturnType<typeof getDocument>>, TError = ErrorOut>(
+ documentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDocument>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDocument>>,
+          TError,
+          Awaited<ReturnType<typeof getDocument>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Document */
+export function useGetDocument<TData = Awaited<ReturnType<typeof getDocument>>, TError = ErrorOut>(
+ documentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDocument>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Document */
+export function useGetDocument<TData = Awaited<ReturnType<typeof getDocument>>, TError = ErrorOut>(
+ documentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDocument>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetDocumentQueryOptions(documentId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getApproveDocumentUrl = (documentId: string,) => {
+
+
+
+
+  return `/api/v1/documents/${documentId}/approve`
+}
+
+/**
+ * @summary Approve Document
+ */
+export const approveDocument = async (documentId: string, options?: Parameters<typeof apiFetch>[1]): Promise<DocumentOut> => {
+
+  return apiFetch<DocumentOut>(getApproveDocumentUrl(documentId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getApproveDocumentMutationKey = () => ['approveDocument'] as const;
+
+export const getApproveDocumentMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approveDocument>>, TError,ApproveDocumentMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof approveDocument>>, TError,ApproveDocumentMutationVariables, TContext> => {
+
+const mutationKey = getApproveDocumentMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof approveDocument>>, ApproveDocumentMutationVariables> = (props) => {
+          const {documentId} = props ?? {};
+
+          return  approveDocument(documentId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApproveDocumentMutationResult = NonNullable<Awaited<ReturnType<typeof approveDocument>>>
+
+    export type ApproveDocumentMutationError = ErrorOut
+    export type ApproveDocumentMutationVariables = {documentId: string}
+
+    /** @summary Approve Document */
+export const useApproveDocument = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approveDocument>>, TError,ApproveDocumentMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof approveDocument>>,
+        TError,
+        ApproveDocumentMutationVariables,
+        TContext
+      > => {
+      return useMutation(getApproveDocumentMutationOptions(options), queryClient);
+    }
+
+export const getUpdateDocumentChangeUrl = (documentId: string,
+    changeId: string,) => {
+
+
+
+
+  return `/api/v1/documents/${documentId}/changes/${changeId}`
+}
+
+/**
+ * Accept, reject, or undo (back to proposed) one change. 409 when the draft changed since.
+ * @summary Update Document Change
+ */
+export const updateDocumentChange = async (documentId: string,
+    changeId: string,
+    changeUpdateIn: ChangeUpdateIn, options?: Parameters<typeof apiFetch>[1]): Promise<DocumentOut> => {
+
+  return apiFetch<DocumentOut>(getUpdateDocumentChangeUrl(documentId,changeId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(changeUpdateIn)
+  }
+);}
+
+
+
+
+
+export const getUpdateDocumentChangeMutationKey = () => ['updateDocumentChange'] as const;
+
+export const getUpdateDocumentChangeMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateDocumentChange>>, TError,UpdateDocumentChangeMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateDocumentChange>>, TError,UpdateDocumentChangeMutationVariables, TContext> => {
+
+const mutationKey = getUpdateDocumentChangeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateDocumentChange>>, UpdateDocumentChangeMutationVariables> = (props) => {
+          const {documentId,changeId,data} = props ?? {};
+
+          return  updateDocumentChange(documentId,changeId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateDocumentChangeMutationResult = NonNullable<Awaited<ReturnType<typeof updateDocumentChange>>>
+    export type UpdateDocumentChangeMutationBody = ChangeUpdateIn
+    export type UpdateDocumentChangeMutationError = ErrorOut
+    export type UpdateDocumentChangeMutationVariables = {documentId: string;changeId: string;data: ChangeUpdateIn}
+
+    /**
+ * Accept, reject, or undo (back to proposed) one change. 409 when the draft changed since.
+ * @summary Update Document Change
+ */
+export const useUpdateDocumentChange = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateDocumentChange>>, TError,UpdateDocumentChangeMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateDocumentChange>>,
+        TError,
+        UpdateDocumentChangeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateDocumentChangeMutationOptions(options), queryClient);
+    }
+
 export const getGetHealthUrl = () => {
 
 
@@ -1589,6 +2003,156 @@ export function useGetJob<TData = Awaited<ReturnType<typeof getJob>>, TError = E
 
 
 
+
+export const getWriteCoverLetterUrl = (jobId: string,) => {
+
+
+
+
+  return `/api/v1/jobs/${jobId}/cover-letter`
+}
+
+/**
+ * @summary Write Cover Letter
+ */
+export const writeCoverLetter = async (jobId: string,
+    coverLetterIn: CoverLetterIn, options?: Parameters<typeof apiFetch>[1]): Promise<TaskStarted> => {
+
+  return apiFetch<TaskStarted>(getWriteCoverLetterUrl(jobId),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(coverLetterIn)
+  }
+);}
+
+
+
+
+
+export const getWriteCoverLetterMutationKey = () => ['writeCoverLetter'] as const;
+
+export const getWriteCoverLetterMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof writeCoverLetter>>, TError,WriteCoverLetterMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof writeCoverLetter>>, TError,WriteCoverLetterMutationVariables, TContext> => {
+
+const mutationKey = getWriteCoverLetterMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof writeCoverLetter>>, WriteCoverLetterMutationVariables> = (props) => {
+          const {jobId,data} = props ?? {};
+
+          return  writeCoverLetter(jobId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type WriteCoverLetterMutationResult = NonNullable<Awaited<ReturnType<typeof writeCoverLetter>>>
+    export type WriteCoverLetterMutationBody = CoverLetterIn
+    export type WriteCoverLetterMutationError = ErrorOut
+    export type WriteCoverLetterMutationVariables = {jobId: string;data: CoverLetterIn}
+
+    /** @summary Write Cover Letter */
+export const useWriteCoverLetter = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof writeCoverLetter>>, TError,WriteCoverLetterMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof writeCoverLetter>>,
+        TError,
+        WriteCoverLetterMutationVariables,
+        TContext
+      > => {
+      return useMutation(getWriteCoverLetterMutationOptions(options), queryClient);
+    }
+
+export const getTailorResumeUrl = (jobId: string,) => {
+
+
+
+
+  return `/api/v1/jobs/${jobId}/tailor`
+}
+
+/**
+ * Starts a tailored resume draft; follow it with getTask.
+ * @summary Tailor Resume
+ */
+export const tailorResume = async (jobId: string,
+    tailorIn: TailorIn, options?: Parameters<typeof apiFetch>[1]): Promise<TaskStarted> => {
+
+  return apiFetch<TaskStarted>(getTailorResumeUrl(jobId),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(tailorIn)
+  }
+);}
+
+
+
+
+
+export const getTailorResumeMutationKey = () => ['tailorResume'] as const;
+
+export const getTailorResumeMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof tailorResume>>, TError,TailorResumeMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof tailorResume>>, TError,TailorResumeMutationVariables, TContext> => {
+
+const mutationKey = getTailorResumeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof tailorResume>>, TailorResumeMutationVariables> = (props) => {
+          const {jobId,data} = props ?? {};
+
+          return  tailorResume(jobId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type TailorResumeMutationResult = NonNullable<Awaited<ReturnType<typeof tailorResume>>>
+    export type TailorResumeMutationBody = TailorIn
+    export type TailorResumeMutationError = ErrorOut
+    export type TailorResumeMutationVariables = {jobId: string;data: TailorIn}
+
+    /**
+ * Starts a tailored resume draft; follow it with getTask.
+ * @summary Tailor Resume
+ */
+export const useTailorResume = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof tailorResume>>, TError,TailorResumeMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof tailorResume>>,
+        TError,
+        TailorResumeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getTailorResumeMutationOptions(options), queryClient);
+    }
 
 export const getGetMeUrl = () => {
 
@@ -2802,6 +3366,107 @@ export const useUpdateSavedSearch = <TError = ErrorOut,
       > => {
       return useMutation(getUpdateSavedSearchMutationOptions(options), queryClient);
     }
+
+export const getGetTaskUrl = (taskId: string,) => {
+
+
+
+
+  return `/api/v1/tasks/${taskId}`
+}
+
+/**
+ * @summary Get Task
+ */
+export const getTask = async (taskId: string, options?: Parameters<typeof apiFetch>[1]): Promise<TaskOut> => {
+
+  return apiFetch<TaskOut>(getGetTaskUrl(taskId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetTaskQueryKey = (taskId: string,) => {
+    return [
+    `/api/v1/tasks/${taskId}`
+    ] as const;
+    }
+
+
+export const getGetTaskQueryOptions = <TData = Awaited<ReturnType<typeof getTask>>, TError = ErrorOut>(taskId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTask>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetTaskQueryKey(taskId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getTask>>> = ({ signal }) => getTask(taskId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: taskId !== null && taskId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTask>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetTaskQueryResult = NonNullable<Awaited<ReturnType<typeof getTask>>>
+export type GetTaskQueryError = ErrorOut
+
+
+/** @summary Get Task */
+export function useGetTask<TData = Awaited<ReturnType<typeof getTask>>, TError = ErrorOut>(
+ taskId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTask>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTask>>,
+          TError,
+          Awaited<ReturnType<typeof getTask>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Task */
+export function useGetTask<TData = Awaited<ReturnType<typeof getTask>>, TError = ErrorOut>(
+ taskId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTask>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTask>>,
+          TError,
+          Awaited<ReturnType<typeof getTask>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Task */
+export function useGetTask<TData = Awaited<ReturnType<typeof getTask>>, TError = ErrorOut>(
+ taskId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTask>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Task */
+export function useGetTask<TData = Awaited<ReturnType<typeof getTask>>, TError = ErrorOut>(
+ taskId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTask>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetTaskQueryOptions(taskId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getStartEmailSignInUrl = () => {
 

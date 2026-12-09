@@ -33,6 +33,20 @@ class AppError(Exception):
         self.details = details
 
 
+class IdempotencyKeyRequiredError(AppError):
+    status = 400
+    code = "idempotency_key_required"
+    message = "Send an Idempotency-Key header (a UUID) so a repeated click does nothing twice."
+
+
+class NotBuiltError(AppError):
+    """The contract exists so the web app can be built against it; the work behind it does not."""
+
+    status = 501
+    code = "not_built"
+    message = "This part of CareerOS is not built yet."
+
+
 class NotFoundError(AppError):
     """Missing, or belongs to another workspace. We never say which."""
 

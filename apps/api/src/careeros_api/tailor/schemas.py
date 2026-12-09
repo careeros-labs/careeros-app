@@ -1,0 +1,92 @@
+from datetime import datetime
+from typing import Annotated, Literal
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, Field
+
+# Honest rewrites lines to show how each skill was used; Strong also reorders and rewrites more.
+# Neither may add anything the person's evidence does not prove.
+Strength = Literal["honest", "strong"]
+TaskState = Literal["queued", "running", "succeeded", "failed", "cancelled"]
+ChangeStatus = Literal["proposed", "accepted", "rejected"]
+
+
+class TailorIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    resume_id: UUID
+    profile_id: UUID | None = None  # the default profile when missing
+    strength: Strength = "honest"
+
+
+class CoverLetterIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    resume_id: UUID
+    profile_id: UUID | None = None
+
+
+class TaskError(BaseModel):
+    code: str
+    message: str
+
+
+class TaskOut(BaseModel):
+    id: UUID
+    kind: Literal["tailor", "cover_letter"]
+    state: TaskState
+    progress: Annotated[int, Field(ge=0, le=100)]
+    step: str | None  # plain words: "Checking every line against your evidence"
+    result: str | None  # the document's address once it is ready
+    error: TaskError | None
+    created_at: datetime
+    updated_at: datetime
+
+
+class TaskStarted(BaseModel):
+    task_id: UUID
+    state: TaskState
+
+
+class ProofOut(BaseModel):
+    """A line of the person's own resume that proves the change."""
+
+    resume_id: UUID
+    line_n: int
+    text: str
+
+
+class ChangeOut(BaseModel):
+    id: UUID
+    # The line this change replaces or removes; for an added line (before is null), the line it
+    # goes after, 0 meaning the top.
+    line_n: int
+    before: str | None
+    after: str | None  # null when the change removes the line
+    reason: str  # "Shows the Airflow use the job asks for"
+    proof: list[ProofOut]
+    status: ChangeStatus
+
+
+class DocumentLine(BaseModel):
+    n: int
+    text: str
+
+
+class DocumentOut(BaseModel):
+    id: UUID
+    kind: Literal["resume", "cover_letter"]
+    job_id: UUID
+    resume_id: UUID
+    status: Literal["draft", "approved", "sent"]
+    version: int
+    fact_check: Literal["passed", "failed"]  # every line traced to evidence, or not
+    lines: list[DocumentLine]  # the text with accepted changes applied
+    changes: list[ChangeOut]
+    frozen: bool  # a sent copy never changes again
+    sent_to: str | None
+    sent_at: datetime | None
+    created_at: datetime
+
+
+class ChangeUpdateIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    status: ChangeStatus  # "proposed" again is the undo
