@@ -72,3 +72,32 @@ test("Ravi accepts an offer, then checks the contract's terms and extends it", a
   await expect(page.getByText("Extended")).toBeVisible();
   await expectNoSeriousAccessibilityProblems(page);
 });
+
+test("Ravi bills a contract and marks the invoice sent", async ({ page }) => {
+  await page.goto("/money");
+  await page.getByRole("button", { name: "Add an offer" }).click();
+  const offer = page.getByRole("form", { name: "Add an offer" });
+  await offer.getByLabel("Vendor", { exact: true }).fill("Arjun Staffing");
+  await offer.getByLabel("End client").fill("Example Retailer");
+  await offer.getByLabel("Rate").fill("85");
+  await offer.getByRole("button", { name: "Save offer" }).click();
+  await page
+    .getByRole("article", { name: "Example Retailer" })
+    .getByRole("button", { name: "Accept" })
+    .click();
+
+  await page.getByRole("button", { name: "Invoices" }).click();
+  await page.getByRole("button", { name: "Add an invoice" }).click();
+  const form = page.getByRole("form", { name: "Add an invoice" });
+  await form.getByLabel("Contract").selectOption({ label: "Example Retailer" });
+  await form.getByLabel("Invoice number").fill("INV-100");
+  await form.getByLabel("Work from").fill("2027-02-01");
+  await form.getByLabel("Work to").fill("2027-02-28");
+  await form.getByLabel("Amount ($)").fill("13600");
+  await form.getByRole("button", { name: "Save invoice" }).click();
+  const invoice = page.getByRole("article", { name: "INV-100 · Example Retailer" });
+  await invoice.getByRole("button", { name: "Mark sent" }).click();
+  await expect(invoice.getByText("Open", { exact: true })).toBeVisible();
+  await expect(page.getByRole("table", { name: "Money by month" })).toBeVisible();
+  await expectNoSeriousAccessibilityProblems(page);
+});

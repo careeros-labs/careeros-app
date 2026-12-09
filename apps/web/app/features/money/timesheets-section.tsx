@@ -9,7 +9,7 @@ import {
 import { type FormEvent, useId, useState } from "react";
 
 import { PrimaryButton, SecondaryButton } from "../../components/button";
-import { dateText, serverReason, useReloadMoney } from "./words";
+import { dateText, serverReason, todayUtc, useReloadMoney } from "./words";
 
 const input = "min-h-9 rounded-xl border border-line-strong bg-surface px-3";
 const STATUS: Record<TimesheetOut["status"], string> = {
@@ -18,9 +18,6 @@ const STATUS: Record<TimesheetOut["status"], string> = {
   approved: "Approved",
   waiting_too_long: "Waiting too long",
 };
-
-// The app counts days in UTC, so "today" here is the UTC date too.
-const todayUtc = () => new Date().toISOString().slice(0, 10);
 
 function problem(error: unknown): string {
   if (error instanceof ApiError && error.code === "conflict") {
