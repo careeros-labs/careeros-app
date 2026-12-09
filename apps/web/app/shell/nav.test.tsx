@@ -1,0 +1,50 @@
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router";
+import { afterEach, describe, expect, it } from "vitest";
+
+import { Sidebar } from "./nav";
+
+afterEach(cleanup);
+
+function renderSidebarAt(path: string) {
+  render(
+    <MemoryRouter initialEntries={[path]}>
+      <Sidebar />
+    </MemoryRouter>,
+  );
+}
+
+function mainLinks() {
+  return within(screen.getByRole("navigation", { name: "Main" })).getAllByRole("link");
+}
+
+const expected = [
+  ["Today", "/"],
+  ["Jobs", "/jobs"],
+  ["Applications", "/applications"],
+  ["Inbox", "/inbox"],
+  ["Network", "/network"],
+  ["Me", "/me"],
+  ["Autopilot", "/autopilot"],
+  ["Settings", "/settings"],
+];
+
+describe("Sidebar", () => {
+  it("shows the 7 places and Settings, in order, with their URLs", () => {
+    renderSidebarAt("/");
+    expect(mainLinks().map((a) => [a.textContent, a.getAttribute("href")])).toEqual(expected);
+  });
+
+  it("marks only the current place with aria-current", () => {
+    renderSidebarAt("/jobs");
+    const current = mainLinks().filter((a) => a.getAttribute("aria-current") === "page");
+    expect(current.map((a) => a.textContent)).toEqual(["Jobs"]);
+  });
+
+  it("keeps every link named for screen readers when collapsed to icons", () => {
+    renderSidebarAt("/");
+    fireEvent.click(screen.getByRole("button", { name: "Collapse the sidebar" }));
+    expect(mainLinks().map((a) => [a.textContent, a.getAttribute("href")])).toEqual(expected);
+    expect(screen.getByRole("button", { name: "Expand the sidebar" })).toBeTruthy();
+  });
+});

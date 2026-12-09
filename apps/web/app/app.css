@@ -1,1 +1,108 @@
 @import "tailwindcss";
+
+/* Colour tokens. light-dark(light, dark) follows the system; data-theme="light" | "dark" on <html> wins.
+   Contrast was checked with the WCAG formula: ink, muted and primary text pass 4.5:1 on every surface and tone. */
+:root {
+  color-scheme: light dark;
+  --page: light-dark(#fafaf7, #121413);
+  --surface: light-dark(#ffffff, #1a1d1b);
+  --soft: light-dark(#efefe9, #242825);
+  /* one step dimmer than the content */
+  --sidebar: light-dark(#f3f3ee, #0f1110);
+  --primary-soft: light-dark(#dcebe1, #1f3328);
+  --ink: light-dark(#1c1f1d, #eceeec);
+  --muted: light-dark(#555b57, #a9b0ab);
+  --line: light-dark(#e6e6e1, #2b302d);
+  --line-strong: light-dark(#8a918c, #6b736e);
+  --primary: light-dark(#1f3d2f, #8fd1ad);
+  --primary-ink: light-dark(#ffffff, #10241a);
+  --ok: light-dark(#1a6a3a, #7fd19b);
+  --ok-bg: light-dark(#e5f3ea, #173524);
+  --warn: light-dark(#7f5300, #f0c16a);
+  --warn-bg: light-dark(#fcefd6, #3a2c10);
+  --danger: light-dark(#b3261e, #f59a92);
+  --danger-bg: light-dark(#fbe9e7, #3d1c1a);
+  --info: light-dark(#1f4f8f, #93b9f0);
+  --info-bg: light-dark(#e7effa, #172a45);
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+/* Pastel card tones: the body colour and a slightly darker footer. */
+[data-tone="mint"] {
+  --tone: light-dark(#ddf5ea, #1b2a23);
+  --tone-footer: light-dark(#c8ecdb, #22352c);
+}
+[data-tone="rose"] {
+  --tone: light-dark(#f8e1e4, #2e1f22);
+  --tone-footer: light-dark(#f0cdd2, #3a282c);
+}
+[data-tone="butter"] {
+  --tone: light-dark(#fbf0c9, #2c2816);
+  --tone-footer: light-dark(#f3e3a8, #38331d);
+}
+[data-tone="peach"] {
+  --tone: light-dark(#f6e3d1, #2e241b);
+  --tone-footer: light-dark(#eed2b8, #3a2e23);
+}
+[data-tone="lavender"] {
+  --tone: light-dark(#e9e4f7, #24203a);
+  --tone-footer: light-dark(#dbd3f0, #2e2948);
+}
+[data-tone="sky"] {
+  --tone: light-dark(#ddebf7, #1a2633);
+  --tone-footer: light-dark(#c9def0, #213141);
+}
+
+@theme inline {
+  --color-page: var(--page);
+  --color-surface: var(--surface);
+  --color-soft: var(--soft);
+  --color-sidebar: var(--sidebar);
+  --color-primary-soft: var(--primary-soft);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-primary: var(--primary);
+  --color-primary-ink: var(--primary-ink);
+  --color-ok: var(--ok);
+  --color-ok-bg: var(--ok-bg);
+  --color-warn: var(--warn);
+  --color-warn-bg: var(--warn-bg);
+  --color-danger: var(--danger);
+  --color-danger-bg: var(--danger-bg);
+  --color-info: var(--info);
+  --color-info-bg: var(--info-bg);
+}
+
+@theme {
+  --spacing: 4px;
+  --radius-card: 20px;
+  --text-caption: 12px;
+  --text-caption--line-height: 16px;
+  --text-small: 13px;
+  --text-small--line-height: 18px;
+  --text-body: 14px;
+  --text-body--line-height: 20px;
+  --text-body-l: 16px;
+  --text-body-l--line-height: 24px;
+  --text-h2: 18px;
+  --text-h2--line-height: 24px;
+  --text-h1: 24px;
+  --text-h1--line-height: 32px;
+}
+
+@layer base {
+  body {
+    @apply bg-page font-sans text-body text-ink;
+  }
+  :focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+}
