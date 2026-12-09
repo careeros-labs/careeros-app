@@ -20,10 +20,11 @@ OTHER = {
 }  # fmt: skip
 BULLETS = "•-*▪◦·‣\u2013●○■"  # \u2013: the en dash some resumes use as a bullet
 MONTH = r"(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?\s+"
+_SIDE = rf"(?:{MONTH}|\d{{1,2}}/)?\d{{4}}"
+# The two sides are named, so they are read from the one match; PDF text often drops the spaces
+# ("2019to2021", "Jan 2020to Present").
 DATES = re.compile(
-    rf"(?:{MONTH}|\d{{1,2}}/)?\d{{4}}\s*(?:-|\u2013|—|to)\s*"
-    rf"(?:(?:{MONTH}|\d{{1,2}}/)?\d{{4}}|present|current|now)",
-    re.I,
+    rf"(?P<start>{_SIDE})\s*(?:-|\u2013|—|to)\s*(?P<end>{_SIDE}|present|current|now)", re.I
 )
 TITLE_WORDS = re.compile(
     r"\b(?:engineer|developer|manager|analyst|intern|lead|scientist|designer|consultant|architect"
@@ -72,6 +73,12 @@ def _when(side: str) -> str:
     return f"{m.group(3)}-{month:02}" if 1 <= month <= 12 else m.group(3)
 
 
+def _later(a: str, b: str) -> bool:
+    """'2021-03' after '2020'? A year alone is compared by its year only ('2020' vs '2020-05')."""
+    n = min(len(a), len(b))
+    return a[:n] > b[:n]
+
+
 def role_details(line: str, today: date) -> dict[str, str]:
     """{employer, role, start, end} with only what the line says. Dates in the future, or an end
     before the start, are dropped (the names stay)."""
@@ -80,11 +87,12 @@ def role_details(line: str, today: date) -> dict[str, str]:
         "role": next((p for p in _parts(line) if TITLE_WORDS.search(p)), ""),
     }
     if dates := DATES.search(line):
-        start, end = re.split(r"\s*(?:-|\u2013|—|\bto\b)\s*", dates[0], maxsplit=1)
-        found |= {"start": _when(start), "end": _when(end)}
+        found |= {"start": _when(dates["start"]), "end": _when(dates["end"])}
     now = f"{today:%Y-%m}"
     start, end = found.get("start", ""), found.get("end", "")
-    if start > now or (end not in ("", "present") and (end > now or (start and end < start))):
+    if _later(start, now) or (
+        end not in ("", "present") and (_later(end, now) or (start and _later(start, end)))
+    ):
         found.pop("start", None)
         found.pop("end", None)
     return {k: v[:120] for k, v in found.items() if v}

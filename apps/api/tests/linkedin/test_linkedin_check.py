@@ -113,3 +113,30 @@ def test_h10_a_date_in_the_future_is_dropped_not_trusted() -> None:
         "Data Engineer, Example Bank | Jan 2031 - Present", date(2026, 12, 9)
     )
     assert later == {"employer": "Example Bank", "role": "Data Engineer"}
+
+
+def test_h10_dates_without_spaces_are_read_not_a_crash() -> None:
+    today = date(2026, 12, 9)
+    joined = check.role_details("Data Engineer, Example Bank | Jan 2020to Present", today)
+    years = check.role_details("Data Engineer, Example Bank | 2019to2021", today)
+    assert (joined["start"], joined["end"]) == ("2020-01", "present")
+    assert (years["start"], years["end"]) == ("2019", "2021")
+    assert check.compare("Example Bank\nData Engineer\n2019to2021", "", [], today) == [
+        "LinkedIn lists Example Bank; your resume does not name it."
+    ]
+
+
+def test_h10_a_year_alone_and_a_month_in_the_same_year_are_kept() -> None:
+    kept = check.role_details("Data Engineer, Example Bank | May 2020 - 2020", date(2026, 12, 9))
+    assert (kept["start"], kept["end"]) == ("2020-05", "2020")
+
+
+def test_h10_odd_date_text_never_crashes() -> None:
+    today = date(2026, 12, 9)
+    odd = [
+        "2019to2021", "2019 to2021", "Jan 2020to Present", "13/2020 - 2021", "Sept. 2019 – now",  # noqa: RUF001 (the en dash is the point)
+        "2020-2019", "May 2020 - 2020", "0000 - 9999", "Feb 2026 - Dec 2026", "2026 - present",
+    ]  # fmt: skip
+    for line in odd:
+        check.role_details(f"Data Engineer, Example Bank | {line}", today)
+        check.compare(f"Example Bank\nData Engineer\n{line}", f"Experience\n{line}", [], today)
