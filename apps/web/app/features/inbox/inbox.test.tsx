@@ -51,6 +51,14 @@ describe("Inbox", () => {
     expect(link.getAttribute("href")).toBe("/settings");
   });
 
+  it("asks for all mail without a category, never category=null", async () => {
+    const asked = connected();
+    renderScreens({ "/inbox": InboxPage }, "/inbox");
+
+    await waitFor(() => expect(asked.length).toBeGreaterThan(0));
+    expect(asked[0]?.searchParams.has("category")).toBe(false);
+  });
+
   it("filters by category in the address and moves a stage only when the person says yes", async () => {
     const asked = connected();
     const sent: { url: string; ifMatch: string | null }[] = [];
