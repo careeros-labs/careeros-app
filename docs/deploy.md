@@ -76,6 +76,9 @@ for `careeros-labs/careeros-app`, then `git clone git@github.com:careeros-labs/c
    | `/.well-known/oauth-authorization-server` | the browser extension | nothing: public sign-in settings |
 
    Do **not** bypass `/oauth/authorize`: a person signs in there and clicks Allow, so the login check stays.
+   Do not bypass the web page `/unsubscribe` either: the "Stop these emails" link in a mail opens it, the person
+   logs in to Cloudflare once, and the page then unsubscribes them with their own session. Only the mail program's
+   one-click call to `/api/v1/notifications/unsubscribe` needs the bypass.
    When the Claude (MCP) link lands, also bypass `/mcp` and `/.well-known/oauth-protected-resource/mcp` (they accept
    only an MCP token). After go-live, try the extension end to end; if Access blocks its other calls, write down what
    you saw and decide with Phanindra.
