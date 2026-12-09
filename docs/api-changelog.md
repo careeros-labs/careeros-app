@@ -96,3 +96,4 @@ signed off by both founders in the PR.
 - 2026-12-10 Additive: optional If-Match on `DELETE /api/v1/timesheets/{id}`: an older version gives 409 conflict and deletes nothing; no If-Match deletes as before.
 - 2026-12-10 Insurance: `PolicyOut.policy_number` is now only the last 4 ("•••• 4821") in every answer except the new `GET /api/v1/insurance/policies/{policy_id}` (getPolicy), the one read that returns the whole number.
 - 2026-12-10 Added the money-due contract (answers 501 not_built for now): `GET /api/v1/money/due` (listMoneyDue -> {items: [{kind insurance_expiring|contract_ending|timesheet_waiting|invoice_overdue, due_on, title, message, contract_id?, policy_id?, invoice_id?, timesheet_id?}]}, soonest first; read only).
+- 2026-12-10 The money-due list is built (no more 501): it reads the insurance, contract, timesheet and invoice modules, so their own rules decide what is expiring, ending, waiting or overdue. No shape change.
