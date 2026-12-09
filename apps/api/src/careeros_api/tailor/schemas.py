@@ -69,6 +69,9 @@ class ChangeOut(BaseModel):
 class DocumentLine(BaseModel):
     n: int
     text: str
+    # A cover letter sentence: the resume lines it is based on (empty for a sentence about the
+    # job). Always empty on a tailored resume, whose proof is on each change.
+    proof: list[ProofOut]
 
 
 class DocumentOut(BaseModel):
