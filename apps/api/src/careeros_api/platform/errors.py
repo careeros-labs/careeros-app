@@ -198,6 +198,21 @@ class InvalidCursorError(AppError):
     message = "This page link is not valid any more. Start the list again."
 
 
+class UnknownBoardError(AppError):
+    status = 422
+    code = "validation_failed"
+    message = (
+        "CareerOS cannot read that link yet. Use a public Greenhouse, Lever, Ashby, Workday,"
+        " Workable, Recruitee or SmartRecruiters board link."
+    )
+
+
+class BoardPausedError(AppError):
+    status = 409
+    code = "board_paused"
+    message = "This board is paused. Resume it first."
+
+
 class NothingToCaptureError(AppError):
     status = 422
     code = "validation_failed"

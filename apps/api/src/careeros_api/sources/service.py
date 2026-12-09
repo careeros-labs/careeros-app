@@ -5,7 +5,8 @@ raised, so the queue retries them.
 """
 
 import logging
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from email.utils import parsedate_to_datetime
 from typing import Any
@@ -13,12 +14,20 @@ from uuid import UUID
 
 import anyio
 import httpx2
+import psycopg
+from psycopg import AsyncConnection
 from psycopg_pool import AsyncConnectionPool
 
 from careeros_api.identity import Principal
 from careeros_api.jobs import repo as jobs_repo
 from careeros_api.platform.db import scoped_tx
-from careeros_api.platform.errors import AppError
+from careeros_api.platform.errors import (
+    AppError,
+    BoardPausedError,
+    NotFoundError,
+    RateLimitedError,
+    UnknownBoardError,
+)
 from careeros_api.platform.net import make_client, safe_fetch
 from careeros_api.platform.net.fetch import Fetched, Resolver, resolve
 from careeros_api.platform.worker import queue
@@ -27,7 +36,7 @@ from careeros_api.sources import repo
 from careeros_api.sources.readers import BadExtractionError, board_url, parse_board_url
 from careeros_api.sources.readers.common import BoardRead, Fetch, ReadBudgetSpentError
 from careeros_api.sources.readers.common import BoardReadError as BoardReadError  # old home
-from careeros_api.sources.schemas import SourceHealth
+from careeros_api.sources.schemas import SourceHealth, SourceIn, SourceUpdateIn, SystemHealth
 
 TASK_KIND = "ingest.board"
 READ_EVERY = {"hot": timedelta(minutes=15), "normal": timedelta(hours=8), "cold": timedelta(days=7)}
@@ -57,16 +66,21 @@ CODE_WORDS = {
 logger = logging.getLogger(__name__)
 
 
-async def add_board(ingest_pool: AsyncConnectionPool, url: str, company: str, tier: str) -> UUID:
+def board_parts(url: str) -> tuple[str, str, str]:
+    """(reader, stored link, host to read) for a board link; ValueError for a site we cannot read.
+    One stored form per board, so ".../acme" and ".../acme/" are the same board."""
     reader, slug = parse_board_url(url)
+    host = httpx2.URL(reader.api_url(slug)).host  # Workday's host differs per company
+    return reader.name, board_url(reader.name, slug), host
+
+
+async def add_board(ingest_pool: AsyncConnectionPool, url: str, company: str, tier: str) -> UUID:
+    reader, canonical, host = board_parts(url)
     if tier not in READ_EVERY:
         raise ValueError(f"tier must be one of {sorted(READ_EVERY)}")
     async with scoped_tx(ingest_pool, user_id=None, workspace_id=None) as conn:
         company_id = await jobs_repo.ensure_company(conn, company)
-        # One stored form per board, so ".../acme" and ".../acme/" are the same board.
-        canonical = board_url(reader.name, slug)
-        host = httpx2.URL(reader.api_url(slug)).host  # Workday's host differs per company
-        return await repo.add_board(conn, company_id, reader.name, canonical, host, tier)
+        return await repo.add_board(conn, company_id, reader, canonical, host, tier)
 
 
 async def add_boards(
@@ -81,15 +95,13 @@ async def add_boards(
         try:
             if not company:
                 raise ValueError("no company name")
-            reader, slug = parse_board_url(url)
+            reader, canonical, host = board_parts(url)
         except ValueError:
             skipped.append(url)
             continue
         async with scoped_tx(ingest_pool, user_id=None, workspace_id=None) as conn:
             company_id = await jobs_repo.ensure_company(conn, company)
-            host = httpx2.URL(reader.api_url(slug)).host
-            canonical = board_url(reader.name, slug)
-            added += await repo.add_new_board(conn, company_id, reader.name, canonical, host, tier)
+            added += await repo.add_new_board(conn, company_id, reader, canonical, host, tier)
     return added, skipped
 
 
@@ -237,23 +249,99 @@ async def _record_failure(pool: AsyncConnectionPool, board: repo.Board, exc: Exc
 async def source_health(pool: AsyncConnectionPool, who: Principal) -> list[SourceHealth]:
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         boards = await repo.board_health(conn)
-    return [
-        SourceHealth(
-            id=b.id,
-            company=b.company,
-            reader=b.reader,
-            url=b.url,
-            tier=b.tier,
-            status="paused" if b.status == "paused" else "failing" if b.fail_count else "ok",
-            last_read_at=b.last_ok_at,
-            next_read_at=None if b.status == "paused" else b.next_read_at,
-            jobs=b.jobs,
-            jobs_today=b.jobs_today,
-            last_error=plain_reason(b.last_error),
-            fail_count=b.fail_count,
+    return [_health_out(b) for b in boards]
+
+
+def _health_out(b: repo.BoardHealth) -> SourceHealth:
+    return SourceHealth(
+        id=b.id,
+        company=b.company,
+        reader=b.reader,
+        url=b.url,
+        tier=b.tier,
+        status="paused" if b.status == "paused" else "failing" if b.fail_count else "ok",
+        last_read_at=b.last_ok_at,
+        last_checked_at=b.last_checked_at,
+        next_read_at=None if b.status == "paused" else b.next_read_at,
+        jobs=b.jobs,
+        jobs_today=b.jobs_today,
+        last_error=plain_reason(b.last_error),
+        fail_count=b.fail_count,
+    )
+
+
+@asynccontextmanager
+async def _admin_tx(pool: AsyncConnectionPool, who: Principal) -> AsyncIterator[AsyncConnection]:
+    """A transaction for an admin action. The database refuses anyone who is not (or is no
+    longer) an admin; they are told the page does not exist (404), never that it does."""
+    try:
+        async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+            yield conn
+    except psycopg.errors.InsufficientPrivilege as exc:
+        raise NotFoundError from exc
+
+
+async def require_admin(pool: AsyncConnectionPool, who: Principal) -> None:
+    async with _admin_tx(pool, who) as conn:
+        await repo.admin_only(conn)
+
+
+async def _one_out(conn: AsyncConnection, board_id: UUID) -> SourceHealth:
+    board = await repo.one_board_health(conn, board_id)
+    if board is None:
+        raise NotFoundError
+    return _health_out(board)
+
+
+async def add_source(
+    pool: AsyncConnectionPool, who: Principal, new: SourceIn
+) -> tuple[SourceHealth, bool]:
+    """Adds a board by its link (the reader comes from the link); True when it is new."""
+    try:
+        reader, canonical, host = board_parts(new.url)
+    except ValueError as exc:
+        raise UnknownBoardError from exc
+    async with _admin_tx(pool, who) as conn:
+        board_id, created = await repo.admin_add_board(
+            conn, new.company, reader, canonical, host, new.tier
         )
-        for b in boards
-    ]
+        return await _one_out(conn, board_id), created
+
+
+async def update_source(
+    pool: AsyncConnectionPool, who: Principal, board_id: UUID, change: SourceUpdateIn
+) -> SourceHealth:
+    every = READ_EVERY[change.tier] if change.tier else None
+    async with _admin_tx(pool, who) as conn:
+        if not await repo.admin_set_board(conn, board_id, change.status, change.tier, every):
+            raise NotFoundError
+        return await _one_out(conn, board_id)
+
+
+async def check_source(pool: AsyncConnectionPool, who: Principal, board_id: UUID) -> SourceHealth:
+    """Makes the board due now; the scheduler queues the read within seconds."""
+    async with _admin_tx(pool, who) as conn:
+        outcome, wait_until = await repo.admin_check_board(conn, board_id)
+        if outcome == "missing":
+            raise NotFoundError
+        if outcome == "paused":
+            raise BoardPausedError
+        if outcome == "site_wait" and wait_until is not None:
+            seconds = max(1, int((wait_until - datetime.now(UTC)).total_seconds()))
+            raise RateLimitedError(headers={"Retry-After": str(seconds)})
+        return await _one_out(conn, board_id)
+
+
+async def system_health(pool: AsyncConnectionPool, who: Principal) -> SystemHealth:
+    async with _admin_tx(pool, who) as conn:
+        row = await repo.admin_system_health(conn)
+    return SystemHealth(
+        worker_seen_at=row.worker_seen_at,
+        scheduler_seen_at=row.scheduler_seen_at,
+        tasks_waiting=row.waiting,
+        tasks_failed=row.failed,
+        oldest_waiting_at=row.oldest_waiting_at,
+    )
 
 
 def plain_reason(code: str | None) -> str | None:

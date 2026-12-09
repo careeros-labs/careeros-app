@@ -1,7 +1,9 @@
-import { type SourceHealth, useListSources } from "@careeros/api-client";
+import { type SourceHealth, useGetMe, useListSources } from "@careeros/api-client";
 import { CircleCheck, CirclePause, TriangleAlert } from "lucide-react";
+import { useState } from "react";
 
 import { NoAccess, isForbidden } from "../../lib/no-access";
+import { AddBoardForm, BoardActions } from "./source-admin";
 
 const STATUS = {
   ok: { word: "OK", Icon: CircleCheck, tone: "text-ok" },
@@ -11,7 +13,11 @@ const STATUS = {
 
 const readAt = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
-function SourcesTable({ sources }: { sources: SourceHealth[] }) {
+// Board id -> its last_checked_at when an admin clicked Check now.
+type Checks = Record<string, string | null>;
+type AdminTools = { checks: Checks; onChecked: (id: string, lastCheckedAt: string | null) => void };
+
+function SourcesTable({ sources, admin }: { sources: SourceHealth[]; admin: AdminTools | null }) {
   return (
     // On a narrow screen the table scrolls inside its own box, never the whole page.
     <div className="overflow-x-auto">
@@ -23,7 +29,9 @@ function SourcesTable({ sources }: { sources: SourceHealth[] }) {
             <th className="py-2 pr-3 font-medium">Status</th>
             <th className="py-2 pr-3 font-medium">Last read</th>
             <th className="py-2 pr-3 font-medium">Jobs</th>
-            <th className="py-2 font-medium">Problem</th>
+            <th className="py-2 pr-3 font-medium">Problem</th>
+            <th className="py-2 pr-3 font-medium">Last checked</th>
+            {admin && <th className="py-2 font-medium">Actions</th>}
           </tr>
         </thead>
         <tbody>
@@ -45,7 +53,21 @@ function SourcesTable({ sources }: { sources: SourceHealth[] }) {
                   {source.last_read_at ? readAt.format(new Date(source.last_read_at)) : "Never"}
                 </td>
                 <td className="py-2 pr-3">{source.jobs}</td>
-                <td className="py-2">{source.last_error}</td>
+                <td className="py-2 pr-3">{source.last_error}</td>
+                <td className="py-2 pr-3">
+                  {source.last_checked_at
+                    ? readAt.format(new Date(source.last_checked_at))
+                    : "Never"}
+                </td>
+                {admin && (
+                  <td className="py-2">
+                    <BoardActions
+                      source={source}
+                      checkedFrom={admin.checks[source.id]}
+                      onChecked={admin.onChecked}
+                    />
+                  </td>
+                )}
               </tr>
             );
           })}
@@ -55,9 +77,19 @@ function SourcesTable({ sources }: { sources: SourceHealth[] }) {
   );
 }
 
-/** Read-only: the public job boards CareerOS reads, and how each is doing. */
+/** The public job boards CareerOS reads, and how each is doing. Admins also get board tools. */
 export function JobSourcesSection() {
-  const sources = useListSources();
+  const isAdmin = useGetMe().data?.role === "admin";
+  const [checks, setChecks] = useState<Checks>({});
+  const waiting = (list: SourceHealth[] | undefined) =>
+    list?.some((s) => s.id in checks && s.last_checked_at === checks[s.id]) ?? false;
+  // While a check is waiting for its read, look again every 5 seconds.
+  const sources = useListSources({
+    query: { refetchInterval: (query) => (waiting(query.state.data) ? 5_000 : false) },
+  });
+  const admin = isAdmin
+    ? { checks, onChecked: (id: string, at: string | null) => setChecks({ ...checks, [id]: at }) }
+    : null;
   let body;
   if (sources.isPending) body = <p className="text-muted">Loading job sources…</p>;
   else if (isForbidden(sources.error)) body = <NoAccess />;
@@ -84,7 +116,7 @@ export function JobSourcesSection() {
           <summary className="min-h-6 cursor-pointer font-medium text-primary underline">
             Show every board
           </summary>
-          <SourcesTable sources={sources.data} />
+          <SourcesTable sources={sources.data} admin={admin} />
         </details>
       </>
     );
@@ -98,6 +130,7 @@ export function JobSourcesSection() {
         The public job boards we read for you. A failing board is tried again; after 6 failures in a
         row it is paused until the team fixes it.
       </p>
+      {isAdmin && <AddBoardForm />}
       {body}
     </section>
   );

@@ -1,3 +1,5 @@
+import { useGetMe } from "@careeros/api-client";
+
 import { FollowUpSettings } from "../features/applications/follow-up-settings";
 import { AccountSection } from "../features/auth/account-section";
 import { YourDataSection } from "../features/auth/your-data";
@@ -9,12 +11,14 @@ import {
 } from "../features/settings/settings-sections";
 import { JobSourcesSection } from "../features/settings/job-sources";
 import { MailSection } from "../features/settings/mail-section";
+import { SystemHealthSection } from "../features/settings/system-health";
 import { PageHeader } from "../shell/page-header";
 import { placeById } from "../shell/places";
 
 const settings = placeById("settings");
 
 export default function Settings() {
+  const isAdmin = useGetMe().data?.role === "admin";
   return (
     <>
       <PageHeader title={settings.label} purpose={settings.purpose} />
@@ -25,6 +29,7 @@ export default function Settings() {
         <ExportSection />
         <JobSourcesSection />
         <MailSection />
+        {isAdmin && <SystemHealthSection />}
         <AccountSection />
         <YourDataSection />
         <ComingSoonSections />

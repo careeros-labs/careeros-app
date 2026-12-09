@@ -1,8 +1,8 @@
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 
 class SourceHealth(BaseModel):
@@ -13,8 +13,37 @@ class SourceHealth(BaseModel):
     tier: Literal["hot", "normal", "cold"]
     status: Literal["ok", "failing", "paused"]
     last_read_at: datetime | None = Field(description="Last good read")
+    last_checked_at: datetime | None = Field(description="Last read, good or bad")
     next_read_at: datetime | None = Field(description="null while paused")
     jobs: int = Field(description="Active public jobs on this board")
     jobs_today: int = Field(description="Of those, first seen in the last 24 hours")
     last_error: str | None = Field(description="Why the last read failed, in plain words")
     fail_count: int = Field(description="Failed reads in a row; paused after 6")
+
+
+Tier = Literal["hot", "normal", "cold"]
+
+
+class SourceIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    url: str = Field(min_length=1, max_length=500, description="The board's public link")
+    company: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+    tier: Tier = Field("normal", description="How often: hot 15 min, normal 8 h, cold 7 days")
+
+
+class SourceUpdateIn(BaseModel):
+    """Leave a field out to keep it. Resuming (active) wakes the board now."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    status: Literal["active", "paused"] | None = None
+    tier: Tier | None = None
+
+
+class SystemHealth(BaseModel):
+    worker_seen_at: datetime | None = Field(description="Last sign of life from a worker")
+    scheduler_seen_at: datetime | None = Field(description="Last scheduler run")
+    tasks_waiting: int = Field(description="Tasks due and not yet picked up")
+    tasks_failed: int = Field(description="Tasks that gave up after their last try")
+    oldest_waiting_at: datetime | None = Field(description="Due time of the oldest waiting task")
