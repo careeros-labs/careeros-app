@@ -25,3 +25,5 @@ backups/
 # OS / editors
 .DS_Store
 .idea/
+# Local dev email outbox (sign-in links)
+.outbox/

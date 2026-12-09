@@ -4,13 +4,17 @@ import psycopg
 import pytest
 from alembic import command
 from alembic.config import Config
+from alembic.script import ScriptDirectory
 
 from tests.conftest import API_DIR
 
 
 def test_migrations_reach_head_from_an_empty_database(admin_db: str) -> None:
     with psycopg.connect(admin_db) as conn:
-        assert conn.execute("SELECT version_num FROM alembic_version").fetchall() == [("0001",)]
+        head = conn.execute("SELECT version_num FROM alembic_version").fetchall()
+    assert head == [
+        (ScriptDirectory.from_config(Config(str(API_DIR / "alembic.ini"))).get_current_head(),)
+    ]
 
 
 def test_migrations_are_forward_only(admin_db: str) -> None:

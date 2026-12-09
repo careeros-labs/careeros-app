@@ -7,6 +7,7 @@ from typing import Any, ClassVar
 from uuid import uuid7
 
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
@@ -40,6 +41,24 @@ class NotFoundError(AppError):
     message = "We could not find that."
 
 
+class UnauthenticatedError(AppError):
+    status = 401
+    code = "unauthenticated"
+    message = "Please sign in."
+
+
+class LinkExpiredError(AppError):
+    status = 400
+    code = "magic_link_used_or_expired"
+    message = "This sign-in link was already used or has expired. Ask for a new one."
+
+
+class CsrfFailedError(AppError):
+    status = 403
+    code = "csrf_failed"
+    message = "This request was blocked for your safety. Reload the page and try again."
+
+
 def error_response(status: int, code: str, message: str, details: dict[str, Any]) -> JSONResponse:
     body = ErrorBody(code=code, message=message, details=details, request_id=f"req_{uuid7().hex}")
     return JSONResponse(ErrorOut(error=body).model_dump(), status_code=status)
@@ -51,4 +70,13 @@ def install(app: FastAPI) -> None:
             raise exc
         return error_response(exc.status, exc.code, exc.message, exc.details)
 
+    async def on_validation(_: Request, exc: Exception) -> JSONResponse:
+        if not isinstance(exc, RequestValidationError):
+            raise exc
+        fields = [{"loc": list(e["loc"]), "msg": e["msg"]} for e in exc.errors()]
+        return error_response(
+            422, "validation_failed", "Some fields are not valid.", {"fields": fields}
+        )
+
     app.add_exception_handler(AppError, on_app_error)
+    app.add_exception_handler(RequestValidationError, on_validation)
