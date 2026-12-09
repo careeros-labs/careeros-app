@@ -13,7 +13,7 @@ from careeros_api.applications.schemas import (
     ApplicationUpdateIn,
 )
 from careeros_api.identity import Principal, signed_in, signed_in_write, signed_in_write_or_token
-from careeros_api.platform.errors import ErrorOut, InvalidVersionError
+from careeros_api.platform.errors import ErrorOut, if_match_version
 from careeros_api.platform.pagination import DEFAULT_LIMIT, MAX_LIMIT
 
 router = APIRouter(
@@ -104,17 +104,9 @@ async def update_application(
         Header(max_length=20, description='The ETag you loaded, e.g. "3"; an older one gives 409'),
     ],
 ) -> ApplicationOut:
-    version = _version(if_match)
+    version = if_match_version(if_match)
     moved = await service.move(request.app.state.pool, who, application_id, version, body.stage)
     return _with_etag(response, moved)
-
-
-def _version(if_match: str) -> int:
-    """Reads "3", W/"3" or 3. Weak and strong tags mean the same here: the row's version."""
-    tag = if_match.strip().removeprefix("W/").strip('"')
-    if not tag.isdigit():
-        raise InvalidVersionError
-    return int(tag)
 
 
 def _with_etag(response: Response, application: ApplicationOut) -> ApplicationOut:

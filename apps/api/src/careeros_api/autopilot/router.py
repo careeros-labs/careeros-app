@@ -1,0 +1,107 @@
+from typing import Annotated
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, Header, Query, Request, Response
+
+from careeros_api.autopilot import service
+from careeros_api.autopilot.schemas import (
+    AutopilotSettingsIn,
+    AutopilotSettingsOut,
+    PauseIn,
+    PrepareOut,
+    RunListOut,
+    RunOut,
+    RunState,
+    RunUpdateIn,
+)
+from careeros_api.identity import Principal, signed_in, signed_in_write
+from careeros_api.platform.errors import ErrorOut, IdempotencyKeyRequiredError, if_match_version
+from careeros_api.platform.pagination import DEFAULT_LIMIT, MAX_LIMIT
+
+router = APIRouter(
+    prefix="/api/v1/autopilot",
+    tags=["autopilot"],
+    responses={
+        401: {"model": ErrorOut},
+        403: {"model": ErrorOut},
+        404: {"model": ErrorOut},
+        409: {"model": ErrorOut},
+        422: {"model": ErrorOut},
+    },
+)
+
+Reader = Annotated[Principal, Depends(signed_in)]
+Writer = Annotated[Principal, Depends(signed_in_write)]
+IfMatch = Annotated[
+    str, Header(max_length=20, description='The ETag you loaded, e.g. "3"; an older one gives 409')
+]
+
+
+@router.get("/settings", operation_id="getAutopilotSettings")
+async def get_settings(request: Request, who: Reader) -> AutopilotSettingsOut:
+    """The defaults (mode off) until the person saves their own."""
+    return await service.get_settings(request.app.state.pool, who)
+
+
+@router.put("/settings", operation_id="putAutopilotSettings")
+async def put_settings(
+    body: AutopilotSettingsIn, request: Request, who: Writer
+) -> AutopilotSettingsOut:
+    """Replaces every setting; a field left out gets its default."""
+    return await service.put_settings(request.app.state.pool, who, body)
+
+
+@router.post("/pause", operation_id="pauseAutopilot")
+async def pause(body: PauseIn, request: Request, who: Writer) -> AutopilotSettingsOut:
+    """Prepare makes nothing new up to and including this day; null ends the pause."""
+    return await service.pause(request.app.state.pool, who, body.until)
+
+
+@router.post(
+    "/runs/prepare", operation_id="prepareAutopilotRuns", responses={400: {"model": ErrorOut}}
+)
+async def prepare(
+    request: Request,
+    who: Writer,
+    idempotency_key: Annotated[UUID | None, Header(alias="Idempotency-Key")] = None,
+) -> PrepareOut:
+    """Picks today's jobs: fit at or above the minimum, recent, allowed tax term, not applied,
+    within the daily and per-company caps. Each becomes a run in ready_for_you (open the apply
+    link and submit yourself) or needs_you (a legal question, or no apply link). Possible scams
+    and hidden companies become skipped runs with the reason. Nothing new when the mode is off,
+    when paused, or with an interview in the next 48 hours: `stopped` says which. Nothing is
+    ever submitted. The same Idempotency-Key again returns the first answer's runs."""
+    if idempotency_key is None:
+        raise IdempotencyKeyRequiredError
+    state = request.app.state
+    return await service.prepare(state.pool, state.kek, who, idempotency_key)
+
+
+@router.get("/runs", operation_id="listAutopilotRuns")
+async def list_runs(
+    request: Request,
+    who: Reader,
+    state: RunState | None = None,
+    cursor: Annotated[str | None, Query(max_length=200)] = None,
+    limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = DEFAULT_LIMIT,
+) -> RunListOut:
+    """Newest first, optionally one state; counts cover every run of the person."""
+    return await service.list_runs(request.app.state.pool, who, state, cursor, limit)
+
+
+@router.patch("/runs/{run_id}", operation_id="updateAutopilotRun")
+async def update_run(
+    run_id: UUID,
+    body: RunUpdateIn,
+    request: Request,
+    response: Response,
+    who: Writer,
+    if_match: IfMatch,
+) -> RunOut:
+    """The person's own click: submitted (they applied) or skipped (with an optional reason).
+    409 run_closed when it is already submitted or skipped."""
+    changed = await service.change(
+        request.app.state.pool, who, run_id, if_match_version(if_match), body
+    )
+    response.headers["ETag"] = f'"{changed.version}"'
+    return changed
