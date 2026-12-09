@@ -226,6 +226,14 @@ describe("JSON Resume", () => {
 });
 
 describe("Work status", () => {
+  it("links to the permit dates page", async () => {
+    savedProfile();
+    open();
+
+    const link = await screen.findByRole("link", { name: "Your permit dates and days left →" });
+    expect(link.getAttribute("href")).toBe("/me/status");
+  });
+
   it("sends the status with its consent in the same save", async () => {
     const sent = savedProfile();
     open();

@@ -43,6 +43,10 @@ export const server = setupServer(
     HttpResponse.json({ follow_up_days: 7, ghost_days: 21 }),
   ),
   http.get("/api/v1/sources/health", () => HttpResponse.json([])),
+  // No saved searches, unless a test says otherwise.
+  http.get("/api/v1/saved-searches", () => HttpResponse.json([])),
+  // No proof kept, unless a test says otherwise.
+  http.get("/api/v1/applications/:id/receipts", () => HttpResponse.json({ items: [] })),
   // No applications sent, unless a test says otherwise.
   http.get("/api/v1/insights/signals", ({ request }) =>
     HttpResponse.json({
@@ -54,6 +58,52 @@ export const server = setupServer(
         { signal: "poster", title: "Who posted it", groups: [] },
       ],
       note: "Fit is scored with your profile as it is now, not as it was when you applied.",
+    }),
+  ),
+  // The default split and no answers yet, unless a test says otherwise.
+  http.get("/api/v1/insights/channels", () =>
+    HttpResponse.json({
+      window_days: 56,
+      rows: ["direct_employer", "staffing_vendor", "vendor_mail", "referral", "other"].map(
+        (channel) => ({
+          channel,
+          label:
+            channel === "direct_employer"
+              ? "Direct employer"
+              : channel === "staffing_vendor"
+                ? "Staffing vendor"
+                : channel === "vendor_mail"
+                  ? "Vendor email"
+                  : channel === "referral"
+                    ? "Referral"
+                    : "Other",
+          applications: 0,
+          answers: 0,
+          rate: {
+            numerator: 0,
+            denominator: 0,
+            rate: null,
+            wilson_low: null,
+            wilson_high: null,
+            enough_data: false,
+            maturity: "still_open",
+            text: "0 of 0",
+          },
+        }),
+      ),
+      plan: {
+        shares: {
+          direct_employer: 40,
+          staffing_vendor: 25,
+          vendor_mail: 15,
+          referral: 15,
+          other: 5,
+        },
+        approved_at: null,
+      },
+      suggestion: null,
+      why: ["Too few applications to compare channels (each needs 5 in the last 56 days)."],
+      history: [],
     }),
   ),
   // Nothing to widen, unless a test says otherwise.
