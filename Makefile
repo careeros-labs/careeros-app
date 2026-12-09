@@ -4,11 +4,12 @@ WEB := apps/web
 UV := env -u VIRTUAL_ENV uv --directory $(API)
 PG_PORT ?= 5433
 
-.PHONY: setup db api web gen check check-api check-web check-contract audit e2e
+.PHONY: setup db api web gen check check-api check-web check-contract check-licenses audit e2e
 
-setup:            ## install everything
+setup:            ## install everything and turn on the git hooks in .githooks
 	$(UV) sync
 	pnpm install
+	git config core.hooksPath .githooks
 
 db:               ## create the local dev database (Homebrew Postgres 18 on port 5433)
 	createdb -p $(PG_PORT) careeros 2>/dev/null || true
@@ -24,7 +25,7 @@ gen:              ## write the API contract from FastAPI, then regenerate the ty
 	$(UV) run python -m careeros_api.export_openapi ../../packages/schema/openapi.json
 	pnpm --dir packages/api-client gen
 
-check: check-api check-web check-contract   ## the gate: must pass before every commit
+check: check-api check-web check-contract check-licenses   ## the gate: must pass before every commit
 
 check-api:
 	$(UV) run ruff check .
@@ -52,3 +53,6 @@ audit:            ## known security holes in locked packages (needs the internet
 	  && env -u VIRTUAL_ENV uvx --from pip-audit==2.10.1 pip-audit -r $$req --require-hashes --disable-pip; \
 	  status=$$?; rm -f $$req; exit $$status
 	pnpm audit --audit-level high
+
+check-licenses:   ## no GPL/AGPL or unreadable licences in installed packages (LGPL and MPL are fine)
+	$(UV) run python ../../tools/check_licenses.py
