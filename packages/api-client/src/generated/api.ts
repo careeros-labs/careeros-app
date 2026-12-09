@@ -5,28 +5,1261 @@
  * OpenAPI spec version: 0.1.0
  */
 import {
+  useMutation,
   useQuery
 } from '@tanstack/react-query';
 import type {
   DataTag,
   DefinedInitialDataOptions,
   DefinedUseQueryResult,
+  MutationFunction,
   QueryClient,
   QueryFunction,
   QueryKey,
   UndefinedInitialDataOptions,
+  UseMutationOptions,
+  UseMutationResult,
   UseQueryOptions,
   UseQueryResult
 } from '@tanstack/react-query';
 
 import { apiFetch } from '../fetcher';
+/**
+ * Sign-up answers: only a person who says they are 18 or older may go on.
+ */
+export interface AcceptanceIn {
+  is_18_or_older: true;
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  privacy_version: string;
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  terms_version: string;
+}
+
+export interface ActivityOut {
+  days_open: number;
+}
+
+export interface ApplicationCreateIn {
+  job_id: string;
+}
+
+export type ApplicationJobOutWorkplace = typeof ApplicationJobOutWorkplace[keyof typeof ApplicationJobOutWorkplace] | null;
+
+
+export const ApplicationJobOutWorkplace = {
+  remote: 'remote',
+  hybrid: 'hybrid',
+  onsite: 'onsite',
+} as const;
+
+export interface ApplicationJobOut {
+  company_name: string | null;
+  id: string;
+  title: string;
+  workplace: ApplicationJobOutWorkplace;
+}
+
+export type ApplicationOutStage = typeof ApplicationOutStage[keyof typeof ApplicationOutStage];
+
+
+export const ApplicationOutStage = {
+  saved: 'saved',
+  applied: 'applied',
+  submitted_by_vendor: 'submitted_by_vendor',
+  screening: 'screening',
+  assessment: 'assessment',
+  interview: 'interview',
+  offer: 'offer',
+  negotiating: 'negotiating',
+  accepted: 'accepted',
+  rejected: 'rejected',
+  withdrawn: 'withdrawn',
+  ghosted: 'ghosted',
+} as const;
+
+export interface ApplicationOut {
+  applied_at: string | null;
+  created_at: string;
+  id: string;
+  job: ApplicationJobOut;
+  stage: ApplicationOutStage;
+  stage_changed_at: string;
+  version: number;
+}
+
+export interface ApplicationListOut {
+  items: ApplicationOut[];
+  next_cursor: string | null;
+}
+
+export type ApplicationUpdateInStage = typeof ApplicationUpdateInStage[keyof typeof ApplicationUpdateInStage];
+
+
+export const ApplicationUpdateInStage = {
+  saved: 'saved',
+  applied: 'applied',
+  submitted_by_vendor: 'submitted_by_vendor',
+  screening: 'screening',
+  assessment: 'assessment',
+  interview: 'interview',
+  offer: 'offer',
+  negotiating: 'negotiating',
+  accepted: 'accepted',
+  rejected: 'rejected',
+  withdrawn: 'withdrawn',
+  ghosted: 'ghosted',
+} as const;
+
+export interface ApplicationUpdateIn {
+  stage: ApplicationUpdateInStage;
+}
+
+export interface AuthServerMetadata {
+  authorization_endpoint: string;
+  authorization_response_iss_parameter_supported: boolean;
+  code_challenge_methods_supported: string[];
+  grant_types_supported: string[];
+  issuer: string;
+  response_types_supported: string[];
+  revocation_endpoint: string;
+  scopes_supported: string[];
+  token_endpoint: string;
+  token_endpoint_auth_methods_supported: string[];
+}
+
+export interface BodyUploadResume {
+  file: Blob | File;
+}
+
+/**
+ * The page's JobPosting fields (schema.org JSON-LD) as the browser extension read them.
+ */
+export interface CapturedPostingIn {
+  apply_url?: string | null;
+  company?: string | null;
+  date_posted?: string | null;
+  /** HTML or text */
+  description?: string | null;
+  employment_type?: string | null;
+  location?: string | null;
+  pay_text?: string | null;
+  title?: string | null;
+}
+
+export type ChangeOutStatus = typeof ChangeOutStatus[keyof typeof ChangeOutStatus];
+
+
+export const ChangeOutStatus = {
+  proposed: 'proposed',
+  accepted: 'accepted',
+  rejected: 'rejected',
+} as const;
+
+/**
+ * A line of the person's own resume that proves the change.
+ */
+export interface ProofOut {
+  line_n: number;
+  resume_id: string;
+  text: string;
+}
+
+export interface ChangeOut {
+  after: string | null;
+  before: string | null;
+  id: string;
+  line_n: number;
+  proof: ProofOut[];
+  reason: string;
+  status: ChangeOutStatus;
+}
+
+export type ChangeUpdateInStatus = typeof ChangeUpdateInStatus[keyof typeof ChangeUpdateInStatus];
+
+
+export const ChangeUpdateInStatus = {
+  proposed: 'proposed',
+  accepted: 'accepted',
+  rejected: 'rejected',
+} as const;
+
+export interface ChangeUpdateIn {
+  status: ChangeUpdateInStatus;
+}
+
+export type CitizenshipFactSource = typeof CitizenshipFactSource[keyof typeof CitizenshipFactSource] | null;
+
+
+export const CitizenshipFactSource = {
+  source_field: 'source_field',
+  rules: 'rules',
+  ai: 'ai',
+  user: 'user',
+} as const;
+
+export type CitizenshipFactValue = typeof CitizenshipFactValue[keyof typeof CitizenshipFactValue] | null;
+
+
+export const CitizenshipFactValue = {
+  usc: 'usc',
+  usc_gc: 'usc_gc',
+  us_person: 'us_person',
+} as const;
+
+export interface CitizenshipFact {
+  confidence?: number | null;
+  quote?: string | null;
+  source?: CitizenshipFactSource;
+  value?: CitizenshipFactValue;
+}
+
+export type ClearanceFactSource = typeof ClearanceFactSource[keyof typeof ClearanceFactSource] | null;
+
+
+export const ClearanceFactSource = {
+  source_field: 'source_field',
+  rules: 'rules',
+  ai: 'ai',
+  user: 'user',
+} as const;
+
+export type ClearanceFactValue = typeof ClearanceFactValue[keyof typeof ClearanceFactValue] | null;
+
+
+export const ClearanceFactValue = {
+  required: 'required',
+  preferred: 'preferred',
+} as const;
+
+export interface ClearanceFact {
+  confidence?: number | null;
+  quote?: string | null;
+  source?: ClearanceFactSource;
+  value?: ClearanceFactValue;
+}
+
+export type CompanyOutKind = typeof CompanyOutKind[keyof typeof CompanyOutKind];
+
+
+export const CompanyOutKind = {
+  employer: 'employer',
+  staffing_agency: 'staffing_agency',
+  prime_vendor: 'prime_vendor',
+  implementation_partner: 'implementation_partner',
+  consulting: 'consulting',
+  unknown: 'unknown',
+} as const;
+
+export interface CompanyOut {
+  id: string;
+  kind: CompanyOutKind;
+  kind_quote: string | null;
+  name: string;
+}
+
+/**
+ * The person's own contact facts, for filling forms. Email is not here: it is the sign-in
+ * address. Links are checked in the service (public http(s), and the right site).
+ */
+export interface ContactDetails {
+  city?: string | null;
+  country?: string | null;
+  current_company?: string | null;
+  current_title?: string | null;
+  first_name?: string | null;
+  github_url?: string | null;
+  last_name?: string | null;
+  linkedin_url?: string | null;
+  phone?: string | null;
+  phone_consent?: boolean;
+  state?: string | null;
+  website_url?: string | null;
+  years_experience?: number | null;
+}
+
+export interface CoverLetterIn {
+  profile_id?: string | null;
+  resume_id: string;
+}
+
+export interface DocumentLine {
+  n: number;
+  text: string;
+}
+
+export type DocumentOutFactCheck = typeof DocumentOutFactCheck[keyof typeof DocumentOutFactCheck];
+
+
+export const DocumentOutFactCheck = {
+  passed: 'passed',
+  failed: 'failed',
+} as const;
+
+export type DocumentOutKind = typeof DocumentOutKind[keyof typeof DocumentOutKind];
+
+
+export const DocumentOutKind = {
+  resume: 'resume',
+  cover_letter: 'cover_letter',
+} as const;
+
+export type DocumentOutStatus = typeof DocumentOutStatus[keyof typeof DocumentOutStatus];
+
+
+export const DocumentOutStatus = {
+  draft: 'draft',
+  approved: 'approved',
+  sent: 'sent',
+} as const;
+
+export interface DocumentOut {
+  changes: ChangeOut[];
+  created_at: string;
+  fact_check: DocumentOutFactCheck;
+  frozen: boolean;
+  id: string;
+  job_id: string;
+  kind: DocumentOutKind;
+  lines: DocumentLine[];
+  resume_id: string;
+  sent_at: string | null;
+  sent_to: string | null;
+  status: DocumentOutStatus;
+  version: number;
+}
+
+export interface EmailStartIn {
+  /**
+     * @maxLength 254
+     * @pattern ^[^@\s]+@[^@\s]+\.[^@\s]+$
+     */
+  email: string;
+}
+
+export interface EmailVerifyIn {
+  /**
+     * @minLength 20
+     * @maxLength 200
+     */
+  token: string;
+}
+
+export type EmploymentFactSource = typeof EmploymentFactSource[keyof typeof EmploymentFactSource] | null;
+
+
+export const EmploymentFactSource = {
+  source_field: 'source_field',
+  rules: 'rules',
+  ai: 'ai',
+  user: 'user',
+} as const;
+
+export interface EmploymentFact {
+  confidence?: number | null;
+  quote?: string | null;
+  source?: EmploymentFactSource;
+  value?: ('full_time' | 'part_time' | 'contract' | 'contract_to_hire' | 'temporary' | 'internship')[] | null;
+}
+
+export type ErrorBodyDetails = { [key: string]: unknown };
+
+export interface ErrorBody {
+  code: string;
+  details?: ErrorBodyDetails;
+  message: string;
+  request_id: string;
+}
+
+export interface ErrorOut {
+  error: ErrorBody;
+}
+
+export type ExportControlFactSource = typeof ExportControlFactSource[keyof typeof ExportControlFactSource] | null;
+
+
+export const ExportControlFactSource = {
+  source_field: 'source_field',
+  rules: 'rules',
+  ai: 'ai',
+  user: 'user',
+} as const;
+
+export interface ExportControlFact {
+  confidence?: number | null;
+  quote?: string | null;
+  source?: ExportControlFactSource;
+  value?: 'mentioned' | null;
+}
+
+export type RateFloorOutputPeriod = typeof RateFloorOutputPeriod[keyof typeof RateFloorOutputPeriod];
+
+
+export const RateFloorOutputPeriod = {
+  hour: 'hour',
+  day: 'day',
+  week: 'week',
+  month: 'month',
+  year: 'year',
+  unknown: 'unknown',
+} as const;
+
+export type RateFloorOutputTaxTerm = typeof RateFloorOutputTaxTerm[keyof typeof RateFloorOutputTaxTerm];
+
+
+export const RateFloorOutputTaxTerm = {
+  c2c: 'c2c',
+  w2: 'w2',
+  NUMBER_1099: '1099',
+  full_time: 'full_time',
+} as const;
+
+/**
+ * The lowest pay the user will consider for one tax term. Money is Decimal, never float.
+ */
+export interface RateFloorOutput {
+  amount: string;
+  /** @pattern ^[A-Z]{3}$ */
+  currency: string;
+  period: RateFloorOutputPeriod;
+  tax_term: RateFloorOutputTaxTerm;
+}
+
+/**
+ * What the browser extension may fill. Never work status, consents, legal answers, IDs,
+ * bank data or resume text. Unknown = null, never guessed.
+ */
+export interface FillSnapshot {
+  city: string | null;
+  country: string | null;
+  current_company: string | null;
+  current_title: string | null;
+  email: string | null;
+  first_name: string | null;
+  full_name: string | null;
+  github_url: string | null;
+  last_name: string | null;
+  linkedin_url: string | null;
+  phone: string | null;
+  rate_expectation: RateFloorOutput | null;
+  state: string | null;
+  website_url: string | null;
+  years_experience: number | null;
+}
+
+export type FitOutLabel = typeof FitOutLabel[keyof typeof FitOutLabel];
+
+
+export const FitOutLabel = {
+  excellent: 'excellent',
+  good: 'good',
+  fair: 'fair',
+  low: 'low',
+} as const;
+
+export type FitReasonStatus = typeof FitReasonStatus[keyof typeof FitReasonStatus];
+
+
+export const FitReasonStatus = {
+  match: 'match',
+  miss: 'miss',
+  check: 'check',
+} as const;
+
+export interface FitReason {
+  fact: string;
+  status: FitReasonStatus;
+  text: string;
+}
+
+export interface FitOut {
+  label: FitOutLabel;
+  reasons: FitReason[];
+  score: number;
+}
+
+export type ValidationErrorCtx = { [key: string]: unknown };
+
+export interface ValidationError {
+  ctx?: ValidationErrorCtx;
+  input?: unknown;
+  loc: (string | number)[];
+  msg: string;
+  type: string;
+}
+
+export interface HTTPValidationError {
+  detail?: ValidationError[];
+}
+
 export interface Health {
   status: string;
   version: string;
 }
 
+export interface JobCaptureIn {
+  posting?: CapturedPostingIn | null;
+  /** Job text the person pasted */
+  text?: string | null;
+  /**
+     * The page's address, http or https
+     * @maxLength 2048
+     */
+  url: string;
+}
+
+export type JobCardWorkplace = typeof JobCardWorkplace[keyof typeof JobCardWorkplace] | null;
+
+
+export const JobCardWorkplace = {
+  remote: 'remote',
+  hybrid: 'hybrid',
+  onsite: 'onsite',
+} as const;
+
+export type TextFactSource = typeof TextFactSource[keyof typeof TextFactSource] | null;
+
+
+export const TextFactSource = {
+  source_field: 'source_field',
+  rules: 'rules',
+  ai: 'ai',
+  user: 'user',
+} as const;
+
+export interface TextFact {
+  confidence?: number | null;
+  quote?: string | null;
+  source?: TextFactSource;
+  value?: string | null;
+}
+
+export type MyApplicationStage = typeof MyApplicationStage[keyof typeof MyApplicationStage];
+
+
+export const MyApplicationStage = {
+  saved: 'saved',
+  applied: 'applied',
+  submitted_by_vendor: 'submitted_by_vendor',
+  screening: 'screening',
+  assessment: 'assessment',
+  interview: 'interview',
+  offer: 'offer',
+  negotiating: 'negotiating',
+  accepted: 'accepted',
+  rejected: 'rejected',
+  withdrawn: 'withdrawn',
+  ghosted: 'ghosted',
+} as const;
+
+/**
+ * What a job card shows when the user already saved or applied to the job.
+ */
+export interface MyApplication {
+  id: string;
+  stage: MyApplicationStage;
+}
+
+export type MoneyPeriod = typeof MoneyPeriod[keyof typeof MoneyPeriod];
+
+
+export const MoneyPeriod = {
+  hour: 'hour',
+  day: 'day',
+  week: 'week',
+  month: 'month',
+  year: 'year',
+  unknown: 'unknown',
+} as const;
+
+export interface Money {
+  amount: string;
+  currency: string;
+  period: MoneyPeriod;
+}
+
+export interface PayOut {
+  max: Money | null;
+  min: Money | null;
+  quote: string | null;
+}
+
+export type QualityFlagOutCode = typeof QualityFlagOutCode[keyof typeof QualityFlagOutCode];
+
+
+export const QualityFlagOutCode = {
+  asks_fee: 'asks_fee',
+  equipment_cheque: 'equipment_cheque',
+  chat_app: 'chat_app',
+  text_interview: 'text_interview',
+  asks_ssn_or_bank: 'asks_ssn_or_bank',
+  high_pay_easy_work: 'high_pay_easy_work',
+  crypto_or_gift_cards: 'crypto_or_gift_cards',
+  early_id_request: 'early_id_request',
+  sender_mismatch: 'sender_mismatch',
+  ghost_evergreen: 'ghost_evergreen',
+} as const;
+
+export type QualityFlagOutLevel = typeof QualityFlagOutLevel[keyof typeof QualityFlagOutLevel];
+
+
+export const QualityFlagOutLevel = {
+  high: 'high',
+  check: 'check',
+} as const;
+
+/**
+ * A warning sign. high: a scam sign. check: look first; never a reason to hide the job.
+ */
+export interface QualityFlagOut {
+  code: QualityFlagOutCode;
+  level: QualityFlagOutLevel;
+  quote: string;
+  reason: string;
+}
+
+export type TaxTermsFactSource = typeof TaxTermsFactSource[keyof typeof TaxTermsFactSource] | null;
+
+
+export const TaxTermsFactSource = {
+  source_field: 'source_field',
+  rules: 'rules',
+  ai: 'ai',
+  user: 'user',
+} as const;
+
+export interface TaxTermsFact {
+  confidence?: number | null;
+  quote?: string | null;
+  source?: TaxTermsFactSource;
+  value?: ('w2' | 'c2c' | '1099' | 'w2_only' | 'no_c2c' | 'corp_to_corp_ok')[] | null;
+}
+
+export interface JobCard {
+  apply_url: string | null;
+  closed: boolean;
+  company: CompanyOut | null;
+  company_as_given: TextFact;
+  employment_type: EmploymentFact;
+  end_client: TextFact;
+  first_seen_at: string;
+  fit: FitOut | null;
+  id: string;
+  locations: string[];
+  my_application: MyApplication | null;
+  pay: PayOut | null;
+  posted_at: string | null;
+  quality_flags: QualityFlagOut[];
+  tax_terms: TaxTermsFact;
+  title: string;
+  workplace: JobCardWorkplace;
+  workplace_quote: string | null;
+}
+
+export type JobDetailWorkplace = typeof JobDetailWorkplace[keyof typeof JobDetailWorkplace] | null;
+
+
+export const JobDetailWorkplace = {
+  remote: 'remote',
+  hybrid: 'hybrid',
+  onsite: 'onsite',
+} as const;
+
+export interface SourceOut {
+  name: string;
+  url: string;
+}
+
+export type SponsorshipFactSource = typeof SponsorshipFactSource[keyof typeof SponsorshipFactSource] | null;
+
+
+export const SponsorshipFactSource = {
+  source_field: 'source_field',
+  rules: 'rules',
+  ai: 'ai',
+  user: 'user',
+} as const;
+
+export type SponsorshipFactValue = typeof SponsorshipFactValue[keyof typeof SponsorshipFactValue] | null;
+
+
+export const SponsorshipFactValue = {
+  offered: 'offered',
+  not_offered: 'not_offered',
+  unclear: 'unclear',
+} as const;
+
+export interface SponsorshipFact {
+  confidence?: number | null;
+  quote?: string | null;
+  source?: SponsorshipFactSource;
+  value?: SponsorshipFactValue;
+}
+
+/**
+ * What the posting says about who may be hired. null = the posting does not say.
+ */
+export interface WorkAuthorizationOut {
+  citizenship: CitizenshipFact;
+  clearance: ClearanceFact;
+  export_control: ExportControlFact;
+  note?: string;
+  sponsorship: SponsorshipFact;
+}
+
+export interface JobDetail {
+  activity: ActivityOut;
+  apply_url: string | null;
+  closed: boolean;
+  company: CompanyOut | null;
+  company_as_given: TextFact;
+  description: string;
+  employment_type: EmploymentFact;
+  end_client: TextFact;
+  first_seen_at: string;
+  fit: FitOut | null;
+  id: string;
+  locations: string[];
+  my_application: MyApplication | null;
+  pay: PayOut | null;
+  posted_at: string | null;
+  quality_flags: QualityFlagOut[];
+  source: SourceOut;
+  tax_terms: TaxTermsFact;
+  title: string;
+  work_authorization: WorkAuthorizationOut;
+  workplace: JobDetailWorkplace;
+  workplace_quote: string | null;
+}
+
+export interface JobSearchOut {
+  approx_total: number;
+  items: JobCard[];
+  next_cursor: string | null;
+}
+
+export type MeOutFlags = {[key: string]: boolean};
+
+export interface MeOut {
+  email: string;
+  flags: MeOutFlags;
+  id: string;
+  name: string | null;
+  needs_acceptance: boolean;
+  role: string;
+  workspace_id: string;
+}
+
+export interface OAuthErrorOut {
+  error: string;
+  error_description: string;
+}
+
+/**
+ * Days. An enum (not Literal) so the query string "3" is read as the number 3.
+ */
+export type PostedWithin = typeof PostedWithin[keyof typeof PostedWithin];
+
+
+export const PostedWithin = {
+  NUMBER_1: 1,
+  NUMBER_3: 3,
+  NUMBER_7: 7,
+  NUMBER_14: 14,
+} as const;
+
+export type PreferencesInputEmploymentTypesItem = typeof PreferencesInputEmploymentTypesItem[keyof typeof PreferencesInputEmploymentTypesItem];
+
+
+export const PreferencesInputEmploymentTypesItem = {
+  full_time: 'full_time',
+  part_time: 'part_time',
+  contract: 'contract',
+  contract_to_hire: 'contract_to_hire',
+  temporary: 'temporary',
+  internship: 'internship',
+} as const;
+
+export type PreferencesInputTaxTermsItem = typeof PreferencesInputTaxTermsItem[keyof typeof PreferencesInputTaxTermsItem];
+
+
+export const PreferencesInputTaxTermsItem = {
+  w2: 'w2',
+  c2c: 'c2c',
+  NUMBER_1099: '1099',
+  w2_only: 'w2_only',
+  no_c2c: 'no_c2c',
+  corp_to_corp_ok: 'corp_to_corp_ok',
+} as const;
+
+export type PreferencesInputWorkStatus = typeof PreferencesInputWorkStatus[keyof typeof PreferencesInputWorkStatus] | null;
+
+
+export const PreferencesInputWorkStatus = {
+  citizen: 'citizen',
+  green_card: 'green_card',
+  h1b: 'h1b',
+  opt: 'opt',
+  stem_opt: 'stem_opt',
+  h4_ead: 'h4_ead',
+  other: 'other',
+} as const;
+
+export type PreferencesInputWorkplace = typeof PreferencesInputWorkplace[keyof typeof PreferencesInputWorkplace] | null;
+
+
+export const PreferencesInputWorkplace = {
+  onsite_or_remote: 'onsite_or_remote',
+  onsite_preferred: 'onsite_preferred',
+  remote_preferred: 'remote_preferred',
+  remote_only: 'remote_only',
+} as const;
+
+export type RateFloorInputPeriod = typeof RateFloorInputPeriod[keyof typeof RateFloorInputPeriod];
+
+
+export const RateFloorInputPeriod = {
+  hour: 'hour',
+  day: 'day',
+  week: 'week',
+  month: 'month',
+  year: 'year',
+  unknown: 'unknown',
+} as const;
+
+export type RateFloorInputTaxTerm = typeof RateFloorInputTaxTerm[keyof typeof RateFloorInputTaxTerm];
+
+
+export const RateFloorInputTaxTerm = {
+  c2c: 'c2c',
+  w2: 'w2',
+  NUMBER_1099: '1099',
+  full_time: 'full_time',
+} as const;
+
+/**
+ * The lowest pay the user will consider for one tax term. Money is Decimal, never float.
+ */
+export interface RateFloorInput {
+  amount: number | string;
+  /** @pattern ^[A-Z]{3}$ */
+  currency: string;
+  period: RateFloorInputPeriod;
+  tax_term: RateFloorInputTaxTerm;
+}
+
+export interface PreferencesInput {
+  /** @maxItems 6 */
+  employment_types?: PreferencesInputEmploymentTypesItem[];
+  /**
+     * @maxItems 20
+     * @items.minLength 1
+     * @items.maxLength 100
+     */
+  places?: string[];
+  /** @maxItems 4 */
+  rate_floors?: RateFloorInput[];
+  /**
+     * @maxItems 100
+     * @items.minLength 1
+     * @items.maxLength 100
+     */
+  skills?: string[];
+  /** @maxItems 6 */
+  tax_terms?: PreferencesInputTaxTermsItem[];
+  /**
+     * @maxItems 20
+     * @items.minLength 1
+     * @items.maxLength 100
+     */
+  titles?: string[];
+  work_status?: PreferencesInputWorkStatus;
+  work_status_consent?: boolean;
+  workplace?: PreferencesInputWorkplace;
+}
+
+export type PreferencesOutputEmploymentTypesItem = typeof PreferencesOutputEmploymentTypesItem[keyof typeof PreferencesOutputEmploymentTypesItem];
+
+
+export const PreferencesOutputEmploymentTypesItem = {
+  full_time: 'full_time',
+  part_time: 'part_time',
+  contract: 'contract',
+  contract_to_hire: 'contract_to_hire',
+  temporary: 'temporary',
+  internship: 'internship',
+} as const;
+
+export type PreferencesOutputTaxTermsItem = typeof PreferencesOutputTaxTermsItem[keyof typeof PreferencesOutputTaxTermsItem];
+
+
+export const PreferencesOutputTaxTermsItem = {
+  w2: 'w2',
+  c2c: 'c2c',
+  NUMBER_1099: '1099',
+  w2_only: 'w2_only',
+  no_c2c: 'no_c2c',
+  corp_to_corp_ok: 'corp_to_corp_ok',
+} as const;
+
+export type PreferencesOutputWorkStatus = typeof PreferencesOutputWorkStatus[keyof typeof PreferencesOutputWorkStatus] | null;
+
+
+export const PreferencesOutputWorkStatus = {
+  citizen: 'citizen',
+  green_card: 'green_card',
+  h1b: 'h1b',
+  opt: 'opt',
+  stem_opt: 'stem_opt',
+  h4_ead: 'h4_ead',
+  other: 'other',
+} as const;
+
+export type PreferencesOutputWorkplace = typeof PreferencesOutputWorkplace[keyof typeof PreferencesOutputWorkplace] | null;
+
+
+export const PreferencesOutputWorkplace = {
+  onsite_or_remote: 'onsite_or_remote',
+  onsite_preferred: 'onsite_preferred',
+  remote_preferred: 'remote_preferred',
+  remote_only: 'remote_only',
+} as const;
+
+export interface PreferencesOutput {
+  /** @maxItems 6 */
+  employment_types?: PreferencesOutputEmploymentTypesItem[];
+  /**
+     * @maxItems 20
+     * @items.minLength 1
+     * @items.maxLength 100
+     */
+  places?: string[];
+  /** @maxItems 4 */
+  rate_floors?: RateFloorOutput[];
+  /**
+     * @maxItems 100
+     * @items.minLength 1
+     * @items.maxLength 100
+     */
+  skills?: string[];
+  /** @maxItems 6 */
+  tax_terms?: PreferencesOutputTaxTermsItem[];
+  /**
+     * @maxItems 20
+     * @items.minLength 1
+     * @items.maxLength 100
+     */
+  titles?: string[];
+  work_status?: PreferencesOutputWorkStatus;
+  work_status_consent?: boolean;
+  workplace?: PreferencesOutputWorkplace;
+}
+
+export interface ProfileIn {
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  name: string;
+}
+
+export interface ProfileOut {
+  created_at: string;
+  id: string;
+  is_default: boolean;
+  name: string;
+}
+
+export interface ResumeLine {
+  n: number;
+  text: string;
+}
+
+export interface ResumeLinesOut {
+  lines: ResumeLine[];
+}
+
+export interface ResumeOut {
+  already_uploaded?: boolean;
+  content_type: string;
+  created_at: string;
+  filename: string;
+  id: string;
+  line_count: number;
+  scanned: boolean;
+  size_bytes: number;
+}
+
+export type SavedSearchInFrequency = typeof SavedSearchInFrequency[keyof typeof SavedSearchInFrequency];
+
+
+export const SavedSearchInFrequency = {
+  daily: 'daily',
+  weekly: 'weekly',
+} as const;
+
+export type SearchFiltersEmploymentTypeItem = typeof SearchFiltersEmploymentTypeItem[keyof typeof SearchFiltersEmploymentTypeItem];
+
+
+export const SearchFiltersEmploymentTypeItem = {
+  full_time: 'full_time',
+  part_time: 'part_time',
+  contract: 'contract',
+  contract_to_hire: 'contract_to_hire',
+  temporary: 'temporary',
+  internship: 'internship',
+} as const;
+
+export type SearchFiltersTaxTermsItem = typeof SearchFiltersTaxTermsItem[keyof typeof SearchFiltersTaxTermsItem];
+
+
+export const SearchFiltersTaxTermsItem = {
+  w2: 'w2',
+  c2c: 'c2c',
+  NUMBER_1099: '1099',
+  w2_only: 'w2_only',
+  no_c2c: 'no_c2c',
+  corp_to_corp_ok: 'corp_to_corp_ok',
+} as const;
+
+export type SearchFiltersWorkplaceItem = typeof SearchFiltersWorkplaceItem[keyof typeof SearchFiltersWorkplaceItem];
+
+
+export const SearchFiltersWorkplaceItem = {
+  remote: 'remote',
+  hybrid: 'hybrid',
+  onsite: 'onsite',
+} as const;
+
+/**
+ * The same filters as GET /jobs/search, so a saved search runs exactly like a typed one.
+ */
+export interface SearchFilters {
+  /** @maxItems 6 */
+  employment_type?: SearchFiltersEmploymentTypeItem[];
+  location?: string | null;
+  posted_within?: PostedWithin | null;
+  q?: string | null;
+  /** @maxItems 6 */
+  tax_terms?: SearchFiltersTaxTermsItem[];
+  /** @maxItems 3 */
+  workplace?: SearchFiltersWorkplaceItem[];
+}
+
+export interface SavedSearchIn {
+  fast_lane?: boolean;
+  filters: SearchFilters;
+  frequency?: SavedSearchInFrequency;
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  name: string;
+  notify?: boolean;
+}
+
+export type SavedSearchOutFrequency = typeof SavedSearchOutFrequency[keyof typeof SavedSearchOutFrequency];
+
+
+export const SavedSearchOutFrequency = {
+  daily: 'daily',
+  weekly: 'weekly',
+} as const;
+
+export interface SavedSearchOut {
+  created_at: string;
+  fast_lane: boolean;
+  filters: SearchFilters;
+  frequency: SavedSearchOutFrequency;
+  id: string;
+  name: string;
+  notify: boolean;
+}
+
+export type SavedSearchPatchFrequency = typeof SavedSearchPatchFrequency[keyof typeof SavedSearchPatchFrequency] | null;
+
+
+export const SavedSearchPatchFrequency = {
+  daily: 'daily',
+  weekly: 'weekly',
+} as const;
+
+export interface SavedSearchPatch {
+  fast_lane?: boolean | null;
+  filters?: SearchFilters | null;
+  frequency?: SavedSearchPatchFrequency;
+  name?: string | null;
+  notify?: boolean | null;
+}
+
+export type TailorInStrength = typeof TailorInStrength[keyof typeof TailorInStrength];
+
+
+export const TailorInStrength = {
+  honest: 'honest',
+  strong: 'strong',
+} as const;
+
+export interface TailorIn {
+  profile_id?: string | null;
+  resume_id: string;
+  strength?: TailorInStrength;
+}
+
+export interface TaskError {
+  code: string;
+  message: string;
+}
+
+export type TaskOutKind = typeof TaskOutKind[keyof typeof TaskOutKind];
+
+
+export const TaskOutKind = {
+  tailor: 'tailor',
+  cover_letter: 'cover_letter',
+} as const;
+
+export type TaskOutState = typeof TaskOutState[keyof typeof TaskOutState];
+
+
+export const TaskOutState = {
+  queued: 'queued',
+  running: 'running',
+  succeeded: 'succeeded',
+  failed: 'failed',
+  cancelled: 'cancelled',
+} as const;
+
+export interface TaskOut {
+  created_at: string;
+  error: TaskError | null;
+  id: string;
+  kind: TaskOutKind;
+  /**
+     * @minimum 0
+     * @maximum 100
+     */
+  progress: number;
+  result: string | null;
+  state: TaskOutState;
+  step: string | null;
+  updated_at: string;
+}
+
+export type TaskStartedState = typeof TaskStartedState[keyof typeof TaskStartedState];
+
+
+export const TaskStartedState = {
+  queued: 'queued',
+  running: 'running',
+  succeeded: 'succeeded',
+  failed: 'failed',
+  cancelled: 'cancelled',
+} as const;
+
+export interface TaskStarted {
+  state: TaskStartedState;
+  task_id: string;
+}
+
+export interface TokenOut {
+  access_token: string;
+  expires_in: number;
+  refresh_token: string;
+  scope: string;
+  token_type: string;
+}
+
+export type ListApplicationsParams = {
+  stage?: ('saved' | 'applied' | 'submitted_by_vendor' | 'screening' | 'assessment' | 'interview' | 'offer' | 'negotiating' | 'accepted' | 'rejected' | 'withdrawn' | 'ghosted')[] | null;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number;
+  cursor?: string | null;
+};
+
+export type SearchJobsParams = {
+  q?: string | null;
+  location?: string | null;
+  workplace?: ('remote' | 'hybrid' | 'onsite')[] | null;
+  employment_type?: ('full_time' | 'part_time' | 'contract' | 'contract_to_hire' | 'temporary' | 'internship')[] | null;
+  tax_terms?: ('w2' | 'c2c' | '1099' | 'w2_only' | 'no_c2c' | 'corp_to_corp_ok')[] | null;
+  /** days */
+  posted_within?: PostedWithin | null;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number;
+  cursor?: string | null;
+};
+
+export type UnsubscribeFromAlertsParams = {
+  token?: string | null;
+};
+
+export type UnsubscribeFromAlertsBody = {
+  token: string;
+};
+
+export type AnswerOAuthConsentBody = {
+  client_id: string;
+  code_challenge: string;
+  code_challenge_method: string;
+  csrf: string;
+  decision: string;
+  redirect_uri: string;
+  response_type: string;
+  scope: string;
+  state: string;
+};
+
+export type RevokeOAuthTokenBody = {
+  token: string;
+  token_type_hint?: string | null;
+};
+
+/**
+ * Form fields; which ones are needed depends on grant_type.
+ */
+export type GetOAuthTokenBody = {
+  client_id: string;
+  code?: string | null;
+  code_verifier?: string | null;
+  grant_type: string;
+  redirect_uri?: string | null;
+  refresh_token?: string | null;
+};
+
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
+
+const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string | number | boolean | bigint | readonly string[] | undefined>)[]) => {
+  const seen = new Set<string>();
+  const layers: [string, string | readonly string[]][][] = [];
+  for (const source of sources.reverse()) {
+    if (!source) continue;
+    const entries = source instanceof Headers
+      ? source.entries()
+      : Symbol.iterator in source
+        ? Array.from(source as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string])
+        : Object.entries<string | number | boolean | bigint | readonly string[] | undefined>(source);
+    const layer: [string, string | readonly string[]][] = [];
+    for (const [name, value] of entries) {
+      if (value !== undefined && !seen.has(name.toLowerCase())) layer.push([name, typeof value === 'object' ? value : String(value)]);
+    }
+    for (const [name] of layer) seen.add(name.toLowerCase());
+    layers.push(layer);
+  }
+  return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
+};
 
 
 const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKey: K } => {
@@ -43,6 +1276,742 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getGetOAuthServerMetadataUrl = () => {
+
+
+
+
+  return `/.well-known/oauth-authorization-server`
+}
+
+/**
+ * RFC 8414 metadata, so the extension finds the endpoints.
+ * @summary Server Metadata
+ */
+export const getOAuthServerMetadata = async ( options?: Parameters<typeof apiFetch>[1]): Promise<AuthServerMetadata> => {
+
+  return apiFetch<AuthServerMetadata>(getGetOAuthServerMetadataUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetOAuthServerMetadataQueryKey = () => {
+    return [
+    `/.well-known/oauth-authorization-server`
+    ] as const;
+    }
+
+
+export const getGetOAuthServerMetadataQueryOptions = <TData = Awaited<ReturnType<typeof getOAuthServerMetadata>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOAuthServerMetadata>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetOAuthServerMetadataQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getOAuthServerMetadata>>> = ({ signal }) => getOAuthServerMetadata({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getOAuthServerMetadata>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetOAuthServerMetadataQueryResult = NonNullable<Awaited<ReturnType<typeof getOAuthServerMetadata>>>
+export type GetOAuthServerMetadataQueryError = unknown
+
+
+/**
+ * RFC 8414 metadata, so the extension finds the endpoints.
+ * @summary Server Metadata
+ */
+export function useGetOAuthServerMetadata<TData = Awaited<ReturnType<typeof getOAuthServerMetadata>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOAuthServerMetadata>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getOAuthServerMetadata>>,
+          TError,
+          Awaited<ReturnType<typeof getOAuthServerMetadata>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * RFC 8414 metadata, so the extension finds the endpoints.
+ * @summary Server Metadata
+ */
+export function useGetOAuthServerMetadata<TData = Awaited<ReturnType<typeof getOAuthServerMetadata>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOAuthServerMetadata>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getOAuthServerMetadata>>,
+          TError,
+          Awaited<ReturnType<typeof getOAuthServerMetadata>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * RFC 8414 metadata, so the extension finds the endpoints.
+ * @summary Server Metadata
+ */
+export function useGetOAuthServerMetadata<TData = Awaited<ReturnType<typeof getOAuthServerMetadata>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOAuthServerMetadata>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * RFC 8414 metadata, so the extension finds the endpoints.
+ * @summary Server Metadata
+ */
+export function useGetOAuthServerMetadata<TData = Awaited<ReturnType<typeof getOAuthServerMetadata>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOAuthServerMetadata>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetOAuthServerMetadataQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListApplicationsUrl = (params?: ListApplicationsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    const explodeParameters = ["stage"];
+
+    if (Array.isArray(value) && explodeParameters.includes(key)) {
+      value.forEach((v) => {
+        normalizedParams.append(key, v === null ? 'null' : String(v));
+      });
+      return;
+    }
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/applications?${stringifiedParams}` : `/api/v1/applications`
+}
+
+/**
+ * @summary List Applications
+ */
+export const listApplications = async (params?: ListApplicationsParams, options?: Parameters<typeof apiFetch>[1]): Promise<ApplicationListOut> => {
+
+  return apiFetch<ApplicationListOut>(getListApplicationsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListApplicationsQueryKey = (params?: ListApplicationsParams,) => {
+    return [
+    `/api/v1/applications`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListApplicationsQueryOptions = <TData = Awaited<ReturnType<typeof listApplications>>, TError = ErrorOut>(params?: ListApplicationsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listApplications>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListApplicationsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listApplications>>> = ({ signal }) => listApplications(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listApplications>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListApplicationsQueryResult = NonNullable<Awaited<ReturnType<typeof listApplications>>>
+export type ListApplicationsQueryError = ErrorOut
+
+
+/** @summary List Applications */
+export function useListApplications<TData = Awaited<ReturnType<typeof listApplications>>, TError = ErrorOut>(
+ params: undefined |  ListApplicationsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listApplications>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listApplications>>,
+          TError,
+          Awaited<ReturnType<typeof listApplications>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Applications */
+export function useListApplications<TData = Awaited<ReturnType<typeof listApplications>>, TError = ErrorOut>(
+ params?: ListApplicationsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listApplications>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listApplications>>,
+          TError,
+          Awaited<ReturnType<typeof listApplications>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Applications */
+export function useListApplications<TData = Awaited<ReturnType<typeof listApplications>>, TError = ErrorOut>(
+ params?: ListApplicationsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listApplications>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Applications */
+export function useListApplications<TData = Awaited<ReturnType<typeof listApplications>>, TError = ErrorOut>(
+ params?: ListApplicationsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listApplications>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListApplicationsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateApplicationUrl = () => {
+
+
+
+
+  return `/api/v1/applications`
+}
+
+/**
+ * 201 for a new application; 200 when this job was already saved (one per job).
+ * Also takes `Authorization: Bearer` with scope jobs:save (the browser extension), then no
+ * cookie and no X-CSRF-Token; 403 insufficient_scope when the token lacks it.
+ * @summary Create Application
+ */
+export const createApplication = async (applicationCreateIn: ApplicationCreateIn, options?: Parameters<typeof apiFetch>[1]): Promise<ApplicationOut> => {
+
+  return apiFetch<ApplicationOut>(getCreateApplicationUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(applicationCreateIn)
+  }
+);}
+
+
+
+
+
+export const getCreateApplicationMutationKey = () => ['createApplication'] as const;
+
+export const getCreateApplicationMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createApplication>>, TError,CreateApplicationMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createApplication>>, TError,CreateApplicationMutationVariables, TContext> => {
+
+const mutationKey = getCreateApplicationMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createApplication>>, CreateApplicationMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createApplication(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateApplicationMutationResult = NonNullable<Awaited<ReturnType<typeof createApplication>>>
+    export type CreateApplicationMutationBody = ApplicationCreateIn
+    export type CreateApplicationMutationError = ErrorOut
+    export type CreateApplicationMutationVariables = {data: ApplicationCreateIn}
+
+    /**
+ * 201 for a new application; 200 when this job was already saved (one per job).
+ * Also takes `Authorization: Bearer` with scope jobs:save (the browser extension), then no
+ * cookie and no X-CSRF-Token; 403 insufficient_scope when the token lacks it.
+ * @summary Create Application
+ */
+export const useCreateApplication = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createApplication>>, TError,CreateApplicationMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createApplication>>,
+        TError,
+        CreateApplicationMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateApplicationMutationOptions(options), queryClient);
+    }
+
+export const getGetApplicationUrl = (applicationId: string,) => {
+
+
+
+
+  return `/api/v1/applications/${applicationId}`
+}
+
+/**
+ * @summary Get Application
+ */
+export const getApplication = async (applicationId: string, options?: Parameters<typeof apiFetch>[1]): Promise<ApplicationOut> => {
+
+  return apiFetch<ApplicationOut>(getGetApplicationUrl(applicationId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetApplicationQueryKey = (applicationId: string,) => {
+    return [
+    `/api/v1/applications/${applicationId}`
+    ] as const;
+    }
+
+
+export const getGetApplicationQueryOptions = <TData = Awaited<ReturnType<typeof getApplication>>, TError = ErrorOut>(applicationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getApplication>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetApplicationQueryKey(applicationId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getApplication>>> = ({ signal }) => getApplication(applicationId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: applicationId !== null && applicationId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getApplication>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetApplicationQueryResult = NonNullable<Awaited<ReturnType<typeof getApplication>>>
+export type GetApplicationQueryError = ErrorOut
+
+
+/** @summary Get Application */
+export function useGetApplication<TData = Awaited<ReturnType<typeof getApplication>>, TError = ErrorOut>(
+ applicationId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getApplication>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getApplication>>,
+          TError,
+          Awaited<ReturnType<typeof getApplication>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Application */
+export function useGetApplication<TData = Awaited<ReturnType<typeof getApplication>>, TError = ErrorOut>(
+ applicationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getApplication>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getApplication>>,
+          TError,
+          Awaited<ReturnType<typeof getApplication>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Application */
+export function useGetApplication<TData = Awaited<ReturnType<typeof getApplication>>, TError = ErrorOut>(
+ applicationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getApplication>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Application */
+export function useGetApplication<TData = Awaited<ReturnType<typeof getApplication>>, TError = ErrorOut>(
+ applicationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getApplication>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetApplicationQueryOptions(applicationId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUpdateApplicationUrl = (applicationId: string,) => {
+
+
+
+
+  return `/api/v1/applications/${applicationId}`
+}
+
+/**
+ * @summary Update Application
+ */
+export const updateApplication = async (applicationId: string,
+    applicationUpdateIn: ApplicationUpdateIn, options?: Parameters<typeof apiFetch>[1]): Promise<ApplicationOut> => {
+
+  return apiFetch<ApplicationOut>(getUpdateApplicationUrl(applicationId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(applicationUpdateIn)
+  }
+);}
+
+
+
+
+
+export const getUpdateApplicationMutationKey = () => ['updateApplication'] as const;
+
+export const getUpdateApplicationMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateApplication>>, TError,UpdateApplicationMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateApplication>>, TError,UpdateApplicationMutationVariables, TContext> => {
+
+const mutationKey = getUpdateApplicationMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateApplication>>, UpdateApplicationMutationVariables> = (props) => {
+          const {applicationId,data} = props ?? {};
+
+          return  updateApplication(applicationId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateApplicationMutationResult = NonNullable<Awaited<ReturnType<typeof updateApplication>>>
+    export type UpdateApplicationMutationBody = ApplicationUpdateIn
+    export type UpdateApplicationMutationError = ErrorOut
+    export type UpdateApplicationMutationVariables = {applicationId: string;data: ApplicationUpdateIn}
+
+    /** @summary Update Application */
+export const useUpdateApplication = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateApplication>>, TError,UpdateApplicationMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateApplication>>,
+        TError,
+        UpdateApplicationMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateApplicationMutationOptions(options), queryClient);
+    }
+
+export const getGetDocumentUrl = (documentId: string,) => {
+
+
+
+
+  return `/api/v1/documents/${documentId}`
+}
+
+/**
+ * @summary Get Document
+ */
+export const getDocument = async (documentId: string, options?: Parameters<typeof apiFetch>[1]): Promise<DocumentOut> => {
+
+  return apiFetch<DocumentOut>(getGetDocumentUrl(documentId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetDocumentQueryKey = (documentId: string,) => {
+    return [
+    `/api/v1/documents/${documentId}`
+    ] as const;
+    }
+
+
+export const getGetDocumentQueryOptions = <TData = Awaited<ReturnType<typeof getDocument>>, TError = ErrorOut>(documentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDocument>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetDocumentQueryKey(documentId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getDocument>>> = ({ signal }) => getDocument(documentId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: documentId !== null && documentId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getDocument>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetDocumentQueryResult = NonNullable<Awaited<ReturnType<typeof getDocument>>>
+export type GetDocumentQueryError = ErrorOut
+
+
+/** @summary Get Document */
+export function useGetDocument<TData = Awaited<ReturnType<typeof getDocument>>, TError = ErrorOut>(
+ documentId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDocument>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDocument>>,
+          TError,
+          Awaited<ReturnType<typeof getDocument>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Document */
+export function useGetDocument<TData = Awaited<ReturnType<typeof getDocument>>, TError = ErrorOut>(
+ documentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDocument>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDocument>>,
+          TError,
+          Awaited<ReturnType<typeof getDocument>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Document */
+export function useGetDocument<TData = Awaited<ReturnType<typeof getDocument>>, TError = ErrorOut>(
+ documentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDocument>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Document */
+export function useGetDocument<TData = Awaited<ReturnType<typeof getDocument>>, TError = ErrorOut>(
+ documentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDocument>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetDocumentQueryOptions(documentId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getApproveDocumentUrl = (documentId: string,) => {
+
+
+
+
+  return `/api/v1/documents/${documentId}/approve`
+}
+
+/**
+ * @summary Approve Document
+ */
+export const approveDocument = async (documentId: string, options?: Parameters<typeof apiFetch>[1]): Promise<DocumentOut> => {
+
+  return apiFetch<DocumentOut>(getApproveDocumentUrl(documentId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getApproveDocumentMutationKey = () => ['approveDocument'] as const;
+
+export const getApproveDocumentMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approveDocument>>, TError,ApproveDocumentMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof approveDocument>>, TError,ApproveDocumentMutationVariables, TContext> => {
+
+const mutationKey = getApproveDocumentMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof approveDocument>>, ApproveDocumentMutationVariables> = (props) => {
+          const {documentId} = props ?? {};
+
+          return  approveDocument(documentId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApproveDocumentMutationResult = NonNullable<Awaited<ReturnType<typeof approveDocument>>>
+
+    export type ApproveDocumentMutationError = ErrorOut
+    export type ApproveDocumentMutationVariables = {documentId: string}
+
+    /** @summary Approve Document */
+export const useApproveDocument = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approveDocument>>, TError,ApproveDocumentMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof approveDocument>>,
+        TError,
+        ApproveDocumentMutationVariables,
+        TContext
+      > => {
+      return useMutation(getApproveDocumentMutationOptions(options), queryClient);
+    }
+
+export const getUpdateDocumentChangeUrl = (documentId: string,
+    changeId: string,) => {
+
+
+
+
+  return `/api/v1/documents/${documentId}/changes/${changeId}`
+}
+
+/**
+ * Accept, reject, or undo (back to proposed) one change. 409 when the draft changed since.
+ * @summary Update Document Change
+ */
+export const updateDocumentChange = async (documentId: string,
+    changeId: string,
+    changeUpdateIn: ChangeUpdateIn, options?: Parameters<typeof apiFetch>[1]): Promise<DocumentOut> => {
+
+  return apiFetch<DocumentOut>(getUpdateDocumentChangeUrl(documentId,changeId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(changeUpdateIn)
+  }
+);}
+
+
+
+
+
+export const getUpdateDocumentChangeMutationKey = () => ['updateDocumentChange'] as const;
+
+export const getUpdateDocumentChangeMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateDocumentChange>>, TError,UpdateDocumentChangeMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateDocumentChange>>, TError,UpdateDocumentChangeMutationVariables, TContext> => {
+
+const mutationKey = getUpdateDocumentChangeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateDocumentChange>>, UpdateDocumentChangeMutationVariables> = (props) => {
+          const {documentId,changeId,data} = props ?? {};
+
+          return  updateDocumentChange(documentId,changeId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateDocumentChangeMutationResult = NonNullable<Awaited<ReturnType<typeof updateDocumentChange>>>
+    export type UpdateDocumentChangeMutationBody = ChangeUpdateIn
+    export type UpdateDocumentChangeMutationError = ErrorOut
+    export type UpdateDocumentChangeMutationVariables = {documentId: string;changeId: string;data: ChangeUpdateIn}
+
+    /**
+ * Accept, reject, or undo (back to proposed) one change. 409 when the draft changed since.
+ * @summary Update Document Change
+ */
+export const useUpdateDocumentChange = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateDocumentChange>>, TError,UpdateDocumentChangeMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateDocumentChange>>,
+        TError,
+        UpdateDocumentChangeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateDocumentChangeMutationOptions(options), queryClient);
+    }
 
 export const getGetHealthUrl = () => {
 
@@ -138,3 +2107,2782 @@ export function useGetHealth<TData = Awaited<ReturnType<typeof getHealth>>, TErr
 
   return withQueryKey(query, queryOptions.queryKey);
 }
+
+
+
+
+
+
+
+export const getCaptureJobUrl = () => {
+
+
+
+
+  return `/api/v1/jobs/capture`
+}
+
+/**
+ * Add a job you found on any page as a private job only your workspace sees.
+ * Send the page's url plus the posting fields the extension read (at least a title), or job text
+ * you pasted. The url is never opened yet: a url with nothing else answers 501 not_built unless
+ * the job is already known. Tracking parameters (utm_*, gclid, fbclid) and the #part are dropped
+ * from the url. 201 for a new private job; 200 when a public job has that page or apply link, or
+ * your workspace captured it before (the earlier capture is kept as it was). 422
+ * url_not_allowed for links that are not plain public http(s). Also takes `Authorization:
+ * Bearer` with scope jobs:save (the browser extension), then no cookie and no X-CSRF-Token.
+ * Then call createApplication with the returned id to save it. At most 30 captures an hour per
+ * person (429 rate_limited with Retry-After).
+ * @summary Capture Job
+ */
+export const captureJob = async (jobCaptureIn: JobCaptureIn, options?: Parameters<typeof apiFetch>[1]): Promise<JobCard> => {
+
+  return apiFetch<JobCard>(getCaptureJobUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(jobCaptureIn)
+  }
+);}
+
+
+
+
+
+export const getCaptureJobMutationKey = () => ['captureJob'] as const;
+
+export const getCaptureJobMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof captureJob>>, TError,CaptureJobMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof captureJob>>, TError,CaptureJobMutationVariables, TContext> => {
+
+const mutationKey = getCaptureJobMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof captureJob>>, CaptureJobMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  captureJob(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CaptureJobMutationResult = NonNullable<Awaited<ReturnType<typeof captureJob>>>
+    export type CaptureJobMutationBody = JobCaptureIn
+    export type CaptureJobMutationError = ErrorOut
+    export type CaptureJobMutationVariables = {data: JobCaptureIn}
+
+    /**
+ * Add a job you found on any page as a private job only your workspace sees.
+ * Send the page's url plus the posting fields the extension read (at least a title), or job text
+ * you pasted. The url is never opened yet: a url with nothing else answers 501 not_built unless
+ * the job is already known. Tracking parameters (utm_*, gclid, fbclid) and the #part are dropped
+ * from the url. 201 for a new private job; 200 when a public job has that page or apply link, or
+ * your workspace captured it before (the earlier capture is kept as it was). 422
+ * url_not_allowed for links that are not plain public http(s). Also takes `Authorization:
+ * Bearer` with scope jobs:save (the browser extension), then no cookie and no X-CSRF-Token.
+ * Then call createApplication with the returned id to save it. At most 30 captures an hour per
+ * person (429 rate_limited with Retry-After).
+ * @summary Capture Job
+ */
+export const useCaptureJob = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof captureJob>>, TError,CaptureJobMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof captureJob>>,
+        TError,
+        CaptureJobMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCaptureJobMutationOptions(options), queryClient);
+    }
+
+export const getSearchJobsUrl = (params?: SearchJobsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    const explodeParameters = ["workplace","employment_type","tax_terms"];
+
+    if (Array.isArray(value) && explodeParameters.includes(key)) {
+      value.forEach((v) => {
+        normalizedParams.append(key, v === null ? 'null' : String(v));
+      });
+      return;
+    }
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/jobs/search?${stringifiedParams}` : `/api/v1/jobs/search`
+}
+
+/**
+ * @summary Search Jobs
+ */
+export const searchJobs = async (params?: SearchJobsParams, options?: Parameters<typeof apiFetch>[1]): Promise<JobSearchOut> => {
+
+  return apiFetch<JobSearchOut>(getSearchJobsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getSearchJobsQueryKey = (params?: SearchJobsParams,) => {
+    return [
+    `/api/v1/jobs/search`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getSearchJobsQueryOptions = <TData = Awaited<ReturnType<typeof searchJobs>>, TError = ErrorOut>(params?: SearchJobsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof searchJobs>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getSearchJobsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof searchJobs>>> = ({ signal }) => searchJobs(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof searchJobs>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type SearchJobsQueryResult = NonNullable<Awaited<ReturnType<typeof searchJobs>>>
+export type SearchJobsQueryError = ErrorOut
+
+
+/** @summary Search Jobs */
+export function useSearchJobs<TData = Awaited<ReturnType<typeof searchJobs>>, TError = ErrorOut>(
+ params: undefined |  SearchJobsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof searchJobs>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof searchJobs>>,
+          TError,
+          Awaited<ReturnType<typeof searchJobs>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Search Jobs */
+export function useSearchJobs<TData = Awaited<ReturnType<typeof searchJobs>>, TError = ErrorOut>(
+ params?: SearchJobsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof searchJobs>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof searchJobs>>,
+          TError,
+          Awaited<ReturnType<typeof searchJobs>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Search Jobs */
+export function useSearchJobs<TData = Awaited<ReturnType<typeof searchJobs>>, TError = ErrorOut>(
+ params?: SearchJobsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof searchJobs>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Search Jobs */
+export function useSearchJobs<TData = Awaited<ReturnType<typeof searchJobs>>, TError = ErrorOut>(
+ params?: SearchJobsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof searchJobs>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getSearchJobsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetJobUrl = (jobId: string,) => {
+
+
+
+
+  return `/api/v1/jobs/${jobId}`
+}
+
+/**
+ * @summary Get Job
+ */
+export const getJob = async (jobId: string, options?: Parameters<typeof apiFetch>[1]): Promise<JobDetail> => {
+
+  return apiFetch<JobDetail>(getGetJobUrl(jobId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetJobQueryKey = (jobId: string,) => {
+    return [
+    `/api/v1/jobs/${jobId}`
+    ] as const;
+    }
+
+
+export const getGetJobQueryOptions = <TData = Awaited<ReturnType<typeof getJob>>, TError = ErrorOut>(jobId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getJob>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetJobQueryKey(jobId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getJob>>> = ({ signal }) => getJob(jobId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: jobId !== null && jobId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getJob>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetJobQueryResult = NonNullable<Awaited<ReturnType<typeof getJob>>>
+export type GetJobQueryError = ErrorOut
+
+
+/** @summary Get Job */
+export function useGetJob<TData = Awaited<ReturnType<typeof getJob>>, TError = ErrorOut>(
+ jobId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getJob>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getJob>>,
+          TError,
+          Awaited<ReturnType<typeof getJob>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Job */
+export function useGetJob<TData = Awaited<ReturnType<typeof getJob>>, TError = ErrorOut>(
+ jobId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getJob>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getJob>>,
+          TError,
+          Awaited<ReturnType<typeof getJob>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Job */
+export function useGetJob<TData = Awaited<ReturnType<typeof getJob>>, TError = ErrorOut>(
+ jobId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getJob>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Job */
+export function useGetJob<TData = Awaited<ReturnType<typeof getJob>>, TError = ErrorOut>(
+ jobId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getJob>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetJobQueryOptions(jobId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getWriteCoverLetterUrl = (jobId: string,) => {
+
+
+
+
+  return `/api/v1/jobs/${jobId}/cover-letter`
+}
+
+/**
+ * @summary Write Cover Letter
+ */
+export const writeCoverLetter = async (jobId: string,
+    coverLetterIn: CoverLetterIn, options?: Parameters<typeof apiFetch>[1]): Promise<TaskStarted> => {
+
+  return apiFetch<TaskStarted>(getWriteCoverLetterUrl(jobId),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(coverLetterIn)
+  }
+);}
+
+
+
+
+
+export const getWriteCoverLetterMutationKey = () => ['writeCoverLetter'] as const;
+
+export const getWriteCoverLetterMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof writeCoverLetter>>, TError,WriteCoverLetterMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof writeCoverLetter>>, TError,WriteCoverLetterMutationVariables, TContext> => {
+
+const mutationKey = getWriteCoverLetterMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof writeCoverLetter>>, WriteCoverLetterMutationVariables> = (props) => {
+          const {jobId,data} = props ?? {};
+
+          return  writeCoverLetter(jobId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type WriteCoverLetterMutationResult = NonNullable<Awaited<ReturnType<typeof writeCoverLetter>>>
+    export type WriteCoverLetterMutationBody = CoverLetterIn
+    export type WriteCoverLetterMutationError = ErrorOut
+    export type WriteCoverLetterMutationVariables = {jobId: string;data: CoverLetterIn}
+
+    /** @summary Write Cover Letter */
+export const useWriteCoverLetter = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof writeCoverLetter>>, TError,WriteCoverLetterMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof writeCoverLetter>>,
+        TError,
+        WriteCoverLetterMutationVariables,
+        TContext
+      > => {
+      return useMutation(getWriteCoverLetterMutationOptions(options), queryClient);
+    }
+
+export const getTailorResumeUrl = (jobId: string,) => {
+
+
+
+
+  return `/api/v1/jobs/${jobId}/tailor`
+}
+
+/**
+ * Starts a tailored resume draft; follow it with getTask.
+ * @summary Tailor Resume
+ */
+export const tailorResume = async (jobId: string,
+    tailorIn: TailorIn, options?: Parameters<typeof apiFetch>[1]): Promise<TaskStarted> => {
+
+  return apiFetch<TaskStarted>(getTailorResumeUrl(jobId),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(tailorIn)
+  }
+);}
+
+
+
+
+
+export const getTailorResumeMutationKey = () => ['tailorResume'] as const;
+
+export const getTailorResumeMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof tailorResume>>, TError,TailorResumeMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof tailorResume>>, TError,TailorResumeMutationVariables, TContext> => {
+
+const mutationKey = getTailorResumeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof tailorResume>>, TailorResumeMutationVariables> = (props) => {
+          const {jobId,data} = props ?? {};
+
+          return  tailorResume(jobId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type TailorResumeMutationResult = NonNullable<Awaited<ReturnType<typeof tailorResume>>>
+    export type TailorResumeMutationBody = TailorIn
+    export type TailorResumeMutationError = ErrorOut
+    export type TailorResumeMutationVariables = {jobId: string;data: TailorIn}
+
+    /**
+ * Starts a tailored resume draft; follow it with getTask.
+ * @summary Tailor Resume
+ */
+export const useTailorResume = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof tailorResume>>, TError,TailorResumeMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof tailorResume>>,
+        TError,
+        TailorResumeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getTailorResumeMutationOptions(options), queryClient);
+    }
+
+export const getGetMeUrl = () => {
+
+
+
+
+  return `/api/v1/me`
+}
+
+/**
+ * @summary Get Me
+ */
+export const getMe = async ( options?: Parameters<typeof apiFetch>[1]): Promise<MeOut> => {
+
+  return apiFetch<MeOut>(getGetMeUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetMeQueryKey = () => {
+    return [
+    `/api/v1/me`
+    ] as const;
+    }
+
+
+export const getGetMeQueryOptions = <TData = Awaited<ReturnType<typeof getMe>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMe>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMeQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMe>>> = ({ signal }) => getMe({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMe>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetMeQueryResult = NonNullable<Awaited<ReturnType<typeof getMe>>>
+export type GetMeQueryError = ErrorOut
+
+
+/** @summary Get Me */
+export function useGetMe<TData = Awaited<ReturnType<typeof getMe>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMe>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMe>>,
+          TError,
+          Awaited<ReturnType<typeof getMe>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Me */
+export function useGetMe<TData = Awaited<ReturnType<typeof getMe>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMe>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMe>>,
+          TError,
+          Awaited<ReturnType<typeof getMe>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Me */
+export function useGetMe<TData = Awaited<ReturnType<typeof getMe>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMe>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Me */
+export function useGetMe<TData = Awaited<ReturnType<typeof getMe>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMe>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetMeQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getAcceptTermsUrl = () => {
+
+
+
+
+  return `/api/v1/me/acceptance`
+}
+
+/**
+ * Sign-up answers: 18 or older, and the current terms and privacy notice versions.
+ *
+ * 422 validation_failed when is_18_or_older is not true, or when a version is not the current
+ * one (details then name the current terms_version and privacy_version).
+ * @summary Accept Terms
+ */
+export const acceptTerms = async (acceptanceIn: AcceptanceIn, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getAcceptTermsUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(acceptanceIn)
+  }
+);}
+
+
+
+
+
+export const getAcceptTermsMutationKey = () => ['acceptTerms'] as const;
+
+export const getAcceptTermsMutationOptions = <TError = ErrorOut | HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof acceptTerms>>, TError,AcceptTermsMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof acceptTerms>>, TError,AcceptTermsMutationVariables, TContext> => {
+
+const mutationKey = getAcceptTermsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof acceptTerms>>, AcceptTermsMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  acceptTerms(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AcceptTermsMutationResult = NonNullable<Awaited<ReturnType<typeof acceptTerms>>>
+    export type AcceptTermsMutationBody = AcceptanceIn
+    export type AcceptTermsMutationError = ErrorOut | HTTPValidationError
+    export type AcceptTermsMutationVariables = {data: AcceptanceIn}
+
+    /**
+ * Sign-up answers: 18 or older, and the current terms and privacy notice versions.
+ *
+ * 422 validation_failed when is_18_or_older is not true, or when a version is not the current
+ * one (details then name the current terms_version and privacy_version).
+ * @summary Accept Terms
+ */
+export const useAcceptTerms = <TError = ErrorOut | HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof acceptTerms>>, TError,AcceptTermsMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof acceptTerms>>,
+        TError,
+        AcceptTermsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAcceptTermsMutationOptions(options), queryClient);
+    }
+
+export const getUnsubscribeFromAlertsUrl = (params?: UnsubscribeFromAlertsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/notifications/unsubscribe?${stringifiedParams}` : `/api/v1/notifications/unsubscribe`
+}
+
+/**
+ * Turns off all alerts, without signing in. A mail program sends the token in the address
+ * and the body "List-Unsubscribe=One-Click" (RFC 8058); the unsubscribe page sends {"token"}.
+ * Always 204, so the answer never tells whether a token was real. There is no GET: link
+ * checkers open links, and opening one must never unsubscribe anybody.
+ * @summary Unsubscribe From Alerts
+ */
+export const unsubscribeFromAlerts = async (unsubscribeFromAlertsBody?: UnsubscribeFromAlertsBody,
+    params?: UnsubscribeFromAlertsParams, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getUnsubscribeFromAlertsUrl(params),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(unsubscribeFromAlertsBody)
+  }
+);}
+
+
+
+
+
+export const getUnsubscribeFromAlertsMutationKey = () => ['unsubscribeFromAlerts'] as const;
+
+export const getUnsubscribeFromAlertsMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unsubscribeFromAlerts>>, TError,UnsubscribeFromAlertsMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof unsubscribeFromAlerts>>, TError,UnsubscribeFromAlertsMutationVariables, TContext> => {
+
+const mutationKey = getUnsubscribeFromAlertsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof unsubscribeFromAlerts>>, UnsubscribeFromAlertsMutationVariables> = (props) => {
+          const {data,params} = props ?? {};
+
+          return  unsubscribeFromAlerts(data,params,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UnsubscribeFromAlertsMutationResult = NonNullable<Awaited<ReturnType<typeof unsubscribeFromAlerts>>>
+    export type UnsubscribeFromAlertsMutationBody = UnsubscribeFromAlertsBody | undefined
+    export type UnsubscribeFromAlertsMutationError = ErrorOut
+    export type UnsubscribeFromAlertsMutationVariables = {data?: UnsubscribeFromAlertsBody;params?: UnsubscribeFromAlertsParams}
+
+    /**
+ * Turns off all alerts, without signing in. A mail program sends the token in the address
+ * and the body "List-Unsubscribe=One-Click" (RFC 8058); the unsubscribe page sends {"token"}.
+ * Always 204, so the answer never tells whether a token was real. There is no GET: link
+ * checkers open links, and opening one must never unsubscribe anybody.
+ * @summary Unsubscribe From Alerts
+ */
+export const useUnsubscribeFromAlerts = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unsubscribeFromAlerts>>, TError,UnsubscribeFromAlertsMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof unsubscribeFromAlerts>>,
+        TError,
+        UnsubscribeFromAlertsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUnsubscribeFromAlertsMutationOptions(options), queryClient);
+    }
+
+export const getListProfilesUrl = () => {
+
+
+
+
+  return `/api/v1/profiles`
+}
+
+/**
+ * @summary List Profiles
+ */
+export const listProfiles = async ( options?: Parameters<typeof apiFetch>[1]): Promise<ProfileOut[]> => {
+
+  return apiFetch<ProfileOut[]>(getListProfilesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListProfilesQueryKey = () => {
+    return [
+    `/api/v1/profiles`
+    ] as const;
+    }
+
+
+export const getListProfilesQueryOptions = <TData = Awaited<ReturnType<typeof listProfiles>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listProfiles>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListProfilesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listProfiles>>> = ({ signal }) => listProfiles({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listProfiles>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListProfilesQueryResult = NonNullable<Awaited<ReturnType<typeof listProfiles>>>
+export type ListProfilesQueryError = ErrorOut
+
+
+/** @summary List Profiles */
+export function useListProfiles<TData = Awaited<ReturnType<typeof listProfiles>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listProfiles>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listProfiles>>,
+          TError,
+          Awaited<ReturnType<typeof listProfiles>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Profiles */
+export function useListProfiles<TData = Awaited<ReturnType<typeof listProfiles>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listProfiles>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listProfiles>>,
+          TError,
+          Awaited<ReturnType<typeof listProfiles>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Profiles */
+export function useListProfiles<TData = Awaited<ReturnType<typeof listProfiles>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listProfiles>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Profiles */
+export function useListProfiles<TData = Awaited<ReturnType<typeof listProfiles>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listProfiles>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListProfilesQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateProfileUrl = () => {
+
+
+
+
+  return `/api/v1/profiles`
+}
+
+/**
+ * @summary Create Profile
+ */
+export const createProfile = async (profileIn: ProfileIn, options?: Parameters<typeof apiFetch>[1]): Promise<ProfileOut> => {
+
+  return apiFetch<ProfileOut>(getCreateProfileUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(profileIn)
+  }
+);}
+
+
+
+
+
+export const getCreateProfileMutationKey = () => ['createProfile'] as const;
+
+export const getCreateProfileMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createProfile>>, TError,CreateProfileMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createProfile>>, TError,CreateProfileMutationVariables, TContext> => {
+
+const mutationKey = getCreateProfileMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createProfile>>, CreateProfileMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createProfile(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateProfileMutationResult = NonNullable<Awaited<ReturnType<typeof createProfile>>>
+    export type CreateProfileMutationBody = ProfileIn
+    export type CreateProfileMutationError = ErrorOut
+    export type CreateProfileMutationVariables = {data: ProfileIn}
+
+    /** @summary Create Profile */
+export const useCreateProfile = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createProfile>>, TError,CreateProfileMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createProfile>>,
+        TError,
+        CreateProfileMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateProfileMutationOptions(options), queryClient);
+    }
+
+export const getGetFillSnapshotUrl = () => {
+
+
+
+
+  return `/api/v1/profiles/default/fill-snapshot`
+}
+
+/**
+ * What the browser extension may fill, from the default profile; null when unknown. Cookie
+ * session, or `Authorization: Bearer` with scope fill:read.
+ * @summary Get Fill Snapshot
+ */
+export const getFillSnapshot = async ( options?: Parameters<typeof apiFetch>[1]): Promise<FillSnapshot> => {
+
+  return apiFetch<FillSnapshot>(getGetFillSnapshotUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetFillSnapshotQueryKey = () => {
+    return [
+    `/api/v1/profiles/default/fill-snapshot`
+    ] as const;
+    }
+
+
+export const getGetFillSnapshotQueryOptions = <TData = Awaited<ReturnType<typeof getFillSnapshot>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFillSnapshot>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetFillSnapshotQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getFillSnapshot>>> = ({ signal }) => getFillSnapshot({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getFillSnapshot>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetFillSnapshotQueryResult = NonNullable<Awaited<ReturnType<typeof getFillSnapshot>>>
+export type GetFillSnapshotQueryError = ErrorOut
+
+
+/**
+ * What the browser extension may fill, from the default profile; null when unknown. Cookie
+ * session, or `Authorization: Bearer` with scope fill:read.
+ * @summary Get Fill Snapshot
+ */
+export function useGetFillSnapshot<TData = Awaited<ReturnType<typeof getFillSnapshot>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFillSnapshot>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFillSnapshot>>,
+          TError,
+          Awaited<ReturnType<typeof getFillSnapshot>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * What the browser extension may fill, from the default profile; null when unknown. Cookie
+ * session, or `Authorization: Bearer` with scope fill:read.
+ * @summary Get Fill Snapshot
+ */
+export function useGetFillSnapshot<TData = Awaited<ReturnType<typeof getFillSnapshot>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFillSnapshot>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFillSnapshot>>,
+          TError,
+          Awaited<ReturnType<typeof getFillSnapshot>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * What the browser extension may fill, from the default profile; null when unknown. Cookie
+ * session, or `Authorization: Bearer` with scope fill:read.
+ * @summary Get Fill Snapshot
+ */
+export function useGetFillSnapshot<TData = Awaited<ReturnType<typeof getFillSnapshot>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFillSnapshot>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * What the browser extension may fill, from the default profile; null when unknown. Cookie
+ * session, or `Authorization: Bearer` with scope fill:read.
+ * @summary Get Fill Snapshot
+ */
+export function useGetFillSnapshot<TData = Awaited<ReturnType<typeof getFillSnapshot>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFillSnapshot>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetFillSnapshotQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUpdateProfileUrl = (profileId: string,) => {
+
+
+
+
+  return `/api/v1/profiles/${profileId}`
+}
+
+/**
+ * @summary Update Profile
+ */
+export const updateProfile = async (profileId: string,
+    profileIn: ProfileIn, options?: Parameters<typeof apiFetch>[1]): Promise<ProfileOut> => {
+
+  return apiFetch<ProfileOut>(getUpdateProfileUrl(profileId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(profileIn)
+  }
+);}
+
+
+
+
+
+export const getUpdateProfileMutationKey = () => ['updateProfile'] as const;
+
+export const getUpdateProfileMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateProfile>>, TError,UpdateProfileMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateProfile>>, TError,UpdateProfileMutationVariables, TContext> => {
+
+const mutationKey = getUpdateProfileMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateProfile>>, UpdateProfileMutationVariables> = (props) => {
+          const {profileId,data} = props ?? {};
+
+          return  updateProfile(profileId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateProfileMutationResult = NonNullable<Awaited<ReturnType<typeof updateProfile>>>
+    export type UpdateProfileMutationBody = ProfileIn
+    export type UpdateProfileMutationError = ErrorOut
+    export type UpdateProfileMutationVariables = {profileId: string;data: ProfileIn}
+
+    /** @summary Update Profile */
+export const useUpdateProfile = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateProfile>>, TError,UpdateProfileMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateProfile>>,
+        TError,
+        UpdateProfileMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateProfileMutationOptions(options), queryClient);
+    }
+
+export const getGetContactUrl = (profileId: string,) => {
+
+
+
+
+  return `/api/v1/profiles/${profileId}/contact`
+}
+
+/**
+ * @summary Get Contact
+ */
+export const getContact = async (profileId: string, options?: Parameters<typeof apiFetch>[1]): Promise<ContactDetails> => {
+
+  return apiFetch<ContactDetails>(getGetContactUrl(profileId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetContactQueryKey = (profileId: string,) => {
+    return [
+    `/api/v1/profiles/${profileId}/contact`
+    ] as const;
+    }
+
+
+export const getGetContactQueryOptions = <TData = Awaited<ReturnType<typeof getContact>>, TError = ErrorOut>(profileId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContact>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetContactQueryKey(profileId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getContact>>> = ({ signal }) => getContact(profileId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: profileId !== null && profileId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getContact>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetContactQueryResult = NonNullable<Awaited<ReturnType<typeof getContact>>>
+export type GetContactQueryError = ErrorOut
+
+
+/** @summary Get Contact */
+export function useGetContact<TData = Awaited<ReturnType<typeof getContact>>, TError = ErrorOut>(
+ profileId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContact>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getContact>>,
+          TError,
+          Awaited<ReturnType<typeof getContact>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Contact */
+export function useGetContact<TData = Awaited<ReturnType<typeof getContact>>, TError = ErrorOut>(
+ profileId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContact>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getContact>>,
+          TError,
+          Awaited<ReturnType<typeof getContact>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Contact */
+export function useGetContact<TData = Awaited<ReturnType<typeof getContact>>, TError = ErrorOut>(
+ profileId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContact>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Contact */
+export function useGetContact<TData = Awaited<ReturnType<typeof getContact>>, TError = ErrorOut>(
+ profileId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContact>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetContactQueryOptions(profileId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getPutContactUrl = (profileId: string,) => {
+
+
+
+
+  return `/api/v1/profiles/${profileId}/contact`
+}
+
+/**
+ * A phone number needs phone_consent true in the same request; phone null deletes every
+ * earlier phone version. Links: public http(s); linkedin_url on linkedin.com, github_url on
+ * github.com.
+ * @summary Put Contact
+ */
+export const putContact = async (profileId: string,
+    contactDetails: ContactDetails, options?: Parameters<typeof apiFetch>[1]): Promise<ContactDetails> => {
+
+  return apiFetch<ContactDetails>(getPutContactUrl(profileId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(contactDetails)
+  }
+);}
+
+
+
+
+
+export const getPutContactMutationKey = () => ['putContact'] as const;
+
+export const getPutContactMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putContact>>, TError,PutContactMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof putContact>>, TError,PutContactMutationVariables, TContext> => {
+
+const mutationKey = getPutContactMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof putContact>>, PutContactMutationVariables> = (props) => {
+          const {profileId,data} = props ?? {};
+
+          return  putContact(profileId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PutContactMutationResult = NonNullable<Awaited<ReturnType<typeof putContact>>>
+    export type PutContactMutationBody = ContactDetails
+    export type PutContactMutationError = ErrorOut
+    export type PutContactMutationVariables = {profileId: string;data: ContactDetails}
+
+    /**
+ * A phone number needs phone_consent true in the same request; phone null deletes every
+ * earlier phone version. Links: public http(s); linkedin_url on linkedin.com, github_url on
+ * github.com.
+ * @summary Put Contact
+ */
+export const usePutContact = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putContact>>, TError,PutContactMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof putContact>>,
+        TError,
+        PutContactMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPutContactMutationOptions(options), queryClient);
+    }
+
+export const getGetPreferencesUrl = (profileId: string,) => {
+
+
+
+
+  return `/api/v1/profiles/${profileId}/preferences`
+}
+
+/**
+ * @summary Get Preferences
+ */
+export const getPreferences = async (profileId: string, options?: Parameters<typeof apiFetch>[1]): Promise<PreferencesOutput> => {
+
+  return apiFetch<PreferencesOutput>(getGetPreferencesUrl(profileId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPreferencesQueryKey = (profileId: string,) => {
+    return [
+    `/api/v1/profiles/${profileId}/preferences`
+    ] as const;
+    }
+
+
+export const getGetPreferencesQueryOptions = <TData = Awaited<ReturnType<typeof getPreferences>>, TError = ErrorOut>(profileId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPreferences>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPreferencesQueryKey(profileId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPreferences>>> = ({ signal }) => getPreferences(profileId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: profileId !== null && profileId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPreferences>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetPreferencesQueryResult = NonNullable<Awaited<ReturnType<typeof getPreferences>>>
+export type GetPreferencesQueryError = ErrorOut
+
+
+/** @summary Get Preferences */
+export function useGetPreferences<TData = Awaited<ReturnType<typeof getPreferences>>, TError = ErrorOut>(
+ profileId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPreferences>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPreferences>>,
+          TError,
+          Awaited<ReturnType<typeof getPreferences>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Preferences */
+export function useGetPreferences<TData = Awaited<ReturnType<typeof getPreferences>>, TError = ErrorOut>(
+ profileId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPreferences>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPreferences>>,
+          TError,
+          Awaited<ReturnType<typeof getPreferences>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Preferences */
+export function useGetPreferences<TData = Awaited<ReturnType<typeof getPreferences>>, TError = ErrorOut>(
+ profileId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPreferences>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Preferences */
+export function useGetPreferences<TData = Awaited<ReturnType<typeof getPreferences>>, TError = ErrorOut>(
+ profileId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPreferences>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetPreferencesQueryOptions(profileId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getPutPreferencesUrl = (profileId: string,) => {
+
+
+
+
+  return `/api/v1/profiles/${profileId}/preferences`
+}
+
+/**
+ * @summary Put Preferences
+ */
+export const putPreferences = async (profileId: string,
+    preferencesInput: PreferencesInput, options?: Parameters<typeof apiFetch>[1]): Promise<PreferencesOutput> => {
+
+  return apiFetch<PreferencesOutput>(getPutPreferencesUrl(profileId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(preferencesInput)
+  }
+);}
+
+
+
+
+
+export const getPutPreferencesMutationKey = () => ['putPreferences'] as const;
+
+export const getPutPreferencesMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putPreferences>>, TError,PutPreferencesMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof putPreferences>>, TError,PutPreferencesMutationVariables, TContext> => {
+
+const mutationKey = getPutPreferencesMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof putPreferences>>, PutPreferencesMutationVariables> = (props) => {
+          const {profileId,data} = props ?? {};
+
+          return  putPreferences(profileId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PutPreferencesMutationResult = NonNullable<Awaited<ReturnType<typeof putPreferences>>>
+    export type PutPreferencesMutationBody = PreferencesInput
+    export type PutPreferencesMutationError = ErrorOut
+    export type PutPreferencesMutationVariables = {profileId: string;data: PreferencesInput}
+
+    /** @summary Put Preferences */
+export const usePutPreferences = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putPreferences>>, TError,PutPreferencesMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof putPreferences>>,
+        TError,
+        PutPreferencesMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPutPreferencesMutationOptions(options), queryClient);
+    }
+
+export const getListResumesUrl = () => {
+
+
+
+
+  return `/api/v1/resumes`
+}
+
+/**
+ * @summary List Resumes
+ */
+export const listResumes = async ( options?: Parameters<typeof apiFetch>[1]): Promise<ResumeOut[]> => {
+
+  return apiFetch<ResumeOut[]>(getListResumesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListResumesQueryKey = () => {
+    return [
+    `/api/v1/resumes`
+    ] as const;
+    }
+
+
+export const getListResumesQueryOptions = <TData = Awaited<ReturnType<typeof listResumes>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listResumes>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListResumesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listResumes>>> = ({ signal }) => listResumes({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listResumes>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListResumesQueryResult = NonNullable<Awaited<ReturnType<typeof listResumes>>>
+export type ListResumesQueryError = ErrorOut
+
+
+/** @summary List Resumes */
+export function useListResumes<TData = Awaited<ReturnType<typeof listResumes>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listResumes>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listResumes>>,
+          TError,
+          Awaited<ReturnType<typeof listResumes>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Resumes */
+export function useListResumes<TData = Awaited<ReturnType<typeof listResumes>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listResumes>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listResumes>>,
+          TError,
+          Awaited<ReturnType<typeof listResumes>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Resumes */
+export function useListResumes<TData = Awaited<ReturnType<typeof listResumes>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listResumes>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Resumes */
+export function useListResumes<TData = Awaited<ReturnType<typeof listResumes>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listResumes>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListResumesQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUploadResumeUrl = () => {
+
+
+
+
+  return `/api/v1/resumes`
+}
+
+/**
+ * PDF or DOCX up to 10 MB. 201 for a new file; 200 when the same file was uploaded before.
+ * @summary Upload Resume
+ */
+export const uploadResume = async (bodyUploadResume: BodyUploadResume, options?: Parameters<typeof apiFetch>[1]): Promise<ResumeOut> => {
+    const formData = new FormData();
+formData.append(`file`, bodyUploadResume.file);
+
+  return apiFetch<ResumeOut>(getUploadResumeUrl(),
+  {
+    ...options,
+    method: 'POST'
+    ,
+    body: formData
+  }
+);}
+
+
+
+
+
+export const getUploadResumeMutationKey = () => ['uploadResume'] as const;
+
+export const getUploadResumeMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadResume>>, TError,UploadResumeMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof uploadResume>>, TError,UploadResumeMutationVariables, TContext> => {
+
+const mutationKey = getUploadResumeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof uploadResume>>, UploadResumeMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  uploadResume(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UploadResumeMutationResult = NonNullable<Awaited<ReturnType<typeof uploadResume>>>
+    export type UploadResumeMutationBody = BodyUploadResume
+    export type UploadResumeMutationError = ErrorOut
+    export type UploadResumeMutationVariables = {data: BodyUploadResume}
+
+    /**
+ * PDF or DOCX up to 10 MB. 201 for a new file; 200 when the same file was uploaded before.
+ * @summary Upload Resume
+ */
+export const useUploadResume = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadResume>>, TError,UploadResumeMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof uploadResume>>,
+        TError,
+        UploadResumeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUploadResumeMutationOptions(options), queryClient);
+    }
+
+export const getGetResumeLinesUrl = (resumeId: string,) => {
+
+
+
+
+  return `/api/v1/resumes/${resumeId}/lines`
+}
+
+/**
+ * @summary Get Resume Lines
+ */
+export const getResumeLines = async (resumeId: string, options?: Parameters<typeof apiFetch>[1]): Promise<ResumeLinesOut> => {
+
+  return apiFetch<ResumeLinesOut>(getGetResumeLinesUrl(resumeId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetResumeLinesQueryKey = (resumeId: string,) => {
+    return [
+    `/api/v1/resumes/${resumeId}/lines`
+    ] as const;
+    }
+
+
+export const getGetResumeLinesQueryOptions = <TData = Awaited<ReturnType<typeof getResumeLines>>, TError = ErrorOut>(resumeId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getResumeLines>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetResumeLinesQueryKey(resumeId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getResumeLines>>> = ({ signal }) => getResumeLines(resumeId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: resumeId !== null && resumeId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getResumeLines>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetResumeLinesQueryResult = NonNullable<Awaited<ReturnType<typeof getResumeLines>>>
+export type GetResumeLinesQueryError = ErrorOut
+
+
+/** @summary Get Resume Lines */
+export function useGetResumeLines<TData = Awaited<ReturnType<typeof getResumeLines>>, TError = ErrorOut>(
+ resumeId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getResumeLines>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getResumeLines>>,
+          TError,
+          Awaited<ReturnType<typeof getResumeLines>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Resume Lines */
+export function useGetResumeLines<TData = Awaited<ReturnType<typeof getResumeLines>>, TError = ErrorOut>(
+ resumeId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getResumeLines>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getResumeLines>>,
+          TError,
+          Awaited<ReturnType<typeof getResumeLines>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Resume Lines */
+export function useGetResumeLines<TData = Awaited<ReturnType<typeof getResumeLines>>, TError = ErrorOut>(
+ resumeId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getResumeLines>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Resume Lines */
+export function useGetResumeLines<TData = Awaited<ReturnType<typeof getResumeLines>>, TError = ErrorOut>(
+ resumeId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getResumeLines>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetResumeLinesQueryOptions(resumeId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListSavedSearchesUrl = () => {
+
+
+
+
+  return `/api/v1/saved-searches`
+}
+
+/**
+ * @summary List Saved Searches
+ */
+export const listSavedSearches = async ( options?: Parameters<typeof apiFetch>[1]): Promise<SavedSearchOut[]> => {
+
+  return apiFetch<SavedSearchOut[]>(getListSavedSearchesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListSavedSearchesQueryKey = () => {
+    return [
+    `/api/v1/saved-searches`
+    ] as const;
+    }
+
+
+export const getListSavedSearchesQueryOptions = <TData = Awaited<ReturnType<typeof listSavedSearches>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSavedSearches>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListSavedSearchesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listSavedSearches>>> = ({ signal }) => listSavedSearches({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listSavedSearches>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListSavedSearchesQueryResult = NonNullable<Awaited<ReturnType<typeof listSavedSearches>>>
+export type ListSavedSearchesQueryError = ErrorOut
+
+
+/** @summary List Saved Searches */
+export function useListSavedSearches<TData = Awaited<ReturnType<typeof listSavedSearches>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSavedSearches>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSavedSearches>>,
+          TError,
+          Awaited<ReturnType<typeof listSavedSearches>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Saved Searches */
+export function useListSavedSearches<TData = Awaited<ReturnType<typeof listSavedSearches>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSavedSearches>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSavedSearches>>,
+          TError,
+          Awaited<ReturnType<typeof listSavedSearches>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Saved Searches */
+export function useListSavedSearches<TData = Awaited<ReturnType<typeof listSavedSearches>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSavedSearches>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Saved Searches */
+export function useListSavedSearches<TData = Awaited<ReturnType<typeof listSavedSearches>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSavedSearches>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListSavedSearchesQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateSavedSearchUrl = () => {
+
+
+
+
+  return `/api/v1/saved-searches`
+}
+
+/**
+ * 409 alert_cap_reached past 20 alerts; 409 fast_lane_taken when another search has it.
+ * @summary Create Saved Search
+ */
+export const createSavedSearch = async (savedSearchIn: SavedSearchIn, options?: Parameters<typeof apiFetch>[1]): Promise<SavedSearchOut> => {
+
+  return apiFetch<SavedSearchOut>(getCreateSavedSearchUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(savedSearchIn)
+  }
+);}
+
+
+
+
+
+export const getCreateSavedSearchMutationKey = () => ['createSavedSearch'] as const;
+
+export const getCreateSavedSearchMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createSavedSearch>>, TError,CreateSavedSearchMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createSavedSearch>>, TError,CreateSavedSearchMutationVariables, TContext> => {
+
+const mutationKey = getCreateSavedSearchMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createSavedSearch>>, CreateSavedSearchMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createSavedSearch(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateSavedSearchMutationResult = NonNullable<Awaited<ReturnType<typeof createSavedSearch>>>
+    export type CreateSavedSearchMutationBody = SavedSearchIn
+    export type CreateSavedSearchMutationError = ErrorOut
+    export type CreateSavedSearchMutationVariables = {data: SavedSearchIn}
+
+    /**
+ * 409 alert_cap_reached past 20 alerts; 409 fast_lane_taken when another search has it.
+ * @summary Create Saved Search
+ */
+export const useCreateSavedSearch = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createSavedSearch>>, TError,CreateSavedSearchMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createSavedSearch>>,
+        TError,
+        CreateSavedSearchMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateSavedSearchMutationOptions(options), queryClient);
+    }
+
+export const getDeleteSavedSearchUrl = (searchId: string,) => {
+
+
+
+
+  return `/api/v1/saved-searches/${searchId}`
+}
+
+/**
+ * @summary Delete Saved Search
+ */
+export const deleteSavedSearch = async (searchId: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getDeleteSavedSearchUrl(searchId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteSavedSearchMutationKey = () => ['deleteSavedSearch'] as const;
+
+export const getDeleteSavedSearchMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteSavedSearch>>, TError,DeleteSavedSearchMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteSavedSearch>>, TError,DeleteSavedSearchMutationVariables, TContext> => {
+
+const mutationKey = getDeleteSavedSearchMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteSavedSearch>>, DeleteSavedSearchMutationVariables> = (props) => {
+          const {searchId} = props ?? {};
+
+          return  deleteSavedSearch(searchId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteSavedSearchMutationResult = NonNullable<Awaited<ReturnType<typeof deleteSavedSearch>>>
+
+    export type DeleteSavedSearchMutationError = ErrorOut
+    export type DeleteSavedSearchMutationVariables = {searchId: string}
+
+    /** @summary Delete Saved Search */
+export const useDeleteSavedSearch = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteSavedSearch>>, TError,DeleteSavedSearchMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteSavedSearch>>,
+        TError,
+        DeleteSavedSearchMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteSavedSearchMutationOptions(options), queryClient);
+    }
+
+export const getUpdateSavedSearchUrl = (searchId: string,) => {
+
+
+
+
+  return `/api/v1/saved-searches/${searchId}`
+}
+
+/**
+ * @summary Update Saved Search
+ */
+export const updateSavedSearch = async (searchId: string,
+    savedSearchPatch: SavedSearchPatch, options?: Parameters<typeof apiFetch>[1]): Promise<SavedSearchOut> => {
+
+  return apiFetch<SavedSearchOut>(getUpdateSavedSearchUrl(searchId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(savedSearchPatch)
+  }
+);}
+
+
+
+
+
+export const getUpdateSavedSearchMutationKey = () => ['updateSavedSearch'] as const;
+
+export const getUpdateSavedSearchMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateSavedSearch>>, TError,UpdateSavedSearchMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateSavedSearch>>, TError,UpdateSavedSearchMutationVariables, TContext> => {
+
+const mutationKey = getUpdateSavedSearchMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateSavedSearch>>, UpdateSavedSearchMutationVariables> = (props) => {
+          const {searchId,data} = props ?? {};
+
+          return  updateSavedSearch(searchId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateSavedSearchMutationResult = NonNullable<Awaited<ReturnType<typeof updateSavedSearch>>>
+    export type UpdateSavedSearchMutationBody = SavedSearchPatch
+    export type UpdateSavedSearchMutationError = ErrorOut
+    export type UpdateSavedSearchMutationVariables = {searchId: string;data: SavedSearchPatch}
+
+    /** @summary Update Saved Search */
+export const useUpdateSavedSearch = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateSavedSearch>>, TError,UpdateSavedSearchMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateSavedSearch>>,
+        TError,
+        UpdateSavedSearchMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateSavedSearchMutationOptions(options), queryClient);
+    }
+
+export const getGetTaskUrl = (taskId: string,) => {
+
+
+
+
+  return `/api/v1/tasks/${taskId}`
+}
+
+/**
+ * @summary Get Task
+ */
+export const getTask = async (taskId: string, options?: Parameters<typeof apiFetch>[1]): Promise<TaskOut> => {
+
+  return apiFetch<TaskOut>(getGetTaskUrl(taskId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetTaskQueryKey = (taskId: string,) => {
+    return [
+    `/api/v1/tasks/${taskId}`
+    ] as const;
+    }
+
+
+export const getGetTaskQueryOptions = <TData = Awaited<ReturnType<typeof getTask>>, TError = ErrorOut>(taskId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTask>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetTaskQueryKey(taskId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getTask>>> = ({ signal }) => getTask(taskId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: taskId !== null && taskId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTask>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetTaskQueryResult = NonNullable<Awaited<ReturnType<typeof getTask>>>
+export type GetTaskQueryError = ErrorOut
+
+
+/** @summary Get Task */
+export function useGetTask<TData = Awaited<ReturnType<typeof getTask>>, TError = ErrorOut>(
+ taskId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTask>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTask>>,
+          TError,
+          Awaited<ReturnType<typeof getTask>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Task */
+export function useGetTask<TData = Awaited<ReturnType<typeof getTask>>, TError = ErrorOut>(
+ taskId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTask>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTask>>,
+          TError,
+          Awaited<ReturnType<typeof getTask>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Task */
+export function useGetTask<TData = Awaited<ReturnType<typeof getTask>>, TError = ErrorOut>(
+ taskId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTask>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Task */
+export function useGetTask<TData = Awaited<ReturnType<typeof getTask>>, TError = ErrorOut>(
+ taskId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTask>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetTaskQueryOptions(taskId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getStartEmailSignInUrl = () => {
+
+
+
+
+  return `/auth/email/start`
+}
+
+/**
+ * Always 202 for any address, so nobody can learn which addresses have an account (an address
+ * that asked 3 times this hour gets no more mail, and the same 202). 429 rate_limited with
+ * Retry-After when this IP address asked too often.
+ * @summary Start Email Sign In
+ */
+export const startEmailSignIn = async (emailStartIn: EmailStartIn, options?: Parameters<typeof apiFetch>[1]): Promise<unknown> => {
+
+  return apiFetch<unknown>(getStartEmailSignInUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(emailStartIn)
+  }
+);}
+
+
+
+
+
+export const getStartEmailSignInMutationKey = () => ['startEmailSignIn'] as const;
+
+export const getStartEmailSignInMutationOptions = <TError = ErrorOut | HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startEmailSignIn>>, TError,StartEmailSignInMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof startEmailSignIn>>, TError,StartEmailSignInMutationVariables, TContext> => {
+
+const mutationKey = getStartEmailSignInMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof startEmailSignIn>>, StartEmailSignInMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  startEmailSignIn(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type StartEmailSignInMutationResult = NonNullable<Awaited<ReturnType<typeof startEmailSignIn>>>
+    export type StartEmailSignInMutationBody = EmailStartIn
+    export type StartEmailSignInMutationError = ErrorOut | HTTPValidationError
+    export type StartEmailSignInMutationVariables = {data: EmailStartIn}
+
+    /**
+ * Always 202 for any address, so nobody can learn which addresses have an account (an address
+ * that asked 3 times this hour gets no more mail, and the same 202). 429 rate_limited with
+ * Retry-After when this IP address asked too often.
+ * @summary Start Email Sign In
+ */
+export const useStartEmailSignIn = <TError = ErrorOut | HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startEmailSignIn>>, TError,StartEmailSignInMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof startEmailSignIn>>,
+        TError,
+        StartEmailSignInMutationVariables,
+        TContext
+      > => {
+      return useMutation(getStartEmailSignInMutationOptions(options), queryClient);
+    }
+
+export const getVerifyEmailSignInUrl = () => {
+
+
+
+
+  return `/auth/email/verify`
+}
+
+/**
+ * 429 rate_limited with Retry-After when this IP address tried too many links.
+ * @summary Verify Email Sign In
+ */
+export const verifyEmailSignIn = async (emailVerifyIn: EmailVerifyIn, options?: Parameters<typeof apiFetch>[1]): Promise<MeOut> => {
+
+  return apiFetch<MeOut>(getVerifyEmailSignInUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(emailVerifyIn)
+  }
+);}
+
+
+
+
+
+export const getVerifyEmailSignInMutationKey = () => ['verifyEmailSignIn'] as const;
+
+export const getVerifyEmailSignInMutationOptions = <TError = ErrorOut | HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof verifyEmailSignIn>>, TError,VerifyEmailSignInMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof verifyEmailSignIn>>, TError,VerifyEmailSignInMutationVariables, TContext> => {
+
+const mutationKey = getVerifyEmailSignInMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof verifyEmailSignIn>>, VerifyEmailSignInMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  verifyEmailSignIn(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type VerifyEmailSignInMutationResult = NonNullable<Awaited<ReturnType<typeof verifyEmailSignIn>>>
+    export type VerifyEmailSignInMutationBody = EmailVerifyIn
+    export type VerifyEmailSignInMutationError = ErrorOut | HTTPValidationError
+    export type VerifyEmailSignInMutationVariables = {data: EmailVerifyIn}
+
+    /**
+ * 429 rate_limited with Retry-After when this IP address tried too many links.
+ * @summary Verify Email Sign In
+ */
+export const useVerifyEmailSignIn = <TError = ErrorOut | HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof verifyEmailSignIn>>, TError,VerifyEmailSignInMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof verifyEmailSignIn>>,
+        TError,
+        VerifyEmailSignInMutationVariables,
+        TContext
+      > => {
+      return useMutation(getVerifyEmailSignInMutationOptions(options), queryClient);
+    }
+
+export const getSignOutUrl = () => {
+
+
+
+
+  return `/auth/logout`
+}
+
+/**
+ * @summary Sign Out
+ */
+export const signOut = async ( options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getSignOutUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getSignOutMutationKey = () => ['signOut'] as const;
+
+export const getSignOutMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof signOut>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof signOut>>, TError,void, TContext> => {
+
+const mutationKey = getSignOutMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof signOut>>, void> = () => {
+
+
+          return  signOut(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SignOutMutationResult = NonNullable<Awaited<ReturnType<typeof signOut>>>
+
+    export type SignOutMutationError = ErrorOut
+
+
+    /** @summary Sign Out */
+export const useSignOut = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof signOut>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof signOut>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getSignOutMutationOptions(options), queryClient);
+    }
+
+export const getShowOAuthConsentUrl = () => {
+
+
+
+
+  return `/oauth/authorize`
+}
+
+/**
+ * The consent page (HTML). Query: response_type=code, client_id, redirect_uri, scope, state,
+ * code_challenge, code_challenge_method=S256. Needs the web app's session cookie.
+ * @summary Show Consent
+ */
+export const showOAuthConsent = async ( options?: Parameters<typeof apiFetch>[1]): Promise<string> => {
+
+  return apiFetch<string>(getShowOAuthConsentUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getShowOAuthConsentQueryKey = () => {
+    return [
+    `/oauth/authorize`
+    ] as const;
+    }
+
+
+export const getShowOAuthConsentQueryOptions = <TData = Awaited<ReturnType<typeof showOAuthConsent>>, TError = void>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof showOAuthConsent>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getShowOAuthConsentQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof showOAuthConsent>>> = ({ signal }) => showOAuthConsent({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof showOAuthConsent>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ShowOAuthConsentQueryResult = NonNullable<Awaited<ReturnType<typeof showOAuthConsent>>>
+export type ShowOAuthConsentQueryError = void
+
+
+/**
+ * The consent page (HTML). Query: response_type=code, client_id, redirect_uri, scope, state,
+ * code_challenge, code_challenge_method=S256. Needs the web app's session cookie.
+ * @summary Show Consent
+ */
+export function useShowOAuthConsent<TData = Awaited<ReturnType<typeof showOAuthConsent>>, TError = void>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof showOAuthConsent>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof showOAuthConsent>>,
+          TError,
+          Awaited<ReturnType<typeof showOAuthConsent>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The consent page (HTML). Query: response_type=code, client_id, redirect_uri, scope, state,
+ * code_challenge, code_challenge_method=S256. Needs the web app's session cookie.
+ * @summary Show Consent
+ */
+export function useShowOAuthConsent<TData = Awaited<ReturnType<typeof showOAuthConsent>>, TError = void>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof showOAuthConsent>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof showOAuthConsent>>,
+          TError,
+          Awaited<ReturnType<typeof showOAuthConsent>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The consent page (HTML). Query: response_type=code, client_id, redirect_uri, scope, state,
+ * code_challenge, code_challenge_method=S256. Needs the web app's session cookie.
+ * @summary Show Consent
+ */
+export function useShowOAuthConsent<TData = Awaited<ReturnType<typeof showOAuthConsent>>, TError = void>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof showOAuthConsent>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The consent page (HTML). Query: response_type=code, client_id, redirect_uri, scope, state,
+ * code_challenge, code_challenge_method=S256. Needs the web app's session cookie.
+ * @summary Show Consent
+ */
+export function useShowOAuthConsent<TData = Awaited<ReturnType<typeof showOAuthConsent>>, TError = void>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof showOAuthConsent>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getShowOAuthConsentQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getAnswerOAuthConsentUrl = () => {
+
+
+
+
+  return `/oauth/authorize`
+}
+
+/**
+ * Allow or Deny from the consent page (form post with its CSRF token).
+ * @summary Answer Consent
+ */
+export const answerOAuthConsent = async (answerOAuthConsentBody: AnswerOAuthConsentBody, options?: Parameters<typeof apiFetch>[1]): Promise<string> => {
+    const formUrlEncoded = new URLSearchParams();
+formUrlEncoded.append(`client_id`, answerOAuthConsentBody.client_id);
+formUrlEncoded.append(`code_challenge`, answerOAuthConsentBody.code_challenge);
+formUrlEncoded.append(`code_challenge_method`, answerOAuthConsentBody.code_challenge_method);
+formUrlEncoded.append(`csrf`, answerOAuthConsentBody.csrf);
+formUrlEncoded.append(`decision`, answerOAuthConsentBody.decision);
+formUrlEncoded.append(`redirect_uri`, answerOAuthConsentBody.redirect_uri);
+formUrlEncoded.append(`response_type`, answerOAuthConsentBody.response_type);
+formUrlEncoded.append(`scope`, answerOAuthConsentBody.scope);
+formUrlEncoded.append(`state`, answerOAuthConsentBody.state);
+
+  return apiFetch<string>(getAnswerOAuthConsentUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/x-www-form-urlencoded' }, options?.headers),
+    body: formUrlEncoded
+  }
+);}
+
+
+
+
+
+export const getAnswerOAuthConsentMutationKey = () => ['answerOAuthConsent'] as const;
+
+export const getAnswerOAuthConsentMutationOptions = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof answerOAuthConsent>>, TError,AnswerOAuthConsentMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof answerOAuthConsent>>, TError,AnswerOAuthConsentMutationVariables, TContext> => {
+
+const mutationKey = getAnswerOAuthConsentMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof answerOAuthConsent>>, AnswerOAuthConsentMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  answerOAuthConsent(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AnswerOAuthConsentMutationResult = NonNullable<Awaited<ReturnType<typeof answerOAuthConsent>>>
+    export type AnswerOAuthConsentMutationBody = AnswerOAuthConsentBody
+    export type AnswerOAuthConsentMutationError = void
+    export type AnswerOAuthConsentMutationVariables = {data: AnswerOAuthConsentBody}
+
+    /**
+ * Allow or Deny from the consent page (form post with its CSRF token).
+ * @summary Answer Consent
+ */
+export const useAnswerOAuthConsent = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof answerOAuthConsent>>, TError,AnswerOAuthConsentMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof answerOAuthConsent>>,
+        TError,
+        AnswerOAuthConsentMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAnswerOAuthConsentMutationOptions(options), queryClient);
+    }
+
+export const getRevokeOAuthTokenUrl = () => {
+
+
+
+
+  return `/oauth/revoke`
+}
+
+/**
+ * RFC 7009. Revoking either token ends the whole sign-in. Always 200, so the answer never
+ * tells whether a token was real.
+ * @summary Revoke Token
+ */
+export const revokeOAuthToken = async (revokeOAuthTokenBody: RevokeOAuthTokenBody, options?: Parameters<typeof apiFetch>[1]): Promise<unknown> => {
+    const formUrlEncoded = new URLSearchParams();
+formUrlEncoded.append(`token`, revokeOAuthTokenBody.token);
+if(revokeOAuthTokenBody.token_type_hint !== undefined && revokeOAuthTokenBody.token_type_hint !== null) {
+ formUrlEncoded.append(`token_type_hint`, revokeOAuthTokenBody.token_type_hint);
+ }
+
+  return apiFetch<unknown>(getRevokeOAuthTokenUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/x-www-form-urlencoded' }, options?.headers),
+    body: formUrlEncoded
+  }
+);}
+
+
+
+
+
+export const getRevokeOAuthTokenMutationKey = () => ['revokeOAuthToken'] as const;
+
+export const getRevokeOAuthTokenMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revokeOAuthToken>>, TError,RevokeOAuthTokenMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof revokeOAuthToken>>, TError,RevokeOAuthTokenMutationVariables, TContext> => {
+
+const mutationKey = getRevokeOAuthTokenMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof revokeOAuthToken>>, RevokeOAuthTokenMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  revokeOAuthToken(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RevokeOAuthTokenMutationResult = NonNullable<Awaited<ReturnType<typeof revokeOAuthToken>>>
+    export type RevokeOAuthTokenMutationBody = RevokeOAuthTokenBody
+    export type RevokeOAuthTokenMutationError = unknown
+    export type RevokeOAuthTokenMutationVariables = {data: RevokeOAuthTokenBody}
+
+    /**
+ * RFC 7009. Revoking either token ends the whole sign-in. Always 200, so the answer never
+ * tells whether a token was real.
+ * @summary Revoke Token
+ */
+export const useRevokeOAuthToken = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revokeOAuthToken>>, TError,RevokeOAuthTokenMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof revokeOAuthToken>>,
+        TError,
+        RevokeOAuthTokenMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRevokeOAuthTokenMutationOptions(options), queryClient);
+    }
+
+export const getGetOAuthTokenUrl = () => {
+
+
+
+
+  return `/oauth/token`
+}
+
+/**
+ * RFC 6749 token endpoint: grant_type authorization_code (with code_verifier) or
+ * refresh_token (each use gives a new refresh token; an old one used again ends the sign-in).
+ * 429 with error slow_down and Retry-After when this IP address asked too often. There is no
+ * limit shared by all callers: the extension is one public client for everyone, so a shared
+ * count would let one attacker block every person's token refresh.
+ * @summary Get Token
+ */
+export const getOAuthToken = async (getOAuthTokenBody: GetOAuthTokenBody, options?: Parameters<typeof apiFetch>[1]): Promise<TokenOut> => {
+    const formUrlEncoded = new URLSearchParams();
+formUrlEncoded.append(`client_id`, getOAuthTokenBody.client_id);
+if(getOAuthTokenBody.code !== undefined && getOAuthTokenBody.code !== null) {
+ formUrlEncoded.append(`code`, getOAuthTokenBody.code);
+ }
+if(getOAuthTokenBody.code_verifier !== undefined && getOAuthTokenBody.code_verifier !== null) {
+ formUrlEncoded.append(`code_verifier`, getOAuthTokenBody.code_verifier);
+ }
+formUrlEncoded.append(`grant_type`, getOAuthTokenBody.grant_type);
+if(getOAuthTokenBody.redirect_uri !== undefined && getOAuthTokenBody.redirect_uri !== null) {
+ formUrlEncoded.append(`redirect_uri`, getOAuthTokenBody.redirect_uri);
+ }
+if(getOAuthTokenBody.refresh_token !== undefined && getOAuthTokenBody.refresh_token !== null) {
+ formUrlEncoded.append(`refresh_token`, getOAuthTokenBody.refresh_token);
+ }
+
+  return apiFetch<TokenOut>(getGetOAuthTokenUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/x-www-form-urlencoded' }, options?.headers),
+    body: formUrlEncoded
+  }
+);}
+
+
+
+
+
+export const getGetOAuthTokenMutationKey = () => ['getOAuthToken'] as const;
+
+export const getGetOAuthTokenMutationOptions = <TError = OAuthErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof getOAuthToken>>, TError,GetOAuthTokenMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof getOAuthToken>>, TError,GetOAuthTokenMutationVariables, TContext> => {
+
+const mutationKey = getGetOAuthTokenMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof getOAuthToken>>, GetOAuthTokenMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  getOAuthToken(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type GetOAuthTokenMutationResult = NonNullable<Awaited<ReturnType<typeof getOAuthToken>>>
+    export type GetOAuthTokenMutationBody = GetOAuthTokenBody
+    export type GetOAuthTokenMutationError = OAuthErrorOut
+    export type GetOAuthTokenMutationVariables = {data: GetOAuthTokenBody}
+
+    /**
+ * RFC 6749 token endpoint: grant_type authorization_code (with code_verifier) or
+ * refresh_token (each use gives a new refresh token; an old one used again ends the sign-in).
+ * 429 with error slow_down and Retry-After when this IP address asked too often. There is no
+ * limit shared by all callers: the extension is one public client for everyone, so a shared
+ * count would let one attacker block every person's token refresh.
+ * @summary Get Token
+ */
+export const useGetOAuthToken = <TError = OAuthErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof getOAuthToken>>, TError,GetOAuthTokenMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof getOAuthToken>>,
+        TError,
+        GetOAuthTokenMutationVariables,
+        TContext
+      > => {
+      return useMutation(getGetOAuthTokenMutationOptions(options), queryClient);
+    }

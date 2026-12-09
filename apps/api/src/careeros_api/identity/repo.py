@@ -1,0 +1,164 @@
+from datetime import timedelta
+from uuid import UUID
+
+from psycopg import AsyncConnection
+
+
+async def issue_magic_link(
+    conn: AsyncConnection, token_hash: bytes, email: str, ttl: timedelta, per_hour: int
+) -> bool:
+    cur = await conn.execute(
+        "SELECT magic_link_issue(%s, %s, %s, %s, interval '1 hour')",
+        (token_hash, email, ttl, per_hour),
+    )
+    row = await cur.fetchone()
+    return bool(row and row[0])
+
+
+async def consume_magic_link(conn: AsyncConnection, token_hash: bytes) -> str | None:
+    cur = await conn.execute("SELECT magic_link_consume(%s)", (token_hash,))
+    row = await cur.fetchone()
+    return row[0] if row else None
+
+
+async def sign_in(
+    conn: AsyncConnection, provider: str, subject: str, email: str
+) -> tuple[UUID, UUID]:
+    cur = await conn.execute(
+        "SELECT user_id, workspace_id FROM identity_sign_in(%s, %s, %s)", (provider, subject, email)
+    )
+    row = await cur.fetchone()
+    if row is None:
+        raise RuntimeError("identity_sign_in returned no row")
+    return row[0], row[1]
+
+
+async def create_session(
+    conn: AsyncConnection,
+    session_hash: bytes,
+    user_id: UUID,
+    workspace_id: UUID,
+    lifetimes: tuple[timedelta, timedelta],
+    user_agent: str | None,
+) -> None:
+    idle, absolute = lifetimes
+    await conn.execute(
+        "INSERT INTO sessions (id, user_id, workspace_id, idle_expires_at, absolute_expires_at,"
+        " user_agent) VALUES (%s, %s, %s, now() + %s, now() + %s, %s)",
+        (session_hash, user_id, workspace_id, idle, absolute, user_agent),
+    )
+
+
+async def resolve_session(
+    conn: AsyncConnection, session_hash: bytes, idle: timedelta
+) -> tuple[UUID, UUID] | None:
+    cur = await conn.execute(
+        "SELECT user_id, workspace_id FROM session_resolve(%s, %s)", (session_hash, idle)
+    )
+    row = await cur.fetchone()
+    return (row[0], row[1]) if row else None
+
+
+async def revoke_session(conn: AsyncConnection, session_hash: bytes) -> None:
+    await conn.execute("UPDATE sessions SET revoked_at = now() WHERE id = %s", (session_hash,))
+
+
+async def get_user(
+    conn: AsyncConnection, user_id: UUID
+) -> tuple[UUID, str, str | None, str] | None:
+    cur = await conn.execute("SELECT id, email, name, role FROM users WHERE id = %s", (user_id,))
+    row = await cur.fetchone()
+    return (row[0], row[1], row[2], row[3]) if row else None
+
+
+async def has_accepted(conn: AsyncConnection, user_id: UUID, terms: str, privacy: str) -> bool:
+    cur = await conn.execute(
+        "SELECT count(DISTINCT purpose) = 2 FROM consents"
+        " WHERE user_id = %s AND grantee = 'careeros' AND revoked_at IS NULL"
+        " AND ((purpose = 'terms' AND notice_version = %s)"
+        " OR (purpose = 'privacy' AND notice_version = %s))",
+        (user_id, terms, privacy),
+    )
+    row = await cur.fetchone()
+    return bool(row and row[0])
+
+
+async def record_acceptance(
+    conn: AsyncConnection, user_id: UUID, workspace_id: UUID, terms: str, privacy: str
+) -> None:
+    """The 18+ answer was given on the sign-up form, so it carries the terms version."""
+    rows = [("age_18_or_older", terms), ("terms", terms), ("privacy", privacy)]
+    async with conn.cursor() as cur:
+        await cur.executemany(
+            "INSERT INTO consents (workspace_id, user_id, grantee, data_kind, purpose,"
+            " notice_version, channel) VALUES (%s, %s, 'careeros', 'account', %s, %s, 'web')",
+            [(workspace_id, user_id, purpose, version) for purpose, version in rows],
+        )
+    await conn.execute("SELECT user_confirm_age_18()")
+
+
+async def create_oauth_code(
+    conn: AsyncConnection,
+    code_hash: bytes,
+    who: tuple[UUID, UUID],
+    request: tuple[str, str, str, list[str]],
+    ttl: timedelta,
+) -> None:
+    """who = (user, workspace); request = (client_id, redirect_uri, code_challenge, scopes)."""
+    user_id, workspace_id = who
+    client_id, redirect_uri, challenge, scopes = request
+    await conn.execute(
+        "INSERT INTO oauth_codes (code_hash, workspace_id, user_id, client_id, redirect_uri,"
+        " code_challenge, scopes, expires_at) VALUES (%s, %s, %s, %s, %s, %s, %s, now() + %s)",
+        (code_hash, workspace_id, user_id, client_id, redirect_uri, challenge, scopes, ttl),
+    )
+
+
+async def use_oauth_code(
+    conn: AsyncConnection, code_hash: bytes
+) -> tuple[str, str, str, list[str]] | None:
+    """Spends the code; returns (client_id, redirect_uri, code_challenge, scopes)."""
+    cur = await conn.execute(
+        "SELECT client_id, redirect_uri, code_challenge, scopes FROM oauth_code_use(%s)",
+        (code_hash,),
+    )
+    row = await cur.fetchone()
+    return (row[0], row[1], row[2], row[3]) if row else None
+
+
+async def start_oauth_grant(
+    conn: AsyncConnection, code_hash: bytes, pair: tuple[bytes, bytes], ttls: tuple[timedelta, ...]
+) -> bool:
+    cur = await conn.execute(
+        "SELECT oauth_grant_start(%s, %s, %s, %s, %s)", (code_hash, *pair, *ttls)
+    )
+    row = await cur.fetchone()
+    return bool(row and row[0])
+
+
+async def refresh_oauth(
+    conn: AsyncConnection,
+    old_hash: bytes,
+    client_id: str,
+    pair: tuple[bytes, bytes],
+    ttls: tuple[timedelta, ...],
+) -> list[str] | None:
+    cur = await conn.execute(
+        "SELECT oauth_refresh(%s, %s, %s, %s, %s, %s)", (old_hash, client_id, *pair, *ttls)
+    )
+    row = await cur.fetchone()
+    return list(row[0]) if row and row[0] is not None else None
+
+
+async def resolve_oauth_token(
+    conn: AsyncConnection, token_hash: bytes
+) -> tuple[UUID, UUID, list[str]] | None:
+    cur = await conn.execute(
+        "SELECT user_id, workspace_id, scopes FROM oauth_token_resolve(%s)", (token_hash,)
+    )
+    row = await cur.fetchone()
+    return (row[0], row[1], list(row[2])) if row else None
+
+
+async def revoke_oauth(conn: AsyncConnection, token_hash: bytes) -> None:
+    await conn.execute("SELECT oauth_revoke(%s)", (token_hash,))

@@ -1,0 +1,229 @@
+{
+ "_about": "Which kinds of work each US work status may take, by job type. General information, not legal advice: rules change and depend on the person's own papers, so they must confirm with their DSO (students) or an immigration attorney. Copied on 9 Dec 2026 from the old CareerOS careeros/jobs/workauth.py (RULES, NEEDS_SPONSOR, CITIZEN_OK, US_PERSON); the reasons were written on 'checked' from the sources named in each cell, which were not re-fetched that day. verdict: allowed, not_allowed or check. job_types: fulltime = full-time with the employer, w2 = W2 contract, c2c = corp-to-corp, 1099 = self-employed, c2h = contract-to-hire. citizenship_ok: which statuses meet each citizenship limit a posting states; us_person also covers refugees and asylees, who have no status here, so other statuses are asked to check.",
+ "checked": "2026-12-07",
+ "statuses": {
+  "citizen": "US citizen",
+  "green_card": "Green card",
+  "h1b": "H-1B",
+  "opt": "F-1 OPT",
+  "stem_opt": "F-1 STEM OPT",
+  "h4_ead": "H-4 EAD",
+  "other": "Other"
+ },
+ "job_types": {
+  "fulltime": "Full-time",
+  "w2": "W2 contract",
+  "c2c": "C2C",
+  "1099": "1099",
+  "c2h": "Contract-to-hire"
+ },
+ "rules": {
+  "citizen": {
+   "fulltime": {
+    "verdict": "allowed",
+    "reason": "Citizens may do any kind of work.",
+    "source": "US citizenship (no work permit needed)"
+   },
+   "w2": {
+    "verdict": "allowed",
+    "reason": "Citizens may do any kind of work.",
+    "source": "US citizenship (no work permit needed)"
+   },
+   "c2c": {
+    "verdict": "allowed",
+    "reason": "Citizens may do any kind of work.",
+    "source": "US citizenship (no work permit needed)"
+   },
+   "1099": {
+    "verdict": "allowed",
+    "reason": "Citizens may do any kind of work.",
+    "source": "US citizenship (no work permit needed)"
+   },
+   "c2h": {
+    "verdict": "allowed",
+    "reason": "Citizens may do any kind of work.",
+    "source": "US citizenship (no work permit needed)"
+   }
+  },
+  "green_card": {
+   "fulltime": {
+    "verdict": "allowed",
+    "reason": "A green card lets you work for any employer, on any contract type.",
+    "source": "USCIS: Green card holder rights (uscis.gov)"
+   },
+   "w2": {
+    "verdict": "allowed",
+    "reason": "A green card lets you work for any employer, on any contract type.",
+    "source": "USCIS: Green card holder rights (uscis.gov)"
+   },
+   "c2c": {
+    "verdict": "allowed",
+    "reason": "A green card lets you work for any employer, on any contract type.",
+    "source": "USCIS: Green card holder rights (uscis.gov)"
+   },
+   "1099": {
+    "verdict": "allowed",
+    "reason": "A green card lets you work for any employer, on any contract type.",
+    "source": "USCIS: Green card holder rights (uscis.gov)"
+   },
+   "c2h": {
+    "verdict": "allowed",
+    "reason": "A green card lets you work for any employer, on any contract type.",
+    "source": "USCIS: Green card holder rights (uscis.gov)"
+   }
+  },
+  "h1b": {
+   "fulltime": {
+    "verdict": "check",
+    "reason": "A new employer must file an H-1B petition (transfer) before you start.",
+    "source": "USCIS: H-1B specialty occupations (uscis.gov)"
+   },
+   "w2": {
+    "verdict": "check",
+    "reason": "Only as a W-2 employee of the employer that filed your H-1B, at the place named in it.",
+    "source": "USCIS: H-1B specialty occupations (uscis.gov)"
+   },
+   "c2c": {
+    "verdict": "check",
+    "reason": "Allowed only through an H-1B employer that petitioned for you. That can be a company you control if USCIS approved its petition. Check who the petitioning employer is.",
+    "source": "USCIS: H-1B specialty occupations (uscis.gov)"
+   },
+   "1099": {
+    "verdict": "not_allowed",
+    "reason": "H-1B work must be W-2 pay from the employer that filed your petition, not freelance 1099 work.",
+    "source": "USCIS: H-1B specialty occupations (uscis.gov)"
+   },
+   "c2h": {
+    "verdict": "check",
+    "reason": "A new employer must file an H-1B petition before you start.",
+    "source": "USCIS: H-1B specialty occupations (uscis.gov)"
+   }
+  },
+  "opt": {
+   "fulltime": {
+    "verdict": "allowed",
+    "reason": "Allowed when the job relates to your field of study.",
+    "source": "ICE Study in the States: Post-completion OPT employment types"
+   },
+   "w2": {
+    "verdict": "allowed",
+    "reason": "Allowed when the work relates to your field of study, 20+ hours a week.",
+    "source": "ICE Study in the States: Post-completion OPT employment types"
+   },
+   "c2c": {
+    "verdict": "check",
+    "reason": "Some OPT students work through contracts, but rules are strict. Ask your DSO first.",
+    "source": "ICE Study in the States: Post-completion OPT employment types"
+   },
+   "1099": {
+    "verdict": "check",
+    "reason": "Self-employment on OPT may be possible if related to your field. Ask your DSO first.",
+    "source": "ICE Study in the States: Post-completion OPT employment types"
+   },
+   "c2h": {
+    "verdict": "allowed",
+    "reason": "Allowed when the work relates to your field of study, 20+ hours a week.",
+    "source": "ICE Study in the States: Post-completion OPT employment types"
+   }
+  },
+  "stem_opt": {
+   "fulltime": {
+    "verdict": "allowed",
+    "reason": "Allowed when the employer uses E-Verify, signs your I-983 training plan, and the job relates to your STEM degree (20+ hours a week).",
+    "source": "USCIS: STEM OPT extension · ICE Study in the States: STEM OPT Hub"
+   },
+   "w2": {
+    "verdict": "check",
+    "reason": "Only if the company that pays you on W-2 uses E-Verify and trains you itself (I-983). Many staffing W-2 contracts do not qualify.",
+    "source": "USCIS: STEM OPT extension · ICE Study in the States: STEM OPT Hub"
+   },
+   "c2c": {
+    "verdict": "not_allowed",
+    "reason": "STEM OPT needs a W-2 job with an E-Verify employer and a signed I-983 training plan. Corp-to-corp billing does not meet this.",
+    "source": "USCIS: STEM OPT extension · ICE Study in the States: STEM OPT Hub"
+   },
+   "1099": {
+    "verdict": "not_allowed",
+    "reason": "STEM OPT needs a W-2 job with an E-Verify employer and a signed I-983 training plan. 1099 self-employment does not meet this.",
+    "source": "USCIS: STEM OPT extension · ICE Study in the States: STEM OPT Hub"
+   },
+   "c2h": {
+    "verdict": "check",
+    "reason": "The contract part must already be a W-2 job with an E-Verify employer and an I-983 plan.",
+    "source": "USCIS: STEM OPT extension · ICE Study in the States: STEM OPT Hub"
+   }
+  },
+  "h4_ead": {
+   "fulltime": {
+    "verdict": "allowed",
+    "reason": "An H-4 EAD card allows any job type while the card is valid. Check its end date.",
+    "source": "USCIS: Employment authorization for certain H-4 spouses (uscis.gov)"
+   },
+   "w2": {
+    "verdict": "allowed",
+    "reason": "An H-4 EAD card allows any job type while the card is valid. Check its end date.",
+    "source": "USCIS: Employment authorization for certain H-4 spouses (uscis.gov)"
+   },
+   "c2c": {
+    "verdict": "allowed",
+    "reason": "An H-4 EAD card allows any job type while the card is valid. Check its end date.",
+    "source": "USCIS: Employment authorization for certain H-4 spouses (uscis.gov)"
+   },
+   "1099": {
+    "verdict": "allowed",
+    "reason": "An H-4 EAD card allows any job type while the card is valid. Check its end date.",
+    "source": "USCIS: Employment authorization for certain H-4 spouses (uscis.gov)"
+   },
+   "c2h": {
+    "verdict": "allowed",
+    "reason": "An H-4 EAD card allows any job type while the card is valid. Check its end date.",
+    "source": "USCIS: Employment authorization for certain H-4 spouses (uscis.gov)"
+   }
+  },
+  "other": {
+   "fulltime": {
+    "verdict": "check",
+    "reason": "CareerOS has no rule for this status. Check with an immigration attorney.",
+    "source": "No rule for this status in CareerOS"
+   },
+   "w2": {
+    "verdict": "check",
+    "reason": "CareerOS has no rule for this status. Check with an immigration attorney.",
+    "source": "No rule for this status in CareerOS"
+   },
+   "c2c": {
+    "verdict": "check",
+    "reason": "CareerOS has no rule for this status. Check with an immigration attorney.",
+    "source": "No rule for this status in CareerOS"
+   },
+   "1099": {
+    "verdict": "check",
+    "reason": "CareerOS has no rule for this status. Check with an immigration attorney.",
+    "source": "No rule for this status in CareerOS"
+   },
+   "c2h": {
+    "verdict": "check",
+    "reason": "CareerOS has no rule for this status. Check with an immigration attorney.",
+    "source": "No rule for this status in CareerOS"
+   }
+  }
+ },
+ "needs_sponsorship": [
+  "h1b",
+  "opt",
+  "stem_opt"
+ ],
+ "citizenship_ok": {
+  "usc": [
+   "citizen"
+  ],
+  "usc_gc": [
+   "citizen",
+   "green_card"
+  ],
+  "us_person": [
+   "citizen",
+   "green_card"
+  ]
+ }
+}

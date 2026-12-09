@@ -1,0 +1,95 @@
+from typing import Annotated
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, Header, Query, Request, Response
+
+from careeros_api.applications import service
+from careeros_api.applications.schemas import (
+    ApplicationCreateIn,
+    ApplicationListOut,
+    ApplicationOut,
+    ApplicationStage,
+    ApplicationUpdateIn,
+)
+from careeros_api.identity import Principal, signed_in, signed_in_write, signed_in_write_or_token
+from careeros_api.platform.errors import ErrorOut, InvalidVersionError
+from careeros_api.platform.pagination import DEFAULT_LIMIT, MAX_LIMIT
+
+router = APIRouter(
+    prefix="/api/v1/applications",
+    tags=["applications"],
+    responses={
+        401: {"model": ErrorOut},
+        403: {"model": ErrorOut},
+        404: {"model": ErrorOut},
+        409: {"model": ErrorOut},
+        422: {"model": ErrorOut},
+    },
+)
+
+Reader = Annotated[Principal, Depends(signed_in)]
+Writer = Annotated[Principal, Depends(signed_in_write)]
+# The browser extension saves the job page you are on with its token (scope jobs:save).
+Saver = Annotated[Principal, Depends(signed_in_write_or_token("jobs:save"))]
+
+
+@router.post("", operation_id="createApplication", status_code=201)
+async def create_application(
+    body: ApplicationCreateIn, request: Request, response: Response, who: Saver
+) -> ApplicationOut:
+    """201 for a new application; 200 when this job was already saved (one per job).
+    Also takes `Authorization: Bearer` with scope jobs:save (the browser extension), then no
+    cookie and no X-CSRF-Token; 403 insufficient_scope when the token lacks it."""
+    application, created = await service.save_job(request.app.state.pool, who, body.job_id)
+    response.status_code = 201 if created else 200
+    return _with_etag(response, application)
+
+
+@router.get("", operation_id="listApplications")
+async def list_applications(
+    request: Request,
+    who: Reader,
+    stage: Annotated[list[ApplicationStage] | None, Query(max_length=12)] = None,
+    limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = DEFAULT_LIMIT,
+    cursor: Annotated[str | None, Query(max_length=300)] = None,
+) -> ApplicationListOut:
+    return await service.list_applications(
+        request.app.state.pool, who, tuple(stage or ()), cursor, limit
+    )
+
+
+@router.get("/{application_id}", operation_id="getApplication")
+async def get_application(
+    request: Request, response: Response, who: Reader, application_id: UUID
+) -> ApplicationOut:
+    return _with_etag(response, await service.get(request.app.state.pool, who, application_id))
+
+
+@router.patch("/{application_id}", operation_id="updateApplication")
+async def update_application(
+    application_id: UUID,
+    body: ApplicationUpdateIn,
+    request: Request,
+    response: Response,
+    who: Writer,
+    if_match: Annotated[
+        str,
+        Header(max_length=20, description='The ETag you loaded, e.g. "3"; an older one gives 409'),
+    ],
+) -> ApplicationOut:
+    version = _version(if_match)
+    moved = await service.move(request.app.state.pool, who, application_id, version, body.stage)
+    return _with_etag(response, moved)
+
+
+def _version(if_match: str) -> int:
+    """Reads "3", W/"3" or 3. Weak and strong tags mean the same here: the row's version."""
+    tag = if_match.strip().removeprefix("W/").strip('"')
+    if not tag.isdigit():
+        raise InvalidVersionError
+    return int(tag)
+
+
+def _with_etag(response: Response, application: ApplicationOut) -> ApplicationOut:
+    response.headers["ETag"] = f'"{application.version}"'
+    return application

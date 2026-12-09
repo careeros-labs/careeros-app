@@ -1,0 +1,83 @@
+"""Database roles and grants. tests/platform/test_roles.py checks the live server against this."""
+
+LOGIN_ROLES = frozenset(
+    {
+        "careeros_migrator",
+        "careeros_app",
+        "careeros_queue",
+        "careeros_ingest",
+        "careeros_relay",
+        "careeros_matcher",
+    }
+)
+OWNER_ROLE = "careeros_owner"
+# Own the SECURITY DEFINER functions; nobody logs in as them and no role inherits their rights.
+AUTH_ROLE = "careeros_auth"
+FENCE_ROLE = "careeros_fence"
+NOTIFY_ROLE = "careeros_notify"
+KEYS_ROLE = "careeros_keys"
+LIMITS_ROLE = "careeros_limits"
+# Roles nobody can log in as. Extra ones made by other branches on a shared server do no harm.
+NOLOGIN_ROLES = frozenset({OWNER_ROLE, AUTH_ROLE, FENCE_ROLE, NOTIFY_ROLE, KEYS_ROLE, LIMITS_ROLE})
+_CRUD = frozenset({"SELECT", "INSERT", "UPDATE", "DELETE"})
+# Table privileges per role, added slice by slice.
+TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
+    "careeros_app": {
+        **{
+            t: frozenset({"SELECT"})
+            for t in (
+                "workspaces",
+                "users",
+                "memberships",
+                "auth_identities",
+                "companies",
+                "boards",
+            )
+        },
+        # Private jobs only: row-level security limits inserts to the request's own workspace.
+        "jobs": frozenset({"SELECT", "INSERT"}),
+        "job_facts": frozenset({"SELECT", "INSERT"}),
+        "sessions": frozenset({"SELECT", "INSERT"}),
+        "applications": frozenset({"SELECT", "INSERT"}),
+        "application_events": frozenset({"SELECT", "INSERT"}),
+        "profiles": frozenset({"SELECT", "INSERT"}),
+        # DELETE only for the two work-status facts (a restrictive policy), on withdrawn consent.
+        "profile_facts": frozenset({"SELECT", "INSERT", "DELETE"}),
+        "resumes": frozenset({"SELECT", "INSERT", "DELETE"}),
+        "saved_searches": frozenset({"SELECT", "INSERT", "DELETE"}),
+        "unsubscribe_tokens": frozenset({"INSERT"}),
+        "oauth_codes": frozenset({"INSERT"}),
+        # Own key only; UPDATE (column grant, not listed here) may only shred it.
+        "user_keys": frozenset({"SELECT", "INSERT"}),
+        # Append-only: a consent is never changed or deleted by the app.
+        "consents": frozenset({"SELECT", "INSERT"}),
+    },
+    "careeros_queue": {t: _CRUD for t in ("tasks", "leader_leases")},
+    "careeros_ingest": {
+        t: frozenset({"SELECT", "INSERT", "UPDATE"})
+        for t in ("companies", "boards", "jobs", "job_facts")
+    },
+}
+# The only users columns the app may UPDATE (never role, email, id or age_confirmed_18).
+APP_UPDATABLE_USER_COLUMNS = frozenset({"name", "country", "settings", "last_feed_visit_at"})
+# Functions the app may call, each run as a narrow role nobody can log in as. Nobody else may run
+# them.
+APP_FUNCTIONS: dict[str, str] = {
+    "identity_sign_in": AUTH_ROLE,
+    "session_resolve": AUTH_ROLE,
+    "magic_link_issue": AUTH_ROLE,
+    "magic_link_consume": AUTH_ROLE,
+    "oauth_code_use": AUTH_ROLE,
+    "oauth_grant_start": AUTH_ROLE,
+    "oauth_refresh": AUTH_ROLE,
+    "oauth_token_resolve": AUTH_ROLE,
+    "oauth_revoke": AUTH_ROLE,
+    "user_confirm_age_18": AUTH_ROLE,
+    "task_lease_is_current": FENCE_ROLE,
+    "digests_due": NOTIFY_ROLE,
+    "unsubscribe_owner": NOTIFY_ROLE,
+    "data_key_kek_ids": KEYS_ROLE,
+    "plaintext_owners": KEYS_ROLE,
+    # Counters are shared by everyone and used before sign-in; the app never reads them.
+    "rate_hit": LIMITS_ROLE,
+}

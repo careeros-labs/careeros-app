@@ -1,7 +1,8 @@
+import ipaddress
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import PostgresDsn
+from pydantic import PositiveInt, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -10,10 +11,73 @@ class Settings(BaseSettings):
 
     model_config = SettingsConfigDict(env_prefix="CAREEROS_", env_file=".env", extra="ignore")
 
-    env: str = "dev"
-    database_url: PostgresDsn = PostgresDsn("postgresql://localhost:5433/careeros")
+    # Anything other than "dev" is treated as a real server: secrets and a real mailer are required.
+    env: str = "production"
+    # Each database role logs in separately. A URL or a libpq "key=value" string.
+    database_url: str = "postgresql://careeros_app@localhost:5433/careeros"
+    migrate_database_url: str = "postgresql://careeros_migrator@localhost:5433/careeros"
+    queue_database_url: str = "postgresql://careeros_queue@localhost:5433/careeros"
+    ingest_database_url: str = "postgresql://careeros_ingest@localhost:5433/careeros"
     # The built web app (apps/web/build/client), served at /. Unset in dev, where Vite serves it.
     web_dir: Path | None = None
+    # Signs CSRF tokens. Required outside dev; dev falls back to a random key per process.
+    secret_key: SecretStr | None = None
+    # The master key (KEK) that locks each person's data key: 32 random bytes, base64. Required,
+    # dev too; changing it makes stored resumes and work status unreadable (platform/crypto.py).
+    data_key: SecretStr | None = None
+    # Public address of the web app, used in emailed links.
+    public_url: str = "http://localhost:5173"
+    # Public address of this API, used where a mail program calls it (one-click unsubscribe).
+    api_url: str = "http://localhost:8000"
+    # While only the founders use the app: comma-separated emails that may sign in. Empty = nobody.
+    allowed_emails: str = ""
+    # Outgoing mail (sign-in links). Unset outside dev means the app refuses to start.
+    smtp_host: str | None = None
+    smtp_port: int = 587
+    smtp_user: str | None = None
+    smtp_password: SecretStr | None = None
+    mail_from: str = "CareerOS <no-reply@careeros.example>"
+    # Browser-extension sign-in: comma-separated redirect addresses, matched exactly, e.g.
+    # https://<extension-id>.chromiumapp.org/cb. Empty = the extension cannot sign in.
+    extension_redirects: str = ""
+    # The terms and privacy notice people accept at sign-up. A new version asks everyone again.
+    terms_version: str = "draft-2026-12"
+    privacy_version: str = "draft-2026-12"
+    # Proxies in front of the API whose X-Forwarded-For we believe: comma-separated addresses or
+    # networks, e.g. 10.0.0.0/8. Empty = the header is ignored; the connection's address counts.
+    trusted_proxies: str = ""
+    # Rate limits: calls allowed per window (one minute, or one hour for job capture).
+    limit_email_start_per_ip: PositiveInt = 10
+    limit_email_verify_per_ip: PositiveInt = 10
+    limit_oauth_token_per_ip: PositiveInt = 30
+    limit_job_capture_per_user: PositiveInt = 30
+
+    @field_validator("trusted_proxies")
+    @classmethod
+    def _proxies_are_networks(cls, value: str) -> str:
+        try:
+            _networks(value)
+        except ValueError as exc:
+            raise ValueError(f"trusted_proxies: {exc}") from exc
+        return value
+
+    @property
+    def allowed_email_set(self) -> frozenset[str]:
+        return frozenset(e.strip().lower() for e in self.allowed_emails.split(",") if e.strip())
+
+    @property
+    def extension_redirect_set(self) -> frozenset[str]:
+        return frozenset(u.strip() for u in self.extension_redirects.split(",") if u.strip())
+
+    @property
+    def trusted_proxy_networks(self) -> tuple[ipaddress.IPv4Network | ipaddress.IPv6Network, ...]:
+        return _networks(self.trusted_proxies)
+
+
+def _networks(value: str) -> tuple[ipaddress.IPv4Network | ipaddress.IPv6Network, ...]:
+    return tuple(
+        ipaddress.ip_network(n.strip(), strict=False) for n in value.split(",") if n.strip()
+    )
 
 
 @lru_cache
