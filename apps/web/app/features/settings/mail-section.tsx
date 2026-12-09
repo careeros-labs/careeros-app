@@ -14,6 +14,7 @@ import { PrimaryButton, SecondaryButton } from "../../components/button";
 import { Checkbox } from "../../components/checkbox";
 import { errorCode } from "../auth/query-client";
 import { arrivedAgo, useNow } from "../jobs/from-mail";
+import { GmailDraftsSwitch } from "./gmail-drafts";
 
 // Why Google sent the person back without a connection (?mail_error=<code>), in plain words.
 const BACK_FROM_GOOGLE: Record<string, string> = {
@@ -26,6 +27,8 @@ const BACK_FROM_GOOGLE: Record<string, string> = {
   google_unavailable: "Google did not answer. Try again in a minute.",
   not_configured: "Connecting Gmail is not set up on this server.",
   rate_limited: "Too many tries. Wait a minute and try again.",
+  drafts_not_granted:
+    "Google did not allow CareerOS to make drafts, so Save reply drafts to Gmail stays off. Reading your mail still works.",
 };
 const TRY_AGAIN = "Gmail could not be connected. Try again.";
 
@@ -117,11 +120,12 @@ export function MailSection() {
       reading_broken,
       skip_streak,
     } = status.data;
-    const { older_mail, keep_mail } = status.data;
+    const { older_mail, keep_mail, drafts_enabled } = status.data;
     body = (
       <>
         <p>
-          Connected: <bdi className="font-medium">{address}</bdi>, read only
+          Connected: <bdi className="font-medium">{address}</bdi>,{" "}
+          {drafts_enabled ? "read and reply drafts" : "read only"}
           {connected_at && `, since ${since.format(new Date(connected_at))}`}.
         </p>
         {needs_reconnect ? (
@@ -130,7 +134,7 @@ export function MailSection() {
               Google stopped CareerOS from reading this mailbox (the access was removed or has
               expired). Connect Gmail again to keep getting jobs from your mail.
             </p>
-            <PrimaryButton disabled={connect.isPending} onClick={() => connect.mutate()}>
+            <PrimaryButton disabled={connect.isPending} onClick={() => connect.mutate({})}>
               {connect.isPending ? "Opening Google…" : "Connect Gmail again"}
             </PrimaryButton>
           </>
@@ -177,6 +181,7 @@ export function MailSection() {
               checked={paused}
               onChange={(value) => pause.mutate({ data: { paused: value } })}
             />
+            <GmailDraftsSwitch on={drafts_enabled} onChange={() => void status.refetch()} />
             {pause.isError && (
               <p role="alert" className="text-danger">
                 Could not change this. Try again.
@@ -232,7 +237,7 @@ export function MailSection() {
   } else if (status.data.can_connect) {
     body = (
       <>
-        <PrimaryButton disabled={connect.isPending} onClick={() => connect.mutate()}>
+        <PrimaryButton disabled={connect.isPending} onClick={() => connect.mutate({})}>
           {connect.isPending ? "Opening Google…" : "Connect Gmail"}
         </PrimaryButton>
         {connect.isError && (
@@ -253,12 +258,15 @@ export function MailSection() {
       </h2>
       <p className="text-muted">
         Connect Gmail so vendor requirements and job alerts from your mail show up as jobs. CareerOS
-        asks only to read your mail: it cannot send, change or delete anything. Only job mail is
-        kept, locked with your own key, until you delete it or for the time you choose below. What
-        it reads from Google is used as the Google API Services User Data Policy says, including its
-        Limited Use rules.
+        asks to read your mail, and to make drafts only if you turn that on below. It never sends,
+        changes or deletes anything. Only job mail is kept, locked with your own key, until you
+        delete it or for the time you choose below. What it reads from Google is used as the Google
+        API Services User Data Policy says, including its Limited Use rules.
       </p>
       {params.get("mail") === "connected" && <output>Gmail is connected.</output>}
+      {params.get("mail") === "drafts_on" && (
+        <output>CareerOS can now put replies in your Gmail Drafts. It never sends; you do.</output>
+      )}
       {backError && (
         <p role="alert" className="text-danger">
           {BACK_FROM_GOOGLE[backError] ?? TRY_AGAIN}

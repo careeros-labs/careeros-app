@@ -13,9 +13,9 @@ const outreach = makeMail({
 });
 const DRAFT = "Hello,\n\n<b>Thank you</b> for your email about this role.\n\nBest regards,\nRavi";
 
-function opened(mail = outreach, drafted?: (body: unknown) => Response) {
+function opened(mail = outreach, drafted?: (body: unknown) => Response, status = CONNECTED) {
   server.use(
-    http.get("/api/v1/mail/status", () => HttpResponse.json(CONNECTED)),
+    http.get("/api/v1/mail/status", () => HttpResponse.json(status)),
     http.get("/api/v1/mail/messages", () =>
       HttpResponse.json({ items: [mail], next_cursor: null }),
     ),
@@ -108,5 +108,39 @@ describe("Reply draft", () => {
       "No reply draft: It shows a scam sign: asks you to pay a fee.",
     );
     expect(screen.queryByRole("textbox", { name: /Your reply/ })).toBeNull();
+  });
+
+  it("saves the edited reply to Gmail Drafts when the person turned that on", async () => {
+    const saved: unknown[] = [];
+    server.use(
+      http.post("/api/v1/mail/messages/:id/draft/gmail", async ({ request }) => {
+        saved.push(await request.json());
+        return HttpResponse.json({
+          draft_id: "r-draft-7",
+          open_url: "https://mail.google.com/mail/#drafts",
+        });
+      }),
+    );
+    opened(outreach, undefined, { ...CONNECTED, drafts_enabled: true });
+
+    fireEvent.click(await screen.findByRole("button", { name: "Draft a reply" }));
+    const box = await screen.findByRole<HTMLTextAreaElement>("textbox", { name: /Your reply/ });
+    fireEvent.change(box, { target: { value: `${DRAFT}\nPS: edited` } });
+    fireEvent.click(await screen.findByRole("button", { name: "Save to Gmail Drafts" }));
+
+    await waitFor(() => expect(saved).toEqual([{ text: `${DRAFT}\nPS: edited` }]));
+    expect(await screen.findByText(/Saved in your Gmail Drafts/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Open Gmail drafts" }).getAttribute("href")).toBe(
+      "https://mail.google.com/mail/#drafts",
+    );
+  });
+
+  it("offers no Save to Gmail Drafts while that is off", async () => {
+    opened();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Draft a reply" }));
+    await screen.findByRole("textbox", { name: /Your reply/ });
+    expect(screen.getByRole("button", { name: "Copy" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Save to Gmail Drafts" })).toBeNull();
   });
 });

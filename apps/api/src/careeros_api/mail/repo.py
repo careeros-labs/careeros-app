@@ -61,6 +61,17 @@ async def account(conn: AsyncConnection, kek: Kek, who: Scope) -> Account | None
     return Account(row[0], token, row[2], list(row[3]), row[4], list(row[5]))
 
 
+async def drafts_on(conn: AsyncConnection, who: Scope, compose: str) -> bool:
+    """Save reply drafts to Gmail is on and the granted scopes include `compose`."""
+    cur = await conn.execute(
+        "SELECT drafts_enabled AND %s = ANY(scopes) FROM mail_accounts"
+        " WHERE workspace_id = %s AND user_id = %s",
+        (compose, who.workspace_id, who.user_id),
+    )
+    row = await cur.fetchone()
+    return bool(row and row[0])
+
+
 async def paused(conn: AsyncConnection, who: Scope) -> bool:
     cur = await conn.execute(
         "SELECT paused FROM mail_accounts WHERE workspace_id = %s AND user_id = %s",

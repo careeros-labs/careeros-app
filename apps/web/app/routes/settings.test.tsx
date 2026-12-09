@@ -458,6 +458,79 @@ describe("Mail", () => {
     expect(within(section).getByRole("status").textContent).toBe("Gmail is connected.");
   });
 
+  it("turns Save reply drafts to Gmail on by asking Google for the drafts permission", async () => {
+    const google = "https://accounts.google.com/o/oauth2/v2/auth?scope=gmail.compose";
+    const asked: string[] = [];
+    server.use(
+      http.get("/api/v1/mail/status", () => HttpResponse.json(CONNECTED)),
+      http.patch("/api/v1/mail", () =>
+        HttpResponse.json({ error: { code: "mail_scope_missing", message: "" } }, { status: 409 }),
+      ),
+      http.post("/api/v1/mail/connect/google", ({ request }) => {
+        asked.push(new URL(request.url).search);
+        return HttpResponse.json({ authorization_url: google });
+      }),
+    );
+    const assign = vi.spyOn(window.location, "assign").mockImplementation(() => {});
+    open();
+    const section = await screen.findByRole("region", { name: "Mail" });
+    const box = await within(section).findByRole("checkbox", {
+      name: "Save reply drafts to Gmail",
+    });
+    expect(section.textContent).toMatch(/It never sends; you do\./);
+
+    fireEvent.click(box);
+
+    await vi.waitFor(() => expect(assign).toHaveBeenCalledWith(google));
+    expect(asked).toEqual(["?drafts=true"]);
+    expect(within(section).queryByRole("alert")).toBeNull();
+    assign.mockRestore();
+  });
+
+  it("turns Save reply drafts to Gmail off without going to Google", async () => {
+    let status: MailStatusOut = { ...CONNECTED, drafts_enabled: true };
+    const sent: unknown[] = [];
+    let asked = 0;
+    server.use(
+      http.get("/api/v1/mail/status", () => HttpResponse.json(status)),
+      http.patch("/api/v1/mail", async ({ request }) => {
+        const body = (await request.json()) as { drafts_enabled: boolean };
+        sent.push(body);
+        status = { ...status, drafts_enabled: body.drafts_enabled };
+        return HttpResponse.json(status);
+      }),
+      http.post("/api/v1/mail/connect/google", () => {
+        asked += 1;
+        return HttpResponse.json({ authorization_url: "https://accounts.google.com/" });
+      }),
+    );
+    open();
+    const section = await screen.findByRole("region", { name: "Mail" });
+    const box = await within(section).findByRole("checkbox", {
+      name: "Save reply drafts to Gmail",
+    });
+    expect((box as HTMLInputElement).checked).toBe(true);
+
+    fireEvent.click(box);
+
+    await waitFor(() => expect(sent).toEqual([{ drafts_enabled: false }]));
+    await waitFor(() => expect((box as HTMLInputElement).checked).toBe(false));
+    expect(asked).toBe(0);
+  });
+
+  it("says whether Google gave the drafts permission", async () => {
+    server.use(http.get("/api/v1/mail/status", () => HttpResponse.json(CONNECTED)));
+    const { unmount } = open("/settings?mail_error=drafts_not_granted");
+    const section = await screen.findByRole("region", { name: "Mail" });
+    expect(within(section).getByRole("alert").textContent).toMatch(
+      /did not allow CareerOS to make drafts/,
+    );
+    unmount();
+    open("/settings?mail=drafts_on");
+    const done = await screen.findByRole("region", { name: "Mail" });
+    expect(within(done).getByRole("status").textContent).toMatch(/Gmail Drafts/);
+  });
+
   it("says in plain words why Google sent the person back without a connection", async () => {
     open("/settings?mail_error=scope_missing");
     const section = await screen.findByRole("region", { name: "Mail" });

@@ -32,6 +32,7 @@ export const NO_MAILBOX: MailStatusOut = {
   last_checked_at: null,
   needs_reconnect: false,
   paused: false,
+  drafts_enabled: false,
   keep_mail: "until_deleted",
   older_mail: null,
   last_run: null,

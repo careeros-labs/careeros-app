@@ -70,6 +70,7 @@ class Settings(BaseSettings):
     limit_account_export_per_user: PositiveInt = 3
     # "Sync now" presses per person a minute.
     limit_mail_sync_per_user: PositiveInt = 1
+    limit_gmail_drafts_per_user: PositiveInt = 50  # a day
     # How often the scheduler syncs each connected mailbox, in minutes.
     mail_sync_minutes: PositiveInt = 15
     # How often the scheduler asks Gmail's history whether each mailbox has new mail, in seconds.

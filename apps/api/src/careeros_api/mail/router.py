@@ -1,5 +1,5 @@
-"""Mail endpoints: connect Gmail read-only, its status, sync now, disconnect, and the job-mail
-inbox with its suggestions."""
+"""Mail endpoints: connect Gmail read-only, its status, sync now, disconnect, the job-mail inbox
+with its suggestions, and reply drafts (to copy, or saved into Gmail Drafts)."""
 
 import hmac
 import logging
@@ -19,6 +19,8 @@ from careeros_api.mail.schemas import (
     MailConnectOut,
     MailDraftIn,
     MailDraftOut,
+    MailGmailDraftIn,
+    MailGmailDraftOut,
     MailMessageDetailOut,
     MailMessageListOut,
     MailMessageOut,
@@ -58,18 +60,25 @@ def _pool(request: Request) -> AsyncConnectionPool:
     responses={403: {"model": ErrorOut}, 503: {"model": ErrorOut}},
 )
 async def connect_gmail(
-    request: Request, response: Response, who: Annotated[Principal, Depends(signed_in_write)]
+    request: Request,
+    response: Response,
+    who: Annotated[Principal, Depends(signed_in_write)],
+    drafts: Annotated[
+        bool,
+        Query(description="Turn Save reply drafts to Gmail on: also ask for gmail.compose"),
+    ] = False,
 ) -> MailConnectOut:
     """The Google page that asks to read this person's Gmail (gmail.readonly only, offline,
-    PKCE); the web app opens it as a full-page visit. 403 not_allowed when the person's address
-    is not on CAREEROS_GMAIL_ALLOWED_EMAILS (empty = nobody); 503 not_configured without a
-    Google client."""
+    PKCE); the web app opens it as a full-page visit. drafts=true also asks for gmail.compose,
+    to put reply drafts in the person's Gmail Drafts (never to send). 403 not_allowed when the
+    person's address is not on CAREEROS_GMAIL_ALLOWED_EMAILS (empty = nobody); 503
+    not_configured without a Google client."""
     settings = request.app.state.settings
     if not settings.google_sign_in:
         raise MailNotConfiguredError
     if not await service.may_connect(_pool(request), settings, who):
         raise NotAllowedError
-    flow = gmail.new_flow(who.user_id)
+    flow = gmail.new_flow(who.user_id, drafts)
     response.set_cookie(
         GMAIL_COOKIE,
         gmail.seal(request.app.state.secret, flow),
@@ -87,7 +96,12 @@ async def connect_gmail(
     operation_id="finishGmailConnect",
     status_code=302,
     response_class=RedirectResponse,
-    responses={302: {"description": "To /settings?mail=connected or /settings?mail_error=<code>"}},
+    responses={
+        302: {
+            "description": "To /settings?mail=connected (or mail=drafts_on) or"
+            " /settings?mail_error=<code>"
+        }
+    },
 )
 async def finish_gmail_connect(
     request: Request,
@@ -96,26 +110,27 @@ async def finish_gmail_connect(
     error: Annotated[str | None, Query(max_length=200)] = None,
 ) -> Response:
     """Google sends the browser here. Connected: the refresh token is stored sealed and the browser
-    goes to /settings?mail=connected. Otherwise /settings?mail_error= with one of not_configured,
-    unauthenticated, acceptance_required, rate_limited, denied, bad_state, wrong_person,
-    google_unavailable, bad_token, scope_missing, not_allowed, internal."""
+    goes to /settings?mail=connected, or mail=drafts_on when drafts were asked for and granted.
+    Otherwise /settings?mail_error= with one of not_configured, unauthenticated,
+    acceptance_required, rate_limited, denied, bad_state, wrong_person, google_unavailable,
+    bad_token, scope_missing, not_allowed, internal, or drafts_not_granted (mail reading stays
+    connected, drafts stay off)."""
     try:
-        await _connect(request, code, state, error)
+        done = await _connect(request, code, state, error)
     except GoogleError as exc:
         target = f"{SETTINGS_PAGE}?mail_error={exc.code}"
     except KNOWN_FAILURES as exc:  # a person lands here from Google; a 500 page strands them
         logger.warning("mail.connect_failed", extra={"error": type(exc).__name__})
         target = f"{SETTINGS_PAGE}?mail_error=internal"
     else:
-        target = f"{SETTINGS_PAGE}?mail=connected"
+        target = f"{SETTINGS_PAGE}?{done}"
     response = RedirectResponse(target, status_code=302)
     response.delete_cookie(GMAIL_COOKIE, path="/", secure=True, httponly=True, samesite="lax")
     return response
 
 
-async def _connect(
-    request: Request, code: str | None, state: str | None, error: str | None
-) -> None:
+async def _connect(request: Request, code: str | None, state: str | None, error: str | None) -> str:
+    """The query that says how it went."""
     app = request.app
     settings = app.state.settings
     if not settings.google_sign_in:
@@ -134,15 +149,20 @@ async def _connect(
     http = app.state.google_http
     answer = await swap_code(settings, http, code, flow.verifier, gmail.callback_url(settings))
     try:
-        scopes, refresh_token = _granted(answer)
+        grant = _granted(answer)
         found = await identity_in(settings, http, app.state.google_keys, answer, flow.nonce)
         if found.email not in settings.gmail_allowed_set:
             raise GoogleError("not_allowed")
-        await service.save(_pool(request), app.state.kek, who, found.email, scopes, refresh_token)
+        if not flow.drafts:
+            await service.save(_pool(request), app.state.kek, who, found.email, *grant)
+            return "mail=connected"
+        on = await service.save_with_drafts(_pool(request), app.state.kek, who, found.email, *grant)
     except KNOWN_FAILURES:
         # Not kept, so not left valid at Google either.
         await _revoke_unused(http, answer, who)
         raise
+    # Without gmail.compose the grant still reads mail: it is kept, never revoked.
+    return "mail=drafts_on" if on else "mail_error=drafts_not_granted"
 
 
 async def _revoke_unused(
@@ -281,6 +301,31 @@ async def draft_mail_reply(
     state = request.app.state
     google = inbox.Google(state.settings, state.google_http)
     return await inbox.draft(state.pool, state.kek, google, who, mail_id, body.interested)
+
+
+@router.post(
+    "/messages/{mail_id}/draft/gmail",
+    operation_id="saveMailReplyToGmail",
+    responses={**INBOX_ERRORS, 409: {"model": ErrorOut}, 502: {"model": ErrorOut}},
+)
+async def save_mail_reply_to_gmail(
+    mail_id: UUID,
+    body: MailGmailDraftIn,
+    request: Request,
+    who: Annotated[Principal, Depends(signed_in_write)],
+) -> MailGmailDraftOut:
+    """Put the reply into the person's Gmail Drafts folder (cookie + CSRF), as a reply in the
+    mail's thread to the address it came from only, plain text, links taken out, no attachments.
+    The person opens it in Gmail and sends it; CareerOS never sends and keeps nothing. Needs Save
+    reply drafts to Gmail on (409 mail_scope_missing, also when Google refuses the draft). The
+    reply rules decide again on the mail as it is now (409 draft_not_allowed with
+    details.reason, as for draftMailReply). A daily limit per person (429 rate_limited with
+    Retry-After); other errors as for getMailMessage."""
+    state = request.app.state
+    limit = state.settings.limit_gmail_drafts_per_user
+    await limits.enforce(request, "gmail_draft:user", str(who.user_id), limit, limits.DAY)
+    google = inbox.Google(state.settings, state.google_http)
+    return await inbox.save_to_gmail(state.pool, state.kek, google, who, mail_id, body)
 
 
 @router.post(
