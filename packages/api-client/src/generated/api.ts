@@ -347,6 +347,14 @@ export interface ContactDetails {
   years_experience?: number | null;
 }
 
+export interface ExtensionOut {
+  created_at: string;
+  end_date: string;
+  from_date: string | null;
+  id: string;
+  rate_amount: string | null;
+}
+
 export type RateChangePeriod = typeof RateChangePeriod[keyof typeof RateChangePeriod];
 
 
@@ -390,6 +398,9 @@ export interface ContractOut {
   client: string | null;
   created_at: string;
   end_date: string | null;
+  end_reason?: string | null;
+  /** Oldest first */
+  extensions?: ExtensionOut[];
   id: string;
   net_days: number | null;
   offer_id: string | null;
@@ -405,6 +416,23 @@ export interface ContractOut {
 export interface ContractListOut {
   items: ContractOut[];
   next_cursor: string | null;
+}
+
+export type ContractPatchStatus = typeof ContractPatchStatus[keyof typeof ContractPatchStatus] | null;
+
+
+export const ContractPatchStatus = {
+  ended: 'ended',
+  cut_early: 'cut_early',
+  converted: 'converted',
+} as const;
+
+/**
+ * Extended is set by adding an extension, never here.
+ */
+export interface ContractPatch {
+  end_reason?: string | null;
+  status?: ContractPatchStatus;
 }
 
 export interface CoverLetterIn {
@@ -519,6 +547,13 @@ export interface ExportControlFact {
   quote?: string | null;
   source?: ExportControlFactSource;
   value?: 'mentioned' | null;
+}
+
+export interface ExtensionIn {
+  end_date: string;
+  /** When the new rate starts */
+  from_date?: string | null;
+  rate_amount?: number | string | null;
 }
 
 export type RateFloorOutputPeriod = typeof RateFloorOutputPeriod[keyof typeof RateFloorOutputPeriod];
@@ -1315,6 +1350,31 @@ export interface RateConvertOut {
   note: string;
 }
 
+export type ReminderOutDaysBefore = typeof ReminderOutDaysBefore[keyof typeof ReminderOutDaysBefore];
+
+
+export const ReminderOutDaysBefore = {
+  NUMBER_60: 60,
+  NUMBER_45: 45,
+  NUMBER_30: 30,
+  NUMBER_0: 0,
+} as const;
+
+export interface ReminderOut {
+  client: string | null;
+  contract_id: string;
+  days_before: ReminderOutDaysBefore;
+  due_on: string;
+  end_date: string;
+  message: string;
+  /** At 45 days: no written extension yet */
+  no_extension: boolean;
+}
+
+export interface ReminderListOut {
+  items: ReminderOut[];
+}
+
 export interface ResumeLine {
   n: number;
   text: string;
@@ -1832,6 +1892,11 @@ export type CompareOffersParams = {
    * @maxItems 4
    */
   ids: string[];
+};
+
+export type ListRemindersParams = {
+  /** Default: 60 days from today */
+  before?: string | null;
 };
 
 export type ListRtrsParams = {
@@ -2567,7 +2632,7 @@ export const getListContractsQueryKey = (params?: ListContractsParams,) => {
     }
 
 
-export const getListContractsQueryOptions = <TData = Awaited<ReturnType<typeof listContracts>>, TError = ErrorOut | HTTPValidationError>(params?: ListContractsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listContracts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+export const getListContractsQueryOptions = <TData = Awaited<ReturnType<typeof listContracts>>, TError = ErrorOut>(params?: ListContractsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listContracts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -2586,14 +2651,14 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type ListContractsQueryResult = NonNullable<Awaited<ReturnType<typeof listContracts>>>
-export type ListContractsQueryError = ErrorOut | HTTPValidationError
+export type ListContractsQueryError = ErrorOut
 
 
 /**
  * Newest first.
  * @summary List Contracts
  */
-export function useListContracts<TData = Awaited<ReturnType<typeof listContracts>>, TError = ErrorOut | HTTPValidationError>(
+export function useListContracts<TData = Awaited<ReturnType<typeof listContracts>>, TError = ErrorOut>(
  params: undefined |  ListContractsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listContracts>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listContracts>>,
@@ -2607,7 +2672,7 @@ export function useListContracts<TData = Awaited<ReturnType<typeof listContracts
  * Newest first.
  * @summary List Contracts
  */
-export function useListContracts<TData = Awaited<ReturnType<typeof listContracts>>, TError = ErrorOut | HTTPValidationError>(
+export function useListContracts<TData = Awaited<ReturnType<typeof listContracts>>, TError = ErrorOut>(
  params?: ListContractsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listContracts>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listContracts>>,
@@ -2621,7 +2686,7 @@ export function useListContracts<TData = Awaited<ReturnType<typeof listContracts
  * Newest first.
  * @summary List Contracts
  */
-export function useListContracts<TData = Awaited<ReturnType<typeof listContracts>>, TError = ErrorOut | HTTPValidationError>(
+export function useListContracts<TData = Awaited<ReturnType<typeof listContracts>>, TError = ErrorOut>(
  params?: ListContractsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listContracts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -2629,7 +2694,7 @@ export function useListContracts<TData = Awaited<ReturnType<typeof listContracts
  * Newest first.
  * @summary List Contracts
  */
-export function useListContracts<TData = Awaited<ReturnType<typeof listContracts>>, TError = ErrorOut | HTTPValidationError>(
+export function useListContracts<TData = Awaited<ReturnType<typeof listContracts>>, TError = ErrorOut>(
  params?: ListContractsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listContracts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -2680,7 +2745,7 @@ export const getGetContractQueryKey = (contractId: string,) => {
     }
 
 
-export const getGetContractQueryOptions = <TData = Awaited<ReturnType<typeof getContract>>, TError = ErrorOut | HTTPValidationError>(contractId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContract>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+export const getGetContractQueryOptions = <TData = Awaited<ReturnType<typeof getContract>>, TError = ErrorOut>(contractId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContract>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -2699,11 +2764,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type GetContractQueryResult = NonNullable<Awaited<ReturnType<typeof getContract>>>
-export type GetContractQueryError = ErrorOut | HTTPValidationError
+export type GetContractQueryError = ErrorOut
 
 
 /** @summary Get Contract */
-export function useGetContract<TData = Awaited<ReturnType<typeof getContract>>, TError = ErrorOut | HTTPValidationError>(
+export function useGetContract<TData = Awaited<ReturnType<typeof getContract>>, TError = ErrorOut>(
  contractId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContract>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getContract>>,
@@ -2714,7 +2779,7 @@ export function useGetContract<TData = Awaited<ReturnType<typeof getContract>>, 
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /** @summary Get Contract */
-export function useGetContract<TData = Awaited<ReturnType<typeof getContract>>, TError = ErrorOut | HTTPValidationError>(
+export function useGetContract<TData = Awaited<ReturnType<typeof getContract>>, TError = ErrorOut>(
  contractId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContract>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getContract>>,
@@ -2725,12 +2790,12 @@ export function useGetContract<TData = Awaited<ReturnType<typeof getContract>>, 
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /** @summary Get Contract */
-export function useGetContract<TData = Awaited<ReturnType<typeof getContract>>, TError = ErrorOut | HTTPValidationError>(
+export function useGetContract<TData = Awaited<ReturnType<typeof getContract>>, TError = ErrorOut>(
  contractId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContract>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /** @summary Get Contract */
-export function useGetContract<TData = Awaited<ReturnType<typeof getContract>>, TError = ErrorOut | HTTPValidationError>(
+export function useGetContract<TData = Awaited<ReturnType<typeof getContract>>, TError = ErrorOut>(
  contractId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContract>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -2747,6 +2812,162 @@ export function useGetContract<TData = Awaited<ReturnType<typeof getContract>>, 
 
 
 
+
+export const getUpdateContractUrl = (contractId: string,) => {
+
+
+
+
+  return `/api/v1/contracts/${contractId}`
+}
+
+/**
+ * Mark it ended, cut early or converted, with an optional reason.
+ * @summary Update Contract
+ */
+export const updateContract = async (contractId: string,
+    contractPatch: ContractPatch, options?: Parameters<typeof apiFetch>[1]): Promise<ContractOut> => {
+
+  return apiFetch<ContractOut>(getUpdateContractUrl(contractId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(contractPatch)
+  }
+);}
+
+
+
+
+
+export const getUpdateContractMutationKey = () => ['updateContract'] as const;
+
+export const getUpdateContractMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateContract>>, TError,UpdateContractMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateContract>>, TError,UpdateContractMutationVariables, TContext> => {
+
+const mutationKey = getUpdateContractMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateContract>>, UpdateContractMutationVariables> = (props) => {
+          const {contractId,data} = props ?? {};
+
+          return  updateContract(contractId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateContractMutationResult = NonNullable<Awaited<ReturnType<typeof updateContract>>>
+    export type UpdateContractMutationBody = ContractPatch
+    export type UpdateContractMutationError = ErrorOut
+    export type UpdateContractMutationVariables = {contractId: string;data: ContractPatch}
+
+    /**
+ * Mark it ended, cut early or converted, with an optional reason.
+ * @summary Update Contract
+ */
+export const useUpdateContract = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateContract>>, TError,UpdateContractMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateContract>>,
+        TError,
+        UpdateContractMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateContractMutationOptions(options), queryClient);
+    }
+
+export const getExtendContractUrl = (contractId: string,) => {
+
+
+
+
+  return `/api/v1/contracts/${contractId}/extensions`
+}
+
+/**
+ * A new end date (later than the current one), and a new rate when it changes. Each extension
+ * is kept as its own row. 422 when the contract has ended or the date is not later.
+ * @summary Extend Contract
+ */
+export const extendContract = async (contractId: string,
+    extensionIn: ExtensionIn, options?: Parameters<typeof apiFetch>[1]): Promise<ContractOut> => {
+
+  return apiFetch<ContractOut>(getExtendContractUrl(contractId),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(extensionIn)
+  }
+);}
+
+
+
+
+
+export const getExtendContractMutationKey = () => ['extendContract'] as const;
+
+export const getExtendContractMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof extendContract>>, TError,ExtendContractMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof extendContract>>, TError,ExtendContractMutationVariables, TContext> => {
+
+const mutationKey = getExtendContractMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof extendContract>>, ExtendContractMutationVariables> = (props) => {
+          const {contractId,data} = props ?? {};
+
+          return  extendContract(contractId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ExtendContractMutationResult = NonNullable<Awaited<ReturnType<typeof extendContract>>>
+    export type ExtendContractMutationBody = ExtensionIn
+    export type ExtendContractMutationError = ErrorOut
+    export type ExtendContractMutationVariables = {contractId: string;data: ExtensionIn}
+
+    /**
+ * A new end date (later than the current one), and a new rate when it changes. Each extension
+ * is kept as its own row. 422 when the contract has ended or the date is not later.
+ * @summary Extend Contract
+ */
+export const useExtendContract = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof extendContract>>, TError,ExtendContractMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof extendContract>>,
+        TError,
+        ExtendContractMutationVariables,
+        TContext
+      > => {
+      return useMutation(getExtendContractMutationOptions(options), queryClient);
+    }
 
 export const getGetDocumentUrl = (documentId: string,) => {
 
@@ -5744,6 +5965,132 @@ export const useConvertRate = <TError = ErrorOut,
       > => {
       return useMutation(getConvertRateMutationOptions(options), queryClient);
     }
+
+export const getListRemindersUrl = (params?: ListRemindersParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/reminders?${stringifiedParams}` : `/api/v1/reminders`
+}
+
+/**
+ * Contract-end reminders from today up to `before`: 60, 45 and 30 days before each running
+ * contract's end date and on the last day, soonest first.
+ * @summary List Reminders
+ */
+export const listReminders = async (params?: ListRemindersParams, options?: Parameters<typeof apiFetch>[1]): Promise<ReminderListOut> => {
+
+  return apiFetch<ReminderListOut>(getListRemindersUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListRemindersQueryKey = (params?: ListRemindersParams,) => {
+    return [
+    `/api/v1/reminders`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListRemindersQueryOptions = <TData = Awaited<ReturnType<typeof listReminders>>, TError = ErrorOut>(params?: ListRemindersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listReminders>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListRemindersQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listReminders>>> = ({ signal }) => listReminders(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listReminders>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListRemindersQueryResult = NonNullable<Awaited<ReturnType<typeof listReminders>>>
+export type ListRemindersQueryError = ErrorOut
+
+
+/**
+ * Contract-end reminders from today up to `before`: 60, 45 and 30 days before each running
+ * contract's end date and on the last day, soonest first.
+ * @summary List Reminders
+ */
+export function useListReminders<TData = Awaited<ReturnType<typeof listReminders>>, TError = ErrorOut>(
+ params: undefined |  ListRemindersParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listReminders>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listReminders>>,
+          TError,
+          Awaited<ReturnType<typeof listReminders>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Contract-end reminders from today up to `before`: 60, 45 and 30 days before each running
+ * contract's end date and on the last day, soonest first.
+ * @summary List Reminders
+ */
+export function useListReminders<TData = Awaited<ReturnType<typeof listReminders>>, TError = ErrorOut>(
+ params?: ListRemindersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listReminders>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listReminders>>,
+          TError,
+          Awaited<ReturnType<typeof listReminders>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Contract-end reminders from today up to `before`: 60, 45 and 30 days before each running
+ * contract's end date and on the last day, soonest first.
+ * @summary List Reminders
+ */
+export function useListReminders<TData = Awaited<ReturnType<typeof listReminders>>, TError = ErrorOut>(
+ params?: ListRemindersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listReminders>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Contract-end reminders from today up to `before`: 60, 45 and 30 days before each running
+ * contract's end date and on the last day, soonest first.
+ * @summary List Reminders
+ */
+export function useListReminders<TData = Awaited<ReturnType<typeof listReminders>>, TError = ErrorOut>(
+ params?: ListRemindersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listReminders>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListRemindersQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getListResumesUrl = () => {
 

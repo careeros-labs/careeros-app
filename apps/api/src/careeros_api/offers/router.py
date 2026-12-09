@@ -1,5 +1,6 @@
 """The rate converter (pure maths, nothing stored) and offer cards with a side-by-side compare."""
 
+from datetime import date
 from typing import Annotated
 from uuid import UUID
 
@@ -11,6 +12,8 @@ from careeros_api.offers.schemas import (
     AcceptIn,
     ContractListOut,
     ContractOut,
+    ContractPatch,
+    ExtensionIn,
     OfferCompareOut,
     OfferIn,
     OfferListOut,
@@ -18,8 +21,9 @@ from careeros_api.offers.schemas import (
     OfferPatch,
     RateConvertIn,
     RateConvertOut,
+    ReminderListOut,
 )
-from careeros_api.platform.errors import ErrorOut, IdempotencyKeyRequiredError
+from careeros_api.platform.errors import ErrorOut, IdempotencyKeyRequiredError, NotBuiltError
 from careeros_api.platform.pagination import DEFAULT_LIMIT, MAX_LIMIT
 
 router = APIRouter(
@@ -139,6 +143,7 @@ contracts_router = APIRouter(
     prefix="/api/v1/contracts",
     tags=["offers"],
     responses={
+        422: {"model": ErrorOut},
         401: {"model": ErrorOut},
         403: {"model": ErrorOut},
         404: {"model": ErrorOut},
@@ -160,3 +165,38 @@ async def list_contracts(
 @contracts_router.get("/{contract_id}", operation_id="getContract")
 async def get_contract(contract_id: UUID, request: Request, who: Reader) -> ContractOut:
     return await contracts.get_contract(request.app.state.pool, who, contract_id)
+
+
+@contracts_router.patch("/{contract_id}", operation_id="updateContract")
+async def update_contract(contract_id: UUID, body: ContractPatch, who: Writer) -> ContractOut:
+    """Mark it ended, cut early or converted, with an optional reason."""
+    raise NotBuiltError
+
+
+@contracts_router.post("/{contract_id}/extensions", operation_id="extendContract", status_code=201)
+async def extend_contract(contract_id: UUID, body: ExtensionIn, who: Writer) -> ContractOut:
+    """A new end date (later than the current one), and a new rate when it changes. Each extension
+    is kept as its own row. 422 when the contract has ended or the date is not later."""
+    raise NotBuiltError
+
+
+reminders_router = APIRouter(
+    prefix="/api/v1/reminders",
+    tags=["offers"],
+    responses={
+        401: {"model": ErrorOut},
+        403: {"model": ErrorOut},
+        422: {"model": ErrorOut},
+        501: {"model": ErrorOut},
+    },
+)
+
+
+@reminders_router.get("", operation_id="listReminders")
+async def list_reminders(
+    who: Reader,
+    before: Annotated[date | None, Query(description="Default: 60 days from today")] = None,
+) -> ReminderListOut:
+    """Contract-end reminders from today up to `before`: 60, 45 and 30 days before each running
+    contract's end date and on the last day, soonest first."""
+    raise NotBuiltError

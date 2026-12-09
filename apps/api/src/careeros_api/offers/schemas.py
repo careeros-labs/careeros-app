@@ -190,8 +190,47 @@ class ContractOut(BaseModel):
     net_days: int | None
     created_at: datetime
     undo_until: datetime | None = Field(description="Accept can be undone until then; null after")
+    end_reason: str | None = None
+    extensions: list[ExtensionOut] = Field(default=[], description="Oldest first")
 
 
 class ContractListOut(BaseModel):
     items: list[ContractOut]
     next_cursor: str | None
+
+
+class ExtensionIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    end_date: date
+    rate_amount: Annotated[Decimal | None, Field(gt=0, le=10_000_000)] = None
+    from_date: date | None = Field(default=None, description="When the new rate starts")
+
+
+class ExtensionOut(BaseModel):
+    id: UUID
+    end_date: date
+    rate_amount: Decimal | None
+    from_date: date | None
+    created_at: datetime
+
+
+class ContractPatch(BaseModel):
+    """Extended is set by adding an extension, never here."""
+
+    model_config = ConfigDict(extra="forbid")
+    status: Literal["ended", "cut_early", "converted"] | None = None
+    end_reason: Annotated[str | None, Field(max_length=500)] = None
+
+
+class ReminderOut(BaseModel):
+    contract_id: UUID
+    client: str | None
+    end_date: date
+    due_on: date
+    days_before: Literal[60, 45, 30, 0]
+    no_extension: bool = Field(description="At 45 days: no written extension yet")
+    message: str
+
+
+class ReminderListOut(BaseModel):
+    items: list[ReminderOut]
