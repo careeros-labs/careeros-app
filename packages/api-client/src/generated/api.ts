@@ -495,6 +495,20 @@ export const FitOutLabel = {
   low: 'low',
 } as const;
 
+export type FitReasonFact = typeof FitReasonFact[keyof typeof FitReasonFact];
+
+
+export const FitReasonFact = {
+  title: 'title',
+  skills: 'skills',
+  employment_type: 'employment_type',
+  tax_terms: 'tax_terms',
+  workplace: 'workplace',
+  pay: 'pay',
+  eligibility: 'eligibility',
+  level: 'level',
+} as const;
+
 export type FitReasonStatus = typeof FitReasonStatus[keyof typeof FitReasonStatus];
 
 
@@ -505,7 +519,7 @@ export const FitReasonStatus = {
 } as const;
 
 export interface FitReason {
-  fact: string;
+  fact: FitReasonFact;
   status: FitReasonStatus;
   text: string;
 }
@@ -687,6 +701,41 @@ export interface TextFact {
   value?: string | null;
 }
 
+export type LevelFactSource = typeof LevelFactSource[keyof typeof LevelFactSource] | null;
+
+
+export const LevelFactSource = {
+  source_field: 'source_field',
+  rules: 'rules',
+  ai: 'ai',
+  user: 'user',
+} as const;
+
+export type LevelFactValue = typeof LevelFactValue[keyof typeof LevelFactValue] | null;
+
+
+export const LevelFactValue = {
+  internship: 'internship',
+  entry_level: 'entry_level',
+  junior: 'junior',
+  mid_level: 'mid_level',
+  senior: 'senior',
+  staff: 'staff',
+  principal: 'principal',
+  lead: 'lead',
+  architect: 'architect',
+  manager: 'manager',
+  director: 'director',
+  executive: 'executive',
+} as const;
+
+export interface LevelFact {
+  confidence?: number | null;
+  quote?: string | null;
+  source?: LevelFactSource;
+  value?: LevelFactValue;
+}
+
 export type MyApplicationStage = typeof MyApplicationStage[keyof typeof MyApplicationStage];
 
 
@@ -809,6 +858,7 @@ export interface JobCard {
   first_seen_at: string;
   fit: FitOut | null;
   id: string;
+  level: LevelFact;
   locations: string[];
   my_application: MyApplication | null;
   pay: PayOut | null;
@@ -884,6 +934,7 @@ export interface JobDetail {
   first_seen_at: string;
   fit: FitOut | null;
   id: string;
+  level: LevelFact;
   locations: string[];
   my_application: MyApplication | null;
   pay: PayOut | null;
@@ -958,6 +1009,32 @@ export const PreferencesInputEmploymentTypesItem = {
   internship: 'internship',
 } as const;
 
+export type PreferencesInputLevelCeiling = typeof PreferencesInputLevelCeiling[keyof typeof PreferencesInputLevelCeiling] | null;
+
+
+export const PreferencesInputLevelCeiling = {
+  internship: 'internship',
+  entry_level: 'entry_level',
+  junior: 'junior',
+  mid_level: 'mid_level',
+  senior: 'senior',
+  staff: 'staff',
+  principal: 'principal',
+} as const;
+
+export type PreferencesInputLevelFloor = typeof PreferencesInputLevelFloor[keyof typeof PreferencesInputLevelFloor] | null;
+
+
+export const PreferencesInputLevelFloor = {
+  internship: 'internship',
+  entry_level: 'entry_level',
+  junior: 'junior',
+  mid_level: 'mid_level',
+  senior: 'senior',
+  staff: 'staff',
+  principal: 'principal',
+} as const;
+
 export type PreferencesInputTaxTermsItem = typeof PreferencesInputTaxTermsItem[keyof typeof PreferencesInputTaxTermsItem];
 
 
@@ -1029,6 +1106,8 @@ export interface RateFloorInput {
 export interface PreferencesInput {
   /** @maxItems 6 */
   employment_types?: PreferencesInputEmploymentTypesItem[];
+  level_ceiling?: PreferencesInputLevelCeiling;
+  level_floor?: PreferencesInputLevelFloor;
   /**
      * @maxItems 20
      * @items.minLength 1
@@ -1066,6 +1145,32 @@ export const PreferencesOutputEmploymentTypesItem = {
   contract_to_hire: 'contract_to_hire',
   temporary: 'temporary',
   internship: 'internship',
+} as const;
+
+export type PreferencesOutputLevelCeiling = typeof PreferencesOutputLevelCeiling[keyof typeof PreferencesOutputLevelCeiling] | null;
+
+
+export const PreferencesOutputLevelCeiling = {
+  internship: 'internship',
+  entry_level: 'entry_level',
+  junior: 'junior',
+  mid_level: 'mid_level',
+  senior: 'senior',
+  staff: 'staff',
+  principal: 'principal',
+} as const;
+
+export type PreferencesOutputLevelFloor = typeof PreferencesOutputLevelFloor[keyof typeof PreferencesOutputLevelFloor] | null;
+
+
+export const PreferencesOutputLevelFloor = {
+  internship: 'internship',
+  entry_level: 'entry_level',
+  junior: 'junior',
+  mid_level: 'mid_level',
+  senior: 'senior',
+  staff: 'staff',
+  principal: 'principal',
 } as const;
 
 export type PreferencesOutputTaxTermsItem = typeof PreferencesOutputTaxTermsItem[keyof typeof PreferencesOutputTaxTermsItem];
@@ -1106,6 +1211,8 @@ export const PreferencesOutputWorkplace = {
 export interface PreferencesOutput {
   /** @maxItems 6 */
   employment_types?: PreferencesOutputEmploymentTypesItem[];
+  level_ceiling?: PreferencesOutputLevelCeiling;
+  level_floor?: PreferencesOutputLevelFloor;
   /**
      * @maxItems 20
      * @items.minLength 1
@@ -1341,6 +1448,24 @@ export const SearchFiltersEmploymentTypeItem = {
   internship: 'internship',
 } as const;
 
+export type SearchFiltersLevelItem = typeof SearchFiltersLevelItem[keyof typeof SearchFiltersLevelItem];
+
+
+export const SearchFiltersLevelItem = {
+  internship: 'internship',
+  entry_level: 'entry_level',
+  junior: 'junior',
+  mid_level: 'mid_level',
+  senior: 'senior',
+  staff: 'staff',
+  principal: 'principal',
+  lead: 'lead',
+  architect: 'architect',
+  manager: 'manager',
+  director: 'director',
+  executive: 'executive',
+} as const;
+
 export type SearchFiltersTaxTermsItem = typeof SearchFiltersTaxTermsItem[keyof typeof SearchFiltersTaxTermsItem];
 
 
@@ -1368,6 +1493,8 @@ export const SearchFiltersWorkplaceItem = {
 export interface SearchFilters {
   /** @maxItems 6 */
   employment_type?: SearchFiltersEmploymentTypeItem[];
+  /** @maxItems 12 */
+  level?: SearchFiltersLevelItem[];
   location?: string | null;
   posted_within?: PostedWithin | null;
   q?: string | null;
@@ -1626,6 +1753,7 @@ export type SearchJobsParams = {
   workplace?: ('remote' | 'hybrid' | 'onsite')[] | null;
   employment_type?: ('full_time' | 'part_time' | 'contract' | 'contract_to_hire' | 'temporary' | 'internship')[] | null;
   tax_terms?: ('w2' | 'c2c' | '1099' | 'w2_only' | 'no_c2c' | 'corp_to_corp_ok')[] | null;
+  level?: ('internship' | 'entry_level' | 'junior' | 'mid_level' | 'senior' | 'staff' | 'principal' | 'lead' | 'architect' | 'manager' | 'director' | 'executive')[] | null;
   /** days */
   posted_within?: PostedWithin | null;
   /**
@@ -3369,7 +3497,7 @@ export const getSearchJobsUrl = (params?: SearchJobsParams,) => {
   const normalizedParams = new URLSearchParams();
 
   Object.entries(params || {}).forEach(([key, value]) => {
-    const explodeParameters = ["workplace","employment_type","tax_terms"];
+    const explodeParameters = ["workplace","employment_type","tax_terms","level"];
 
     if (Array.isArray(value) && explodeParameters.includes(key)) {
       value.forEach((v) => {
