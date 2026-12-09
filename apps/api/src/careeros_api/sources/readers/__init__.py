@@ -10,6 +10,7 @@ from urllib.parse import urlsplit
 from careeros_api.sources.readers import (
     ashby,
     careers_site,
+    feeds,
     greenhouse,
     lever,
     recruitee,
@@ -30,6 +31,7 @@ READERS: dict[str, Reader] = {
         recruitee.READER,
         smartrecruiters.READER,
         careers_site.READER,
+        feeds.READER,
     )
 }
 
@@ -61,8 +63,8 @@ def board_url(reader: str, slug: str) -> str:
         return workday.board_url(slug)
     if reader == "recruitee":
         return recruitee.board_url(slug)
-    if reader == careers_site.NAME:
-        return slug  # the site root itself
+    if reader in (careers_site.NAME, feeds.NAME):
+        return slug  # the site root or the feed address itself
     return f"{_BOARD_PAGES[reader]}/{slug}"
 
 
@@ -88,15 +90,21 @@ def parse_board_url(url: str) -> tuple[Reader, str]:
     return READERS[reader], slug
 
 
+# Boards that are never guessed from a link: their reader comes from the stored or chosen name.
+CHOSEN_READERS = (careers_site.NAME, feeds.NAME)
+
+
 def reader_for_board(reader: str, url: str) -> tuple[Reader, str]:
-    """The reader and slug of a stored board. A careers site is never guessed from a link, so its
-    reader comes from the stored name."""
+    """The reader and slug of a stored board."""
     if reader == careers_site.NAME:
         return careers_site.READER, careers_site.site_root(url)
+    if reader == feeds.NAME:
+        return feeds.READER, feeds.feed_address(url)
     return parse_board_url(url)
 
 
 __all__ = [
+    "CHOSEN_READERS",
     "READERS",
     "BadExtractionError",
     "Reader",

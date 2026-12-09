@@ -25,9 +25,9 @@ from careeros_api.platform.worker import queue
 from careeros_api.platform.worker.queue import NewTask, Task
 from careeros_api.sources import repo
 from careeros_api.sources.readers import (
+    CHOSEN_READERS,
     BadExtractionError,
     board_url,
-    careers_site,
     parse_board_url,
     reader_for_board,
 )
@@ -68,13 +68,15 @@ async def add_board(
     url: str,
     company: str,
     tier: str,
-    own_site: bool = False,
+    reader_name: str | None = None,
 ) -> UUID:
-    """own_site: read the company's own site (its sitemaps) instead of an ATS board."""
-    if own_site:
-        reader, slug = careers_site.READER, careers_site.site_root(url)
-    else:
+    """reader_name: a reader never guessed from a link (a careers site or a job feed)."""
+    if reader_name is None:
         reader, slug = parse_board_url(url)
+    elif reader_name in CHOSEN_READERS:
+        reader, slug = reader_for_board(reader_name, url)
+    else:
+        raise ValueError(f"reader must be one of {sorted(CHOSEN_READERS)}")
     if tier not in READ_EVERY:
         raise ValueError(f"tier must be one of {sorted(READ_EVERY)}")
     async with scoped_tx(ingest_pool, user_id=None, workspace_id=None) as conn:

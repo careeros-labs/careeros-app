@@ -4,6 +4,7 @@ python -m careeros_api.worker_main worker      # boards, mail, digests, account 
 python -m careeros_api.worker_main scheduler   # queue all of that when due; one leader at a time
 python -m careeros_api.worker_main add-board https://jobs.lever.co/example --company "Example"
 python -m careeros_api.worker_main add-board https://careers.example.com --company X --careers-site
+python -m careeros_api.worker_main add-board https://careers.example.com/feed --company X --feed
 python -m careeros_api.worker_main add-boards infra/seed/boards.json   # a list of {company, url}
 python -m careeros_api.worker_main read-now    # every board due now (after fact rules change)
 python -m careeros_api.worker_main re-enrich   # stored jobs get the current fact rules
@@ -113,9 +114,9 @@ async def run_scheduler() -> None:
             await asyncio.sleep(SCHEDULER_EVERY.total_seconds())
 
 
-async def run_add_board(url: str, company: str, tier: str, own_site: bool = False) -> None:
+async def run_add_board(url: str, company: str, tier: str, reader: str | None = None) -> None:
     async with make_pool(get_settings().ingest_database_url, max_size=1) as pool:
-        board_id = await service.add_board(pool, url, company, tier, own_site)
+        board_id = await service.add_board(pool, url, company, tier, reader)
     sys.stdout.write(f"Board added: {board_id}\n")
 
 
@@ -198,8 +199,20 @@ def main() -> None:
     add.add_argument("url")
     add.add_argument("--company", required=True)
     add.add_argument("--tier", default="normal", choices=sorted(service.READ_EVERY))
-    add.add_argument(
-        "--careers-site", action="store_true", help="the company's own https site, by its sitemaps"
+    own = add.add_mutually_exclusive_group()
+    own.add_argument(
+        "--careers-site",
+        dest="reader",
+        action="store_const",
+        const="careers_site",
+        help="the company's own https site, by its sitemaps",
+    )
+    own.add_argument(
+        "--feed",
+        dest="reader",
+        action="store_const",
+        const="job_feed",
+        help="the company's own RSS or Atom job feed",
     )
     many = commands.add_parser("add-boards", help="add a JSON list of {company, url} boards")
     many.add_argument("path")
@@ -232,7 +245,7 @@ def main() -> None:
     elif args.command == "legal-log-export":
         asyncio.run(run_legal_log_export(args.since, args.until, args.json))
     else:
-        asyncio.run(run_add_board(args.url, args.company, args.tier, args.careers_site))
+        asyncio.run(run_add_board(args.url, args.company, args.tier, args.reader))
 
 
 if __name__ == "__main__":
