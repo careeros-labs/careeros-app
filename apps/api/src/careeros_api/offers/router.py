@@ -1,11 +1,23 @@
-"""The rate converter. Pure maths: nothing is stored."""
+"""The rate converter (pure maths, nothing stored) and offer cards with a side-by-side compare."""
 
-from fastapi import APIRouter, Depends
+from typing import Annotated
+from uuid import UUID
 
-from careeros_api.identity import signed_in
+from fastapi import APIRouter, Depends, Query, Response
+
+from careeros_api.identity import Principal, signed_in, signed_in_write
 from careeros_api.offers import rates
-from careeros_api.offers.schemas import RateConvertIn, RateConvertOut
-from careeros_api.platform.errors import ErrorOut
+from careeros_api.offers.schemas import (
+    OfferCompareOut,
+    OfferIn,
+    OfferListOut,
+    OfferOut,
+    OfferPatch,
+    RateConvertIn,
+    RateConvertOut,
+)
+from careeros_api.platform.errors import ErrorOut, NotBuiltError
+from careeros_api.platform.pagination import DEFAULT_LIMIT, MAX_LIMIT
 
 router = APIRouter(
     prefix="/api/v1",
@@ -24,3 +36,59 @@ async def convert_rate(body: RateConvertIn) -> RateConvertOut:
     tax type, at 0, 4 and 8 bench weeks. Every assumption comes back with its label and source.
     Not tax advice: no income tax, state tax or S-corp split."""
     return rates.convert(body)
+
+
+Reader = Annotated[Principal, Depends(signed_in)]
+Writer = Annotated[Principal, Depends(signed_in_write)]
+offers_router = APIRouter(
+    prefix="/api/v1/offers",
+    tags=["offers"],
+    responses={
+        401: {"model": ErrorOut},
+        403: {"model": ErrorOut},
+        404: {"model": ErrorOut},
+        422: {"model": ErrorOut},
+        501: {"model": ErrorOut},
+    },
+)
+
+
+@offers_router.get("", operation_id="listOffers")
+async def list_offers(
+    who: Reader,
+    limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = DEFAULT_LIMIT,
+    cursor: Annotated[str | None, Query(max_length=300)] = None,
+) -> OfferListOut:
+    """Newest first."""
+    raise NotBuiltError
+
+
+@offers_router.post("", operation_id="createOffer", status_code=201)
+async def create_offer(body: OfferIn, who: Writer) -> OfferOut:
+    """Keeps a copy of today's converter assumptions, so a later change to the defaults never
+    changes this offer's comparison. 404 when application_id or rtr_id is not yours."""
+    raise NotBuiltError
+
+
+@offers_router.get("/compare", operation_id="compareOffers")
+async def compare_offers(
+    who: Reader, ids: Annotated[list[UUID], Query(min_length=1, max_length=4)]
+) -> OfferCompareOut:
+    """At most 4 offers side by side: yearly value at 0/4/8 bench weeks, value for the contract
+    length, and flags. 422 for more than 4; 404 when one is not yours."""
+    raise NotBuiltError
+
+
+@offers_router.get("/{offer_id}", operation_id="getOffer")
+async def get_offer(offer_id: UUID, who: Reader) -> OfferOut:
+    raise NotBuiltError
+
+
+@offers_router.patch("/{offer_id}", operation_id="updateOffer")
+async def update_offer(offer_id: UUID, body: OfferPatch, who: Writer) -> OfferOut:
+    raise NotBuiltError
+
+
+@offers_router.delete("/{offer_id}", operation_id="deleteOffer", status_code=204)
+async def delete_offer(offer_id: UUID, who: Writer) -> Response:
+    raise NotBuiltError

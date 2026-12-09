@@ -829,6 +829,156 @@ export interface OAuthErrorOut {
   error_description: string;
 }
 
+export type OfferComparedFlagsItem = typeof OfferComparedFlagsItem[keyof typeof OfferComparedFlagsItem];
+
+
+export const OfferComparedFlagsItem = {
+  pay_when_paid: 'pay_when_paid',
+  net_60_or_more: 'net_60_or_more',
+  three_or_more_layers: 'three_or_more_layers',
+  client_unknown: 'client_unknown',
+} as const;
+
+export type OfferOutRatePeriod = typeof OfferOutRatePeriod[keyof typeof OfferOutRatePeriod];
+
+
+export const OfferOutRatePeriod = {
+  hour: 'hour',
+  year: 'year',
+} as const;
+
+export type OfferOutStatus = typeof OfferOutStatus[keyof typeof OfferOutStatus];
+
+
+export const OfferOutStatus = {
+  open: 'open',
+  declined: 'declined',
+} as const;
+
+export type OfferOutTaxTerm = typeof OfferOutTaxTerm[keyof typeof OfferOutTaxTerm];
+
+
+export const OfferOutTaxTerm = {
+  c2c: 'c2c',
+  NUMBER_1099: '1099',
+  w2: 'w2',
+  salary: 'salary',
+} as const;
+
+export interface OfferOut {
+  application_id: string | null;
+  client_unknown: boolean;
+  created_at: string;
+  duration_months: number | null;
+  end_client: string | null;
+  id: string;
+  layers: number;
+  net_days: number | null;
+  notes: string | null;
+  pay_when_paid: boolean;
+  rate_amount: string;
+  rate_currency: 'USD';
+  rate_period: OfferOutRatePeriod;
+  reply_by: string | null;
+  rtr_id: string | null;
+  start_date: string | null;
+  status: OfferOutStatus;
+  tax_term: OfferOutTaxTerm;
+  vendor_chain: string[];
+}
+
+export interface OfferValue {
+  bench_weeks: number;
+  yearly_value: string;
+}
+
+export interface OfferCompared {
+  /** Yearly value at 4 bench weeks x months / 12; null without a duration */
+  contract_value: string | null;
+  flags: OfferComparedFlagsItem[];
+  offer: OfferOut;
+  /** Yearly value at 0, 4 and 8 bench weeks */
+  values: OfferValue[];
+}
+
+export interface OfferCompareOut {
+  items: OfferCompared[];
+  note: string;
+}
+
+export type OfferInTaxTerm = typeof OfferInTaxTerm[keyof typeof OfferInTaxTerm];
+
+
+export const OfferInTaxTerm = {
+  c2c: 'c2c',
+  NUMBER_1099: '1099',
+  w2: 'w2',
+  salary: 'salary',
+} as const;
+
+export interface OfferIn {
+  application_id?: string | null;
+  duration_months?: number | null;
+  end_client?: string | null;
+  net_days?: number | null;
+  notes?: string | null;
+  pay_when_paid?: boolean;
+  /** Per hour; salary per year */
+  rate_amount: number | string;
+  rate_currency?: 'USD';
+  reply_by?: string | null;
+  rtr_id?: string | null;
+  start_date?: string | null;
+  tax_term: OfferInTaxTerm;
+  /**
+     * Your contact's firm first, then up
+     * @maxItems 6
+     * @items.minLength 1
+     * @items.maxLength 200
+     */
+  vendor_chain?: string[];
+}
+
+export interface OfferListOut {
+  items: OfferOut[];
+  next_cursor: string | null;
+}
+
+export type OfferPatchStatus = typeof OfferPatchStatus[keyof typeof OfferPatchStatus] | null;
+
+
+export const OfferPatchStatus = {
+  open: 'open',
+  declined: 'declined',
+} as const;
+
+export type OfferPatchTaxTerm = typeof OfferPatchTaxTerm[keyof typeof OfferPatchTaxTerm] | null;
+
+
+export const OfferPatchTaxTerm = {
+  c2c: 'c2c',
+  NUMBER_1099: '1099',
+  w2: 'w2',
+  salary: 'salary',
+} as const;
+
+/**
+ * Send only what changes; null clears an optional field.
+ */
+export interface OfferPatch {
+  duration_months?: number | null;
+  end_client?: string | null;
+  net_days?: number | null;
+  notes?: string | null;
+  pay_when_paid?: boolean | null;
+  rate_amount?: number | string | null;
+  reply_by?: string | null;
+  start_date?: string | null;
+  status?: OfferPatchStatus;
+  tax_term?: OfferPatchTaxTerm;
+  vendor_chain?: string[] | null;
+}
+
 /**
  * Days. An enum (not Literal) so the query string "3" is read as the number 3.
  */
@@ -1588,6 +1738,23 @@ export type UnsubscribeFromAlertsParams = {
 
 export type UnsubscribeFromAlertsBody = {
   token: string;
+};
+
+export type ListOffersParams = {
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number;
+  cursor?: string | null;
+};
+
+export type CompareOffersParams = {
+  /**
+   * @minItems 1
+   * @maxItems 4
+   */
+  ids: string[];
 };
 
 export type ListRtrsParams = {
@@ -3740,6 +3907,583 @@ export const useUnsubscribeFromAlerts = <TError = ErrorOut,
         TContext
       > => {
       return useMutation(getUnsubscribeFromAlertsMutationOptions(options), queryClient);
+    }
+
+export const getListOffersUrl = (params?: ListOffersParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/offers?${stringifiedParams}` : `/api/v1/offers`
+}
+
+/**
+ * Newest first.
+ * @summary List Offers
+ */
+export const listOffers = async (params?: ListOffersParams, options?: Parameters<typeof apiFetch>[1]): Promise<OfferListOut> => {
+
+  return apiFetch<OfferListOut>(getListOffersUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListOffersQueryKey = (params?: ListOffersParams,) => {
+    return [
+    `/api/v1/offers`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListOffersQueryOptions = <TData = Awaited<ReturnType<typeof listOffers>>, TError = ErrorOut>(params?: ListOffersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOffers>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListOffersQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listOffers>>> = ({ signal }) => listOffers(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listOffers>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListOffersQueryResult = NonNullable<Awaited<ReturnType<typeof listOffers>>>
+export type ListOffersQueryError = ErrorOut
+
+
+/**
+ * Newest first.
+ * @summary List Offers
+ */
+export function useListOffers<TData = Awaited<ReturnType<typeof listOffers>>, TError = ErrorOut>(
+ params: undefined |  ListOffersParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOffers>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listOffers>>,
+          TError,
+          Awaited<ReturnType<typeof listOffers>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Newest first.
+ * @summary List Offers
+ */
+export function useListOffers<TData = Awaited<ReturnType<typeof listOffers>>, TError = ErrorOut>(
+ params?: ListOffersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOffers>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listOffers>>,
+          TError,
+          Awaited<ReturnType<typeof listOffers>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Newest first.
+ * @summary List Offers
+ */
+export function useListOffers<TData = Awaited<ReturnType<typeof listOffers>>, TError = ErrorOut>(
+ params?: ListOffersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOffers>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Newest first.
+ * @summary List Offers
+ */
+export function useListOffers<TData = Awaited<ReturnType<typeof listOffers>>, TError = ErrorOut>(
+ params?: ListOffersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOffers>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListOffersQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateOfferUrl = () => {
+
+
+
+
+  return `/api/v1/offers`
+}
+
+/**
+ * Keeps a copy of today's converter assumptions, so a later change to the defaults never
+ * changes this offer's comparison. 404 when application_id or rtr_id is not yours.
+ * @summary Create Offer
+ */
+export const createOffer = async (offerIn: OfferIn, options?: Parameters<typeof apiFetch>[1]): Promise<OfferOut> => {
+
+  return apiFetch<OfferOut>(getCreateOfferUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(offerIn)
+  }
+);}
+
+
+
+
+
+export const getCreateOfferMutationKey = () => ['createOffer'] as const;
+
+export const getCreateOfferMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createOffer>>, TError,CreateOfferMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createOffer>>, TError,CreateOfferMutationVariables, TContext> => {
+
+const mutationKey = getCreateOfferMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createOffer>>, CreateOfferMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createOffer(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateOfferMutationResult = NonNullable<Awaited<ReturnType<typeof createOffer>>>
+    export type CreateOfferMutationBody = OfferIn
+    export type CreateOfferMutationError = ErrorOut
+    export type CreateOfferMutationVariables = {data: OfferIn}
+
+    /**
+ * Keeps a copy of today's converter assumptions, so a later change to the defaults never
+ * changes this offer's comparison. 404 when application_id or rtr_id is not yours.
+ * @summary Create Offer
+ */
+export const useCreateOffer = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createOffer>>, TError,CreateOfferMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createOffer>>,
+        TError,
+        CreateOfferMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateOfferMutationOptions(options), queryClient);
+    }
+
+export const getCompareOffersUrl = (params: CompareOffersParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    const explodeParameters = ["ids"];
+
+    if (Array.isArray(value) && explodeParameters.includes(key)) {
+      value.forEach((v) => {
+        normalizedParams.append(key, v === null ? 'null' : String(v));
+      });
+      return;
+    }
+
+
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/offers/compare?${stringifiedParams}` : `/api/v1/offers/compare`
+}
+
+/**
+ * At most 4 offers side by side: yearly value at 0/4/8 bench weeks, value for the contract
+ * length, and flags. 422 for more than 4; 404 when one is not yours.
+ * @summary Compare Offers
+ */
+export const compareOffers = async (params: CompareOffersParams, options?: Parameters<typeof apiFetch>[1]): Promise<OfferCompareOut> => {
+
+  return apiFetch<OfferCompareOut>(getCompareOffersUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getCompareOffersQueryKey = (params?: CompareOffersParams,) => {
+    return [
+    `/api/v1/offers/compare`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getCompareOffersQueryOptions = <TData = Awaited<ReturnType<typeof compareOffers>>, TError = ErrorOut>(params: CompareOffersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof compareOffers>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getCompareOffersQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof compareOffers>>> = ({ signal }) => compareOffers(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof compareOffers>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type CompareOffersQueryResult = NonNullable<Awaited<ReturnType<typeof compareOffers>>>
+export type CompareOffersQueryError = ErrorOut
+
+
+/**
+ * At most 4 offers side by side: yearly value at 0/4/8 bench weeks, value for the contract
+ * length, and flags. 422 for more than 4; 404 when one is not yours.
+ * @summary Compare Offers
+ */
+export function useCompareOffers<TData = Awaited<ReturnType<typeof compareOffers>>, TError = ErrorOut>(
+ params: CompareOffersParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof compareOffers>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof compareOffers>>,
+          TError,
+          Awaited<ReturnType<typeof compareOffers>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * At most 4 offers side by side: yearly value at 0/4/8 bench weeks, value for the contract
+ * length, and flags. 422 for more than 4; 404 when one is not yours.
+ * @summary Compare Offers
+ */
+export function useCompareOffers<TData = Awaited<ReturnType<typeof compareOffers>>, TError = ErrorOut>(
+ params: CompareOffersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof compareOffers>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof compareOffers>>,
+          TError,
+          Awaited<ReturnType<typeof compareOffers>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * At most 4 offers side by side: yearly value at 0/4/8 bench weeks, value for the contract
+ * length, and flags. 422 for more than 4; 404 when one is not yours.
+ * @summary Compare Offers
+ */
+export function useCompareOffers<TData = Awaited<ReturnType<typeof compareOffers>>, TError = ErrorOut>(
+ params: CompareOffersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof compareOffers>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * At most 4 offers side by side: yearly value at 0/4/8 bench weeks, value for the contract
+ * length, and flags. 422 for more than 4; 404 when one is not yours.
+ * @summary Compare Offers
+ */
+export function useCompareOffers<TData = Awaited<ReturnType<typeof compareOffers>>, TError = ErrorOut>(
+ params: CompareOffersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof compareOffers>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getCompareOffersQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getDeleteOfferUrl = (offerId: string,) => {
+
+
+
+
+  return `/api/v1/offers/${offerId}`
+}
+
+/**
+ * @summary Delete Offer
+ */
+export const deleteOffer = async (offerId: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getDeleteOfferUrl(offerId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteOfferMutationKey = () => ['deleteOffer'] as const;
+
+export const getDeleteOfferMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteOffer>>, TError,DeleteOfferMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteOffer>>, TError,DeleteOfferMutationVariables, TContext> => {
+
+const mutationKey = getDeleteOfferMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteOffer>>, DeleteOfferMutationVariables> = (props) => {
+          const {offerId} = props ?? {};
+
+          return  deleteOffer(offerId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteOfferMutationResult = NonNullable<Awaited<ReturnType<typeof deleteOffer>>>
+
+    export type DeleteOfferMutationError = ErrorOut
+    export type DeleteOfferMutationVariables = {offerId: string}
+
+    /** @summary Delete Offer */
+export const useDeleteOffer = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteOffer>>, TError,DeleteOfferMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteOffer>>,
+        TError,
+        DeleteOfferMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteOfferMutationOptions(options), queryClient);
+    }
+
+export const getGetOfferUrl = (offerId: string,) => {
+
+
+
+
+  return `/api/v1/offers/${offerId}`
+}
+
+/**
+ * @summary Get Offer
+ */
+export const getOffer = async (offerId: string, options?: Parameters<typeof apiFetch>[1]): Promise<OfferOut> => {
+
+  return apiFetch<OfferOut>(getGetOfferUrl(offerId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetOfferQueryKey = (offerId: string,) => {
+    return [
+    `/api/v1/offers/${offerId}`
+    ] as const;
+    }
+
+
+export const getGetOfferQueryOptions = <TData = Awaited<ReturnType<typeof getOffer>>, TError = ErrorOut>(offerId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOffer>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetOfferQueryKey(offerId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getOffer>>> = ({ signal }) => getOffer(offerId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: offerId !== null && offerId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getOffer>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetOfferQueryResult = NonNullable<Awaited<ReturnType<typeof getOffer>>>
+export type GetOfferQueryError = ErrorOut
+
+
+/** @summary Get Offer */
+export function useGetOffer<TData = Awaited<ReturnType<typeof getOffer>>, TError = ErrorOut>(
+ offerId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOffer>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getOffer>>,
+          TError,
+          Awaited<ReturnType<typeof getOffer>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Offer */
+export function useGetOffer<TData = Awaited<ReturnType<typeof getOffer>>, TError = ErrorOut>(
+ offerId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOffer>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getOffer>>,
+          TError,
+          Awaited<ReturnType<typeof getOffer>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Offer */
+export function useGetOffer<TData = Awaited<ReturnType<typeof getOffer>>, TError = ErrorOut>(
+ offerId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOffer>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Offer */
+export function useGetOffer<TData = Awaited<ReturnType<typeof getOffer>>, TError = ErrorOut>(
+ offerId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOffer>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetOfferQueryOptions(offerId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUpdateOfferUrl = (offerId: string,) => {
+
+
+
+
+  return `/api/v1/offers/${offerId}`
+}
+
+/**
+ * @summary Update Offer
+ */
+export const updateOffer = async (offerId: string,
+    offerPatch: OfferPatch, options?: Parameters<typeof apiFetch>[1]): Promise<OfferOut> => {
+
+  return apiFetch<OfferOut>(getUpdateOfferUrl(offerId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(offerPatch)
+  }
+);}
+
+
+
+
+
+export const getUpdateOfferMutationKey = () => ['updateOffer'] as const;
+
+export const getUpdateOfferMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateOffer>>, TError,UpdateOfferMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateOffer>>, TError,UpdateOfferMutationVariables, TContext> => {
+
+const mutationKey = getUpdateOfferMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateOffer>>, UpdateOfferMutationVariables> = (props) => {
+          const {offerId,data} = props ?? {};
+
+          return  updateOffer(offerId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateOfferMutationResult = NonNullable<Awaited<ReturnType<typeof updateOffer>>>
+    export type UpdateOfferMutationBody = OfferPatch
+    export type UpdateOfferMutationError = ErrorOut
+    export type UpdateOfferMutationVariables = {offerId: string;data: OfferPatch}
+
+    /** @summary Update Offer */
+export const useUpdateOffer = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateOffer>>, TError,UpdateOfferMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateOffer>>,
+        TError,
+        UpdateOfferMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateOfferMutationOptions(options), queryClient);
     }
 
 export const getListProfilesUrl = () => {

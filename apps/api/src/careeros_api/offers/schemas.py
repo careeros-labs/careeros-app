@@ -1,8 +1,9 @@
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated, Literal
+from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 # 1099 and C2C use the same maths (self-employed); both are listed so a screen can name either.
 TaxType = Literal["c2c", "1099", "w2", "salary"]
@@ -64,4 +65,94 @@ class RateConvertOut(BaseModel):
     amount: Decimal
     cases: list[BenchCase] = Field(description="0, 4 and 8 bench weeks: a range, never one number")
     assumptions: list[AssumptionOut]
+    note: str
+
+
+OfferTaxType = Literal["c2c", "1099", "w2", "salary"]
+OfferStatus = Literal["open", "declined"]
+OfferFlag = Literal["pay_when_paid", "net_60_or_more", "three_or_more_layers", "client_unknown"]
+OfferName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+
+
+class OfferIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    application_id: UUID | None = None
+    rtr_id: UUID | None = None
+    vendor_chain: Annotated[
+        list[OfferName], Field(max_length=6, description="Your contact's firm first, then up")
+    ] = []
+    end_client: OfferName | None = None
+    rate_amount: Annotated[
+        Decimal, Field(gt=0, le=10_000_000, description="Per hour; salary per year")
+    ]
+    rate_currency: Literal["USD"] = "USD"
+    tax_term: OfferTaxType
+    net_days: Annotated[int | None, Field(ge=0, le=180)] = None
+    pay_when_paid: bool = False
+    start_date: date | None = None
+    duration_months: Annotated[int | None, Field(ge=1, le=60)] = None
+    reply_by: date | None = None
+    notes: Annotated[str | None, Field(max_length=4000)] = None
+
+
+class OfferPatch(BaseModel):
+    """Send only what changes; null clears an optional field."""
+
+    model_config = ConfigDict(extra="forbid")
+    vendor_chain: Annotated[list[OfferName] | None, Field(max_length=6)] = None
+    end_client: OfferName | None = None
+    rate_amount: Annotated[Decimal | None, Field(gt=0, le=10_000_000)] = None
+    tax_term: OfferTaxType | None = None
+    net_days: Annotated[int | None, Field(ge=0, le=180)] = None
+    pay_when_paid: bool | None = None
+    start_date: date | None = None
+    duration_months: Annotated[int | None, Field(ge=1, le=60)] = None
+    reply_by: date | None = None
+    status: OfferStatus | None = None
+    notes: Annotated[str | None, Field(max_length=4000)] = None
+
+
+class OfferOut(BaseModel):
+    id: UUID
+    application_id: UUID | None
+    rtr_id: UUID | None
+    vendor_chain: list[str]
+    layers: int
+    end_client: str | None
+    client_unknown: bool
+    rate_amount: Decimal
+    rate_currency: Literal["USD"]
+    rate_period: Literal["hour", "year"]
+    tax_term: OfferTaxType
+    net_days: int | None
+    pay_when_paid: bool
+    start_date: date | None
+    duration_months: int | None
+    reply_by: date | None
+    status: OfferStatus
+    notes: str | None
+    created_at: datetime
+
+
+class OfferListOut(BaseModel):
+    items: list[OfferOut]
+    next_cursor: str | None
+
+
+class OfferValue(BaseModel):
+    bench_weeks: int
+    yearly_value: Decimal
+
+
+class OfferCompared(BaseModel):
+    offer: OfferOut
+    values: list[OfferValue] = Field(description="Yearly value at 0, 4 and 8 bench weeks")
+    contract_value: Decimal | None = Field(
+        description="Yearly value at 4 bench weeks x months / 12; null without a duration"
+    )
+    flags: list[OfferFlag]
+
+
+class OfferCompareOut(BaseModel):
+    items: list[OfferCompared]
     note: str
