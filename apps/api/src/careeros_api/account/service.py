@@ -2,8 +2,9 @@
 data.md §7 "Deleted account"; security.md §4.1 and §5.3).
 
 The export is one JSON file of everything the person owns. Sealed values (work status, contact
-details, resume text, interview notes) are opened only by the owning modules' own functions, and
-the finished file is sealed again with the person's data key until it is fetched or expires.
+details, resume text, interview notes, timeline notes) are opened only by the owning modules' own
+functions, and the finished file is sealed again with the person's data key until it is fetched or
+expires.
 
 Deleting waits 30 days (the date is set by the database, so it cannot be cut short), then the
 worker shreds the person's data key and erases every row of theirs in one transaction.
@@ -18,7 +19,8 @@ from psycopg_pool import AsyncConnectionPool
 
 from careeros_api.account import repo
 from careeros_api.account.schemas import DeletionOut, ExportOut, ExportStatus
-from careeros_api.applications import list_applications
+from careeros_api.applications import list_applications, timeline
+from careeros_api.followups import get_waits
 from careeros_api.identity import Principal, account_of
 from careeros_api.interviews import rounds_of_application
 from careeros_api.jobs.saved import list_searches
@@ -129,6 +131,7 @@ async def build_export(pool: AsyncConnectionPool, kek: Kek, who: Principal, now:
         "profiles": profiles,
         "resumes": resumes,
         "applications": await _applications(pool, kek, who),
+        "follow_up_settings": (await get_waits(pool, who)).model_dump(mode="json"),
         "saved_searches": [s.model_dump(mode="json") for s in await list_searches(pool, who)],
         "consents": consents,
         "captured_jobs": captured,
@@ -145,9 +148,11 @@ async def _applications(
         page = await list_applications(pool, who, (), cursor, MAX_LIMIT)
         for application in page.items:
             rounds = await rounds_of_application(pool, kek, who, application.id)
+            events = await timeline(pool, kek, who, application.id)
             found.append(
                 application.model_dump(mode="json")
                 | {"interview_rounds": rounds.model_dump(mode="json")["items"]}
+                | {"timeline": events.model_dump(mode="json")["items"]}
             )
         if page.next_cursor is None:
             return found

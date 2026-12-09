@@ -45,8 +45,8 @@ export function ExportData() {
       <h3 className="font-semibold">Export all my data</h3>
       <p className="text-muted">
         One JSON file with your account, profiles (with preferences and contact details), resume
-        text, applications with their interview rounds, saved searches, consents and the jobs you
-        captured.
+        text, applications with their interview rounds and timelines (notes included), follow-up
+        settings, saved searches, consents and the jobs you captured.
       </p>
       <SecondaryButton
         disabled={start.isPending || current?.status === "preparing"}

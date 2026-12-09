@@ -65,8 +65,8 @@ def me(client: TestClient) -> tuple[UUID, UUID]:
 
 
 def fill_account(client: TestClient, marker: str) -> dict[str, Any]:
-    """A profile with sealed preferences and contact, a resume, an application with a round, a
-    saved search and a captured job."""
+    """A profile with sealed preferences and contact, a resume, an application with a round and a
+    note, follow-up waits, a saved search and a captured job."""
     profile = client.post("/api/v1/profiles", json={"name": "Data roles"}).json()
     prefs = {"titles": ["Data Engineer"], "work_status": "green_card", "work_status_consent": True}
     put = client.put(f"/api/v1/profiles/{profile['id']}/preferences", json=prefs)
@@ -88,6 +88,11 @@ def fill_account(client: TestClient, marker: str) -> dict[str, Any]:
     }
     made = client.post(f"/api/v1/applications/{application['id']}/rounds", json=round_in)
     assert made.status_code == 201, made.text
+    note = {"type": "note", "note": "Lina will call on Friday."}
+    added = client.post(f"/api/v1/applications/{application['id']}/events", json=note)
+    assert added.status_code == 201, added.text
+    waits = {"follow_up_days": 5, "ghost_days": 30}
+    assert client.put("/api/v1/follow-ups/settings", json=waits).status_code == 200
     search = {"name": "Remote data", "filters": {"q": "data"}, "notify": True}
     assert client.post("/api/v1/saved-searches", json=search).status_code == 201
     captured = client.post(
@@ -153,6 +158,9 @@ async def test_co_adm_01_export_holds_everything_the_person_owns_opened(
     application = data["applications"][0]
     assert application["id"] == filled["application"]["id"]
     assert application["interview_rounds"][0]["notes"] == "Ask about the end client."
+    notes = [e for e in application["timeline"] if e["type"] == "note"]
+    assert [e["note"] for e in notes] == ["Lina will call on Friday."]
+    assert data["follow_up_settings"] == {"follow_up_days": 5, "ghost_days": 30}
     assert data["saved_searches"][0]["notify"] is True
     assert {c["purpose"] for c in data["consents"]} >= {"terms", "privacy", "age_18_or_older"}
     assert [job["title"] for job in data["captured_jobs"]] == ["Captured"]
