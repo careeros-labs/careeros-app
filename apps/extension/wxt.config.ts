@@ -4,14 +4,6 @@ import { ATS_HOSTS } from "./lib/ats-hosts";
 
 export default defineConfig({
   imports: false,
-  hooks: {
-    // Filling still uses a sample person, so production builds leave the fill script out.
-    "entrypoints:resolved": (wxt, entrypoints) => {
-      if (wxt.config.mode !== "production") return;
-      const fill = entrypoints.findIndex((entry) => entry.name === "ats");
-      if (fill >= 0) entrypoints.splice(fill, 1);
-    },
-  },
   vite: ({ mode }) => ({
     // Chrome preloads modules itself; Vite's fallback would add a fetch() to the popup.
     build: { modulePreload: { polyfill: false } },
@@ -22,11 +14,8 @@ export default defineConfig({
   manifest: ({ mode }) => ({
     name: "CareerOS",
     description:
-      "Save job pages you find to CareerOS. Filling application forms comes later; you will always check every answer and click Submit yourself.",
+      "Save job pages to CareerOS and fill job application forms from your CareerOS profile. You check every answer and click Submit yourself.",
     permissions: ["activeTab", "identity", "scripting", "storage"],
-    host_permissions: [
-      ...(mode === "production" ? [] : ATS_HOSTS),
-      `${apiBase(process.env.WXT_API_BASE, mode)}/*`,
-    ],
+    host_permissions: [...ATS_HOSTS, `${apiBase(process.env.WXT_API_BASE, mode)}/*`],
   }),
 });

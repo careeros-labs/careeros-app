@@ -1,0 +1,115 @@
+/*
+ * Filling a form with the user's real CareerOS profile. On the user's Fill click only, the worker
+ * reads GET /api/v1/profiles/default/fill-snapshot, sends the values in one message to the one tab
+ * the user is looking at, and keeps nothing: no cache, no Chrome storage.
+ */
+import type { ProfileSnapshot } from "@careeros/fill-core";
+import { fieldsOf, isOwnPage, MESSAGES, SignInError, type Auth, type Sender } from "./auth";
+
+export const FILL_MESSAGES = {
+  signIn: "Sign in to fill forms",
+  acceptance: "Finish setting up in CareerOS first",
+  contact: "Add your contact details in CareerOS (Me → Contact) to fill forms",
+  notAts:
+    "Open a job application on Greenhouse, Lever, Ashby, Workable or Workday, then try again. Or copy your answers and paste them yourself:",
+  failed: "Your profile could not be loaded. Please try again.",
+};
+
+// The snapshot's text fields and the filler's names for them.
+type TextKey = Exclude<keyof ProfileSnapshot, "yearsOfExperience">;
+const TEXT_FIELDS: [string, TextKey][] = [
+  ["first_name", "firstName"],
+  ["last_name", "lastName"],
+  ["email", "email"],
+  ["phone", "phone"],
+  ["city", "city"],
+  ["state", "state"],
+  ["country", "country"],
+  ["linkedin_url", "linkedin"],
+  ["github_url", "github"],
+  ["website_url", "website"],
+  ["current_title", "currentTitle"],
+  ["current_company", "currentCompany"],
+];
+
+const text = (value: unknown) => (typeof value === "string" && value.trim() ? value : undefined);
+
+/** "85.00 USD per hour (C2C)", or nothing when any part is missing. */
+function payExpectation(raw: unknown): string | undefined {
+  const rate = fieldsOf(raw);
+  const amount = rate.get("amount");
+  const parts = [
+    typeof amount === "number" ? String(amount) : text(amount),
+    text(rate.get("currency")),
+    text(rate.get("period")),
+    text(rate.get("tax_term")),
+  ];
+  if (parts.some((part) => part === undefined)) return undefined;
+  const [value, currency, period, term] = parts;
+  return `${value} ${currency} per ${period} (${term?.toUpperCase()})`;
+}
+
+/** The API's snapshot as the filler's profile: null or anything unexpected becomes absent. */
+export function profileFromSnapshot(raw: unknown): ProfileSnapshot {
+  const fields = fieldsOf(raw);
+  const profile: ProfileSnapshot = {};
+  for (const [from, to] of TEXT_FIELDS) {
+    const value = text(fields.get(from));
+    if (value !== undefined) profile[to] = value;
+  }
+  const years = fields.get("years_experience");
+  if (typeof years === "number" && Number.isInteger(years) && years >= 0)
+    profile.yearsOfExperience = years;
+  const pay = payExpectation(fields.get("rate_expectation"));
+  if (pay) profile.payExpectation = pay;
+  return profile;
+}
+
+/** What the content script receives: the profile, once, for this click. */
+export type FillMessage = { type: "fill-page"; profile: ProfileSnapshot; label?: string };
+export type FillReply = { ok: boolean; error?: string; profile?: ProfileSnapshot };
+export type FillDeps = {
+  sendToTab(tabId: number, message: FillMessage): Promise<unknown>;
+  /** Development builds only: a made-up profile instead of the API's answer. */
+  sample?: { profile: ProfileSnapshot; label: string };
+};
+
+async function loadProfile(auth: Auth): Promise<ProfileSnapshot | string> {
+  if (!(await auth.isSignedIn())) return FILL_MESSAGES.signIn;
+  const response = await auth.apiFetch("/api/v1/profiles/default/fill-snapshot");
+  const body: unknown = await response.json().catch(() => null);
+  if (response.ok) return profileFromSnapshot(body);
+  const code = fieldsOf(fieldsOf(body).get("error")).get("code");
+  if (code === "acceptance_required") return FILL_MESSAGES.acceptance;
+  if (response.status === 404 || response.status === 501) return FILL_MESSAGES.contact;
+  return FILL_MESSAGES.failed;
+}
+
+/** Answers a "fill-page" click from our own pages; anything else gets no answer. */
+export async function fillReply(
+  message: unknown,
+  sender: Sender,
+  extensionUrl: string,
+  auth: Auth,
+  deps: FillDeps,
+): Promise<FillReply | undefined> {
+  const fields = fieldsOf(message);
+  const tabId = fields.get("tabId");
+  if (!isOwnPage(sender, extensionUrl) || fields.get("type") !== "fill-page") return undefined;
+  if (typeof tabId !== "number" || !Number.isInteger(tabId)) return undefined;
+  let profile: ProfileSnapshot | string;
+  try {
+    profile = deps.sample ? deps.sample.profile : await loadProfile(auth);
+  } catch (error) {
+    return { ok: false, error: error instanceof SignInError ? error.message : MESSAGES.retry };
+  }
+  if (typeof profile === "string") return { ok: false, error: profile };
+  const label = deps.sample?.label;
+  try {
+    await deps.sendToTab(tabId, { type: "fill-page", profile, ...(label ? { label } : {}) });
+    return { ok: true };
+  } catch {
+    // No fill script on this tab: the popup (our own page) shows the values to copy instead.
+    return { ok: false, error: FILL_MESSAGES.notAts, profile };
+  }
+}

@@ -1,67 +1,22 @@
-import { expect, test as base, type BrowserContext, type Page } from "@playwright/test";
-import path from "node:path";
 import { ATS_CASES, COPY_ONLY, JOB_PAGE } from "./ats-pages";
+import { expect, openInFront, signIn, test } from "./fixtures";
 import { clickInPanel, panelButtons, panelText } from "./panel";
 
-// The test build: filling uses a sample person, so production builds leave it out
-// (see production.spec.ts).
-const EXTENSION = path.resolve(import.meta.dirname, "../.output/chrome-mv3-e2e");
-
-const GREENHOUSE_FORM = ATS_CASES[0]?.html ?? "";
-const PAGES: Record<string, string> = {
-  ...Object.fromEntries(ATS_CASES.map((c) => [c.url, c.html])),
-  [JOB_PAGE.url]: JOB_PAGE.html,
-  "https://careers.example.com/apply": GREENHOUSE_FORM,
-  [COPY_ONLY.url]: COPY_ONLY.html,
-};
-
-const test = base.extend<{ context: BrowserContext; popup: Page }>({
-  context: async ({ playwright }, use) => {
-    const context = await playwright.chromium.launchPersistentContext("", {
-      channel: "chromium",
-      args: [`--disable-extensions-except=${EXTENSION}`, `--load-extension=${EXTENSION}`],
-    });
-    // Never the real internet: every request gets a fixture page or is refused.
-    await context.route("**/*", (route) => {
-      const url = route.request().url();
-      // The extension's own files (chrome-extension://) load as usual.
-      if (!url.startsWith("http")) return route.continue();
-      const body = PAGES[url];
-      return body
-        ? route.fulfill({ body, contentType: "text/html; charset=utf-8" })
-        : route.abort();
-    });
-    await use(context);
-    await context.close();
-  },
-  popup: async ({ context }, use) => {
-    const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent("serviceworker"));
-    const popup = await context.newPage();
-    const extensionId = new URL(worker.url()).host;
-    await popup.goto(`chrome-extension://${extensionId}/popup.html`);
-    await use(popup);
-  },
-});
-
-// The popup acts on the active tab, so the page under test is brought to the front first.
-async function openInFront(context: BrowserContext, url: string) {
-  const page = await context.newPage();
-  await page.goto(url);
-  await page.bringToFront();
-  return page;
-}
-
 for (const ats of ATS_CASES) {
-  test(`${ats.name} form: fills only Sure fields and never submits`, async ({ context, popup }) => {
+  test(`${ats.name} form: fills only Sure fields from the profile and never submits`, async ({
+    api,
+    context,
+    popup,
+  }) => {
+    await signIn(popup);
     const page = await openInFront(context, ats.url);
-    await expect(
-      popup.getByText("Sample data (Ravi Kumar), not your profile. Don't submit."),
-    ).toBeVisible();
+    // The profile is read only on the Fill click.
+    expect(api.seen.snapshots).toBe(0);
     await popup.getByRole("button", { name: "Fill this page" }).click();
     await expect.poll(() => panelText(page)).toContain("Sure");
-    expect(await panelText(page)).toContain(
-      "Sample data (Ravi Kumar), not your profile. Don't submit.",
-    );
+    expect(api.seen.snapshots).toBe(1);
+    // The user's own profile, so no sample warning.
+    expect(await panelText(page)).not.toContain("Sample data");
     expect(await panelText(page)).toContain("Always ask me");
     await clickInPanel(page, "Fill");
     for (const [id, value] of Object.entries(ats.filled)) {
@@ -100,6 +55,7 @@ test("shows a preview of the job on the page", async ({ context, popup }) => {
 });
 
 test("Fill settings: a field set to never fill stays empty", async ({ context, popup }) => {
+  await signIn(popup);
   await popup.getByText("Fill settings").click();
   await popup.getByLabel("Email", { exact: true }).selectOption("never");
   await popup.reload();
@@ -119,6 +75,7 @@ test("copy panel: copies a value on click when nothing is Sure", async ({ contex
   await context.grantPermissions(["clipboard-read", "clipboard-write"], {
     origin: new URL(COPY_ONLY.url).origin,
   });
+  await signIn(popup);
   const page = await openInFront(context, COPY_ONLY.url);
   await popup.getByRole("button", { name: "Fill this page" }).click();
   await expect.poll(() => panelButtons(page)).toContain("Copy Email");
@@ -141,6 +98,7 @@ test("copy panel: copies a value on click when nothing is Sure", async ({ contex
 });
 
 test("does not run on a site outside the ATS list", async ({ context, popup }) => {
+  await signIn(popup);
   const page = await openInFront(context, "https://careers.example.com/apply");
   await popup.getByRole("button", { name: "Fill this page" }).click();
   await expect(popup.getByRole("status")).toContainText("Open a job application on Greenhouse");
@@ -148,4 +106,28 @@ test("does not run on a site outside the ATS list", async ({ context, popup }) =
   await page.waitForTimeout(500);
   await expect(page.locator("careeros-fill-panel")).toHaveCount(0);
   await expect(page.locator("body")).not.toHaveAttribute("data-submitted");
+});
+
+test("signed out: no Fill button, and the popup says to sign in", async ({ api, popup }) => {
+  await expect(popup.getByText("Sign in to fill forms")).toBeVisible();
+  await expect(popup.getByRole("button", { name: "Fill this page" })).toHaveCount(0);
+  await expect(popup.getByText("Fill settings")).toHaveCount(0);
+  expect(api.seen.snapshots).toBe(0);
+});
+
+test("no contact details yet: says where to add them and fills nothing", async ({
+  api,
+  context,
+  popup,
+}) => {
+  api.next.snapshot = { status: 404, json: { error: { code: "not_found", message: "x" } } };
+  await signIn(popup);
+  const page = await openInFront(context, ATS_CASES[0]?.url ?? "");
+  await popup.getByRole("button", { name: "Fill this page" }).click();
+  await expect(popup.getByRole("status")).toContainText(
+    "Add your contact details in CareerOS (Me → Contact) to fill forms",
+  );
+  await page.waitForTimeout(500);
+  await expect(page.locator("careeros-fill-panel")).toHaveCount(0);
+  await expect(page.locator("#fn")).toHaveValue("");
 });

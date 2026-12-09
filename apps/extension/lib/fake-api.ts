@@ -33,6 +33,7 @@ export function fakeApi() {
     meAnswers: [] as number[],
     // Forced answers for the next capture requests, before the normal ones.
     captureAnswers: [] as Response[],
+    snapshotAnswers: [] as Response[],
     // What the sign-in window hands back.
     answer: (state: string): Record<string, string> => ({ code: "code-1", state, iss: API }),
   };
@@ -106,6 +107,12 @@ export function fakeApi() {
         captured = true;
         return Response.json(card, { status: known ? 200 : 201 });
       }
+      if (path === "/api/v1/profiles/default/fill-snapshot") {
+        const forced = api.snapshotAnswers.shift();
+        if (forced) return forced;
+        if (!signedIn) return new Response(null, { status: 401 });
+        return Response.json(MEERA_SNAPSHOT, { headers: { "Cache-Control": "no-store" } });
+      }
       if (path === "/api/v1/applications" && init.method === "POST") {
         if (!signedIn) return new Response(null, { status: 401 });
         if (fieldsOf(json).get("job_id") !== "job-1") return problem(404, "not_found");
@@ -141,6 +148,25 @@ export function fakeApi() {
   const meCalls = () => api.calls.filter((c) => c.url === `${API}/api/v1/me`);
   return { api, auth, ask, fetch, session, launchWebAuthFlow, grants, meCalls };
 }
+
+/** A fill snapshot as the API sends it: every field may be null; nothing about work status. */
+export const MEERA_SNAPSHOT = {
+  first_name: "Meera",
+  last_name: "Iyer",
+  full_name: "Meera Iyer",
+  email: "meera@example.com",
+  phone: "+1 555 0142",
+  city: "Dallas",
+  state: "Texas",
+  country: "United States",
+  linkedin_url: "https://www.linkedin.com/in/meera-example",
+  github_url: null,
+  website_url: null,
+  years_experience: 7,
+  current_title: "Data Engineer",
+  current_company: "Example Bank",
+  rate_expectation: { tax_term: "c2c", amount: "85.00", currency: "USD", period: "hour" },
+};
 
 /** The API's error body: a stable code plus a message for people. */
 export function problem(status: number, code: string): Response {
