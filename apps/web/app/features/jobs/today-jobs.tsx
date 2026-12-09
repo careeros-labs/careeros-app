@@ -1,62 +1,33 @@
-import { useGetMe, useSearchJobs } from "@careeros/api-client";
+import { useGetMe, useGetToday } from "@careeros/api-client";
 
-import type { BlockStatus } from "../../lib/block-status";
-import { NoAccess, isForbidden } from "../../lib/no-access";
-import { PreferencesHint } from "./job-facts";
+import { type BlockStatus, blockStatus } from "../../lib/block-status";
+import { LoadError } from "../../lib/load-error";
 import { JobRow } from "./job-row";
 import { SaveButton } from "./save-button";
 import { Skeleton } from "./skeleton";
 
-const GOOD_FIT = new Set(["excellent", "good"]);
-const TOP = 5;
-
-// shortcut: the best 5 of the newest 25 from the last 3 days; a server-side fit sort can replace this later.
+// The API picks and ranks these: strong fits first seen in the last day, at most 5.
 function useTodayJobs() {
   const flags = useGetMe().data?.flags;
-  const search = useSearchJobs(
-    { posted_within: 3, limit: 25 },
-    { query: { enabled: flags?.jobs === true } },
-  );
+  const today = useGetToday({ query: { enabled: flags?.jobs === true } });
   const off = flags !== undefined && !flags.jobs;
-  const items = search.data?.items ?? [];
-  const best = items
-    .filter((job) => job.fit && GOOD_FIT.has(job.fit.label))
-    .sort((a, b) => (b.fit?.score ?? 0) - (a.fit?.score ?? 0))
-    .slice(0, TOP);
-  const noFit = items.length > 0 && items.every((job) => job.fit === null);
-  return { off, search, best, noFit };
+  return { off, today, best: today.data?.new_matches ?? [] };
 }
 
 export function useTodayJobsStatus(): BlockStatus {
-  const { off, search, best, noFit } = useTodayJobs();
-  if (off) return "empty";
-  if (search.isPending) return "loading";
-  if (search.isError) return "error";
-  return best.length > 0 || noFit ? "ready" : "empty";
+  const { off, today, best } = useTodayJobs();
+  return off ? "empty" : blockStatus(today, best.length);
 }
 
 export function TodayJobs() {
-  const { off, search, best, noFit } = useTodayJobs();
+  const { off, today, best } = useTodayJobs();
   if (off) return null;
   let body;
-  if (search.isPending) body = <Skeleton />;
-  else if (isForbidden(search.error)) body = <NoAccess />;
-  else if (search.isError) {
-    body = (
-      <p role="alert">
-        New jobs could not be loaded.{" "}
-        <button
-          type="button"
-          onClick={() => void search.refetch()}
-          className="font-medium underline"
-        >
-          Try again
-        </button>
-      </p>
-    );
-  } else if (noFit) body = <PreferencesHint />;
-  else if (best.length === 0) {
-    body = <p className="text-muted">No new jobs that fit you well in the last 3 days.</p>;
+  if (today.isPending) body = <Skeleton />;
+  else if (today.isError) {
+    body = <LoadError what="New jobs" error={today.error} onRetry={() => void today.refetch()} />;
+  } else if (best.length === 0) {
+    body = <p className="text-muted">No new jobs that fit you well since yesterday.</p>;
   } else {
     body = (
       <ul aria-label="New jobs" className="flex flex-col gap-2">
@@ -74,7 +45,7 @@ export function TodayJobs() {
   return (
     <section aria-labelledby="today-jobs-heading" className="flex flex-col gap-3">
       <h2 id="today-jobs-heading" className="text-h2 font-semibold">
-        New jobs that fit you
+        Best new jobs for you
       </h2>
       {body}
     </section>

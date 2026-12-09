@@ -24,6 +24,7 @@ export function makeJob(overrides: Partial<JobDetail> = {}): JobDetail {
       confidence: 0.9,
     },
     tax_terms: { value: ["c2c", "w2"], quote: "C2C or W2", source: "rules", confidence: 0.9 },
+    level: unknownFact,
     pay: {
       min: { amount: "70", currency: "USD", period: "hour" },
       max: { amount: "75", currency: "USD", period: "hour" },

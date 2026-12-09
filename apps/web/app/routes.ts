@@ -9,6 +9,7 @@ const placesWithAScreen = new Set([
   "applications",
   "me",
   "settings",
+  "autopilot",
 ]);
 
 export default [
@@ -28,6 +29,7 @@ export default [
       route("applications", "routes/applications.tsx"),
       route("me", "routes/me.tsx"),
       route("settings", "routes/settings.tsx"),
+      route("autopilot", "routes/autopilot.tsx"),
       // The other places share one placeholder page; the route id tells it which place to show.
       ...PLACES.filter((place) => !placesWithAScreen.has(place.id)).map((place) =>
         route(place.path, "routes/place.tsx", { id: place.id }),

@@ -5,6 +5,7 @@ python -m careeros_api.worker_main scheduler   # queue all of that when due; one
 python -m careeros_api.worker_main add-board https://jobs.lever.co/example --company "Example"
 python -m careeros_api.worker_main add-boards infra/seed/boards.json   # a list of {company, url}
 python -m careeros_api.worker_main read-now    # every board due now (after fact rules change)
+python -m careeros_api.worker_main re-enrich   # stored jobs get the current fact rules
 python -m careeros_api.worker_main encrypt-existing   # seal resumes/work status stored before
 python -m careeros_api.worker_main shred-key <user-id> --yes   # that person's sealed data: gone
 """
@@ -21,6 +22,7 @@ from uuid import UUID
 import psycopg
 
 from careeros_api.account import tasks as account_tasks
+from careeros_api.jobs import re_enrich
 from careeros_api.jobs.saved import alerts
 from careeros_api.platform import crypto
 from careeros_api.platform.db import make_pool, scoped_tx
@@ -51,13 +53,14 @@ async def run_worker() -> None:
             service.TASK_KIND: service.make_read_board(ingest_pool),
             alerts.TASK_KIND: send_digest,
             **account_tasks.handlers(app_pool, crypto.load_kek(settings)),
+            re_enrich.TASK_KIND: re_enrich.make_handler(ingest_pool, queue_pool),
         }
         await work(queue_pool, handlers)
 
 
 async def run_scheduler() -> None:
     """Every 10 s: whoever holds the leader lease queues due boards and digests, and sweeps dead
-    leases."""
+    leases. Once at start it queues a re-enrich, so a deploy with new fact rules heals itself."""
     settings = get_settings()
     me = new_worker_id()
     async with (
@@ -65,8 +68,12 @@ async def run_scheduler() -> None:
         make_pool(settings.ingest_database_url) as ingest_pool,
         make_pool(settings.database_url) as app_pool,
     ):
+        re_enrich_queued = False
         while True:
             try:
+                if not re_enrich_queued:
+                    await re_enrich.enqueue(queue_pool)
+                    re_enrich_queued = True
                 async with queue_pool.connection() as conn:
                     leading = await queue.lead(conn, "scheduler", me, LEADER_LEASE) is not None
                 if leading:
@@ -101,6 +108,12 @@ async def run_read_now() -> None:
     async with make_pool(get_settings().ingest_database_url, max_size=1) as pool:
         count = await service.read_all_now(pool)
     sys.stdout.write(f"Boards due now: {count}\n")
+
+
+async def run_re_enrich() -> None:
+    async with make_pool(get_settings().queue_database_url, max_size=1) as pool:
+        queued = await re_enrich.enqueue(pool)
+    sys.stdout.write("Re-enrich queued.\n" if queued else "A re-enrich is already queued.\n")
 
 
 async def run_encrypt_existing() -> None:
@@ -139,6 +152,7 @@ def main() -> None:
     many.add_argument("path")
     many.add_argument("--tier", default="normal", choices=sorted(service.READ_EVERY))
     commands.add_parser("read-now", help="make every active board due now")
+    commands.add_parser("re-enrich", help="give stored jobs the current fact rules")
     commands.add_parser("encrypt-existing", help="seal resumes and work status stored in plain")
     shred = commands.add_parser("shred-key", help="forget one person's data key (cannot be undone)")
     shred.add_argument("user_id", type=UUID)
@@ -152,6 +166,8 @@ def main() -> None:
         asyncio.run(run_add_boards(args.path, args.tier))
     elif args.command == "read-now":
         asyncio.run(run_read_now())
+    elif args.command == "re-enrich":
+        asyncio.run(run_re_enrich())
     elif args.command == "encrypt-existing":
         asyncio.run(run_encrypt_existing())
     elif args.command == "shred-key":

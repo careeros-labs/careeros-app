@@ -23,11 +23,13 @@ import { HttpResponse, http } from "msw";
 import { setupWorker } from "msw/browser";
 
 import { applicationPage, makeApplication } from "./applications";
+import { INSIGHTS } from "./insights";
 import { PROFILE } from "./profile";
 import { roundsApi } from "./rounds";
 import { SOURCES } from "./sources";
 import { makeSavedSearch } from "./saved-searches";
 import { makeEvent, timelineApi } from "./timeline";
+import { makeToday } from "./today";
 import { CONTRACT_JOB, JOBS as TEST_JOBS, searchPage } from "./jobs";
 
 const JOBS = [...TEST_JOBS, CONTRACT_JOB];
@@ -279,6 +281,30 @@ export const worker = setupWorker(
       }),
     );
     return HttpResponse.json(next);
+  }),
+  // shortcut: new matches are the jobs the mock fit calls excellent; follow-ups and saved jobs stay empty.
+  http.get("/api/v1/today", () => {
+    const now = Date.now();
+    const soon = rounds.rounds.filter(
+      (r) => Date.parse(r.starts_at) > now && Date.parse(r.starts_at) < now + 7 * 86_400_000,
+    );
+    return HttpResponse.json(
+      makeToday({
+        new_matches: JOBS.map(withApplication)
+          .filter((job) => job.fit?.label === "excellent" && !job.my_application)
+          .slice(0, 5),
+        interviews_soon: soon.flatMap((r) => {
+          const job = [...saved.values()].find((a) => a.id === r.application_id)?.job;
+          return job ? [{ ...r, job }] : [];
+        }),
+      }),
+    );
+  }),
+  http.get("/api/v1/insights", ({ request }) => {
+    const days = new URL(request.url).searchParams.get("days");
+    return HttpResponse.json(
+      days === "7" ? INSIGHTS[7] : days === "90" ? INSIGHTS[90] : INSIGHTS[30],
+    );
   }),
   http.get("/api/v1/profiles", () => HttpResponse.json(profiles)),
   http.post("/api/v1/profiles", () => {

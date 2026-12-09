@@ -1572,6 +1572,16 @@
       "FitReason": {
         "properties": {
           "fact": {
+            "enum": [
+              "title",
+              "skills",
+              "employment_type",
+              "tax_terms",
+              "workplace",
+              "pay",
+              "eligibility",
+              "level"
+            ],
             "title": "Fact",
             "type": "string"
           },
@@ -2097,6 +2107,9 @@
             "title": "Id",
             "type": "string"
           },
+          "level": {
+            "$ref": "#/components/schemas/LevelFact"
+          },
           "locations": {
             "items": {
               "type": "string"
@@ -2198,6 +2211,7 @@
           "workplace_quote",
           "employment_type",
           "tax_terms",
+          "level",
           "pay",
           "end_client",
           "posted_at",
@@ -2273,6 +2287,9 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "level": {
+            "$ref": "#/components/schemas/LevelFact"
           },
           "locations": {
             "items": {
@@ -2381,6 +2398,7 @@
           "workplace_quote",
           "employment_type",
           "tax_terms",
+          "level",
           "pay",
           "end_client",
           "posted_at",
@@ -2429,6 +2447,76 @@
           "approx_total"
         ],
         "title": "JobSearchOut",
+        "type": "object"
+      },
+      "LevelFact": {
+        "properties": {
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
+          "quote": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quote"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "enum": [
+                  "source_field",
+                  "rules",
+                  "ai",
+                  "user"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "enum": [
+                  "internship",
+                  "entry_level",
+                  "junior",
+                  "mid_level",
+                  "senior",
+                  "staff",
+                  "principal",
+                  "lead",
+                  "architect",
+                  "manager",
+                  "director",
+                  "executive"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "title": "LevelFact",
         "type": "object"
       },
       "MeOut": {
@@ -2652,6 +2740,46 @@
             "title": "Employment Types",
             "type": "array"
           },
+          "level_ceiling": {
+            "anyOf": [
+              {
+                "enum": [
+                  "internship",
+                  "entry_level",
+                  "junior",
+                  "mid_level",
+                  "senior",
+                  "staff",
+                  "principal"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level Ceiling"
+          },
+          "level_floor": {
+            "anyOf": [
+              {
+                "enum": [
+                  "internship",
+                  "entry_level",
+                  "junior",
+                  "mid_level",
+                  "senior",
+                  "staff",
+                  "principal"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level Floor"
+          },
           "places": {
             "default": [],
             "items": {
@@ -2776,6 +2904,46 @@
             "maxItems": 6,
             "title": "Employment Types",
             "type": "array"
+          },
+          "level_ceiling": {
+            "anyOf": [
+              {
+                "enum": [
+                  "internship",
+                  "entry_level",
+                  "junior",
+                  "mid_level",
+                  "senior",
+                  "staff",
+                  "principal"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level Ceiling"
+          },
+          "level_floor": {
+            "anyOf": [
+              {
+                "enum": [
+                  "internship",
+                  "entry_level",
+                  "junior",
+                  "mid_level",
+                  "senior",
+                  "staff",
+                  "principal"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level Floor"
           },
           "places": {
             "default": [],
@@ -3911,6 +4079,29 @@
             },
             "maxItems": 6,
             "title": "Employment Type",
+            "type": "array"
+          },
+          "level": {
+            "default": [],
+            "items": {
+              "enum": [
+                "internship",
+                "entry_level",
+                "junior",
+                "mid_level",
+                "senior",
+                "staff",
+                "principal",
+                "lead",
+                "architect",
+                "manager",
+                "director",
+                "executive"
+              ],
+              "type": "string"
+            },
+            "maxItems": 12,
+            "title": "Level",
             "type": "array"
           },
           "location": {
@@ -7009,6 +7200,40 @@
             }
           },
           {
+            "in": "query",
+            "name": "level",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "enum": [
+                      "internship",
+                      "entry_level",
+                      "junior",
+                      "mid_level",
+                      "senior",
+                      "staff",
+                      "principal",
+                      "lead",
+                      "architect",
+                      "manager",
+                      "director",
+                      "executive"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 12,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Level"
+            }
+          },
+          {
             "description": "days",
             "in": "query",
             "name": "posted_within",
@@ -7570,6 +7795,7 @@
         ]
       },
       "get": {
+        "description": "Also gives a fresh CSRF cookie when the one sent is missing or no longer valid (for\nexample after the server key changed), so writes work again without a new sign-in.",
         "operationId": "getMe",
         "responses": {
           "200": {
