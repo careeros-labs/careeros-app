@@ -7,6 +7,7 @@ from uuid import uuid7
 
 from fastapi.testclient import TestClient
 
+from careeros_api.offers import due
 from tests.conftest import World
 from tests.support.client import signed_in_client
 
@@ -91,3 +92,12 @@ def test_h7_another_workspace_sees_none_of_it(world: World) -> None:
         hers = {i["contract_id"] for i in meera.get(URL).json()["items"]}
     assert mine
     assert not (mine & hers)
+
+
+def test_day_words_use_one_day_and_today() -> None:
+    assert [due.ends_in(n) for n in (0, 1, 3)] == [
+        "Ends today.",
+        "Ends in 1 day.",
+        "Ends in 3 days.",
+    ]
+    assert [due.days_late(n) for n in (1, 4)] == ["1 day late.", "4 days late."]

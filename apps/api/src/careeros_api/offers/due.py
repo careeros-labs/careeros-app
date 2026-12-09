@@ -14,6 +14,18 @@ from careeros_api.platform.pagination import MAX_LIMIT
 WINDOW = timedelta(days=30)
 
 
+def _days(n: int) -> str:
+    return "1 day" if n == 1 else f"{n} days"
+
+
+def ends_in(n: int) -> str:
+    return "Ends today." if n == 0 else f"Ends in {_days(n)}."
+
+
+def days_late(n: int) -> str:
+    return f"{_days(n)} late."
+
+
 async def money_due(pool: AsyncConnectionPool, kek: Kek, who: Principal) -> DueListOut:
     today = datetime.now(UTC).date()
     items: list[DueItem] = []
@@ -25,7 +37,7 @@ async def money_due(pool: AsyncConnectionPool, kek: Kek, who: Principal) -> DueL
         message = (
             f"Expired on {p.expires_on:%d %b %Y}."
             if p.status == "expired"
-            else f"Ends in {p.days_left} days."
+            else ends_in(p.days_left)
         )
         items.append(
             DueItem(
@@ -51,7 +63,7 @@ async def money_due(pool: AsyncConnectionPool, kek: Kek, who: Principal) -> DueL
                     kind="contract_ending",
                     due_on=c.end_date,
                     title=name,
-                    message=f"Ends in {(c.end_date - today).days} days.",
+                    message=ends_in((c.end_date - today).days),
                     contract_id=c.id,
                 )
             )
@@ -80,7 +92,7 @@ async def money_due(pool: AsyncConnectionPool, kek: Kek, who: Principal) -> DueL
                     due_on=inv.due_on or inv.period_end,
                     title=f"{inv.number} · {inv.client or 'Client unknown'}",
                     message=(
-                        f"{inv.days_late} days late."
+                        days_late(inv.days_late)
                         if status == "overdue"
                         else "Paid in part; the rest is still owed."
                     ),
