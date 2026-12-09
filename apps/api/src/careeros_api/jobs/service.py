@@ -27,6 +27,8 @@ from careeros_api.jobs.schemas import (
     JobCard,
     JobDetail,
     JobSearchOut,
+    Level,
+    LevelFact,
     Money,
     PassedJobsOut,
     PassedOut,
@@ -191,6 +193,7 @@ def job_card(
         workplace_quote=_fact(facts.get("workplace")).get("quote"),
         employment_type=EmploymentFact(**_list_fact(facts.get("employment_type"), EmploymentType)),
         tax_terms=TaxTermsFact(**_list_fact(facts.get("tax_terms"), None)),
+        level=LevelFact(**_one_of(facts.get("level"), Level)),
         pay=_pay(facts.get("pay")),
         end_client=TextFact(**_fact(facts.get("end_client"))),
         posted_at=row["posted_at"],
@@ -209,7 +212,7 @@ def job_card(
         if row["requisition_id"]
         else None,
         passed=PassedOut(reason=row["passed_reason"], note=row["passed_note"], at=row["passed_at"])
-        if row["passed_at"]
+        if row.get("passed_at")  # rows built elsewhere carry no pass
         else None,
     )
     if prefs is None:

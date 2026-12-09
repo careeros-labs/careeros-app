@@ -4,7 +4,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
-from careeros_api.jobs.schemas import EmploymentType, PostedWithin, TaxTerm, Workplace
+from careeros_api.jobs.schemas import EmploymentType, Level, PostedWithin, TaxTerm, Workplace
 
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
 Frequency = Literal["daily", "weekly"]
@@ -19,6 +19,7 @@ class SearchFilters(BaseModel):
     workplace: Annotated[list[Workplace], Field(max_length=3)] = []
     employment_type: Annotated[list[EmploymentType], Field(max_length=6)] = []
     tax_terms: Annotated[list[TaxTerm], Field(max_length=6)] = []
+    level: Annotated[list[Level], Field(max_length=12)] = []
     posted_within: PostedWithin | None = None
 
 

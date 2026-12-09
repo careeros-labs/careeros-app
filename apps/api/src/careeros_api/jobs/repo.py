@@ -1,5 +1,6 @@
 """SQL for jobs. Writing runs as careeros_ingest (public jobs only); reading as careeros_app."""
 
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -10,8 +11,14 @@ from psycopg import AsyncConnection, sql
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
-from careeros_api.jobs import requisitions
-from careeros_api.jobs.facts import RULES_VERSION, SCHEMA_VERSION, content_hash, to_facts
+from careeros_api.jobs import query, requisitions
+from careeros_api.jobs.facts import (
+    RULES_VERSION,
+    SCHEMA_VERSION,
+    board_fields,
+    content_hash,
+    to_facts,
+)
 from careeros_api.jobs.schemas import RawJob
 
 # Changes only when the content changed, so an unchanged job keeps its facts and first_seen_at.
@@ -98,11 +105,43 @@ async def upsert_postings(
             continue
         new, changed = (new + 1, changed) if row[1] else (new, changed + 1)
         touched.append(row[0])
-        await conn.execute(
-            _FACTS, (row[0], SCHEMA_VERSION, RULES_VERSION, Jsonb(to_facts(job, company)), seen_at)
-        )
+        await _write_facts(conn, row[0], job, company, seen_at)
     await _link_seen(conn, source, ids, touched)
     return UpsertCounts(new=new, changed=changed, seen=len(postings))
+
+
+async def _write_facts(
+    conn: AsyncConnection, job_id: UUID, job: RawJob, company: str | None, at: datetime
+) -> None:
+    facts = Jsonb(to_facts(job, company))
+    await conn.execute(_FACTS, (job_id, SCHEMA_VERSION, RULES_VERSION, facts, at))
+
+
+# Oldest facts first. A job another transaction holds (a board read, a second re-enrich) is
+# skipped, never waited for, so two runs at once never write one job twice or deadlock.
+_STALE = """
+SELECT j.id, j.source_job_id, j.title, j.url, j.apply_url, j.raw_text, c.name, f.facts
+FROM jobs j
+LEFT JOIN companies c ON c.id = j.company_id
+LEFT JOIN job_facts f ON f.job_id = j.id
+WHERE j.owner_workspace_id IS NULL
+  AND (f.job_id IS NULL OR f.rules_version <> %s OR f.schema_version <> %s)
+ORDER BY f.enriched_at NULLS FIRST, j.id
+LIMIT %s
+FOR NO KEY UPDATE OF j SKIP LOCKED
+"""
+
+
+async def re_enrich(conn: AsyncConnection, limit: int, at: datetime) -> int:
+    """Writes the current rules' facts for up to `limit` public jobs whose facts came from older
+    rules, from what is stored: no board is read again. Returns how many were written."""
+    cur = await conn.execute(_STALE, (RULES_VERSION, SCHEMA_VERSION, limit))
+    rows = await cur.fetchall()
+    for job_id, key, title, url, apply_url, text, company, old in rows:
+        fields = board_fields(old or {})
+        job = RawJob(key, title, url, text, apply_url, **fields)
+        await _write_facts(conn, job_id, job, company, at)
+    return len(rows)
 
 
 async def mark_seen(
@@ -265,6 +304,7 @@ class JobFilters:
     workplace: tuple[str, ...] = ()
     employment_type: tuple[str, ...] = ()
     tax_terms: tuple[str, ...] = ()
+    level: tuple[str, ...] = ()
     posted_within_days: int | None = None
     seen_after: datetime | None = None  # only jobs we first saw after this time (alert digests)
     include_passed: bool = False  # jobs the person said are not for them
@@ -276,12 +316,46 @@ def _contains(text: str) -> str:
     return f"%{escaped}%"
 
 
+def _term(term: query.Term) -> tuple[sql.Composable, list[object]]:
+    if term.field == "skill":
+        # A whole word: "spring" finds "Spring Boot", "spr" finds nothing.
+        word = re.sub(r"([\\^$.|?*+()\[\]{}])", r"\\\1", term.text)
+        pattern = f"(^|[^[:alnum:]_]){word}($|[^[:alnum:]_])"
+        return sql.SQL("(j.title ~* %s OR j.raw_text ~* %s)"), [pattern, pattern]
+    if term.field == "title":
+        return sql.SQL("j.title ILIKE %s"), [_contains(term.text)]
+    if term.field == "company":
+        return sql.SQL("coalesce(c.name, f.facts->'company_as_given'->>'value') ILIKE %s"), [
+            _contains(term.text)
+        ]
+    return sql.SQL("(j.title ILIKE %s OR j.raw_text ILIKE %s)"), [_contains(term.text)] * 2
+
+
+def _search_text(parsed: query.Query) -> tuple[list[sql.Composable], list[object]]:
+    """Every group must match (one of its terms is enough) and no excluded term may match.
+    Plain words are one text, as they were before the search language."""
+    groups = ((query.Term("", parsed.text),),) if parsed.plain and parsed.groups else parsed.groups
+    parts: list[sql.Composable] = []
+    params: list[object] = []
+    for group in groups:
+        terms = [_term(t) for t in group]
+        parts.append(sql.SQL("({})").format(sql.SQL(" OR ").join(t[0] for t in terms)))
+        params += [p for t in terms for p in t[1]]
+    for term in parsed.exclude:
+        piece, piece_params = _term(term)
+        # coalesce: a job with no company is not "at" the excluded company
+        parts.append(sql.SQL("NOT coalesce({}, false)").format(piece))
+        params += piece_params
+    return parts, params
+
+
 def _where(filters: JobFilters) -> tuple[sql.Composable, list[object]]:
     parts: list[sql.Composable] = [sql.SQL("j.status = 'active'")]
     params: list[object] = []
     if filters.q:
-        parts.append(sql.SQL("(j.title ILIKE %s OR j.raw_text ILIKE %s)"))
-        params += [_contains(filters.q)] * 2
+        found, found_params = _search_text(query.parse(filters.q))
+        parts += found
+        params += found_params
     if filters.location:
         parts.append(
             sql.SQL(
@@ -295,7 +369,8 @@ def _where(filters: JobFilters) -> tuple[sql.Composable, list[object]]:
         parts.append(sql.SQL("f.facts->'workplace'->>'value' = ANY(%s)"))
         params.append(list(filters.workplace))
     if filters.employment_type:
-        parts.append(sql.SQL("f.facts->'employment_type'->>'value' = ANY(%s)"))
+        # A board field is stored as one string, types read from the text as a list; ?| finds both.
+        parts.append(sql.SQL("f.facts->'employment_type'->'value' ?| %s"))
         params.append(list(filters.employment_type))
     if filters.tax_terms:
         parts.append(
@@ -305,6 +380,9 @@ def _where(filters: JobFilters) -> tuple[sql.Composable, list[object]]:
             )
         )
         params.append(list(filters.tax_terms))
+    if filters.level:
+        parts.append(sql.SQL("f.facts->'level'->>'value' = ANY(%s)"))
+        params.append(list(filters.level))
     if filters.posted_within_days:
         parts.append(
             sql.SQL("coalesce(j.posted_at, j.first_seen_at) >= now() - make_interval(days => %s)")

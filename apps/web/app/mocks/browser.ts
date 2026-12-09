@@ -4,6 +4,10 @@ import type {
   ApplicationOut,
   ApplicationUpdateIn,
   ContactDetails,
+  DeletionOut,
+  ExportOut,
+  FollowUpOut,
+  FollowUpWaits,
   Health,
   FitOut,
   JobDetail,
@@ -27,6 +31,7 @@ import { PROFILE } from "./profile";
 import { roundsApi } from "./rounds";
 import { SOURCES } from "./sources";
 import { makeSavedSearch } from "./saved-searches";
+import { makeEvent, timelineApi } from "./timeline";
 import { makeToday } from "./today";
 import { CONTRACT_JOB, JOBS as TEST_JOBS, searchPage, toCard } from "./jobs";
 
@@ -51,6 +56,34 @@ let profiles: ProfileOut[] = [];
 const rounds = roundsApi((id) => [...saved.values()].find((a) => a.id === id)?.job);
 // Like saved jobs: only in this page's memory.
 let searches: SavedSearchOut[] = [];
+const timeline = timelineApi();
+// Each export is "preparing" the first time it is checked and ready after that.
+const exportsChecked = new Map<string, number>();
+let deletion: DeletionOut | null = null;
+let waits: FollowUpWaits = { follow_up_days: 7, ghost_days: 21 };
+const QUIET = new Set(["follow_up_sent", "reply_received", "follow_up_snoozed"]);
+
+// shortcut: no clock here. Applied counts as quiet for weeks and Screening as due for a follow-up,
+// until the timeline has a follow-up, a reply or a snooze; the real API counts the days.
+function followUps(): FollowUpOut[] {
+  return [...saved.values()].flatMap((a) => {
+    const reason =
+      a.stage === "applied" ? "maybe_ghosted" : a.stage === "screening" ? "follow_up" : null;
+    const answered = timeline.events.get(a.id)?.some((e) => QUIET.has(e.type));
+    if (!reason || answered) return [];
+    const at = a.stage_changed_at;
+    return [
+      {
+        application_id: a.id,
+        stage: a.stage,
+        job: a.job,
+        reason,
+        due_on: at.slice(0, 10),
+        last_activity_at: at,
+      },
+    ];
+  });
+}
 let preferences: PreferencesOutput | null = null;
 let contact: ContactDetails = { phone_consent: false };
 
@@ -188,6 +221,67 @@ export const worker = setupWorker(
     );
     return HttpResponse.json(applicationPage(items));
   }),
+  http.get("/api/v1/applications/:id", ({ params }) => {
+    const current = [...saved.values()].find((a) => a.id === params.id);
+    return current
+      ? HttpResponse.json(current)
+      : HttpResponse.json({ error: { code: "not_found", message: "" } }, { status: 404 });
+  }),
+  ...timeline.handlers,
+  http.get("/api/v1/follow-ups", () => HttpResponse.json({ items: followUps() })),
+  http.get("/api/v1/me/deletion", () => HttpResponse.json(deletion)),
+  http.delete("/api/v1/me", () => {
+    const now = Date.now();
+    deletion ??= {
+      requested_at: new Date(now).toISOString(),
+      due_at: new Date(now + 30 * 86_400_000).toISOString(),
+    };
+    return HttpResponse.json(deletion, { status: 202 });
+  }),
+  http.delete("/api/v1/me/deletion", () => {
+    if (!deletion)
+      return HttpResponse.json({ error: { code: "not_found", message: "" } }, { status: 404 });
+    deletion = null;
+    return new HttpResponse(null, { status: 204 });
+  }),
+  http.post("/api/v1/me/export", () => {
+    const id = crypto.randomUUID();
+    exportsChecked.set(id, 0);
+    const requested_at = new Date().toISOString();
+    const job: ExportOut = {
+      id,
+      status: "preparing",
+      requested_at,
+      ready_at: null,
+      expires_at: null,
+    };
+    return HttpResponse.json(job, { status: 202 });
+  }),
+  http.get("/api/v1/me/exports/:id", ({ params }) => {
+    const id = String(params.id);
+    const checks = (exportsChecked.get(id) ?? 0) + 1;
+    exportsChecked.set(id, checks);
+    const now = new Date();
+    const ready = checks > 1;
+    return HttpResponse.json<ExportOut>({
+      id,
+      status: ready ? "ready" : "preparing",
+      requested_at: now.toISOString(),
+      ready_at: ready ? now.toISOString() : null,
+      expires_at: ready ? new Date(now.getTime() + 86_400_000).toISOString() : null,
+    });
+  }),
+  http.get("/api/v1/me/exports/:id/file", () =>
+    HttpResponse.json(
+      { format: "careeros-export", account: { email: "ravi@example.com", name: "Ravi" } },
+      { headers: { "Content-Disposition": 'attachment; filename="careeros-export.json"' } },
+    ),
+  ),
+  http.get("/api/v1/follow-ups/settings", () => HttpResponse.json(waits)),
+  http.put("/api/v1/follow-ups/settings", async ({ request }) => {
+    waits = (await request.json()) as FollowUpWaits;
+    return HttpResponse.json(waits);
+  }),
   http.patch("/api/v1/applications/:id", async ({ request, params }) => {
     const current = [...saved.values()].find((a) => a.id === params.id);
     if (!current)
@@ -198,6 +292,16 @@ export const worker = setupWorker(
     const { stage } = (await request.json()) as ApplicationUpdateIn;
     const next = { ...current, stage, version: current.version + 1 };
     saved.set(current.job.id, next);
+    timeline.add(
+      current.id,
+      makeEvent({
+        id: crypto.randomUUID(),
+        type: "stage_changed",
+        at: new Date().toISOString(),
+        from_stage: current.stage,
+        to_stage: stage,
+      }),
+    );
     return HttpResponse.json(next);
   }),
   // shortcut: new matches are the jobs the mock fit calls excellent; follow-ups and saved jobs stay empty.
