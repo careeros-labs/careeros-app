@@ -69,7 +69,7 @@ describe("kindLabel", () => {
   it("names each company kind in plain words, and nothing for unknown", () => {
     expect(kindLabel("staffing_agency")).toBe("Staffing agency");
     expect(kindLabel("prime_vendor")).toBe("Prime vendor");
-    expect(kindLabel("employer")).toBe("Direct employer");
+    expect(kindLabel("employer")).toBe("Employer");
     expect(kindLabel("implementation_partner")).toBe("Implementation partner");
     expect(kindLabel("consulting")).toBe("Consulting");
     expect(kindLabel("unknown")).toBeNull();

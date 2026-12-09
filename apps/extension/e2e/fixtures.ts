@@ -1,6 +1,7 @@
 import { expect, test as base, type BrowserContext, type Page } from "@playwright/test";
 import { createHash } from "node:crypto";
 import path from "node:path";
+import { checkProof } from "../lib/dpop-check";
 import { SAMPLE_SNAPSHOT } from "../lib/sample-profile";
 import { ATS_CASES, COPY_ONLY, EMBEDDED, HIDDEN_EMBEDS, JOB_PAGE } from "./ats-pages";
 
@@ -27,7 +28,11 @@ const PAGES: Record<string, string> = {
 
 const s256 = (verifier: string) => createHash("sha256").update(verifier).digest("base64url");
 
-/** A pretend CareerOS API with the real OAuth rules: PKCE checked, refresh tokens used once. */
+/**
+ * A pretend CareerOS API with the real OAuth rules: PKCE checked, refresh tokens used once, and
+ * DPoP as on the server: a code exchange with a good proof binds the sign-in to that key, and
+ * from then on every refresh and API call needs a new proof by it.
+ */
 function fakeApi() {
   const seen = {
     paths: [] as string[],
@@ -37,6 +42,9 @@ function fakeApi() {
     captured: [] as unknown[],
     applied: [] as unknown[],
     snapshots: 0,
+    tokenTypes: [] as string[],
+    // The Authorization and DPoP headers of each capture request, as sent.
+    captureHeaders: [] as { authorization: string; dpop: string }[],
   };
   // The next capture or snapshot answer, when a test wants an error.
   type Answer = { status: number; json: unknown } | null;
@@ -45,15 +53,26 @@ function fakeApi() {
   let issued = 0;
   let liveRefresh = "";
   let liveAccess = "";
+  let boundKey = "";
+  const usedJtis = new Set<string>();
+  /** The key of a good, unused proof for this request; "" when there is none. */
+  const proofKey = async (proof: string, method: string, url: URL, token?: string) => {
+    const checked = await checkProof(proof || null, method, url.href, token);
+    const jti = String(checked?.claims["jti"]);
+    if (!checked || usedJtis.has(jti)) return "";
+    usedJtis.add(jti);
+    return checked.key;
+  };
   const tokens = () => {
     issued += 1;
     liveAccess = `access-${issued}`;
     liveRefresh = `refresh-${issued}`;
     seen.issued.push(liveRefresh);
+    seen.tokenTypes.push(boundKey ? "DPoP" : "Bearer");
     // 30 s is inside the one-minute early window, so every later request refreshes first.
     return {
       access_token: liveAccess,
-      token_type: "Bearer",
+      token_type: boundKey ? "DPoP" : "Bearer",
       expires_in: 30,
       refresh_token: liveRefresh,
     };
@@ -61,7 +80,7 @@ function fakeApi() {
   return {
     seen,
     next,
-    async handle(url: URL, method: string, body: string, auth: string) {
+    async handle(url: URL, method: string, body: string, auth: string, proof: string) {
       seen.paths.push(`${method} ${url.pathname}`);
       const form = new URLSearchParams(body);
       if (url.pathname === "/oauth/authorize") {
@@ -75,7 +94,11 @@ function fakeApi() {
         const back = new URLSearchParams({ code: "code-1", state: q.get("state") ?? "", iss: API });
         return { status: 200, body: `${q.get("redirect_uri")}?${back}` };
       }
+      const tokenKey = url.pathname === "/oauth/token" ? await proofKey(proof, method, url) : "";
+      if (proof && url.pathname === "/oauth/token" && !tokenKey)
+        return { status: 400, json: { error: "invalid_dpop_proof" } };
       if (url.pathname === "/oauth/token" && form.get("grant_type") === "authorization_code") {
+        boundKey = tokenKey;
         const good =
           form.get("code") === "code-1" &&
           s256(form.get("code_verifier") ?? "") === challenge &&
@@ -87,15 +110,20 @@ function fakeApi() {
       if (url.pathname === "/oauth/token" && form.get("grant_type") === "refresh_token") {
         const old = form.get("refresh_token") ?? "";
         seen.refreshSent.push(old);
-        if (old !== liveRefresh) return { status: 400, json: { error: "invalid_grant" } };
+        if (old !== liveRefresh || tokenKey !== boundKey)
+          return { status: 400, json: { error: "invalid_grant" } };
         return { status: 200, json: tokens() };
       }
       if (url.pathname === "/oauth/revoke") {
         seen.revoked.push(form.get("token") ?? "");
-        liveRefresh = liveAccess = "";
+        liveRefresh = liveAccess = boundKey = "";
         return { status: 200, body: "" };
       }
-      if (!liveAccess || auth !== `Bearer ${liveAccess}`) return { status: 401, body: "" };
+      const signedIn = boundKey
+        ? auth === `DPoP ${liveAccess}` &&
+          (await proofKey(proof, method, url, liveAccess)) === boundKey
+        : auth === `Bearer ${liveAccess}`;
+      if (!liveAccess || !signedIn) return { status: 401, body: "" };
       if (url.pathname === "/api/v1/me")
         return { status: 200, json: { email: "ravi@example.com", name: "Ravi" } };
       if (url.pathname === "/api/v1/profiles/default/fill-snapshot") {
@@ -107,6 +135,7 @@ function fakeApi() {
       }
       if (url.pathname === "/api/v1/jobs/capture" && method === "POST") {
         seen.captured.push(JSON.parse(body));
+        seen.captureHeaders.push({ authorization: auth, dpop: proof });
         const forced = next.capture;
         next.capture = null;
         return forced ?? { status: 201, json: { id: "job-1", company: null } };
@@ -146,6 +175,7 @@ export const test = base.extend<{
         request.method(),
         request.postData() ?? "",
         (await request.headerValue("authorization")) ?? "",
+        (await request.headerValue("dpop")) ?? "",
       );
       return "json" in answer
         ? route.fulfill({ status: answer.status, json: answer.json })

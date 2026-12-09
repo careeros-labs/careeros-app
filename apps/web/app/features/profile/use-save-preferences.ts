@@ -9,7 +9,15 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { useRef } from "react";
 
-import { type Draft, EMPTY_PREFERENCES, checkDraft, fieldErrors, toInput } from "./preferences";
+import {
+  type Draft,
+  EMPTY_PREFERENCES,
+  FIX_MESSAGE,
+  STATUS_NOTES,
+  checkDraft,
+  fieldErrors,
+  toInput,
+} from "./preferences";
 
 export type SaveResult = { ok: boolean; errors: Record<string, string>; message: string };
 
@@ -37,11 +45,7 @@ export function useSavePreferences(profileId: string | undefined) {
   async function save(draft: Draft): Promise<SaveResult> {
     const found = checkDraft(draft);
     if (Object.keys(found).length > 0) {
-      return {
-        ok: false,
-        errors: found,
-        message: "Some answers need a fix. See the notes below each one.",
-      };
+      return { ok: false, errors: found, message: FIX_MESSAGE };
     }
     const data = toInput(draft);
     try {
@@ -56,11 +60,8 @@ export function useSavePreferences(profileId: string | undefined) {
       ]);
       return { ok: true, errors: {}, message: "Saved. Jobs now show how well they fit you." };
     } catch (error) {
-      const errors = fieldErrors(error, data);
-      const message =
-        Object.keys(errors).length > 0
-          ? "Some answers need a fix. See the notes below each one."
-          : "Could not save. Try again.";
+      const errors = fieldErrors(error, data, STATUS_NOTES);
+      const message = Object.keys(errors).length > 0 ? FIX_MESSAGE : "Could not save. Try again.";
       return { ok: false, errors, message };
     }
   }

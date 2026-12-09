@@ -3,6 +3,7 @@ import type {
   ApplicationCreateIn,
   ApplicationOut,
   ApplicationUpdateIn,
+  ContactDetails,
   Health,
   FitOut,
   JobDetail,
@@ -37,6 +38,7 @@ const OPEN_ROUTES = ["/api/v1/health", "/api/v1/me", "/api/v1/me/acceptance"];
 let profiles: ProfileOut[] = [];
 const rounds = roundsApi((id) => [...saved.values()].find((a) => a.id === id)?.job);
 let preferences: PreferencesOutput | null = null;
+let contact: ContactDetails = { phone_consent: false };
 
 // shortcut: a tiny stand-in for the backend's fit, only the C2C pay floor; enough to show the screens.
 function fitFor(job: JobDetail): FitOut | null {
@@ -193,6 +195,11 @@ export const worker = setupWorker(
       rate_floors: body.rate_floors?.map((f) => ({ ...f, amount: String(f.amount) })),
     };
     return HttpResponse.json(preferences);
+  }),
+  http.get("/api/v1/profiles/:id/contact", () => HttpResponse.json(contact)),
+  http.put("/api/v1/profiles/:id/contact", async ({ request }) => {
+    contact = (await request.json()) as ContactDetails;
+    return HttpResponse.json(contact);
   }),
   http.get("/api/v1/resumes", () => HttpResponse.json([])),
   http.get("/api/v1/sources/health", () => HttpResponse.json(SOURCES)),

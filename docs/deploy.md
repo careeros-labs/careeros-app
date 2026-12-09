@@ -3,7 +3,8 @@
 This runs CareerOS on one Linux server (Stage 0: one Oracle Always Free ARM VM), for the two founders only.
 
 How a visit travels: your browser → Cloudflare (HTTPS, login check) → the tunnel → the `api` container →
-the `postgres` container. The tunnel connects **out** from the server to Cloudflare, so the server opens no port to
+the `postgres` container. Two more containers work in the background: the `worker` (reads job boards, sends alert
+emails) and the `scheduler` (decides what is due). The tunnel connects **out** from the server to Cloudflare, so the server opens no port to
 the internet. Example: you open `https://app.example.com/jobs`; Cloudflare checks your email login, then sends the
 request down the tunnel to the API, which answers with the web app.
 
@@ -17,6 +18,7 @@ Files: `infra/compose.yaml` (the containers), `infra/.env.example` (settings), `
 | Create the VM | Oracle Cloud (Visa or Mastercard at sign-up) | $0 inside the free limits |
 | Domain, tunnel, login check | Cloudflare (domain at Cloudflare Registrar) | about $10.46 a year for a `.com` |
 | Get the code on the server | GitHub (a read-only deploy key for `careeros-app`) | $0 |
+| Send sign-in and alert emails | An email provider that gives SMTP settings (host, port, user, password) | often $0 for small volume |
 
 Nobody else can do these steps for you. Everything after them is commands on the server.
 
@@ -80,9 +82,20 @@ every backup is lost too**: nobody can open them.
 ```sh
 cd ~/careeros-app/infra
 cp .env.example .env && chmod 600 .env
-openssl rand -hex 32              # run once per password, paste each into .env
+openssl rand -hex 32              # run once per password and for CAREEROS_SECRET_KEY; paste each into .env
+openssl rand -base64 32           # once, for CAREEROS_DATA_KEY
 nano .env                         # fill every value (the public age1... key too); never commit it
 ```
+
+Every line in `.env.example` has a comment saying what it is. The ones that matter most:
+
+- **`CAREEROS_DATA_KEY`** locks every person's resume and work status. **Keep a copy in your password manager.**
+  If it is lost or changed, those resumes and work statuses can never be read again, not even from a backup.
+- `CAREEROS_PUBLIC_URL` and `CAREEROS_API_URL`: both `https://app.<your-domain>` (one address for the app and the API).
+- `CAREEROS_ALLOWED_EMAILS`: the two founders' emails. Empty means nobody can sign in.
+- `CAREEROS_SMTP_*` and `CAREEROS_MAIL_FROM`: from your email provider. Without them the API will not start.
+- One password per database role (`APP_`, `MIGRATOR_`, `QUEUE_`, `INGEST_DB_PASSWORD`): each process logs in as its own
+  role, and none of them as the superuser.
 
 ## 7. Start
 
@@ -93,23 +106,29 @@ API_TAG=$(git rev-parse --short HEAD) docker compose up -d --build
 
 The first build takes several minutes on the ARM VM. Each image gets the git commit as its tag, so you can go back.
 
+Every `up` runs these in order, by itself: `postgres` → `db-setup` (creates the database roles and sets their
+passwords; safe to repeat) → `migrate` (database changes, as the `careeros_migrator` role; does nothing when there are
+none) → `api`, `worker`, `scheduler` → `cloudflared`. If `db-setup` or `migrate` fails, the rest does not start:
+`docker compose logs db-setup migrate` shows why.
+
 ## 8. Check health
 
 ```sh
-docker compose ps                  # api, postgres, cloudflared: all "healthy"
-docker compose logs --tail 50 api  # look for errors
+docker compose ps                  # api, postgres, cloudflared "healthy"; worker, scheduler "Up"
+docker compose logs --tail 50 api worker scheduler   # look for errors
 ```
 
 In your browser open `https://app.<your-domain>/api/v1/health`. After the Cloudflare login you see `{"status":"ok",...}`.
 The Cloudflare tunnel page should say **Healthy**.
 
-## 9. Run migrations (when they land)
+## 9. Add job boards
 
-Today the API has no database tables yet. When the database layer is merged, its PR adds the exact commands. The shape:
-take a backup (step 10), create the database roles from that PR's roles file, give `careeros_app` the password from
-`APP_DB_PASSWORD`, then uncomment the `migrate` service in `compose.yaml` and run
-`docker compose run --rm migrate`. Migrations run as their own `careeros_migrator` role, never as the API.
-Uncomment `worker` and `scheduler` the same way when the worker lands.
+The worker reads only boards you add. One board (Greenhouse, Lever, Ashby and Workday links work):
+
+```sh
+cd ~/careeros-app/infra
+docker compose run --rm worker python -m careeros_api.worker_main add-board https://jobs.lever.co/<company> --company "Name"
+```
 
 ## 10. Back up and restore
 

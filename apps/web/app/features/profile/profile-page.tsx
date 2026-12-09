@@ -1,9 +1,10 @@
-import { useGetMe } from "@careeros/api-client";
+import { useGetContact, useGetMe } from "@careeros/api-client";
 
 import { SecondaryButton } from "../../components/button";
 import { PageHeader } from "../../shell/page-header";
 import { placeById } from "../../shell/places";
 import { useDefaultProfile } from "../../lib/default-profile";
+import { ContactForm } from "./contact-form";
 import { PreferencesForm } from "./preferences-form";
 import { EMPTY_PREFERENCES } from "./preferences";
 import { ResumesSection } from "./resumes-section";
@@ -31,6 +32,7 @@ function Loading() {
 export function ProfilePage() {
   const account = useGetMe();
   const { profiles, profile, preferences } = useDefaultProfile();
+  const contact = useGetContact(profile?.id ?? "", { query: { enabled: !!profile } });
 
   if (account.data && !account.data.flags.profile) {
     return <PageHeader title={me.label} purpose="Your profile is not turned on yet." />;
@@ -47,6 +49,14 @@ export function ProfilePage() {
     );
   }
 
+  let contactBody;
+  if (profiles.isPending) contactBody = <Loading />;
+  else if (!profile) {
+    contactBody = <p>Save what you are looking for first. Then add your contact details here.</p>;
+  } else if (contact.isError) contactBody = <Problem retry={() => void contact.refetch()} />;
+  else if (contact.isPending) contactBody = <Loading />;
+  else contactBody = <ContactForm profileId={profile.id} initial={contact.data} />;
+
   return (
     <>
       <PageHeader title={me.label} purpose={me.purpose} />
@@ -55,6 +65,15 @@ export function ProfilePage() {
           What you are looking for
         </h2>
         {body}
+      </section>
+      <section aria-labelledby="contact-heading" className="mt-10 flex flex-col gap-4">
+        <h2 id="contact-heading" className="text-h2 font-semibold">
+          Contact
+        </h2>
+        <p className="text-muted">
+          The browser extension uses these to fill job applications. Only fields you fill are used.
+        </p>
+        {contactBody}
       </section>
       <div className="mt-10">
         <ResumesSection />

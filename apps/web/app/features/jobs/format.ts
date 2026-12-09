@@ -69,7 +69,7 @@ export function payLine(pay: PayOut | null): string {
 }
 
 const KIND: Record<CompanyOutKind, string | null> = {
-  employer: "Direct employer",
+  employer: "Employer",
   staffing_agency: "Staffing agency",
   prime_vendor: "Prime vendor",
   implementation_partner: "Implementation partner",
