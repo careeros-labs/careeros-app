@@ -15,6 +15,18 @@ import { daysAgo } from "../../lib/days-ago";
 import { STAGE_LABELS } from "../../lib/stages";
 import { CHANGED_ELSEWHERE, cacheApplication, reloadTracker } from "./stage-select";
 
+/** Prepares for a no before it comes: fixed words, with the next step beside them. */
+export function SilenceIsNormal() {
+  return (
+    <p className="text-small">
+      <span>Silence or a no is normal, not a verdict. Many good applications get no answer.</span>{" "}
+      <Link to="/jobs" className="font-medium text-primary underline">
+        Find the next good match
+      </Link>
+    </p>
+  );
+}
+
 type OnMoved = (updated: ApplicationOut, from: ApplicationOut["stage"]) => void;
 
 /** Only a suggestion: the stage changes when the person clicks, and the Undo toast can take it back. */
@@ -100,6 +112,7 @@ export function FollowUps({ onMoved }: { onMoved: OnMoved }) {
           </li>
         ))}
       </ul>
+      {items.some((item) => item.reason === "maybe_ghosted") && <SilenceIsNormal />}
     </section>
   );
 }

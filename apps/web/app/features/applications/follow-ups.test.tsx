@@ -9,6 +9,7 @@ import { makeFollowUp } from "../../mocks/timeline";
 import { ApplicationsPage } from "./applications-page";
 
 const application = makeApplication({ stage: "applied" });
+const CALM_LINE = "Silence or a no is normal, not a verdict. Many good applications get no answer.";
 const failure = () =>
   HttpResponse.json({ error: { code: "internal_error", message: "" } }, { status: 500 });
 
@@ -52,6 +53,8 @@ describe("Follow-ups on Applications", () => {
     expect(items[0]?.textContent).toContain("Time to follow up");
     expect(items[1]?.textContent).toContain("Looks like no reply is coming");
     expect(within(items[0]!).queryByRole("button", { name: /No reply/ })).toBeNull();
+    expect(within(block).getByText(CALM_LINE)).toBeTruthy();
+    expect(within(block).getByRole("link", { name: "Find the next good match" })).toBeTruthy();
     expect(sent).toHaveLength(0);
 
     fireEvent.click(
@@ -62,6 +65,17 @@ describe("Follow-ups on Applications", () => {
     expect(sent[0]).toEqual({ ifMatch: '"7"', body: { stage: "ghosted" } });
     expect(await screen.findByText("Moved to No reply")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Undo" })).toBeTruthy();
+  });
+
+  it("shows the calm line only when something went quiet, not for a plain follow-up", async () => {
+    api();
+    server.use(
+      http.get("/api/v1/follow-ups", () => HttpResponse.json({ items: [makeFollowUp()] })),
+    );
+    renderScreens({ "/applications": ApplicationsPage }, "/applications");
+
+    const block = await screen.findByRole("region", { name: "Follow-ups (1)" });
+    expect(within(block).queryByText(CALM_LINE)).toBeNull();
   });
 
   it("says calmly when no follow-ups are due", async () => {
