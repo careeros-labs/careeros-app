@@ -21,6 +21,19 @@ export const MESSAGES = {
   ended: "Your sign-in has ended. Please sign in again.",
 };
 
+const busy = (seconds: number) => `CareerOS is busy. Try again in ${seconds} s.`;
+
+/** Seconds to wait from a Retry-After header (seconds or an HTTP date): 30 when unreadable. */
+export function retryAfterSeconds(value: string | null, now: number): number {
+  const text = value?.trim() ?? "";
+  let seconds = 30;
+  if (/^\d+$/.test(text)) seconds = Number(text);
+  // An HTTP date always has letters ("Wed, 09 Dec 2026 12:00:45 GMT"); Date.parse alone takes "-5".
+  else if (/[a-z]/i.test(text) && !Number.isNaN(Date.parse(text)))
+    seconds = Math.ceil((Date.parse(text) - now) / 1000);
+  return Math.min(Math.max(seconds, 1), 300);
+}
+
 /** A problem whose message the popup can show as it is. */
 export class SignInError extends Error {}
 
@@ -49,6 +62,8 @@ export function fieldsOf(body: unknown): Map<string, unknown> {
 export function createAuth(deps: AuthDeps) {
   let access: Access | null = null;
   let refreshing: Promise<Access> | null = null;
+  // After a 429, no refresh is sent before this time (ms); there is no automatic retry.
+  let busyUntil = 0;
 
   const storedRefresh = async () => {
     const value = (await deps.session.get(REFRESH_KEY))[REFRESH_KEY];
@@ -138,14 +153,24 @@ export function createAuth(deps: AuthDeps) {
     access = null;
     const old = await storedRefresh();
     if (!old) throw new SignInError(MESSAGES.ended);
+    if (Date.now() < busyUntil)
+      throw new SignInError(busy(Math.ceil((busyUntil - Date.now()) / 1000)));
     // A refresh token is good for one use, and the server ends the sign-in if it sees one twice.
     // So it is forgotten before it is sent: a lost answer means signing in again, never a resend.
+    // The one exception is a 429 (below).
     await deps.session.remove(REFRESH_KEY);
     const response = await postForm("/oauth/token", {
       grant_type: "refresh_token",
       refresh_token: old,
       client_id: CLIENT_ID,
     });
+    if (response.status === 429) {
+      // The server answers 429 before it looks at the token, so the old one is still good.
+      await deps.session.set({ [REFRESH_KEY]: old });
+      const seconds = retryAfterSeconds(response.headers.get("Retry-After"), Date.now());
+      busyUntil = Date.now() + seconds * 1000;
+      throw new SignInError(busy(seconds));
+    }
     return takeTokens(response, MESSAGES.ended);
   }
 
