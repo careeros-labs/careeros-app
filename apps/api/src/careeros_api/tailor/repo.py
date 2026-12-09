@@ -23,6 +23,19 @@ async def _one(conn: AsyncConnection, query: str, params: tuple[Any, ...]) -> di
         return await cur.fetchone()
 
 
+async def runs_and_document_ids_of(
+    conn: AsyncConnection, user_id: UUID
+) -> tuple[list[dict[str, Any]], list[UUID]]:
+    """The person's own runs and document ids; RLS is per workspace, so filter by user too."""
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(_RUN + " WHERE user_id = %s ORDER BY created_at", (user_id,))
+        runs = await cur.fetchall()
+        await cur.execute(
+            "SELECT id FROM documents WHERE user_id = %s ORDER BY created_at", (user_id,)
+        )
+        return runs, [row["id"] for row in await cur.fetchall()]
+
+
 async def run_by_key(conn: AsyncConnection, user_id: UUID, key: UUID) -> dict[str, Any] | None:
     return await _one(conn, _RUN + " WHERE user_id = %s AND idempotency_key = %s", (user_id, key))
 
@@ -32,7 +45,7 @@ async def add_run(conn: AsyncConnection, row: dict[str, Any]) -> UUID | None:
     cur = await conn.execute(
         "INSERT INTO tailor_runs (workspace_id, user_id, job_id, resume_id, kind, strength,"
         " idempotency_key) VALUES (%(workspace_id)s, %(user_id)s, %(job_id)s, %(resume_id)s,"
-        " 'tailor', %(strength)s, %(key)s) ON CONFLICT DO NOTHING RETURNING id",
+        " %(kind)s, %(strength)s, %(key)s) ON CONFLICT DO NOTHING RETURNING id",
         row,
     )
     found = await cur.fetchone()
@@ -49,7 +62,7 @@ async def begin_run(conn: AsyncConnection, run_id: UUID, step: str) -> dict[str,
         conn,
         "UPDATE tailor_runs SET state = 'running', progress = 20, step = %s, updated_at = now()"
         " WHERE id = %s AND state = 'queued'"
-        " RETURNING workspace_id, user_id, job_id, resume_id, strength",
+        " RETURNING workspace_id, user_id, job_id, resume_id, kind, strength",
         (step, run_id),
     )
 
@@ -83,7 +96,7 @@ async def add_document(conn: AsyncConnection, row: dict[str, Any]) -> None:
     await conn.execute(
         "INSERT INTO documents (id, workspace_id, user_id, job_id, resume_id, kind, fact_check,"
         " refused_count, lines_enc, prompt_version) VALUES (%(id)s, %(workspace_id)s,"
-        " %(user_id)s, %(job_id)s, %(resume_id)s, 'resume', 'passed', %(refused_count)s,"
+        " %(user_id)s, %(job_id)s, %(resume_id)s, %(kind)s, 'passed', %(refused_count)s,"
         " %(lines_enc)s, %(prompt_version)s)",
         row,
     )

@@ -33,9 +33,10 @@ import { autopilotApi } from "./autopilot";
 import { INSIGHTS } from "./insights";
 import { moneyApi } from "./money";
 import { networkApi } from "./network";
-import { PROFILE } from "./profile";
+import { PROFILE, makeResume } from "./profile";
 import { roundsApi } from "./rounds";
 import { SOURCES } from "./sources";
+import { makeDocument, tailorApi } from "./tailor";
 import { makeSavedSearch } from "./saved-searches";
 import { makeEvent, timelineApi } from "./timeline";
 import { makeToday } from "./today";
@@ -499,6 +500,15 @@ export const worker = setupWorker(
     );
     return new HttpResponse(null, { status: 204 });
   }),
+  // LinkedIn check: a fixed demo answer; the real API compares with the newest resume.
+  http.post("/api/v1/linkedin-check", () =>
+    HttpResponse.json({
+      mismatches: ["LinkedIn lists Example Health; your resume does not name it."],
+      linkedin_roles: 2,
+      resume_roles: 2,
+      note: "Rules only, no AI: dated job lines are compared by employer. Nothing you paste is stored. Advice only: change your resume or LinkedIn yourself.",
+    }),
+  ),
   // Signal outcomes: fixed demo numbers.
   http.get("/api/v1/insights/signals", ({ request }) =>
     HttpResponse.json({
@@ -781,6 +791,10 @@ export const worker = setupWorker(
     contact = (await request.json()) as ContactDetails;
     return HttpResponse.json(contact);
   }),
+  // One resume, so a job's "Tailor my resume" can be tried here.
+  http.get("/api/v1/resumes", () => HttpResponse.json([makeResume()])),
+  http.get("/api/v1/resumes/:id/lines", () => HttpResponse.json({ lines: makeDocument().lines })),
+  ...tailorApi().handlers,
   http.get("/api/v1/profiles/:id/answers", () =>
     HttpResponse.json({ items: [...answers.values()].sort((a, b) => a.key.localeCompare(b.key)) }),
   ),

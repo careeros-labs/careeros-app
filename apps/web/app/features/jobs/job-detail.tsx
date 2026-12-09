@@ -19,8 +19,10 @@ import {
 import { WarningList } from "./job-warnings";
 import { HowWeEstimate, RateEstimate } from "./rate-estimate";
 import { PassButton } from "./pass-button";
+import { SameOpening } from "./same-opening";
 import { SaveButton } from "./save-button";
 import { Skeleton } from "./skeleton";
+import { TailorSection } from "./tailor-section";
 import { WorkAuthorization } from "./work-authorization";
 
 function ContractFacts({ job }: { job: Job }) {
@@ -136,9 +138,11 @@ export function JobDetail({ jobId, listHref, focusRef }: JobDetailProps) {
         <SaveButton job={job} />
         <PassButton job={job} />
       </div>
+      <TailorSection key={job.id} jobId={job.id} />
       <WarningList flags={job.quality_flags} />
       {job.fit ? <WhyThisJob fit={job.fit} /> : <PreferencesHint />}
       <ContractFacts job={job} />
+      <SameOpening job={job} now={now} />
       <WorkAuthorization facts={job.work_authorization} />
       <section aria-labelledby="job-description">
         <h3 id="job-description" className="mb-2 font-semibold">

@@ -1,5 +1,6 @@
 """Tailored resumes: start a draft (202 + task), follow the task, then accept or reject each
-proposed change and approve the draft. Cover letters still answer 501 not_built."""
+proposed change and approve the draft. A cover letter is started the same way and is read and
+approved as a document too."""
 
 from typing import Annotated, Any
 from uuid import UUID
@@ -12,7 +13,6 @@ from careeros_api.platform.errors import (
     ErrorOut,
     IdempotencyKeyRequiredError,
     InvalidVersionError,
-    NotBuiltError,
 )
 from careeros_api.tailor import service
 from careeros_api.tailor.schemas import (
@@ -34,7 +34,6 @@ router = APIRouter(
         404: {"model": ErrorOut},
         409: {"model": ErrorOut},
         422: {"model": ErrorOut},
-        501: {"model": ErrorOut},
     },
 )
 
@@ -72,12 +71,26 @@ async def tailor_resume(
     return started
 
 
-@router.post("/jobs/{job_id}/cover-letter", operation_id="writeCoverLetter", status_code=202)
+@router.post(
+    "/jobs/{job_id}/cover-letter",
+    operation_id="writeCoverLetter",
+    status_code=202,
+    responses=TAILOR_ERRORS,
+)
 async def write_cover_letter(
-    job_id: UUID, body: CoverLetterIn, who: Writer, idempotency_key: IdempotencyKey = None
+    job_id: UUID,
+    body: CoverLetterIn,
+    who: Writer,
+    request: Request,
+    response: Response,
+    idempotency_key: IdempotencyKey = None,
 ) -> TaskStarted:
-    _require(idempotency_key)
-    raise NotBuiltError
+    """Starts a cover letter draft (at most 250 words); follow it with getTask. It counts toward
+    the same daily limit as tailorResume."""
+    key = _require(idempotency_key)
+    started = await service.start(request, who, job_id, body, key)
+    response.headers["Location"] = f"/api/v1/tasks/{started.task_id}"
+    return started
 
 
 @router.get("/tasks/{task_id}", operation_id="getTask")

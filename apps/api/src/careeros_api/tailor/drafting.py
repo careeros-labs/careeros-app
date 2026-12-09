@@ -295,26 +295,37 @@ def draft_call(model: str, strength: str, title: str, job_text: str, lines: list
     return Call(model, DRAFT_SYSTEM, prompt, DRAFT_SCHEMA, DRAFT_TOKENS, think=True)
 
 
-def check_call(model: str, edits: list[Edit], lines: list[str]) -> Call:
+def numbered(lines: list[str], ns: list[int]) -> str:
+    return "\n".join(f"{n}: {as_data(lines[n - 1])}" for n in ns)
+
+
+def role_lines(lines: list[str], part: int) -> list[int]:
+    """The locked lines that start a part: the job's employer, title and dates."""
     parts, locked = sections(lines), locked_lines(lines)
+    role = [part]
+    while role[-1] + 1 in locked and parts[role[-1]] == part:
+        role.append(role[-1] + 1)
+    return role
 
-    def numbered(ns: list[int]) -> str:
-        return "\n".join(f"{n}: {as_data(lines[n - 1])}" for n in ns)
 
+def no_links(text: str) -> str:
+    """Model text the person reads: no hidden characters and no links."""
+    return " ".join(_LINK.sub("", clean(text)).split())
+
+
+def check_call(model: str, edits: list[Edit], lines: list[str]) -> Call:
+    parts = sections(lines)
     blocks = []
     for i, e in enumerate(edits):
         block = [f'<change id="{i}">']
         part = parts[e.line_n - 1] if e.line_n else 0
         if part:
-            role = [part]
-            while role[-1] + 1 in locked and parts[role[-1]] == part:
-                role.append(role[-1] + 1)
-            block.append(f"<role>{numbered(role)}</role>")
+            block.append(f"<role>{numbered(lines, role_lines(lines, part))}</role>")
         if e.action == "rewrite":
-            block.append(f"<replaced_line>{numbered([e.line_n])}</replaced_line>")
+            block.append(f"<replaced_line>{numbered(lines, [e.line_n])}</replaced_line>")
         block += [
             f"<new_text>{as_data(e.text)}</new_text>",
-            f"<lines>\n{numbered(e.evidence)}\n</lines>\n</change>",
+            f"<lines>\n{numbered(lines, e.evidence)}\n</lines>\n</change>",
         ]
         blocks.append("\n".join(block))
     return Call(model, CHECK_SYSTEM, "\n\n".join(blocks), CHECK_SCHEMA, CHECK_TOKENS, think=False)
@@ -327,7 +338,7 @@ def parse_draft(answer: str) -> list[Edit]:
         e.model_copy(
             update={
                 "text": " ".join(clean(e.text).split()),
-                "reason": " ".join(_LINK.sub("", clean(e.reason)).split()),
+                "reason": no_links(e.reason),
             }
         )
         for e in parse_json(_Draft, answer).changes
