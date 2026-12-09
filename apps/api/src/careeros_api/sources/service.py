@@ -24,7 +24,13 @@ from careeros_api.platform.net.fetch import Fetched, Resolver, resolve
 from careeros_api.platform.worker import queue
 from careeros_api.platform.worker.queue import NewTask, Task
 from careeros_api.sources import repo
-from careeros_api.sources.readers import BadExtractionError, board_url, parse_board_url
+from careeros_api.sources.readers import (
+    BadExtractionError,
+    board_url,
+    careers_site,
+    parse_board_url,
+    reader_for_board,
+)
 from careeros_api.sources.readers.common import BoardRead, Fetch, ReadBudgetSpentError
 from careeros_api.sources.readers.common import BoardReadError as BoardReadError  # old home
 from careeros_api.sources.schemas import SourceHealth
@@ -57,8 +63,18 @@ CODE_WORDS = {
 logger = logging.getLogger(__name__)
 
 
-async def add_board(ingest_pool: AsyncConnectionPool, url: str, company: str, tier: str) -> UUID:
-    reader, slug = parse_board_url(url)
+async def add_board(
+    ingest_pool: AsyncConnectionPool,
+    url: str,
+    company: str,
+    tier: str,
+    own_site: bool = False,
+) -> UUID:
+    """own_site: read the company's own site (its sitemaps) instead of an ATS board."""
+    if own_site:
+        reader, slug = careers_site.READER, careers_site.site_root(url)
+    else:
+        reader, slug = parse_board_url(url)
     if tier not in READ_EVERY:
         raise ValueError(f"tier must be one of {sorted(READ_EVERY)}")
     async with scoped_tx(ingest_pool, user_id=None, workspace_id=None) as conn:
@@ -129,7 +145,7 @@ def make_read_board(
         now = datetime.now(UTC)
         if board is None or board.status != "active" or (board.backoff_until or now) > now:
             return
-        reader, slug = parse_board_url(board.url)
+        reader, slug = reader_for_board(board.reader, board.url)
         known: frozenset[str] = frozenset()
         if reader.paged is not None:
             async with scoped_tx(ingest_pool, user_id=None, workspace_id=None) as conn:

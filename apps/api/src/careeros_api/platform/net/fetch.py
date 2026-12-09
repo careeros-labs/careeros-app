@@ -29,7 +29,14 @@ ALLOWED_PORTS = frozenset({80, 443})
 # NAT64 (RFC 6052) carries an IPv4 address in its last 32 bits; the local-use range is never public.
 _NAT64 = ipaddress.ip_network("64:ff9b::/96")
 _NAT64_LOCAL = ipaddress.ip_network("64:ff9b:1::/48")
-READABLE_TYPES = ("text/", "application/json", "application/pdf", "application/xhtml+xml")
+# application/xml: sitemaps. Read as text by a pattern only, never by an XML parser.
+READABLE_TYPES = (
+    "text/",
+    "application/json",
+    "application/pdf",
+    "application/xhtml+xml",
+    "application/xml",
+)
 USER_AGENT = "CareerOS/0.1 (+https://careeros.example/bot)"
 
 Resolver = Callable[[str, int], Awaitable[list[str]]]

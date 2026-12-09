@@ -9,6 +9,7 @@ from urllib.parse import urlsplit
 
 from careeros_api.sources.readers import (
     ashby,
+    careers_site,
     greenhouse,
     lever,
     recruitee,
@@ -28,6 +29,7 @@ READERS: dict[str, Reader] = {
         workable.READER,
         recruitee.READER,
         smartrecruiters.READER,
+        careers_site.READER,
     )
 }
 
@@ -59,6 +61,8 @@ def board_url(reader: str, slug: str) -> str:
         return workday.board_url(slug)
     if reader == "recruitee":
         return recruitee.board_url(slug)
+    if reader == careers_site.NAME:
+        return slug  # the site root itself
     return f"{_BOARD_PAGES[reader]}/{slug}"
 
 
@@ -84,4 +88,19 @@ def parse_board_url(url: str) -> tuple[Reader, str]:
     return READERS[reader], slug
 
 
-__all__ = ["READERS", "BadExtractionError", "Reader", "board_url", "parse_board_url"]
+def reader_for_board(reader: str, url: str) -> tuple[Reader, str]:
+    """The reader and slug of a stored board. A careers site is never guessed from a link, so its
+    reader comes from the stored name."""
+    if reader == careers_site.NAME:
+        return careers_site.READER, careers_site.site_root(url)
+    return parse_board_url(url)
+
+
+__all__ = [
+    "READERS",
+    "BadExtractionError",
+    "Reader",
+    "board_url",
+    "parse_board_url",
+    "reader_for_board",
+]
