@@ -194,29 +194,46 @@ class UnsupportedMediaTypeError(AppError):
     message = "We can't read that kind of file."
 
 
+def request_id_of(request: Request) -> str:
+    """One id per request, shared by its error body and its legal-log rows."""
+    found = getattr(request.state, "request_id", None)
+    if not isinstance(found, str):
+        found = request.state.request_id = f"req_{uuid7().hex}"
+    return found
+
+
 def error_response(
     status: int,
     code: str,
     message: str,
     details: dict[str, Any],
     headers: dict[str, str] | None = None,
+    request_id: str | None = None,
 ) -> JSONResponse:
-    body = ErrorBody(code=code, message=message, details=details, request_id=f"req_{uuid7().hex}")
+    body = ErrorBody(
+        code=code, message=message, details=details, request_id=request_id or f"req_{uuid7().hex}"
+    )
     return JSONResponse(ErrorOut(error=body).model_dump(), status_code=status, headers=headers)
 
 
 def install(app: FastAPI) -> None:
-    async def on_app_error(_: Request, exc: Exception) -> JSONResponse:
+    async def on_app_error(request: Request, exc: Exception) -> JSONResponse:
         if not isinstance(exc, AppError):
             raise exc
-        return error_response(exc.status, exc.code, exc.message, exc.details, exc.headers)
+        return error_response(
+            exc.status, exc.code, exc.message, exc.details, exc.headers, request_id_of(request)
+        )
 
-    async def on_validation(_: Request, exc: Exception) -> JSONResponse:
+    async def on_validation(request: Request, exc: Exception) -> JSONResponse:
         if not isinstance(exc, RequestValidationError):
             raise exc
         fields = [{"loc": list(e["loc"]), "msg": e["msg"]} for e in exc.errors()]
         return error_response(
-            422, "validation_failed", "Some fields are not valid.", {"fields": fields}
+            422,
+            "validation_failed",
+            "Some fields are not valid.",
+            {"fields": fields},
+            request_id=request_id_of(request),
         )
 
     app.add_exception_handler(AppError, on_app_error)
