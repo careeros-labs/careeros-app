@@ -156,4 +156,23 @@ describe("Why this job", () => {
     expect(await screen.findByText("You don't have access to this.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
   });
+
+  it("says how many times the same opening is posted, only when it is more than once", async () => {
+    const requisition = {
+      id: "0193b0a0-0000-7000-8000-00000000f0f0",
+      copies: 3,
+      first_seen_at: "2026-12-01T09:00:00Z",
+      repost_count: 0,
+    };
+    showJob({ ...job, requisition });
+    openJobs(`/jobs/${job.id}`);
+    expect(await screen.findByText(/Posted 3 times/)).toBeTruthy();
+  });
+
+  it("says nothing about copies for a job posted once", async () => {
+    showJob({ ...job, requisition: { id: "x", copies: 1, first_seen_at: "", repost_count: 0 } });
+    openJobs(`/jobs/${job.id}`);
+    expect(await screen.findByRole("heading", { name: job.title })).toBeTruthy();
+    expect(screen.queryByText(/Posted \d+ times/)).toBeNull();
+  });
 });

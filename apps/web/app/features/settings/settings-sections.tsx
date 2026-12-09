@@ -1,3 +1,4 @@
+import { getExportApplicationsUrl } from "@careeros/api-client";
 import { useId, useState } from "react";
 
 import { SecondaryButton } from "../../components/button";
@@ -126,6 +127,27 @@ export function PayEstimatesSection() {
         </p>
       )}
       <output>{message}</output>
+    </section>
+  );
+}
+
+// A plain link, not the API client: the client reads answers as JSON, and this answer is a file.
+export function ExportSection() {
+  return (
+    <section aria-labelledby="export-heading" className="flex flex-col items-start gap-2">
+      <h2 id="export-heading" className="text-h2 font-semibold">
+        Export
+      </h2>
+      <p className="text-muted">
+        A CSV file with all your applications. It opens in Excel, Numbers or Google Sheets.
+      </p>
+      <a
+        href={getExportApplicationsUrl()}
+        download
+        className="min-h-6 font-medium text-primary underline"
+      >
+        Download my applications (CSV)
+      </a>
     </section>
   );
 }

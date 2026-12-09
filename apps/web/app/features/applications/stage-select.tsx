@@ -10,6 +10,8 @@ import { type InfiniteData, type QueryClient, useQueryClient } from "@tanstack/r
 import { STAGE_LABELS } from "../../lib/stages";
 import { STAGES, knownStage } from "./stage-groups";
 
+export const CHANGED_ELSEWHERE = "This changed in another tab or device. Reload to see the latest.";
+
 type StageSelectProps = {
   application: ApplicationOut;
   onMoved: (updated: ApplicationOut, from: ApplicationOut["stage"]) => void;
@@ -86,9 +88,7 @@ export function StageSelect({ application, onMoved }: StageSelectProps) {
       </select>
       {move.isError && (
         <p role="alert" className="text-small text-danger">
-          {conflict
-            ? "This changed in another tab or device. Reload to see the latest."
-            : "Could not change the stage. Try again."}
+          {conflict ? CHANGED_ELSEWHERE : "Could not change the stage. Try again."}
         </p>
       )}
     </div>

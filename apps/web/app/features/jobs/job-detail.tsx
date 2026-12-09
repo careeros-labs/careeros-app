@@ -109,6 +109,10 @@ export function JobDetail({ jobId, listHref, focusRef }: JobDetailProps) {
         </p>
         <p className="flex flex-wrap items-center gap-2 text-small text-muted">
           {placeLine(job)} · {seenText(job, now)}
+          {/* copies counts every open posting of the same opening, this one included. */}
+          {job.requisition && job.requisition.copies > 1 && (
+            <> · Posted {job.requisition.copies} times</>
+          )}
           <StatusPills job={job} />
         </p>
       </header>

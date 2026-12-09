@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { applicationPage, makeApplication } from "../mocks/applications";
 import { makeJob, searchPage } from "../mocks/jobs";
+import { makeRound } from "../mocks/rounds";
 import { PREFERENCES, PROFILE } from "../mocks/profile";
 import { renderScreens, server } from "../mocks/test-server";
 import Today from "./today";
@@ -215,5 +216,35 @@ describe("Today", () => {
     expect(await screen.findByText("You're done for today.")).toBeTruthy();
     expect(screen.queryByRole("region", { name: "Applications waiting on you" })).toBeNull();
     expect(asked.applications).toBeUndefined();
+  });
+
+  it("shows the next interview with its time, type and meeting link", async () => {
+    api();
+    const asked: URLSearchParams[] = [];
+    const round = makeRound({ starts_at: "2027-03-16T15:00:00Z" });
+    server.use(
+      http.get("/api/v1/interviews", ({ request }) => {
+        asked.push(new URL(request.url).searchParams);
+        return HttpResponse.json({ items: [{ ...round, job: makeApplication().job }] });
+      }),
+    );
+    open();
+
+    const block = await screen.findByRole("region", { name: "Next interview" });
+    expect(within(block).getByText("Client technical · Video · Pending")).toBeTruthy();
+    expect(within(block).getByRole("link", { name: "Senior Data Engineer" })).toBeTruthy();
+    expect(within(block).getByRole("link", { name: "Join the meeting" }).getAttribute("href")).toBe(
+      "https://meet.example.com/abc",
+    );
+    expect(block.querySelector("time")?.getAttribute("datetime")).toBe(round.starts_at);
+    expect(asked[0]?.get("upcoming")).toBe("true");
+    expect(asked[0]?.get("limit")).toBe("1");
+  });
+
+  it("hides Next interview when none is coming up", async () => {
+    api({ jobs: [job(1, { fit: fit(30, "low") })] });
+    open();
+    expect(await screen.findByText("You're done for today.")).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Next interview" })).toBeNull();
   });
 });

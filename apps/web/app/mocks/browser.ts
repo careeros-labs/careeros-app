@@ -16,6 +16,8 @@ import { setupWorker } from "msw/browser";
 
 import { applicationPage, makeApplication } from "./applications";
 import { PROFILE } from "./profile";
+import { roundsApi } from "./rounds";
+import { SOURCES } from "./sources";
 import { CONTRACT_JOB, JOBS as TEST_JOBS, searchPage } from "./jobs";
 
 const JOBS = [...TEST_JOBS, CONTRACT_JOB];
@@ -33,6 +35,7 @@ const NOTICE = "draft-2026-12";
 const OPEN_ROUTES = ["/api/v1/health", "/api/v1/me", "/api/v1/me/acceptance"];
 
 let profiles: ProfileOut[] = [];
+const rounds = roundsApi((id) => [...saved.values()].find((a) => a.id === id)?.job);
 let preferences: PreferencesOutput | null = null;
 
 // shortcut: a tiny stand-in for the backend's fit, only the C2C pay floor; enough to show the screens.
@@ -192,4 +195,6 @@ export const worker = setupWorker(
     return HttpResponse.json(preferences);
   }),
   http.get("/api/v1/resumes", () => HttpResponse.json([])),
+  http.get("/api/v1/sources/health", () => HttpResponse.json(SOURCES)),
+  ...rounds.handlers,
 );
