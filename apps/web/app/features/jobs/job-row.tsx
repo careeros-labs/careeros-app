@@ -2,6 +2,8 @@ import type { JobCard } from "@careeros/api-client";
 import { useState } from "react";
 import { Link } from "react-router";
 
+import { rememberJob } from "../../lib/recent-jobs";
+
 import { fitText, payLine, seenText } from "./format";
 import { CompanyLine, StatusPills, TaxTags, placeLine } from "./job-facts";
 
@@ -12,7 +14,10 @@ export function JobRow({ job, href, selected, onPick }: JobRowProps) {
   return (
     <Link
       to={href}
-      onClick={onPick}
+      onClick={() => {
+        rememberJob(job);
+        onPick();
+      }}
       aria-current={selected ? "true" : undefined}
       className={`flex flex-col gap-1 rounded-2xl border p-4 ${
         selected ? "border-primary bg-primary-soft" : "border-line bg-surface hover:bg-soft"

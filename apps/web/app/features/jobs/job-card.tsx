@@ -3,6 +3,7 @@ import { useId, useState } from "react";
 import { Link } from "react-router";
 
 import { Card, CardFooter, type Tone } from "../../components/card";
+import { rememberJob } from "../../lib/recent-jobs";
 import { FIT_LABELS, payLine, seenText } from "./format";
 import { CompanyLine, PreferencesHint, StatusPills, TaxTags, placeLine } from "./job-facts";
 import { SaveButton } from "./save-button";
@@ -84,6 +85,7 @@ export function JobCard({ job, detailsHref }: { job: Job; detailsHref: string })
           <SaveButton job={job} />
           <Link
             to={detailsHref}
+            onClick={() => rememberJob(job)}
             aria-label={`Details for ${job.title}`}
             className="inline-flex min-h-11 items-center rounded-full border border-line-strong px-4 font-medium hover:bg-soft md:min-h-9"
           >

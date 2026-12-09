@@ -1,8 +1,9 @@
 import { Ellipsis, PanelLeftClose, PanelLeftOpen } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import type { ReactNode } from "react";
 import { Link, NavLink, useLocation } from "react-router";
 
 import { MORE, PLACES } from "./places";
+import { toggleSidebar, useSidebarFolded } from "./sidebar-state";
 
 type PlaceLinkProps = { to: string; className: string; children: ReactNode };
 
@@ -32,7 +33,7 @@ const collapsedLabel =
 
 // children sit at the bottom of the sidebar (the user menu).
 export function Sidebar({ children }: { children?: ReactNode }) {
-  const [collapsed, setCollapsed] = useState(false);
+  const collapsed = useSidebarFolded();
   const ToggleIcon = collapsed ? PanelLeftOpen : PanelLeftClose;
   return (
     <div
@@ -49,7 +50,8 @@ export function Sidebar({ children }: { children?: ReactNode }) {
         <button
           type="button"
           aria-label={collapsed ? "Expand the sidebar" : "Collapse the sidebar"}
-          onClick={() => setCollapsed(!collapsed)}
+          aria-keyshortcuts="Meta+B Control+B"
+          onClick={toggleSidebar}
           className="grid size-11 place-items-center rounded-full text-muted hover:bg-soft hover:text-ink"
         >
           <ToggleIcon {...icon} />

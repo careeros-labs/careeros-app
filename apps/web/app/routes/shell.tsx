@@ -1,11 +1,29 @@
-import { Outlet } from "react-router";
+import { useEffect, useRef } from "react";
+import { Outlet, useNavigate } from "react-router";
 
 import { UserMenu } from "../features/auth/user-menu";
 import { WelcomeRedirect } from "../features/profile/welcome-redirect";
 import { PhoneTabBar, Sidebar } from "../shell/nav";
+import { CommandPalette } from "../shell/command-palette";
+import { createShortcuts } from "../shell/shortcuts";
+import { toggleSidebar } from "../shell/sidebar-state";
 import { TopBar } from "../shell/top-bar";
 
 export default function Shell() {
+  const palette = useRef<HTMLDialogElement>(null);
+  const navigate = useNavigate();
+
+  // Listening to the whole document is an outside system, so an effect is the right place.
+  useEffect(() => {
+    const onKeyDown = createShortcuts({
+      openPalette: () => palette.current?.showModal(),
+      foldSidebar: toggleSidebar,
+      go: (path) => void navigate(path),
+    });
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [navigate]);
+
   return (
     <>
       <WelcomeRedirect />
@@ -20,7 +38,7 @@ export default function Shell() {
           <UserMenu />
         </Sidebar>
         <div className="flex min-w-0 flex-1 flex-col">
-          <TopBar />
+          <TopBar onSearch={() => palette.current?.showModal()} />
           {/* The bottom padding keeps the last line above the phone tab bar. */}
           <main
             id="main"
@@ -32,6 +50,7 @@ export default function Shell() {
         </div>
       </div>
       <PhoneTabBar />
+      <CommandPalette ref={palette} />
     </>
   );
 }
