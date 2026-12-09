@@ -107,15 +107,69 @@ def test_co_tlr_04_a_change_stays_inside_its_own_role(edit: Edit) -> None:
     assert code_check([edit], RESUME) == ([], 1)
 
 
-def test_co_tlr_04_changes_inside_one_role_are_allowed() -> None:
+def test_co_tlr_04_changes_that_cite_only_their_own_line_are_allowed() -> None:
     edits = [
-        rewrite("Built nightly Airflow pipelines for Example Bank", [4, 5], line_n=5),
+        rewrite("Built nightly Airflow pipelines into Postgres", [5], line_n=5),
         add("Wrote SQL reports", [6], line_n=6),
         add("Python and SQL", [11], line_n=11),
-        add("Cleaned survey data with Python", [9], line_n=8),
+        add("Cleaned survey data with Python", [9], line_n=9),
     ]
     kept, refused = code_check(edits, RESUME)
     assert (len(kept), refused) == (4, 0)
+
+
+@pytest.mark.parametrize(
+    "edit",
+    [
+        rewrite("Built nightly Airflow pipelines for Example Bank", [4, 5], line_n=5),
+        add("Built nightly Airflow pipelines", [5], line_n=6),
+        add("Wrote SQL reports", [6, 5], line_n=6),
+    ],
+)
+def test_co_tlr_04_a_change_cites_exactly_its_own_line(edit: Edit) -> None:
+    assert code_check([edit], RESUME) == ([], 1)
+
+
+def test_co_tlr_04_two_jobs_without_a_date_range_stay_apart() -> None:
+    lines = [
+        "Ravi Kumar",
+        "Experience",
+        "Acme Corp, Staff Engineer, 2020-2024",
+        "- Maintained billing services",
+        "Initech, Intern, 2016",
+        "- Led migration of 40 services to Kubernetes",
+    ]
+    assert sections(lines) == [0, 2, 3, 3, 5, 5]
+    moved = rewrite(
+        "Maintained billing services and led migration of 40 services to Kubernetes",
+        [4, 6],
+        line_n=4,
+    )
+    added = add("Led migration of 40 services to Kubernetes", [6], line_n=4)
+    assert code_check([moved, added], lines) == ([], 2)
+
+
+@pytest.mark.parametrize(
+    "job_line",
+    [
+        "Initech, Intern, 2016",
+        "Initech, Intern, Summer 2016",
+        "Initech | Intern | Jan 2016",
+        "Initech, Intern (2016)",
+        "Globex, Engineer, 06/2018 - 05/2020",
+        "Globex, Engineer, Mar 2018 - Dec 2019",
+        "Globex, Engineer, March 2018 \u2013 Present",
+    ],
+)
+def test_co_tlr_04_every_dated_line_starts_a_job(job_line: str) -> None:
+    lines = [
+        "Experience",
+        "Acme Corp, Engineer, 2020 - 2024",
+        "- Built billing",
+        job_line,
+        "- Ran tests",
+    ]
+    assert sections(lines) == [1, 2, 2, 4, 4]
 
 
 def test_co_tlr_12_checker_sees_the_replaced_line_and_its_role() -> None:

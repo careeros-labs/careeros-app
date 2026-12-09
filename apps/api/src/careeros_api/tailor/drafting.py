@@ -18,7 +18,7 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 
 from careeros_api.tailor.ai import AiFailedError, Call
 
-PROMPT_VERSION = "tailor-v2"
+PROMPT_VERSION = "tailor-v3"
 MAX_CHANGES = 20
 MAX_EVIDENCE = 5
 MAX_TEXT = 300
@@ -93,10 +93,9 @@ _NUMBER = re.compile(
     r"(\$?)([0-9]+(?:[.,][0-9]+)*)(?:\s*(%|percent\b|times\b)|(x|k|m|b|ms)\b)?", re.IGNORECASE
 )
 _TOKEN = re.compile(r"[^\W_](?:[\w+#'.&]*[\w+#])?")
-_DATE_RANGE = re.compile(
-    r"\b(?:19|20)\d{2}\s*(?:-|\u2013|\u2014|to)\s*(?:(?:19|20)\d{2}|present|current|now)\b",
-    re.IGNORECASE,
-)
+# A plausible year anywhere on a line: "2016", "Summer 2016", "(2016)", "06/2018", "Mar 2018".
+_YEAR = re.compile(r"(?<![\d.,$])(?:19[5-9]\d|20\d\d)(?![\d,%])")
+_BULLET = re.compile(r"^\s*[-*\u2022\u00b7\u2023\u25e6\u25aa\u2013\u2014]")
 _CONTACT = re.compile(
     r"@|https?://|www\.|linkedin|github|\(?\b\d{3}\)?[\s.-]?\d{3}[\s.-]\d{4}\b|\b\d{3}-\d{4}\b",
     re.IGNORECASE,
@@ -109,10 +108,10 @@ Rules:
 - Use only facts the resume lines state. Never add an employer, job title, date, degree, \
 certificate, number, tool or skill that the lines you cite do not already state, even if the job \
 asks for it.
-- Every change lists in "evidence" the numbers of the resume lines it is based on.
-- The resume is split into parts (one job, or one section such as Skills), shown as [part N]. \
-Cite only lines of the part you change. A rewrite cites the line it replaces. An added line \
-belongs to the part of the line it follows.
+- Every change lists in "evidence" the one resume line it is based on: a rewrite cites exactly \
+the line it replaces, and an added line cites exactly the line it follows. Nothing else, so a \
+change only restates facts of that one line. A change citing any other line is thrown away.
+- The resume is split into parts (one job, or one section such as Skills), shown as [part N].
 - Never change a line marked locked (the name, contact details, headings, and the lines naming a \
 job's employer, title and dates).
 - "rewrite" replaces line line_n. "add" puts a new line after line line_n.
@@ -215,15 +214,16 @@ def as_data(text: str) -> str:
 
 def sections(lines: list[str]) -> list[int]:
     """The part each line belongs to, as the number of the line that starts it; 0 = the top
-    (name and contact details). A heading ("Skills") starts a part, and so does a job: a line
-    with a date range ("2021 - 2024"), or the short employer line right above it when the
-    employer and the title are on two lines.
-    shortcut: a resume that puts dates only on the line below a job's bullets, or none at all,
-    reads as one part per heading; parse the resume into jobs once that parser exists."""
-    starts = [_is_heading(line) or bool(_DATE_RANGE.search(line)) for line in lines]
+    (name and contact details). A heading ("Skills") starts a part, and so does a job: any line
+    that is not a bullet and holds a year ("2021 - 2024", "Summer 2016", "06/2018"), or the
+    short employer line right above it when the employer and the title are on two lines.
+    A bullet with a year in it may start a part too; that only drops more changes.
+    shortcut: a job written with no year at all stays in the part above it; parse the resume
+    into jobs once that parser exists."""
+    starts = [_is_heading(line) or _is_job_line(line) for line in lines]
     for i in range(1, len(lines)):
         above = lines[i - 1].strip()
-        if _DATE_RANGE.search(lines[i]) and not starts[i - 1] and _is_employer(above):
+        if _is_job_line(lines[i]) and not starts[i - 1] and _is_employer(above):
             starts[i - 1], starts[i] = True, False
     out, current = [], 0
     for n, start in enumerate(starts, 1):
@@ -238,7 +238,7 @@ def locked_lines(lines: list[str]) -> set[int]:
     return {
         n
         for n, line in enumerate(lines, 1)
-        if parts[n - 1] in (0, n) or _DATE_RANGE.search(line) or _CONTACT.search(line)
+        if parts[n - 1] in (0, n) or _is_job_line(line) or _CONTACT.search(line)
     }
 
 
@@ -338,12 +338,11 @@ def code_check(edits: list[Edit], lines: list[str]) -> tuple[list[Edit], int]:
     """Keeps the edits whose place, evidence, numbers and terms hold up; returns them and how
     many were refused."""
     locked = locked_lines(lines)
-    parts = sections(lines)
     kept: list[Edit] = []
     rewritten: set[int] = set()
     for e in edits[:MAX_CHANGES]:
         twice = e.action == "rewrite" and e.line_n in rewritten
-        if not twice and _holds(e, lines, parts, locked):
+        if not twice and _holds(e, lines, locked):
             kept.append(e)
             if e.action == "rewrite":
                 rewritten.add(e.line_n)
@@ -366,15 +365,14 @@ def parse_json[T: BaseModel](shape: type[T], answer: str) -> T:
         raise AiFailedError("ai_output_invalid") from exc
 
 
-def _holds(e: Edit, lines: list[str], parts: list[int], locked: set[int]) -> bool:
+def _holds(e: Edit, lines: list[str], locked: set[int]) -> bool:
     if not (0 < len(e.text) <= MAX_TEXT and 0 < len(e.reason) <= MAX_REASON):
         return False
-    if not 0 <= e.line_n <= len(lines):
+    # A rewrite cites only the line it replaces, an addition only the line it follows: a fact
+    # can never move from one job (or section) to another, however the parts were read.
+    if e.evidence != [e.line_n] or one_part(lines, e.evidence) is None:
         return False
-    if e.action == "rewrite" and (e.line_n in locked or e.line_n not in e.evidence):
-        return False
-    part = one_part(lines, e.evidence)
-    if part is None or part != (parts[e.line_n - 1] if e.line_n else 0):
+    if e.action == "rewrite" and e.line_n in locked:
         return False
     return supported_by(e.text, " ".join(lines[n - 1] for n in e.evidence))
 
@@ -386,8 +384,13 @@ def _is_heading(line: str) -> bool:
     )
 
 
+def _is_job_line(line: str) -> bool:
+    return not _BULLET.match(line) and _YEAR.search(line) is not None
+
+
 def _is_employer(line: str) -> bool:
-    return 0 < len(line.split()) <= 6 and not line.endswith(".") and not _CONTACT.search(line)
+    short = 0 < len(line.split()) <= 6 and not line.endswith(".")
+    return short and not _BULLET.match(line) and not _CONTACT.search(line)
 
 
 def _numbers(text: str) -> set[str]:
