@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 
-from careeros_api.mailjobs import MailJob, Message, jobs_from_mail
+from careeros_api.mailjobs import MailJob, Message, jobs_from_mail, might_hold_jobs
 from tests.mailjobs.mails import HOTLISTS, NEAR_MISSES, SAME_REQUIREMENT, T0, VENDOR, Labelled, mail
 
 
@@ -223,3 +223,71 @@ def test_e6_hostile_bodies_are_fast(body: str) -> None:
         start = time.process_time()
         jobs_from_mail(message)
         assert time.process_time() - start < 0.5
+
+
+def test_e6_a_requirement_named_only_in_the_subject_is_read_from_it() -> None:
+    job = one(
+        mail(
+            "Kiran <kiran@peakvendor.example>",
+            "Urgent Requirement || Data Engineer (Snowflake) || Denver, CO (Onsite) || W2 Contract",
+            "Hi, please share your updated resume if you are a fit. Must have: Snowflake, dbt.",
+        )
+    )
+    assert (job.job.title, location_of(job)) == ("Data Engineer", "Denver, CO")
+    assert job.facts["workplace"]["value"] == "onsite"
+    assert job.facts["tax_terms"]["value"] == ["w2"]
+    remote = one(
+        mail(
+            "Lina <lina@crestline-it.example>",
+            "Senior Java Developer - W2 Contract - 100% Remote",
+            "Must have: Java 17, Spring Boot.",
+        )
+    )
+    assert (remote.job.title, location_of(remote)) == ("Senior Java Developer", None)
+    assert remote.facts["workplace"]["value"] == "remote"
+
+
+def test_e6_a_subject_without_a_contract_word_is_not_a_requirement() -> None:
+    assert jobs_from_mail(mail("dana@northwind.example", "Data Engineer - Remote", "Hi!")) == []
+    assert (
+        jobs_from_mail(
+            mail("payroll@example-payroll.example", "Your 2026 W-2 is ready - Austin, TX", "Hi")
+        )
+        == []
+    )
+
+
+def test_e6_newsletters_and_tips_are_never_jobs() -> None:
+    assert (
+        jobs_from_mail(
+            mail(
+                "Career Blog <news@careerblog.example>",
+                "Data Engineer career tips - W2 vs 1099 explained",
+                "Should you take a W2 contract or a 1099 one?",
+            )
+        )
+        == []
+    )
+    assert (
+        jobs_from_mail(
+            mail(
+                "Jobsite <marketing@jobsite.example>",
+                "Java Developer roles near you",
+                "Role: Java Developer\nRate: $60/hr C2C",
+            )
+        )
+        == []
+    )
+
+
+@pytest.mark.parametrize(
+    "subject",
+    ["||" * 50_000, "Data Engineer || Denver, CO || " * 4_000, "A" * 100_000, "Aa, " * 25_000],
+    ids=["pipes", "repeated", "capitals", "places"],
+)
+def test_e6_hostile_subjects_are_fast(subject: str) -> None:
+    message = mail("a@v.example", subject, "W2 contract")
+    start = time.process_time()
+    jobs_from_mail(message)
+    might_hold_jobs("a@v.example", subject)
+    assert time.process_time() - start < 0.5

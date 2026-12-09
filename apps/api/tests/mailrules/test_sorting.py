@@ -1,5 +1,6 @@
 """Sorting job mail by rules: each label says why and quotes the words that decided it."""
 
+import time
 from collections import Counter
 from typing import Any, get_args
 
@@ -96,3 +97,51 @@ def test_e2_first_look_skips_mail_whose_header_says_nothing_of_a_job(
     sender: str, subject: str
 ) -> None:
     assert not worth_reading(sender, subject)
+
+
+@pytest.mark.parametrize(
+    "subject",
+    ["||" * 50_000, "Data Engineer || Denver, CO || " * 4_000, "A" * 100_000, "Aa, " * 25_000],
+    ids=["pipes", "repeated", "capitals", "places"],
+)
+def test_e2_hostile_subjects_are_fast(subject: str) -> None:
+    m = Message(sender="a@v.example", subject=subject, text="W2 contract", automatic=True)
+    start = time.process_time()
+    classify(m)
+    worth_reading(m.sender, subject)
+    assert time.process_time() - start < 0.5
+
+
+def test_e2_a_vendor_subject_wins_over_interview_words_in_the_body() -> None:
+    m = Message(
+        sender="Kiran <kiran@peakvendor.example>",
+        subject="Senior Java Developer - W2 Contract - 100% Remote",
+        text="Interview: video interview, 2 rounds. Share your resume. Unsubscribe",
+        automatic=True,
+    )
+    assert classify(m).category == "vendor_requirement"
+    reply = Message(
+        sender="Kiran <kiran@peakvendor.example>",
+        subject="Re: Senior Java Developer - W2 Contract - 100% Remote",
+        text="The client wants to schedule an interview for Thursday.",
+    )
+    assert classify(reply).category == "interview"
+
+
+def test_e2_newsletters_are_not_job_mail_whatever_their_body_says() -> None:
+    tips = Message(
+        sender="Career Blog <news@careerblog.example>",
+        subject="5 tips to ace your next technical interview",
+        text="Practise coding interview questions. Unsubscribe",
+        automatic=True,
+    )
+    plain = Message(
+        sender="Cloud Weekly <editor@cloudweekly.example>",
+        subject="This week in cloud computing",
+        text="How to prepare for a coding challenge. Unsubscribe",
+        automatic=True,
+    )
+    for m in (tips, plain):
+        found = classify(m)
+        assert found.category == "unknown"
+        assert found.reason == "A newsletter or advert, not job mail."

@@ -3,17 +3,33 @@ no network; mail text is untrusted data and is never obeyed."""
 
 from careeros_api.mailjobs.alerts import alert_jobs, board_of
 from careeros_api.mailjobs.message import MailJob, Message
-from careeros_api.mailjobs.vendor import is_hotlist, job_subject, vendor_job
+from careeros_api.mailjobs.vendor import (
+    HOTLIST,
+    is_hotlist,
+    is_marketing,
+    job_subject,
+    requirement_subject,
+    vendor_job,
+)
 
-__all__ = ["MailJob", "Message", "is_hotlist", "jobs_from_mail", "might_hold_jobs"]
+__all__ = [
+    "HOTLIST",
+    "MailJob",
+    "Message",
+    "is_hotlist",
+    "is_marketing",
+    "jobs_from_mail",
+    "might_hold_jobs",
+    "requirement_subject",
+]
 
 
 def jobs_from_mail(msg: Message) -> list[MailJob]:
     """The jobs in one mail: every job of a board's alert digest, or the one requirement in a
-    vendor mail. A consultant hotlist and any other mail give none."""
+    vendor mail. A consultant hotlist, a newsletter and any other mail give none."""
     if board := board_of(msg.sender):
         return alert_jobs(msg, board)
-    if is_hotlist(msg):
+    if is_hotlist(msg) or is_marketing(msg.sender, msg.subject):
         return []
     job = vendor_job(msg)
     return [job] if job else []
