@@ -171,8 +171,10 @@ export const EquivalentTaxType = {
 } as const;
 
 export interface Equivalent {
-  amount: string;
+  /** null when no rate of this type is worth as much */
+  amount: string | null;
   currency?: 'USD';
+  note?: string | null;
   period: EquivalentPeriod;
   tax_type: EquivalentTaxType;
 }

@@ -1197,14 +1197,33 @@
       "Equivalent": {
         "properties": {
           "amount": {
-            "title": "Amount",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null when no rate of this type is worth as much",
+            "title": "Amount"
           },
           "currency": {
             "const": "USD",
             "default": "USD",
             "title": "Currency",
             "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
           },
           "period": {
             "enum": [

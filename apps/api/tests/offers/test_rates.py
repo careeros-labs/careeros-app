@@ -26,7 +26,9 @@ def case(out: RateConvertOut, bench: int) -> BenchCase:
 
 
 def rate_of(bench_case: BenchCase, tax_type: str) -> Decimal:
-    return next(e.amount for e in bench_case.equivalents if e.tax_type == tax_type)
+    amount = next(e.amount for e in bench_case.equivalents if e.tax_type == tax_type)
+    assert amount is not None
+    return amount
 
 
 def test_co_ofr_01_paid_hours_and_yearly_values_match_the_worked_examples() -> None:
@@ -101,3 +103,32 @@ def test_co_ofr_02_every_assumption_comes_back_labelled(world: World) -> None:
     assert named["employer_health"]["label"] == "fact"
     assert "not tax advice" in body["note"].lower()
     assert signed_out.status_code == 401
+
+
+@pytest.mark.parametrize(
+    "days_off",
+    [
+        {"holidays": "30", "vacation": "30", "sick_used": "5"},  # 0 paid hours
+        {"holidays": "30", "vacation": "60", "sick_used": "30"},  # fewer than 0
+    ],
+)
+def test_co_ofr_01_too_few_paid_hours_is_refused_not_a_crash(
+    world: World, days_off: dict[str, str]
+) -> None:
+    assumptions = {"hours_per_week": "10", **days_off}
+    with signed_in_client("ravi@example.com") as client:
+        answer = client.post(
+            "/api/v1/rates/convert",
+            json={"amount": "75", "from_tax_type": "c2c", "assumptions": assumptions},
+        )
+    assert answer.status_code == 422
+    error = answer.json()["error"]
+    assert error["code"] == "validation_failed"
+    assert error["details"]["fields"][0]["loc"] == ["body", "assumptions", "hours_per_week"]
+
+
+def test_co_ofr_01_a_value_below_nothing_has_no_matching_rate() -> None:
+    out = convert("1", "c2c")  # $1/h does not cover the business costs
+    found = case(out, 4)
+    assert found.yearly_value < 0
+    assert all(e.amount is None and e.note for e in found.equivalents)

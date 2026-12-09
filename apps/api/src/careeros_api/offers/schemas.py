@@ -37,7 +37,8 @@ class RateConvertIn(BaseModel):
 
 class Equivalent(BaseModel):
     tax_type: TaxType
-    amount: Decimal
+    amount: Decimal | None = Field(description="null when no rate of this type is worth as much")
+    note: str | None = None
     currency: Literal["USD"] = "USD"
     period: Literal["hour", "year"]
 
