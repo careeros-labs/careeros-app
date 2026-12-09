@@ -1,6 +1,5 @@
 from functools import lru_cache
 
-from pydantic import PostgresDsn
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -10,7 +9,9 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="CAREEROS_", env_file=".env", extra="ignore")
 
     env: str = "dev"
-    database_url: PostgresDsn = PostgresDsn("postgresql://localhost:5433/careeros")
+    # One login per role (architecture book, Data §5). URL or libpq "key=value" string.
+    database_url: str = "postgresql://careeros_app@localhost:5433/careeros"
+    migrate_database_url: str = "postgresql://careeros_migrator@localhost:5433/careeros"
 
 
 @lru_cache

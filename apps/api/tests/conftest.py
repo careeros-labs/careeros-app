@@ -1,0 +1,92 @@
+"""A fresh test database per test run: roles bootstrap, migrations, two fictional workspaces.
+
+Tests talk to the database as careeros_app (a real login, not the owner, not a superuser),
+so row-level security is what is being tested. Only seeding uses the admin login.
+Fictional people only.
+"""
+
+import os
+from collections.abc import AsyncIterator
+from dataclasses import dataclass
+from pathlib import Path
+from uuid import UUID
+
+import psycopg
+import pytest
+from alembic import command
+from alembic.config import Config
+from psycopg.conninfo import make_conninfo
+from psycopg_pool import AsyncConnectionPool
+
+from careeros_api.platform.db import make_pool
+from careeros_api.settings import get_settings
+
+API_DIR = Path(__file__).resolve().parents[1]
+ROLES_SQL = API_DIR.parents[1] / "infra" / "db" / "roles.sql"
+TEST_DB = "careeros_test"
+ADMIN_URL = os.environ.get("CAREEROS_TEST_ADMIN_URL", "postgresql://localhost:5433/postgres")
+
+
+def as_role(role: str) -> str:
+    return make_conninfo(ADMIN_URL, user=role, password="", dbname=TEST_DB)
+
+
+@dataclass(frozen=True)
+class Person:
+    user_id: UUID
+    workspace_id: UUID
+
+
+@dataclass(frozen=True)
+class World:
+    ravi: Person
+    meera: Person
+
+
+@pytest.fixture(scope="session")
+def admin_db() -> str:
+    """Create the test database from scratch and migrate it to head."""
+    with psycopg.connect(ADMIN_URL, autocommit=True) as conn:
+        conn.execute(ROLES_SQL.read_text())
+        conn.execute(f"DROP DATABASE IF EXISTS {TEST_DB} WITH (FORCE)")
+        conn.execute(f"CREATE DATABASE {TEST_DB} OWNER careeros_owner")
+    os.environ["CAREEROS_MIGRATE_DATABASE_URL"] = as_role("careeros_migrator")
+    get_settings.cache_clear()
+    command.upgrade(Config(str(API_DIR / "alembic.ini")), "head")
+    return make_conninfo(ADMIN_URL, dbname=TEST_DB)
+
+
+@pytest.fixture(scope="session")
+def world(admin_db: str) -> World:
+    """Ravi and Meera, each with a personal workspace. Seeded as admin (RLS skips admin)."""
+    with psycopg.connect(admin_db, autocommit=True) as conn:
+        people = []
+        for email, name in (("ravi@example.com", "Ravi"), ("meera@example.com", "Meera")):
+            user_id = conn.execute(
+                "INSERT INTO users (email, name) VALUES (%s, %s) RETURNING id", (email, name)
+            ).fetchone()
+            ws_id = conn.execute(
+                "INSERT INTO workspaces (kind, name) VALUES ('personal', %s) RETURNING id", (name,)
+            ).fetchone()
+            assert user_id is not None
+            assert ws_id is not None
+            conn.execute(
+                "INSERT INTO memberships (workspace_id, user_id, role) VALUES (%s, %s, 'owner')",
+                (ws_id[0], user_id[0]),
+            )
+            people.append(Person(user_id=user_id[0], workspace_id=ws_id[0]))
+    return World(ravi=people[0], meera=people[1])
+
+
+@pytest.fixture
+def anyio_backend() -> str:
+    return "asyncio"
+
+
+@pytest.fixture
+async def app_pool(admin_db: str) -> AsyncIterator[AsyncConnectionPool]:
+    """Pool size 1, so a second transaction always reuses the first one's connection."""
+    pool = make_pool(as_role("careeros_app"), max_size=1)
+    await pool.open()
+    yield pool
+    await pool.close()

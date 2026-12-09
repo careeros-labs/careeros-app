@@ -4,7 +4,9 @@ version = "0.1.0"
 description = "CareerOS backend API"
 requires-python = ">=3.14,<3.15"
 dependencies = [
+    "alembic>=1.17",
     "fastapi>=0.165.2,<0.166",
+    "psycopg[binary,pool]>=3.3",
     "pydantic-settings>=2.16.4",
     "uvicorn>=0.56.0",
 ]

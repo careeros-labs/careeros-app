@@ -4,16 +4,21 @@ WEB := apps/web
 UV := env -u VIRTUAL_ENV uv --directory $(API)
 PG_PORT ?= 5433
 
-.PHONY: setup db api web gen check check-api check-web check-contract check-licenses audit
+.PHONY: setup db api web gen check check-api check-web check-contract check-licenses audit migrate
 
 setup:            ## install everything and turn on the git hooks in .githooks
 	$(UV) sync
 	pnpm install
 	git config core.hooksPath .githooks
 
-db:               ## create the local dev database (Homebrew Postgres 18 on port 5433)
-	createdb -p $(PG_PORT) careeros 2>/dev/null || true
+db:               ## create roles + the local dev database (Homebrew Postgres 18 on port 5433), then migrate
+	psql -p $(PG_PORT) -d postgres -q -v ON_ERROR_STOP=1 -f infra/db/roles.sql
+	createdb -p $(PG_PORT) -O careeros_owner careeros 2>/dev/null || true
 	psql -p $(PG_PORT) -d careeros -qc "create extension if not exists vector"
+	$(MAKE) migrate
+
+migrate:          ## apply database migrations (forward-only)
+	$(UV) run alembic upgrade head
 
 api:              ## run the API on :8000
 	$(UV) run uvicorn careeros_api.main:app --reload --port 8000
