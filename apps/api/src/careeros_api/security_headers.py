@@ -76,11 +76,14 @@ class SecurityHeaders:
             if message["type"] == "http.response.start":
                 started = True
                 headers = MutableHeaders(scope=message)
-                headers.update(self.headers)
+                # A header the route set itself wins (the OAuth consent page has its own CSP).
+                present = {name.lower() for name, _ in headers.raw}
+                defaults = {**self.headers, "cache-control": cache_rule(path, message["status"])}
                 if path in self.no_csp:
-                    del headers["content-security-policy"]
-                if "cache-control" not in headers:
-                    headers["cache-control"] = cache_rule(path, message["status"])
+                    del defaults["content-security-policy"]
+                for name, value in defaults.items():
+                    if name.encode("latin-1") not in present:
+                        headers.append(name, value)
             await send(message)
 
         try:
