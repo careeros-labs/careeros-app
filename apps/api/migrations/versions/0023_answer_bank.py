@@ -8,8 +8,8 @@ deleting an answer removes every earlier version of it. Nothing is dropped.
 
 from alembic import op
 
-revision = "0021"
-down_revision = "0019"
+revision = "0023"
+down_revision = "0022"
 
 SQL = """
 SET LOCAL lock_timeout = '5s';
