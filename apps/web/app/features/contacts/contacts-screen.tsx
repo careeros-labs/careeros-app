@@ -2,6 +2,7 @@ import { PageHeader } from "../../shell/page-header";
 import { placeById } from "../../shell/places";
 import { BenchCard } from "./bench-card";
 import { ContactsTab } from "./contacts-tab";
+import { OpenReferrals } from "./open-referrals";
 
 const network = placeById("network");
 
@@ -11,7 +12,10 @@ export function ContactsScreen() {
     <>
       <PageHeader title={network.label} purpose={network.purpose} />
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_24rem]">
-        <ContactsTab />
+        <div className="flex flex-col gap-8">
+          <ContactsTab />
+          <OpenReferrals />
+        </div>
         <BenchCard />
       </div>
     </>
