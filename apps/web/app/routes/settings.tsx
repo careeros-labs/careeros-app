@@ -1,12 +1,14 @@
+import { useGetMe } from "@careeros/api-client";
+
+import { FollowUpSettings } from "../features/applications/follow-up-settings";
 import { AccountSection } from "../features/auth/account-section";
+import { YourDataSection } from "../features/auth/your-data";
 import {
   AppearanceSection,
   ComingSoonSections,
   ExportSection,
   PayEstimatesSection,
 } from "../features/settings/settings-sections";
-import { useGetMe } from "@careeros/api-client";
-
 import { JobSourcesSection } from "../features/settings/job-sources";
 import { SystemHealthSection } from "../features/settings/system-health";
 import { PageHeader } from "../shell/page-header";
@@ -22,10 +24,12 @@ export default function Settings() {
       <div className="flex max-w-2xl flex-col gap-8">
         <AppearanceSection />
         <PayEstimatesSection />
+        <FollowUpSettings />
         <ExportSection />
         <JobSourcesSection />
         {isAdmin && <SystemHealthSection />}
         <AccountSection />
+        <YourDataSection />
         <ComingSoonSections />
       </div>
     </>

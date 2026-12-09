@@ -6,7 +6,8 @@ from psycopg_pool import AsyncConnectionPool
 
 from careeros_api.identity import Principal
 from careeros_api.jobs.saved import service
-from careeros_api.jobs.saved.schemas import SavedSearchIn
+from careeros_api.jobs.saved.alerts import _job_filters
+from careeros_api.jobs.saved.schemas import SavedSearchIn, SearchFilters
 from careeros_api.platform.db import make_pool
 from careeros_api.platform.errors import AlertCapReachedError
 from tests.conftest import World, as_role
@@ -15,7 +16,13 @@ from tests.support.client import signed_in_client
 pytestmark = pytest.mark.anyio
 
 URL = "/api/v1/saved-searches"
-FILTERS = {"q": "data engineer", "workplace": ["remote"], "tax_terms": ["c2c"], "posted_within": 3}
+FILTERS = {
+    "q": "data engineer",
+    "workplace": ["remote"],
+    "tax_terms": ["c2c"],
+    "posted_within": 3,
+    "level": ["senior"],
+}
 
 
 def test_co_srch_06_saved_search_keeps_its_filters(world: World) -> None:
@@ -26,6 +33,8 @@ def test_co_srch_06_saved_search_keeps_its_filters(world: World) -> None:
     saved = made.json()
     assert saved["filters"]["tax_terms"] == ["c2c"]
     assert saved["filters"]["posted_within"] == 3
+    assert saved["filters"]["level"] == ["senior"]
+    assert _job_filters(SearchFilters(level=["senior"]), {"since": None}).level == ("senior",)
     assert (saved["frequency"], saved["notify"], saved["fast_lane"]) == ("daily", False, False)
     assert saved["id"] in [s["id"] for s in listed]
 

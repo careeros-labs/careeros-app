@@ -1,8 +1,8 @@
-from datetime import datetime
-from typing import Literal
+from datetime import UTC, date, datetime, timedelta
+from typing import Annotated, Literal, Self
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, StringConstraints, model_validator
 
 # The job's workplace values; jobs imports this module, so it cannot import them back.
 JobWorkplace = Literal["remote", "hybrid", "onsite"]
@@ -59,3 +59,48 @@ class MyApplication(BaseModel):
 
     id: UUID
     stage: ApplicationStage
+
+
+# Ported from careeros careeros/applications/events.py (KINDS: follow_up_sent, recruiter_response).
+# What a person may add by hand; stage changes go through PATCH, rounds through their own routes.
+AddedEventType = Literal["note", "follow_up_sent", "reply_received", "follow_up_snoozed"]
+EventType = Literal[
+    "stage_changed", "round_added", "note", "follow_up_sent", "reply_received", "follow_up_snoozed"
+]
+SNOOZE_MAX_DAYS = 60
+
+
+class EventIn(BaseModel):
+    """A note, a follow-up you sent, a reply you got, or "remind me on" a later day."""
+
+    model_config = ConfigDict(extra="forbid")
+    type: AddedEventType
+    note: Annotated[str, StringConstraints(strip_whitespace=True, max_length=2000)] | None = None
+    remind_on: date | None = None
+
+    @model_validator(mode="after")
+    def fits_its_type(self) -> Self:
+        if self.type == "note" and not self.note:
+            raise ValueError("a note needs text")
+        if (self.type == "follow_up_snoozed") != (self.remind_on is not None):
+            raise ValueError("remind_on is needed for a snooze and only for a snooze")
+        today = datetime.now(UTC).date()
+        if self.remind_on and not today < self.remind_on <= today + timedelta(SNOOZE_MAX_DAYS):
+            raise ValueError(f"remind_on must be within the next {SNOOZE_MAX_DAYS} days")
+        return self
+
+
+class TimelineEventOut(BaseModel):
+    id: UUID
+    type: EventType
+    at: datetime
+    actor: str
+    from_stage: ApplicationStage | None
+    to_stage: ApplicationStage | None
+    note: str | None
+    remind_on: date | None
+    round_id: UUID | None
+
+
+class TimelineOut(BaseModel):
+    items: list[TimelineEventOut]

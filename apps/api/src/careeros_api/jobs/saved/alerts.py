@@ -147,6 +147,7 @@ def _job_filters(saved: SearchFilters, alert: dict[str, Any]) -> JobFilters:
         workplace=tuple(saved.workplace),
         employment_type=tuple(saved.employment_type),
         tax_terms=tuple(saved.tax_terms),
+        level=tuple(saved.level),
         posted_within_days=saved.posted_within,
         seen_after=alert["since"],
     )

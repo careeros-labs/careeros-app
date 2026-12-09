@@ -11,7 +11,7 @@ or bad. The app reads both only through admin_system_health().
 from alembic import op
 
 revision = "0036"
-down_revision = "0019"
+down_revision = "0021"
 
 SQL = """
 SET LOCAL lock_timeout = '5s';
