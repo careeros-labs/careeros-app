@@ -6922,6 +6922,67 @@
         ]
       }
     },
+    "/api/v1/export/workbook.xlsx": {
+      "get": {
+        "description": "Sheets: Dashboard (counts by stage and tax term, applied this week), Applications,\nInterview rounds, Saved searches, Job sources. Header rows are bold and frozen. Times are\nExcel dates in UTC; pay is a number with its currency and period in their own columns. A text\ncell that starts with = + - @, a tab or a line break gets a leading ' so Excel never runs it.",
+        "operationId": "exportWorkbook",
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "One Excel workbook with everything (see the endpoint description)"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Export Workbook",
+        "tags": [
+          "export"
+        ]
+      }
+    },
     "/api/v1/follow-ups": {
       "get": {
         "description": "Applications to follow up on today, oldest due first. reason follow_up: applied, submitted\nby vendor or screening, quiet for follow_up_days, and no follow-up sent or reply since the\nstage began. reason maybe_ghosted: applied through interview, quiet for ghost_days; only a\nsuggestion, the stage changes only when the person moves it (updateApplication). Mark one done\nor snooze it with addApplicationEvent (follow_up_sent, follow_up_snoozed).",
