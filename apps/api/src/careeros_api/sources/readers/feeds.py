@@ -115,4 +115,4 @@ def _rss_date(value: str) -> datetime | None:
     return when if when.tzinfo else when.replace(tzinfo=UTC)
 
 
-READER = Reader(NAME, "", lambda feed: feed, parse)
+READER = Reader(NAME, "", lambda feed: feed, parse, same_host=True)

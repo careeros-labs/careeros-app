@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
 
-from careeros_api.sources.readers.jsonld import MAX_POSTINGS, parse_job_postings
+from careeros_api.sources.readers.jsonld import MAX_POSTINGS, MAX_SCRIPTS, parse_job_postings
 
 PAGE = "https://careers.example-bank.com/jobs/data-engineer"
 NOW = datetime(2027, 1, 10, tzinfo=UTC)
@@ -121,6 +121,13 @@ def test_c2_a_page_without_postings_gives_nothing() -> None:
 def test_c2_a_huge_page_is_capped() -> None:
     many = [{**POSTING, "identifier": f"REQ-{n}"} for n in range(MAX_POSTINGS + 50)]
     assert len(parse_job_postings(page(many), PAGE, NOW)) == MAX_POSTINGS
+
+
+def test_c2_scripts_past_the_cap_do_not_spoil_the_last_kept_one() -> None:
+    filler = [{"@type": "Organization", "name": f"Team {n}"} for n in range(MAX_SCRIPTS - 1)]
+    extra = '<script type="application/ld+json">{"broken": </script>'
+    jobs = parse_job_postings(page(*filler, POSTING, raw=extra), PAGE, NOW)
+    assert [job.title for job in jobs] == ["Senior Data Engineer"]
 
 
 def test_h6_script_text_in_a_description_stays_plain_text() -> None:
