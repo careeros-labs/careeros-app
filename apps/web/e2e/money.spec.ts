@@ -36,3 +36,31 @@ test("Ravi adds two offers, compares them, accepts one and undoes it", async ({ 
   await expect(bank.getByRole("button", { name: "Accept" })).toBeVisible();
   await expectNoSeriousAccessibilityProblems(page);
 });
+
+test("Ravi accepts an offer, then checks the contract's terms and extends it", async ({ page }) => {
+  await page.goto("/money");
+  await page.getByRole("button", { name: "Add an offer" }).click();
+  const form = page.getByRole("form", { name: "Add an offer" });
+  await form.getByLabel("Vendor", { exact: true }).fill("Arjun Staffing");
+  await form.getByLabel("End client").fill("Example Insurer");
+  await form.getByLabel("Rate").fill("80");
+  await form.getByRole("button", { name: "Save offer" }).click();
+  await page
+    .getByRole("article", { name: "Example Insurer" })
+    .getByRole("button", { name: "Accept" })
+    .click();
+
+  await page.getByRole("button", { name: "Contracts" }).click();
+  await page.getByRole("link", { name: "Open Example Insurer" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Example Insurer" })).toBeVisible();
+  const terms = page.getByRole("region", { name: "Contract terms" });
+  await terms.getByLabel("pay when paid").selectOption("ask");
+  await expect(terms.getByText("1 of 11 checked · 1 to ask")).toBeVisible();
+  await expectNoSeriousAccessibilityProblems(page);
+
+  const extend = page.getByRole("form", { name: "Extend the contract" });
+  await extend.getByLabel("New end date").fill("2027-12-31");
+  await extend.getByRole("button", { name: "Save extension" }).click();
+  await expect(page.getByText("Extended")).toBeVisible();
+  await expectNoSeriousAccessibilityProblems(page);
+});

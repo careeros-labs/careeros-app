@@ -30,6 +30,7 @@ export default [
       route("applications", "routes/applications.tsx"),
       route("network", "routes/network.tsx"),
       route("money", "routes/money.tsx"),
+      route("money/contracts/:contractId", "routes/contract.tsx"),
       route("me", "routes/me.tsx"),
       route("settings", "routes/settings.tsx"),
       // The other places share one placeholder page; the route id tells it which place to show.

@@ -1,4 +1,4 @@
-import type { OfferComparedFlagsItem, OfferOut } from "@careeros/api-client";
+import type { ContractOut, OfferComparedFlagsItem, OfferOut, TermOut } from "@careeros/api-client";
 import { useQueryClient } from "@tanstack/react-query";
 
 // Record<...> makes the compiler fail when the API adds a value we have no words for.
@@ -48,3 +48,26 @@ export function useReloadMoney() {
         ),
     });
 }
+
+export const CONTRACT_STATUS_LABELS: Record<ContractOut["status"], string> = {
+  active: "Active",
+  extended: "Extended",
+  ended: "Ended",
+  cut_early: "Cut early",
+  converted: "Converted to full time",
+};
+export const TERM_STATE_LABELS: Record<TermOut["state"], string> = {
+  unchecked: "Not checked yet",
+  in_contract: "In the contract",
+  not_in_contract: "Not in the contract",
+  ask: "Ask about it",
+};
+
+// Dates are shown in UTC, so the day picked in a form is the day shown later.
+const day = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  timeZone: "UTC",
+});
+export const dateText = (iso: string) => day.format(new Date(iso));

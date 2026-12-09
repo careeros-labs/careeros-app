@@ -1,5 +1,10 @@
 import type {
   ContractOut,
+  ContractPatch,
+  ExtensionIn,
+  ReminderOut,
+  TermsOut,
+  TermsPatch,
   OfferCompareOut,
   OfferIn,
   OfferOut,
@@ -34,6 +39,36 @@ export function makeContract(overrides: Partial<ContractOut> = {}): ContractOut 
     end_reason: null,
     extensions: [],
     ...overrides,
+  };
+}
+
+const TERM_ITEMS = [
+  "payment_terms",
+  "pay_when_paid",
+  "termination_notice",
+  "non_compete",
+  "non_solicit",
+  "right_to_hire_fee",
+  "insurance",
+  "hours_cap",
+  "renewal",
+  "intellectual_property",
+  "exclusivity",
+] as const;
+
+function termsOut(contractId: string, marks: Record<string, string>): TermsOut {
+  const items = TERM_ITEMS.map((item) => ({
+    item,
+    label: item.replaceAll("_", " "),
+    what_to_check: `What to look for: ${item.replaceAll("_", " ")}.`,
+    state: (marks[item] ?? "unchecked") as TermsOut["items"][number]["state"],
+  }));
+  return {
+    contract_id: contractId,
+    items,
+    checked: items.filter((i) => i.state !== "unchecked").length,
+    to_ask: items.filter((i) => i.state === "ask").length,
+    note: "A list to read your contract with, not legal advice.",
   };
 }
 
@@ -94,9 +129,11 @@ const error = (status: number, code: string, details: object = {}) =>
   json({ error: { code, message: code, details, request_id: "req_test" } }, status);
 
 /** An in-memory money API: offers, compare, accept and undo, contracts. */
-export function moneyApi(start: OfferOut[] = []) {
+export function moneyApi(start: OfferOut[] = [], startContracts: ContractOut[] = []) {
   const offers = [...start];
-  const contracts: ContractOut[] = [];
+  const contracts: ContractOut[] = [...startContracts];
+  const terms = new Map<string, Record<string, string>>();
+  const reminders: ReminderOut[] = [];
   const accepted: { offerId: string; key: string | null }[] = [];
   const undone: string[] = [];
   const handlers = [
@@ -195,6 +232,63 @@ export function moneyApi(start: OfferOut[] = []) {
       const contract = contracts.find((c) => c.id === params.id);
       return contract ? json(contract) : error(404, "not_found");
     }),
+    http.patch("/api/v1/contracts/:id", async ({ request, params }) => {
+      const at = contracts.findIndex((c) => c.id === params.id);
+      const current = contracts[at];
+      if (!current) return error(404, "not_found");
+      const patch = (await request.json()) as ContractPatch;
+      contracts[at] = { ...current, ...patch, status: patch.status ?? current.status };
+      return json(contracts[at]);
+    }),
+    http.post("/api/v1/contracts/:id/extensions", async ({ request, params }) => {
+      const at = contracts.findIndex((c) => c.id === params.id);
+      const current = contracts[at];
+      if (!current) return error(404, "not_found");
+      const body = (await request.json()) as ExtensionIn;
+      if (["ended", "cut_early", "converted"].includes(current.status))
+        return error(422, "validation_failed");
+      const last = current.rate_history.at(-1);
+      contracts[at] = {
+        ...current,
+        end_date: body.end_date,
+        status: "extended",
+        rate_history:
+          body.rate_amount && last
+            ? [
+                ...current.rate_history,
+                {
+                  ...last,
+                  amount: Number(body.rate_amount).toFixed(2),
+                  from_date: body.from_date ?? null,
+                },
+              ]
+            : current.rate_history,
+        extensions: [
+          ...(current.extensions ?? []),
+          {
+            id: crypto.randomUUID(),
+            end_date: body.end_date,
+            rate_amount: body.rate_amount ? Number(body.rate_amount).toFixed(2) : null,
+            from_date: body.from_date ?? null,
+            created_at: new Date().toISOString(),
+          },
+        ],
+      };
+      return json(contracts[at], 201);
+    }),
+    http.get("/api/v1/contracts/:id/terms", ({ params }) => {
+      const id = String(params.id);
+      if (!contracts.some((c) => c.id === id)) return error(404, "not_found");
+      return json(termsOut(id, terms.get(id) ?? {}));
+    }),
+    http.patch("/api/v1/contracts/:id/terms", async ({ request, params }) => {
+      const id = String(params.id);
+      if (!contracts.some((c) => c.id === id)) return error(404, "not_found");
+      const body = (await request.json()) as TermsPatch;
+      terms.set(id, { ...terms.get(id), ...body.items });
+      return json(termsOut(id, terms.get(id) ?? {}));
+    }),
+    http.get("/api/v1/reminders", () => json({ items: reminders })),
   ];
-  return { handlers, offers, contracts, accepted, undone };
+  return { handlers, offers, contracts, accepted, undone, terms, reminders };
 }

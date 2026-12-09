@@ -1,0 +1,255 @@
+import {
+  type ContractOut,
+  type ContractPatch,
+  type TermOut,
+  useExtendContract,
+  useGetContract,
+  useGetContractTerms,
+  useUpdateContract,
+  useUpdateContractTerms,
+} from "@careeros/api-client";
+import { type FormEvent, useId, useState } from "react";
+import { Link, useParams } from "react-router";
+
+import { PrimaryButton } from "../../components/button";
+import { NoAccess, isForbidden } from "../../lib/no-access";
+import { PageHeader } from "../../shell/page-header";
+import {
+  CONTRACT_STATUS_LABELS,
+  TERM_STATE_LABELS,
+  dateText,
+  payText,
+  useReloadMoney,
+} from "./words";
+
+const input = "min-h-9 rounded-xl border border-line-strong bg-surface px-3";
+const box = "flex flex-col gap-3 rounded-2xl border border-line p-4";
+const STATES = Object.keys(TERM_STATE_LABELS) as TermOut["state"][];
+const ENDINGS: NonNullable<ContractPatch["status"]>[] = ["ended", "cut_early", "converted"];
+const OVER: ContractOut["status"][] = ENDINGS;
+
+function TermsSection({ contractId }: { contractId: string }) {
+  const terms = useGetContractTerms(contractId);
+  const reload = useReloadMoney();
+  const update = useUpdateContractTerms({ mutation: { onSettled: reload } });
+  if (terms.isPending) return <p>Loading the terms…</p>;
+  if (terms.isError) return <p role="alert">The terms could not be loaded.</p>;
+  const { items, checked, to_ask, note } = terms.data;
+  return (
+    <section aria-labelledby="terms-heading" className={box}>
+      <h2 id="terms-heading" className="text-h2 font-semibold">
+        Contract terms
+      </h2>
+      <p className="text-muted">{note}</p>
+      <p aria-live="polite">
+        {checked} of {items.length} checked{to_ask ? ` · ${to_ask} to ask` : ""}
+      </p>
+      <ul className="flex flex-col gap-3">
+        {items.map((term) => (
+          <li key={term.item} className="flex flex-col gap-1">
+            <label htmlFor={`term-${term.item}`} className="font-medium">
+              {term.label}
+            </label>
+            <p id={`term-${term.item}-hint`} className="text-small text-muted">
+              {term.what_to_check}
+            </p>
+            <select
+              id={`term-${term.item}`}
+              aria-describedby={`term-${term.item}-hint`}
+              value={term.state}
+              disabled={update.isPending}
+              onChange={(e) =>
+                update.mutate({
+                  contractId,
+                  data: { items: { [term.item]: e.target.value as TermOut["state"] } },
+                })
+              }
+              className={`${input} self-start`}
+            >
+              {STATES.map((s) => (
+                <option key={s} value={s}>
+                  {TERM_STATE_LABELS[s]}
+                </option>
+              ))}
+            </select>
+          </li>
+        ))}
+      </ul>
+      {update.isError && (
+        <p role="alert" className="text-danger">
+          The change was not saved. Try again.
+        </p>
+      )}
+    </section>
+  );
+}
+
+function ExtendForm({ contract }: { contract: ContractOut }) {
+  const titleId = useId();
+  const reload = useReloadMoney();
+  const [end, setEnd] = useState("");
+  const [rate, setRate] = useState("");
+  const [from, setFrom] = useState("");
+  const extend = useExtendContract({
+    mutation: {
+      onSuccess: () => [setEnd, setRate, setFrom].forEach((set) => set("")),
+      onSettled: reload,
+    },
+  });
+  function save(event: FormEvent) {
+    event.preventDefault();
+    extend.mutate({
+      contractId: contract.id,
+      data: { end_date: end, rate_amount: rate.trim() || null, from_date: from || null },
+    });
+  }
+  return (
+    <form aria-labelledby={titleId} onSubmit={save} className={box}>
+      <h2 id={titleId} className="text-h2 font-semibold">
+        Extend the contract
+      </h2>
+      <label className="flex flex-col gap-1">
+        <span className="font-medium">New end date</span>
+        <input
+          type="date"
+          required
+          value={end}
+          onChange={(e) => setEnd(e.target.value)}
+          className={input}
+        />
+      </label>
+      <label className="flex flex-col gap-1">
+        <span className="font-medium">New rate (optional)</span>
+        <input
+          inputMode="decimal"
+          value={rate}
+          onChange={(e) => setRate(e.target.value)}
+          className={input}
+        />
+      </label>
+      <label className="flex flex-col gap-1">
+        <span className="font-medium">New rate starts on (optional)</span>
+        <input
+          type="date"
+          value={from}
+          onChange={(e) => setFrom(e.target.value)}
+          className={input}
+        />
+      </label>
+      {extend.isError && (
+        <p role="alert" className="text-danger">
+          Not saved. The new end date must be after the current one.
+        </p>
+      )}
+      <PrimaryButton type="submit" disabled={extend.isPending}>
+        Save extension
+      </PrimaryButton>
+    </form>
+  );
+}
+
+function EndForm({ contract }: { contract: ContractOut }) {
+  const titleId = useId();
+  const reload = useReloadMoney();
+  const [status, setStatus] = useState<(typeof ENDINGS)[number]>("ended");
+  const [reason, setReason] = useState("");
+  const update = useUpdateContract({ mutation: { onSettled: reload } });
+  function save(event: FormEvent) {
+    event.preventDefault();
+    update.mutate({ contractId: contract.id, data: { status, end_reason: reason.trim() || null } });
+  }
+  return (
+    <form aria-labelledby={titleId} onSubmit={save} className={box}>
+      <h2 id={titleId} className="text-h2 font-semibold">
+        End the contract
+      </h2>
+      <label className="flex flex-col gap-1">
+        <span className="font-medium">How it ended</span>
+        <select
+          value={status}
+          onChange={(e) => setStatus(e.target.value as (typeof ENDINGS)[number])}
+          className={input}
+        >
+          {ENDINGS.map((s) => (
+            <option key={s} value={s}>
+              {CONTRACT_STATUS_LABELS[s]}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="flex flex-col gap-1">
+        <span className="font-medium">Reason (optional)</span>
+        <input value={reason} onChange={(e) => setReason(e.target.value)} className={input} />
+      </label>
+      {update.isError && (
+        <p role="alert" className="text-danger">
+          Not saved. Try again.
+        </p>
+      )}
+      <PrimaryButton type="submit" disabled={update.isPending}>
+        Save
+      </PrimaryButton>
+    </form>
+  );
+}
+
+/** One contract: its facts, the term checklist, extending it and ending it. */
+export function ContractPage() {
+  const { contractId = "" } = useParams();
+  const contract = useGetContract(contractId);
+  if (contract.isPending) return <div aria-hidden="true" className="h-40 rounded-card bg-soft" />;
+  if (isForbidden(contract.error)) return <NoAccess />;
+  if (contract.isError) return <p role="alert">This contract could not be loaded.</p>;
+  const c = contract.data;
+  const rate = c.rate_history.at(-1);
+  const over = OVER.includes(c.status);
+  const facts = [
+    c.vendor_chain.length ? c.vendor_chain.join(" → ") : null,
+    c.start_date && `Started ${dateText(c.start_date)}`,
+    c.end_date && `Ends ${dateText(c.end_date)}`,
+    rate && payText(rate.amount, rate.period),
+    c.net_days != null && `paid net ${c.net_days}`,
+  ].filter(Boolean);
+  return (
+    <>
+      <Link to="/money?tab=contracts" className="font-medium text-primary underline">
+        All contracts
+      </Link>
+      <PageHeader
+        title={c.client ?? "Client unknown"}
+        purpose="One contract: terms, end date and rate."
+      />
+      <div className="flex max-w-2xl flex-col gap-6">
+        <section aria-label="Facts" className="flex flex-col gap-1">
+          <p>
+            <span className="rounded-full bg-soft px-2 font-medium">
+              {CONTRACT_STATUS_LABELS[c.status]}
+            </span>
+          </p>
+          <p>
+            <bdi>{facts.join(" · ")}</bdi>
+          </p>
+          {c.end_reason && (
+            <p>
+              Reason: <bdi>{c.end_reason}</bdi>
+            </p>
+          )}
+          {c.rate_history.length > 1 && (
+            <p className="text-small text-muted">
+              Rate history:{" "}
+              {c.rate_history
+                .map(
+                  (r) =>
+                    `${payText(r.amount, r.period)}${r.from_date ? ` from ${dateText(r.from_date)}` : ""}`,
+                )
+                .join(", ")}
+            </p>
+          )}
+        </section>
+        <TermsSection contractId={c.id} />
+        {!over && <ExtendForm contract={c} />}
+        {!over && <EndForm contract={c} />}
+      </div>
+    </>
+  );
+}
