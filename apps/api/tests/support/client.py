@@ -32,4 +32,5 @@ def signed_in_client(email: str) -> Iterator[TestClient]:
         token = re.search(r"#token=(\S+)", mailer.sent[-1].body)
         assert token is not None
         assert client.post("/auth/email/verify", json={"token": token.group(1)}).status_code == 200
+        client.headers["X-CSRF-Token"] = client.cookies["__Host-csrf"]
         yield client
