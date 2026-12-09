@@ -859,6 +859,14 @@ export type SearchJobsParams = {
   cursor?: string | null;
 };
 
+export type UnsubscribeFromAlertsParams = {
+  token?: string | null;
+};
+
+export type UnsubscribeFromAlertsBody = {
+  token: string;
+};
+
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
@@ -1682,6 +1690,96 @@ export function useGetMe<TData = Awaited<ReturnType<typeof getMe>>, TError = Err
 
 
 
+
+export const getUnsubscribeFromAlertsUrl = (params?: UnsubscribeFromAlertsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/notifications/unsubscribe?${stringifiedParams}` : `/api/v1/notifications/unsubscribe`
+}
+
+/**
+ * Turns off all alerts, without signing in. A mail program sends the token in the address
+ * and the body "List-Unsubscribe=One-Click" (RFC 8058); the unsubscribe page sends {"token"}.
+ * Always 204, so the answer never tells whether a token was real. There is no GET: link
+ * checkers open links, and opening one must never unsubscribe anybody.
+ * @summary Unsubscribe From Alerts
+ */
+export const unsubscribeFromAlerts = async (unsubscribeFromAlertsBody?: UnsubscribeFromAlertsBody,
+    params?: UnsubscribeFromAlertsParams, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getUnsubscribeFromAlertsUrl(params),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(unsubscribeFromAlertsBody)
+  }
+);}
+
+
+
+
+
+export const getUnsubscribeFromAlertsMutationKey = () => ['unsubscribeFromAlerts'] as const;
+
+export const getUnsubscribeFromAlertsMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unsubscribeFromAlerts>>, TError,UnsubscribeFromAlertsMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof unsubscribeFromAlerts>>, TError,UnsubscribeFromAlertsMutationVariables, TContext> => {
+
+const mutationKey = getUnsubscribeFromAlertsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof unsubscribeFromAlerts>>, UnsubscribeFromAlertsMutationVariables> = (props) => {
+          const {data,params} = props ?? {};
+
+          return  unsubscribeFromAlerts(data,params,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UnsubscribeFromAlertsMutationResult = NonNullable<Awaited<ReturnType<typeof unsubscribeFromAlerts>>>
+    export type UnsubscribeFromAlertsMutationBody = UnsubscribeFromAlertsBody | undefined
+    export type UnsubscribeFromAlertsMutationError = ErrorOut
+    export type UnsubscribeFromAlertsMutationVariables = {data?: UnsubscribeFromAlertsBody;params?: UnsubscribeFromAlertsParams}
+
+    /**
+ * Turns off all alerts, without signing in. A mail program sends the token in the address
+ * and the body "List-Unsubscribe=One-Click" (RFC 8058); the unsubscribe page sends {"token"}.
+ * Always 204, so the answer never tells whether a token was real. There is no GET: link
+ * checkers open links, and opening one must never unsubscribe anybody.
+ * @summary Unsubscribe From Alerts
+ */
+export const useUnsubscribeFromAlerts = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unsubscribeFromAlerts>>, TError,UnsubscribeFromAlertsMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof unsubscribeFromAlerts>>,
+        TError,
+        UnsubscribeFromAlertsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUnsubscribeFromAlertsMutationOptions(options), queryClient);
+    }
 
 export const getListProfilesUrl = () => {
 

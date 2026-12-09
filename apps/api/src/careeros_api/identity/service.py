@@ -5,6 +5,7 @@ from urllib.parse import quote
 from uuid import UUID
 
 import anyio
+from psycopg import AsyncConnection
 from psycopg_pool import AsyncConnectionPool
 
 from careeros_api.identity import repo
@@ -118,3 +119,9 @@ def _link_text(link: str) -> str:
         "Click to sign in to CareerOS. The link works once and expires in 15 minutes.\n\n"
         f"{link}\n\nIf you did not ask for this, you can ignore this email."
     )
+
+
+async def email_of(conn: AsyncConnection, user_id: UUID) -> str | None:
+    """The user's sign-in address, for system mail such as alert digests."""
+    user = await repo.get_user(conn, user_id)
+    return user[1] if user else None

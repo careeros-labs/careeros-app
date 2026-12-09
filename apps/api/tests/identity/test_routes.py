@@ -16,7 +16,8 @@ from careeros_api.platform.mail import MemoryMailer
 from careeros_api.settings import Settings
 from tests.conftest import World, as_role
 
-PUBLIC = {"getHealth", "startEmailSignIn", "verifyEmailSignIn"}
+# unsubscribeFromAlerts: a mail program calls it with a token and no cookies (RFC 8058).
+PUBLIC = {"getHealth", "startEmailSignIn", "verifyEmailSignIn", "unsubscribeFromAlerts"}
 
 
 @pytest.fixture

@@ -1,7 +1,7 @@
 """Background processes.
 
-python -m careeros_api.worker_main worker      # read boards from the queue
-python -m careeros_api.worker_main scheduler   # queue due boards; one leader at a time
+python -m careeros_api.worker_main worker      # read boards and send alert digests from the queue
+python -m careeros_api.worker_main scheduler   # queue due boards and digests; one leader at a time
 python -m careeros_api.worker_main add-board https://jobs.lever.co/example --company "Example"
 """
 
@@ -13,7 +13,9 @@ from datetime import timedelta
 
 import psycopg
 
+from careeros_api.jobs.saved import alerts
 from careeros_api.platform.db import make_pool
+from careeros_api.platform.mail import mailer_for
 from careeros_api.platform.worker import queue
 from careeros_api.platform.worker.runner import new_worker_id, work
 from careeros_api.settings import get_settings
@@ -30,17 +32,27 @@ async def run_worker() -> None:
     async with (
         make_pool(settings.queue_database_url) as queue_pool,
         make_pool(settings.ingest_database_url) as ingest_pool,
+        make_pool(settings.database_url) as app_pool,
     ):
-        await work(queue_pool, {service.TASK_KIND: service.make_read_board(ingest_pool)})
+        send_digest = alerts.make_send_digest(
+            app_pool, mailer_for(settings), settings.public_url, settings.api_url
+        )
+        handlers = {
+            service.TASK_KIND: service.make_read_board(ingest_pool),
+            alerts.TASK_KIND: send_digest,
+        }
+        await work(queue_pool, handlers)
 
 
 async def run_scheduler() -> None:
-    """Every 10 s: whoever holds the leader lease queues due boards and sweeps dead leases."""
+    """Every 10 s: whoever holds the leader lease queues due boards and digests, and sweeps dead
+    leases."""
     settings = get_settings()
     me = new_worker_id()
     async with (
         make_pool(settings.queue_database_url) as queue_pool,
         make_pool(settings.ingest_database_url) as ingest_pool,
+        make_pool(settings.database_url) as app_pool,
     ):
         while True:
             try:
@@ -48,6 +60,7 @@ async def run_scheduler() -> None:
                     leading = await queue.lead(conn, "scheduler", me, LEADER_LEASE) is not None
                 if leading:
                     await service.enqueue_due_boards(ingest_pool, queue_pool)
+                    await alerts.enqueue_due_digests(app_pool, queue_pool)
                     async with queue_pool.connection() as conn:
                         await queue.sweep(conn)
             except (psycopg.Error, OSError) as exc:  # e.g. the database restarts; keep going

@@ -8,12 +8,15 @@ from pathlib import Path
 from typing import Protocol
 from uuid import uuid7
 
+from careeros_api.settings import Settings
+
 
 @dataclass(frozen=True)
 class Email:
     to: str
     subject: str
     body: str
+    headers: tuple[tuple[str, str], ...] = ()  # extra headers, e.g. List-Unsubscribe
 
 
 class Mailer(Protocol):
@@ -38,7 +41,8 @@ class FileMailer:
 
     def send(self, email: Email) -> None:
         self.folder.mkdir(parents=True, exist_ok=True)
-        text = f"To: {email.to}\nSubject: {email.subject}\n\n{email.body}\n"
+        extra = "".join(f"{name}: {value}\n" for name, value in email.headers)
+        text = f"To: {email.to}\nSubject: {email.subject}\n{extra}\n{email.body}\n"
         (self.folder / f"{uuid7().hex}.txt").write_text(text)
 
 
@@ -57,6 +61,8 @@ class SmtpMailer:
         message["From"] = self.sender
         message["To"] = email.to
         message["Subject"] = email.subject
+        for name, value in email.headers:
+            message[name] = value
         message.set_content(email.body)
         with smtplib.SMTP(self.host, self.port, timeout=10) as smtp:
             # The default context checks the certificate; without it anyone in between could read
@@ -64,3 +70,18 @@ class SmtpMailer:
             smtp.starttls(context=ssl.create_default_context())
             smtp.login(self.user, self.password)
             smtp.send_message(message)
+
+
+def mailer_for(settings: Settings) -> Mailer:
+    """A real SMTP mailer, or in dev only, files in .outbox/ so links never land in logs."""
+    if settings.smtp_host and settings.smtp_user and settings.smtp_password:
+        return SmtpMailer(
+            host=settings.smtp_host,
+            port=settings.smtp_port,
+            user=settings.smtp_user,
+            password=settings.smtp_password.get_secret_value(),
+            sender=settings.mail_from,
+        )
+    if settings.env == "dev":
+        return FileMailer(Path(".outbox"))
+    raise RuntimeError("Set CAREEROS_SMTP_HOST, _USER and _PASSWORD outside dev.")

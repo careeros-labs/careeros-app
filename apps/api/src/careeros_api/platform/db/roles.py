@@ -14,8 +14,9 @@ OWNER_ROLE = "careeros_owner"
 # Own the SECURITY DEFINER functions; nobody logs in as them and no role inherits their rights.
 AUTH_ROLE = "careeros_auth"
 FENCE_ROLE = "careeros_fence"
+NOTIFY_ROLE = "careeros_notify"
 # Roles nobody can log in as. Extra ones made by other branches on a shared server do no harm.
-NOLOGIN_ROLES = frozenset({OWNER_ROLE, AUTH_ROLE, FENCE_ROLE})
+NOLOGIN_ROLES = frozenset({OWNER_ROLE, AUTH_ROLE, FENCE_ROLE, NOTIFY_ROLE})
 _CRUD = frozenset({"SELECT", "INSERT", "UPDATE", "DELETE"})
 # Table privileges per role, added slice by slice.
 TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
@@ -40,6 +41,7 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
         "profile_facts": frozenset({"SELECT", "INSERT"}),
         "resumes": frozenset({"SELECT", "INSERT", "DELETE"}),
         "saved_searches": frozenset({"SELECT", "INSERT", "DELETE"}),
+        "unsubscribe_tokens": frozenset({"INSERT"}),
     },
     "careeros_queue": {t: _CRUD for t in ("tasks", "leader_leases")},
     "careeros_ingest": {
@@ -57,4 +59,6 @@ APP_FUNCTIONS: dict[str, str] = {
     "magic_link_issue": AUTH_ROLE,
     "magic_link_consume": AUTH_ROLE,
     "task_lease_is_current": FENCE_ROLE,
+    "digests_due": NOTIFY_ROLE,
+    "unsubscribe_owner": NOTIFY_ROLE,
 }

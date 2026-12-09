@@ -20,6 +20,8 @@ class Settings(BaseSettings):
     secret_key: SecretStr | None = None
     # Public address of the web app, used in emailed links.
     public_url: str = "http://localhost:5173"
+    # Public address of this API, used where a mail program calls it (one-click unsubscribe).
+    api_url: str = "http://localhost:8000"
     # While only the founders use the app: comma-separated emails that may sign in. Empty = nobody.
     allowed_emails: str = ""
     # Outgoing mail (sign-in links). Unset outside dev means the app refuses to start.

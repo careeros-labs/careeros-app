@@ -17,6 +17,7 @@ Read this first. Updated at the end of every slice. Last update: 2026-12-09 (aft
 | `feature/job-card-details` | `apply_url` and `workplace_quote` on job cards, the job's workplace on applications (frontend gaps) | not yet reviewed |
 | `feature/poster-kind` | Who posted each job (employer / staffing agency / consulting / unknown) with proof, from Achyuth's old rules and tests | not yet reviewed |
 | `feature/work-authorization` | Job detail `work_authorization`: citizenship, sponsorship, clearance and export control read from the posting text with quotes, ported from the old rules and tests (145-posting gold set: same answers as the old app) | not yet reviewed |
+| `feature/alert-emails` | Daily/weekly alert digests by email (worker task per person, plain text, lease checked before sending), one-click unsubscribe (hashed random tokens, 90 days, no GET), `careeros_notify` role for `digests_due()` and `unsubscribe_owner()`, access log drops query strings, migration 0008 (also lets the app rename profiles) | not yet reviewed |
 | `feature/saved-searches` | Saved searches (`/api/v1/saved-searches`: filters as in search, daily/weekly, `notify` capped at 20 per workspace with an advisory lock, one `fast_lane` per workspace by a partial unique index), migration 0007 | not yet reviewed |
 
 Branch SHAs move when a lower branch is fixed; `git branch -v` shows them. Rebase the stack with
@@ -34,7 +35,7 @@ cd apps/api && uv run python -m careeros_api.worker_main worker      # reads the
 git add -u && make check       # the gate; stage first (the contract check diffs the index); add new files by name
 ```
 
-Set `CAREEROS_ALLOWED_EMAILS` (founders only) in `.env`. Outside dev the API needs `CAREEROS_SECRET_KEY` and SMTP settings.
+Set `CAREEROS_ALLOWED_EMAILS` (founders only) in `.env`. Alert emails use `CAREEROS_PUBLIC_URL` (web app) and `CAREEROS_API_URL` (this API, for one-click unsubscribe). Before real sending: SPF, DKIM (signing both List-Unsubscribe headers) and DMARC on the sending domain, and a postal address in the footer (CAN-SPAM) before any non-founder gets digests. Outside dev the API needs `CAREEROS_SECRET_KEY` and SMTP settings.
 
 ## Hard gate before any non-founder account
 

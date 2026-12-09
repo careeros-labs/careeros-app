@@ -137,6 +137,7 @@ class JobFilters:
     employment_type: tuple[str, ...] = ()
     tax_terms: tuple[str, ...] = ()
     posted_within_days: int | None = None
+    seen_after: datetime | None = None  # only jobs we first saw after this time (alert digests)
 
 
 def _contains(text: str) -> str:
@@ -179,6 +180,9 @@ def _where(filters: JobFilters) -> tuple[sql.Composable, list[object]]:
             sql.SQL("coalesce(j.posted_at, j.first_seen_at) >= now() - make_interval(days => %s)")
         )
         params.append(filters.posted_within_days)
+    if filters.seen_after:
+        parts.append(sql.SQL("j.first_seen_at > %s"))
+        params.append(filters.seen_after)
     return sql.SQL(" AND ").join(parts), params
 
 

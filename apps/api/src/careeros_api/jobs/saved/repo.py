@@ -1,5 +1,6 @@
 """SQL for saved searches. Runs as careeros_app; every query names the workspace."""
 
+from datetime import datetime
 from typing import Any
 from uuid import UUID
 
@@ -86,3 +87,66 @@ async def delete(conn: AsyncConnection, workspace_id: UUID, search_id: UUID) -> 
         "DELETE FROM saved_searches WHERE workspace_id = %s AND id = %s", (workspace_id, search_id)
     )
     return cur.rowcount == 1
+
+
+async def due_alerts(
+    conn: AsyncConnection, workspace_id: UUID, user_id: UUID
+) -> list[dict[str, Any]]:
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(
+            "SELECT id, name, filters, last_sent_at, coalesce(last_sent_at, created_at) AS since"
+            " FROM saved_searches WHERE workspace_id = %s AND user_id = %s AND notify"
+            " AND saved_search_due(frequency, last_sent_at) ORDER BY created_at, id",
+            (workspace_id, user_id),
+        )
+        return await cur.fetchall()
+
+
+async def mark_sent(conn: AsyncConnection, workspace_id: UUID, search_ids: list[UUID]) -> None:
+    await conn.execute(
+        "UPDATE saved_searches SET last_sent_at = now() WHERE workspace_id = %s AND id = ANY(%s)",
+        (workspace_id, search_ids),
+    )
+
+
+async def restore_sent(
+    conn: AsyncConnection, workspace_id: UUID, previous: list[tuple[UUID, datetime | None]]
+) -> None:
+    await conn.execute(
+        "UPDATE saved_searches s SET last_sent_at = p.last_sent_at"
+        " FROM unnest(%s::uuid[], %s::timestamptz[]) AS p(id, last_sent_at)"
+        " WHERE s.workspace_id = %s AND s.id = p.id",
+        ([i for i, _ in previous], [t for _, t in previous], workspace_id),
+    )
+
+
+async def add_unsubscribe_token(
+    conn: AsyncConnection, workspace_id: UUID, user_id: UUID, token_hash: bytes
+) -> None:
+    await conn.execute(
+        "INSERT INTO unsubscribe_tokens (token_hash, workspace_id, user_id) VALUES (%s, %s, %s)",
+        (token_hash, workspace_id, user_id),
+    )
+
+
+async def unsubscribe_owner(conn: AsyncConnection, token_hash: bytes) -> tuple[UUID, UUID] | None:
+    """(workspace_id, user_id) for a live token; runs as careeros_notify, needs no sign-in."""
+    cur = await conn.execute(
+        "SELECT workspace_id, user_id FROM unsubscribe_owner(%s)", (token_hash,)
+    )
+    row = await cur.fetchone()
+    return (row[0], row[1]) if row else None
+
+
+async def pause_alerts(conn: AsyncConnection, workspace_id: UUID, user_id: UUID) -> None:
+    await conn.execute(
+        "UPDATE saved_searches SET notify = false, fast_lane = false"
+        " WHERE workspace_id = %s AND user_id = %s AND notify",
+        (workspace_id, user_id),
+    )
+
+
+async def digests_due(conn: AsyncConnection) -> list[tuple[UUID, UUID]]:
+    """(workspace_id, user_id) pairs with a due alert, across workspaces (careeros_notify)."""
+    cur = await conn.execute("SELECT workspace_id, user_id FROM digests_due()")
+    return [(row[0], row[1]) for row in await cur.fetchall()]
