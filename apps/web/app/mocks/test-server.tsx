@@ -35,6 +35,7 @@ export const server = setupServer(
   http.get("/api/v1/me", () => HttpResponse.json(ravi)),
   // No profile yet, unless a test says otherwise.
   http.get("/api/v1/profiles", () => HttpResponse.json([])),
+  http.get("/api/v1/profiles/:id/answers", () => HttpResponse.json({ items: [] })),
   // No interviews, follow-ups or job boards, unless a test says otherwise.
   http.get("/api/v1/interviews", () => HttpResponse.json({ items: [] })),
   http.get("/api/v1/follow-ups", () => HttpResponse.json({ items: [] })),
