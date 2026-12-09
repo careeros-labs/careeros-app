@@ -67,16 +67,24 @@ async def _rows(
         return await cur.fetchall()
 
 
-def _check_dates(submitted: date | None, approved: date | None) -> None:
+def _check_dates(week_start: date, submitted: date | None, approved: date | None) -> None:
+    today = datetime.now(UTC).date()
+    if submitted is not None and not week_start <= submitted <= today:
+        raise rates.FieldError(
+            ["body", "submitted_on"], "A week is submitted after it starts, and not in the future."
+        )
     if approved is not None and (submitted is None or approved < submitted):
         raise rates.FieldError(
             ["body", "approved_on"], "A week is approved on or after the day it was submitted."
         )
+    if approved is not None and approved > today:
+        raise rates.FieldError(["body", "approved_on"], "An approval date cannot be in the future.")
 
 
 async def create(pool: AsyncConnectionPool, who: Principal, wanted: TimesheetIn) -> TimesheetOut:
     if wanted.week_start.weekday() != 0:
         raise rates.FieldError(["body", "week_start"], "A week starts on a Monday.")
+    _check_dates(wanted.week_start, wanted.submitted_on, None)
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         if not await offers.owns(conn, who.workspace_id, "contracts", wanted.contract_id):
             raise NotFoundError
@@ -113,7 +121,7 @@ async def update(
         if not rows:
             raise NotFoundError
         merged = rows[0] | values
-        _check_dates(merged["submitted_on"], merged["approved_on"])
+        _check_dates(merged["week_start"], merged["submitted_on"], merged["approved_on"])
         await conn.execute(
             "UPDATE timesheets SET hours = %s, submitted_on = %s, approved_on = %s"
             " WHERE workspace_id = %s AND id = %s",

@@ -105,3 +105,36 @@ def test_h7_another_workspace_cannot_add_see_or_change(world: World) -> None:
         change = meera.patch(f"{URL}/{sheet['id']}", json={"hours": "1"})
         gone = meera.delete(f"{URL}/{sheet['id']}")
     assert {on_his.status_code, listed.status_code, change.status_code, gone.status_code} == {404}
+
+
+def test_co_ctr_05_dates_cannot_be_before_the_week_or_in_the_future(world: World) -> None:
+    tomorrow = (TODAY + timedelta(days=1)).isoformat()
+    with signed_in_client("ravi@example.com") as client:
+        c = contract(client)
+        early = client.post(
+            URL,
+            json={
+                "contract_id": c["id"],
+                "week_start": monday(0),
+                "hours": "8",
+                "submitted_on": (date.fromisoformat(monday(0)) - timedelta(days=1)).isoformat(),
+            },
+        )
+        future = client.post(
+            URL,
+            json={
+                "contract_id": c["id"],
+                "week_start": monday(1),
+                "hours": "8",
+                "submitted_on": tomorrow,
+            },
+        )
+        sheet = add(client, c["id"], week_start=monday(2), submitted_on=TODAY.isoformat())
+        approved_later = client.patch(f"{URL}/{sheet['id']}", json={"approved_on": tomorrow})
+    for answer, field in (
+        (early, "submitted_on"),
+        (future, "submitted_on"),
+        (approved_later, "approved_on"),
+    ):
+        assert answer.status_code == 422, answer.text
+        assert answer.json()["error"]["details"]["fields"][0]["loc"] == ["body", field]
