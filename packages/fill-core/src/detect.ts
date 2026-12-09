@@ -23,12 +23,13 @@ export type Detection =
   | { kind: "unknown" };
 
 const NEVER_TYPES = new Set(["password", "hidden", "submit", "button", "reset", "image"]);
+// Secrets, ID documents and money details: the extension never types these, whoever asks.
 const NEVER_TEXT =
-  /password|passcode|one time|\botp\b|verification code|security code|captcha|card number|credit card|debit card|\bcvv\b|\bcvc\b|card expir/;
+  /password|passcode|one time|\botp\b|verification code|security code|captcha|card number|credit card|debit card|\bcvv\b|\bcvc\b|card expir|passport|driv(er|ing)( s)? licen[cs]e|\bi 9\b|social security|\bssn\b|bank account|routing number|account number|\biban\b/;
 const NEVER_AUTOCOMPLETE = /password|one-time-code|\bcc-/;
 // Legal, work-status, EEO and other personal questions: only the user answers these.
 const ASK_ME =
-  /sponsor|\bvisa\b|authori[sz]|entitled to work|eligib|right to work|legally|citizen|immigration|permanent resident|green card|clearance|gender|\bsex\b|\brace\b|ethnic|hispanic|latin[oax]|veteran|disab|orientation|pronoun|transgender|religio|marital|birth|\bdob\b|social security|\bssn\b|criminal|convict|felony|(current|previous|prior|last) (salary|compensation|pay)|salary history|sanction|cuba|\biran\b|north korea|syria|crimea|export control|certify|attest|acknowledge|i agree|consent|ever (worked|been employed)|relative|signature/;
+  /sponsor|\bvisa\b|authori[sz]|entitled to work|eligib|right to work|legally|citizen|immigration|permanent resident|green card|clearance|gender|\bsex\b|\brace\b|ethnic|hispanic|latin[oax]|veteran|disab|orientation|pronoun|transgender|religio|marital|birth|\bdob\b|criminal|convict|felony|(current|previous|prior|last) (salary|compensation|pay)|salary history|sanction|cuba|\biran\b|north korea|syria|crimea|export control|certify|attest|acknowledge|i agree|consent|ever (worked|been employed)|relative|signature/;
 const SOMEONE_ELSE = /referr|reference|emergency|manager|recruiter|supervisor/;
 
 type Rule = {
@@ -111,7 +112,7 @@ export function detectField(field: FormField): Detection {
   )
     return {
       kind: "blocked",
-      reason: "Never filled: passwords, codes, CAPTCHA, cards and buttons",
+      reason: "Never filled: passwords, codes, CAPTCHA, ID numbers, bank or card details, buttons",
     };
   if (ASK_ME.test(all))
     return { kind: "blocked", reason: "Always ask me: a legal or personal question" };

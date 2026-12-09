@@ -94,7 +94,7 @@ describe("Workday-like form", () => {
 
   it("never sends salary history, ID numbers or card numbers", () => {
     expect(stepFor(steps, "current salary").reason).toMatch(/always ask me/i);
-    expect(stepFor(steps, "Social Security").reason).toMatch(/always ask me/i);
+    expect(stepFor(steps, "Social Security").reason).toMatch(/never filled/i);
     expect(stepFor(steps, "Card number").reason).toMatch(/never filled/i);
   });
 

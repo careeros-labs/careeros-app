@@ -1,4 +1,4 @@
-// Adapted from Job Hunter extension/extract.js: JSON-LD JobPosting reading with size caps.
+// Adapted from the earlier CareerOS extension/extract.js: JSON-LD JobPosting reading with size caps.
 
 export type JobPosting = {
   title: string;

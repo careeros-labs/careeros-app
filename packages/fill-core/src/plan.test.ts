@@ -96,6 +96,13 @@ describe("never filled (H3)", () => {
     { type: "text", label: "Card number" },
     { type: "text", autocomplete: "cc-number" },
     { type: "text", label: "CVV" },
+    { type: "text", label: "Passport number" },
+    { type: "text", label: "Driver's license number" },
+    { type: "file", label: "Upload your Form I-9 documents" },
+    { type: "text", name: "ssn" },
+    { type: "text", label: "Social Security Number" },
+    { type: "text", label: "Bank account number" },
+    { type: "text", label: "Routing number" },
   ])("never fills %o", (field) => {
     expect(one(field)).toMatchObject(blocked(/never filled/i));
   });
