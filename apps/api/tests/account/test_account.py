@@ -51,6 +51,7 @@ PERSONAL = {
     "promises": "user_id",
     "referral_asks": "user_id",
     "journal_entries": "user_id",
+    "plans": "user_id",
 }
 PER_WORKSPACE = {
     "workspaces": "id",
@@ -136,6 +137,12 @@ def fill_account(client: TestClient, marker: str) -> dict[str, Any]:
     assert referral.status_code == 201, referral.text
     entry = client.post("/api/v1/journal", json={"text": "Hard week, but I learned a lot."})
     assert entry.status_code == 201, entry.text
+    plan = {
+        "applications_target": 10,
+        "messages_target": 5,
+        "tasks": [{"text": "Call Lina", "done": False}],
+    }
+    assert client.put("/api/v1/plan", json=plan).status_code == 200
     return {"profile": profile, "application": application}
 
 
@@ -209,6 +216,8 @@ async def test_co_adm_01_export_holds_everything_the_person_owns_opened(
     assert data["calls"][0]["promises"][0]["text"] == "Send the RTR"
     assert [r["note"] for r in data["referrals"]] == ["On LinkedIn"]
     assert [entry["text"] for entry in data["journal"]] == ["Hard week, but I learned a lot."]
+    assert data["plan"]["applications_target"] == 10
+    assert [t["text"] for t in data["plan"]["day_tasks"]] == ["Call Lina"]
 
 
 async def test_co_adm_01_nobody_else_can_see_or_download_an_export(
@@ -403,6 +412,7 @@ async def test_co_adm_01_after_the_grace_every_row_goes_and_the_key_is_shredded(
             "jobs",
             "promises",
             "journal_entries",
+            "plans",
         )
     )
     assert counts(admin_db, user_id, workspace_id) == {

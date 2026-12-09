@@ -35,6 +35,12 @@ async def plan(pool: AsyncConnectionPool, who: Principal, tz: str) -> PlanOut:
     return build(row, apps, now, ZoneInfo(tz))
 
 
+async def stored_plan(pool: AsyncConnectionPool, who: Principal) -> Row | None:
+    """The person's saved plan as stored (targets, day tasks, findable dates), for the export."""
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        return await repo.get(conn, who.workspace_id, who.user_id)
+
+
 async def save(pool: AsyncConnectionPool, who: Principal, tz: str, body: PlanIn) -> PlanOut:
     values = body.model_dump()
     values["day_tasks"] = values.pop("tasks")

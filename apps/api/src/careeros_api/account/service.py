@@ -27,6 +27,7 @@ from careeros_api.identity import Principal, account_of
 from careeros_api.interviews import rounds_of_application
 from careeros_api.jobs.saved import list_searches
 from careeros_api.journal import list_entries
+from careeros_api.plan import stored_plan
 from careeros_api.platform import crypto
 from careeros_api.platform.crypto import Kek
 from careeros_api.platform.db import scoped_tx
@@ -146,6 +147,7 @@ async def build_export(pool: AsyncConnectionPool, kek: Kek, who: Principal, now:
         "calls": [c.model_dump(mode="json") for c in await every_call(pool, kek, who)],
         "referrals": [r.model_dump(mode="json") for r in await every_referral(pool, kek, who)],
         "journal": await _journal(pool, kek, who),
+        "plan": await stored_plan(pool, who),
     }
     return json.dumps(data, ensure_ascii=False, indent=2, default=_plain).encode()
 
