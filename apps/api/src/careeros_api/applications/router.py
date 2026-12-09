@@ -12,7 +12,7 @@ from careeros_api.applications.schemas import (
     ApplicationUpdateIn,
 )
 from careeros_api.identity import Principal, signed_in, signed_in_write
-from careeros_api.platform.errors import ErrorOut
+from careeros_api.platform.errors import ErrorOut, InvalidVersionError
 from careeros_api.platform.pagination import DEFAULT_LIMIT, MAX_LIMIT
 
 router = APIRouter(
@@ -38,7 +38,7 @@ async def create_application(
     """201 for a new application; 200 when this job was already saved (one per job)."""
     application, created = await service.save_job(request.app.state.pool, who, body.job_id)
     response.status_code = 201 if created else 200
-    return application
+    return _with_etag(response, application)
 
 
 @router.get("", operation_id="listApplications")
@@ -55,8 +55,10 @@ async def list_applications(
 
 
 @router.get("/{application_id}", operation_id="getApplication")
-async def get_application(request: Request, who: Reader, application_id: UUID) -> ApplicationOut:
-    return await service.get(request.app.state.pool, who, application_id)
+async def get_application(
+    request: Request, response: Response, who: Reader, application_id: UUID
+) -> ApplicationOut:
+    return _with_etag(response, await service.get(request.app.state.pool, who, application_id))
 
 
 @router.patch("/{application_id}", operation_id="updateApplication")
@@ -64,7 +66,26 @@ async def update_application(
     application_id: UUID,
     body: ApplicationUpdateIn,
     request: Request,
+    response: Response,
     who: Writer,
-    if_match: Annotated[int, Header(description="The version you loaded; an older one gives 409")],
+    if_match: Annotated[
+        str,
+        Header(max_length=20, description='The ETag you loaded, e.g. "3"; an older one gives 409'),
+    ],
 ) -> ApplicationOut:
-    return await service.move(request.app.state.pool, who, application_id, if_match, body.stage)
+    version = _version(if_match)
+    moved = await service.move(request.app.state.pool, who, application_id, version, body.stage)
+    return _with_etag(response, moved)
+
+
+def _version(if_match: str) -> int:
+    """Reads "3", W/"3" or 3. Weak and strong tags mean the same here: the row's version."""
+    tag = if_match.strip().removeprefix("W/").strip('"')
+    if not tag.isdigit():
+        raise InvalidVersionError
+    return int(tag)
+
+
+def _with_etag(response: Response, application: ApplicationOut) -> ApplicationOut:
+    response.headers["ETag"] = f'"{application.version}"'
+    return application

@@ -42,7 +42,7 @@ async def search(
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         rows, total = await repo.search_jobs(conn, filters, after, limit + 1)
         page = rows[:limit]
-        mine = await my_applications(conn, [row["id"] for row in page])
+        mine = await my_applications(conn, who.workspace_id, [row["id"] for row in page])
     more = len(rows) > limit
     return JobSearchOut(
         items=[_card(row, mine.get(row["id"])) for row in page],
@@ -54,7 +54,7 @@ async def search(
 async def get(pool: AsyncConnectionPool, who: Principal, job_id: UUID) -> JobDetail:
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         row = await repo.get_job(conn, job_id)
-        mine = await my_applications(conn, [job_id]) if row else {}
+        mine = await my_applications(conn, who.workspace_id, [job_id]) if row else {}
     if row is None:
         raise NotFoundError
     card = _card(row, mine.get(job_id))

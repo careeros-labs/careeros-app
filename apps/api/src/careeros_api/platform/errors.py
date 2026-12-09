@@ -67,6 +67,12 @@ class ConflictError(AppError):
     message = "This changed in another tab or device. Reload to see the latest."
 
 
+class InvalidVersionError(AppError):
+    status = 422
+    code = "validation_failed"
+    message = 'The If-Match header must be the version you loaded, for example "3".'
+
+
 class InvalidCursorError(AppError):
     status = 422
     code = "validation_failed"

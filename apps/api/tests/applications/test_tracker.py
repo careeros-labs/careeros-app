@@ -23,7 +23,7 @@ def move(client: TestClient, app: dict[str, object], stage: str) -> dict[str, ob
     response = client.patch(
         f"/api/v1/applications/{app['id']}",
         json={"stage": stage},
-        headers={"If-Match": str(app["version"])},
+        headers={"If-Match": f'"{app["version"]}"'},
     )
     assert response.status_code == 200, response.text
     body: dict[str, object] = response.json()
@@ -167,3 +167,39 @@ async def test_h7_cannot_save_another_workspaces_private_job(world: World, admin
     with signed_in_client("ravi@example.com") as client:
         response = client.post("/api/v1/applications", json={"job_id": str(row[0])})
     assert response.status_code == 404
+
+
+@pytest.mark.parametrize("tag", ['"1"', 'W/"1"', "1"])
+async def test_co_trk_01_if_match_takes_the_etag_forms(
+    ingest_pool: AsyncConnectionPool, world: World, tag: str
+) -> None:
+    marker = await seed(ingest_pool)
+    with signed_in_client("ravi@example.com") as client:
+        created = client.post("/api/v1/applications", json={"job_id": job_ids(client, marker)[0]})
+        moved = client.patch(
+            f"/api/v1/applications/{created.json()['id']}",
+            json={"stage": "applied"},
+            headers={"If-Match": tag},
+        )
+        read = client.get(f"/api/v1/applications/{created.json()['id']}")
+    assert created.headers["etag"] == '"1"'
+    assert moved.status_code == 200
+    assert moved.headers["etag"] == '"2"'
+    assert read.headers["etag"] == '"2"'
+
+
+async def test_co_trk_01_a_broken_if_match_is_refused(
+    ingest_pool: AsyncConnectionPool, world: World
+) -> None:
+    marker = await seed(ingest_pool)
+    with signed_in_client("ravi@example.com") as client:
+        app = client.post(
+            "/api/v1/applications", json={"job_id": job_ids(client, marker)[0]}
+        ).json()
+        response = client.patch(
+            f"/api/v1/applications/{app['id']}",
+            json={"stage": "applied"},
+            headers={"If-Match": "*"},
+        )
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "validation_failed"
