@@ -70,7 +70,13 @@ class RateConvertOut(BaseModel):
 
 OfferTaxType = Literal["c2c", "1099", "w2", "salary"]
 OfferStatus = Literal["open", "declined"]
-OfferFlag = Literal["pay_when_paid", "net_60_or_more", "three_or_more_layers", "client_unknown"]
+OfferFlag = Literal[
+    "pay_when_paid",
+    "net_60_or_more",
+    "three_or_more_layers",
+    "client_unknown",
+    "below_rate_floor",
+]
 OfferName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 
 

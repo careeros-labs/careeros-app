@@ -1024,6 +1024,7 @@ export const OfferComparedFlagsItem = {
   net_60_or_more: 'net_60_or_more',
   three_or_more_layers: 'three_or_more_layers',
   client_unknown: 'client_unknown',
+  below_rate_floor: 'below_rate_floor',
 } as const;
 
 export type OfferOutRatePeriod = typeof OfferOutRatePeriod[keyof typeof OfferOutRatePeriod];
