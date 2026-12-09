@@ -9,25 +9,30 @@ at once while ids are left over. Paused mailboxes are skipped. A sync:
    sync, or all of the last 14 days the first time (and when Gmail no longer has history that
    old). The ids are saved oldest first with the history id they lead to;
 3. reads at most `cap` of the saved ids, oldest first: the From and Subject lines first, the whole
-   mail only when it may hold jobs, and hands that to the mail-to-jobs parser. Only mail that
-   holds a job is kept (sealed). A mail that cannot be read or parsed is skipped and counted (its
-   id only). The history id moves only when no ids are left.
+   mail only when those look like job mail, or the sender or the thread is one the person already
+   has job mail from. The whole mail goes to the mail-to-jobs parser and the mail rules. Only job
+   mail is kept (sealed, with its category and its application): mail that holds a job, mail the
+   rules sort as job mail, and replies in a thread already kept. A mail that cannot be read or
+   parsed is skipped and counted (its id only). The history id moves only when no ids are left.
 No network call happens inside a database transaction, and no link in a mail is ever opened.
-The scheduler also deletes kept mail older than 90 days, for every mailbox (mail_forget_old()).
+The scheduler also deletes kept mail older than 90 days, for every mailbox (mail_forget_old()):
+the rows, their suggestions, and the only stored mail text (a vendor requirement's, sealed).
 """
 
 import logging
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 
 import anyio
 import httpx2
 from psycopg_pool import AsyncConnectionPool
 
-from careeros_api.mail import repo
+from careeros_api import mailrules
+from careeros_api.mail import inbox, repo, signals
+from careeros_api.mail.inbox import Kept
 from careeros_api.mail.reader import (
-    Fetched,
+    FirstLook,
     Gmail,
     GmailBusyError,
     ReconnectNeededError,
@@ -35,7 +40,7 @@ from careeros_api.mail.reader import (
     access_token,
 )
 from careeros_api.mail.repo import Scope
-from careeros_api.mailjobs import MailJob, jobs_from_mail, might_hold_jobs
+from careeros_api.mailjobs import is_hotlist, jobs_from_mail, might_hold_jobs
 from careeros_api.platform.crypto import Kek
 from careeros_api.platform.worker import queue
 from careeros_api.platform.worker.queue import NewTask, Task
@@ -65,7 +70,8 @@ async def enqueue_due_syncs(queue_pool: AsyncConnectionPool, every_minutes: int)
 
 
 async def forget_old(queue_pool: AsyncConnectionPool) -> int:
-    """Deletes every kept job mail older than 90 days (by when Gmail got it); returns how many."""
+    """Deletes every kept job mail older than 90 days (by when Gmail got it), signals and all;
+    returns how many."""
     async with queue_pool.connection() as conn:
         cur = await conn.execute("SELECT mail_forget_old()")
         row = await cur.fetchone()
@@ -76,7 +82,9 @@ async def forget_old(queue_pool: AsyncConnectionPool) -> int:
 class Run:
     """One run's reading: the job mail found, what was done, and why it stopped early."""
 
-    kept: list[tuple[Fetched, list[MailJob]]] = field(default_factory=list)
+    kept: list[Kept] = field(default_factory=list)
+    threads: set[str] = field(default_factory=set)  # of job mail kept before or in this run
+    senders: set[str] = field(default_factory=set)  # who sent the person job mail before
     done: int = 0
     skipped: list[str] = field(default_factory=list)
     stopped: Exception | None = None
@@ -129,8 +137,8 @@ def make_sync_mail(
         async with task_tx(app_pool, task) as conn:
             if not await repo.still_connected(conn, who, account.id):
                 return  # disconnected meanwhile: keep nothing from this run
-            for mail, jobs in run.kept:
-                await repo.keep(conn, kek, who, mail, jobs)
+            for kept in run.kept:
+                await inbox.keep(conn, kek, who, kept)
             finished = run.stopped is None
             await repo.progress(
                 conn, who, ids[run.done :], next_history_id, run.record(), finished=finished
@@ -157,7 +165,8 @@ async def _read(
 ) -> Run:
     async with task_tx(app_pool, task) as conn:
         seen = await repo.known(conn, who, ids)
-    run = Run()
+        threads, senders = await repo.known_contacts(conn, who)
+    run = Run(threads=threads, senders=senders)
     for provider_id in ids:
         try:
             if provider_id not in seen:
@@ -179,9 +188,30 @@ async def _read(
 
 async def _read_one(gmail: Gmail, provider_id: str, run: Run) -> None:
     look = await gmail.first_look(provider_id)
-    if look is None or not might_hold_jobs(*look):
+    if look is None or not _worth_reading(look, run):
         return
     mail = await gmail.message(provider_id)
-    jobs = jobs_from_mail(mail.message) if mail else []
-    if mail and jobs:
-        run.kept.append((mail, jobs))
+    if mail is None:
+        return
+    jobs = jobs_from_mail(mail.message)
+    found = signals.read(mail.rules)
+    # A vendor's hotlist offers consultants, not a job, whatever words it uses.
+    job_mail = bool(jobs) or (found.category != "unknown" and not is_hotlist(mail.message))
+    if not job_mail:
+        if mail.thread_id is None or mail.thread_id not in run.threads:
+            return  # not job mail: never stored
+        found = replace(found, category="unknown", reason=signals.THREAD_REPLY)
+    run.kept.append(Kept(mail, jobs, found))
+    if mail.thread_id:
+        run.threads.add(mail.thread_id)
+    run.senders.add(mailrules.address_of(mail.message.sender)[1])
+
+
+def _worth_reading(look: FirstLook, run: Run) -> bool:
+    address = mailrules.address_of(look.sender)[1]
+    return (
+        (look.thread_id is not None and look.thread_id in run.threads)
+        or signals.known_sender(address, run.senders)
+        or might_hold_jobs(look.sender, look.subject)
+        or mailrules.worth_reading(look.sender, look.subject)
+    )

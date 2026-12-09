@@ -34,6 +34,14 @@ def wanted_version(if_match: str | None) -> int | None:
     return int(tag)
 
 
+def required_version(if_match: str) -> int:
+    """Like wanted_version, for routes where If-Match must be sent."""
+    version = wanted_version(if_match)
+    if version is None:
+        raise InvalidVersionError
+    return version
+
+
 def check_version(wanted: int | None, current: int) -> None:
     if wanted is not None and wanted != current:
         raise ConflictError
