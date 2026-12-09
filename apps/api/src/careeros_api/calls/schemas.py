@@ -43,6 +43,14 @@ class CallIn(_Form):
     rtr_given: bool | None = None
     promises: Annotated[list[PromiseIn], Field(max_length=10)] = []
 
+    @field_validator("application_ids")
+    @classmethod
+    def each_once(cls, value: list[UUID]) -> list[UUID]:
+        """Each application once, so a replayed request always compares equal."""
+        if len(set(value)) != len(value):
+            raise ValueError("each application only once")
+        return value
+
 
 class PromiseUpdateIn(_Form):
     done: bool

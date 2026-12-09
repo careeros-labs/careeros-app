@@ -247,3 +247,19 @@ def test_co_con_03_the_same_idempotency_key_logs_one_call(world: World) -> None:
     assert other.status_code == 422
     assert other.json()["error"]["code"] == "idempotency_key_reused"
     assert len(listed) == 1
+
+
+async def test_co_con_03_the_same_application_twice_is_refused(
+    ingest_pool: AsyncConnectionPool, world: World
+) -> None:
+    marker = await seed(ingest_pool)
+    with signed_in_client("ravi@example.com") as client:
+        job = client.get("/api/v1/jobs/search", params={"q": marker}).json()["items"][0]
+        app = client.post("/api/v1/applications", json={"job_id": job["id"]}).json()
+        person = contact(client)
+        twice = client.post(
+            f"/api/v1/contacts/{person['id']}/calls",
+            json={**CALL, "application_ids": [app["id"], app["id"]]},
+        )
+    assert twice.status_code == 422, twice.text
+    assert "application_ids" in str(twice.json()["error"]["details"])
