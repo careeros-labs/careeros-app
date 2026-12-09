@@ -3,6 +3,7 @@ row; a pasted confirmation or a file the person adds is sealed with their own ke
 checked by their first bytes, never by name. Nothing is fetched: the posting comes from the jobs
 table as it is at that moment."""
 
+import base64
 import hashlib
 import json
 from datetime import datetime
@@ -253,3 +254,34 @@ async def delete(
         )
         if await cur.fetchone() is None:
             raise NotFoundError
+
+
+async def export_receipts(
+    pool: AsyncConnectionPool, kek: Kek, who: Principal
+) -> list[dict[str, Any]]:
+    """Every receipt of the person for "Download everything", with its body opened: a posting
+    copy as JSON, a confirmation as text, a file as base64."""
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        async with conn.cursor(row_factory=dict_row) as cur:
+            await cur.execute(
+                "SELECT id, application_id, kind, content_type, size_bytes, automatic, happened_at,"
+                " created_at, body, sealed, user_id FROM application_receipts"
+                " WHERE workspace_id = %s ORDER BY happened_at, id",
+                (who.workspace_id,),
+            )
+            rows = await cur.fetchall()
+        dek = await crypto.data_key(conn, kek, who.user_id) if rows else b""
+    out = []
+    for row in rows:
+        body = bytes(row.pop("body"))
+        owner = row.pop("user_id")
+        if row.pop("sealed"):
+            body = crypto.unseal(dek, body, _ad(who.workspace_id, owner, row["id"]))
+        if row["kind"] == "posting":
+            row["body"] = json.loads(body)
+        elif row["kind"] == "confirmation_text":
+            row["body"] = body.decode()
+        else:
+            row["body_base64"] = base64.b64encode(body).decode()
+        out.append(row)
+    return out

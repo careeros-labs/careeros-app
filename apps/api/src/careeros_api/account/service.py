@@ -42,6 +42,7 @@ from careeros_api.profile import (
     list_resumes,
     resume_lines,
 )
+from careeros_api.receipts.service import export_receipts
 
 EXPORT_LIFETIME = timedelta(hours=24)
 # An export not ready by then counts as failed; the person may ask again.
@@ -69,6 +70,7 @@ EXPORTED = {
     "contract_extensions": "money.contracts",
     "timesheets": "money.contracts",
     "invoices": "money.invoices",
+    "application_receipts": "receipts",
     "mail_accounts": "mail.mailbox",
     "mail_messages": "mail.messages",
     "mail_job_sources": "mail.job_sources",
@@ -176,6 +178,7 @@ async def build_export(pool: AsyncConnectionPool, kek: Kek, who: Principal, now:
         "captured_jobs": captured,
         "passed_jobs": passed,
         "money": await export_money(pool, kek, who),
+        "receipts": await export_receipts(pool, kek, who),
         "mail": await export_mail(pool, kek, who),
     }
     return json.dumps(data, ensure_ascii=False, indent=2, default=_plain).encode()
