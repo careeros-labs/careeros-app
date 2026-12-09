@@ -16,3 +16,5 @@ Multi-user job-search product. Plan, requirements and design: the architecture b
 2. `make setup` then `make db`.
 3. `make api` (http://127.0.0.1:8000/api/v1/health) and `make web` (http://localhost:5173).
 4. Before every commit: `make check`. AI agents: read `AGENTS.md` first.
+
+How a change gets into `main` (branches, checks, pull requests, review): [CONTRIBUTING.md](CONTRIBUTING.md).
