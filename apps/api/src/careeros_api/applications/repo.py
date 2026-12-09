@@ -9,6 +9,7 @@ from uuid import UUID
 
 from psycopg import AsyncConnection, sql
 from psycopg.rows import dict_row
+from psycopg.types.json import Jsonb
 
 _COLUMNS = sql.SQL(
     "a.id, a.stage, a.stage_changed_at, a.applied_at, a.created_at, a.version,"
@@ -171,3 +172,38 @@ async def _record(
         " VALUES (%s, %s, %s, %s, %s)",
         (workspace_id, application_id, actor, from_stage, to_stage),
     )
+
+
+_EVENT = sql.SQL("id, type, at, actor, from_stage, to_stage, note_enc, data")
+
+
+async def add_event(conn: AsyncConnection, values: dict[str, Any]) -> dict[str, Any]:
+    """Adds one timeline row. The log is append-only: the app can never change or delete a row."""
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(
+            sql.SQL(
+                "INSERT INTO application_events"
+                " (id, workspace_id, application_id, actor, type, note_enc, data)"
+                " VALUES (%(id)s, %(workspace_id)s, %(application_id)s, 'user', %(type)s,"
+                " %(note_enc)s, %(data)s) RETURNING {}"
+            ).format(_EVENT),
+            {**values, "data": Jsonb(values["data"]) if values["data"] else None},
+        )
+        row = await cur.fetchone()
+    if row is None:
+        raise RuntimeError("timeline row not returned")
+    return row
+
+
+async def timeline(
+    conn: AsyncConnection, workspace_id: UUID, application_id: UUID
+) -> list[dict[str, Any]]:
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(
+            sql.SQL(
+                "SELECT {} FROM application_events"
+                " WHERE workspace_id = %s AND application_id = %s ORDER BY at DESC, id DESC"
+            ).format(_EVENT),
+            (workspace_id, application_id),
+        )
+        return await cur.fetchall()

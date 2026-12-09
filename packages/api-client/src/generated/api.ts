@@ -381,6 +381,25 @@ export interface ErrorOut {
   error: ErrorBody;
 }
 
+export type EventInType = typeof EventInType[keyof typeof EventInType];
+
+
+export const EventInType = {
+  note: 'note',
+  follow_up_sent: 'follow_up_sent',
+  reply_received: 'reply_received',
+  follow_up_snoozed: 'follow_up_snoozed',
+} as const;
+
+/**
+ * A note, a follow-up you sent, a reply you got, or "remind me on" a later day.
+ */
+export interface EventIn {
+  note?: string | null;
+  remind_on?: string | null;
+  type: EventInType;
+}
+
 export type ExportControlFactSource = typeof ExportControlFactSource[keyof typeof ExportControlFactSource] | null;
 
 
@@ -1432,6 +1451,70 @@ export interface TaskStarted {
   task_id: string;
 }
 
+export type TimelineEventOutFromStage = typeof TimelineEventOutFromStage[keyof typeof TimelineEventOutFromStage] | null;
+
+
+export const TimelineEventOutFromStage = {
+  saved: 'saved',
+  applied: 'applied',
+  submitted_by_vendor: 'submitted_by_vendor',
+  screening: 'screening',
+  assessment: 'assessment',
+  interview: 'interview',
+  offer: 'offer',
+  negotiating: 'negotiating',
+  accepted: 'accepted',
+  rejected: 'rejected',
+  withdrawn: 'withdrawn',
+  ghosted: 'ghosted',
+} as const;
+
+export type TimelineEventOutToStage = typeof TimelineEventOutToStage[keyof typeof TimelineEventOutToStage] | null;
+
+
+export const TimelineEventOutToStage = {
+  saved: 'saved',
+  applied: 'applied',
+  submitted_by_vendor: 'submitted_by_vendor',
+  screening: 'screening',
+  assessment: 'assessment',
+  interview: 'interview',
+  offer: 'offer',
+  negotiating: 'negotiating',
+  accepted: 'accepted',
+  rejected: 'rejected',
+  withdrawn: 'withdrawn',
+  ghosted: 'ghosted',
+} as const;
+
+export type TimelineEventOutType = typeof TimelineEventOutType[keyof typeof TimelineEventOutType];
+
+
+export const TimelineEventOutType = {
+  stage_changed: 'stage_changed',
+  round_added: 'round_added',
+  note: 'note',
+  follow_up_sent: 'follow_up_sent',
+  reply_received: 'reply_received',
+  follow_up_snoozed: 'follow_up_snoozed',
+} as const;
+
+export interface TimelineEventOut {
+  actor: string;
+  at: string;
+  from_stage: TimelineEventOutFromStage;
+  id: string;
+  note: string | null;
+  remind_on: string | null;
+  round_id: string | null;
+  to_stage: TimelineEventOutToStage;
+  type: TimelineEventOutType;
+}
+
+export interface TimelineOut {
+  items: TimelineEventOut[];
+}
+
 export interface TokenOut {
   access_token: string;
   expires_in: number;
@@ -2154,6 +2237,85 @@ export const useUpdateApplication = <TError = ErrorOut,
       return useMutation(getUpdateApplicationMutationOptions(options), queryClient);
     }
 
+export const getAddApplicationEventUrl = (applicationId: string,) => {
+
+
+
+
+  return `/api/v1/applications/${applicationId}/events`
+}
+
+/**
+ * Add a note, "I sent a follow-up", "they replied", or "remind me on" a day (follow_up_snoozed
+ * with remind_on, at most 60 days ahead). Never changes the stage: that is updateApplication.
+ * @summary Add Event
+ */
+export const addApplicationEvent = async (applicationId: string,
+    eventIn: EventIn, options?: Parameters<typeof apiFetch>[1]): Promise<TimelineEventOut> => {
+
+  return apiFetch<TimelineEventOut>(getAddApplicationEventUrl(applicationId),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(eventIn)
+  }
+);}
+
+
+
+
+
+export const getAddApplicationEventMutationKey = () => ['addApplicationEvent'] as const;
+
+export const getAddApplicationEventMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addApplicationEvent>>, TError,AddApplicationEventMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof addApplicationEvent>>, TError,AddApplicationEventMutationVariables, TContext> => {
+
+const mutationKey = getAddApplicationEventMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addApplicationEvent>>, AddApplicationEventMutationVariables> = (props) => {
+          const {applicationId,data} = props ?? {};
+
+          return  addApplicationEvent(applicationId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AddApplicationEventMutationResult = NonNullable<Awaited<ReturnType<typeof addApplicationEvent>>>
+    export type AddApplicationEventMutationBody = EventIn
+    export type AddApplicationEventMutationError = ErrorOut
+    export type AddApplicationEventMutationVariables = {applicationId: string;data: EventIn}
+
+    /**
+ * Add a note, "I sent a follow-up", "they replied", or "remind me on" a day (follow_up_snoozed
+ * with remind_on, at most 60 days ahead). Never changes the stage: that is updateApplication.
+ * @summary Add Event
+ */
+export const useAddApplicationEvent = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addApplicationEvent>>, TError,AddApplicationEventMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof addApplicationEvent>>,
+        TError,
+        AddApplicationEventMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAddApplicationEventMutationOptions(options), queryClient);
+    }
+
 export const getListInterviewRoundsUrl = (applicationId: string,) => {
 
 
@@ -2346,6 +2508,125 @@ export const useCreateInterviewRound = <TError = ErrorOut,
       > => {
       return useMutation(getCreateInterviewRoundMutationOptions(options), queryClient);
     }
+
+export const getGetApplicationTimelineUrl = (applicationId: string,) => {
+
+
+
+
+  return `/api/v1/applications/${applicationId}/timeline`
+}
+
+/**
+ * Every row of the application's history, newest first: stage changes, notes, follow-ups
+ * sent, replies, snoozes and interview rounds added. Rows are never changed or removed.
+ * @summary Get Timeline
+ */
+export const getApplicationTimeline = async (applicationId: string, options?: Parameters<typeof apiFetch>[1]): Promise<TimelineOut> => {
+
+  return apiFetch<TimelineOut>(getGetApplicationTimelineUrl(applicationId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetApplicationTimelineQueryKey = (applicationId: string,) => {
+    return [
+    `/api/v1/applications/${applicationId}/timeline`
+    ] as const;
+    }
+
+
+export const getGetApplicationTimelineQueryOptions = <TData = Awaited<ReturnType<typeof getApplicationTimeline>>, TError = ErrorOut>(applicationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getApplicationTimeline>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetApplicationTimelineQueryKey(applicationId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getApplicationTimeline>>> = ({ signal }) => getApplicationTimeline(applicationId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: applicationId !== null && applicationId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getApplicationTimeline>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetApplicationTimelineQueryResult = NonNullable<Awaited<ReturnType<typeof getApplicationTimeline>>>
+export type GetApplicationTimelineQueryError = ErrorOut
+
+
+/**
+ * Every row of the application's history, newest first: stage changes, notes, follow-ups
+ * sent, replies, snoozes and interview rounds added. Rows are never changed or removed.
+ * @summary Get Timeline
+ */
+export function useGetApplicationTimeline<TData = Awaited<ReturnType<typeof getApplicationTimeline>>, TError = ErrorOut>(
+ applicationId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getApplicationTimeline>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getApplicationTimeline>>,
+          TError,
+          Awaited<ReturnType<typeof getApplicationTimeline>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Every row of the application's history, newest first: stage changes, notes, follow-ups
+ * sent, replies, snoozes and interview rounds added. Rows are never changed or removed.
+ * @summary Get Timeline
+ */
+export function useGetApplicationTimeline<TData = Awaited<ReturnType<typeof getApplicationTimeline>>, TError = ErrorOut>(
+ applicationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getApplicationTimeline>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getApplicationTimeline>>,
+          TError,
+          Awaited<ReturnType<typeof getApplicationTimeline>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Every row of the application's history, newest first: stage changes, notes, follow-ups
+ * sent, replies, snoozes and interview rounds added. Rows are never changed or removed.
+ * @summary Get Timeline
+ */
+export function useGetApplicationTimeline<TData = Awaited<ReturnType<typeof getApplicationTimeline>>, TError = ErrorOut>(
+ applicationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getApplicationTimeline>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Every row of the application's history, newest first: stage changes, notes, follow-ups
+ * sent, replies, snoozes and interview rounds added. Rows are never changed or removed.
+ * @summary Get Timeline
+ */
+export function useGetApplicationTimeline<TData = Awaited<ReturnType<typeof getApplicationTimeline>>, TError = ErrorOut>(
+ applicationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getApplicationTimeline>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetApplicationTimelineQueryOptions(applicationId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getGetDocumentUrl = (documentId: string,) => {
 

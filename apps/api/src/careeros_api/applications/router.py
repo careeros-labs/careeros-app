@@ -11,6 +11,9 @@ from careeros_api.applications.schemas import (
     ApplicationOut,
     ApplicationStage,
     ApplicationUpdateIn,
+    EventIn,
+    TimelineEventOut,
+    TimelineOut,
 )
 from careeros_api.identity import Principal, signed_in, signed_in_write, signed_in_write_or_token
 from careeros_api.platform.errors import ErrorOut, InvalidVersionError
@@ -107,6 +110,24 @@ async def update_application(
     version = _version(if_match)
     moved = await service.move(request.app.state.pool, who, application_id, version, body.stage)
     return _with_etag(response, moved)
+
+
+@router.get("/{application_id}/timeline", operation_id="getApplicationTimeline")
+async def get_timeline(application_id: UUID, request: Request, who: Reader) -> TimelineOut:
+    """Every row of the application's history, newest first: stage changes, notes, follow-ups
+    sent, replies, snoozes and interview rounds added. Rows are never changed or removed."""
+    state = request.app.state
+    return await service.timeline(state.pool, state.kek, who, application_id)
+
+
+@router.post("/{application_id}/events", operation_id="addApplicationEvent", status_code=201)
+async def add_event(
+    application_id: UUID, body: EventIn, request: Request, who: Writer
+) -> TimelineEventOut:
+    """Add a note, "I sent a follow-up", "they replied", or "remind me on" a day (follow_up_snoozed
+    with remind_on, at most 60 days ahead). Never changes the stage: that is updateApplication."""
+    state = request.app.state
+    return await service.add_event(state.pool, state.kek, who, application_id, body)
 
 
 def _version(if_match: str) -> int:
