@@ -7,7 +7,7 @@ stays. Undo deletes the row. Each person sees and changes only their own rows.
 from alembic import op
 
 revision = "0045"
-down_revision = "0042"
+down_revision = "0046"
 
 SQL = """
 SET LOCAL lock_timeout = '5s';

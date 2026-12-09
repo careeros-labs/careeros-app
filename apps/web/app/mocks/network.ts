@@ -123,6 +123,18 @@ function scorecard(rtrs: RtrOut[]): VendorOut["scorecard"] {
     end_clients: [...new Set(rtrs.flatMap((r) => (r.end_client ? [r.end_client] : [])))],
     min_rate_per_hour: rates.length ? Math.min(...rates).toFixed(2) : null,
     max_rate_per_hour: rates.length ? Math.max(...rates).toFixed(2) : null,
+    submissions: 0,
+    replies: 0,
+    reply_rate: {
+      numerator: 0,
+      denominator: 0,
+      rate: null,
+      wilson_low: null,
+      wilson_high: null,
+      enough_data: false,
+      maturity: "still_open",
+      text: "0 of 0",
+    },
   };
 }
 
@@ -137,10 +149,12 @@ export function networkApi() {
   const checked: RtrCheckIn[] = [];
   const patched: RtrPatch[] = [];
   const keys = new Map<string, { body: string; rtr: RtrOut }>();
-  const withCard = (v: VendorOut) => ({
-    ...v,
-    scorecard: scorecard(rtrs.filter((r) => key(r.vendor) === key(v.name))),
-  });
+  // shortcut: no applications here, so the reply counts are the ones stored on the vendor.
+  const withCard = (v: VendorOut) => {
+    const { submissions, replies, reply_rate } = v.scorecard;
+    const card = scorecard(rtrs.filter((r) => key(r.vendor) === key(v.name)));
+    return { ...v, scorecard: { ...card, submissions, replies, reply_rate } };
+  };
 
   // shortcut: "similar title" is the same title here; the API compares words.
   function holders(want: RtrCheckIn) {
@@ -283,6 +297,7 @@ export function networkApi() {
         amount: String(body.amount),
         cases: RATE_CONVERSION.cases.map((c) => ({
           ...c,
+          yearly_value: (Number(c.yearly_value) * scale).toFixed(0),
           equivalents: c.equivalents
             .filter((e) => e.tax_type !== body.from_tax_type)
             .map((e) => ({ ...e, amount: e.amount && (Number(e.amount) * scale).toFixed(2) })),

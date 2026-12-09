@@ -1,7 +1,16 @@
-import { useCompareOffers } from "@careeros/api-client";
+import { type OfferOut, useCompareOffers } from "@careeros/api-client";
 import { useId } from "react";
 
-import { FLAG_LABELS, dollarText } from "./words";
+import { monthsUntil } from "../../lib/runway";
+import { type OfferText, WaitOrTake } from "../../lib/wait-or-take";
+import { FLAG_LABELS, dollarText, todayUtc } from "./words";
+
+/** The offer as the calculator's input; null when its pay period does not fit its pay type. */
+function asChoice(offer: OfferOut): OfferText | null {
+  if ((offer.tax_term === "salary") !== (offer.rate_period === "year")) return null;
+  const start = monthsUntil(offer.start_date, todayUtc());
+  return { amount: offer.rate_amount, from: offer.tax_term, start: String(start) };
+}
 
 /** Up to 4 offers side by side: yearly value for 0/4/8 unpaid bench weeks, contract value, flags. */
 export function OfferCompare({ ids }: { ids: string[] }) {
@@ -15,6 +24,12 @@ export function OfferCompare({ ids }: { ids: string[] }) {
       </p>
     );
   }
+  const choices = result.data.items.map(({ offer }) => asChoice(offer));
+  const [first, second] = choices;
+  const pair =
+    choices.length === 2 && first && second
+      ? ([first, second] satisfies [OfferText, OfferText])
+      : null;
   return (
     <div className="flex flex-col gap-2 overflow-x-auto">
       <table aria-labelledby={captionId} className="w-full text-left">
@@ -52,6 +67,11 @@ export function OfferCompare({ ids }: { ids: string[] }) {
         </tbody>
       </table>
       <p className="text-small text-muted">{result.data.note}</p>
+      {pair && (
+        <div>
+          <WaitOrTake buttonText="Take these 2 now or wait?" initial={pair} />
+        </div>
+      )}
     </div>
   );
 }

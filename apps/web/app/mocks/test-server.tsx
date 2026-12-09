@@ -43,6 +43,10 @@ export const server = setupServer(
     HttpResponse.json({ follow_up_days: 7, ghost_days: 21 }),
   ),
   http.get("/api/v1/sources/health", () => HttpResponse.json([])),
+  // Nothing to widen, unless a test says otherwise.
+  http.get("/api/v1/insights/what-if", () =>
+    HttpResponse.json({ days: 7, matches: 0, changes: [] }),
+  ),
   // No account deletion waiting.
   http.get("/api/v1/me/deletion", () => HttpResponse.json(null)),
   http.get("/api/v1/mail/status", () => HttpResponse.json(NO_MAILBOX)),

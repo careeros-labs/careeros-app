@@ -28,6 +28,8 @@ test("Ravi opens the weekly review from Autopilot and switches the period", asyn
   await expect(
     page.getByText("We are 95% sure the real rate is between 22% and 59%."),
   ).toBeVisible();
+  const whatIf = page.getByRole("region", { name: "What if you widened your search?" });
+  await expect(whatIf).toContainText("If any tax term were fine: 2 more");
   await expectNoSeriousAccessibilityProblems(page);
 
   await page.getByRole("button", { name: "90 days" }).click();
@@ -36,6 +38,6 @@ test("Ravi opens the weekly review from Autopilot and switches the period", asyn
   await expectNoSeriousAccessibilityProblems(page);
 
   await page.getByRole("button", { name: "Autopilot runs" }).click();
-  await expect(page.getByText("Autopilot runs: coming soon.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Prepare today's list" })).toBeVisible();
   await expectNoSeriousAccessibilityProblems(page);
 });

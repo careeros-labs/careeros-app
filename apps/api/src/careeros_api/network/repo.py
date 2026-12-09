@@ -6,7 +6,11 @@ from uuid import UUID
 from psycopg import AsyncConnection, sql
 from psycopg.rows import dict_row
 
-# One row per vendor with its scorecard, counted from the same workspace's RTRs.
+from careeros_api.followups.repo import REPLY_STAGES
+
+# One row per vendor with its scorecard, counted from the same workspace's RTRs. A submission is
+# an RTR whose job the user also has an application for (one per job); it got a reply by the same
+# rule as follow-ups and insights: a reply stage, or a "they replied" row.
 _SELECT = sql.SQL(
     "SELECT v.id, v.name, v.kind, v.notes, v.avoid, v.avoid_reason, v.created_at,"
     " count(r.id) AS rtrs,"
@@ -19,11 +23,17 @@ _SELECT = sql.SQL(
     "   max(x.signed_at) AS last FROM rtr_records x"
     "   WHERE x.workspace_id = v.workspace_id AND x.vendor_key = v.vendor_key"
     "   AND x.end_client IS NOT NULL GROUP BY x.end_client_key ORDER BY last DESC LIMIT 10) c),"
-    " '{{}}') AS end_clients"
+    " '{{}}') AS end_clients,"
+    " count(DISTINCT a.id) AS submissions,"
+    " count(DISTINCT a.id) FILTER (WHERE a.stage = ANY(%(reply)s) OR EXISTS ("
+    "   SELECT 1 FROM application_events e WHERE e.workspace_id = a.workspace_id"
+    "   AND e.application_id = a.id AND (e.to_stage = ANY(%(reply)s) OR e.type = 'reply_received')"
+    " )) AS replies"
     " FROM vendor_records v LEFT JOIN rtr_records r"
     " ON r.workspace_id = v.workspace_id AND r.vendor_key = v.vendor_key"
-    " WHERE v.workspace_id = %s AND {} GROUP BY v.id"
-    " ORDER BY max(r.signed_at) DESC NULLS LAST, v.name, v.id LIMIT %s"
+    " LEFT JOIN applications a ON a.workspace_id = r.workspace_id AND a.job_id = r.job_id"
+    " WHERE v.workspace_id = %(ws)s AND {} GROUP BY v.id"
+    " ORDER BY max(r.signed_at) DESC NULLS LAST, v.name, v.id LIMIT %(limit)s"
 )
 
 
@@ -62,15 +72,15 @@ async def select(
     limit: int = 500,
 ) -> list[dict[str, Any]]:
     clauses: list[sql.Composable] = [sql.SQL("true")]
-    params: list[Any] = [workspace_id]
+    params: dict[str, Any] = {"ws": workspace_id, "limit": limit, "reply": list(REPLY_STAGES)}
     if vendor_id is not None:
-        clauses.append(sql.SQL("v.id = %s"))
-        params.append(vendor_id)
+        clauses.append(sql.SQL("v.id = %(vendor_id)s"))
+        params["vendor_id"] = vendor_id
     if avoid is not None:
-        clauses.append(sql.SQL("v.avoid = %s"))
-        params.append(avoid)
+        clauses.append(sql.SQL("v.avoid = %(avoid)s"))
+        params["avoid"] = avoid
     async with conn.cursor(row_factory=dict_row) as cur:
-        await cur.execute(_SELECT.format(sql.SQL(" AND ").join(clauses)), (*params, limit))
+        await cur.execute(_SELECT.format(sql.SQL(" AND ").join(clauses)), params)
         return await cur.fetchall()
 
 
