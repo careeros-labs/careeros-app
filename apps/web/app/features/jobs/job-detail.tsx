@@ -7,6 +7,7 @@ import { EMPLOYMENT_LABELS, TAX_TERM_LABELS } from "../../lib/job-labels";
 import { NoAccess, isForbidden } from "../../lib/no-access";
 import { formatPay, seenText } from "./format";
 import {
+  CompanyKindProof,
   CompanyLine,
   FactItem,
   PreferencesHint,
@@ -14,9 +15,11 @@ import {
   WhyThisJob,
   placeLine,
 } from "./job-facts";
+import { WarningList } from "./job-warnings";
 import { HowWeEstimate, RateEstimate } from "./rate-estimate";
 import { SaveButton } from "./save-button";
 import { Skeleton } from "./skeleton";
+import { WorkAuthorization } from "./work-authorization";
 
 function ContractFacts({ job }: { job: Job }) {
   const employment = job.employment_type.value;
@@ -105,8 +108,9 @@ export function JobDetail({ jobId, listHref, focusRef }: JobDetailProps) {
           <bdi>{job.title}</bdi>
         </h2>
         <p>
-          <CompanyLine company={job.company} />
+          <CompanyLine job={job} />
         </p>
+        <CompanyKindProof company={job.company} />
         <p className="flex flex-wrap items-center gap-2 text-small text-muted">
           {placeLine(job)} · {seenText(job, now)}
           <StatusPills job={job} />
@@ -120,8 +124,10 @@ export function JobDetail({ jobId, listHref, focusRef }: JobDetailProps) {
         )}
         <SaveButton job={job} />
       </div>
+      <WarningList flags={job.quality_flags} />
       {job.fit ? <WhyThisJob fit={job.fit} /> : <PreferencesHint />}
       <ContractFacts job={job} />
+      <WorkAuthorization facts={job.work_authorization} />
       <section aria-labelledby="job-description">
         <h3 id="job-description" className="mb-2 font-semibold">
           Description

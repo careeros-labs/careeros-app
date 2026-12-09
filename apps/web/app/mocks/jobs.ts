@@ -59,10 +59,42 @@ export const JOBS: JobDetail[] = [
       id: "0193b0a0-0000-7000-8000-00000000c002",
       name: "Lakeside Talent Partners",
       kind: "staffing_agency",
-      kind_quote: null,
+      kind_quote: "We are an IT staffing firm hiring for our client.",
     },
     locations: ["Dallas, TX"],
     workplace: "hybrid",
+    workplace_quote: "Hybrid, 3 days a week in Dallas",
+    quality_flags: [
+      {
+        code: "asks_fee",
+        level: "high",
+        reason: "Asks for a fee",
+        quote: "A $200 onboarding fee is due before you start.",
+      },
+      {
+        code: "chat_app",
+        level: "check",
+        reason: "Wants to talk only on a chat app",
+        quote: "Message our recruiter on a chat app to apply.",
+      },
+    ],
+    work_authorization: {
+      citizenship: {
+        value: "usc_gc",
+        quote: "US citizens and green card holders only.",
+        source: "rules",
+        confidence: 0.9,
+      },
+      sponsorship: {
+        value: "not_offered",
+        quote: "No visa sponsorship.",
+        source: "rules",
+        confidence: 0.9,
+      },
+      clearance: unknownFact,
+      export_control: unknownFact,
+      note: "General information from the posting text, not legal advice.",
+    },
     tax_terms: { value: ["w2"], quote: "W2 only, no C2C", source: "rules", confidence: 0.9 },
     pay: null,
     end_client: {
