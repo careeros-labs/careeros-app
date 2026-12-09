@@ -122,6 +122,33 @@ const receipts = new Map<string, { id: string }[]>();
 const receiptsOf = (applicationId: string) => receipts.get(applicationId) ?? [];
 
 let channelPlan: Record<string, number> | null = null;
+type DemoEvidence = { id: string; verified: boolean; version: number } & Record<string, unknown>;
+let evidence: DemoEvidence[] = [];
+let caseStudies: { id: string }[] = [];
+function evidenceItem(over: Record<string, unknown>): DemoEvidence {
+  const now = new Date().toISOString();
+  return {
+    id: crypto.randomUUID(),
+    origin: "typed",
+    verified: true,
+    source_line: null,
+    version: 1,
+    created_at: now,
+    updated_at: now,
+    situation: null,
+    action: null,
+    built: null,
+    tools: [],
+    result: null,
+    metrics: [],
+    collaboration: null,
+    challenge: null,
+    resolution: null,
+    skills: [],
+    where: null,
+    ...over,
+  };
+}
 let profiles: ProfileOut[] = [];
 const rounds = roundsApi((id) => [...saved.values()].find((a) => a.id === id)?.job);
 // Like saved jobs: only in this page's memory.
@@ -637,6 +664,95 @@ export const worker = setupWorker(
       { shares: channelPlan, approved_at: new Date().toISOString() },
       { status: 201 },
     );
+  }),
+  // LinkedIn check: a fixed demo answer; the real API compares with the newest resume.
+  http.post("/api/v1/linkedin-check", () =>
+    HttpResponse.json({
+      mismatches: ["LinkedIn lists Example Health; your resume does not name it."],
+      linkedin_roles: 2,
+      resume_roles: 2,
+      note: "Rules only, no AI: dated job lines are compared by employer. Nothing you paste is stored. Advice only: change your resume or LinkedIn yourself.",
+    }),
+  ),
+  // Case studies: kept in this page only; filled from the stories like the API.
+  http.get("/api/v1/case-studies", () => HttpResponse.json({ items: caseStudies })),
+  http.post("/api/v1/case-studies", async ({ request }) => {
+    const body = (await request.json()) as { title: string; evidence_ids: string[] };
+    const used = evidence.filter((e) => body.evidence_ids.includes(e.id));
+    const now = new Date().toISOString();
+    const study = {
+      id: crypto.randomUUID(),
+      title: body.title,
+      problem: used.map((e) => e.situation).find(Boolean) ?? null,
+      approach: null,
+      built:
+        used
+          .map((e) => e.action ?? e.built)
+          .filter(Boolean)
+          .join("\n") || null,
+      result:
+        used
+          .map((e) => e.result)
+          .filter(Boolean)
+          .join("\n") || null,
+      learned: null,
+      skills: [],
+      url: null,
+      evidence_ids: body.evidence_ids,
+      version: 1,
+      created_at: now,
+      updated_at: now,
+    };
+    caseStudies.push(study);
+    return HttpResponse.json(study, { status: 201 });
+  }),
+  http.delete("/api/v1/case-studies/:id", ({ params }) => {
+    caseStudies = caseStudies.filter((c) => c.id !== params.id);
+    return new HttpResponse(null, { status: 204 });
+  }),
+  // Evidence bank: kept in this page only.
+  http.get("/api/v1/evidence", () =>
+    HttpResponse.json({
+      items: evidence,
+      proof: evidence.some((e) => e.verified)
+        ? [{ skill: "Spark", level: "proven" }]
+        : [{ skill: "Spark", level: "mentioned" }],
+      drafts: evidence.filter((e) => !e.verified).length,
+    }),
+  ),
+  http.post("/api/v1/evidence", async ({ request }) => {
+    const body = (await request.json()) as Record<string, unknown>;
+    const made = evidenceItem({ ...body, origin: "typed", verified: true });
+    evidence.push(made);
+    return HttpResponse.json(made, { status: 201 });
+  }),
+  http.post("/api/v1/evidence/import-resume", () => {
+    evidence.push(
+      evidenceItem({
+        origin: "resume",
+        verified: false,
+        source_line: 4,
+        action: "Built nightly pipelines in Spark for 40 teams.",
+        where: "Example Bank",
+      }),
+    );
+    return HttpResponse.json({
+      made: 1,
+      message: "1 draft made. Check them: none count until you confirm.",
+    });
+  }),
+  http.patch("/api/v1/evidence/:id", async ({ request, params }) => {
+    const body = (await request.json()) as Record<string, unknown>;
+    const at = evidence.findIndex((e) => e.id === params.id);
+    const current = evidence[at];
+    if (!current) return new HttpResponse(null, { status: 404 });
+    const next = { ...current, ...body, version: current.version + 1 };
+    evidence[at] = next;
+    return HttpResponse.json(next);
+  }),
+  http.delete("/api/v1/evidence/:id", ({ params }) => {
+    evidence = evidence.filter((e) => e.id !== params.id);
+    return new HttpResponse(null, { status: 204 });
   }),
   http.get("/api/v1/insights", ({ request }) => {
     const days = new URL(request.url).searchParams.get("days");
