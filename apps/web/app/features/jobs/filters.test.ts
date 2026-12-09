@@ -33,7 +33,9 @@ describe("job filters in the URL", () => {
   });
 
   it("cuts search text to the length the API accepts", () => {
-    const filters = readFilters(new URLSearchParams({ q: "a".repeat(250), location: "b".repeat(150) }));
+    const filters = readFilters(
+      new URLSearchParams({ q: "a".repeat(250), location: "b".repeat(150) }),
+    );
     expect(filters.q).toHaveLength(200);
     expect(filters.location).toHaveLength(100);
   });

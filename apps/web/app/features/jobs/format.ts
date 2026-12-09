@@ -75,9 +75,7 @@ export function formatPay(pay: PayOut | null): string {
   if (!first) return "Pay not stated";
   const per = PERIOD[first.period];
   if (min && max) {
-    return min.amount === max.amount
-      ? `${money(min)}${per}`
-      : `${money(min)}–${money(max)}${per}`;
+    return min.amount === max.amount ? `${money(min)}${per}` : `${money(min)}–${money(max)}${per}`;
   }
   return `${min ? "From" : "Up to"} ${money(first)}${per}`;
 }
