@@ -17,7 +17,21 @@ from careeros_api.settings import Settings
 from tests.conftest import World, as_role
 
 # unsubscribeFromAlerts: a mail program calls it with a token and no cookies (RFC 8058).
-PUBLIC = {"getHealth", "startEmailSignIn", "verifyEmailSignIn", "unsubscribeFromAlerts"}
+# getOAuthServerMetadata: RFC 8414 discovery, read before anyone signs in.
+# showOAuthConsent, answerOAuthConsent: HTML pages that check the cookie themselves and show a
+#   sign-in link instead of a 401 (a person sees them, not a script).
+# getOAuthToken, revokeOAuthToken: the extension calls them with a code or token, no cookie.
+PUBLIC = {
+    "getHealth",
+    "startEmailSignIn",
+    "verifyEmailSignIn",
+    "unsubscribeFromAlerts",
+    "getOAuthServerMetadata",
+    "showOAuthConsent",
+    "answerOAuthConsent",
+    "getOAuthToken",
+    "revokeOAuthToken",
+}
 
 
 @pytest.fixture

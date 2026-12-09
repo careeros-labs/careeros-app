@@ -28,8 +28,9 @@ class AppError(Exception):
     code: ClassVar[str] = "internal"
     message: ClassVar[str] = "Something went wrong on our side."
 
-    def __init__(self, **details: Any) -> None:
+    def __init__(self, headers: dict[str, str] | None = None, **details: Any) -> None:
         super().__init__(self.code)
+        self.headers = headers or {}
         self.details = details
 
 
@@ -65,6 +66,14 @@ class UnauthenticatedError(AppError):
     status = 401
     code = "unauthenticated"
     message = "Please sign in."
+
+
+class InsufficientScopeError(AppError):
+    """A bearer token without the scope this endpoint needs (WWW-Authenticate names it)."""
+
+    status = 403
+    code = "insufficient_scope"
+    message = "This app was not allowed to do that. Connect it again and allow it."
 
 
 class LinkExpiredError(AppError):
@@ -135,16 +144,22 @@ class UnsupportedMediaTypeError(AppError):
     message = "We can't read that kind of file."
 
 
-def error_response(status: int, code: str, message: str, details: dict[str, Any]) -> JSONResponse:
+def error_response(
+    status: int,
+    code: str,
+    message: str,
+    details: dict[str, Any],
+    headers: dict[str, str] | None = None,
+) -> JSONResponse:
     body = ErrorBody(code=code, message=message, details=details, request_id=f"req_{uuid7().hex}")
-    return JSONResponse(ErrorOut(error=body).model_dump(), status_code=status)
+    return JSONResponse(ErrorOut(error=body).model_dump(), status_code=status, headers=headers)
 
 
 def install(app: FastAPI) -> None:
     async def on_app_error(_: Request, exc: Exception) -> JSONResponse:
         if not isinstance(exc, AppError):
             raise exc
-        return error_response(exc.status, exc.code, exc.message, exc.details)
+        return error_response(exc.status, exc.code, exc.message, exc.details, exc.headers)
 
     async def on_validation(_: Request, exc: Exception) -> JSONResponse:
         if not isinstance(exc, RequestValidationError):

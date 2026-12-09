@@ -1,15 +1,21 @@
 """Sign-in endpoints. The session lives in an HttpOnly cookie; writes also need the CSRF token."""
 
+from collections.abc import Awaitable, Callable
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request, Response
 from psycopg_pool import AsyncConnectionPool
 
-from careeros_api.identity import service
+from careeros_api.identity import oauth, service
 from careeros_api.identity.schemas import EmailStartIn, EmailVerifyIn, MeOut
 from careeros_api.identity.service import Principal
 from careeros_api.identity.tokens import csrf_token, csrf_valid
-from careeros_api.platform.errors import CsrfFailedError, ErrorOut
+from careeros_api.platform.errors import (
+    CsrfFailedError,
+    ErrorOut,
+    InsufficientScopeError,
+    UnauthenticatedError,
+)
 
 SESSION_COOKIE = "__Host-session"
 CSRF_COOKIE = "__Host-csrf"
@@ -46,6 +52,38 @@ async def signed_in_write(
     ):
         raise CsrfFailedError
     return principal
+
+
+def with_token(scope: str) -> Callable[[Request], Awaitable[Principal]]:
+    """Bearer sign-in (the browser extension): a live access token that carries `scope`."""
+
+    async def token_principal(request: Request) -> Principal:
+        scheme, _, token = request.headers.get("authorization", "").partition(" ")
+        # A request never carries both a token and the session cookie (book api.md 3.4).
+        if scheme.lower() != "bearer" or not token.strip() or SESSION_COOKIE in request.cookies:
+            raise UnauthenticatedError(headers={"WWW-Authenticate": "Bearer"})
+        found = await oauth.principal_from_token(_pool(request), token.strip())
+        if found is None:
+            raise UnauthenticatedError(headers={"WWW-Authenticate": 'Bearer error="invalid_token"'})
+        principal, scopes = found
+        if scope not in scopes:
+            challenge = f'Bearer error="insufficient_scope", scope="{scope}"'
+            raise InsufficientScopeError(headers={"WWW-Authenticate": challenge})
+        return principal
+
+    return token_principal
+
+
+def signed_in_write_or_token(scope: str) -> Callable[[Request], Awaitable[Principal]]:
+    """Cookie + CSRF as before, or a bearer token with `scope` (no cookie, so no CSRF needed)."""
+    by_token = with_token(scope)
+
+    async def either(request: Request) -> Principal:
+        if "authorization" in request.headers:
+            return await by_token(request)
+        return await signed_in_write(request, await signed_in(request))
+
+    return either
 
 
 @router.post("/auth/email/start", operation_id="startEmailSignIn", status_code=202)

@@ -16,13 +16,14 @@ from tests.conftest import ADMIN_URL, TEST_DB, as_role
 
 
 @contextmanager
-def signed_in_client(email: str) -> Iterator[TestClient]:
+def signed_in_client(email: str, extension_redirects: str = "") -> Iterator[TestClient]:
     mailer = MemoryMailer()
     settings = Settings(
         env="dev",
         database_url=as_role("careeros_app"),
         secret_key=SecretStr("test-only-secret"),
         allowed_emails=email,
+        extension_redirects=extension_redirects,
     )
     # Many tests sign in as the same person; clear old links so the 3-an-hour limit never bites.
     with psycopg.connect(make_conninfo(ADMIN_URL, dbname=TEST_DB), autocommit=True) as conn:

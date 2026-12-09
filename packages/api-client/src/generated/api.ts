@@ -103,6 +103,19 @@ export interface ApplicationUpdateIn {
   stage: ApplicationUpdateInStage;
 }
 
+export interface AuthServerMetadata {
+  authorization_endpoint: string;
+  authorization_response_iss_parameter_supported: boolean;
+  code_challenge_methods_supported: string[];
+  grant_types_supported: string[];
+  issuer: string;
+  response_types_supported: string[];
+  revocation_endpoint: string;
+  scopes_supported: string[];
+  token_endpoint: string;
+  token_endpoint_auth_methods_supported: string[];
+}
+
 export interface BodyUploadResume {
   file: Blob | File;
 }
@@ -621,6 +634,11 @@ export interface MeOut {
   workspace_id: string;
 }
 
+export interface OAuthErrorOut {
+  error: string;
+  error_description: string;
+}
+
 /**
  * Days. An enum (not Literal) so the query string "3" is read as the number 3.
  */
@@ -1061,6 +1079,14 @@ export interface TaskStarted {
   task_id: string;
 }
 
+export interface TokenOut {
+  access_token: string;
+  expires_in: number;
+  refresh_token: string;
+  scope: string;
+  token_type: string;
+}
+
 export type ListApplicationsParams = {
   stage?: ('saved' | 'applied' | 'submitted_by_vendor' | 'screening' | 'assessment' | 'interview' | 'offer' | 'negotiating' | 'accepted' | 'rejected' | 'withdrawn' | 'ghosted')[] | null;
   /**
@@ -1093,6 +1119,35 @@ export type UnsubscribeFromAlertsParams = {
 
 export type UnsubscribeFromAlertsBody = {
   token: string;
+};
+
+export type AnswerOAuthConsentBody = {
+  client_id: string;
+  code_challenge: string;
+  code_challenge_method: string;
+  csrf: string;
+  decision: string;
+  redirect_uri: string;
+  response_type: string;
+  scope: string;
+  state: string;
+};
+
+export type RevokeOAuthTokenBody = {
+  token: string;
+  token_type_hint?: string | null;
+};
+
+/**
+ * Form fields; which ones are needed depends on grant_type.
+ */
+export type GetOAuthTokenBody = {
+  client_id: string;
+  code?: string | null;
+  code_verifier?: string | null;
+  grant_type: string;
+  redirect_uri?: string | null;
+  refresh_token?: string | null;
 };
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
@@ -1133,6 +1188,120 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getGetOAuthServerMetadataUrl = () => {
+
+
+
+
+  return `/.well-known/oauth-authorization-server`
+}
+
+/**
+ * RFC 8414 metadata, so the extension finds the endpoints.
+ * @summary Server Metadata
+ */
+export const getOAuthServerMetadata = async ( options?: Parameters<typeof apiFetch>[1]): Promise<AuthServerMetadata> => {
+
+  return apiFetch<AuthServerMetadata>(getGetOAuthServerMetadataUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetOAuthServerMetadataQueryKey = () => {
+    return [
+    `/.well-known/oauth-authorization-server`
+    ] as const;
+    }
+
+
+export const getGetOAuthServerMetadataQueryOptions = <TData = Awaited<ReturnType<typeof getOAuthServerMetadata>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOAuthServerMetadata>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetOAuthServerMetadataQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getOAuthServerMetadata>>> = ({ signal }) => getOAuthServerMetadata({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getOAuthServerMetadata>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetOAuthServerMetadataQueryResult = NonNullable<Awaited<ReturnType<typeof getOAuthServerMetadata>>>
+export type GetOAuthServerMetadataQueryError = unknown
+
+
+/**
+ * RFC 8414 metadata, so the extension finds the endpoints.
+ * @summary Server Metadata
+ */
+export function useGetOAuthServerMetadata<TData = Awaited<ReturnType<typeof getOAuthServerMetadata>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOAuthServerMetadata>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getOAuthServerMetadata>>,
+          TError,
+          Awaited<ReturnType<typeof getOAuthServerMetadata>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * RFC 8414 metadata, so the extension finds the endpoints.
+ * @summary Server Metadata
+ */
+export function useGetOAuthServerMetadata<TData = Awaited<ReturnType<typeof getOAuthServerMetadata>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOAuthServerMetadata>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getOAuthServerMetadata>>,
+          TError,
+          Awaited<ReturnType<typeof getOAuthServerMetadata>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * RFC 8414 metadata, so the extension finds the endpoints.
+ * @summary Server Metadata
+ */
+export function useGetOAuthServerMetadata<TData = Awaited<ReturnType<typeof getOAuthServerMetadata>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOAuthServerMetadata>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * RFC 8414 metadata, so the extension finds the endpoints.
+ * @summary Server Metadata
+ */
+export function useGetOAuthServerMetadata<TData = Awaited<ReturnType<typeof getOAuthServerMetadata>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOAuthServerMetadata>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetOAuthServerMetadataQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getListApplicationsUrl = (params?: ListApplicationsParams,) => {
   const normalizedParams = new URLSearchParams();
@@ -1260,6 +1429,8 @@ export const getCreateApplicationUrl = () => {
 
 /**
  * 201 for a new application; 200 when this job was already saved (one per job).
+ * Also takes `Authorization: Bearer` with scope jobs:save (the browser extension), then no
+ * cookie and no X-CSRF-Token; 403 insufficient_scope when the token lacks it.
  * @summary Create Application
  */
 export const createApplication = async (applicationCreateIn: ApplicationCreateIn, options?: Parameters<typeof apiFetch>[1]): Promise<ApplicationOut> => {
@@ -1313,6 +1484,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     /**
  * 201 for a new application; 200 when this job was already saved (one per job).
+ * Also takes `Authorization: Bearer` with scope jobs:save (the browser extension), then no
+ * cookie and no X-CSRF-Token; 403 insufficient_scope when the token lacks it.
  * @summary Create Application
  */
 export const useCreateApplication = <TError = ErrorOut,
@@ -3752,4 +3925,385 @@ export const useSignOut = <TError = ErrorOut,
         TContext
       > => {
       return useMutation(getSignOutMutationOptions(options), queryClient);
+    }
+
+export const getShowOAuthConsentUrl = () => {
+
+
+
+
+  return `/oauth/authorize`
+}
+
+/**
+ * The consent page (HTML). Query: response_type=code, client_id, redirect_uri, scope, state,
+ * code_challenge, code_challenge_method=S256. Needs the web app's session cookie.
+ * @summary Show Consent
+ */
+export const showOAuthConsent = async ( options?: Parameters<typeof apiFetch>[1]): Promise<string> => {
+
+  return apiFetch<string>(getShowOAuthConsentUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getShowOAuthConsentQueryKey = () => {
+    return [
+    `/oauth/authorize`
+    ] as const;
+    }
+
+
+export const getShowOAuthConsentQueryOptions = <TData = Awaited<ReturnType<typeof showOAuthConsent>>, TError = void>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof showOAuthConsent>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getShowOAuthConsentQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof showOAuthConsent>>> = ({ signal }) => showOAuthConsent({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof showOAuthConsent>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ShowOAuthConsentQueryResult = NonNullable<Awaited<ReturnType<typeof showOAuthConsent>>>
+export type ShowOAuthConsentQueryError = void
+
+
+/**
+ * The consent page (HTML). Query: response_type=code, client_id, redirect_uri, scope, state,
+ * code_challenge, code_challenge_method=S256. Needs the web app's session cookie.
+ * @summary Show Consent
+ */
+export function useShowOAuthConsent<TData = Awaited<ReturnType<typeof showOAuthConsent>>, TError = void>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof showOAuthConsent>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof showOAuthConsent>>,
+          TError,
+          Awaited<ReturnType<typeof showOAuthConsent>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The consent page (HTML). Query: response_type=code, client_id, redirect_uri, scope, state,
+ * code_challenge, code_challenge_method=S256. Needs the web app's session cookie.
+ * @summary Show Consent
+ */
+export function useShowOAuthConsent<TData = Awaited<ReturnType<typeof showOAuthConsent>>, TError = void>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof showOAuthConsent>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof showOAuthConsent>>,
+          TError,
+          Awaited<ReturnType<typeof showOAuthConsent>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The consent page (HTML). Query: response_type=code, client_id, redirect_uri, scope, state,
+ * code_challenge, code_challenge_method=S256. Needs the web app's session cookie.
+ * @summary Show Consent
+ */
+export function useShowOAuthConsent<TData = Awaited<ReturnType<typeof showOAuthConsent>>, TError = void>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof showOAuthConsent>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The consent page (HTML). Query: response_type=code, client_id, redirect_uri, scope, state,
+ * code_challenge, code_challenge_method=S256. Needs the web app's session cookie.
+ * @summary Show Consent
+ */
+export function useShowOAuthConsent<TData = Awaited<ReturnType<typeof showOAuthConsent>>, TError = void>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof showOAuthConsent>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getShowOAuthConsentQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getAnswerOAuthConsentUrl = () => {
+
+
+
+
+  return `/oauth/authorize`
+}
+
+/**
+ * Allow or Deny from the consent page (form post with its CSRF token).
+ * @summary Answer Consent
+ */
+export const answerOAuthConsent = async (answerOAuthConsentBody: AnswerOAuthConsentBody, options?: Parameters<typeof apiFetch>[1]): Promise<string> => {
+    const formUrlEncoded = new URLSearchParams();
+formUrlEncoded.append(`client_id`, answerOAuthConsentBody.client_id);
+formUrlEncoded.append(`code_challenge`, answerOAuthConsentBody.code_challenge);
+formUrlEncoded.append(`code_challenge_method`, answerOAuthConsentBody.code_challenge_method);
+formUrlEncoded.append(`csrf`, answerOAuthConsentBody.csrf);
+formUrlEncoded.append(`decision`, answerOAuthConsentBody.decision);
+formUrlEncoded.append(`redirect_uri`, answerOAuthConsentBody.redirect_uri);
+formUrlEncoded.append(`response_type`, answerOAuthConsentBody.response_type);
+formUrlEncoded.append(`scope`, answerOAuthConsentBody.scope);
+formUrlEncoded.append(`state`, answerOAuthConsentBody.state);
+
+  return apiFetch<string>(getAnswerOAuthConsentUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/x-www-form-urlencoded' }, options?.headers),
+    body: formUrlEncoded
+  }
+);}
+
+
+
+
+
+export const getAnswerOAuthConsentMutationKey = () => ['answerOAuthConsent'] as const;
+
+export const getAnswerOAuthConsentMutationOptions = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof answerOAuthConsent>>, TError,AnswerOAuthConsentMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof answerOAuthConsent>>, TError,AnswerOAuthConsentMutationVariables, TContext> => {
+
+const mutationKey = getAnswerOAuthConsentMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof answerOAuthConsent>>, AnswerOAuthConsentMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  answerOAuthConsent(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AnswerOAuthConsentMutationResult = NonNullable<Awaited<ReturnType<typeof answerOAuthConsent>>>
+    export type AnswerOAuthConsentMutationBody = AnswerOAuthConsentBody
+    export type AnswerOAuthConsentMutationError = void
+    export type AnswerOAuthConsentMutationVariables = {data: AnswerOAuthConsentBody}
+
+    /**
+ * Allow or Deny from the consent page (form post with its CSRF token).
+ * @summary Answer Consent
+ */
+export const useAnswerOAuthConsent = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof answerOAuthConsent>>, TError,AnswerOAuthConsentMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof answerOAuthConsent>>,
+        TError,
+        AnswerOAuthConsentMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAnswerOAuthConsentMutationOptions(options), queryClient);
+    }
+
+export const getRevokeOAuthTokenUrl = () => {
+
+
+
+
+  return `/oauth/revoke`
+}
+
+/**
+ * RFC 7009. Revoking either token ends the whole sign-in. Always 200, so the answer never
+ * tells whether a token was real.
+ * @summary Revoke Token
+ */
+export const revokeOAuthToken = async (revokeOAuthTokenBody: RevokeOAuthTokenBody, options?: Parameters<typeof apiFetch>[1]): Promise<unknown> => {
+    const formUrlEncoded = new URLSearchParams();
+formUrlEncoded.append(`token`, revokeOAuthTokenBody.token);
+if(revokeOAuthTokenBody.token_type_hint !== undefined && revokeOAuthTokenBody.token_type_hint !== null) {
+ formUrlEncoded.append(`token_type_hint`, revokeOAuthTokenBody.token_type_hint);
+ }
+
+  return apiFetch<unknown>(getRevokeOAuthTokenUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/x-www-form-urlencoded' }, options?.headers),
+    body: formUrlEncoded
+  }
+);}
+
+
+
+
+
+export const getRevokeOAuthTokenMutationKey = () => ['revokeOAuthToken'] as const;
+
+export const getRevokeOAuthTokenMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revokeOAuthToken>>, TError,RevokeOAuthTokenMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof revokeOAuthToken>>, TError,RevokeOAuthTokenMutationVariables, TContext> => {
+
+const mutationKey = getRevokeOAuthTokenMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof revokeOAuthToken>>, RevokeOAuthTokenMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  revokeOAuthToken(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RevokeOAuthTokenMutationResult = NonNullable<Awaited<ReturnType<typeof revokeOAuthToken>>>
+    export type RevokeOAuthTokenMutationBody = RevokeOAuthTokenBody
+    export type RevokeOAuthTokenMutationError = unknown
+    export type RevokeOAuthTokenMutationVariables = {data: RevokeOAuthTokenBody}
+
+    /**
+ * RFC 7009. Revoking either token ends the whole sign-in. Always 200, so the answer never
+ * tells whether a token was real.
+ * @summary Revoke Token
+ */
+export const useRevokeOAuthToken = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revokeOAuthToken>>, TError,RevokeOAuthTokenMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof revokeOAuthToken>>,
+        TError,
+        RevokeOAuthTokenMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRevokeOAuthTokenMutationOptions(options), queryClient);
+    }
+
+export const getGetOAuthTokenUrl = () => {
+
+
+
+
+  return `/oauth/token`
+}
+
+/**
+ * RFC 6749 token endpoint: grant_type authorization_code (with code_verifier) or
+ * refresh_token (each use gives a new refresh token; an old one used again ends the sign-in).
+ * @summary Get Token
+ */
+export const getOAuthToken = async (getOAuthTokenBody: GetOAuthTokenBody, options?: Parameters<typeof apiFetch>[1]): Promise<TokenOut> => {
+    const formUrlEncoded = new URLSearchParams();
+formUrlEncoded.append(`client_id`, getOAuthTokenBody.client_id);
+if(getOAuthTokenBody.code !== undefined && getOAuthTokenBody.code !== null) {
+ formUrlEncoded.append(`code`, getOAuthTokenBody.code);
+ }
+if(getOAuthTokenBody.code_verifier !== undefined && getOAuthTokenBody.code_verifier !== null) {
+ formUrlEncoded.append(`code_verifier`, getOAuthTokenBody.code_verifier);
+ }
+formUrlEncoded.append(`grant_type`, getOAuthTokenBody.grant_type);
+if(getOAuthTokenBody.redirect_uri !== undefined && getOAuthTokenBody.redirect_uri !== null) {
+ formUrlEncoded.append(`redirect_uri`, getOAuthTokenBody.redirect_uri);
+ }
+if(getOAuthTokenBody.refresh_token !== undefined && getOAuthTokenBody.refresh_token !== null) {
+ formUrlEncoded.append(`refresh_token`, getOAuthTokenBody.refresh_token);
+ }
+
+  return apiFetch<TokenOut>(getGetOAuthTokenUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/x-www-form-urlencoded' }, options?.headers),
+    body: formUrlEncoded
+  }
+);}
+
+
+
+
+
+export const getGetOAuthTokenMutationKey = () => ['getOAuthToken'] as const;
+
+export const getGetOAuthTokenMutationOptions = <TError = OAuthErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof getOAuthToken>>, TError,GetOAuthTokenMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof getOAuthToken>>, TError,GetOAuthTokenMutationVariables, TContext> => {
+
+const mutationKey = getGetOAuthTokenMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof getOAuthToken>>, GetOAuthTokenMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  getOAuthToken(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type GetOAuthTokenMutationResult = NonNullable<Awaited<ReturnType<typeof getOAuthToken>>>
+    export type GetOAuthTokenMutationBody = GetOAuthTokenBody
+    export type GetOAuthTokenMutationError = OAuthErrorOut
+    export type GetOAuthTokenMutationVariables = {data: GetOAuthTokenBody}
+
+    /**
+ * RFC 6749 token endpoint: grant_type authorization_code (with code_verifier) or
+ * refresh_token (each use gives a new refresh token; an old one used again ends the sign-in).
+ * @summary Get Token
+ */
+export const useGetOAuthToken = <TError = OAuthErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof getOAuthToken>>, TError,GetOAuthTokenMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof getOAuthToken>>,
+        TError,
+        GetOAuthTokenMutationVariables,
+        TContext
+      > => {
+      return useMutation(getGetOAuthTokenMutationOptions(options), queryClient);
     }

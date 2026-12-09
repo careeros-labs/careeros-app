@@ -11,7 +11,7 @@ from careeros_api.applications.schemas import (
     ApplicationStage,
     ApplicationUpdateIn,
 )
-from careeros_api.identity import Principal, signed_in, signed_in_write
+from careeros_api.identity import Principal, signed_in, signed_in_write, signed_in_write_or_token
 from careeros_api.platform.errors import ErrorOut, InvalidVersionError
 from careeros_api.platform.pagination import DEFAULT_LIMIT, MAX_LIMIT
 
@@ -29,13 +29,17 @@ router = APIRouter(
 
 Reader = Annotated[Principal, Depends(signed_in)]
 Writer = Annotated[Principal, Depends(signed_in_write)]
+# The browser extension saves the job page you are on with its token (scope jobs:save).
+Saver = Annotated[Principal, Depends(signed_in_write_or_token("jobs:save"))]
 
 
 @router.post("", operation_id="createApplication", status_code=201)
 async def create_application(
-    body: ApplicationCreateIn, request: Request, response: Response, who: Writer
+    body: ApplicationCreateIn, request: Request, response: Response, who: Saver
 ) -> ApplicationOut:
-    """201 for a new application; 200 when this job was already saved (one per job)."""
+    """201 for a new application; 200 when this job was already saved (one per job).
+    Also takes `Authorization: Bearer` with scope jobs:save (the browser extension), then no
+    cookie and no X-CSRF-Token; 403 insufficient_scope when the token lacks it."""
     application, created = await service.save_job(request.app.state.pool, who, body.job_id)
     response.status_code = 201 if created else 200
     return _with_etag(response, application)

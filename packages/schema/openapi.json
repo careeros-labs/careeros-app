@@ -200,6 +200,79 @@
         "title": "ApplicationUpdateIn",
         "type": "object"
       },
+      "AuthServerMetadata": {
+        "properties": {
+          "authorization_endpoint": {
+            "title": "Authorization Endpoint",
+            "type": "string"
+          },
+          "authorization_response_iss_parameter_supported": {
+            "title": "Authorization Response Iss Parameter Supported",
+            "type": "boolean"
+          },
+          "code_challenge_methods_supported": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Code Challenge Methods Supported",
+            "type": "array"
+          },
+          "grant_types_supported": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Grant Types Supported",
+            "type": "array"
+          },
+          "issuer": {
+            "title": "Issuer",
+            "type": "string"
+          },
+          "response_types_supported": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Response Types Supported",
+            "type": "array"
+          },
+          "revocation_endpoint": {
+            "title": "Revocation Endpoint",
+            "type": "string"
+          },
+          "scopes_supported": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Scopes Supported",
+            "type": "array"
+          },
+          "token_endpoint": {
+            "title": "Token Endpoint",
+            "type": "string"
+          },
+          "token_endpoint_auth_methods_supported": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Token Endpoint Auth Methods Supported",
+            "type": "array"
+          }
+        },
+        "required": [
+          "issuer",
+          "authorization_endpoint",
+          "token_endpoint",
+          "revocation_endpoint",
+          "response_types_supported",
+          "grant_types_supported",
+          "code_challenge_methods_supported",
+          "token_endpoint_auth_methods_supported",
+          "scopes_supported",
+          "authorization_response_iss_parameter_supported"
+        ],
+        "title": "AuthServerMetadata",
+        "type": "object"
+      },
       "Body_uploadResume": {
         "properties": {
           "file": {
@@ -1384,6 +1457,24 @@
           "stage"
         ],
         "title": "MyApplication",
+        "type": "object"
+      },
+      "OAuthErrorOut": {
+        "properties": {
+          "error": {
+            "title": "Error",
+            "type": "string"
+          },
+          "error_description": {
+            "title": "Error Description",
+            "type": "string"
+          }
+        },
+        "required": [
+          "error",
+          "error_description"
+        ],
+        "title": "OAuthErrorOut",
         "type": "object"
       },
       "PayOut": {
@@ -2602,6 +2693,39 @@
         "title": "TextFact",
         "type": "object"
       },
+      "TokenOut": {
+        "properties": {
+          "access_token": {
+            "title": "Access Token",
+            "type": "string"
+          },
+          "expires_in": {
+            "title": "Expires In",
+            "type": "integer"
+          },
+          "refresh_token": {
+            "title": "Refresh Token",
+            "type": "string"
+          },
+          "scope": {
+            "title": "Scope",
+            "type": "string"
+          },
+          "token_type": {
+            "title": "Token Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "access_token",
+          "token_type",
+          "expires_in",
+          "refresh_token",
+          "scope"
+        ],
+        "title": "TokenOut",
+        "type": "object"
+      },
       "ValidationError": {
         "properties": {
           "ctx": {
@@ -2680,6 +2804,28 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/.well-known/oauth-authorization-server": {
+      "get": {
+        "description": "RFC 8414 metadata, so the extension finds the endpoints.",
+        "operationId": "getOAuthServerMetadata",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthServerMetadata"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Server Metadata",
+        "tags": [
+          "oauth"
+        ]
+      }
+    },
     "/api/v1/applications": {
       "get": {
         "operationId": "listApplications",
@@ -2816,7 +2962,7 @@
         ]
       },
       "post": {
-        "description": "201 for a new application; 200 when this job was already saved (one per job).",
+        "description": "201 for a new application; 200 when this job was already saved (one per job).\nAlso takes `Authorization: Bearer` with scope jobs:save (the browser extension), then no\ncookie and no X-CSRF-Token; 403 insufficient_scope when the token lacks it.",
         "operationId": "createApplication",
         "requestBody": {
           "content": {
@@ -5443,6 +5589,267 @@
         "summary": "Sign Out",
         "tags": [
           "identity"
+        ]
+      }
+    },
+    "/oauth/authorize": {
+      "get": {
+        "description": "The consent page (HTML). Query: response_type=code, client_id, redirect_uri, scope, state,\ncode_challenge, code_challenge_method=S256. Needs the web app's session cookie.",
+        "operationId": "showOAuthConsent",
+        "responses": {
+          "200": {
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "302": {
+            "description": "Back to the extension with an error"
+          }
+        },
+        "summary": "Show Consent",
+        "tags": [
+          "oauth"
+        ]
+      },
+      "post": {
+        "description": "Allow or Deny from the consent page (form post with its CSRF token).",
+        "operationId": "answerOAuthConsent",
+        "requestBody": {
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "properties": {
+                  "client_id": {
+                    "title": "Client Id",
+                    "type": "string"
+                  },
+                  "code_challenge": {
+                    "title": "Code Challenge",
+                    "type": "string"
+                  },
+                  "code_challenge_method": {
+                    "title": "Code Challenge Method",
+                    "type": "string"
+                  },
+                  "csrf": {
+                    "title": "Csrf",
+                    "type": "string"
+                  },
+                  "decision": {
+                    "title": "Decision",
+                    "type": "string"
+                  },
+                  "redirect_uri": {
+                    "title": "Redirect Uri",
+                    "type": "string"
+                  },
+                  "response_type": {
+                    "title": "Response Type",
+                    "type": "string"
+                  },
+                  "scope": {
+                    "title": "Scope",
+                    "type": "string"
+                  },
+                  "state": {
+                    "title": "State",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "client_id",
+                  "redirect_uri",
+                  "response_type",
+                  "code_challenge",
+                  "code_challenge_method",
+                  "scope",
+                  "state",
+                  "csrf",
+                  "decision"
+                ],
+                "title": "ConsentIn",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "302": {
+            "description": "Back to the extension with a code or an error"
+          }
+        },
+        "summary": "Answer Consent",
+        "tags": [
+          "oauth"
+        ]
+      }
+    },
+    "/oauth/revoke": {
+      "post": {
+        "description": "RFC 7009. Revoking either token ends the whole sign-in. Always 200, so the answer never\ntells whether a token was real.",
+        "operationId": "revokeOAuthToken",
+        "requestBody": {
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "properties": {
+                  "token": {
+                    "title": "Token",
+                    "type": "string"
+                  },
+                  "token_type_hint": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "title": "Token Type Hint"
+                  }
+                },
+                "required": [
+                  "token"
+                ],
+                "title": "RevokeIn",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Revoke Token",
+        "tags": [
+          "oauth"
+        ]
+      }
+    },
+    "/oauth/token": {
+      "post": {
+        "description": "RFC 6749 token endpoint: grant_type authorization_code (with code_verifier) or\nrefresh_token (each use gives a new refresh token; an old one used again ends the sign-in).",
+        "operationId": "getOAuthToken",
+        "requestBody": {
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "description": "Form fields; which ones are needed depends on grant_type.",
+                "properties": {
+                  "client_id": {
+                    "title": "Client Id",
+                    "type": "string"
+                  },
+                  "code": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "title": "Code"
+                  },
+                  "code_verifier": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "title": "Code Verifier"
+                  },
+                  "grant_type": {
+                    "title": "Grant Type",
+                    "type": "string"
+                  },
+                  "redirect_uri": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "title": "Redirect Uri"
+                  },
+                  "refresh_token": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "title": "Refresh Token"
+                  }
+                },
+                "required": [
+                  "grant_type",
+                  "client_id"
+                ],
+                "title": "TokenIn",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OAuthErrorOut"
+                }
+              }
+            },
+            "description": "Bad Request"
+          }
+        },
+        "summary": "Get Token",
+        "tags": [
+          "oauth"
         ]
       }
     }

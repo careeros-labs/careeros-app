@@ -30,10 +30,17 @@ class Settings(BaseSettings):
     smtp_user: str | None = None
     smtp_password: SecretStr | None = None
     mail_from: str = "CareerOS <no-reply@careeros.example>"
+    # Browser-extension sign-in: comma-separated redirect addresses, matched exactly, e.g.
+    # https://<extension-id>.chromiumapp.org/cb. Empty = the extension cannot sign in.
+    extension_redirects: str = ""
 
     @property
     def allowed_email_set(self) -> frozenset[str]:
         return frozenset(e.strip().lower() for e in self.allowed_emails.split(",") if e.strip())
+
+    @property
+    def extension_redirect_set(self) -> frozenset[str]:
+        return frozenset(u.strip() for u in self.extension_redirects.split(",") if u.strip())
 
 
 @lru_cache
