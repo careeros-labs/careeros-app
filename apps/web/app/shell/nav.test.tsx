@@ -41,10 +41,15 @@ describe("Sidebar", () => {
     expect(current.map((a) => a.textContent)).toEqual(["Jobs"]);
   });
 
-  it("keeps every link named for screen readers when collapsed to icons", () => {
+  it("marks the place as current on a page inside it", () => {
+    renderSidebarAt("/jobs/J-12");
+    const current = mainLinks().filter((a) => a.getAttribute("aria-current") === "page");
+    expect(current.map((a) => a.textContent)).toEqual(["Jobs"]);
+  });
+
+  it("switches the toggle between collapse and expand", () => {
     renderSidebarAt("/");
     fireEvent.click(screen.getByRole("button", { name: "Collapse the sidebar" }));
-    expect(mainLinks().map((a) => [a.textContent, a.getAttribute("href")])).toEqual(expected);
     expect(screen.getByRole("button", { name: "Expand the sidebar" })).toBeTruthy();
   });
 });

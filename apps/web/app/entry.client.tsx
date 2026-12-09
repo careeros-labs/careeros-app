@@ -10,13 +10,16 @@ async function startMocks() {
   }
 }
 
-void startMocks().then(() =>
-  startTransition(() => {
-    hydrateRoot(
-      document,
-      <StrictMode>
-        <HydratedRouter />
-      </StrictMode>,
-    );
-  }),
-);
+// If the mock worker cannot start (for example in a private window), the app still starts, without mocks.
+void startMocks()
+  .catch((error: unknown) => console.error("The mock API did not start", error))
+  .then(() =>
+    startTransition(() => {
+      hydrateRoot(
+        document,
+        <StrictMode>
+          <HydratedRouter />
+        </StrictMode>,
+      );
+    }),
+  );

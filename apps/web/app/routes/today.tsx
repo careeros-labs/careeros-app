@@ -7,9 +7,17 @@ import { placeById } from "../shell/places";
 const today = placeById("today");
 
 function ApiStatus() {
-  const { data, isPending, isError } = useGetHealth();
+  const { data, isPending, isError, refetch } = useGetHealth();
   if (isPending) return <p className="text-muted">Checking the API…</p>;
-  if (isError) return <p className="text-warn">The API is not reachable right now.</p>;
+  if (isError)
+    return (
+      <p className="text-warn">
+        The API is not reachable right now.{" "}
+        <button type="button" onClick={() => void refetch()} className="font-medium underline">
+          Try again
+        </button>
+      </p>
+    );
   return (
     <p className="text-ok">
       API is {data.status} (version {data.version}).

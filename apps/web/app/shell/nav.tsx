@@ -2,20 +2,22 @@ import { Ellipsis, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { Link, NavLink } from "react-router";
 
-import { PLACES } from "./places";
+import { MORE, PLACES } from "./places";
 
-type PlaceLinkProps = { to: string; className: string; title?: string; children: ReactNode };
+type PlaceLinkProps = { to: string; className: string; children: ReactNode };
 
-function PlaceLink({ to, className, title, children }: PlaceLinkProps) {
-  // NavLink sets aria-current="page" on the active link; `end` stops "/" from matching every page.
+function PlaceLink({ to, className, children }: PlaceLinkProps) {
+  // NavLink sets aria-current="page" on the active link and on pages inside it (/jobs/J-12);
+  // `end` on "/" stops Today from matching every page.
   return (
     <NavLink
       to={to}
-      end
-      title={title}
+      end={to === "/"}
       className={({ isActive }) =>
         `${className} rounded-full font-medium ${
-          isActive ? "bg-primary-soft text-ink" : "text-muted hover:bg-soft hover:text-ink"
+          isActive
+            ? "bg-primary-soft font-semibold text-ink ring-1 ring-primary ring-inset"
+            : "text-muted hover:bg-soft hover:text-ink"
         }`
       }
     >
@@ -25,6 +27,10 @@ function PlaceLink({ to, className, title, children }: PlaceLinkProps) {
 }
 
 const icon = { size: 20, "aria-hidden": true } as const;
+
+// Collapsed: the label stays in the accessibility tree and shows as a tip on hover and keyboard focus.
+const collapsedLabel =
+  "pointer-events-none absolute left-full z-10 ml-2 rounded-full bg-ink px-3 py-1 whitespace-nowrap text-page opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100";
 
 export function Sidebar() {
   const [collapsed, setCollapsed] = useState(false);
@@ -54,13 +60,9 @@ export function Sidebar() {
         <ul className="flex flex-1 flex-col gap-1">
           {PLACES.map(({ id, path, label, icon: Icon }) => (
             <li key={id} className={id === "settings" ? "mt-auto" : undefined}>
-              <PlaceLink
-                to={path}
-                title={collapsed ? label : undefined}
-                className="flex items-center gap-3 px-3 py-2.5"
-              >
+              <PlaceLink to={path} className="group relative flex items-center gap-3 px-3 py-2.5">
                 <Icon {...icon} />
-                <span className={collapsed ? "sr-only" : undefined}>{label}</span>
+                <span className={collapsed ? collapsedLabel : undefined}>{label}</span>
               </PlaceLink>
             </li>
           ))}
@@ -74,7 +76,7 @@ export function Sidebar() {
 export function PhoneTabBar() {
   const tabs = [
     ...PLACES.filter((place) => place.onPhoneTabBar),
-    { id: "more", path: "/more", label: "More", icon: Ellipsis },
+    { id: "more", ...MORE, icon: Ellipsis },
   ];
   return (
     <nav

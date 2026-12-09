@@ -16,7 +16,7 @@ export function Card({
     <article
       data-tone={tone}
       aria-labelledby={labelledBy}
-      className="flex flex-col overflow-hidden rounded-card bg-(--tone)"
+      className="flex flex-col overflow-hidden rounded-card bg-tone"
     >
       {children}
     </article>
@@ -24,5 +24,5 @@ export function Card({
 }
 
 export function CardFooter({ children }: { children: ReactNode }) {
-  return <div className="mt-auto bg-(--tone-footer) px-5 py-4">{children}</div>;
+  return <div className="mt-auto bg-tone-footer px-5 py-4">{children}</div>;
 }
