@@ -70,7 +70,8 @@ async def enqueue_due_syncs(queue_pool: AsyncConnectionPool, every_minutes: int)
 
 
 async def forget_old(queue_pool: AsyncConnectionPool) -> int:
-    """Deletes every kept job mail older than 90 days (by when Gmail got it); returns how many."""
+    """Deletes every kept job mail older than 90 days (by when Gmail got it), signals and all;
+    returns how many."""
     async with queue_pool.connection() as conn:
         cur = await conn.execute("SELECT mail_forget_old()")
         row = await cur.fetchone()

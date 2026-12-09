@@ -491,7 +491,7 @@ async def test_co_mail_inbox_needs_sign_in_and_csrf(world: World) -> None:
     assert anonymous.status_code == 401
 
 
-async def test_co_mail_12_job_mail_other_than_a_vendor_requirement_keeps_no_body(
+async def test_co_mail_12_job_mail_other_than_a_vendor_requirement_keeps_no_body_or_snippet(
     app_pool: AsyncConnectionPool, connected: Person, gmail: FakeGmail, admin_db: str
 ) -> None:
     offer = gmail.add(CATEGORY_MAILS["offer"])
@@ -501,7 +501,9 @@ async def test_co_mail_12_job_mail_other_than_a_vendor_requirement_keeps_no_body
 
     rows = {row["provider_id"]: row for row in stored(admin_db)}
     assert rows[offer]["body_enc"] is None
+    assert rows[offer]["snippet_enc"] is None  # nothing shows it, so it is not kept
     assert rows[vendor]["body_enc"] is not None  # a vendor requirement is a job's description
+    assert rows[vendor]["snippet_enc"] is not None
 
 
 async def test_co_mail_12_opening_a_mail_reads_it_from_gmail_once_and_stores_nothing(

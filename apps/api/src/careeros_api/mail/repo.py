@@ -175,14 +175,15 @@ async def keep(
     signals: Signals,
     application_id: UUID | None,
 ) -> UUID | None:
-    """Stores one job mail (body and snippet sealed) and links it to its merged jobs; returns its
-    id, or None when it was kept before."""
+    """Stores one job mail and links it to its merged jobs; returns its id, or None when it was
+    kept before. Only a vendor requirement keeps mail text (body and snippet, sealed)."""
     dek = await crypto.data_key(conn, kek, who.user_id)
     row_id = uuid7()
     kind = jobs[0].kind if jobs else None
     # Only a vendor requirement keeps its text (the job's description); any other mail is read
     # again from Gmail when the person opens it.
-    body = mailrules.visible_text(mail.rules) if kind == "vendor_requirement" else ""
+    vendor = kind == "vendor_requirement"
+    body = mailrules.visible_text(mail.rules) if vendor else ""
     _, address = sender_of(mail.message.sender)
     cur = await conn.execute(
         "INSERT INTO mail_messages (id, workspace_id, user_id, provider_id, thread_id,"
@@ -200,7 +201,7 @@ async def keep(
             " ".join(mail.message.subject.split())[:300],
             mail.message.date,
             kind,
-            _seal(dek, mail.snippet, who, row_id, "snippet_enc"),
+            _seal(dek, mail.snippet, who, row_id, "snippet_enc") if vendor else None,
             _seal(dek, body, who, row_id, "body_enc") if body else None,
             signals.category,
             signals.reason,
