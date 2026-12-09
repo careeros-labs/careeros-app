@@ -59,6 +59,7 @@ const OPEN_ROUTES = [
   "/api/v1/auth/options",
 ];
 
+let channelPlan: Record<string, number> | null = null;
 let profiles: ProfileOut[] = [];
 const rounds = roundsApi((id) => [...saved.values()].find((a) => a.id === id)?.job);
 // Like saved jobs: only in this page's memory.
@@ -331,6 +332,74 @@ export const worker = setupWorker(
       ],
     }),
   ),
+  // Channel shares: fixed demo answers; approving keeps the split in this page only.
+  http.get("/api/v1/insights/channels", () =>
+    HttpResponse.json({
+      window_days: 56,
+      rows: ["direct_employer", "staffing_vendor", "vendor_mail", "referral", "other"].map(
+        (channel) => ({
+          channel,
+          label:
+            channel === "direct_employer"
+              ? "Direct employer"
+              : channel === "staffing_vendor"
+                ? "Staffing vendor"
+                : channel === "vendor_mail"
+                  ? "Vendor email"
+                  : channel === "referral"
+                    ? "Referral"
+                    : "Other",
+          applications: channel === "direct_employer" ? 10 : channel === "staffing_vendor" ? 10 : 0,
+          answers: 0,
+          rate: {
+            numerator: 0,
+            denominator: 0,
+            rate: null,
+            wilson_low: null,
+            wilson_high: null,
+            enough_data: false,
+            maturity: "still_open",
+            text: "0 of 0",
+          },
+        }),
+      ),
+      plan: {
+        shares: channelPlan ?? {
+          direct_employer: 40,
+          staffing_vendor: 25,
+          vendor_mail: 15,
+          referral: 15,
+          other: 5,
+        },
+        approved_at: channelPlan ? new Date().toISOString() : null,
+      },
+      suggestion: channelPlan
+        ? null
+        : {
+            ...{
+              direct_employer: 40,
+              staffing_vendor: 25,
+              vendor_mail: 15,
+              referral: 15,
+              other: 5,
+            },
+            direct_employer: 14,
+            staffing_vendor: 51,
+          },
+      why: [
+        "Direct employer: 1 answer from 10 applications",
+        "Staffing vendor: 6 answers from 10 applications",
+      ],
+      history: channelPlan ? [{ shares: channelPlan, approved_at: new Date().toISOString() }] : [],
+    }),
+  ),
+  http.post("/api/v1/insights/channels/plan", async ({ request }) => {
+    channelPlan = ((await request.json()) as { shares: Record<string, number> }).shares;
+    return HttpResponse.json(
+      { shares: channelPlan, approved_at: new Date().toISOString() },
+      { status: 201 },
+    );
+  }),
   http.get("/api/v1/insights", ({ request }) => {
     const days = new URL(request.url).searchParams.get("days");
     return HttpResponse.json(

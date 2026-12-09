@@ -4,6 +4,7 @@ import { Link, useSearchParams } from "react-router";
 import { Chip } from "../../components/chip";
 import { LoadError } from "../../lib/load-error";
 import { STAGE_LABELS } from "../../lib/stages";
+import { ChannelShares } from "./channel-shares";
 import { WhatIf } from "./what-if";
 
 const PERIODS = Object.values(Period);
@@ -147,6 +148,7 @@ export function WeeklyReview() {
       </fieldset>
       {body}
       <WhatIf />
+      <ChannelShares />
     </div>
   );
 }

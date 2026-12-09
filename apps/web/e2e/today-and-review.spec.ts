@@ -32,6 +32,13 @@ test("Ravi opens the weekly review from Autopilot and switches the period", asyn
   await expect(whatIf).toContainText("If any tax term were fine: 2 more");
   await expectNoSeriousAccessibilityProblems(page);
 
+  const effort = page.getByRole("region", { name: "Where your effort goes" });
+  await expect(effort.getByRole("row", { name: /Staffing vendor/ })).toContainText("51%");
+  await effort.getByRole("button", { name: "Approve this split" }).click();
+  await expect(effort.getByRole("button", { name: "Approve this split" })).toHaveCount(0);
+  await expect(effort.getByRole("row", { name: /Staffing vendor/ })).toContainText("51%");
+  await expectNoSeriousAccessibilityProblems(page);
+
   await page.getByRole("button", { name: "90 days" }).click();
   await expect(page).toHaveURL("/autopilot?days=90");
   await expect(page.getByText("39% (28-51%) · 25 of 64")).toBeVisible();
