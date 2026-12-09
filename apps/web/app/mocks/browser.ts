@@ -23,6 +23,7 @@ import type {
   FitOut,
   JobDetail,
   MeOut,
+  MeUpdateIn,
   PlanIn,
   PreferencesInput,
   PreferencesOutput,
@@ -130,6 +131,7 @@ const timeline = timelineApi();
 const exportsChecked = new Map<string, number>();
 let deletion: DeletionOut | null = null;
 let waits: FollowUpWaits = { follow_up_days: 7, ghost_days: 21 };
+let timezone: string | null = null;
 const QUIET = new Set(["follow_up_sent", "reply_received", "follow_up_snoozed"]);
 
 // shortcut: no clock here. Applied counts as quiet for weeks and Screening as due for a follow-up,
@@ -240,17 +242,14 @@ export const worker = setupWorker(
   http.get("/api/v1/health", () => HttpResponse.json<Health>({ status: "ok", version: "mock" })),
   http.get("/api/v1/me", () =>
     signedIn
-      ? HttpResponse.json<MeOut>({
-          id: "0193b0a0-0000-7000-8000-000000000001",
-          email: "ravi@example.com",
-          name: "Ravi",
-          role: ADMIN ? "admin" : "member",
-          workspace_id: "0193b0a0-0000-7000-8000-000000000002",
-          flags: { jobs: true, tracker: true, profile: true },
-          needs_acceptance: !accepted,
-        })
+      ? HttpResponse.json<MeOut>(me())
       : HttpResponse.json({ error: { code: "unauthenticated", message: "" } }, { status: 401 }),
   ),
+  // shortcut: any name is saved here; the real API accepts only real IANA zones.
+  http.patch("/api/v1/me", async ({ request }) => {
+    timezone = ((await request.json()) as MeUpdateIn).timezone;
+    return HttpResponse.json<MeOut>(me());
+  }),
   // shortcut: only the text and tax-term filters work here; the real API does the rest.
   http.get("/api/v1/jobs/search", ({ request }) => {
     const params = new URL(request.url).searchParams;
@@ -679,3 +678,16 @@ export const worker = setupWorker(
     return new HttpResponse(null, { status: 204 });
   }),
 );
+
+function me(): MeOut {
+  return {
+    id: "0193b0a0-0000-7000-8000-000000000001",
+    email: "ravi@example.com",
+    name: "Ravi",
+    role: ADMIN ? "admin" : "member",
+    workspace_id: "0193b0a0-0000-7000-8000-000000000002",
+    flags: { jobs: true, tracker: true, profile: true },
+    needs_acceptance: !accepted,
+    timezone,
+  };
+}

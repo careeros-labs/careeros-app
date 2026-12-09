@@ -28,7 +28,7 @@ from careeros_api.account import tasks as account_tasks
 from careeros_api.jobs import re_enrich
 from careeros_api.jobs.saved import alerts
 from careeros_api.mail import sync as mail_sync
-from careeros_api.platform import crypto, legal_log
+from careeros_api.platform import clock, crypto, legal_log
 from careeros_api.platform.db import make_pool, scoped_tx
 from careeros_api.platform.mail import mailer_for
 from careeros_api.platform.worker import queue
@@ -45,6 +45,7 @@ logger = logging.getLogger(__name__)
 
 async def run_worker() -> None:
     settings = get_settings()
+    clock.check_time_zone_data()
     async with (
         make_pool(settings.queue_database_url) as queue_pool,
         make_pool(settings.ingest_database_url) as ingest_pool,
@@ -74,6 +75,7 @@ async def run_scheduler() -> None:
     """Every 10 s: whoever holds the leader lease queues due boards and digests, and sweeps dead
     leases. Once at start it queues a re-enrich, so a deploy with new fact rules heals itself."""
     settings = get_settings()
+    clock.check_time_zone_data()
     me = new_worker_id()
     async with (
         make_pool(settings.queue_database_url) as queue_pool,

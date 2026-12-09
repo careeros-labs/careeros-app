@@ -34,7 +34,7 @@ from careeros_api.offers.router import contracts_router, offers_router, reminder
 from careeros_api.offers.router import router as rates_router
 from careeros_api.offers.timesheet_router import router as timesheets_router
 from careeros_api.plan.router import router as plan_router
-from careeros_api.platform import crypto, errors, legal_log
+from careeros_api.platform import clock, crypto, errors, legal_log
 from careeros_api.platform.db import make_pool
 from careeros_api.platform.logs import drop_query_strings
 from careeros_api.platform.mail import Mailer, mailer_for
@@ -110,6 +110,7 @@ def create_app(
             if settings.secret_key
             else secrets.token_bytes(32)
         )
+        clock.check_time_zone_data()
         app.state.kek = crypto.load_kek(settings)
         app.state.mailer = mailer or mailer_for(settings)
         app.state.legal_key = legal_log.load_key(settings)
