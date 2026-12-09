@@ -63,6 +63,8 @@ export const server = setupServer(
   // No account deletion waiting.
   http.get("/api/v1/me/deletion", () => HttpResponse.json(null)),
   http.get("/api/v1/mail/status", () => HttpResponse.json(NO_MAILBOX)),
+  // No resumes, so a job shows "Add a resume" instead of "Tailor my resume".
+  http.get("/api/v1/resumes", () => HttpResponse.json([])),
 );
 beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 afterEach(() => {

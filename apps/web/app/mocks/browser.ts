@@ -33,9 +33,10 @@ import { autopilotApi } from "./autopilot";
 import { INSIGHTS } from "./insights";
 import { moneyApi } from "./money";
 import { networkApi } from "./network";
-import { PROFILE } from "./profile";
+import { PROFILE, makeResume } from "./profile";
 import { roundsApi } from "./rounds";
 import { SOURCES } from "./sources";
+import { makeDocument, tailorApi } from "./tailor";
 import { makeSavedSearch } from "./saved-searches";
 import { makeEvent, timelineApi } from "./timeline";
 import { makeToday } from "./today";
@@ -487,6 +488,10 @@ export const worker = setupWorker(
     contact = (await request.json()) as ContactDetails;
     return HttpResponse.json(contact);
   }),
+  // One resume, so a job's "Tailor my resume" can be tried here.
+  http.get("/api/v1/resumes", () => HttpResponse.json([makeResume()])),
+  http.get("/api/v1/resumes/:id/lines", () => HttpResponse.json({ lines: makeDocument().lines })),
+  ...tailorApi().handlers,
   http.get("/api/v1/profiles/:id/answers", () =>
     HttpResponse.json({ items: [...answers.values()].sort((a, b) => a.key.localeCompare(b.key)) }),
   ),
