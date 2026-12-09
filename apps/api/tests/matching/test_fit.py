@@ -173,3 +173,28 @@ def test_h1_short_skills_need_their_own_capitals_and_a_whole_word() -> None:
 def test_h1_short_skills_are_not_read_from_sentence_starts_or_joined_words(text: str) -> None:
     prefs = PREFS | {"skills": ["Go", "C"]}
     assert {p.name: p.status for p in score(prefs, "Engineer", text, {}).parts}["skills"] == "miss"
+
+
+@pytest.mark.parametrize(
+    ("skills", "text", "status", "reason"),
+    [
+        (["Postgres"], "Tuning PostgreSQL daily.", "match", "Mentions Postgres."),
+        (
+            ["Infrastructure as code"],
+            "Terraform modules.",
+            "match",
+            "Mentions Infrastructure as code.",
+        ),
+        (["Java"], "Modern JavaScript only.", "miss", "None of your skills are mentioned."),
+        (["Terraform"], "Infrastructure as code.", "miss", "None of your skills are mentioned."),
+    ],
+)
+def test_co_ing_12_fit_reads_other_names_of_a_skill(
+    skills: list[str], text: str, status: str, reason: str
+) -> None:
+    part = next(
+        p
+        for p in score(PREFS | {"skills": skills}, "Engineer", text, {}).parts
+        if p.name == "skills"
+    )
+    assert (part.status, part.reason) == (status, reason)

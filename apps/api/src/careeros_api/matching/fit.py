@@ -13,6 +13,8 @@ from functools import cache
 from pathlib import Path
 from typing import Any, Literal
 
+from careeros_api.matching.skills import exact_word, mentions
+
 Status = Literal["match", "miss", "check"]
 Label = Literal["excellent", "good", "fair", "low"]
 WEIGHTS_FILE = Path(__file__).resolve().parents[3] / "rules" / "weights.json"
@@ -86,24 +88,19 @@ def _title(wanted: list[str], title: str) -> FitPart:
     return FitPart("title", "miss", "Title is not one of your target titles.")
 
 
-def _mentions(skill: str, text: str, have: set[str]) -> bool:
-    """Short skills (Go, R, C) must appear with their own capitals as a whole word, never inside
-    "R&D", "C-level" or "C++", and never first in a sentence or line, where "Go" is the verb.
-    Longer skills match as whole words in any case."""
+def _mentions(skill: str, text: str) -> bool:
+    """Short skills (Go, R, C) need their own capitals and a whole word (skills.exact_word).
+    Longer skills match as whole words in any case, also by their other names
+    (rules/skill_synonyms.json: Postgres = PostgreSQL)."""
     if len(skill.strip()) <= 2:
-        pattern = rf"(?<![\w&+#-]){re.escape(skill.strip())}(?![\w&+#-])"
-        return any(
-            not re.search(r"(^|[.!?\n])\s*$", text[: m.start()]) for m in re.finditer(pattern, text)
-        )
-    need = _words(skill)
-    return bool(need) and need <= have
+        return exact_word(skill.strip(), text)
+    return mentions(skill, text)
 
 
 def _skills(skills: list[str], text: str) -> FitPart:
     if not skills:
         return FitPart("skills", "check", "Add skills to your profile.")
-    have = _words(text)
-    found = [s for s in skills if _mentions(s, text, have)]
+    found = [s for s in skills if _mentions(s, text)]
     if not found:
         return FitPart("skills", "miss", "None of your skills are mentioned.")
     share = len(found) / min(len(skills), 8)

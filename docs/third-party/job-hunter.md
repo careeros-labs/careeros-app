@@ -16,3 +16,4 @@ code, the Chrome user agent, the Easy Apply watcher, app passwords in JSON, disc
 |---|---|---|
 | `sources.py` (Ashby part) | `includeCompensation=true`, skip unlisted jobs | `apps/api/src/careeros_api/sources/readers/ashby.py` |
 | `signals.py` (through old CareerOS `posting_signals.py`, taken 8 Dec) | staffing and consulting firm name lists, staffing and "our client" wording | `apps/api/rules/org_signals.json`, `apps/api/src/careeros_api/jobs/poster.py` |
+| `resume.py` (`SYNONYMS`, `IMPLIED_BY`, `contains_term`; through old CareerOS `rules/skill_synonyms.json`, T107, taken 9 Dec) | skill synonyms (both ways), one-way implied skills, whole-word skill matching | `apps/api/rules/skill_synonyms.json`, `apps/api/src/careeros_api/matching/skills.py` |
