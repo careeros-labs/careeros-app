@@ -47,7 +47,8 @@ export async function authReply(
   if (sender.id !== extensionId || sender.tab !== undefined) return undefined;
   const type =
     typeof message === "object" && message !== null && "type" in message ? message.type : null;
-  const action = typeof type === "string" ? ACTIONS[type] : undefined;
+  const action =
+    typeof type === "string" && Object.hasOwn(ACTIONS, type) ? ACTIONS[type] : undefined;
   if (!action) return undefined;
   await action();
   return { signedIn: accessToken !== null };

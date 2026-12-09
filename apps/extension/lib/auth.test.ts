@@ -30,5 +30,6 @@ describe("sign-in (fake until the backend's OAuth lands)", () => {
       undefined,
     );
     await expect(authReply({ type: "token" }, popup, EXTENSION_ID)).resolves.toBe(undefined);
+    await expect(authReply({ type: "toString" }, popup, EXTENSION_ID)).resolves.toBe(undefined);
   });
 });
