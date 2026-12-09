@@ -11,51 +11,35 @@ from psycopg_pool import AsyncConnectionPool
 
 from careeros_api.channels import plan
 from careeros_api.channels.schemas import ChannelRow, ChannelsOut, PlanIn, PlanOut
-from careeros_api.followups.repo import REPLY_EVENT, REPLY_STAGES
 from careeros_api.identity import Principal
+from careeros_api.insights import repo as insights_repo
 from careeros_api.insights.service import rate_of
 from careeros_api.platform.db import scoped_tx
 
 HISTORY = 10
-NOT_SENT = ["saved", "withdrawn"]
-# sent: when it was applied for (like insights). A reply is the follow-ups rule.
-_SENT = """
-SELECT f.facts->'poster_kind'->>'value' AS poster_kind,
-  EXISTS (SELECT 1 FROM mail_job_sources m WHERE m.workspace_id = a.workspace_id
-    AND m.job_id = a.job_id AND m.kind = 'vendor_requirement') AS vendor_mail,
-  (a.stage = ANY(%(reply)s) OR t.replied) AS answered
-FROM applications a
-JOIN LATERAL (
-  SELECT least(a.applied_at, min(e.at) FILTER (WHERE e.to_stage <> ALL(%(not_sent)s))) AS sent,
-    coalesce(bool_or({reply_event}), false) AS replied
-  FROM application_events e
-  WHERE e.workspace_id = a.workspace_id AND e.application_id = a.id
-) t ON true
-LEFT JOIN job_facts f ON f.job_id = a.job_id
-WHERE a.workspace_id = %(ws)s AND t.sent >= %(since)s
-""".replace("{reply_event}", REPLY_EVENT)
 
 
 async def _counts(
     conn: AsyncConnection, workspace_id: Any, since: datetime
 ) -> dict[str, list[int]]:
+    """Sent and answered per channel, by the insights rule (one rule for every panel)."""
+    rows = [
+        row
+        for row in await insights_repo.applications(conn, workspace_id, since)
+        if row["sent"] is not None and row["sent"] >= since
+    ]
+    cur = await conn.execute(
+        "SELECT DISTINCT job_id FROM mail_job_sources WHERE workspace_id = %s"
+        " AND kind = 'vendor_requirement' AND job_id = ANY(%s)",
+        (workspace_id, [row["job_id"] for row in rows]),
+    )
+    from_vendor_mail = {found[0] for found in await cur.fetchall()}
     counts: dict[str, list[int]] = {c: [0, 0] for c in plan.CHANNELS}
-    async with conn.cursor(row_factory=dict_row) as cur:
-        await cur.execute(
-            _SENT,
-            {
-                "ws": workspace_id,
-                "since": since,
-                "reply": list(REPLY_STAGES),
-                "not_sent": NOT_SENT,
-            },
-        )
-        for row in await cur.fetchall():
-            channel = plan.channel_of(
-                vendor_mail=row["vendor_mail"], poster_kind=row["poster_kind"]
-            )
-            counts[channel][0] += 1
-            counts[channel][1] += bool(row["answered"])
+    for row in rows:
+        mail, kind = row["job_id"] in from_vendor_mail, row["poster_kind"]
+        channel = plan.channel_of(vendor_mail=mail, poster_kind=kind)
+        counts[channel][0] += 1
+        counts[channel][1] += row["first_reply_at"] is not None
     return counts
 
 
