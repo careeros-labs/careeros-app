@@ -115,8 +115,14 @@ def _resource_proof(request: Request, token: str) -> dpop.Proof:
     proofs = request.headers.getlist("dpop")
     if len(proofs) != 1:
         raise dpop.ProofError("Send exactly one DPoP header.")
-    # The public address, not the one the proxy used to reach us: it is what the extension signed.
-    url = request.app.state.settings.api_url.rstrip("/") + request.url.path
+    # The public address, not the one the proxy used to reach us, and the path as sent (still
+    # %-escaped): that is what the extension signed. raw_path is optional in ASGI; uvicorn sends it.
+    raw: bytes | None = request.scope.get("raw_path")
+    try:
+        path = raw.decode("ascii") if raw else request.url.path
+    except UnicodeDecodeError as exc:
+        raise dpop.ProofError("The request path is not ASCII.") from exc
+    url = request.app.state.settings.api_url.rstrip("/") + path
     return dpop.check(proofs[0], request.method, url, access_token=token)
 
 

@@ -53,7 +53,10 @@ async def test_co_int_03_a_round_can_be_added_read_listed_changed_and_removed(
     with signed_in_client("ravi@example.com") as client:
         app = applications(client, marker)[0]
         created = client.post(f"/api/v1/applications/{app['id']}/rounds", json=ROUND)
-        again = client.post(f"/api/v1/applications/{app['id']}/rounds", json=ROUND)
+        # a double click, even with other notes, is the same round, returned unchanged
+        again = client.post(
+            f"/api/v1/applications/{app['id']}/rounds", json={**ROUND, "notes": "Second body"}
+        )
         round_id = created.json()["id"]
         read = client.get(f"/api/v1/rounds/{round_id}")
         listed = client.get(f"/api/v1/applications/{app['id']}/rounds").json()["items"]
@@ -67,6 +70,7 @@ async def test_co_int_03_a_round_can_be_added_read_listed_changed_and_removed(
         app_after = client.get(f"/api/v1/applications/{app['id']}").json()
     assert (created.status_code, again.status_code) == (201, 200)  # a double click adds one round
     assert again.json()["id"] == round_id
+    assert again.json()["notes"] == ROUND["notes"]
     assert created.headers["etag"] == '"1"'
     body = read.json()
     assert body["application_id"] == app["id"]
@@ -281,6 +285,22 @@ async def test_co_int_03_rounds_go_with_their_application(
         conn.execute("DELETE FROM applications WHERE id = %s", (app["id"],))
         left = conn.execute("SELECT count(*) FROM interview_rounds WHERE id = %s", (made["id"],))
         assert left.fetchone() == (0,)
+
+
+async def test_h7_a_round_must_be_in_its_applications_workspace(
+    ingest_pool: AsyncConnectionPool, world: World, admin_db: str
+) -> None:
+    marker = await seed(ingest_pool)
+    with signed_in_client("ravi@example.com") as client:
+        app = applications(client, marker)[0]
+    meera = world.meera
+    # As the database admin, past the code and row-level security: the database itself refuses.
+    with psycopg.connect(admin_db) as conn, pytest.raises(psycopg.errors.ForeignKeyViolation):
+        conn.execute(
+            "INSERT INTO interview_rounds (workspace_id, user_id, application_id, round_type,"
+            " starts_at, other_tz, private_enc) VALUES (%s, %s, %s, 'other', now(), 'UTC', '')",
+            (meera.workspace_id, meera.user_id, app["id"]),
+        )
 
 
 async def test_co_int_03_names_links_and_notes_are_sealed_at_rest(

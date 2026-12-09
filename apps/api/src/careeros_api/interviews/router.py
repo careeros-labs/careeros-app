@@ -38,8 +38,10 @@ IfMatch = Annotated[
 async def create_round(
     application_id: UUID, body: RoundIn, request: Request, response: Response, who: Writer
 ) -> RoundOut:
-    """201 for a new round; 200 with the existing one when this application already has this
-    round type at this moment (a double click). Adding a round never changes the stage."""
+    """201 for a new round. When this application already has a round of this type at this
+    moment (a double click), 200 with that round unchanged: the rest of this second body, e.g.
+    other notes, is ignored; change a round with updateInterviewRound. Adding a round never
+    changes the stage."""
     state = request.app.state
     made, created = await service.add(state.pool, state.kek, who, application_id, body)
     response.status_code = 201 if created else 200

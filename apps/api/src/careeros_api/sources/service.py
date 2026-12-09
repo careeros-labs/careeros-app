@@ -140,7 +140,7 @@ def make_read_board(
             if reader.paged is not None:
                 got = await reader.paged(fetch, slug, known, now)
             else:
-                got = BoardRead(reader.parse(await fetch("GET", reader.api_url(slug), None)))
+                got = BoardRead(reader.parse(await fetch("GET", reader.api_url(slug), None), slug))
         except (BoardReadError, BadExtractionError, AppError, httpx2.TransportError) as exc:
             await _record_failure(ingest_pool, board, exc)
             return

@@ -5139,7 +5139,7 @@
         ]
       },
       "post": {
-        "description": "201 for a new round; 200 with the existing one when this application already has this\nround type at this moment (a double click). Adding a round never changes the stage.",
+        "description": "201 for a new round. When this application already has a round of this type at this\nmoment (a double click), 200 with that round unchanged: the rest of this second body, e.g.\nother notes, is ignored; change a round with updateInterviewRound. Adding a round never\nchanges the stage.",
         "operationId": "createInterviewRound",
         "parameters": [
           {

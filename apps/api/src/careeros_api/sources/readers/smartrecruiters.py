@@ -41,13 +41,18 @@ async def read(fetch: Fetch, slug: str, known: frozenset[str], now: datetime) ->
     found: list[RawJob] = []
     ids: set[str] = set()
     done = 0
+    totals: set[int] = set()  # more than one: jobs came or went while we read, so one may be missed
     complete = shifted = False
     try:
         for _ in range(MAX_PAGES):
             data = as_dict(load_json(await fetch("GET", api_url(slug, done), None)))
             page = rows_under(data, "content")
             count = len(data["content"])  # every row moves the offset, also a skipped one
+            # More rows than we asked for: the offsets no longer mean what we think, so trust none.
+            if count > PAGE_SIZE:
+                raise BadExtractionError("a page larger than asked for")
             total = positive_int(data.get("totalFound"))
+            totals.add(total)
             if not count:
                 if done == 0 and total:
                     raise BadExtractionError("empty first page")
@@ -66,7 +71,7 @@ async def read(fetch: Fetch, slug: str, known: frozenset[str], now: datetime) ->
                 break
     except ReadBudgetSpentError:
         complete = False
-    return BoardRead(checked(found), (), complete and not shifted)
+    return BoardRead(checked(found), (), complete and not shifted and len(totals) < 2)
 
 
 def _job(row: dict[str, Any], slug: str) -> RawJob:
@@ -90,7 +95,7 @@ def _job(row: dict[str, Any], slug: str) -> RawJob:
     )
 
 
-def _one_answer_is_not_enough(body: bytes) -> list[RawJob]:
+def _one_answer_is_not_enough(body: bytes, slug: str) -> list[RawJob]:
     raise BadExtractionError("SmartRecruiters is read page by page")
 
 

@@ -2437,8 +2437,10 @@ export const getCreateInterviewRoundUrl = (applicationId: string,) => {
 }
 
 /**
- * 201 for a new round; 200 with the existing one when this application already has this
- * round type at this moment (a double click). Adding a round never changes the stage.
+ * 201 for a new round. When this application already has a round of this type at this
+ * moment (a double click), 200 with that round unchanged: the rest of this second body, e.g.
+ * other notes, is ignored; change a round with updateInterviewRound. Adding a round never
+ * changes the stage.
  * @summary Create Round
  */
 export const createInterviewRound = async (applicationId: string,
@@ -2492,8 +2494,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type CreateInterviewRoundMutationVariables = {applicationId: string;data: RoundIn}
 
     /**
- * 201 for a new round; 200 with the existing one when this application already has this
- * round type at this moment (a double click). Adding a round never changes the stage.
+ * 201 for a new round. When this application already has a round of this type at this
+ * moment (a double click), 200 with that round unchanged: the rest of this second body, e.g.
+ * other notes, is ignored; change a round with updateInterviewRound. Adding a round never
+ * changes the stage.
  * @summary Create Round
  */
 export const useCreateInterviewRound = <TError = ErrorOut,
