@@ -8,6 +8,8 @@ import type {
   TaxTermsFact,
 } from "@careeros/api-client";
 
+import { daysAgo } from "../../lib/days-ago";
+
 export type TaxTerm = NonNullable<TaxTermsFact["value"]>[number];
 export type EmploymentType = NonNullable<EmploymentFact["value"]>[number];
 export type Workplace = NonNullable<JobCard["workplace"]>;
@@ -113,12 +115,8 @@ export function kindLabel(kind: CompanyOutKind): string | null {
   return KIND[kind];
 }
 
-const relative = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
-const DAY_MS = 86_400_000;
-
 /** "Posted 3 days ago"; "Found …" when the posting has no date and we only know when we first saw it. */
 export function seenText(job: Pick<JobCard, "posted_at" | "first_seen_at">, now: Date): string {
-  const when = job.posted_at ?? job.first_seen_at;
-  const days = Math.max(0, Math.floor((now.getTime() - new Date(when).getTime()) / DAY_MS));
-  return `${job.posted_at ? "Posted" : "Found"} ${relative.format(-days, "day")}`;
+  const when = daysAgo(job.posted_at ?? job.first_seen_at, now);
+  return `${job.posted_at ? "Posted" : "Found"} ${when}`;
 }
