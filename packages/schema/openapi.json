@@ -1573,6 +1573,93 @@
         "title": "CoverLetterIn",
         "type": "object"
       },
+      "Debrief": {
+        "additionalProperties": false,
+        "description": "Written after the round: what went well, the questions asked (one per line), one topic\nfor the thank-you note, and the promises made.",
+        "properties": {
+          "promises": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/DebriefPromise"
+            },
+            "maxItems": 20,
+            "title": "Promises",
+            "type": "array"
+          },
+          "questions": {
+            "anyOf": [
+              {
+                "maxLength": 5000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Questions"
+          },
+          "topic": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Topic"
+          },
+          "went_well": {
+            "anyOf": [
+              {
+                "maxLength": 5000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Went Well"
+          }
+        },
+        "title": "Debrief",
+        "type": "object"
+      },
+      "DebriefPromise": {
+        "additionalProperties": false,
+        "description": "Something the person said they would do, e.g. send a code sample by Friday.",
+        "properties": {
+          "done": {
+            "default": false,
+            "title": "Done",
+            "type": "boolean"
+          },
+          "due_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due On"
+          },
+          "text": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "DebriefPromise",
+        "type": "object"
+      },
       "DeletionOut": {
         "description": "A pending account deletion: everything is erased at due_at unless it is cancelled first.",
         "properties": {
@@ -2768,10 +2855,34 @@
             "title": "Application Id",
             "type": "string"
           },
+          "checklist": {
+            "default": [],
+            "items": {
+              "enum": [
+                "id_ready",
+                "camera_on",
+                "quiet_room",
+                "no_ai"
+              ],
+              "type": "string"
+            },
+            "title": "Checklist",
+            "type": "array"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
             "type": "string"
+          },
+          "debrief": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Debrief"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "ends_at": {
             "anyOf": [
@@ -7023,10 +7134,34 @@
             "title": "Application Id",
             "type": "string"
           },
+          "checklist": {
+            "default": [],
+            "items": {
+              "enum": [
+                "id_ready",
+                "camera_on",
+                "quiet_room",
+                "no_ai"
+              ],
+              "type": "string"
+            },
+            "title": "Checklist",
+            "type": "array"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
             "type": "string"
+          },
+          "debrief": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Debrief"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "ends_at": {
             "anyOf": [
@@ -7171,6 +7306,36 @@
         "additionalProperties": false,
         "description": "Only the fields sent change; null clears an optional field. round_type, starts_at,\nother_tz and outcome cannot be null.",
         "properties": {
+          "checklist": {
+            "anyOf": [
+              {
+                "items": {
+                  "enum": [
+                    "id_ready",
+                    "camera_on",
+                    "quiet_room",
+                    "no_ai"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checklist"
+          },
+          "debrief": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Debrief"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "ends_at": {
             "anyOf": [
               {
