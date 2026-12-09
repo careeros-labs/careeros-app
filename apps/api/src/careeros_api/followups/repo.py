@@ -1,0 +1,61 @@
+"""SQL for follow-ups. Runs as careeros_app inside the user's workspace.
+
+Every query also filters on workspace_id; row-level security is the backstop, not the only wall.
+"""
+
+from typing import Any
+from uuid import UUID
+
+from psycopg import AsyncConnection
+from psycopg.rows import dict_row
+
+# Ported from careeros careeros/applications/events.py: a follow-up sent or a real reply answers
+# the reminder only when it came after the current stage began; a snooze counts the same way.
+_ACTIVITY = """
+SELECT a.id, a.stage,
+  greatest(a.stage_changed_at,
+           max(e.at) FILTER (WHERE e.type <> 'follow_up_snoozed'),
+           (SELECT max(r.starts_at) FROM interview_rounds r
+             WHERE r.workspace_id = a.workspace_id AND r.application_id = a.id)
+  ) AS last_activity_at,
+  max((e.data->>'remind_on')::date)
+    FILTER (WHERE e.type = 'follow_up_snoozed' AND e.at >= a.stage_changed_at) AS snoozed_until,
+  coalesce(bool_or(e.type IN ('follow_up_sent', 'reply_received')
+                   AND e.at >= a.stage_changed_at), false) AS answered
+FROM applications a
+LEFT JOIN application_events e ON e.workspace_id = a.workspace_id AND e.application_id = a.id
+WHERE a.workspace_id = %s AND a.user_id = %s AND a.stage = ANY(%s)
+GROUP BY a.id
+"""
+
+
+async def activity(
+    conn: AsyncConnection, workspace_id: UUID, user_id: UUID, stages: list[str]
+) -> list[dict[str, Any]]:
+    """Per application in these stages: its last sign of life, snooze day, and whether answered."""
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(_ACTIVITY, (workspace_id, user_id, stages))
+        return await cur.fetchall()
+
+
+async def waits(conn: AsyncConnection, workspace_id: UUID, user_id: UUID) -> dict[str, Any] | None:
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(
+            "SELECT follow_up_days, ghost_days FROM follow_up_settings"
+            " WHERE workspace_id = %s AND user_id = %s",
+            (workspace_id, user_id),
+        )
+        return await cur.fetchone()
+
+
+async def save_waits(
+    conn: AsyncConnection, workspace_id: UUID, user_id: UUID, values: dict[str, Any]
+) -> None:
+    await conn.execute(
+        "INSERT INTO follow_up_settings (workspace_id, user_id, follow_up_days, ghost_days)"
+        " VALUES (%(workspace_id)s, %(user_id)s, %(follow_up_days)s, %(ghost_days)s)"
+        " ON CONFLICT (workspace_id, user_id) DO UPDATE SET"
+        " follow_up_days = excluded.follow_up_days, ghost_days = excluded.ghost_days,"
+        " updated_at = now()",
+        {**values, "workspace_id": workspace_id, "user_id": user_id},
+    )

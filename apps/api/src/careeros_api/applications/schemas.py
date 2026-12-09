@@ -61,6 +61,7 @@ class MyApplication(BaseModel):
     stage: ApplicationStage
 
 
+# Ported from careeros careeros/applications/events.py (KINDS: follow_up_sent, recruiter_response).
 # What a person may add by hand; stage changes go through PATCH, rounds through their own routes.
 AddedEventType = Literal["note", "follow_up_sent", "reply_received", "follow_up_snoozed"]
 EventType = Literal[

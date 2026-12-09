@@ -503,6 +503,61 @@ export interface FitOut {
   score: number;
 }
 
+export type FollowUpOutReason = typeof FollowUpOutReason[keyof typeof FollowUpOutReason];
+
+
+export const FollowUpOutReason = {
+  follow_up: 'follow_up',
+  maybe_ghosted: 'maybe_ghosted',
+} as const;
+
+export type FollowUpOutStage = typeof FollowUpOutStage[keyof typeof FollowUpOutStage];
+
+
+export const FollowUpOutStage = {
+  saved: 'saved',
+  applied: 'applied',
+  submitted_by_vendor: 'submitted_by_vendor',
+  screening: 'screening',
+  assessment: 'assessment',
+  interview: 'interview',
+  offer: 'offer',
+  negotiating: 'negotiating',
+  accepted: 'accepted',
+  rejected: 'rejected',
+  withdrawn: 'withdrawn',
+  ghosted: 'ghosted',
+} as const;
+
+export interface FollowUpOut {
+  application_id: string;
+  due_on: string;
+  job: ApplicationJobOut;
+  last_activity_at: string;
+  reason: FollowUpOutReason;
+  stage: FollowUpOutStage;
+}
+
+export interface FollowUpListOut {
+  items: FollowUpOut[];
+}
+
+/**
+ * Days of silence before a follow-up is due, and before "maybe ghosted" is suggested.
+ */
+export interface FollowUpWaits {
+  /**
+     * @minimum 1
+     * @maximum 60
+     */
+  follow_up_days?: number;
+  /**
+     * @minimum 7
+     * @maximum 90
+     */
+  ghost_days?: number;
+}
+
 export type ValidationErrorCtx = { [key: string]: unknown };
 
 export interface ValidationError {
@@ -2878,6 +2933,326 @@ export const useUpdateDocumentChange = <TError = ErrorOut,
         TContext
       > => {
       return useMutation(getUpdateDocumentChangeMutationOptions(options), queryClient);
+    }
+
+export const getListFollowUpsUrl = () => {
+
+
+
+
+  return `/api/v1/follow-ups`
+}
+
+/**
+ * Applications to follow up on today, oldest due first. reason follow_up: applied, submitted
+ * by vendor or screening, quiet for follow_up_days, and no follow-up sent or reply since the
+ * stage began. reason maybe_ghosted: applied through interview, quiet for ghost_days; only a
+ * suggestion, the stage changes only when the person moves it (updateApplication). Mark one done
+ * or snooze it with addApplicationEvent (follow_up_sent, follow_up_snoozed).
+ * @summary List Follow Ups
+ */
+export const listFollowUps = async ( options?: Parameters<typeof apiFetch>[1]): Promise<FollowUpListOut> => {
+
+  return apiFetch<FollowUpListOut>(getListFollowUpsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListFollowUpsQueryKey = () => {
+    return [
+    `/api/v1/follow-ups`
+    ] as const;
+    }
+
+
+export const getListFollowUpsQueryOptions = <TData = Awaited<ReturnType<typeof listFollowUps>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFollowUps>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListFollowUpsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listFollowUps>>> = ({ signal }) => listFollowUps({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listFollowUps>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListFollowUpsQueryResult = NonNullable<Awaited<ReturnType<typeof listFollowUps>>>
+export type ListFollowUpsQueryError = ErrorOut
+
+
+/**
+ * Applications to follow up on today, oldest due first. reason follow_up: applied, submitted
+ * by vendor or screening, quiet for follow_up_days, and no follow-up sent or reply since the
+ * stage began. reason maybe_ghosted: applied through interview, quiet for ghost_days; only a
+ * suggestion, the stage changes only when the person moves it (updateApplication). Mark one done
+ * or snooze it with addApplicationEvent (follow_up_sent, follow_up_snoozed).
+ * @summary List Follow Ups
+ */
+export function useListFollowUps<TData = Awaited<ReturnType<typeof listFollowUps>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFollowUps>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listFollowUps>>,
+          TError,
+          Awaited<ReturnType<typeof listFollowUps>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Applications to follow up on today, oldest due first. reason follow_up: applied, submitted
+ * by vendor or screening, quiet for follow_up_days, and no follow-up sent or reply since the
+ * stage began. reason maybe_ghosted: applied through interview, quiet for ghost_days; only a
+ * suggestion, the stage changes only when the person moves it (updateApplication). Mark one done
+ * or snooze it with addApplicationEvent (follow_up_sent, follow_up_snoozed).
+ * @summary List Follow Ups
+ */
+export function useListFollowUps<TData = Awaited<ReturnType<typeof listFollowUps>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFollowUps>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listFollowUps>>,
+          TError,
+          Awaited<ReturnType<typeof listFollowUps>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Applications to follow up on today, oldest due first. reason follow_up: applied, submitted
+ * by vendor or screening, quiet for follow_up_days, and no follow-up sent or reply since the
+ * stage began. reason maybe_ghosted: applied through interview, quiet for ghost_days; only a
+ * suggestion, the stage changes only when the person moves it (updateApplication). Mark one done
+ * or snooze it with addApplicationEvent (follow_up_sent, follow_up_snoozed).
+ * @summary List Follow Ups
+ */
+export function useListFollowUps<TData = Awaited<ReturnType<typeof listFollowUps>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFollowUps>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Applications to follow up on today, oldest due first. reason follow_up: applied, submitted
+ * by vendor or screening, quiet for follow_up_days, and no follow-up sent or reply since the
+ * stage began. reason maybe_ghosted: applied through interview, quiet for ghost_days; only a
+ * suggestion, the stage changes only when the person moves it (updateApplication). Mark one done
+ * or snooze it with addApplicationEvent (follow_up_sent, follow_up_snoozed).
+ * @summary List Follow Ups
+ */
+export function useListFollowUps<TData = Awaited<ReturnType<typeof listFollowUps>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFollowUps>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListFollowUpsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetFollowUpSettingsUrl = () => {
+
+
+
+
+  return `/api/v1/follow-ups/settings`
+}
+
+/**
+ * The person's own waits; 7 and 21 days until changed.
+ * @summary Get Settings
+ */
+export const getFollowUpSettings = async ( options?: Parameters<typeof apiFetch>[1]): Promise<FollowUpWaits> => {
+
+  return apiFetch<FollowUpWaits>(getGetFollowUpSettingsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetFollowUpSettingsQueryKey = () => {
+    return [
+    `/api/v1/follow-ups/settings`
+    ] as const;
+    }
+
+
+export const getGetFollowUpSettingsQueryOptions = <TData = Awaited<ReturnType<typeof getFollowUpSettings>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFollowUpSettings>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetFollowUpSettingsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getFollowUpSettings>>> = ({ signal }) => getFollowUpSettings({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getFollowUpSettings>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetFollowUpSettingsQueryResult = NonNullable<Awaited<ReturnType<typeof getFollowUpSettings>>>
+export type GetFollowUpSettingsQueryError = ErrorOut
+
+
+/**
+ * The person's own waits; 7 and 21 days until changed.
+ * @summary Get Settings
+ */
+export function useGetFollowUpSettings<TData = Awaited<ReturnType<typeof getFollowUpSettings>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFollowUpSettings>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFollowUpSettings>>,
+          TError,
+          Awaited<ReturnType<typeof getFollowUpSettings>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The person's own waits; 7 and 21 days until changed.
+ * @summary Get Settings
+ */
+export function useGetFollowUpSettings<TData = Awaited<ReturnType<typeof getFollowUpSettings>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFollowUpSettings>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFollowUpSettings>>,
+          TError,
+          Awaited<ReturnType<typeof getFollowUpSettings>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The person's own waits; 7 and 21 days until changed.
+ * @summary Get Settings
+ */
+export function useGetFollowUpSettings<TData = Awaited<ReturnType<typeof getFollowUpSettings>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFollowUpSettings>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The person's own waits; 7 and 21 days until changed.
+ * @summary Get Settings
+ */
+export function useGetFollowUpSettings<TData = Awaited<ReturnType<typeof getFollowUpSettings>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFollowUpSettings>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetFollowUpSettingsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getPutFollowUpSettingsUrl = () => {
+
+
+
+
+  return `/api/v1/follow-ups/settings`
+}
+
+/**
+ * @summary Put Settings
+ */
+export const putFollowUpSettings = async (followUpWaits: FollowUpWaits, options?: Parameters<typeof apiFetch>[1]): Promise<FollowUpWaits> => {
+
+  return apiFetch<FollowUpWaits>(getPutFollowUpSettingsUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(followUpWaits)
+  }
+);}
+
+
+
+
+
+export const getPutFollowUpSettingsMutationKey = () => ['putFollowUpSettings'] as const;
+
+export const getPutFollowUpSettingsMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putFollowUpSettings>>, TError,PutFollowUpSettingsMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof putFollowUpSettings>>, TError,PutFollowUpSettingsMutationVariables, TContext> => {
+
+const mutationKey = getPutFollowUpSettingsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof putFollowUpSettings>>, PutFollowUpSettingsMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  putFollowUpSettings(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PutFollowUpSettingsMutationResult = NonNullable<Awaited<ReturnType<typeof putFollowUpSettings>>>
+    export type PutFollowUpSettingsMutationBody = FollowUpWaits
+    export type PutFollowUpSettingsMutationError = ErrorOut
+    export type PutFollowUpSettingsMutationVariables = {data: FollowUpWaits}
+
+    /** @summary Put Settings */
+export const usePutFollowUpSettings = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putFollowUpSettings>>, TError,PutFollowUpSettingsMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof putFollowUpSettings>>,
+        TError,
+        PutFollowUpSettingsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPutFollowUpSettingsMutationOptions(options), queryClient);
     }
 
 export const getGetHealthUrl = () => {
