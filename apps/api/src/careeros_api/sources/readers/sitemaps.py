@@ -1,0 +1,71 @@
+"""robots.txt and sitemaps of a careers site: what CareerOS may read there, and where its job pages
+are. Parsing only, no network. Both files are untrusted, so junk means "nothing found".
+
+Sitemaps are read for their <loc> addresses only, with a pattern instead of an XML parser: no
+entities, no external files, nothing for a hostile file to expand.
+"""
+
+import html
+import re
+from dataclasses import dataclass, field
+from urllib.parse import urlsplit
+from urllib.robotparser import RobotFileParser
+
+from careeros_api.platform.net.fetch import USER_AGENT
+
+MAX_LOCATIONS = 5_000  # per sitemap file; a careers site with more is read over several days
+MAX_ROBOTS_LINES = 2_000
+_LOC = re.compile(rb"<(url|sitemap)\b[^>]*>.*?<loc>\s*([^<]{1,2000}?)\s*</loc>", re.S | re.I)
+
+
+@dataclass(frozen=True)
+class Robots:
+    """The site's rules for our user agent, and the sitemaps it lists on its own site."""
+
+    parser: RobotFileParser | None
+    sitemaps: tuple[str, ...] = field(default=())
+
+    @classmethod
+    def missing(cls) -> Robots:
+        """No robots.txt (404): every page may be read, and no sitemap is known."""
+        return cls(parser=None)
+
+    def allows(self, url: str) -> bool:
+        return self.parser is None or self.parser.can_fetch(USER_AGENT, url)
+
+
+def parse_robots(body: bytes, site: str) -> Robots:
+    lines = body.decode("utf-8", errors="replace").splitlines()[:MAX_ROBOTS_LINES]
+    parser = RobotFileParser()
+    parser.parse(lines)
+    listed = parser.site_maps() or []
+    return Robots(parser, tuple(dict.fromkeys(u for u in listed if _on_site(u, site))))
+
+
+def parse_sitemap(body: bytes, site: str) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """(page addresses, child sitemap addresses), each on the site itself and https only."""
+    pages: list[str] = []
+    children: list[str] = []
+    for found in _LOC.finditer(body):
+        if len(pages) + len(children) >= MAX_LOCATIONS:
+            break
+        kind = found[1].lower()
+        url = html.unescape(found[2].decode("utf-8", errors="replace")).strip()
+        if _on_site(url, site):
+            (children if kind == b"sitemap" else pages).append(url)
+    return tuple(dict.fromkeys(pages)), tuple(dict.fromkeys(children))
+
+
+def _on_site(url: str, site: str) -> bool:
+    try:
+        parts, home = urlsplit(url), urlsplit(site)
+        port = parts.port
+    except ValueError:
+        return False
+    return (
+        port is None
+        and parts.scheme == "https"
+        and (parts.hostname or "").lower() == (home.hostname or "").lower()
+        and not parts.username
+        and not any(char <= " " or char == "\\" for char in url)
+    )
