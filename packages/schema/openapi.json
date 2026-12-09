@@ -6689,6 +6689,7 @@
     },
     "/api/v1/me": {
       "get": {
+        "description": "Also gives a fresh CSRF cookie when the one sent is missing or no longer valid (for\nexample after the server key changed), so writes work again without a new sign-in.",
         "operationId": "getMe",
         "responses": {
           "200": {
