@@ -3,11 +3,14 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, Request, Response
+from fastapi import APIRouter, Depends, Header, Query, Request, Response
 
 from careeros_api.identity import Principal, signed_in, signed_in_write
 from careeros_api.offers import rates, service
 from careeros_api.offers.schemas import (
+    AcceptIn,
+    ContractListOut,
+    ContractOut,
     OfferCompareOut,
     OfferIn,
     OfferListOut,
@@ -16,7 +19,7 @@ from careeros_api.offers.schemas import (
     RateConvertIn,
     RateConvertOut,
 )
-from careeros_api.platform.errors import ErrorOut
+from careeros_api.platform.errors import ErrorOut, IdempotencyKeyRequiredError, NotBuiltError
 from careeros_api.platform.pagination import DEFAULT_LIMIT, MAX_LIMIT
 
 router = APIRouter(
@@ -47,7 +50,9 @@ offers_router = APIRouter(
         401: {"model": ErrorOut},
         403: {"model": ErrorOut},
         404: {"model": ErrorOut},
+        409: {"model": ErrorOut},
         422: {"model": ErrorOut},
+        501: {"model": ErrorOut},
     },
 )
 
@@ -97,3 +102,53 @@ async def update_offer(offer_id: UUID, body: OfferPatch, request: Request, who: 
 async def delete_offer(offer_id: UUID, request: Request, who: Writer) -> Response:
     await service.delete_offer(request.app.state.pool, who, offer_id)
     return Response(status_code=204)
+
+
+# A repeated click with the same key accepts nothing new and gets the same contract.
+IdempotencyKey = Annotated[UUID | None, Header(alias="Idempotency-Key")]
+
+
+@offers_router.post("/{offer_id}/accept", operation_id="acceptOffer", status_code=201)
+async def accept_offer(
+    offer_id: UUID, body: AcceptIn, who: Writer, idempotency_key: IdempotencyKey = None
+) -> ContractOut:
+    """Makes the contract (dates and rate copied from the offer) and moves the offer's application
+    to accepted. 201 new; 200 with the same contract when this offer was accepted before. Can be
+    undone for 30 minutes."""
+    if idempotency_key is None:
+        raise IdempotencyKeyRequiredError
+    raise NotBuiltError
+
+
+@offers_router.post("/{offer_id}/accept/undo", operation_id="undoAcceptOffer", status_code=204)
+async def undo_accept_offer(offer_id: UUID, who: Writer) -> Response:
+    """Within 30 minutes of accepting: removes the contract and puts the application back to its
+    stage before. 409 undo_window_passed after that; 404 when the offer has no contract."""
+    raise NotBuiltError
+
+
+contracts_router = APIRouter(
+    prefix="/api/v1/contracts",
+    tags=["offers"],
+    responses={
+        401: {"model": ErrorOut},
+        403: {"model": ErrorOut},
+        404: {"model": ErrorOut},
+        501: {"model": ErrorOut},
+    },
+)
+
+
+@contracts_router.get("", operation_id="listContracts")
+async def list_contracts(
+    who: Reader,
+    limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = DEFAULT_LIMIT,
+    cursor: Annotated[str | None, Query(max_length=300)] = None,
+) -> ContractListOut:
+    """Newest first."""
+    raise NotBuiltError
+
+
+@contracts_router.get("/{contract_id}", operation_id="getContract")
+async def get_contract(contract_id: UUID, who: Reader) -> ContractOut:
+    raise NotBuiltError

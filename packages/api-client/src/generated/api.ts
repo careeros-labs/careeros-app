@@ -25,6 +25,14 @@ import type {
 
 import { apiFetch } from '../fetcher';
 /**
+ * Leave out a date to copy it from the offer (end = start + duration).
+ */
+export interface AcceptIn {
+  end_date?: string | null;
+  start_date?: string | null;
+}
+
+/**
  * Sign-up answers: only a person who says they are 18 or older may go on.
  */
 export interface AcceptanceIn {
@@ -337,6 +345,66 @@ export interface ContactDetails {
   state?: string | null;
   website_url?: string | null;
   years_experience?: number | null;
+}
+
+export type RateChangePeriod = typeof RateChangePeriod[keyof typeof RateChangePeriod];
+
+
+export const RateChangePeriod = {
+  hour: 'hour',
+  year: 'year',
+} as const;
+
+export type RateChangeTaxTerm = typeof RateChangeTaxTerm[keyof typeof RateChangeTaxTerm];
+
+
+export const RateChangeTaxTerm = {
+  c2c: 'c2c',
+  NUMBER_1099: '1099',
+  w2: 'w2',
+  salary: 'salary',
+} as const;
+
+export interface RateChange {
+  amount: string;
+  currency: 'USD';
+  /** When this rate starts; null when not known */
+  from_date: string | null;
+  period: RateChangePeriod;
+  tax_term: RateChangeTaxTerm;
+}
+
+export type ContractOutStatus = typeof ContractOutStatus[keyof typeof ContractOutStatus];
+
+
+export const ContractOutStatus = {
+  active: 'active',
+  ended: 'ended',
+  extended: 'extended',
+  cut_early: 'cut_early',
+  converted: 'converted',
+} as const;
+
+export interface ContractOut {
+  application_id: string | null;
+  client: string | null;
+  created_at: string;
+  end_date: string | null;
+  id: string;
+  net_days: number | null;
+  offer_id: string | null;
+  /** Oldest first; the last one is current */
+  rate_history: RateChange[];
+  start_date: string | null;
+  status: ContractOutStatus;
+  /** Accept can be undone until then; null after */
+  undo_until: string | null;
+  vendor_chain: string[];
+}
+
+export interface ContractListOut {
+  items: ContractOut[];
+  next_cursor: string | null;
 }
 
 export interface CoverLetterIn {
@@ -1712,6 +1780,15 @@ export type ListApplicationsParams = {
   cursor?: string | null;
 };
 
+export type ListContractsParams = {
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number;
+  cursor?: string | null;
+};
+
 export type SearchJobsParams = {
   q?: string | null;
   location?: string | null;
@@ -2448,6 +2525,228 @@ export const useUpdateApplication = <TError = ErrorOut,
       > => {
       return useMutation(getUpdateApplicationMutationOptions(options), queryClient);
     }
+
+export const getListContractsUrl = (params?: ListContractsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/contracts?${stringifiedParams}` : `/api/v1/contracts`
+}
+
+/**
+ * Newest first.
+ * @summary List Contracts
+ */
+export const listContracts = async (params?: ListContractsParams, options?: Parameters<typeof apiFetch>[1]): Promise<ContractListOut> => {
+
+  return apiFetch<ContractListOut>(getListContractsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListContractsQueryKey = (params?: ListContractsParams,) => {
+    return [
+    `/api/v1/contracts`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListContractsQueryOptions = <TData = Awaited<ReturnType<typeof listContracts>>, TError = ErrorOut | HTTPValidationError>(params?: ListContractsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listContracts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListContractsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listContracts>>> = ({ signal }) => listContracts(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listContracts>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListContractsQueryResult = NonNullable<Awaited<ReturnType<typeof listContracts>>>
+export type ListContractsQueryError = ErrorOut | HTTPValidationError
+
+
+/**
+ * Newest first.
+ * @summary List Contracts
+ */
+export function useListContracts<TData = Awaited<ReturnType<typeof listContracts>>, TError = ErrorOut | HTTPValidationError>(
+ params: undefined |  ListContractsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listContracts>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listContracts>>,
+          TError,
+          Awaited<ReturnType<typeof listContracts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Newest first.
+ * @summary List Contracts
+ */
+export function useListContracts<TData = Awaited<ReturnType<typeof listContracts>>, TError = ErrorOut | HTTPValidationError>(
+ params?: ListContractsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listContracts>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listContracts>>,
+          TError,
+          Awaited<ReturnType<typeof listContracts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Newest first.
+ * @summary List Contracts
+ */
+export function useListContracts<TData = Awaited<ReturnType<typeof listContracts>>, TError = ErrorOut | HTTPValidationError>(
+ params?: ListContractsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listContracts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Newest first.
+ * @summary List Contracts
+ */
+export function useListContracts<TData = Awaited<ReturnType<typeof listContracts>>, TError = ErrorOut | HTTPValidationError>(
+ params?: ListContractsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listContracts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListContractsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetContractUrl = (contractId: string,) => {
+
+
+
+
+  return `/api/v1/contracts/${contractId}`
+}
+
+/**
+ * @summary Get Contract
+ */
+export const getContract = async (contractId: string, options?: Parameters<typeof apiFetch>[1]): Promise<ContractOut> => {
+
+  return apiFetch<ContractOut>(getGetContractUrl(contractId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetContractQueryKey = (contractId: string,) => {
+    return [
+    `/api/v1/contracts/${contractId}`
+    ] as const;
+    }
+
+
+export const getGetContractQueryOptions = <TData = Awaited<ReturnType<typeof getContract>>, TError = ErrorOut | HTTPValidationError>(contractId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContract>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetContractQueryKey(contractId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getContract>>> = ({ signal }) => getContract(contractId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: contractId !== null && contractId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getContract>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetContractQueryResult = NonNullable<Awaited<ReturnType<typeof getContract>>>
+export type GetContractQueryError = ErrorOut | HTTPValidationError
+
+
+/** @summary Get Contract */
+export function useGetContract<TData = Awaited<ReturnType<typeof getContract>>, TError = ErrorOut | HTTPValidationError>(
+ contractId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContract>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getContract>>,
+          TError,
+          Awaited<ReturnType<typeof getContract>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Contract */
+export function useGetContract<TData = Awaited<ReturnType<typeof getContract>>, TError = ErrorOut | HTTPValidationError>(
+ contractId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContract>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getContract>>,
+          TError,
+          Awaited<ReturnType<typeof getContract>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Contract */
+export function useGetContract<TData = Awaited<ReturnType<typeof getContract>>, TError = ErrorOut | HTTPValidationError>(
+ contractId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContract>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Contract */
+export function useGetContract<TData = Awaited<ReturnType<typeof getContract>>, TError = ErrorOut | HTTPValidationError>(
+ contractId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContract>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetContractQueryOptions(contractId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getGetDocumentUrl = (documentId: string,) => {
 
@@ -4484,6 +4783,165 @@ export const useUpdateOffer = <TError = ErrorOut,
         TContext
       > => {
       return useMutation(getUpdateOfferMutationOptions(options), queryClient);
+    }
+
+export const getAcceptOfferUrl = (offerId: string,) => {
+
+
+
+
+  return `/api/v1/offers/${offerId}/accept`
+}
+
+/**
+ * Makes the contract (dates and rate copied from the offer) and moves the offer's application
+ * to accepted. 201 new; 200 with the same contract when this offer was accepted before. Can be
+ * undone for 30 minutes.
+ * @summary Accept Offer
+ */
+export const acceptOffer = async (offerId: string,
+    acceptIn: AcceptIn, options?: Parameters<typeof apiFetch>[1]): Promise<ContractOut> => {
+
+  return apiFetch<ContractOut>(getAcceptOfferUrl(offerId),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(acceptIn)
+  }
+);}
+
+
+
+
+
+export const getAcceptOfferMutationKey = () => ['acceptOffer'] as const;
+
+export const getAcceptOfferMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof acceptOffer>>, TError,AcceptOfferMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof acceptOffer>>, TError,AcceptOfferMutationVariables, TContext> => {
+
+const mutationKey = getAcceptOfferMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof acceptOffer>>, AcceptOfferMutationVariables> = (props) => {
+          const {offerId,data} = props ?? {};
+
+          return  acceptOffer(offerId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AcceptOfferMutationResult = NonNullable<Awaited<ReturnType<typeof acceptOffer>>>
+    export type AcceptOfferMutationBody = AcceptIn
+    export type AcceptOfferMutationError = ErrorOut
+    export type AcceptOfferMutationVariables = {offerId: string;data: AcceptIn}
+
+    /**
+ * Makes the contract (dates and rate copied from the offer) and moves the offer's application
+ * to accepted. 201 new; 200 with the same contract when this offer was accepted before. Can be
+ * undone for 30 minutes.
+ * @summary Accept Offer
+ */
+export const useAcceptOffer = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof acceptOffer>>, TError,AcceptOfferMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof acceptOffer>>,
+        TError,
+        AcceptOfferMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAcceptOfferMutationOptions(options), queryClient);
+    }
+
+export const getUndoAcceptOfferUrl = (offerId: string,) => {
+
+
+
+
+  return `/api/v1/offers/${offerId}/accept/undo`
+}
+
+/**
+ * Within 30 minutes of accepting: removes the contract and puts the application back to its
+ * stage before. 409 undo_window_passed after that; 404 when the offer has no contract.
+ * @summary Undo Accept Offer
+ */
+export const undoAcceptOffer = async (offerId: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getUndoAcceptOfferUrl(offerId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getUndoAcceptOfferMutationKey = () => ['undoAcceptOffer'] as const;
+
+export const getUndoAcceptOfferMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof undoAcceptOffer>>, TError,UndoAcceptOfferMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof undoAcceptOffer>>, TError,UndoAcceptOfferMutationVariables, TContext> => {
+
+const mutationKey = getUndoAcceptOfferMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof undoAcceptOffer>>, UndoAcceptOfferMutationVariables> = (props) => {
+          const {offerId} = props ?? {};
+
+          return  undoAcceptOffer(offerId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UndoAcceptOfferMutationResult = NonNullable<Awaited<ReturnType<typeof undoAcceptOffer>>>
+
+    export type UndoAcceptOfferMutationError = ErrorOut
+    export type UndoAcceptOfferMutationVariables = {offerId: string}
+
+    /**
+ * Within 30 minutes of accepting: removes the contract and puts the application back to its
+ * stage before. 409 undo_window_passed after that; 404 when the offer has no contract.
+ * @summary Undo Accept Offer
+ */
+export const useUndoAcceptOffer = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof undoAcceptOffer>>, TError,UndoAcceptOfferMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof undoAcceptOffer>>,
+        TError,
+        UndoAcceptOfferMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUndoAcceptOfferMutationOptions(options), queryClient);
     }
 
 export const getListProfilesUrl = () => {

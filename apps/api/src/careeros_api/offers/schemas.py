@@ -156,3 +156,42 @@ class OfferCompared(BaseModel):
 class OfferCompareOut(BaseModel):
     items: list[OfferCompared]
     note: str
+
+
+ContractStatus = Literal["active", "ended", "extended", "cut_early", "converted"]
+
+
+class AcceptIn(BaseModel):
+    """Leave out a date to copy it from the offer (end = start + duration)."""
+
+    model_config = ConfigDict(extra="forbid")
+    start_date: date | None = None
+    end_date: date | None = None
+
+
+class RateChange(BaseModel):
+    amount: Decimal
+    currency: Literal["USD"]
+    period: Literal["hour", "year"]
+    tax_term: OfferTaxType
+    from_date: date | None = Field(description="When this rate starts; null when not known")
+
+
+class ContractOut(BaseModel):
+    id: UUID
+    offer_id: UUID | None
+    application_id: UUID | None
+    client: str | None
+    vendor_chain: list[str]
+    rate_history: list[RateChange] = Field(description="Oldest first; the last one is current")
+    start_date: date | None
+    end_date: date | None
+    status: ContractStatus
+    net_days: int | None
+    created_at: datetime
+    undo_until: datetime | None = Field(description="Accept can be undone until then; null after")
+
+
+class ContractListOut(BaseModel):
+    items: list[ContractOut]
+    next_cursor: str | None
