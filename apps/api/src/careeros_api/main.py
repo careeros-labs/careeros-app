@@ -112,11 +112,15 @@ def create_app(
         )
         app.state.google_keys = KeyCache()
         app.state.pool = make_pool(settings.database_url)
+        # Only tailoring queues work from the API; no connection is made until it does.
+        app.state.queue_pool = make_pool(settings.queue_database_url, min_size=0, max_size=2)
         await app.state.pool.open()
+        await app.state.queue_pool.open()
         try:
             await crypto.check_kek(app.state.pool, app.state.kek)
             yield
         finally:
+            await app.state.queue_pool.close()
             await app.state.pool.close()
             if google_http is None:
                 await app.state.google_http.aclose()

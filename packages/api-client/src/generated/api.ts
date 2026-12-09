@@ -703,6 +703,7 @@ export interface DocumentOut {
   job_id: string;
   kind: DocumentOutKind;
   lines: DocumentLine[];
+  refused_changes: number;
   resume_id: string;
   sent_at: string | null;
   sent_to: string | null;
@@ -6245,6 +6246,7 @@ export const getApproveDocumentUrl = (documentId: string,) => {
 }
 
 /**
+ * Approves the version the person saw (If-Match); 409 when the draft changed since.
  * @summary Approve Document
  */
 export const approveDocument = async (documentId: string, options?: Parameters<typeof apiFetch>[1]): Promise<DocumentOut> => {
@@ -6296,7 +6298,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type ApproveDocumentMutationError = ErrorOut
     export type ApproveDocumentMutationVariables = {documentId: string}
 
-    /** @summary Approve Document */
+    /**
+ * Approves the version the person saw (If-Match); 409 when the draft changed since.
+ * @summary Approve Document
+ */
 export const useApproveDocument = <TError = ErrorOut,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approveDocument>>, TError,ApproveDocumentMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient): UseMutationResult<

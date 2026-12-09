@@ -1,0 +1,358 @@
+"""Tailoring: start a run (API), do it (worker), and show or change the draft it made.
+
+The worker reads the resume and the job, asks the writer model for changes that cite resume
+lines, drops every change the code check or the checker model does not accept, and stores the
+rest as a draft whose changes the person accepts or rejects one by one. Nothing is sent anywhere.
+Logs carry IDs and error types only, never resume or job text.
+"""
+
+import json
+import logging
+from contextlib import AbstractAsyncContextManager
+from datetime import UTC, datetime, timedelta
+from typing import Any
+from uuid import UUID, uuid7
+
+from fastapi import Request
+from psycopg import AsyncConnection
+from psycopg_pool import AsyncConnectionPool
+
+from careeros_api.identity import Principal
+from careeros_api.jobs.repo import get_job
+from careeros_api.platform import crypto, limits
+from careeros_api.platform.crypto import Kek
+from careeros_api.platform.db import scoped_tx
+from careeros_api.platform.errors import (
+    AiNotConfiguredError,
+    ConflictError,
+    NotFoundError,
+    UsageLimitReachedError,
+)
+from careeros_api.platform.worker import queue
+from careeros_api.platform.worker.queue import NewTask, Task
+from careeros_api.platform.worker.runner import Handler, task_tx
+from careeros_api.profile import repo as profile_repo
+from careeros_api.profile.service import open_resume_lines
+from careeros_api.settings import Settings
+from careeros_api.tailor import drafting, repo
+from careeros_api.tailor.ai import AiFailedError, Model
+from careeros_api.tailor.drafting import Edit
+from careeros_api.tailor.schemas import (
+    ChangeOut,
+    DocumentLine,
+    DocumentOut,
+    ProofOut,
+    TailorIn,
+    TaskError,
+    TaskOut,
+    TaskStarted,
+)
+
+TASK_KIND = "tailor"
+DAY = 86_400
+# The second try only closes a run whose worker died (see _tailor), so a run calls the AI at
+# most twice: one draft, one check.
+MAX_ATTEMPTS = 2
+ERRORS = {
+    "ai_output_invalid": "The AI answer could not be used, so nothing was changed. Try again.",
+    "upstream_unavailable": "The AI service did not answer. Try again in a few minutes.",
+    "not_found": "The resume or the job is gone.",
+    "internal": "Something went wrong on our side, so nothing was changed.",
+}
+logger = logging.getLogger(__name__)
+
+
+async def start(
+    request: Request, who: Principal, job_id: UUID, body: TailorIn, key: UUID
+) -> TaskStarted:
+    """One Idempotency-Key = one run; a repeat returns it without counting toward the limit."""
+    state = request.app.state
+    settings: Settings = state.settings
+    if settings.anthropic_api_key is None:
+        raise AiNotConfiguredError
+    row: dict[str, Any] = {"workspace_id": who.workspace_id, "user_id": who.user_id}
+    row |= {"job_id": job_id, "resume_id": body.resume_id, "strength": body.strength, "key": key}
+    async with _tx(state.pool, who) as conn:
+        # Two copies of one click wait here for each other: one run, one slot of the daily limit.
+        lock = f"tailor:{who.user_id}:{key}"
+        await conn.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (lock,))
+        found = await repo.run_by_key(conn, who.user_id, key)
+        if found is not None:
+            return TaskStarted(task_id=found["id"], state=found["state"])
+        if (
+            await get_job(conn, job_id) is None
+            or await profile_repo.resume_text(conn, who.workspace_id, body.resume_id) is None
+        ):
+            raise NotFoundError
+        wait = await limits.over_limit(
+            request, "tailor", str(who.user_id), settings.limit_tailorings_per_day, DAY
+        )
+        if wait is not None:
+            resets_at = (datetime.now(UTC) + timedelta(seconds=wait)).isoformat()
+            raise UsageLimitReachedError(headers={"Retry-After": str(wait)}, resets_at=resets_at)
+        run_id = await repo.add_run(conn, row)
+        if run_id is None:
+            raise ConflictError
+    # Queued after the run is saved, so the worker always finds it.
+    # shortcut: if this process dies between the two steps the run stays "queued"; a sweep of
+    # old queued runs can fix that once there is a scheduler step for tailoring.
+    payload = {"run_id": str(run_id)}
+    task = NewTask(
+        TASK_KIND, f"tailor:{run_id}", payload, who.workspace_id, who.user_id, None, MAX_ATTEMPTS
+    )
+    try:
+        async with state.queue_pool.connection() as queue_conn:
+            await queue.enqueue(queue_conn, task)
+    except Exception:
+        async with _tx(state.pool, who) as conn:
+            await repo.end_run(conn, run_id, None, ("internal", ERRORS["internal"]))
+        raise
+    return TaskStarted(task_id=run_id, state="queued")
+
+
+async def get_task(pool: AsyncConnectionPool, who: Principal, task_id: UUID) -> TaskOut:
+    async with _tx(pool, who) as conn:
+        run = await repo.get_run(conn, task_id)
+    if run is None:
+        raise NotFoundError
+    error = run["error_code"] and TaskError(code=run["error_code"], message=run["error_message"])
+    document = run["document_id"]
+    return TaskOut(
+        id=run["id"],
+        kind=run["kind"],
+        state=run["state"],
+        progress=run["progress"],
+        step=run["step"],
+        result=f"/api/v1/documents/{document}" if document else None,
+        error=error or None,
+        created_at=run["created_at"],
+        updated_at=run["updated_at"],
+    )
+
+
+async def get_document(
+    pool: AsyncConnectionPool, kek: Kek, who: Principal, document_id: UUID
+) -> DocumentOut:
+    async with _tx(pool, who) as conn:
+        return await _document(conn, kek, who.workspace_id, document_id)
+
+
+async def update_change(
+    pool: AsyncConnectionPool,
+    kek: Kek,
+    who: Principal,
+    ids: tuple[UUID, UUID],
+    status: str,
+    version: int,
+) -> DocumentOut:
+    """Only a draft changes, and only from the version the person last saw."""
+    document_id, change_id = ids
+    async with _tx(pool, who) as conn:
+        found = await repo.get_document(conn, document_id, lock=True)
+        if found is None:
+            raise NotFoundError
+        if found["status"] != "draft" or found["version"] != version:
+            raise ConflictError
+        if not await repo.set_change(conn, document_id, change_id, status):
+            raise NotFoundError
+        await repo.set_document(conn, document_id, "draft")
+        return await _document(conn, kek, who.workspace_id, document_id)
+
+
+async def approve(
+    pool: AsyncConnectionPool, kek: Kek, who: Principal, document_id: UUID, version: int
+) -> DocumentOut:
+    """Approves the version the person saw; approving it again changes nothing."""
+    async with _tx(pool, who) as conn:
+        found = await repo.get_document(conn, document_id, lock=True)
+        if found is None:
+            raise NotFoundError
+        if found["status"] == "sent" or found["version"] != version:
+            raise ConflictError
+        if found["status"] == "draft":
+            await repo.set_document(conn, document_id, "approved")
+        return await _document(conn, kek, who.workspace_id, document_id)
+
+
+def make_run_tailoring(
+    app_pool: AsyncConnectionPool, kek: Kek, model: Model, settings: Settings
+) -> Handler:
+    async def run_tailoring(task: Task) -> None:
+        run_id = UUID(task.payload["run_id"])
+        try:
+            await _tailor(app_pool, kek, model, settings, task, run_id)
+        except AiFailedError as exc:
+            await _fail(app_pool, task, run_id, exc.code)
+        except LookupError:
+            await _fail(app_pool, task, run_id, "not_found")
+        except Exception as exc:  # a run must end as failed, never stay "running"
+            extra = {"run_id": str(run_id), "error": type(exc).__name__}
+            logger.warning("tailor.failed", extra=extra)
+            await _fail(app_pool, task, run_id, "internal")
+
+    return run_tailoring
+
+
+async def _tailor(
+    app_pool: AsyncConnectionPool,
+    kek: Kek,
+    model: Model,
+    settings: Settings,
+    task: Task,
+    run_id: UUID,
+) -> None:
+    if task.workspace_id is None or task.user_id is None:
+        raise LookupError
+    async with task_tx(app_pool, task) as conn:
+        run = await repo.begin_run(conn, run_id, "Writing suggested changes")
+        if run is None:
+            # A worker that died mid-run left it "running". Its AI calls may already be paid
+            # for, so this retry does not call the AI again; it only ends the run as failed
+            # (the person can start again, which counts as a new run).
+            await repo.end_run(conn, run_id, None, ("internal", ERRORS["internal"]))
+            return
+        job = await get_job(conn, run["job_id"])
+        lines = await open_resume_lines(conn, kek, task.workspace_id, run["resume_id"])
+    if job is None or lines is None:
+        raise LookupError
+    draft = drafting.draft_call(
+        settings.tailor_draft_model, run["strength"], job["title"], job["raw_text"], lines
+    )
+    edits, refused = drafting.code_check(drafting.parse_draft(await model.ask(draft)), lines)
+    async with task_tx(app_pool, task) as conn:
+        await repo.set_progress(conn, run_id, 60, "Checking every change against your resume")
+    if edits:
+        check = drafting.check_call(settings.tailor_check_model, edits, lines)
+        edits, more = drafting.apply_verdicts(await model.ask(check), edits)
+        refused += more
+    async with task_tx(app_pool, task) as conn:
+        document_id = await _save(conn, kek, run, lines, edits, refused)
+        if not await repo.end_run(conn, run_id, document_id):
+            raise ConflictError  # another worker finished it first; roll this copy back
+
+
+async def _save(
+    conn: AsyncConnection,
+    kek: Kek,
+    run: dict[str, Any],
+    lines: list[str],
+    edits: list[Edit],
+    refused: int,
+) -> UUID:
+    ws, owner = run["workspace_id"], run["user_id"]
+    dek = await crypto.data_key(conn, kek, owner)
+    document_id = uuid7()
+
+    def sealed(table: str, column: str, row_id: UUID, text: str | None) -> bytes | None:
+        if text is None:
+            return None
+        ad = crypto.bound_to(table, column, ws, owner, row_id)
+        return crypto.seal(dek, text.encode(), ad)
+
+    await repo.add_document(
+        conn,
+        {
+            "id": document_id,
+            "workspace_id": ws,
+            "user_id": owner,
+            "job_id": run["job_id"],
+            "resume_id": run["resume_id"],
+            "refused_count": refused,
+            "lines_enc": sealed("documents", "lines", document_id, json.dumps(lines)),
+            "prompt_version": drafting.PROMPT_VERSION,
+        },
+    )
+    rows = []
+    for position, e in enumerate(edits):
+        change_id = uuid7()
+        before = lines[e.line_n - 1] if e.action == "rewrite" else None
+        rows.append(
+            {
+                "id": change_id,
+                "workspace_id": ws,
+                "user_id": owner,
+                "document_id": document_id,
+                "position": position,
+                "line_n": e.line_n,
+                "before_enc": sealed("document_changes", "before", change_id, before),
+                "after_enc": sealed("document_changes", "after", change_id, e.text.strip()),
+                "reason_enc": sealed("document_changes", "reason", change_id, e.reason.strip()),
+                "proof_lines": e.evidence,
+            }
+        )
+    await repo.add_changes(conn, rows)
+    return document_id
+
+
+async def _fail(app_pool: AsyncConnectionPool, task: Task, run_id: UUID, code: str) -> None:
+    async with task_tx(app_pool, task) as conn:
+        await repo.end_run(conn, run_id, None, (code, ERRORS[code]))
+
+
+async def _document(
+    conn: AsyncConnection, kek: Kek, workspace_id: UUID, document_id: UUID
+) -> DocumentOut:
+    found = await repo.get_document(conn, document_id)
+    if found is None:
+        raise NotFoundError
+    owner = found["user_id"]
+    dek = await crypto.data_key(conn, kek, owner)
+
+    def opened(table: str, column: str, row_id: UUID, value: bytes | None) -> str | None:
+        if value is None:
+            return None
+        ad = crypto.bound_to(table, column, workspace_id, owner, row_id)
+        return crypto.unseal(dek, value, ad).decode()
+
+    lines: list[str] = json.loads(
+        opened("documents", "lines", document_id, found["lines_enc"]) or "[]"
+    )
+    changes = []
+    for c in await repo.changes_of(conn, document_id):
+        proof = [
+            ProofOut(resume_id=found["resume_id"], line_n=n, text=lines[n - 1])
+            for n in c["proof_lines"]
+        ]
+        changes.append(
+            ChangeOut(
+                id=c["id"],
+                line_n=c["line_n"],
+                before=opened("document_changes", "before", c["id"], c["before_enc"]),
+                after=opened("document_changes", "after", c["id"], c["after_enc"]),
+                reason=opened("document_changes", "reason", c["id"], c["reason_enc"]) or "",
+                proof=proof,
+                status=c["status"],
+            )
+        )
+    return DocumentOut(
+        id=found["id"],
+        kind=found["kind"],
+        job_id=found["job_id"],
+        resume_id=found["resume_id"],
+        status=found["status"],
+        version=found["version"],
+        fact_check=found["fact_check"],
+        refused_changes=found["refused_count"],
+        lines=_with_accepted(lines, changes),
+        changes=changes,
+        frozen=found["status"] == "sent",
+        sent_to=found["sent_to"],
+        sent_at=found["sent_at"],
+        created_at=found["created_at"],
+    )
+
+
+def _with_accepted(lines: list[str], changes: list[ChangeOut]) -> list[DocumentLine]:
+    """The resume with accepted rewrites in place and accepted additions after their line."""
+    accepted = [c for c in changes if c.status == "accepted"]
+    rewrites = {c.line_n: c.after for c in accepted if c.before is not None}
+    out = [c.after for c in accepted if c.before is None and c.line_n == 0]
+    for n, line in enumerate(lines, 1):
+        out.append(rewrites.get(n, line))
+        out += [c.after for c in accepted if c.before is None and c.line_n == n]
+    texts = [t for t in out if t is not None]
+    return [DocumentLine(n=n, text=t) for n, t in enumerate(texts, 1)]
+
+
+def _tx(pool: AsyncConnectionPool, who: Principal) -> AbstractAsyncContextManager[AsyncConnection]:
+    return scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id)
