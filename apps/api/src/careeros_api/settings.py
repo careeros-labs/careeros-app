@@ -49,8 +49,9 @@ class Settings(BaseSettings):
     # Proxies in front of the API whose X-Forwarded-For we believe: comma-separated addresses or
     # networks, e.g. 10.0.0.0/8. Empty = the header is ignored; the connection's address counts.
     trusted_proxies: str = ""
-    # Rate limits: calls allowed per window (one minute, or one hour for job capture).
-    # Reads are GET and HEAD; writes are every other method. Both per signed-in person.
+    # Rate limits: calls allowed per window (one minute; one hour for job capture; one day for
+    # account exports). Reads are GET and HEAD; writes are every other method. Both per signed-in
+    # person.
     limit_reads_per_user: PositiveInt = 120
     limit_writes_per_user: PositiveInt = 30
     limit_email_start_per_ip: PositiveInt = 10
@@ -64,6 +65,7 @@ class Settings(BaseSettings):
     # The writer, and a different, cheaper checker: a model should not judge its own text.
     tailor_draft_model: str = "claude-sonnet-5-5"
     tailor_check_model: str = "claude-haiku-4-5-20251001"
+    limit_account_export_per_user: PositiveInt = 3
 
     @field_validator("trusted_proxies")
     @classmethod

@@ -211,9 +211,10 @@ HOSTILE = [
 
 @pytest.mark.parametrize("text", HOSTILE, ids=lambda t: repr(t[:16]))
 def test_long_hostile_text_is_read_in_well_under_a_second(text: str) -> None:
-    started = time.perf_counter()
+    # CPU time, not wall time: a busy machine must not fail this; slow backtracking still does.
+    started = time.process_time()
     quality_flags(text, text[:5000], sender_email="hr@freemail.example", company=text[:5000])
-    assert time.perf_counter() - started < 0.5
+    assert time.process_time() - started < 0.5
 
 
 def _high(posting: dict[str, Any]) -> bool:
