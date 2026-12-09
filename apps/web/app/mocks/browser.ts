@@ -14,6 +14,9 @@ import type {
   SavedSearchIn,
   SavedSearchOut,
   SavedSearchPatch,
+  SourceHealth,
+  SourceIn,
+  SourceUpdateIn,
 } from "@careeros/api-client";
 import { HttpResponse, http } from "msw";
 import { setupWorker } from "msw/browser";
@@ -22,7 +25,7 @@ import { applicationPage, makeApplication } from "./applications";
 import { INSIGHTS } from "./insights";
 import { PROFILE } from "./profile";
 import { roundsApi } from "./rounds";
-import { SOURCES } from "./sources";
+import { SOURCES, SYSTEM_HEALTH } from "./sources";
 import { makeSavedSearch } from "./saved-searches";
 import { makeToday } from "./today";
 import { CONTRACT_JOB, JOBS as TEST_JOBS, searchPage } from "./jobs";
@@ -35,6 +38,10 @@ const saved = new Map<string, ApplicationOut>();
 // An e2e test sets this key to start as a new person who still has to accept the terms.
 const NEW_PERSON = "careeros.mock.new-person";
 let accepted = localStorage.getItem(NEW_PERSON) !== "1";
+// An e2e test sets this key to be Lina from the team (role admin): board tools and system health.
+const ADMIN = localStorage.getItem("careeros.mock.admin") === "1";
+// Boards live only in this page's memory; a check reads the board at once.
+let boards: SourceHealth[] = [...SOURCES];
 // Signed in until Sign out; a reload signs in again.
 let signedIn = true;
 const NOTICE = "draft-2026-12";
@@ -113,7 +120,7 @@ export const worker = setupWorker(
           id: "0193b0a0-0000-7000-8000-000000000001",
           email: "ravi@example.com",
           name: "Ravi",
-          role: "member",
+          role: ADMIN ? "admin" : "member",
           workspace_id: "0193b0a0-0000-7000-8000-000000000002",
           flags: { jobs: true, tracker: true, profile: true },
           needs_acceptance: !accepted,
@@ -234,7 +241,54 @@ export const worker = setupWorker(
     return HttpResponse.json(contact);
   }),
   http.get("/api/v1/resumes", () => HttpResponse.json([])),
-  http.get("/api/v1/sources/health", () => HttpResponse.json(SOURCES)),
+  http.get("/api/v1/sources/health", () => HttpResponse.json(boards)),
+  http.post("/api/v1/admin/sources", async ({ request }) => {
+    const { url, company, tier = "normal" } = (await request.json()) as SourceIn;
+    const reader = url.includes("jobs.lever.co/") ? "lever" : null;
+    if (!reader) {
+      const error = { code: "validation_failed", message: "CareerOS cannot read that link yet." };
+      return HttpResponse.json({ error }, { status: 422 });
+    }
+    const board: SourceHealth = {
+      ...SOURCES[0]!,
+      id: crypto.randomUUID(),
+      company,
+      reader,
+      url,
+      tier,
+      jobs: 0,
+      jobs_today: 0,
+      last_read_at: null,
+      last_checked_at: null,
+    };
+    boards = [...boards, board];
+    return HttpResponse.json(board, { status: 201 });
+  }),
+  http.patch("/api/v1/admin/sources/:id", async ({ params, request }) => {
+    const { status, tier } = (await request.json()) as SourceUpdateIn;
+    boards = boards.map((b) =>
+      b.id !== params.id
+        ? b
+        : {
+            ...b,
+            tier: tier ?? b.tier,
+            status: status === "paused" ? "paused" : status === "active" ? "ok" : b.status,
+            fail_count: status === "active" ? 0 : b.fail_count,
+          },
+    );
+    return HttpResponse.json(boards.find((b) => b.id === params.id));
+  }),
+  http.post("/api/v1/admin/sources/:id/check", ({ params }) => {
+    const before = boards.find((b) => b.id === params.id);
+    const now = new Date().toISOString();
+    boards = boards.map((b) =>
+      b.id === params.id
+        ? { ...b, status: "ok", jobs: 12, last_error: null, last_checked_at: now }
+        : b,
+    );
+    return HttpResponse.json(before, { status: 202 });
+  }),
+  http.get("/api/v1/admin/health", () => HttpResponse.json(SYSTEM_HEALTH)),
   ...rounds.handlers,
   http.get("/api/v1/saved-searches", () => HttpResponse.json(searches)),
   http.post("/api/v1/saved-searches", async ({ request }) => {
