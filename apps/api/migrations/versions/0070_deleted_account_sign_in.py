@@ -5,6 +5,10 @@ hard delete removes the row. identity_sign_in() (0031) looked up the address onl
 not deleted, then inserted a new user and hit users_email_key. Now an address that belongs to a
 deleted account answers no row, by magic link and by Google alike; after the hard delete the
 address is free and signs up fresh. Every rule from 0031 stays.
+Two sign-ins at once for the same address, or the same identity, no longer collide on
+users_email_key or auth_identities (provider, subject): the one that loses waits for the other to
+commit, then starts again and signs in as it would a moment later (by then the other's rows are
+committed and seen). Workspaces and memberships have no key two sign-ins can share.
 Only careeros_auth may replace its own functions, so the function is replaced as careeros_auth.
 """
 
@@ -44,13 +48,22 @@ BEGIN
     IF v_deleted THEN
       RETURN;
     ELSIF v_user IS NULL THEN
-      INSERT INTO users (email) VALUES (v_email) RETURNING id INTO v_user;
+      INSERT INTO users (email) VALUES (v_email) ON CONFLICT ((lower(email))) DO NOTHING
+        RETURNING id INTO v_user;
+      IF v_user IS NULL THEN
+        RETURN QUERY SELECT * FROM identity_sign_in(p_provider, p_subject, p_email);
+        RETURN;
+      END IF;
     ELSIF EXISTS (SELECT 1 FROM auth_identities i
                    WHERE i.user_id = v_user AND i.provider = p_provider) THEN
       RETURN;
     END IF;
     INSERT INTO auth_identities (user_id, provider, subject, email_at_link)
-      VALUES (v_user, p_provider, p_subject, v_email);
+      VALUES (v_user, p_provider, p_subject, v_email) ON CONFLICT (provider, subject) DO NOTHING;
+    IF NOT FOUND THEN
+      RETURN QUERY SELECT * FROM identity_sign_in(p_provider, p_subject, p_email);
+      RETURN;
+    END IF;
   ELSE
     UPDATE auth_identities SET last_used_at = now()
      WHERE provider = p_provider AND subject = p_subject;

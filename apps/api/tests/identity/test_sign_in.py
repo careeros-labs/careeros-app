@@ -6,6 +6,7 @@ import ssl
 from collections.abc import Iterator
 from uuid import UUID
 
+import anyio
 import psycopg
 import pytest
 from fastapi.testclient import TestClient
@@ -239,6 +240,50 @@ def test_co_adm_01_after_the_hard_delete_the_address_signs_up_as_a_new_user(
     assert me["email"] == "omar@example.com"
     assert me["id"] != str(row[0])
     assert users_with(admin_db, "omar@example.com") == [(UUID(me["id"]), False)]
+
+
+async def wait_for_lock(admin_db: str, pid: int) -> None:
+    async with await psycopg.AsyncConnection.connect(admin_db, autocommit=True) as conn:
+        with anyio.fail_after(5):
+            while True:
+                cur = await conn.execute(
+                    "SELECT wait_event_type FROM pg_stat_activity WHERE pid = %s", (pid,)
+                )
+                if await cur.fetchone() == ("Lock",):
+                    return
+                await anyio.sleep(0.01)
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("email", "existing"), [("tara@example.com", False), ("ishan@example.com", True)]
+)
+async def test_co_adm_01_two_sign_ins_at_once_give_one_user_and_no_error(
+    admin_db: str, email: str, existing: bool
+) -> None:
+    if existing:
+        with psycopg.connect(admin_db, autocommit=True) as conn:
+            conn.execute("INSERT INTO users (email) VALUES (%s)", (email,))
+    call = "SELECT user_id FROM identity_sign_in('email', %s, %s)"
+    app = as_role("careeros_app")
+    second_row: list[tuple[UUID] | None] = []
+    async with (
+        await psycopg.AsyncConnection.connect(app) as first,
+        await psycopg.AsyncConnection.connect(app) as second,
+    ):
+        first_row = await (await first.execute(call, (email, email))).fetchone()
+
+        async def second_sign_in() -> None:
+            second_row.append(await (await second.execute(call, (email, email))).fetchone())
+            await second.commit()
+
+        async with anyio.create_task_group() as tasks:
+            tasks.start_soon(second_sign_in)
+            await wait_for_lock(admin_db, second.info.backend_pid)
+            await first.commit()
+    assert first_row is not None
+    assert second_row == [first_row]
+    assert users_with(admin_db, email) == [(first_row[0], False)]
 
 
 @pytest.mark.parametrize(
