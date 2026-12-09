@@ -16,8 +16,9 @@ AUTH_ROLE = "careeros_auth"
 FENCE_ROLE = "careeros_fence"
 NOTIFY_ROLE = "careeros_notify"
 KEYS_ROLE = "careeros_keys"
+LIMITS_ROLE = "careeros_limits"
 # Roles nobody can log in as. Extra ones made by other branches on a shared server do no harm.
-NOLOGIN_ROLES = frozenset({OWNER_ROLE, AUTH_ROLE, FENCE_ROLE, NOTIFY_ROLE, KEYS_ROLE})
+NOLOGIN_ROLES = frozenset({OWNER_ROLE, AUTH_ROLE, FENCE_ROLE, NOTIFY_ROLE, KEYS_ROLE, LIMITS_ROLE})
 _CRUD = frozenset({"SELECT", "INSERT", "UPDATE", "DELETE"})
 # Table privileges per role, added slice by slice.
 TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
@@ -77,4 +78,6 @@ APP_FUNCTIONS: dict[str, str] = {
     "unsubscribe_owner": NOTIFY_ROLE,
     "data_key_kek_ids": KEYS_ROLE,
     "plaintext_owners": KEYS_ROLE,
+    # Counters are shared by everyone and used before sign-in; the app never reads them.
+    "rate_hit": LIMITS_ROLE,
 }

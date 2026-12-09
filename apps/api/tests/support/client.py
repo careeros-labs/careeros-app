@@ -3,6 +3,7 @@
 import re
 from collections.abc import Iterator
 from contextlib import contextmanager
+from typing import Any
 
 import psycopg
 from fastapi.testclient import TestClient
@@ -17,9 +18,10 @@ from tests.conftest import ADMIN_URL, DATA_KEY, TEST_DB, as_role
 
 @contextmanager
 def signed_in_client(
-    email: str, extension_redirects: str = "", *, accept: bool = True
+    email: str, extension_redirects: str = "", *, accept: bool = True, **changes: Any
 ) -> Iterator[TestClient]:
-    """accept=False leaves a new person at the 18+ / terms question, for the gate's own tests."""
+    """accept=False leaves a new person at the 18+ / terms question, for the gate's own tests.
+    `changes` are more settings, such as a small rate limit."""
     mailer = MemoryMailer()
     settings = Settings(
         env="dev",
@@ -28,6 +30,7 @@ def signed_in_client(
         data_key=DATA_KEY,
         allowed_emails=email,
         extension_redirects=extension_redirects,
+        **changes,
     )
     # Many tests sign in as the same person; clear old links so the 3-an-hour limit never bites.
     with psycopg.connect(make_conninfo(ADMIN_URL, dbname=TEST_DB), autocommit=True) as conn:

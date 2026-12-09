@@ -2131,7 +2131,8 @@ export const getCaptureJobUrl = () => {
  * your workspace captured it before (the earlier capture is kept as it was). 422
  * url_not_allowed for links that are not plain public http(s). Also takes `Authorization:
  * Bearer` with scope jobs:save (the browser extension), then no cookie and no X-CSRF-Token.
- * Then call createApplication with the returned id to save it.
+ * Then call createApplication with the returned id to save it. At most 30 captures an hour per
+ * person (429 rate_limited with Retry-After).
  * @summary Capture Job
  */
 export const captureJob = async (jobCaptureIn: JobCaptureIn, options?: Parameters<typeof apiFetch>[1]): Promise<JobCard> => {
@@ -2192,7 +2193,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  * your workspace captured it before (the earlier capture is kept as it was). 422
  * url_not_allowed for links that are not plain public http(s). Also takes `Authorization:
  * Bearer` with scope jobs:save (the browser extension), then no cookie and no X-CSRF-Token.
- * Then call createApplication with the returned id to save it.
+ * Then call createApplication with the returned id to save it. At most 30 captures an hour per
+ * person (429 rate_limited with Retry-After).
  * @summary Capture Job
  */
 export const useCaptureJob = <TError = ErrorOut,
@@ -4279,7 +4281,9 @@ export const getStartEmailSignInUrl = () => {
 }
 
 /**
- * Always 202, so nobody can learn which addresses have an account.
+ * Always 202 for any address, so nobody can learn which addresses have an account (an address
+ * that asked 3 times this hour gets no more mail, and the same 202). 429 rate_limited with
+ * Retry-After when this IP address asked too often.
  * @summary Start Email Sign In
  */
 export const startEmailSignIn = async (emailStartIn: EmailStartIn, options?: Parameters<typeof apiFetch>[1]): Promise<unknown> => {
@@ -4332,7 +4336,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type StartEmailSignInMutationVariables = {data: EmailStartIn}
 
     /**
- * Always 202, so nobody can learn which addresses have an account.
+ * Always 202 for any address, so nobody can learn which addresses have an account (an address
+ * that asked 3 times this hour gets no more mail, and the same 202). 429 rate_limited with
+ * Retry-After when this IP address asked too often.
  * @summary Start Email Sign In
  */
 export const useStartEmailSignIn = <TError = ErrorOut | HTTPValidationError,
@@ -4355,6 +4361,7 @@ export const getVerifyEmailSignInUrl = () => {
 }
 
 /**
+ * 429 rate_limited with Retry-After when this IP address tried too many links.
  * @summary Verify Email Sign In
  */
 export const verifyEmailSignIn = async (emailVerifyIn: EmailVerifyIn, options?: Parameters<typeof apiFetch>[1]): Promise<MeOut> => {
@@ -4406,7 +4413,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type VerifyEmailSignInMutationError = ErrorOut | HTTPValidationError
     export type VerifyEmailSignInMutationVariables = {data: EmailVerifyIn}
 
-    /** @summary Verify Email Sign In */
+    /**
+ * 429 rate_limited with Retry-After when this IP address tried too many links.
+ * @summary Verify Email Sign In
+ */
 export const useVerifyEmailSignIn = <TError = ErrorOut | HTTPValidationError,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof verifyEmailSignIn>>, TError,VerifyEmailSignInMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -4789,6 +4799,9 @@ export const getGetOAuthTokenUrl = () => {
 /**
  * RFC 6749 token endpoint: grant_type authorization_code (with code_verifier) or
  * refresh_token (each use gives a new refresh token; an old one used again ends the sign-in).
+ * 429 with error slow_down and Retry-After when this IP address asked too often. There is no
+ * limit shared by all callers: the extension is one public client for everyone, so a shared
+ * count would let one attacker block every person's token refresh.
  * @summary Get Token
  */
 export const getOAuthToken = async (getOAuthTokenBody: GetOAuthTokenBody, options?: Parameters<typeof apiFetch>[1]): Promise<TokenOut> => {
@@ -4858,6 +4871,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     /**
  * RFC 6749 token endpoint: grant_type authorization_code (with code_verifier) or
  * refresh_token (each use gives a new refresh token; an old one used again ends the sign-in).
+ * 429 with error slow_down and Retry-After when this IP address asked too often. There is no
+ * limit shared by all callers: the extension is one public client for everyone, so a shared
+ * count would let one attacker block every person's token refresh.
  * @summary Get Token
  */
 export const useGetOAuthToken = <TError = OAuthErrorOut,

@@ -1,6 +1,6 @@
 # Backend status
 
-Read this first. Updated at the end of every slice. Last update: 2026-12-09 (after the encryption slice).
+Read this first. Updated at the end of every slice. Last update: 2026-12-09 (after the rate-limits slice).
 
 ## Branches (local only; stacked; each one becomes one PR, in this order)
 
@@ -30,6 +30,7 @@ Read this first. Updated at the end of every slice. Last update: 2026-12-09 (aft
 | `feature/encrypt-personal-data` | Encryption at rest (book data.md §6): master key `CAREEROS_DATA_KEY` (required, dev too; the app refuses to start without it or with a key other than the one that locked the stored keys), one data key per person in `user_keys` (wrapped by the master key with AES-GCM, `kek_id` names the master-key version), resume file + text and the `pref.work_status` value sealed with AES-256-GCM (fresh nonce, associated data = table.column + workspace + person + row), same-file check by an HMAC keyed from the person's data key instead of plain SHA-256; `worker_main encrypt-existing` seals rows from before (old rows stay readable until then), `worker_main shred-key <user-id> --yes` forgets a person's key (tombstone, never a fresh key); withdrawing the work status deletes every earlier status and consent version (restrictive DELETE policy on those two keys only); new no-login role `careeros_keys` owns `data_key_kek_ids()` and `plaintext_owners()` (IDs only); `cryptography` dependency; migration 0011 | not yet reviewed |
 | `feature/fill-snapshot` | Contact details (`GET/PUT /api/v1/profiles/{id}/contact`) as `contact.*` profile facts, versioned like preferences, every value sealed with the owner's data key (same associated data as `pref.work_status`); phone only with `phone_consent` in the same request, phone null deletes its history; links checked with `check_link` (+ linkedin.com / github.com host for those two); `GET /api/v1/profiles/default/fill-snapshot` for the extension (cookie or bearer `fill:read` via new `signed_in_or_token`, `Cache-Control: no-store`): contact + sign-in email + one expected rate (C2C first), never work status or consents; migration 0012 (the restrictive DELETE policy also allows `contact.phone` and `contact.phone_consent`) | not yet reviewed |
 | `feature/terms-acceptance` | Sign-up acceptance: `POST /api/v1/me/acceptance` (18 or older + current terms and privacy versions from settings), `MeOut.needs_acceptance`, and a gate in the shared sign-in dependencies (`signed_in`, `signed_in_write`, `with_token` and the two mixes) that answers 403 `acceptance_required` until accepted (only getMe, acceptTerms and signOut skip it); each answer is an append-only `consents` row (grantee `careeros`, purpose `age_18_or_older` / `terms` / `privacy`, the notice version); `users.age_confirmed_18` set only by `user_confirm_age_18()` (SECURITY DEFINER, owned by `careeros_auth`, can only set it, only for the signed-in person); migration 0013. Not yet: the legal log, language from the UI, revoking a consent, the consents list page | not yet reviewed |
+| `feature/rate-limits` | Rate limits in Postgres: `rate_counters` (key = HMAC of limit name + IP / user id with a key derived from `CAREEROS_SECRET_KEY`, so no plain IP or email; fixed windows; counting stops at the limit; ended windows deleted 20 at a time by later calls, `SKIP LOCKED`); only `rate_hit()` touches it, a SECURITY DEFINER function owned by the new no-login role `careeros_limits` (the app may call it, never read or change the table); client IP from the connection, `X-Forwarded-For` only from `CAREEROS_TRUSTED_PROXIES` (default none; right-most untrusted hop; IPv6 counted per /64). Limits (settings `CAREEROS_LIMIT_*`): sign-in start 10/min per IP (429 `rate_limited`; the 3 links/hour per address stays a silent 202), sign-in verify 10/min per IP, `/oauth/token` 30/min per IP, checked before the refresh token is looked at (429 `slow_down`; no limit shared by all callers, so one attacker cannot block everyone's refresh), job capture 30/hour per person; all with `Retry-After`; migration 0014. Not yet: the general reads 120/min and writes 30/min per user, the other routes in the book's table, `RateLimit` headers, numbers in `rules/limits.json` | not yet reviewed |
 
 Branch SHAs move when a lower branch is fixed; `git branch -v` shows them. Rebase the stack with
 `git rebase --update-refs origin/main` from the top branch; fix a lower commit with
@@ -53,7 +54,7 @@ git add -u && make check       # the gate; stage first (the contract check diffs
 Every process (API and worker, dev too) needs `CAREEROS_DATA_KEY`: 32 random bytes in base64, made once with
 `python -c 'import base64,os; print(base64.b64encode(os.urandom(32)).decode())'` and kept in `.env` (never in git).
 Losing it, or changing it, makes every stored resume and work status unreadable; keep a copy in a password manager.
-Migration 0011 needs the role `careeros_keys`: run `infra/db/roles.sql` again (`make db` does) before `make migrate`.
+Migration 0011 needs the role `careeros_keys` and migration 0014 the role `careeros_limits`: run `infra/db/roles.sql` again (`make db` does) before `make migrate`.
 
 Set `CAREEROS_ALLOWED_EMAILS` (founders only) in `.env`. Browser extension: set `CAREEROS_EXTENSION_REDIRECTS` to the extension's exact redirect address, e.g. `https://<extension-id>.chromiumapp.org/cb` (comma-separated for several; empty = the extension cannot sign in), and `CAREEROS_API_URL` to the public address (it is the OAuth issuer). The consent page needs the web app's session cookie, so `/oauth/*` must be served on the same origin as the web app (one origin, as in production). Alert emails use `CAREEROS_PUBLIC_URL` (web app) and `CAREEROS_API_URL` (this API, for one-click unsubscribe). Before real sending: SPF, DKIM (signing both List-Unsubscribe headers) and DMARC on the sending domain, and a postal address in the footer (CAN-SPAM) before any non-founder gets digests. Outside dev the API needs `CAREEROS_SECRET_KEY` and SMTP settings.
 
@@ -63,8 +64,8 @@ Set `CAREEROS_ALLOWED_EMAILS` (founders only) in `.env`. Browser extension: set 
 
 - Done on `feature/encrypt-personal-data`: resumes and work status encrypted at rest, crypto-shred step, withdrawal deletes the status history. Still open for crypto-shredding to reach backups: keep `user_keys` outside the main database backups, or keep the master key in a KMS and destroy old versions after the backup window (book data.md §6, "Backups hold the key too"); today `user_keys` is in the main database. Account deletion must call the shred step (no account deletion yet).
 - Extension sign-in: an absolute lifetime for each OAuth grant (refresh tokens restart their 7 days at every rotation), "Sign out everywhere" revokes extension grants too, and DPoP binding (part 2).
-- Rate limits on `POST /oauth/token` and `POST /jobs/capture` (book: 30 per hour per user).
-- Per-IP sign-in rate limit, browser-bound magic links, Origin check when Sec-Fetch-Site is missing.
+- Done on `feature/rate-limits`: rate limits on `POST /oauth/token` (per IP) and `POST /jobs/capture` (30 per hour per user); per-IP sign-in rate limit (start and verify). Before launch, set `CAREEROS_TRUSTED_PROXIES` to the proxy's addresses, or every caller counts as the proxy's one address.
+- Browser-bound magic links, Origin check when Sec-Fetch-Site is missing.
 
 ## Open blockers
 
@@ -74,7 +75,7 @@ Set `CAREEROS_ALLOWED_EMAILS` (founders only) in `.env`. Browser extension: set 
 
 ## Known shortcuts (tracked)
 
-- No per-IP rate limit on sign-in yet (`rate_counters` table comes before outside users).
+- Rate limits use fixed windows: around a window's edge up to twice the limit can pass (10 at 12:00:59 + 10 at 12:01:00).
 - Search uses ILIKE and an exact count; switch to the `job_search` table before ~100k jobs.
 - No per-host token bucket (`host_buckets`); one board per task is enough for the founders.
 - Applications are keyed on `job_id` until `requisitions` exist.

@@ -19,7 +19,8 @@ from careeros_api.identity import oauth, service
 from careeros_api.identity.router import SESSION_COOKIE
 from careeros_api.identity.service import Principal
 from careeros_api.identity.tokens import csrf_token, csrf_valid
-from careeros_api.platform.errors import UnauthenticatedError
+from careeros_api.platform import limits
+from careeros_api.platform.errors import RETRY_AFTER, UnauthenticatedError
 
 router = APIRouter(tags=["oauth"])
 
@@ -193,12 +194,28 @@ async def _authorize(request: Request, params: dict[str, str], *, answered: bool
     "/oauth/token",
     operation_id="getOAuthToken",
     response_model=TokenOut,
-    responses={400: {"model": OAuthErrorOut}},
+    responses={
+        400: {"model": OAuthErrorOut},
+        429: {
+            "model": OAuthErrorOut,
+            "description": "Too many requests: error slow_down",
+            "headers": RETRY_AFTER,
+        },
+    },
     openapi_extra=_form_body(TokenIn),
 )
 async def get_token(request: Request) -> Response:
     """RFC 6749 token endpoint: grant_type authorization_code (with code_verifier) or
-    refresh_token (each use gives a new refresh token; an old one used again ends the sign-in)."""
+    refresh_token (each use gives a new refresh token; an old one used again ends the sign-in).
+    429 with error slow_down and Retry-After when this IP address asked too often. There is no
+    limit shared by all callers: the extension is one public client for everyone, so a shared
+    count would let one attacker block every person's token refresh."""
+    settings = request.app.state.settings
+    ip = limits.client_ip(request)
+    if wait := await limits.over_limit(
+        request, "oauth_token:ip", ip, settings.limit_oauth_token_per_ip, limits.MINUTE
+    ):
+        return _slow_down(wait)
     try:
         params = oauth.single(await _form(request))
         if params.get("client_id") != oauth.CLIENT_ID:
@@ -215,6 +232,15 @@ async def get_token(request: Request) -> Response:
         scope=" ".join(tokens.scopes),
     )
     return JSONResponse(out.model_dump(), headers=NO_STORE)
+
+
+def _slow_down(wait: int) -> Response:
+    # slow_down is the token endpoint's registered "wait, then try again" error (RFC 8628).
+    body = OAuthErrorOut(
+        error="slow_down", error_description="Too many requests. Wait, then retry."
+    )
+    headers = {**NO_STORE, "Retry-After": str(wait)}
+    return JSONResponse(body.model_dump(), status_code=429, headers=headers)
 
 
 async def _grant(pool: AsyncConnectionPool, params: dict[str, str]) -> oauth.Tokens:

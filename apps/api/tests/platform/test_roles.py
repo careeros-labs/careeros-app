@@ -9,6 +9,7 @@ from careeros_api.platform.db.roles import (
     AUTH_ROLE,
     FENCE_ROLE,
     KEYS_ROLE,
+    LIMITS_ROLE,
     LOGIN_ROLES,
     NOLOGIN_ROLES,
     NOTIFY_ROLE,
@@ -53,7 +54,7 @@ def test_nfr_09_table_grants_match_role_table(admin_db: str) -> None:
         rows = conn.execute(
             "SELECT grantee, table_name, privilege_type FROM information_schema.role_table_grants "
             "WHERE grantee LIKE 'careeros%%' AND grantee <> ALL(%s) AND table_schema = 'public'",
-            ([OWNER_ROLE, AUTH_ROLE, FENCE_ROLE, NOTIFY_ROLE, KEYS_ROLE],),
+            ([OWNER_ROLE, AUTH_ROLE, FENCE_ROLE, NOTIFY_ROLE, KEYS_ROLE, LIMITS_ROLE],),
         ).fetchall()
     live: dict[str, dict[str, set[str]]] = {}
     for grantee, table, privilege in rows:
@@ -90,7 +91,7 @@ def test_nfr_09_only_the_app_role_may_run_owner_functions(admin_db: str) -> None
     assert {r[0]: r[3] for r in rows} == APP_FUNCTIONS
     assert all(app and not other for _, app, other, _ in rows)
     with psycopg.connect(admin_db) as conn:
-        for role in (AUTH_ROLE, FENCE_ROLE, NOTIFY_ROLE, KEYS_ROLE):
+        for role in (AUTH_ROLE, FENCE_ROLE, NOTIFY_ROLE, KEYS_ROLE, LIMITS_ROLE):
             kept = conn.execute("SELECT has_schema_privilege(%s, 'public', 'CREATE')", (role,))
             assert kept.fetchone() == (False,), role
 

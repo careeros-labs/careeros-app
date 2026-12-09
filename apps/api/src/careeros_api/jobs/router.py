@@ -17,7 +17,8 @@ from careeros_api.jobs.schemas import (
     TaxTerm,
     Workplace,
 )
-from careeros_api.platform.errors import ErrorOut
+from careeros_api.platform import limits
+from careeros_api.platform.errors import RATE_LIMITED, ErrorOut
 
 router = APIRouter(
     prefix="/api/v1/jobs",
@@ -66,6 +67,7 @@ async def search_jobs(
     responses={
         200: {"model": JobCard, "description": "Already known: a public job or your capture"},
         403: {"model": ErrorOut},
+        429: RATE_LIMITED,
         501: {"model": ErrorOut},
     },
 )
@@ -80,7 +82,10 @@ async def capture_job(
     your workspace captured it before (the earlier capture is kept as it was). 422
     url_not_allowed for links that are not plain public http(s). Also takes `Authorization:
     Bearer` with scope jobs:save (the browser extension), then no cookie and no X-CSRF-Token.
-    Then call createApplication with the returned id to save it."""
+    Then call createApplication with the returned id to save it. At most 30 captures an hour per
+    person (429 rate_limited with Retry-After)."""
+    limit = request.app.state.settings.limit_job_capture_per_user
+    await limits.enforce(request, "job_capture:user", str(who.user_id), limit, limits.HOUR)
     card, created = await service.capture_job(_pool(request), request.app.state.kek, who, body)
     response.status_code = 201 if created else 200
     return card

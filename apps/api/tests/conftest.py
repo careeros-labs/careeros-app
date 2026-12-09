@@ -29,6 +29,11 @@ ROLES_SQL = API_DIR.parents[1] / "infra" / "db" / "roles.sql"
 # One database per run: several chats share this Postgres; a fixed name let runs wipe each other.
 TEST_DB = f"careeros_test_{uuid7().hex[-12:]}"
 ADMIN_URL = os.environ.get("CAREEROS_TEST_ADMIN_URL", "postgresql://localhost:5433/postgres")
+# Every test client comes from one address and the counters live for the whole run, so other
+# tests get high limits; tests/platform/test_limits.py sets small ones in its own Settings.
+for _limit in ("EMAIL_START_PER_IP", "EMAIL_VERIFY_PER_IP", "OAUTH_TOKEN_PER_IP"):
+    os.environ.setdefault(f"CAREEROS_LIMIT_{_limit}", "100000")
+os.environ.setdefault("CAREEROS_LIMIT_JOB_CAPTURE_PER_USER", "100000")
 # The master key (KEK) for this run only: made here, so no real key is ever in code or logs.
 DATA_KEY = SecretStr(base64.b64encode(secrets.token_bytes(32)).decode())
 

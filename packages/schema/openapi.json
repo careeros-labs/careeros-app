@@ -4131,7 +4131,7 @@
     },
     "/api/v1/jobs/capture": {
       "post": {
-        "description": "Add a job you found on any page as a private job only your workspace sees.\nSend the page's url plus the posting fields the extension read (at least a title), or job text\nyou pasted. The url is never opened yet: a url with nothing else answers 501 not_built unless\nthe job is already known. Tracking parameters (utm_*, gclid, fbclid) and the #part are dropped\nfrom the url. 201 for a new private job; 200 when a public job has that page or apply link, or\nyour workspace captured it before (the earlier capture is kept as it was). 422\nurl_not_allowed for links that are not plain public http(s). Also takes `Authorization:\nBearer` with scope jobs:save (the browser extension), then no cookie and no X-CSRF-Token.\nThen call createApplication with the returned id to save it.",
+        "description": "Add a job you found on any page as a private job only your workspace sees.\nSend the page's url plus the posting fields the extension read (at least a title), or job text\nyou pasted. The url is never opened yet: a url with nothing else answers 501 not_built unless\nthe job is already known. Tracking parameters (utm_*, gclid, fbclid) and the #part are dropped\nfrom the url. 201 for a new private job; 200 when a public job has that page or apply link, or\nyour workspace captured it before (the earlier capture is kept as it was). 422\nurl_not_allowed for links that are not plain public http(s). Also takes `Authorization:\nBearer` with scope jobs:save (the browser extension), then no cookie and no X-CSRF-Token.\nThen call createApplication with the returned id to save it. At most 30 captures an hour per\nperson (429 rate_limited with Retry-After).",
         "operationId": "captureJob",
         "requestBody": {
           "content": {
@@ -4203,6 +4203,24 @@
               }
             },
             "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
           },
           "501": {
             "content": {
@@ -6404,7 +6422,7 @@
     },
     "/auth/email/start": {
       "post": {
-        "description": "Always 202, so nobody can learn which addresses have an account.",
+        "description": "Always 202 for any address, so nobody can learn which addresses have an account (an address\nthat asked 3 times this hour gets no more mail, and the same 202). 429 rate_limited with\nRetry-After when this IP address asked too often.",
         "operationId": "startEmailSignIn",
         "requestBody": {
           "content": {
@@ -6454,6 +6472,24 @@
               }
             },
             "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "summary": "Start Email Sign In",
@@ -6464,6 +6500,7 @@
     },
     "/auth/email/verify": {
       "post": {
+        "description": "429 rate_limited with Retry-After when this IP address tried too many links.",
         "operationId": "verifyEmailSignIn",
         "requestBody": {
           "content": {
@@ -6515,6 +6552,24 @@
               }
             },
             "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "summary": "Verify Email Sign In",
@@ -6718,7 +6773,7 @@
     },
     "/oauth/token": {
       "post": {
-        "description": "RFC 6749 token endpoint: grant_type authorization_code (with code_verifier) or\nrefresh_token (each use gives a new refresh token; an old one used again ends the sign-in).",
+        "description": "RFC 6749 token endpoint: grant_type authorization_code (with code_verifier) or\nrefresh_token (each use gives a new refresh token; an old one used again ends the sign-in).\n429 with error slow_down and Retry-After when this IP address asked too often. There is no\nlimit shared by all callers: the extension is one public client for everyone, so a shared\ncount would let one attacker block every person's token refresh.",
         "operationId": "getOAuthToken",
         "requestBody": {
           "content": {
@@ -6810,6 +6865,24 @@
               }
             },
             "description": "Bad Request"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OAuthErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests: error slow_down",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "summary": "Get Token",

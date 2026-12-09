@@ -15,7 +15,9 @@ from careeros_api.identity import oauth, service
 from careeros_api.identity.schemas import AcceptanceIn, EmailStartIn, EmailVerifyIn, MeOut
 from careeros_api.identity.service import Principal
 from careeros_api.identity.tokens import csrf_token, csrf_valid
+from careeros_api.platform import limits
 from careeros_api.platform.errors import (
+    RATE_LIMITED,
     CsrfFailedError,
     ErrorOut,
     InsufficientScopeError,
@@ -117,20 +119,34 @@ def signed_in_write_or_token(scope: str) -> Callable[[Request], Awaitable[Princi
     return either
 
 
-@router.post("/auth/email/start", operation_id="startEmailSignIn", status_code=202)
+@router.post(
+    "/auth/email/start",
+    operation_id="startEmailSignIn",
+    status_code=202,
+    responses={429: RATE_LIMITED},
+)
 async def start_email_sign_in(body: EmailStartIn, request: Request) -> Response:
-    """Always 202, so nobody can learn which addresses have an account."""
+    """Always 202 for any address, so nobody can learn which addresses have an account (an address
+    that asked 3 times this hour gets no more mail, and the same 202). 429 rate_limited with
+    Retry-After when this IP address asked too often."""
     _refuse_cross_site(request)
     app = request.app
+    limit = app.state.settings.limit_email_start_per_ip
+    await limits.enforce(request, "email_start:ip", limits.client_ip(request), limit, limits.MINUTE)
     await service.send_magic_link(_pool(request), app.state.settings, app.state.mailer, body.email)
     return Response(status_code=202)
 
 
-@router.post("/auth/email/verify", operation_id="verifyEmailSignIn")
+@router.post("/auth/email/verify", operation_id="verifyEmailSignIn", responses={429: RATE_LIMITED})
 async def verify_email_sign_in(body: EmailVerifyIn, request: Request, response: Response) -> MeOut:
+    """429 rate_limited with Retry-After when this IP address tried too many links."""
     _refuse_cross_site(request)
     pool = _pool(request)
     settings = request.app.state.settings
+    limit = settings.limit_email_verify_per_ip
+    await limits.enforce(
+        request, "email_verify:ip", limits.client_ip(request), limit, limits.MINUTE
+    )
     new = await service.sign_in_with_link(
         pool, settings, body.token, request.headers.get("user-agent")
     )

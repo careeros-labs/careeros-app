@@ -1,6 +1,7 @@
+import ipaddress
 from functools import lru_cache
 
-from pydantic import SecretStr
+from pydantic import PositiveInt, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -39,6 +40,23 @@ class Settings(BaseSettings):
     # The terms and privacy notice people accept at sign-up. A new version asks everyone again.
     terms_version: str = "draft-2026-12"
     privacy_version: str = "draft-2026-12"
+    # Proxies in front of the API whose X-Forwarded-For we believe: comma-separated addresses or
+    # networks, e.g. 10.0.0.0/8. Empty = the header is ignored; the connection's address counts.
+    trusted_proxies: str = ""
+    # Rate limits: calls allowed per window (one minute, or one hour for job capture).
+    limit_email_start_per_ip: PositiveInt = 10
+    limit_email_verify_per_ip: PositiveInt = 10
+    limit_oauth_token_per_ip: PositiveInt = 30
+    limit_job_capture_per_user: PositiveInt = 30
+
+    @field_validator("trusted_proxies")
+    @classmethod
+    def _proxies_are_networks(cls, value: str) -> str:
+        try:
+            _networks(value)
+        except ValueError as exc:
+            raise ValueError(f"trusted_proxies: {exc}") from exc
+        return value
 
     @property
     def allowed_email_set(self) -> frozenset[str]:
@@ -47,6 +65,16 @@ class Settings(BaseSettings):
     @property
     def extension_redirect_set(self) -> frozenset[str]:
         return frozenset(u.strip() for u in self.extension_redirects.split(",") if u.strip())
+
+    @property
+    def trusted_proxy_networks(self) -> tuple[ipaddress.IPv4Network | ipaddress.IPv6Network, ...]:
+        return _networks(self.trusted_proxies)
+
+
+def _networks(value: str) -> tuple[ipaddress.IPv4Network | ipaddress.IPv6Network, ...]:
+    return tuple(
+        ipaddress.ip_network(n.strip(), strict=False) for n in value.split(",") if n.strip()
+    )
 
 
 @lru_cache

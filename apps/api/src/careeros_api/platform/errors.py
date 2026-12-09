@@ -162,6 +162,24 @@ class UpstreamTimeoutError(AppError):
     message = "The other site took too long to answer."
 
 
+class RateLimitedError(AppError):
+    """The Retry-After header gives the seconds until the window ends."""
+
+    status = 429
+    code = "rate_limited"
+    message = "Too many requests. Please wait a little and try again."
+
+
+RETRY_AFTER = {
+    "Retry-After": {"description": "Seconds to wait first", "schema": {"type": "integer"}}
+}
+RATE_LIMITED: dict[str, Any] = {
+    "model": ErrorOut,
+    "description": "Too many requests (rate_limited)",
+    "headers": RETRY_AFTER,
+}
+
+
 class UnsupportedMediaTypeError(AppError):
     status = 415
     code = "unsupported_media_type"
