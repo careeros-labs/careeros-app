@@ -1,9 +1,12 @@
 import { expect, test } from "@playwright/test";
 
+import { expectNoSeriousAccessibilityProblems } from "./axe";
+
 test("Ravi searches, filters C2C and opens a job beside the list", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/jobs");
   await expect(page.getByText("About 3 jobs")).toBeVisible();
+  await expectNoSeriousAccessibilityProblems(page);
 
   await page.getByRole("searchbox", { name: "Search jobs" }).fill("engineer");
   await page.getByRole("button", { name: "Search", exact: true }).click();
@@ -26,4 +29,14 @@ test("Ravi searches, filters C2C and opens a job beside the list", async ({ page
     "target",
     "_blank",
   );
+  await expectNoSeriousAccessibilityProblems(page);
+
+  await page.getByRole("button", { name: "Cards" }).click();
+  await expect(page.getByRole("article").first()).toBeVisible();
+  await expectNoSeriousAccessibilityProblems(page);
+
+  // A card's Details opens the job as its own page.
+  await page.getByRole("link", { name: "Details for Senior Data Engineer" }).click();
+  await expect(page.getByRole("heading", { level: 2, name: "Senior Data Engineer" })).toBeVisible();
+  await expectNoSeriousAccessibilityProblems(page);
 });
