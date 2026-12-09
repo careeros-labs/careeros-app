@@ -283,6 +283,62 @@ describe("Mail", () => {
     expect(within(section).queryByRole("button", { name: "Sync now" })).toBeNull();
   });
 
+  it("says how the last run went, without any mail content", async () => {
+    const runs: [MailStatusOut["last_run"], RegExp][] = [
+      [{ result: "ok", at: null, skipped: 0, error: null }, /Last run: all read\./],
+      [
+        { result: "skipped", at: null, skipped: 2, error: null },
+        /Last run: 2 mails could not be read and were left out\./,
+      ],
+      [
+        { result: "busy", at: null, skipped: 0, error: null },
+        /Last run: Gmail asked CareerOS to slow down; the rest is read soon\./,
+      ],
+      [
+        { result: "error", at: null, skipped: 0, error: "ReadTimeout" },
+        /Last run stopped \(ReadTimeout\); it tries again soon\./,
+      ],
+    ];
+    for (const [lastRun, text] of runs) {
+      server.use(
+        http.get("/api/v1/mail/status", () =>
+          HttpResponse.json({ ...CONNECTED, last_run: lastRun }),
+        ),
+      );
+      const { unmount } = open();
+      const section = await screen.findByRole("region", { name: "Mail" });
+      expect(await within(section).findByText(text)).toBeTruthy();
+      unmount();
+    }
+  });
+
+  it("pauses and resumes mail reading", async () => {
+    let status: MailStatusOut = CONNECTED;
+    const sent: unknown[] = [];
+    server.use(
+      http.get("/api/v1/mail/status", () => HttpResponse.json(status)),
+      http.patch("/api/v1/mail", async ({ request }) => {
+        const body = (await request.json()) as { paused: boolean };
+        sent.push(body);
+        status = { ...status, paused: body.paused };
+        return HttpResponse.json(status);
+      }),
+    );
+    open();
+    const section = await screen.findByRole("region", { name: "Mail" });
+    const pause = await within(section).findByRole("checkbox", { name: "Pause mail reading" });
+    expect(within(section).getByRole("button", { name: "Sync now" })).toBeTruthy();
+
+    fireEvent.click(pause);
+
+    expect(await within(section).findByText(/Mail reading is paused/)).toBeTruthy();
+    expect(within(section).queryByRole("button", { name: "Sync now" })).toBeNull();
+    expect(sent).toEqual([{ paused: true }]);
+    fireEvent.click(within(section).getByRole("checkbox", { name: "Pause mail reading" }));
+    expect(await within(section).findByRole("button", { name: "Sync now" })).toBeTruthy();
+    expect(sent).toEqual([{ paused: true }, { paused: false }]);
+  });
+
   it("says so when Google sends the person back connected", async () => {
     server.use(http.get("/api/v1/mail/status", () => HttpResponse.json(CONNECTED)));
     open("/settings?mail=connected");

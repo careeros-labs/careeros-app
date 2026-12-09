@@ -3,6 +3,8 @@ import {
   useDisconnectMail,
   useGetMailStatus,
   useSyncMailNow,
+  useUpdateMail,
+  type MailRunOut,
 } from "@careeros/api-client";
 import { useState } from "react";
 import { useSearchParams } from "react-router";
@@ -28,11 +30,25 @@ const TRY_AGAIN = "Gmail could not be connected. Try again.";
 
 const since = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 
+// How the last read went, in plain words; never any mail content.
+function lastRunText(run: MailRunOut): string {
+  if (run.result === "skipped") {
+    return `Last run: ${run.skipped} mail${run.skipped === 1 ? "" : "s"} could not be read and ${run.skipped === 1 ? "was" : "were"} left out.`;
+  }
+  if (run.result === "busy")
+    return "Last run: Gmail asked CareerOS to slow down; the rest is read soon.";
+  if (run.result === "error")
+    return `Last run stopped (${run.error ?? "error"}); it tries again soon.`;
+  if (run.result === "reconnect") return "Last run: Google refused the connection.";
+  return "Last run: all read.";
+}
+
 function syncProblem(error: unknown): string {
   if (errorCode(error) === "rate_limited") {
     return "A sync was asked for less than a minute ago. Try again in a minute.";
   }
   if (errorCode(error) === "mail_not_connected") return "Connect Gmail again first.";
+  if (errorCode(error) === "mail_paused") return "Mail reading is paused. Turn it back on first.";
   return "Could not start a sync. Try again.";
 }
 
@@ -54,6 +70,7 @@ export function MailSection() {
   });
   const now = useNow();
   const sync = useSyncMailNow();
+  const pause = useUpdateMail({ mutation: { onSuccess: () => void status.refetch() } });
   const disconnect = useDisconnectMail({
     mutation: {
       onSuccess: () => {
@@ -76,7 +93,8 @@ export function MailSection() {
       </p>
     );
   } else if (status.data.connected) {
-    const { address, connected_at, last_sync_at, needs_reconnect, counts } = status.data;
+    const { address, connected_at, last_sync_at, needs_reconnect, counts, paused, last_run } =
+      status.data;
     body = (
       <>
         <p>
@@ -101,7 +119,20 @@ export function MailSection() {
                 : "Not read yet: the first read takes a few minutes. "}
               {`${counts.jobs} job${counts.jobs === 1 ? "" : "s"} from ${counts.messages} job mail${counts.messages === 1 ? "" : "s"} so far.`}
             </p>
-            {sync.isSuccess ? (
+            {last_run && <p className="text-muted">{lastRunText(last_run)}</p>}
+            <Checkbox
+              label="Pause mail reading"
+              checked={paused}
+              onChange={(value) => pause.mutate({ data: { paused: value } })}
+            />
+            {pause.isError && (
+              <p role="alert" className="text-danger">
+                Could not change this. Try again.
+              </p>
+            )}
+            {paused ? (
+              <p>Mail reading is paused. CareerOS reads nothing until you turn it back on.</p>
+            ) : sync.isSuccess ? (
               <output>Reading your mail now. New jobs show up on the Jobs page.</output>
             ) : (
               <SecondaryButton disabled={sync.isPending} onClick={() => sync.mutate()}>
