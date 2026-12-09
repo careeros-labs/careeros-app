@@ -1,0 +1,19 @@
+{
+  "name": "@careeros/api-client",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "gen": "orval --config orval.config.ts",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "orval": "8.52.0",
+    "vitest": "5.1.2"
+  },
+  "dependencies": {
+    "@tanstack/react-query": "5.108.6"
+  }
+}

@@ -1,5 +1,15 @@
 packages:
   - "apps/web"
   - "packages/*"
+
+# Only these packages may run install scripts (supply-chain safety). esbuild downloads its native binary.
+allowBuilds:
+  esbuild: true
+
+# pnpm waits a few days before trusting a new release. These exact pinned versions are allowed early.
 minimumReleaseAgeExclude:
   - vite@8.4.2
+
+# One react-query version everywhere (Orval would otherwise pull in a release too new for the age policy).
+overrides:
+  "@tanstack/react-query": "5.108.6"
