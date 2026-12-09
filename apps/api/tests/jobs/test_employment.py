@@ -149,6 +149,7 @@ HOSTILE = [
 
 @pytest.mark.parametrize("text", HOSTILE, ids=lambda t: repr(t[:16]))
 def test_co_ing_11_hostile_text_is_read_quickly(text: str) -> None:
-    started = time.perf_counter()
+    # CPU time, not wall time: a busy machine must not fail this; slow backtracking still does.
+    started = time.process_time()
     employment_type(text[:300], text, None)
-    assert time.perf_counter() - started < 0.5
+    assert time.process_time() - started < 0.5
