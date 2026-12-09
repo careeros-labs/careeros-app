@@ -24,17 +24,22 @@ _TAG = re.compile(r"[0-9]{1,9}")
 
 def wanted_version(if_match: str | None) -> int | None:
     """Reads "3", W/"3" or 3; None when the header was not sent."""
-    return None if if_match is None else version_from(if_match)
-
-
-def version_from(if_match: str) -> int:
-    """The version in a required If-Match header: "3", W/"3" or 3."""
+    if if_match is None:
+        return None
     tag = if_match.strip().removeprefix("W/").strip('"')
     # Plain ASCII digits only: str.isdigit() also accepts "²" or "٣", which int() then refuses.
     # Nine digits at most, so it always fits the database's int.
     if not _TAG.fullmatch(tag):
         raise InvalidVersionError
     return int(tag)
+
+
+def required_version(if_match: str) -> int:
+    """Like wanted_version, for routes where If-Match must be sent."""
+    version = wanted_version(if_match)
+    if version is None:
+        raise InvalidVersionError
+    return version
 
 
 def check_version(wanted: int | None, current: int) -> None:

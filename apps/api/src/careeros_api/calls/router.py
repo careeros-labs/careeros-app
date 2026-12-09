@@ -14,7 +14,7 @@ from careeros_api.calls.schemas import (
 )
 from careeros_api.identity import Principal, signed_in, signed_in_write
 from careeros_api.platform.errors import ErrorOut
-from careeros_api.platform.versions import version_from
+from careeros_api.platform.versions import required_version
 
 router = APIRouter(
     prefix="/api/v1",
@@ -74,7 +74,7 @@ async def get_call_briefing(contact_id: UUID, request: Request, who: Reader) -> 
 @router.delete("/calls/{call_id}", operation_id="deleteCall", status_code=204)
 async def delete_call(call_id: UUID, request: Request, who: Writer, if_match: IfMatch) -> None:
     """Removes the call with its promises; the contact and the applications stay."""
-    await service.remove(request.app.state.pool, who, call_id, version_from(if_match))
+    await service.remove(request.app.state.pool, who, call_id, required_version(if_match))
 
 
 @router.patch("/promises/{promise_id}", operation_id="updatePromise")
@@ -89,7 +89,7 @@ async def update_promise(
     """done true marks it done (the first time counts); false opens it again."""
     state = request.app.state
     changed = await service.mark_promise(
-        state.pool, state.kek, who, promise_id, version_from(if_match), body.done
+        state.pool, state.kek, who, promise_id, required_version(if_match), body.done
     )
     response.headers["ETag"] = f'"{changed.version}"'
     return changed

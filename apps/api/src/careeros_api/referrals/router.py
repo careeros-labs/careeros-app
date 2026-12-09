@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, Header, Request, Response
 
 from careeros_api.identity import Principal, signed_in, signed_in_write
 from careeros_api.platform.errors import ErrorOut
-from careeros_api.platform.versions import version_from
+from careeros_api.platform.versions import required_version
 from careeros_api.referrals import service
 from careeros_api.referrals.schemas import (
     ReferralIn,
@@ -67,7 +67,7 @@ async def update_referral(
     """Only the fields sent change. thanked true stamps the thank-you as sent."""
     state = request.app.state
     changed = await service.change(
-        state.pool, state.kek, who, referral_id, version_from(if_match), body
+        state.pool, state.kek, who, referral_id, required_version(if_match), body
     )
     response.headers["ETag"] = f'"{changed.version}"'
     return changed

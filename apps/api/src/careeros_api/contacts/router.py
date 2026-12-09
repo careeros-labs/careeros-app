@@ -16,7 +16,7 @@ from careeros_api.contacts.schemas import (
 from careeros_api.identity import Principal, signed_in, signed_in_write
 from careeros_api.platform.errors import ErrorOut, PayloadTooLargeError
 from careeros_api.platform.pagination import DEFAULT_LIMIT, MAX_LIMIT
-from careeros_api.platform.versions import version_from
+from careeros_api.platform.versions import required_version
 
 router = APIRouter(
     prefix="/api/v1/contacts",
@@ -104,7 +104,7 @@ async def update_person(
     """Only the fields sent change. application_ids, when sent, replaces the linked set."""
     state = request.app.state
     changed = await service.change(
-        state.pool, state.kek, who, contact_id, version_from(if_match), body
+        state.pool, state.kek, who, contact_id, required_version(if_match), body
     )
     return _with_etag(response, changed)
 
@@ -112,7 +112,7 @@ async def update_person(
 @router.delete("/{contact_id}", operation_id="deletePerson", status_code=204)
 async def delete_person(contact_id: UUID, request: Request, who: Writer, if_match: IfMatch) -> None:
     """Removes the contact and its links; the applications stay."""
-    await service.remove(request.app.state.pool, who, contact_id, version_from(if_match))
+    await service.remove(request.app.state.pool, who, contact_id, required_version(if_match))
 
 
 def _with_etag(response: Response, person: PersonOut) -> PersonOut:
