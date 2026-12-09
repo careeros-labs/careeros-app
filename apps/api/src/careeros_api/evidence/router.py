@@ -1,12 +1,19 @@
 """The evidence bank: /api/v1/evidence."""
 
+from datetime import UTC, datetime
 from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request, Response
 
-from careeros_api.evidence import service
-from careeros_api.evidence.schemas import EvidenceIn, EvidenceListOut, EvidenceOut, EvidencePatch
+from careeros_api.evidence import importer, service
+from careeros_api.evidence.schemas import (
+    EvidenceIn,
+    EvidenceListOut,
+    EvidenceOut,
+    EvidencePatch,
+    ImportOut,
+)
 from careeros_api.identity import Principal, signed_in, signed_in_write
 from careeros_api.platform.errors import ErrorOut
 from careeros_api.platform.versions import IfMatch, wanted_version
@@ -65,3 +72,14 @@ async def update_evidence(
 async def delete_evidence(evidence_id: UUID, request: Request, who: Writer) -> Response:
     await service.delete(request.app.state.pool, who, evidence_id)
     return Response(status_code=204)
+
+
+@router.post("/import-resume", operation_id="importEvidenceFromResume")
+async def import_from_resume(request: Request, who: Writer) -> ImportOut:
+    """Bullets under each dated role of your newest resume become DRAFTS with that employer. None
+    counts until you confirm it; lines you already have are not added again."""
+    return ImportOut(
+        **await importer.import_resume(
+            request.app.state.pool, request.app.state.kek, who, datetime.now(UTC).date()
+        )
+    )

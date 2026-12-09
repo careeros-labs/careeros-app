@@ -88,3 +88,8 @@ class EvidenceListOut(BaseModel):
         " skills list or a draft), none"
     )
     drafts: int = Field(description="Items waiting for the person's confirmation")
+
+
+class ImportOut(BaseModel):
+    made: int = Field(description="New drafts; each needs the person's confirmation")
+    message: str

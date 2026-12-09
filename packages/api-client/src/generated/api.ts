@@ -1216,6 +1216,12 @@ export interface Health {
   version: string;
 }
 
+export interface ImportOut {
+  /** New drafts; each needs the person's confirmation */
+  made: number;
+  message: string;
+}
+
 /**
  * Of the applications sent at least `day` days ago, how many had a reply within `day` days.
  */
@@ -7398,6 +7404,84 @@ export const useCreateEvidence = <TError = ErrorOut,
         TContext
       > => {
       return useMutation(getCreateEvidenceMutationOptions(options), queryClient);
+    }
+
+export const getImportEvidenceFromResumeUrl = () => {
+
+
+
+
+  return `/api/v1/evidence/import-resume`
+}
+
+/**
+ * Bullets under each dated role of your newest resume become DRAFTS with that employer. None
+ * counts until you confirm it; lines you already have are not added again.
+ * @summary Import From Resume
+ */
+export const importEvidenceFromResume = async ( options?: Parameters<typeof apiFetch>[1]): Promise<ImportOut> => {
+
+  return apiFetch<ImportOut>(getImportEvidenceFromResumeUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getImportEvidenceFromResumeMutationKey = () => ['importEvidenceFromResume'] as const;
+
+export const getImportEvidenceFromResumeMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importEvidenceFromResume>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof importEvidenceFromResume>>, TError,void, TContext> => {
+
+const mutationKey = getImportEvidenceFromResumeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof importEvidenceFromResume>>, void> = () => {
+
+
+          return  importEvidenceFromResume(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ImportEvidenceFromResumeMutationResult = NonNullable<Awaited<ReturnType<typeof importEvidenceFromResume>>>
+
+    export type ImportEvidenceFromResumeMutationError = ErrorOut
+
+
+    /**
+ * Bullets under each dated role of your newest resume become DRAFTS with that employer. None
+ * counts until you confirm it; lines you already have are not added again.
+ * @summary Import From Resume
+ */
+export const useImportEvidenceFromResume = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importEvidenceFromResume>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof importEvidenceFromResume>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getImportEvidenceFromResumeMutationOptions(options), queryClient);
     }
 
 export const getDeleteEvidenceUrl = (evidenceId: string,) => {
