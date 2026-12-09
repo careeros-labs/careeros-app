@@ -6,9 +6,10 @@ PG_PORT ?= 5433
 
 .PHONY: setup db api web gen check check-api check-web check-contract audit
 
-setup:            ## install everything
+setup:            ## install everything and turn on the git hooks in .githooks
 	$(UV) sync
 	pnpm install
+	git config core.hooksPath .githooks
 
 db:               ## create the local dev database (Homebrew Postgres 18 on port 5433)
 	createdb -p $(PG_PORT) careeros 2>/dev/null || true
