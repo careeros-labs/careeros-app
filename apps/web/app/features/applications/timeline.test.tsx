@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
 
@@ -92,5 +92,65 @@ describe("Timeline of an application", () => {
     panel = await screen.findByRole("region", { name: "Timeline for Senior Data Engineer" });
     expect(await within(panel).findByText("The timeline could not be loaded.")).toBeTruthy();
     expect(within(panel).getByRole("button", { name: "Try again" })).toBeTruthy();
+  });
+
+  it("adds a note once, even after a double click, and clears the box", async () => {
+    const fake = api();
+    const panel = await openTimeline();
+    const form = within(panel).getByRole("form", { name: "Add to the timeline" });
+    fireEvent.change(within(form).getByLabelText("Note"), { target: { value: "Called Sam." } });
+    const add = within(form).getByRole("button", { name: "Add" });
+    fireEvent.click(add);
+    fireEvent.click(add);
+
+    expect(await within(panel).findByText("Called Sam.")).toBeTruthy();
+    expect(fake.events.get(application.id)).toHaveLength(1);
+    // Every request of one click carries the same key, so the server keeps one row.
+    expect(new Set(fake.posted.map((p) => p.key)).size).toBe(1);
+    expect(fake.posted[0]?.key).toMatch(/^[0-9a-f-]{36}$/);
+    expect(fake.posted[0]?.body).toEqual({ type: "note", note: "Called Sam." });
+    await waitFor(() =>
+      expect(within(form).getByLabelText<HTMLTextAreaElement>("Note").value).toBe(""),
+    );
+
+    // The next click is a new row with a new key.
+    fireEvent.change(within(form).getByLabelText("What happened"), {
+      target: { value: "follow_up_sent" },
+    });
+    fireEvent.click(add);
+    expect(await within(panel).findByText("You sent a follow-up")).toBeTruthy();
+    expect(new Set(fake.posted.map((p) => p.key)).size).toBe(2);
+  });
+
+  it("asks for the missing note or day and sends nothing", async () => {
+    const fake = api();
+    const panel = await openTimeline();
+    const form = within(panel).getByRole("form", { name: "Add to the timeline" });
+    fireEvent.click(within(form).getByRole("button", { name: "Add" }));
+    expect(within(form).getByText("Write the note first.")).toBeTruthy();
+
+    fireEvent.change(within(form).getByLabelText("What happened"), {
+      target: { value: "follow_up_snoozed" },
+    });
+    fireEvent.click(within(form).getByRole("button", { name: "Add" }));
+    expect(within(form).getByText("Pick the day to be reminded.")).toBeTruthy();
+    expect(fake.posted).toHaveLength(0);
+
+    fireEvent.change(within(form).getByLabelText("Remind me on"), {
+      target: { value: "2026-12-30" },
+    });
+    fireEvent.click(within(form).getByRole("button", { name: "Add" }));
+    await waitFor(() => expect(fake.posted).toHaveLength(1));
+    expect(fake.posted[0]?.body).toEqual({ type: "follow_up_snoozed", remind_on: "2026-12-30" });
+  });
+
+  it("says so when the row could not be added", async () => {
+    api();
+    server.use(http.post("/api/v1/applications/:id/events", failure));
+    const panel = await openTimeline();
+    const form = within(panel).getByRole("form", { name: "Add to the timeline" });
+    fireEvent.change(within(form).getByLabelText("Note"), { target: { value: "Hi" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Add" }));
+    expect(await within(form).findByText("Could not add it. Try again.")).toBeTruthy();
   });
 });

@@ -1,9 +1,10 @@
 import { type ApplicationOut, useGetApplicationTimeline } from "@careeros/api-client";
 
 import { NoAccess, isForbidden } from "../../lib/no-access";
+import { AddEventForm } from "./add-event-form";
 import { eventWords, whenText } from "./timeline-words";
 
-/** Everything that happened on one application, newest first. */
+/** Everything that happened on one application, newest first, with a form to add to it. */
 export function TimelinePanel({ application }: { application: ApplicationOut }) {
   const timeline = useGetApplicationTimeline(application.id);
 
@@ -52,6 +53,7 @@ export function TimelinePanel({ application }: { application: ApplicationOut }) 
       aria-label={`Timeline for ${application.job.title}`}
       className="flex flex-col gap-4 py-2"
     >
+      <AddEventForm applicationId={application.id} />
       {body}
     </section>
   );
