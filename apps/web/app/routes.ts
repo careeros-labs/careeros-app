@@ -2,7 +2,7 @@ import { type RouteConfig, index, layout, route } from "@react-router/dev/routes
 
 import { MORE, PLACES } from "./shell/places";
 
-const placesWithAScreen = new Set(["today", "jobs"]);
+const placesWithAScreen = new Set(["today", "jobs", "applications"]);
 
 export default [
   route("sign-in", "routes/sign-in.tsx"),
@@ -13,6 +13,7 @@ export default [
       index("routes/today.tsx"),
       route("jobs", "routes/jobs.tsx"),
       route("jobs/:jobId", "routes/job.tsx"),
+      route("applications", "routes/applications.tsx"),
       // The other places share one placeholder page; the route id tells it which place to show.
       ...PLACES.filter((place) => !placesWithAScreen.has(place.id)).map((place) =>
         route(place.path, "routes/place.tsx", { id: place.id }),
