@@ -42,7 +42,7 @@ TABLE = [
     ("Gender", "eeo_gender"),
     ("Race", "eeo_race"),
     ("Are you Hispanic or Latino?", "eeo_hispanic"),
-    ("Veteran Status: I am a veteran", "eeo_veteran"),
+    ("Veteran status", "eeo_veteran"),
     ("Do you identify as a protected veteran?", "eeo_protected_veteran"),
     ("Disability status", "eeo_disability"),
     # Logistics and pay.
@@ -83,6 +83,16 @@ TABLE = [
 ]
 
 UNKNOWN = [
+    # Negated or statement-style: a saved yes/no would answer the opposite question.
+    "Are you not legally authorized to work in the United States?",
+    "Are you NOT a US citizen?",
+    "Do you not require sponsorship now?",
+    "I am not authorized to work in the United States",
+    "Is it true that you are not over 18 years of age?",
+    "Aren't you authorized to work in the United States?",
+    "You don't need sponsorship, right?",
+    "Are you no longer willing to relocate?",
+    "Do you identify as not a protected veteran?",
     # Another country, or a country the form does not name: the person's US answers do not fit.
     "Are you legally entitled to work in Canada?",
     "Are you legally authorized to work in the country where the job is located?",

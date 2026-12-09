@@ -4440,8 +4440,8 @@ export const getListAnswersUrl = (profileId: string,) => {
 }
 
 /**
- * The person's saved answers, by key. Cookie session, or `Authorization: Bearer` with scope
- * fill:read.
+ * The person's saved answers, by key. Cookie session only: the extension never reads the
+ * whole bank, it asks matchAnswers for one form's questions.
  * @summary List Answers
  */
 export const listAnswers = async (profileId: string, options?: Parameters<typeof apiFetch>[1]): Promise<AnswerListOut> => {
@@ -4489,8 +4489,8 @@ export type ListAnswersQueryError = ErrorOut
 
 
 /**
- * The person's saved answers, by key. Cookie session, or `Authorization: Bearer` with scope
- * fill:read.
+ * The person's saved answers, by key. Cookie session only: the extension never reads the
+ * whole bank, it asks matchAnswers for one form's questions.
  * @summary List Answers
  */
 export function useListAnswers<TData = Awaited<ReturnType<typeof listAnswers>>, TError = ErrorOut>(
@@ -4504,8 +4504,8 @@ export function useListAnswers<TData = Awaited<ReturnType<typeof listAnswers>>, 
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * The person's saved answers, by key. Cookie session, or `Authorization: Bearer` with scope
- * fill:read.
+ * The person's saved answers, by key. Cookie session only: the extension never reads the
+ * whole bank, it asks matchAnswers for one form's questions.
  * @summary List Answers
  */
 export function useListAnswers<TData = Awaited<ReturnType<typeof listAnswers>>, TError = ErrorOut>(
@@ -4519,8 +4519,8 @@ export function useListAnswers<TData = Awaited<ReturnType<typeof listAnswers>>, 
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * The person's saved answers, by key. Cookie session, or `Authorization: Bearer` with scope
- * fill:read.
+ * The person's saved answers, by key. Cookie session only: the extension never reads the
+ * whole bank, it asks matchAnswers for one form's questions.
  * @summary List Answers
  */
 export function useListAnswers<TData = Awaited<ReturnType<typeof listAnswers>>, TError = ErrorOut>(
@@ -4528,8 +4528,8 @@ export function useListAnswers<TData = Awaited<ReturnType<typeof listAnswers>>, 
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * The person's saved answers, by key. Cookie session, or `Authorization: Bearer` with scope
- * fill:read.
+ * The person's saved answers, by key. Cookie session only: the extension never reads the
+ * whole bank, it asks matchAnswers for one form's questions.
  * @summary List Answers
  */
 export function useListAnswers<TData = Awaited<ReturnType<typeof listAnswers>>, TError = ErrorOut>(

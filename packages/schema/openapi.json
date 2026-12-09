@@ -7708,7 +7708,7 @@
     },
     "/api/v1/profiles/{profile_id}/answers": {
       "get": {
-        "description": "The person's saved answers, by key. Cookie session, or `Authorization: Bearer` with scope\nfill:read.",
+        "description": "The person's saved answers, by key. Cookie session only: the extension never reads the\nwhole bank, it asks matchAnswers for one form's questions.",
         "operationId": "listAnswers",
         "parameters": [
           {
