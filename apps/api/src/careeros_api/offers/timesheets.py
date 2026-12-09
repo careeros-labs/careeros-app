@@ -20,11 +20,14 @@ from careeros_api.offers.timesheet_schemas import (
 )
 from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.errors import AppError, NotFoundError
+from careeros_api.platform.versions import check_version
 
 WAIT_DAYS = 3
 # shortcut: one page of 260 weeks (5 years) per contract, no cursor; add one for longer contracts.
 _MAX_WEEKS = 260
-_COLUMNS = sql.SQL("id, contract_id, week_start, hours, submitted_on, approved_on, created_at")
+_COLUMNS = sql.SQL(
+    "id, contract_id, week_start, hours, submitted_on, approved_on, created_at, version"
+)
 
 
 class DuplicateWeekError(AppError):
@@ -121,7 +124,11 @@ async def create(pool: AsyncConnectionPool, who: Principal, wanted: TimesheetIn)
 
 
 async def update(
-    pool: AsyncConnectionPool, who: Principal, timesheet_id: UUID, change: TimesheetPatch
+    pool: AsyncConnectionPool,
+    who: Principal,
+    timesheet_id: UUID,
+    change: TimesheetPatch,
+    version: int | None = None,
 ) -> TimesheetOut:
     values = change.model_dump(exclude_unset=True)
     if values.get("hours", 0) is None:
@@ -130,11 +137,12 @@ async def update(
         rows = await _rows(conn, who.workspace_id, "id = %s", (timesheet_id,), "FOR UPDATE")
         if not rows:
             raise NotFoundError
+        check_version(version, rows[0]["version"])
         merged = rows[0] | values
         _check_dates(merged["week_start"], merged["submitted_on"], merged["approved_on"])
         await conn.execute(
-            "UPDATE timesheets SET hours = %s, submitted_on = %s, approved_on = %s"
-            " WHERE workspace_id = %s AND id = %s",
+            "UPDATE timesheets SET hours = %s, submitted_on = %s, approved_on = %s,"
+            " version = version + 1 WHERE workspace_id = %s AND id = %s",
             (
                 merged["hours"],
                 merged["submitted_on"],

@@ -11,6 +11,7 @@ from careeros_api.identity import Principal
 from careeros_api.offers.schemas import TermItem, TermOut, TermsOut, TermsPatch
 from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.errors import NotFoundError
+from careeros_api.platform.versions import check_version
 
 NOTE = (
     "A list to read your contract with, not legal advice. If a term is unclear or worries you, ask "
@@ -63,7 +64,7 @@ TERMS: tuple[tuple[TermItem, str, str], ...] = (
 )
 
 
-def _out(contract_id: UUID, marks: dict[str, Any]) -> TermsOut:
+def _out(contract_id: UUID, marks: dict[str, Any], version: int) -> TermsOut:
     items = [
         TermOut(item=item, label=label, what_to_check=check, state=marks.get(item, "unchecked"))
         for item, label, check in TERMS
@@ -74,36 +75,43 @@ def _out(contract_id: UUID, marks: dict[str, Any]) -> TermsOut:
         checked=sum(i.state != "unchecked" for i in items),
         to_ask=sum(i.state == "ask" for i in items),
         note=NOTE,
+        version=version,
     )
 
 
 async def get_terms(pool: AsyncConnectionPool, who: Principal, contract_id: UUID) -> TermsOut:
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         cur = await conn.execute(
-            "SELECT terms FROM contracts WHERE workspace_id = %s AND id = %s",
+            "SELECT terms, version FROM contracts WHERE workspace_id = %s AND id = %s",
             (who.workspace_id, contract_id),
         )
         row = await cur.fetchone()
     if row is None:
         raise NotFoundError
-    return _out(contract_id, row[0])
+    return _out(contract_id, row[0], row[1])
 
 
 async def update_terms(
-    pool: AsyncConnectionPool, who: Principal, contract_id: UUID, change: TermsPatch
+    pool: AsyncConnectionPool,
+    who: Principal,
+    contract_id: UUID,
+    change: TermsPatch,
+    version: int | None = None,
 ) -> TermsOut:
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         cur = await conn.execute(
-            "SELECT terms FROM contracts WHERE workspace_id = %s AND id = %s FOR UPDATE",
+            "SELECT terms, version FROM contracts WHERE workspace_id = %s AND id = %s FOR UPDATE",
             (who.workspace_id, contract_id),
         )
         row = await cur.fetchone()
         if row is None:
             raise NotFoundError
+        check_version(version, row[1])
         # Unchecked is the default, so it is not stored.
         marks = {k: v for k, v in (row[0] | change.items).items() if v != "unchecked"}
         await conn.execute(
-            "UPDATE contracts SET terms = %s WHERE workspace_id = %s AND id = %s",
+            "UPDATE contracts SET terms = %s, version = version + 1"
+            " WHERE workspace_id = %s AND id = %s",
             (Jsonb(marks), who.workspace_id, contract_id),
         )
-    return _out(contract_id, marks)
+    return _out(contract_id, marks, row[1] + 1)
