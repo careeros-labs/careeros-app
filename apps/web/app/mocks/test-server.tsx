@@ -29,7 +29,7 @@ export const NO_MAILBOX: MailStatusOut = {
   needs_reconnect: false,
   paused: false,
   last_run: null,
-  counts: { messages: 0, jobs: 0 },
+  counts: { messages: 0, jobs: 0, by_category: [] },
 };
 export const server = setupServer(
   http.get("/api/v1/me", () => HttpResponse.json(ravi)),

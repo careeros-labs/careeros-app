@@ -6,10 +6,13 @@ from typing import Any
 from uuid import UUID, uuid7
 
 from psycopg import AsyncConnection
+from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
+from careeros_api import mailrules
 from careeros_api.jobs import repo as jobs_repo
 from careeros_api.mail.reader import Fetched
+from careeros_api.mail.signals import Candidate, Signals
 from careeros_api.mailjobs import MailJob
 from careeros_api.mailjobs.message import sender_of
 from careeros_api.platform import crypto
@@ -113,20 +116,69 @@ async def known(conn: AsyncConnection, who: Scope, provider_ids: list[str]) -> s
     return {row[0] for row in await cur.fetchall()}
 
 
+async def known_contacts(conn: AsyncConnection, who: Scope) -> tuple[set[str], set[str]]:
+    """The threads of the person's kept job mail, and every address that sent them job mail."""
+    cur = await conn.execute(
+        "SELECT thread_id, from_address FROM mail_messages WHERE workspace_id = %s"
+        " AND user_id = %s UNION SELECT NULL, sender_email FROM mail_job_sources"
+        " WHERE workspace_id = %s AND user_id = %s",
+        (who.workspace_id, who.user_id, who.workspace_id, who.user_id),
+    )
+    rows = await cur.fetchall()
+    return {r[0] for r in rows if r[0]}, {r[1] for r in rows if r[1]}
+
+
+async def thread_application(conn: AsyncConnection, who: Scope, thread_id: str) -> UUID | None:
+    """The application an earlier mail of this thread is linked to, if any."""
+    cur = await conn.execute(
+        "SELECT application_id FROM mail_messages WHERE workspace_id = %s AND user_id = %s"
+        " AND thread_id = %s AND application_id IS NOT NULL ORDER BY received_at DESC LIMIT 1",
+        (who.workspace_id, who.user_id, thread_id),
+    )
+    row = await cur.fetchone()
+    return row[0] if row else None
+
+
+async def candidates(conn: AsyncConnection, workspace_id: UUID) -> list[Candidate]:
+    """The workspace's applications that moved in the last 90 days, with what a mail about
+    them could name: the job title, the company, its domain, the vendors who mailed the job."""
+    cur = await conn.execute(
+        "SELECT a.id, j.title, coalesce(c.name, f.facts->'company_as_given'->>'value'), c.domain,"
+        " coalesce((SELECT array_agg(DISTINCT s.sender_email) FROM mail_job_sources s"
+        "  WHERE s.job_id = j.id AND s.sender_email IS NOT NULL), '{}')"
+        " FROM applications a JOIN jobs j ON j.id = a.job_id"
+        " LEFT JOIN companies c ON c.id = j.company_id LEFT JOIN job_facts f ON f.job_id = j.id"
+        " WHERE a.workspace_id = %s AND a.stage_changed_at > now() - interval '90 days'",
+        (workspace_id,),
+    )
+    return [
+        Candidate(r[0], r[1], r[2], r[3], tuple(a.lower() for a in r[4]))
+        for r in await cur.fetchall()
+    ]
+
+
 async def keep(
-    conn: AsyncConnection, kek: Kek, who: Scope, mail: Fetched, jobs: list[MailJob]
-) -> None:
-    """Stores one job mail (body and snippet sealed) and links it to its merged jobs."""
+    conn: AsyncConnection,
+    kek: Kek,
+    who: Scope,
+    mail: Fetched,
+    jobs: list[MailJob],
+    signals: Signals,
+    application_id: UUID | None,
+) -> UUID | None:
+    """Stores one job mail (body and snippet sealed) and links it to its merged jobs; returns its
+    id, or None when it was kept before."""
     dek = await crypto.data_key(conn, kek, who.user_id)
     row_id = uuid7()
-    kind = jobs[0].kind
-    # A vendor requirement's text is the job's description; an alert's jobs are its links.
-    body = mail.body if kind == "vendor_requirement" else ""
+    kind = jobs[0].kind if jobs else None
+    # An alert's jobs are kept as jobs; its text is not needed. Other mail is shown as text only.
+    body = "" if kind == "job_alert" else mailrules.visible_text(mail.rules)
     _, address = sender_of(mail.message.sender)
     cur = await conn.execute(
         "INSERT INTO mail_messages (id, workspace_id, user_id, provider_id, thread_id,"
-        " from_address, subject, received_at, kind, snippet_enc, body_enc)"
-        " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)"
+        " from_address, subject, received_at, kind, snippet_enc, body_enc, category, reason,"
+        " sender_flags, document_item, application_id)"
+        " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)"
         " ON CONFLICT (workspace_id, provider_id) DO NOTHING RETURNING id",
         (
             row_id,
@@ -136,14 +188,19 @@ async def keep(
             mail.thread_id,
             address[:320],
             " ".join(mail.message.subject.split())[:300],
-            jobs[0].arrived_at,
+            mail.message.date,
             kind,
             _seal(dek, mail.snippet, who, row_id, "snippet_enc"),
             _seal(dek, body, who, row_id, "body_enc") if body else None,
+            signals.category,
+            signals.reason,
+            list(signals.sender_flags),
+            signals.document_item,
+            application_id,
         ),
     )
     if await cur.fetchone() is None:
-        return
+        return None
     for job in jobs:
         job_id = await _job(conn, who, job)
         await conn.execute(
@@ -161,6 +218,37 @@ async def keep(
                 job.arrived_at,
             ),
         )
+    return row_id
+
+
+async def application_stage(
+    conn: AsyncConnection, workspace_id: UUID, application_id: UUID
+) -> str | None:
+    cur = await conn.execute(
+        "SELECT stage FROM applications WHERE workspace_id = %s AND id = %s",
+        (workspace_id, application_id),
+    )
+    row = await cur.fetchone()
+    return row[0] if row else None
+
+
+async def add_suggestion(conn: AsyncConnection, who: Scope, values: dict[str, Any]) -> None:
+    """values: id, mail_id, kind, and application_id, proposed_stage, round_enc as the kind
+    needs. The same suggestion twice is one."""
+    await conn.execute(
+        "INSERT INTO mail_suggestions (id, workspace_id, user_id, mail_id, application_id, kind,"
+        " proposed_stage, round_enc) VALUES (%(id)s, %(ws)s, %(user)s, %(mail_id)s,"
+        " %(application_id)s, %(kind)s, %(proposed_stage)s, %(round_enc)s)"
+        " ON CONFLICT DO NOTHING",
+        {
+            "application_id": None,
+            "proposed_stage": None,
+            "round_enc": None,
+            **values,
+            "ws": who.workspace_id,
+            "user": who.user_id,
+        },
+    )
 
 
 async def delete_data(conn: AsyncConnection, who: Scope) -> None:
@@ -233,5 +321,120 @@ def _summary(job: MailJob) -> str:
 
 
 def _seal(dek: bytes, text: str, who: Scope, row_id: UUID, column: str) -> bytes:
-    bound = crypto.bound_to("mail_messages", column, who.workspace_id, who.user_id, row_id)
-    return crypto.seal(dek, text.encode(), bound)
+    return seal(dek, text, who, "mail_messages", column, row_id)
+
+
+_MAIL = (
+    "SELECT id, received_at, from_address, subject, coalesce(category, 'unknown') AS category,"
+    " reason, kind, sender_flags, document_item, application_id"
+)
+
+
+async def page(
+    conn: AsyncConnection,
+    who: Scope,
+    category: str | None,
+    after: tuple[datetime, UUID] | None,
+    limit: int,
+) -> list[dict[str, Any]]:
+    """Newest first."""
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(
+            _MAIL + " FROM mail_messages WHERE workspace_id = %(ws)s AND user_id = %(user)s"
+            " AND (%(category)s::text IS NULL OR coalesce(category, 'unknown') = %(category)s)"
+            " AND (%(at)s::timestamptz IS NULL OR (received_at, id) < (%(at)s, %(id)s))"
+            " ORDER BY received_at DESC, id DESC LIMIT %(limit)s",
+            {
+                "ws": who.workspace_id,
+                "user": who.user_id,
+                "category": category,
+                "at": after[0] if after else None,
+                "id": after[1] if after else None,
+                "limit": limit,
+            },
+        )
+        return await cur.fetchall()
+
+
+async def one(conn: AsyncConnection, who: Scope, mail_id: UUID) -> dict[str, Any] | None:
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(
+            _MAIL + ", body_enc, snippet_enc FROM mail_messages"
+            " WHERE workspace_id = %s AND user_id = %s AND id = %s",
+            (who.workspace_id, who.user_id, mail_id),
+        )
+        return await cur.fetchone()
+
+
+async def category_counts(conn: AsyncConnection, who: Scope) -> dict[str, int]:
+    cur = await conn.execute(
+        "SELECT coalesce(category, 'unknown'), count(*) FROM mail_messages"
+        " WHERE workspace_id = %s AND user_id = %s GROUP BY 1",
+        (who.workspace_id, who.user_id),
+    )
+    return {row[0]: int(row[1]) for row in await cur.fetchall()}
+
+
+_SUGGESTION = (
+    "SELECT id, mail_id, application_id, kind, proposed_stage, round_enc, status"
+    " FROM mail_suggestions"
+)
+
+
+async def open_suggestions(
+    conn: AsyncConnection, who: Scope, mail_ids: list[UUID]
+) -> list[dict[str, Any]]:
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(
+            _SUGGESTION + " WHERE workspace_id = %s AND user_id = %s AND mail_id = ANY(%s)"
+            " AND status = 'proposed' ORDER BY created_at, id",
+            (who.workspace_id, who.user_id, mail_ids),
+        )
+        return await cur.fetchall()
+
+
+async def suggestion(
+    conn: AsyncConnection, who: Scope, suggestion_id: UUID
+) -> dict[str, Any] | None:
+    """Locked until the transaction ends, so a double click decides once."""
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(
+            _SUGGESTION + " WHERE workspace_id = %s AND user_id = %s AND id = %s FOR UPDATE",
+            (who.workspace_id, who.user_id, suggestion_id),
+        )
+        return await cur.fetchone()
+
+
+async def decide(conn: AsyncConnection, who: Scope, suggestion_id: UUID, status: str) -> None:
+    await conn.execute(
+        "UPDATE mail_suggestions SET status = %s, decided_at = now()"
+        " WHERE workspace_id = %s AND user_id = %s AND id = %s AND status = 'proposed'",
+        (status, who.workspace_id, who.user_id, suggestion_id),
+    )
+
+
+async def link(conn: AsyncConnection, who: Scope, mail_id: UUID, application_id: UUID) -> None:
+    """Links the mail, and dismisses its other "is it about this application?" questions."""
+    await conn.execute(
+        "UPDATE mail_messages SET application_id = %s"
+        " WHERE workspace_id = %s AND user_id = %s AND id = %s",
+        (application_id, who.workspace_id, who.user_id, mail_id),
+    )
+    await conn.execute(
+        "UPDATE mail_suggestions SET status = 'dismissed', decided_at = now()"
+        " WHERE workspace_id = %s AND user_id = %s AND mail_id = %s AND kind = 'link'"
+        " AND status = 'proposed'",
+        (who.workspace_id, who.user_id, mail_id),
+    )
+
+
+def seal(dek: bytes, text: str, who: Scope, table: str, column: str, row_id: UUID) -> bytes:
+    return crypto.seal(dek, text.encode(), _bound(who, table, column, row_id))
+
+
+def unseal(dek: bytes, sealed: bytes, who: Scope, table: str, column: str, row_id: UUID) -> str:
+    return crypto.unseal(dek, sealed, _bound(who, table, column, row_id)).decode()
+
+
+def _bound(who: Scope, table: str, column: str, row_id: UUID) -> bytes:
+    return crypto.bound_to(table, column, who.workspace_id, who.user_id, row_id)

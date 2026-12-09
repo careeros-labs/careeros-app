@@ -13,7 +13,12 @@ from psycopg_pool import AsyncConnectionPool
 
 from careeros_api.identity import Principal, email_of
 from careeros_api.mail import gmail, repo
-from careeros_api.mail.schemas import MailCountsOut, MailRunOut, MailStatusOut
+from careeros_api.mail.schemas import (
+    MailCategoryCount,
+    MailCountsOut,
+    MailRunOut,
+    MailStatusOut,
+)
 from careeros_api.platform import crypto
 from careeros_api.platform.crypto import Kek
 from careeros_api.platform.db import scoped_tx
@@ -64,7 +69,15 @@ async def status(pool: AsyncConnectionPool, settings: Settings, who: Principal) 
         )
         row = await cur.fetchone()
         messages, jobs = await repo.counts(conn, _scope(who))
-    counts = MailCountsOut(messages=messages, jobs=jobs)
+        by_category = await repo.category_counts(conn, _scope(who))
+    counts = MailCountsOut(
+        messages=messages,
+        jobs=jobs,
+        by_category=[
+            MailCategoryCount.model_validate({"category": category, "messages": n})
+            for category, n in sorted(by_category.items())
+        ],
+    )
     if row is None:
         return MailStatusOut(
             connected=False,

@@ -1,16 +1,28 @@
 from datetime import datetime
 from typing import Literal
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
+
+from careeros_api.applications import ApplicationOut, ApplicationStage
+from careeros_api.mail.signals import MailCategory
 
 
 class MailConnectOut(BaseModel):
     authorization_url: str = Field(description="Open this page (a full-page visit) to ask Google")
 
 
+class MailCategoryCount(BaseModel):
+    category: MailCategory
+    messages: int
+
+
 class MailCountsOut(BaseModel):
-    messages: int = Field(description="Job mails kept (vendor requirements and job alerts)")
+    messages: int = Field(description="Job mails kept")
     jobs: int = Field(description="Jobs read from this person's mail")
+    by_category: list[MailCategoryCount] = Field(
+        description="Kept job mails per category; categories with none are left out"
+    )
 
 
 class MailRunOut(BaseModel):
@@ -49,3 +61,61 @@ class MailStatusOut(BaseModel):
     )
     last_run: MailRunOut | None
     counts: MailCountsOut
+
+
+class InterviewProposalOut(BaseModel):
+    """An interview time read from the mail. Every text here is the mail's own words: show it as
+    plain text; the meeting link is never a clickable link."""
+
+    starts_at: datetime
+    ends_at: datetime | None
+    time_zone: str = Field(description="The IANA zone the invite was written in")
+    title: str | None
+    place: str | None
+    meeting_link: str | None
+    organizer: str | None
+
+
+class MailSuggestionOut(BaseModel):
+    """What a mail suggests; nothing happens until the person confirms it.
+    stage: move `application` to proposed_stage. round: add `interview` to the mail's
+    application. link: this mail may be about `application` (two or more matched)."""
+
+    id: UUID
+    kind: Literal["stage", "round", "link"]
+    application: ApplicationOut | None
+    proposed_stage: ApplicationStage | None
+    interview: InterviewProposalOut | None
+
+
+class MailMessageOut(BaseModel):
+    """One kept job mail. Subject and sender are the mail's own words: plain text."""
+
+    id: UUID
+    received_at: datetime = Field(description="When Gmail got it")
+    from_address: str
+    subject: str
+    category: MailCategory
+    reason: str | None = Field(description="Why the rules sorted it so, written by CareerOS")
+    kind: Literal["vendor_requirement", "job_alert"] | None = Field(
+        description="Set when the mail held jobs: a vendor's requirement or a job site's alert"
+    )
+    sender_warnings: list[str] = Field(description="Signs to check the sender, in plain words")
+    document_mention: str | None = Field(
+        description="An ID, tax or bank paper the mail names (e.g. passport). CareerOS never"
+        " drafts a reply to such mail: the person answers it"
+    )
+    application: ApplicationOut | None = Field(description="The application this mail is about")
+    suggestions: list[MailSuggestionOut] = Field(description="Open suggestions, oldest first")
+
+
+class MailMessageListOut(BaseModel):
+    items: list[MailMessageOut]
+    next_cursor: str | None
+
+
+class MailMessageDetailOut(MailMessageOut):
+    body: str = Field(
+        description="The mail as plain text (a job alert: its short preview). Untrusted: show it"
+        " as text, never as HTML, and never turn its addresses into links"
+    )

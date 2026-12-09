@@ -77,6 +77,10 @@ def is_alert_site(address: str) -> bool:
     return _within(address.rpartition("@")[2].lower(), ALERT_SITES)
 
 
+def is_hiring_system(address: str) -> bool:
+    return _within(address.rpartition("@")[2].lower(), HIRING_SYSTEMS)
+
+
 _OFFICIAL = {brand: (f"{brand}.com", *others) for brand, others in BIG_COMPANIES.items()}
 _KNOWN = (*ALERT_SITES, *HIRING_SYSTEMS, *(d for ds in _OFFICIAL.values() for d in ds))
 # Names of job sites and hiring systems worth guarding; "hiring" (hiring.cafe) is an everyday

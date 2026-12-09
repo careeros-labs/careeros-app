@@ -386,7 +386,7 @@ export const worker = setupWorker(
       needs_reconnect: false,
       paused: false,
       last_run: null,
-      counts: { messages: 0, jobs: 0 },
+      counts: { messages: 0, jobs: 0, by_category: [] },
     }),
   ),
   ...rounds.handlers,
