@@ -173,6 +173,13 @@ async def jobs_of(
     return {row["id"]: _out(row).job for row in rows}
 
 
+async def applications_by_id(
+    conn: AsyncConnection, workspace_id: UUID, application_ids: list[UUID]
+) -> dict[UUID, ApplicationOut]:
+    rows = await repo.get_many(conn, workspace_id, application_ids)
+    return {row["id"]: _out(row) for row in rows}
+
+
 async def _load(conn: AsyncConnection, workspace_id: UUID, application_id: UUID) -> ApplicationOut:
     row = await repo.get(conn, workspace_id, application_id)
     if row is None:

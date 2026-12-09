@@ -292,3 +292,35 @@ def install(app: FastAPI) -> None:
 
     app.add_exception_handler(AppError, on_app_error)
     app.add_exception_handler(RequestValidationError, on_validation)
+
+
+class MailNotLinkedError(AppError):
+    """The suggestion needs the mail to be linked to an application first."""
+
+    status = 409
+    code = "mail_not_linked"
+    message = "Link this mail to an application first."
+
+
+class SuggestionDecidedError(AppError):
+    """The suggestion was confirmed or dismissed already (another tab, a double click)."""
+
+    status = 409
+    code = "suggestion_decided"
+    message = "This suggestion was already confirmed or dismissed. Reload to see the latest."
+
+
+class MailGoneError(AppError):
+    """The mail is no longer in the person's Gmail (deleted there)."""
+
+    status = 404
+    code = "mail_gone"
+    message = "This mail is no longer in your Gmail."
+
+
+class UpstreamUnavailableError(AppError):
+    """The other service (for example Gmail) failed or asked us to slow down."""
+
+    status = 502
+    code = "upstream_unavailable"
+    message = "Gmail did not answer. Try again in a minute."
