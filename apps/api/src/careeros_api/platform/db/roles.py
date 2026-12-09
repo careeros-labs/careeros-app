@@ -17,8 +17,11 @@ FENCE_ROLE = "careeros_fence"
 NOTIFY_ROLE = "careeros_notify"
 KEYS_ROLE = "careeros_keys"
 LIMITS_ROLE = "careeros_limits"
+ADMIN_ROLE = "careeros_admin"
 # Roles nobody can log in as. Extra ones made by other branches on a shared server do no harm.
-NOLOGIN_ROLES = frozenset({OWNER_ROLE, AUTH_ROLE, FENCE_ROLE, NOTIFY_ROLE, KEYS_ROLE, LIMITS_ROLE})
+NOLOGIN_ROLES = frozenset(
+    {OWNER_ROLE, AUTH_ROLE, FENCE_ROLE, NOTIFY_ROLE, KEYS_ROLE, LIMITS_ROLE, ADMIN_ROLE}
+)
 _CRUD = frozenset({"SELECT", "INSERT", "UPDATE", "DELETE"})
 # Table privileges per role, added slice by slice.
 TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
@@ -55,7 +58,10 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
         # Append-only: a consent is never changed or deleted by the app.
         "consents": frozenset({"SELECT", "INSERT"}),
     },
-    "careeros_queue": {t: _CRUD for t in ("tasks", "leader_leases")},
+    "careeros_queue": {
+        **{t: _CRUD for t in ("tasks", "leader_leases")},
+        "worker_heartbeats": frozenset({"SELECT", "INSERT", "UPDATE"}),
+    },
     "careeros_ingest": {
         t: frozenset({"SELECT", "INSERT", "UPDATE"})
         for t in ("companies", "boards", "jobs", "job_facts", "requisitions")
@@ -85,4 +91,9 @@ APP_FUNCTIONS: dict[str, str] = {
     "plaintext_owners": KEYS_ROLE,
     # Counters are shared by everyone and used before sign-in; the app never reads them.
     "rate_hit": LIMITS_ROLE,
+    # Each checks admin_only() first: only a person with users.role = 'admin' gets through.
+    "admin_board_add": ADMIN_ROLE,
+    "admin_board_set": ADMIN_ROLE,
+    "admin_board_check": ADMIN_ROLE,
+    "admin_system_health": ADMIN_ROLE,
 }

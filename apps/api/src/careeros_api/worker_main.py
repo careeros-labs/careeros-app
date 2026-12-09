@@ -72,6 +72,7 @@ async def run_scheduler() -> None:
                     await alerts.enqueue_due_digests(app_pool, queue_pool)
                     async with queue_pool.connection() as conn:
                         await queue.sweep(conn)
+                        await queue.beat(conn, "scheduler")
             except (psycopg.Error, OSError) as exc:  # e.g. the database restarts; keep going
                 logger.warning("scheduler.loop_error", extra={"error": type(exc).__name__})
             await asyncio.sleep(SCHEDULER_EVERY.total_seconds())
