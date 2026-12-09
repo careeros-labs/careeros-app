@@ -7,7 +7,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Header, Query, Request, Response
 
 from careeros_api.identity import Principal, signed_in, signed_in_write
-from careeros_api.offers import contracts, rates, service
+from careeros_api.offers import contracts, rates, service, terms
 from careeros_api.offers.schemas import (
     AcceptIn,
     ContractListOut,
@@ -25,7 +25,7 @@ from careeros_api.offers.schemas import (
     TermsOut,
     TermsPatch,
 )
-from careeros_api.platform.errors import ErrorOut, IdempotencyKeyRequiredError, NotBuiltError
+from careeros_api.platform.errors import ErrorOut, IdempotencyKeyRequiredError
 from careeros_api.platform.pagination import DEFAULT_LIMIT, MAX_LIMIT
 
 router = APIRouter(
@@ -145,7 +145,6 @@ contracts_router = APIRouter(
     prefix="/api/v1/contracts",
     tags=["offers"],
     responses={
-        501: {"model": ErrorOut},
         422: {"model": ErrorOut},
         401: {"model": ErrorOut},
         403: {"model": ErrorOut},
@@ -211,12 +210,14 @@ async def list_reminders(
 
 
 @contracts_router.get("/{contract_id}/terms", operation_id="getContractTerms")
-async def get_contract_terms(contract_id: UUID, who: Reader) -> TermsOut:
+async def get_contract_terms(contract_id: UUID, request: Request, who: Reader) -> TermsOut:
     """The term checklist for this contract: 11 items, each with what to look for and its state."""
-    raise NotBuiltError
+    return await terms.get_terms(request.app.state.pool, who, contract_id)
 
 
 @contracts_router.patch("/{contract_id}/terms", operation_id="updateContractTerms")
-async def update_contract_terms(contract_id: UUID, body: TermsPatch, who: Writer) -> TermsOut:
+async def update_contract_terms(
+    contract_id: UUID, body: TermsPatch, request: Request, who: Writer
+) -> TermsOut:
     """Set the state of one or more items; the others stay as they were."""
-    raise NotBuiltError
+    return await terms.update_terms(request.app.state.pool, who, contract_id, body)
