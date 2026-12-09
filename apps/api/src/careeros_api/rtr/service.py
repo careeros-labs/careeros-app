@@ -9,6 +9,8 @@ Blue's "Java Developer" is not.
 The RTR text, notes and override reason are sealed with the owner's data key and opened only here.
 """
 
+import csv
+import io
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID, uuid7
@@ -16,6 +18,7 @@ from uuid import UUID, uuid7
 from psycopg import AsyncConnection
 from psycopg_pool import AsyncConnectionPool
 
+from careeros_api.applications.service import excel_cell
 from careeros_api.identity import Principal
 from careeros_api.jobs.requisitions import norm_company, norm_title
 from careeros_api.network import repo as vendors
@@ -32,6 +35,23 @@ from careeros_api.rtr import repo
 from careeros_api.rtr.schemas import RtrCheckIn, RtrCheckOut, RtrIn, RtrListOut, RtrOut, RtrPatch
 
 DEFAULT_DAYS = 90
+# The export has no row cap, like the applications export.
+_ALL = 1_000_000
+CSV_HEADER = (
+    "Vendor",
+    "Prime vendor",
+    "End client",
+    "Job title",
+    "Rate per hour",
+    "Tax term",
+    "Signed (UTC)",
+    "Expires on",
+    "Status",
+    "Blanket",
+    "RTR text",
+    "Notes",
+    "Override reason",
+)
 SEALED = ("rtr_text", "notes", "override_reason")
 # Words that change the level, not the role: "Sr. Python Developer" is still a Python Developer.
 _LEVEL_WORDS = {
@@ -126,10 +146,13 @@ async def check(
         holders = await _holders(conn, who.workspace_id, want)
         opener = Opener(conn, kek)
         conflicts = [await opener.out(who.workspace_id, r) for r, _ in holders]
+        avoided, reason = await vendors.avoided(conn, who.workspace_id, norm_company(want.vendor))
     return RtrCheckOut(
         conflicts=conflicts,
         client_unknown=want.end_client is None,
         blocked=any(how == "block" for _, how in holders),
+        vendor_avoided=avoided,
+        avoid_reason=reason,
     )
 
 
@@ -238,3 +261,34 @@ async def update_rtr(
         if row is None:
             raise NotFoundError
         return await opener.out(who.workspace_id, row)
+
+
+async def export_csv(pool: AsyncConnectionPool, kek: Kek, who: Principal) -> str:
+    """Every RTR of the workspace, opened, as CSV text for Excel: a BOM first, CRLF line ends."""
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        rows = await repo.list_page(conn, who.workspace_id, None, None, None, None, _ALL)
+        opener = Opener(conn, kek)
+        rtrs = [await opener.out(who.workspace_id, r) for r in rows]
+    out = io.StringIO()
+    writer = csv.writer(out, lineterminator="\r\n")
+    writer.writerow(CSV_HEADER)
+    for rtr in rtrs:
+        writer.writerow(
+            excel_cell(value)
+            for value in (
+                rtr.vendor,
+                rtr.prime_vendor,
+                rtr.end_client,
+                rtr.title,
+                str(rtr.rate_per_hour) if rtr.rate_per_hour is not None else None,
+                rtr.tax_term.upper() if rtr.tax_term else None,
+                rtr.signed_at.astimezone(UTC).strftime("%Y-%m-%d %H:%M"),
+                rtr.expires_on.isoformat(),
+                rtr.status.capitalize(),
+                "Yes" if rtr.blanket else "No",
+                rtr.rtr_text,
+                rtr.notes,
+                rtr.override_reason,
+            )
+        )
+    return "\ufeff" + out.getvalue()

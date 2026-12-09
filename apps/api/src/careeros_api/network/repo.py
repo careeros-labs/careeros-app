@@ -83,6 +83,19 @@ async def vendor_key(conn: AsyncConnection, workspace_id: UUID, vendor_id: UUID)
     return str(row[0]) if row else None
 
 
+async def avoided(
+    conn: AsyncConnection, workspace_id: UUID, vendor_key: str
+) -> tuple[bool, str | None]:
+    """(avoid, reason) for this vendor name; (False, None) when it has no record."""
+    cur = await conn.execute(
+        "SELECT avoid, avoid_reason FROM vendor_records"
+        " WHERE workspace_id = %s AND vendor_key = %s",
+        (workspace_id, vendor_key),
+    )
+    row = await cur.fetchone()
+    return (bool(row[0]), row[1] if row[0] else None) if row else (False, None)
+
+
 async def update(
     conn: AsyncConnection, workspace_id: UUID, vendor_id: UUID, values: dict[str, Any]
 ) -> bool:

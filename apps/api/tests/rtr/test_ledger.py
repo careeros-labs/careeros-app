@@ -201,7 +201,13 @@ async def test_co_rtr_02_same_opening_on_two_boards_is_blocked_without_a_client(
 def test_co_rtr_03_check_flags_an_unknown_client(world: World) -> None:
     with signed_in_client("ravi@example.com") as client:
         checked = client.post(f"{URL}/check", json={"vendor": "Apex", "title": "Python Developer"})
-    assert checked.json() == {"conflicts": [], "client_unknown": True, "blocked": False}
+    assert checked.json() == {
+        "conflicts": [],
+        "client_unknown": True,
+        "blocked": False,
+        "vendor_avoided": False,
+        "avoid_reason": None,
+    }
 
 
 def test_co_rtr_04_the_signed_record_cannot_change_or_be_deleted(world: World) -> None:
