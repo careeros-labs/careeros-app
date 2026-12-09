@@ -58,9 +58,16 @@ test("the unsubscribe link sends nothing on load and stops alerts on the click",
   expect(posts).toEqual([]);
 
   await stop.click();
-  await expect(page.getByRole("status")).toHaveText(
+  await expect(page.getByRole("status")).toContainText(
     "Done. Alerts are off. You can turn them on again in Saved searches.",
   );
   expect(posts).toEqual(["POST"]);
   await expectNoSeriousAccessibilityProblems(page);
+
+  // Back from Saved searches: the token is gone from the history, so nothing is sent again.
+  await page.getByRole("link", { name: "Saved searches" }).first().click();
+  await expect(page).toHaveURL("/saved-searches");
+  await page.goBack();
+  await expect(page.getByText(/This link is not complete/)).toBeVisible();
+  expect(posts).toEqual(["POST"]);
 });

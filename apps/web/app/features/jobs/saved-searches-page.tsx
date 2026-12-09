@@ -8,7 +8,7 @@ import {
   useUpdateSavedSearch,
 } from "@careeros/api-client";
 import { useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, type KeyboardEvent, useRef, useState } from "react";
 import { Link } from "react-router";
 
 import { PrimaryButton, SecondaryButton } from "../../components/button";
@@ -21,24 +21,35 @@ import { Skeleton } from "./skeleton";
 
 const place = placeById("saved-searches");
 
+// Outside the component, so React calls it once when the button appears, not on every render.
+const focusOnOpen = (button: HTMLButtonElement | null) => button?.focus();
+
+const isGone = (error: unknown) => error instanceof ApiError && error.status === 404;
+
 function problem(error: unknown): string {
   if (error instanceof ApiError && error.code === "alert_cap_reached") return ALERT_CAP_REACHED;
   return "That did not work. Try again.";
 }
 
-function SavedSearchRow({ search }: { search: SavedSearchOut }) {
-  const queryClient = useQueryClient();
+type RowProps = { search: SavedSearchOut; refresh: () => Promise<void>; onGone: () => void };
+
+function SavedSearchRow({ search, refresh, onGone }: RowProps) {
   const [mode, setMode] = useState<"rename" | "delete" | null>(null);
-  const refresh = () => queryClient.invalidateQueries({ queryKey: getListSavedSearchesQueryKey() });
+  const [blankName, setBlankName] = useState(false);
+  const deleteButton = useRef<HTMLButtonElement>(null);
+  // Another tab or device may have deleted it; the list then drops the row.
+  const onError = (error: unknown) => (isGone(error) ? onGone() : undefined);
   const update = useUpdateSavedSearch({
     mutation: {
       onSuccess: () => {
         setMode(null);
         return refresh();
       },
+      onError,
     },
   });
-  const remove = useDeleteSavedSearch({ mutation: { onSuccess: refresh } });
+  const remove = useDeleteSavedSearch({ mutation: { onSuccess: refresh, onError } });
+  const failed = update.error ?? remove.error;
   const change = (data: SavedSearchPatch) => update.mutate({ searchId: search.id, data });
   const headingId = `saved-${search.id}`;
   const forThis = <span className="sr-only"> {search.name}</span>;
@@ -46,8 +57,16 @@ function SavedSearchRow({ search }: { search: SavedSearchOut }) {
   function rename(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const name = String(new FormData(event.currentTarget).get("name")).trim();
+    setBlankName(!name);
     if (name) change({ name });
   }
+
+  function keepIt() {
+    setMode(null);
+    deleteButton.current?.focus();
+  }
+
+  const closeOnEscape = (event: KeyboardEvent) => event.key === "Escape" && keepIt();
 
   return (
     <li
@@ -93,7 +112,11 @@ function SavedSearchRow({ search }: { search: SavedSearchOut }) {
         <SecondaryButton aria-expanded={mode === "rename"} onClick={() => setMode("rename")}>
           Rename{forThis}
         </SecondaryButton>
-        <SecondaryButton aria-expanded={mode === "delete"} onClick={() => setMode("delete")}>
+        <SecondaryButton
+          ref={deleteButton}
+          aria-expanded={mode === "delete"}
+          onClick={() => setMode("delete")}
+        >
           Delete{forThis}
         </SecondaryButton>
       </div>
@@ -109,6 +132,7 @@ function SavedSearchRow({ search }: { search: SavedSearchOut }) {
               className="min-h-11 rounded-xl border border-line-strong bg-surface px-3"
             />
           </label>
+          {blankName && <p role="alert">Type a name for this search.</p>}
           <PrimaryButton type="submit" disabled={update.isPending}>
             Save name
           </PrimaryButton>
@@ -121,24 +145,30 @@ function SavedSearchRow({ search }: { search: SavedSearchOut }) {
           <PrimaryButton
             disabled={remove.isPending}
             onClick={() => remove.mutate({ searchId: search.id })}
+            onKeyDown={closeOnEscape}
           >
             Yes, delete
           </PrimaryButton>
-          <SecondaryButton onClick={() => setMode(null)}>Keep it</SecondaryButton>
+          {/* The safe choice gets the focus, so Enter never deletes by accident. */}
+          <SecondaryButton ref={focusOnOpen} onClick={keepIt} onKeyDown={closeOnEscape}>
+            Keep it
+          </SecondaryButton>
         </div>
       )}
-      {(update.isError || remove.isError) && (
-        <p role="alert">{problem(update.error ?? remove.error)}</p>
-      )}
+      {failed && !isGone(failed) ? <p role="alert">{problem(failed)}</p> : null}
     </li>
   );
 }
 
 export function SavedSearchesPage() {
+  const queryClient = useQueryClient();
   const searches = useListSavedSearches();
+  const [gone, setGone] = useState(false);
+  const refresh = () => queryClient.invalidateQueries({ queryKey: getListSavedSearchesQueryKey() });
   return (
     <>
       <PageHeader title={place.label} purpose={place.purpose} />
+      {gone && <output className="mb-4 block">This saved search was already removed.</output>}
       {searches.isPending ? (
         <Skeleton />
       ) : searches.isError ? (
@@ -158,7 +188,15 @@ export function SavedSearchesPage() {
       ) : (
         <ul className="flex max-w-3xl flex-col gap-3">
           {searches.data.map((search) => (
-            <SavedSearchRow key={search.id} search={search} />
+            <SavedSearchRow
+              key={search.id}
+              search={search}
+              refresh={refresh}
+              onGone={() => {
+                setGone(true);
+                void refresh();
+              }}
+            />
           ))}
         </ul>
       )}

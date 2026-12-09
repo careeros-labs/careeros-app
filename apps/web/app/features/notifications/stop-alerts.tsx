@@ -28,7 +28,8 @@ export function StopAlerts({ token }: { token: string | null }) {
   if (stop.isSuccess) {
     return (
       <output className="block">
-        Done. Alerts are off. You can turn them on again in {savedSearches}.
+        Done. Alerts are off. You can turn them on again in {savedSearches}. If you still get
+        alerts, open {savedSearches} to turn them off.
       </output>
     );
   }

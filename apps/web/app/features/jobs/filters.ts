@@ -73,3 +73,14 @@ export function describeFilters(filters: JobFilters): string {
   ];
   return words.filter(Boolean).join(" · ") || "All jobs";
 }
+
+// The API takes names up to 100 characters; a longer summary is cut at a word.
+const MAX_NAME = 100;
+
+export function defaultSearchName(filters: JobFilters): string {
+  const summary = describeFilters(filters);
+  if (summary.length <= MAX_NAME) return summary;
+  const cut = summary.slice(0, MAX_NAME - 1);
+  const space = cut.lastIndexOf(" ");
+  return `${space > 0 ? cut.slice(0, space) : cut}…`;
+}

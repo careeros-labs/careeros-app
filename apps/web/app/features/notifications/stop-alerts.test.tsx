@@ -51,12 +51,13 @@ describe("unsubscribe page", () => {
     fireEvent.click(stop);
 
     expect((await screen.findByRole("status")).textContent).toBe(
-      "Done. Alerts are off. You can turn them on again in Saved searches.",
+      "Done. Alerts are off. You can turn them on again in Saved searches. " +
+        "If you still get alerts, open Saved searches to turn them off.",
     );
     expect(posts).toEqual([{ body: { token }, addressBar: expect.not.stringContaining(token) }]);
-    expect(screen.getByRole("link", { name: "Saved searches" }).getAttribute("href")).toBe(
-      "/saved-searches",
-    );
+    for (const link of screen.getAllByRole("link", { name: "Saved searches" })) {
+      expect(link.getAttribute("href")).toBe("/saved-searches");
+    }
   });
 
   it("says the link is incomplete when it has no token, and sends nothing", async () => {

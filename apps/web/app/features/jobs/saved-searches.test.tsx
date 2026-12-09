@@ -91,6 +91,30 @@ describe("Save this search", () => {
       "You have 20 email alerts. Turn one off in Saved searches first, or save without email.",
     );
   });
+  it("starts a long search's name within 100 characters and never sends more", async () => {
+    searchReturns(searchPage([]));
+    const posted: SavedSearchIn[] = [];
+    server.use(
+      http.post("/api/v1/saved-searches", async ({ request }) => {
+        const body = (await request.json()) as SavedSearchIn;
+        posted.push(body);
+        return HttpResponse.json(makeSavedSearch({ ...body, id: "new" }), { status: 201 });
+      }),
+    );
+    const q = "senior data engineer python spark airflow ".repeat(4).trim();
+    renderScreens({ "/jobs": JobsPage }, `/jobs?q=${encodeURIComponent(q)}`);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Save this search" }));
+    const name = screen.getByRole<HTMLInputElement>("textbox", { name: "Name" });
+    expect(name.value.length).toBeLessThanOrEqual(100);
+    expect(name.value.endsWith("…")).toBe(true);
+    expect(name.maxLength).toBe(100);
+    fireEvent.change(name, { target: { value: "   " } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(await screen.findByText("Saved.")).toBeTruthy();
+    expect(posted[0]!.name.length).toBeLessThanOrEqual(100);
+  });
 });
 
 describe("Saved searches screen", () => {
@@ -187,5 +211,60 @@ describe("Saved searches screen", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByRole("listitem", { name: "Remote Python C2C" })).toBeTruthy();
+  });
+  it("says a search was already removed when the API answers 404, and refreshes the list", async () => {
+    let searches = [remotePython];
+    server.use(
+      http.get("/api/v1/saved-searches", () => HttpResponse.json(searches)),
+      http.patch("/api/v1/saved-searches/:id", () => {
+        searches = [];
+        return HttpResponse.json({ error: { code: "not_found", message: "" } }, { status: 404 });
+      }),
+    );
+    openSavedSearches();
+
+    fireEvent.click(await screen.findByRole("switch", { name: /Email alerts/ }));
+
+    expect(await screen.findByText("This saved search was already removed.")).toBeTruthy();
+    expect(await screen.findByText(/Save a search on the Jobs page/)).toBeTruthy();
+  });
+
+  it("refuses a blank new name with a message and sends nothing", async () => {
+    listReturns([remotePython]);
+    const patches: unknown[] = [];
+    server.use(
+      http.patch("/api/v1/saved-searches/:id", () => {
+        patches.push(1);
+        return HttpResponse.json(remotePython);
+      }),
+    );
+    openSavedSearches();
+
+    fireEvent.click(await screen.findByRole("button", { name: /Rename/ }));
+    fireEvent.change(screen.getByRole("textbox", { name: "New name" }), {
+      target: { value: "   " },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save name" }));
+
+    expect(screen.getByRole("alert").textContent).toBe("Type a name for this search.");
+    expect(patches).toEqual([]);
+  });
+
+  it("moves focus to Keep it when the delete question opens; Escape closes it and returns focus", async () => {
+    listReturns([remotePython]);
+    openSavedSearches();
+
+    const remove = await screen.findByRole("button", { name: /Delete/ });
+    fireEvent.click(remove);
+    const keep = screen.getByRole("button", { name: "Keep it" });
+    expect(document.activeElement).toBe(keep);
+
+    fireEvent.keyDown(keep, { key: "Escape" });
+    expect(screen.queryByRole("button", { name: "Yes, delete" })).toBeNull();
+    expect(document.activeElement).toBe(remove);
+
+    fireEvent.click(remove);
+    fireEvent.click(screen.getByRole("button", { name: "Keep it" }));
+    expect(document.activeElement).toBe(remove);
   });
 });

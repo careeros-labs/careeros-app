@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   type JobFilters,
+  defaultSearchName,
   describeFilters,
   hasFilters,
   readFilters,
@@ -69,5 +70,15 @@ describe("job filters in the URL", () => {
     ).toBe("python · C2C · Contract · Remote · Hybrid · Austin, TX · Last 7 days");
     expect(describeFilters({ posted_within: 1 })).toBe("Last 1 day");
     expect(describeFilters({})).toBe("All jobs");
+  });
+
+  it("cuts a long default name at a word to fit the API's 100 characters", () => {
+    const q = "senior data engineer python spark airflow ".repeat(5).trim();
+    const name = defaultSearchName({ q, tax_terms: ["c2c"] });
+    expect(name.length).toBeLessThanOrEqual(100);
+    expect(name.endsWith("…")).toBe(true);
+    expect(q.startsWith(name.slice(0, -1))).toBe(true);
+    expect(q[name.length - 1]).toBe(" ");
+    expect(defaultSearchName({ q: "python" })).toBe("python");
   });
 });

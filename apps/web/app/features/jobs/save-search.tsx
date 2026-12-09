@@ -11,7 +11,7 @@ import { Link } from "react-router";
 
 import { PrimaryButton, SecondaryButton } from "../../components/button";
 import { FREQUENCY_LABELS } from "../../lib/job-labels";
-import { type JobFilters, describeFilters } from "./filters";
+import { type JobFilters, defaultSearchName } from "./filters";
 
 export const ALERT_CAP_REACHED =
   "You have 20 email alerts. Turn one off in Saved searches first, or save without email.";
@@ -42,7 +42,7 @@ export function SaveSearch({ filters }: { filters: JobFilters }) {
       },
     },
   });
-  const summary = describeFilters(filters);
+  const summary = defaultSearchName(filters);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -92,7 +92,7 @@ export function SaveSearch({ filters }: { filters: JobFilters }) {
               name="name"
               required
               maxLength={100}
-              defaultValue={summary.slice(0, 100)}
+              defaultValue={summary}
               className="min-h-11 rounded-xl border border-line-strong bg-surface px-3"
             />
           </label>
