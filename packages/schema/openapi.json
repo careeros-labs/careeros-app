@@ -4008,6 +4008,72 @@
         "title": "MailCountsOut",
         "type": "object"
       },
+      "MailDraftHint": {
+        "properties": {
+          "field": {
+            "const": "rate",
+            "title": "Field",
+            "type": "string"
+          },
+          "text": {
+            "description": "For the person only, e.g. their floor; never in the draft",
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "text"
+        ],
+        "title": "MailDraftHint",
+        "type": "object"
+      },
+      "MailDraftIn": {
+        "additionalProperties": false,
+        "properties": {
+          "interested": {
+            "default": true,
+            "description": "False: a polite no that shares nothing else",
+            "title": "Interested",
+            "type": "boolean"
+          }
+        },
+        "title": "MailDraftIn",
+        "type": "object"
+      },
+      "MailDraftOut": {
+        "description": "A reply to copy; CareerOS never sends it and does not keep it. Plain text.",
+        "properties": {
+          "hints": {
+            "description": "Shown next to the draft to help fill a gap, e.g. the rate floor for the job's tax term; the draft never states the floor",
+            "items": {
+              "$ref": "#/components/schemas/MailDraftHint"
+            },
+            "title": "Hints",
+            "type": "array"
+          },
+          "text": {
+            "description": "Gaps the person must fill read \"[please fill: ...]\"; nothing is guessed",
+            "title": "Text",
+            "type": "string"
+          },
+          "used": {
+            "description": "What was filled in from the person's data, in plain words",
+            "items": {
+              "type": "string"
+            },
+            "title": "Used",
+            "type": "array"
+          }
+        },
+        "required": [
+          "text",
+          "used",
+          "hints"
+        ],
+        "title": "MailDraftOut",
+        "type": "object"
+      },
       "MailMessageDetailOut": {
         "properties": {
           "application": {
@@ -9707,8 +9773,22 @@
             ],
             "title": "Min Rate Per Hour"
           },
+          "replies": {
+            "description": "Of those, how many got an answer (a reply stage or a reply)",
+            "title": "Replies",
+            "type": "integer"
+          },
+          "reply_rate": {
+            "$ref": "#/components/schemas/Rate",
+            "description": "replies of submissions, by the insights small-number rule"
+          },
           "rtrs": {
             "title": "Rtrs",
+            "type": "integer"
+          },
+          "submissions": {
+            "description": "RTRs whose job you also have an application for",
+            "title": "Submissions",
             "type": "integer"
           }
         },
@@ -9719,7 +9799,10 @@
           "last_rtr_at",
           "end_clients",
           "min_rate_per_hour",
-          "max_rate_per_hour"
+          "max_rate_per_hour",
+          "submissions",
+          "replies",
+          "reply_rate"
         ],
         "title": "VendorScorecard",
         "type": "object"
@@ -15231,6 +15314,120 @@
           }
         },
         "summary": "Get Mail Message",
+        "tags": [
+          "mail"
+        ]
+      }
+    },
+    "/api/v1/mail/messages/{mail_id}/draft": {
+      "post": {
+        "description": "A short reply to copy (cookie + CSRF), built by CareerOS from what you saved: a rate only\nfrom your rate floor for the job's tax term, a work status only when you saved it with your\nOK, and \"[please fill: ...]\" for anything else. Never sent and not kept. 409\ndraft_not_allowed with details.reason when the mail names an ID, tax or bank paper, comes from\na sender to check, shows a scam sign, or is not recruiter, vendor or interview mail; other\nerrors as for getMailMessage.",
+        "operationId": "draftMailReply",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "mail_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Mail Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MailDraftIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailDraftOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Draft Mail Reply",
         "tags": [
           "mail"
         ]

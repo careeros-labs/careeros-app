@@ -1550,6 +1550,29 @@ export interface MailCountsOut {
   messages: number;
 }
 
+export interface MailDraftHint {
+  field: 'rate';
+  /** For the person only, e.g. their floor; never in the draft */
+  text: string;
+}
+
+export interface MailDraftIn {
+  /** False: a polite no that shares nothing else */
+  interested?: boolean;
+}
+
+/**
+ * A reply to copy; CareerOS never sends it and does not keep it. Plain text.
+ */
+export interface MailDraftOut {
+  /** Shown next to the draft to help fill a gap, e.g. the rate floor for the job's tax term; the draft never states the floor */
+  hints: MailDraftHint[];
+  /** Gaps the person must fill read "[please fill: ...]"; nothing is guessed */
+  text: string;
+  /** What was filled in from the person's data, in plain words */
+  used: string[];
+}
+
 export type MailMessageDetailOutCategory = typeof MailMessageDetailOutCategory[keyof typeof MailMessageDetailOutCategory];
 
 
@@ -3190,7 +3213,13 @@ export interface VendorScorecard {
   last_rtr_at: string | null;
   max_rate_per_hour: string | null;
   min_rate_per_hour: string | null;
+  /** Of those, how many got an answer (a reply stage or a reply) */
+  replies: number;
+  /** replies of submissions, by the insights small-number rule */
+  reply_rate: Rate;
   rtrs: number;
+  /** RTRs whose job you also have an application for */
+  submissions: number;
 }
 
 export interface VendorDetail {
@@ -8752,6 +8781,93 @@ export function useGetMailMessage<TData = Awaited<ReturnType<typeof getMailMessa
 
 
 
+
+export const getDraftMailReplyUrl = (mailId: string,) => {
+
+
+
+
+  return `/api/v1/mail/messages/${mailId}/draft`
+}
+
+/**
+ * A short reply to copy (cookie + CSRF), built by CareerOS from what you saved: a rate only
+ * from your rate floor for the job's tax term, a work status only when you saved it with your
+ * OK, and "[please fill: ...]" for anything else. Never sent and not kept. 409
+ * draft_not_allowed with details.reason when the mail names an ID, tax or bank paper, comes from
+ * a sender to check, shows a scam sign, or is not recruiter, vendor or interview mail; other
+ * errors as for getMailMessage.
+ * @summary Draft Mail Reply
+ */
+export const draftMailReply = async (mailId: string,
+    mailDraftIn: MailDraftIn, options?: Parameters<typeof apiFetch>[1]): Promise<MailDraftOut> => {
+
+  return apiFetch<MailDraftOut>(getDraftMailReplyUrl(mailId),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(mailDraftIn)
+  }
+);}
+
+
+
+
+
+export const getDraftMailReplyMutationKey = () => ['draftMailReply'] as const;
+
+export const getDraftMailReplyMutationOptions = <TError = ErrorOut | HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof draftMailReply>>, TError,DraftMailReplyMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof draftMailReply>>, TError,DraftMailReplyMutationVariables, TContext> => {
+
+const mutationKey = getDraftMailReplyMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof draftMailReply>>, DraftMailReplyMutationVariables> = (props) => {
+          const {mailId,data} = props ?? {};
+
+          return  draftMailReply(mailId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DraftMailReplyMutationResult = NonNullable<Awaited<ReturnType<typeof draftMailReply>>>
+    export type DraftMailReplyMutationBody = MailDraftIn
+    export type DraftMailReplyMutationError = ErrorOut | HTTPValidationError
+    export type DraftMailReplyMutationVariables = {mailId: string;data: MailDraftIn}
+
+    /**
+ * A short reply to copy (cookie + CSRF), built by CareerOS from what you saved: a rate only
+ * from your rate floor for the job's tax term, a work status only when you saved it with your
+ * OK, and "[please fill: ...]" for anything else. Never sent and not kept. 409
+ * draft_not_allowed with details.reason when the mail names an ID, tax or bank paper, comes from
+ * a sender to check, shows a scam sign, or is not recruiter, vendor or interview mail; other
+ * errors as for getMailMessage.
+ * @summary Draft Mail Reply
+ */
+export const useDraftMailReply = <TError = ErrorOut | HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof draftMailReply>>, TError,DraftMailReplyMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof draftMailReply>>,
+        TError,
+        DraftMailReplyMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDraftMailReplyMutationOptions(options), queryClient);
+    }
 
 export const getGetMailStatusUrl = () => {
 

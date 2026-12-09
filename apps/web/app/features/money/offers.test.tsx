@@ -68,7 +68,24 @@ describe("Offers", () => {
     const bankRow = within(table).getByRole("row", { name: /Example Bank/ });
     expect(within(bankRow).getByText("Below your rate floor")).toBeTruthy();
     expect(within(table).getAllByText(/\$/).length).toBeGreaterThan(0);
-    expect(within(table.parentElement as HTMLElement).getByText(/not tax advice/i)).toBeTruthy();
+    expect(table.nextElementSibling?.textContent).toMatch(/not tax advice/i);
+  });
+
+  it("opens Take now or wait with the 2 compared offers filled in", async () => {
+    api();
+    open();
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Compare Example Bank" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Compare Example Shop" }));
+    fireEvent.click(screen.getByRole("button", { name: "Compare 2 offers" }));
+
+    fireEvent.click(await screen.findByRole("button", { name: "Take these 2 now or wait?" }));
+
+    const dialog = screen.getByRole("dialog", { name: "Take now or wait?" });
+    const a = within(dialog).getByRole("group", { name: "Offer A" });
+    const b = within(dialog).getByRole("group", { name: "Offer B" });
+    expect(within(a).getByLabelText<HTMLInputElement>("Pay").value).toBe("85.00");
+    expect(within(a).getByLabelText<HTMLSelectElement>("Pay type").value).toBe("c2c");
+    expect(within(b).getByLabelText<HTMLInputElement>("Pay").value).toBe("95.00");
   });
 
   it("lets at most 4 offers be compared", async () => {
