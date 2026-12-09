@@ -66,7 +66,18 @@ class MyApplication(BaseModel):
 
 MAX_TAGS = 20
 MAX_BULK = 100
-Tag = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)]
+# One form per tag: "Referral" and "referral" are the same tag. No control characters (NUL breaks
+# Postgres text).
+Tag = Annotated[
+    str,
+    StringConstraints(
+        strip_whitespace=True,
+        to_lower=True,
+        min_length=1,
+        max_length=40,
+        pattern=r"^[^\x00-\x1f\x7f]+$",
+    ),
+]
 ListSort = Literal["changed_desc", "changed_asc"]
 
 

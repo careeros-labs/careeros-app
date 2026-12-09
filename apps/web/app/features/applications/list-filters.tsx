@@ -19,7 +19,7 @@ export function ListFilters({ settings, choose }: ListFiltersProps) {
         className="flex items-end gap-2"
         onSubmit={(event) => {
           event.preventDefault();
-          choose("tag", tag.trim(), "");
+          choose("tag", tag.trim().toLowerCase(), "");
         }}
       >
         <label className="flex flex-col text-small">

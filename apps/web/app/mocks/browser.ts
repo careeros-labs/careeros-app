@@ -48,7 +48,7 @@ function bulkChange(body: BulkUpdateIn, item: BulkUpdateIn["items"][number]): Bu
   if (!current) return { id: item.id, outcome: "not_found", application: null };
   if (current.version !== item.version)
     return { id: item.id, outcome: "conflict", application: null };
-  const tag = body.tag ?? "";
+  const tag = (body.tag ?? "").toLowerCase();
   const next: ApplicationOut = {
     ...current,
     stage: body.stage ?? current.stage,

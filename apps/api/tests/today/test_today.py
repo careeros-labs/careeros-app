@@ -293,6 +293,7 @@ def test_g40_an_empty_account_gets_empty_lists(world: World) -> None:
             "new_matches": 0,
             "saved_not_applied": 0,
             "interviews_soon": 0,
+            "maybe_ghosted": 0,
         },
     }
 
@@ -340,3 +341,45 @@ async def test_co_met_01_today_and_follow_ups_use_one_definition_of_due(
     due = [i["application_id"] for i in follow_ups if i["reason"] == "follow_up"]
     assert [item["id"] for item in today["follow_ups_due"]] == due == [quiet]
     assert today["counts"]["follow_ups_due"] == len(due)
+
+
+async def test_co_int_01_an_archived_applications_interview_is_not_coming_up(
+    ingest_pool: AsyncConnectionPool, world: World, admin_db: str
+) -> None:
+    marker = f"zq{uuid7().hex[-10:]}"
+    await post_jobs(ingest_pool, marker, {"one": ({}, 30)})
+    with signed_in_client(fresh_email()) as client:
+        app = track(client, admin_db, job_ids(client, marker)["one"], "interview", days(1))
+        starts = (datetime.now(UTC) + days(1)).isoformat()
+        made = client.post(
+            f"/api/v1/applications/{app}/rounds",
+            json={"round_type": "vendor_screen", "starts_at": starts, "other_tz": "UTC"},
+        )
+        assert made.status_code == 201, made.text
+        before = client.get(TODAY).json()["counts"]["interviews_soon"]
+        version = client.get(f"/api/v1/applications/{app}").json()["version"]
+        client.post(
+            "/api/v1/applications/bulk",
+            json={"action": "archive", "items": [{"id": app, "version": version}]},
+        )
+        body = client.get(TODAY).json()
+    assert before == 1
+    assert body["interviews_soon"] == []
+    assert body["counts"]["interviews_soon"] == 0
+
+
+async def test_co_trk_01_today_counts_applications_that_look_ghosted(
+    ingest_pool: AsyncConnectionPool, world: World, admin_db: str
+) -> None:
+    marker = f"zq{uuid7().hex[-10:]}"
+    await post_jobs(ingest_pool, marker, {"silent": ({}, 30), "due": ({}, 30)})
+    with signed_in_client(fresh_email()) as client:
+        ids = job_ids(client, marker)
+        silent = track(client, admin_db, ids["silent"], "applied", days(30))
+        track(client, admin_db, ids["due"], "applied", days(8))
+        body = client.get(TODAY).json()
+        follow_ups = client.get("/api/v1/follow-ups").json()["items"]
+    ghosted = [i["application_id"] for i in follow_ups if i["reason"] == "maybe_ghosted"]
+    assert ghosted == [silent]
+    assert body["counts"]["maybe_ghosted"] == len(ghosted)
+    assert silent not in [item["id"] for item in body["follow_ups_due"]]

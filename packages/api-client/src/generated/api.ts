@@ -2007,6 +2007,8 @@ export interface TodayApplication {
 export interface TodayCounts {
   follow_ups_due: number;
   interviews_soon: number;
+  /** Applications the follow-ups rule calls maybe ghosted (GET /follow-ups, reason maybe_ghosted); they are not in follow_ups_due */
+  maybe_ghosted: number;
   new_matches: number;
   saved_not_applied: number;
 }

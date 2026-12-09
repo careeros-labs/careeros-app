@@ -70,6 +70,7 @@ async def today(pool: AsyncConnectionPool, kek: Kek, who: Principal) -> TodayOut
             new_matches=len(matches),
             saved_not_applied=_total(saved),
             interviews_soon=len(soon),
+            maybe_ghosted=sum(item.reason == "maybe_ghosted" for item in everything_due),
         ),
     )
 

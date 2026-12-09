@@ -30,6 +30,10 @@ class TodayCounts(BaseModel):
     new_matches: int
     saved_not_applied: int
     interviews_soon: int
+    maybe_ghosted: int = Field(
+        description="Applications the follow-ups rule calls maybe ghosted (GET /follow-ups, "
+        "reason maybe_ghosted); they are not in follow_ups_due"
+    )
 
 
 class TodayOut(BaseModel):

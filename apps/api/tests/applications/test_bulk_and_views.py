@@ -198,3 +198,48 @@ async def test_views_and_bulk_need_sign_in_and_the_csrf_token(world: World) -> N
         saved = client.post("/api/v1/applications/views", json=VIEW)
     assert (listed.status_code, changed.status_code) == (401, 401)
     assert saved.status_code == 403
+
+
+async def test_co_trk_01_bulk_stage_change_writes_a_timeline_row_per_changed_row(
+    ingest_pool: AsyncConnectionPool, world: World, admin_db: str
+) -> None:
+    marker = await seed(ingest_pool)
+    with signed_in_client("ravi@example.com") as client:
+        first, second, stale = saved_apps(client, marker)[:3]
+        bulk(
+            client,
+            {
+                "action": "set_stage",
+                "stage": "applied",
+                "items": [ref(first), ref(second), ref(stale, 9)],
+            },
+        )
+    with psycopg.connect(admin_db) as conn:
+        rows = conn.execute(
+            "SELECT application_id::text, from_stage, to_stage FROM application_events"
+            " WHERE application_id = ANY(%s::uuid[]) AND to_stage = 'applied'",
+            ([first["id"], second["id"], stale["id"]],),
+        ).fetchall()
+    assert sorted(rows) == sorted(
+        [(first["id"], "saved", "applied"), (second["id"], "saved", "applied")]
+    )
+
+
+async def test_co_trk_01_tags_refuse_control_characters_and_ignore_case(
+    ingest_pool: AsyncConnectionPool, world: World
+) -> None:
+    marker = await seed(ingest_pool)
+    with signed_in_client("meera@example.com") as client:
+        app = saved_apps(client, marker)[0]
+        nul = client.post(
+            "/api/v1/applications/bulk",
+            json={"action": "add_tag", "tag": "a\x00b", "items": [ref(app)]},
+        )
+        listed = client.get("/api/v1/applications", params={"tag": "a\x00b"})
+        upper = bulk(client, {"action": "add_tag", "tag": "Referral", "items": [ref(app)]})
+        lower = bulk(client, {"action": "add_tag", "tag": "referral", "items": [ref(app, 2)]})
+        found = client.get("/api/v1/applications", params={"tag": "REFERRAL"}).json()["items"]
+    assert (nul.status_code, listed.status_code) == (422, 422)
+    assert upper[0]["application"]["tags"] == ["referral"]  # type: ignore[index]
+    assert lower[0]["outcome"] == "unchanged"
+    assert [a["id"] for a in found] == [app["id"]]

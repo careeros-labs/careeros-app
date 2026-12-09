@@ -39,6 +39,7 @@ export function makeToday(overrides: Partial<Omit<TodayOut, "counts">> = {}): To
       new_matches: lists.new_matches.length,
       saved_not_applied: lists.saved_not_applied.length,
       interviews_soon: lists.interviews_soon.length,
+      maybe_ghosted: 0,
     },
   };
 }

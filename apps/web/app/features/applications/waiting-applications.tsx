@@ -24,12 +24,14 @@ function useWaiting() {
 
 export function useWaitingStatus(): BlockStatus {
   const { off, today, waiting } = useWaiting();
-  return off ? "empty" : blockStatus(today, waiting.length);
+  const ghosted = today.data?.counts.maybe_ghosted ?? 0;
+  return off ? "empty" : blockStatus(today, waiting.length + ghosted);
 }
 
 export function WaitingApplications() {
   const { off, today, waiting } = useWaiting();
   if (off) return null;
+  const ghosted = today.data?.counts.maybe_ghosted ?? 0;
   let body;
   if (today.isPending) body = <p className="text-muted">Loading your applications…</p>;
   else if (today.isError) {
@@ -81,6 +83,14 @@ export function WaitingApplications() {
         Waiting on you
       </h2>
       {body}
+      {ghosted > 0 && (
+        // Counted by the same follow-ups rule as the "Maybe ghosted" items on Applications.
+        <Link to="/applications#follow-ups-heading" className="font-medium text-primary underline">
+          {ghosted === 1
+            ? "1 application looks ghosted — review"
+            : `${ghosted} applications look ghosted — review`}
+        </Link>
+      )}
       <Link to="/applications" className="text-small text-primary underline">
         All applications
       </Link>

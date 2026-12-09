@@ -125,7 +125,7 @@ export function BulkBar({ selected, archived, onClear }: BulkBarProps) {
     change.mutate({ ...request, items });
   };
   const chosenStage = knownStage(stage);
-  const cleanTag = tag.trim();
+  const cleanTag = tag.trim().toLowerCase(); // the API keeps tags in lower case
 
   return (
     <section aria-label="Change many at once" className="mb-3 flex flex-col gap-2">

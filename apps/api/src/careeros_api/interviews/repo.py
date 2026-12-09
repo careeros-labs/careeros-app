@@ -15,8 +15,10 @@ _SELECT = sql.SQL(
     " WHERE workspace_id = %s"
 )
 # shortcut: a round without an end counts as one hour long; ask for ends_at if that misleads.
+# Coming up leaves out rounds of archived applications: archived means put away.
 _UPCOMING = sql.SQL(
     "{} AND coalesce(ends_at, starts_at + interval '1 hour') > now()"
+    " AND application_id IN (SELECT id FROM applications WHERE archived_at IS NULL)"
     " ORDER BY starts_at, id LIMIT %s"
 ).format(_SELECT)
 _PAST = sql.SQL(
