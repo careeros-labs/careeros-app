@@ -366,6 +366,20 @@
         "title": "ApplicationUpdateIn",
         "type": "object"
       },
+      "AuthOptionsOut": {
+        "description": "Which sign-in ways this server offers, for the sign-in page (no sign-in needed).",
+        "properties": {
+          "google": {
+            "title": "Google",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "google"
+        ],
+        "title": "AuthOptionsOut",
+        "type": "object"
+      },
       "AuthServerMetadata": {
         "properties": {
           "authorization_endpoint": {
@@ -2694,6 +2708,101 @@
           }
         },
         "title": "LevelFact",
+        "type": "object"
+      },
+      "MailConnectOut": {
+        "properties": {
+          "authorization_url": {
+            "description": "Open this page (a full-page visit) to ask Google",
+            "title": "Authorization Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "authorization_url"
+        ],
+        "title": "MailConnectOut",
+        "type": "object"
+      },
+      "MailStatusOut": {
+        "properties": {
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The connected mailbox",
+            "title": "Address"
+          },
+          "can_connect": {
+            "description": "This server has a Google client and this person may connect Gmail",
+            "title": "Can Connect",
+            "type": "boolean"
+          },
+          "connected": {
+            "title": "Connected",
+            "type": "boolean"
+          },
+          "connected_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Connected At"
+          },
+          "last_sync_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null until mail is read for the first time",
+            "title": "Last Sync At"
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "const": "google",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider"
+          },
+          "scopes": {
+            "description": "What Google allowed; gmail.readonly = read only",
+            "items": {
+              "type": "string"
+            },
+            "title": "Scopes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "connected",
+          "can_connect",
+          "provider",
+          "address",
+          "scopes",
+          "connected_at",
+          "last_sync_at"
+        ],
+        "title": "MailStatusOut",
         "type": "object"
       },
       "MatchIn": {
@@ -6529,6 +6638,48 @@
         ]
       }
     },
+    "/api/v1/auth/options": {
+      "get": {
+        "description": "No sign-in needed. google = true when this server has a Google client id and secret, so\nthe sign-in page can show the Google button.",
+        "operationId": "getAuthOptions",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthOptionsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          }
+        },
+        "summary": "Get Auth Options",
+        "tags": [
+          "identity"
+        ]
+      }
+    },
     "/api/v1/documents/{document_id}": {
       "get": {
         "operationId": "getDocument",
@@ -8170,6 +8321,299 @@
         "summary": "Tailor Resume",
         "tags": [
           "tailor"
+        ]
+      }
+    },
+    "/api/v1/mail": {
+      "delete": {
+        "description": "Forgets the connection here and asks Google to revoke it; done here even when Google cannot\nbe reached. Already disconnected: 204 too.",
+        "operationId": "disconnectMail",
+        "parameters": [
+          {
+            "description": "Also delete the mail data CareerOS kept (none yet: mail is not read)",
+            "in": "query",
+            "name": "delete_data",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Also delete the mail data CareerOS kept (none yet: mail is not read)",
+              "title": "Delete Data",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Disconnect Mail",
+        "tags": [
+          "mail"
+        ]
+      }
+    },
+    "/api/v1/mail/callback/google": {
+      "get": {
+        "description": "Google sends the browser here. Connected: the refresh token is stored sealed and the browser\ngoes to /settings?mail=connected. Otherwise /settings?mail_error= with one of not_configured,\nunauthenticated, acceptance_required, rate_limited, denied, bad_state, wrong_person,\ngoogle_unavailable, bad_token, scope_missing, not_allowed, internal.",
+        "operationId": "finishGmailConnect",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "code",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2000,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Code"
+            }
+          },
+          {
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "State"
+            }
+          },
+          {
+            "in": "query",
+            "name": "error",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Error"
+            }
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "To /settings?mail=connected or /settings?mail_error=<code>"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Finish Gmail Connect",
+        "tags": [
+          "mail"
+        ]
+      }
+    },
+    "/api/v1/mail/connect/google": {
+      "post": {
+        "description": "The Google page that asks to read this person's Gmail (gmail.readonly only, offline,\nPKCE); the web app opens it as a full-page visit. 403 not_allowed when the person's address\nis not on CAREEROS_GMAIL_ALLOWED_EMAILS (empty = nobody); 503 not_configured without a\nGoogle client.",
+        "operationId": "connectGmail",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailConnectOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Connect Gmail",
+        "tags": [
+          "mail"
+        ]
+      }
+    },
+    "/api/v1/mail/status": {
+      "get": {
+        "description": "Whether a mailbox is connected, which one, what Google allowed, and whether this person\nmay connect one.",
+        "operationId": "getMailStatus",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailStatusOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Mail Status",
+        "tags": [
+          "mail"
         ]
       }
     },
@@ -11498,6 +11942,172 @@
           }
         },
         "summary": "Verify Email Sign In",
+        "tags": [
+          "identity"
+        ]
+      }
+    },
+    "/auth/google/callback": {
+      "get": {
+        "description": "Google sends the browser here. Signed in: the session and CSRF cookies are set and the\nbrowser goes to `next`. Otherwise it goes to /sign-in?error= with one of denied, bad_state,\nbad_token, not_allowed, account_conflict (the account is deleted or already linked to\nanother Google account), rate_limited, google_unavailable, not_configured.",
+        "operationId": "finishGoogleSignIn",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "code",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2000,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Code"
+            }
+          },
+          {
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "State"
+            }
+          },
+          {
+            "in": "query",
+            "name": "error",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Error"
+            }
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "To `next`, or to /sign-in?error=<code>"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Finish Google Sign In",
+        "tags": [
+          "identity"
+        ]
+      }
+    },
+    "/auth/google/start": {
+      "get": {
+        "description": "Sends the browser to Google (scope \"openid email\" only). `next` is a path on this site to\nopen after sign-in; anything else means Today. 503 not_configured when this server has no\nGoogle client id and secret.",
+        "operationId": "startGoogleSignIn",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "next",
+            "required": false,
+            "schema": {
+              "default": "/",
+              "maxLength": 2000,
+              "title": "Next",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "To Google's sign-in page"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Start Google Sign In",
         "tags": [
           "identity"
         ]

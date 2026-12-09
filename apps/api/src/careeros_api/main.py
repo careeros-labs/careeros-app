@@ -4,6 +4,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path, PurePath
 
+import httpx2
 from fastapi import APIRouter, FastAPI
 from pydantic import BaseModel
 from starlette.exceptions import HTTPException
@@ -15,12 +16,14 @@ from careeros_api.account.router import router as account_router
 from careeros_api.applications.router import router as applications_router
 from careeros_api.export.router import router as export_router
 from careeros_api.followups.router import router as followups_router
+from careeros_api.identity.google import KeyCache
 from careeros_api.identity.oauth_router import router as oauth_router
 from careeros_api.identity.router import router as identity_router
 from careeros_api.insights.router import router as insights_router
 from careeros_api.interviews.router import router as interviews_router
 from careeros_api.jobs.router import router as jobs_router
 from careeros_api.jobs.saved.router import router as saved_searches_router
+from careeros_api.mail.router import router as mail_router
 from careeros_api.platform import crypto, errors, legal_log
 from careeros_api.platform.db import make_pool
 from careeros_api.platform.logs import drop_query_strings
@@ -70,7 +73,12 @@ def mount_web(app: FastAPI, web_dir: Path) -> None:
     app.mount("/", WebApp(directory=web_dir, html=True), name="web")
 
 
-def create_app(settings: Settings | None = None, mailer: Mailer | None = None) -> FastAPI:
+def create_app(
+    settings: Settings | None = None,
+    mailer: Mailer | None = None,
+    google_http: httpx2.AsyncClient | None = None,
+) -> FastAPI:
+    """google_http: how the API talks to Google; tests pass a fake."""
     settings = settings or get_settings()
 
     @asynccontextmanager
@@ -91,6 +99,10 @@ def create_app(settings: Settings | None = None, mailer: Mailer | None = None) -
         app.state.kek = crypto.load_kek(settings)
         app.state.mailer = mailer or mailer_for(settings)
         app.state.legal_key = legal_log.load_key(settings)
+        app.state.google_http = google_http or httpx2.AsyncClient(
+            timeout=httpx2.Timeout(10.0), follow_redirects=False
+        )
+        app.state.google_keys = KeyCache()
         app.state.pool = make_pool(settings.database_url)
         await app.state.pool.open()
         try:
@@ -98,6 +110,8 @@ def create_app(settings: Settings | None = None, mailer: Mailer | None = None) -
             yield
         finally:
             await app.state.pool.close()
+            if google_http is None:
+                await app.state.google_http.aclose()
 
     # Outside dev there is no public contract or docs page (/docs and /redoc need openapi_url).
     # `make gen` still works: app.openapi() builds the contract either way.
@@ -125,6 +139,7 @@ def create_app(settings: Settings | None = None, mailer: Mailer | None = None) -
     app.include_router(today_router, responses=errors.COUNTED)
     app.include_router(export_router, responses=errors.COUNTED)
     app.include_router(account_router, responses=errors.COUNTED)
+    app.include_router(mail_router, responses=errors.COUNTED)
     app.add_middleware(SecurityHeaders, env=settings.env, web_dir=settings.web_dir)
     if settings.web_dir is not None:
         mount_web(app, settings.web_dir)

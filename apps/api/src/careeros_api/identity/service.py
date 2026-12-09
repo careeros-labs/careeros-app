@@ -9,6 +9,7 @@ from psycopg import AsyncConnection
 from psycopg_pool import AsyncConnectionPool
 
 from careeros_api.identity import repo
+from careeros_api.identity.google import GoogleError
 from careeros_api.identity.schemas import MeOut
 from careeros_api.identity.tokens import digest, new_secret
 from careeros_api.platform import legal_log
@@ -75,10 +76,42 @@ async def sign_in_with_link(
             # Re-check the invite list: someone may have been removed since the link was sent.
             if email is None or email not in settings.allowed_email_set:
                 raise LinkExpiredError
-            user_id, workspace_id = await repo.sign_in(conn, "email", email, email)
+            found = await repo.sign_in(conn, "email", email, email)
+        if found is None:
+            raise LinkExpiredError
     except LinkExpiredError:
         await legal_log.record("auth.failed", "denied")
         raise
+    return await _new_session(pool, *found, user_agent)
+
+
+async def sign_in_with_google(
+    pool: AsyncConnectionPool, settings: Settings, subject: str, email: str, user_agent: str | None
+) -> NewSession:
+    """`email` must be one Google verified. GoogleError not_allowed when the account is not on the
+    invite list; account_conflict when the account is deleted or already linked to another Google
+    account.
+
+    An account already linked to this Google subject is checked by its own sign-in address, so a
+    person whose Google address changed still reaches their account.
+    """
+    try:
+        async with scoped_tx(pool, user_id=None, workspace_id=None) as conn:
+            linked = await repo.account_email(conn, "google", subject)
+            if (linked or email).lower() not in settings.allowed_email_set:
+                raise GoogleError("not_allowed")
+            found = await repo.sign_in(conn, "google", subject, email)
+        if found is None:
+            raise GoogleError("account_conflict")
+    except GoogleError:
+        await legal_log.record("auth.failed", "denied")
+        raise
+    return await _new_session(pool, *found, user_agent)
+
+
+async def _new_session(
+    pool: AsyncConnectionPool, user_id: UUID, workspace_id: UUID, user_agent: str | None
+) -> NewSession:
     cookie_value = new_secret()
     principal = Principal(user_id, workspace_id, digest(cookie_value))
     async with scoped_tx(pool, user_id=user_id, workspace_id=workspace_id) as conn:
@@ -127,7 +160,7 @@ async def get_me(pool: AsyncConnectionPool, settings: Settings, principal: Princ
         name=name,
         role=role,
         workspace_id=principal.workspace_id,
-        flags=FEATURE_FLAGS,
+        flags=FEATURE_FLAGS | {"google_sign_in": settings.google_sign_in},
         needs_acceptance=not accepted,
     )
 
