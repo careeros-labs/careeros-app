@@ -6,12 +6,25 @@ Every query also filters on workspace_id; row-level security is the backstop, no
 from typing import Any
 from uuid import UUID
 
-from psycopg import AsyncConnection
+from psycopg import AsyncConnection, sql
 from psycopg.rows import dict_row
+
+# What counts as a reply from the other side: a move into one of these stages, or a "they
+# replied" row. One rule for follow-ups, insights and Today; e = an application_events row.
+REPLY_STAGES = (
+    "screening",
+    "assessment",
+    "interview",
+    "offer",
+    "negotiating",
+    "accepted",
+    "rejected",
+)
+REPLY_EVENT = "(e.to_stage = ANY(%(reply)s) OR e.type = 'reply_received')"
 
 # Ported from careeros careeros/applications/events.py: a follow-up sent or a real reply answers
 # the reminder only when it came after the current stage began; a snooze counts the same way.
-_ACTIVITY = """
+_ACTIVITY = sql.SQL("""
 SELECT a.id, a.stage,
   greatest(a.stage_changed_at,
            max(e.at) FILTER (WHERE e.type <> 'follow_up_snoozed'),
@@ -20,13 +33,13 @@ SELECT a.id, a.stage,
   ) AS last_activity_at,
   max((e.data->>'remind_on')::date)
     FILTER (WHERE e.type = 'follow_up_snoozed' AND e.at >= a.stage_changed_at) AS snoozed_until,
-  coalesce(bool_or(e.type IN ('follow_up_sent', 'reply_received')
+  coalesce(bool_or((e.type = 'follow_up_sent' OR {reply})
                    AND e.at >= a.stage_changed_at), false) AS answered
 FROM applications a
 LEFT JOIN application_events e ON e.workspace_id = a.workspace_id AND e.application_id = a.id
-WHERE a.workspace_id = %s AND a.user_id = %s AND a.stage = ANY(%s)
+WHERE a.workspace_id = %(workspace_id)s AND a.user_id = %(user_id)s AND a.stage = ANY(%(stages)s)
 GROUP BY a.id
-"""
+""").format(reply=sql.SQL(REPLY_EVENT))
 
 
 async def activity(
@@ -34,7 +47,15 @@ async def activity(
 ) -> list[dict[str, Any]]:
     """Per application in these stages: its last sign of life, snooze day, and whether answered."""
     async with conn.cursor(row_factory=dict_row) as cur:
-        await cur.execute(_ACTIVITY, (workspace_id, user_id, stages))
+        await cur.execute(
+            _ACTIVITY,
+            {
+                "workspace_id": workspace_id,
+                "user_id": user_id,
+                "stages": stages,
+                "reply": list(REPLY_STAGES),
+            },
+        )
         return await cur.fetchall()
 
 

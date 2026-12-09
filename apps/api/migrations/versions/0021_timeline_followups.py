@@ -5,7 +5,12 @@ a stage change, a note, a follow-up sent, a reply received, a follow-up snoozed,
 added. Rows from before are stage changes (the default). The app may still only read and add rows,
 never change or delete them, so the log stays append-only. A note is the user's own words, so it
 is stored only sealed (`note_enc`, the data key of the application's owner). `data` holds small,
-non-private facts such as the snooze date or the round's type and time.
+non-private facts such as the snooze date or the round. `idempotency_key` makes a repeated
+request (same Idempotency-Key header) add one row, not two.
+
+The two CHECK constraints are added NOT VALID and validated in this same transaction. That is safe
+here: ADD COLUMN above already holds the ACCESS EXCLUSIVE lock on application_events until commit,
+so VALIDATE adds no new lock, only one read of a small table (a few rows per application).
 
 `follow_up_settings` keeps each person's two waits: days of silence before a follow-up is due
 (default 7) and before CareerOS suggests "maybe ghosted" (default 21). No row = the defaults.
@@ -25,7 +30,8 @@ SET LOCAL statement_timeout = '60s';
 ALTER TABLE application_events
   ADD COLUMN type text NOT NULL DEFAULT 'stage_changed',
   ADD COLUMN note_enc bytea,
-  ADD COLUMN data jsonb;
+  ADD COLUMN data jsonb,
+  ADD COLUMN idempotency_key uuid;
 -- Only stage changes carry a stage now; every reader of to_stage ships in this release.
 -- squawk-ignore ban-drop-not-null
 ALTER TABLE application_events ALTER COLUMN to_stage DROP NOT NULL;
@@ -34,6 +40,14 @@ ALTER TABLE application_events ADD CONSTRAINT application_events_type_check
                   'follow_up_snoozed', 'round_added')) NOT VALID;
 ALTER TABLE application_events ADD CONSTRAINT application_events_stage_only_on_changes
   CHECK ((type = 'stage_changed') = (to_stage IS NOT NULL)) NOT VALID;
+-- squawk-ignore constraint-missing-not-valid
+ALTER TABLE application_events VALIDATE CONSTRAINT application_events_type_check;
+-- squawk-ignore constraint-missing-not-valid
+ALTER TABLE application_events VALIDATE CONSTRAINT application_events_stage_only_on_changes;
+-- Built under the lock above; the table is small (see the docstring).
+-- squawk-ignore require-concurrent-index-creation
+CREATE UNIQUE INDEX application_events_idempotency_key ON application_events
+  (workspace_id, idempotency_key) WHERE idempotency_key IS NOT NULL;
 
 CREATE TABLE follow_up_settings (
   workspace_id uuid NOT NULL REFERENCES workspaces ON DELETE CASCADE,

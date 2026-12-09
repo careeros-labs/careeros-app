@@ -2,6 +2,7 @@
 
 from datetime import UTC, datetime, timedelta
 from typing import Any
+from uuid import uuid7
 
 import psycopg
 import pytest
@@ -134,3 +135,32 @@ async def test_co_trk_01_notes_are_sealed_at_rest_and_the_log_is_append_only(
         pytest.raises(psycopg.errors.InsufficientPrivilege),
     ):
         conn.execute("UPDATE application_events SET at = now() WHERE id = %s", (made["id"],))
+
+
+async def test_co_trk_01_the_same_idempotency_key_adds_one_row(
+    ingest_pool: AsyncConnectionPool, world: World, admin_db: str
+) -> None:
+    marker = await seed(ingest_pool)
+    key = {"Idempotency-Key": str(uuid7())}
+    body = {"type": "follow_up_sent", "note": "Emailed Priya."}
+    with signed_in_client("ravi@example.com") as client:
+        app = saved(client, marker)
+        path = f"/api/v1/applications/{app['id']}/events"
+        first = client.post(path, json=body, headers=key)
+        again = client.post(path, json=body, headers=key)
+        other_body = client.post(path, json={"type": "note", "note": "x"}, headers=key)
+        not_uuid = client.post(path, json=body, headers={"Idempotency-Key": "abc"})
+    with psycopg.connect(admin_db) as conn:
+        found = conn.execute(
+            "SELECT count(*) FROM application_events WHERE application_id = %s"
+            " AND type = 'follow_up_sent'",
+            (app["id"],),
+        ).fetchone()
+    assert (first.status_code, again.status_code) == (201, 200)
+    assert again.json() == first.json()
+    assert again.headers["idempotent-replayed"] == "true"
+    assert "idempotent-replayed" not in first.headers
+    assert found == (1,)
+    assert other_body.status_code == 422
+    assert other_body.json()["error"]["code"] == "idempotency_key_reused"
+    assert not_uuid.status_code == 422

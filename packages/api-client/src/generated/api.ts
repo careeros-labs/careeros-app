@@ -2303,6 +2303,8 @@ export const getAddApplicationEventUrl = (applicationId: string,) => {
 /**
  * Add a note, "I sent a follow-up", "they replied", or "remind me on" a day (follow_up_snoozed
  * with remind_on, at most 60 days ahead). Never changes the stage: that is updateApplication.
+ * Optional Idempotency-Key (a UUID): the same key again gives the first row, 200 and
+ * Idempotent-Replayed: true; the same key with another request is 422 idempotency_key_reused.
  * @summary Add Event
  */
 export const addApplicationEvent = async (applicationId: string,
@@ -2358,6 +2360,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     /**
  * Add a note, "I sent a follow-up", "they replied", or "remind me on" a day (follow_up_snoozed
  * with remind_on, at most 60 days ahead). Never changes the stage: that is updateApplication.
+ * Optional Idempotency-Key (a UUID): the same key again gives the first row, 200 and
+ * Idempotent-Replayed: true; the same key with another request is 422 idempotency_key_reused.
  * @summary Add Event
  */
 export const useAddApplicationEvent = <TError = ErrorOut,

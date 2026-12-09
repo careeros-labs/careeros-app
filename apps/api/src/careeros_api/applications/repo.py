@@ -177,22 +177,36 @@ async def _record(
 _EVENT = sql.SQL("id, type, at, actor, from_stage, to_stage, note_enc, data")
 
 
-async def add_event(conn: AsyncConnection, values: dict[str, Any]) -> dict[str, Any]:
-    """Adds one timeline row. The log is append-only: the app can never change or delete a row."""
+async def add_event(conn: AsyncConnection, values: dict[str, Any]) -> dict[str, Any] | None:
+    """Adds one timeline row; None when its Idempotency-Key was used before. The log is
+    append-only: the app can never change or delete a row."""
     async with conn.cursor(row_factory=dict_row) as cur:
         await cur.execute(
             sql.SQL(
                 "INSERT INTO application_events"
-                " (id, workspace_id, application_id, actor, type, note_enc, data)"
+                " (id, workspace_id, application_id, actor, type, note_enc, data, idempotency_key)"
                 " VALUES (%(id)s, %(workspace_id)s, %(application_id)s, 'user', %(type)s,"
-                " %(note_enc)s, %(data)s) RETURNING {}"
+                " %(note_enc)s, %(data)s, %(idempotency_key)s)"
+                " ON CONFLICT (workspace_id, idempotency_key) WHERE idempotency_key IS NOT NULL"
+                " DO NOTHING RETURNING {}"
             ).format(_EVENT),
             {**values, "data": Jsonb(values["data"]) if values["data"] else None},
         )
-        row = await cur.fetchone()
-    if row is None:
-        raise RuntimeError("timeline row not returned")
-    return row
+        return await cur.fetchone()
+
+
+async def event_by_key(
+    conn: AsyncConnection, workspace_id: UUID, key: UUID
+) -> dict[str, Any] | None:
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(
+            sql.SQL(
+                "SELECT {}, application_id FROM application_events"
+                " WHERE workspace_id = %s AND idempotency_key = %s"
+            ).format(_EVENT),
+            (workspace_id, key),
+        )
+        return await cur.fetchone()
 
 
 async def timeline(

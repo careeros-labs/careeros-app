@@ -1,7 +1,7 @@
 """Follow-ups due and "maybe ghosted" suggestions, from the days of silence on an application."""
 
 from datetime import UTC, date, datetime, timedelta
-from typing import Any
+from typing import Any, get_args
 from uuid import UUID
 
 import psycopg
@@ -9,6 +9,8 @@ import pytest
 from fastapi.testclient import TestClient
 from psycopg_pool import AsyncConnectionPool
 
+from careeros_api.applications import ApplicationStage
+from careeros_api.followups import REPLY_EVENT, REPLY_STAGES
 from careeros_api.followups.service import due
 from careeros_api.followups.service import follow_ups_due as rule_for_today
 from careeros_api.platform.db import scoped_tx
@@ -183,3 +185,27 @@ async def test_co_trk_04_the_rule_for_today_takes_the_day_it_is_given(
         )
     assert UUID(app) not in {f.application_id for f in now}
     assert UUID(app) in {f.application_id for f in week}
+
+
+def test_co_trk_04_reply_stages_are_real_stages() -> None:
+    assert set(REPLY_STAGES) <= set(get_args(ApplicationStage))
+    assert "%(reply)s" in REPLY_EVENT
+
+
+async def test_co_trk_04_a_move_into_a_reply_stage_or_a_reply_stops_the_nudge(
+    ingest_pool: AsyncConnectionPool, world: World, admin_db: str
+) -> None:
+    marker = await seed(ingest_pool)
+    with signed_in_client("ravi@example.com") as client:
+        moved, replied = applied(client, marker, 0), applied(client, marker, 1)
+        client.patch(
+            f"/api/v1/applications/{moved}",
+            json={"stage": "screening"},
+            headers={"If-Match": '"2"'},
+        )
+        client.post(f"/api/v1/applications/{replied}/events", json={"type": "reply_received"})
+        age(admin_db, moved, 8)
+        age(admin_db, replied, 8)
+        found = listed(client)
+    assert moved not in found  # screening = they answered
+    assert replied not in found

@@ -4903,7 +4903,7 @@
     },
     "/api/v1/applications/{application_id}/events": {
       "post": {
-        "description": "Add a note, \"I sent a follow-up\", \"they replied\", or \"remind me on\" a day (follow_up_snoozed\nwith remind_on, at most 60 days ahead). Never changes the stage: that is updateApplication.",
+        "description": "Add a note, \"I sent a follow-up\", \"they replied\", or \"remind me on\" a day (follow_up_snoozed\nwith remind_on, at most 60 days ahead). Never changes the stage: that is updateApplication.\nOptional Idempotency-Key (a UUID): the same key again gives the first row, 200 and\nIdempotent-Replayed: true; the same key with another request is 422 idempotency_key_reused.",
         "operationId": "addApplicationEvent",
         "parameters": [
           {
@@ -4914,6 +4914,23 @@
               "format": "uuid",
               "title": "Application Id",
               "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
             }
           }
         ],

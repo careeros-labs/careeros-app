@@ -24,7 +24,7 @@ from careeros_api.identity import Principal
 from careeros_api.platform import crypto
 from careeros_api.platform.crypto import Kek
 from careeros_api.platform.db import scoped_tx
-from careeros_api.platform.errors import ConflictError, NotFoundError
+from careeros_api.platform.errors import ConflictError, IdempotencyKeyReusedError, NotFoundError
 from careeros_api.platform.pagination import read_cursor, write_cursor
 
 
@@ -204,9 +204,15 @@ def _workplace(value: str | None) -> JobWorkplace | None:
 
 
 async def add_event(
-    pool: AsyncConnectionPool, kek: Kek, who: Principal, application_id: UUID, body: EventIn
-) -> TimelineEventOut:
-    """A note, a follow-up sent, a reply received or a snooze. Never moves the stage."""
+    pool: AsyncConnectionPool,
+    kek: Kek,
+    who: Principal,
+    application_id: UUID,
+    body: EventIn,
+    key: UUID | None,
+) -> tuple[TimelineEventOut, bool]:
+    """A note, a follow-up sent, a reply received or a snooze. Never moves the stage.
+    Returns the row and whether it is new: a repeated Idempotency-Key gives the first row."""
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         owner = await repo.owner(conn, who.workspace_id, application_id)
         if owner is None:
@@ -225,9 +231,24 @@ async def add_event(
                 "type": body.type,
                 "note_enc": sealed,
                 "data": {"remind_on": body.remind_on.isoformat()} if body.remind_on else None,
+                "idempotency_key": key,
             },
         )
-    return _event_out(row, body.note)
+        if row is not None:
+            return _event_out(row, body.note), True
+        # shortcut: keys are kept with their row for good, not 24 hours; fine for a timeline.
+        earlier = await repo.event_by_key(conn, who.workspace_id, key) if key else None
+        if earlier is None:
+            raise RuntimeError("timeline row with this key vanished")
+        same = earlier["application_id"] == application_id
+        out = _event_out(earlier, await _note(conn, kek, who, owner, earlier) if same else None)
+        if not same or (out.type, out.note, out.remind_on) != (
+            body.type,
+            body.note,
+            body.remind_on,
+        ):
+            raise IdempotencyKeyReusedError
+        return out, False
 
 
 async def round_added(
@@ -243,6 +264,7 @@ async def round_added(
             "type": "round_added",
             "note_enc": None,
             "data": {"round_id": str(round_id)},
+            "idempotency_key": None,
         },
     )
 
@@ -263,6 +285,15 @@ async def timeline(
         note = crypto.unseal(dek, sealed, _note_ad(who, owner, row["id"])) if sealed else None
         items.append(_event_out(row, note.decode() if note else None))
     return TimelineOut(items=items)
+
+
+async def _note(
+    conn: AsyncConnection, kek: Kek, who: Principal, owner: UUID, row: dict[str, Any]
+) -> str | None:
+    if not row["note_enc"]:
+        return None
+    dek = await crypto.data_key(conn, kek, owner)
+    return crypto.unseal(dek, row["note_enc"], _note_ad(who, owner, row["id"])).decode()
 
 
 def _note_ad(who: Principal, owner: UUID, event_id: UUID) -> bytes:

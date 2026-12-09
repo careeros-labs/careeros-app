@@ -122,12 +122,25 @@ async def get_timeline(application_id: UUID, request: Request, who: Reader) -> T
 
 @router.post("/{application_id}/events", operation_id="addApplicationEvent", status_code=201)
 async def add_event(
-    application_id: UUID, body: EventIn, request: Request, who: Writer
+    application_id: UUID,
+    body: EventIn,
+    request: Request,
+    response: Response,
+    who: Writer,
+    idempotency_key: Annotated[UUID | None, Header(alias="Idempotency-Key")] = None,
 ) -> TimelineEventOut:
     """Add a note, "I sent a follow-up", "they replied", or "remind me on" a day (follow_up_snoozed
-    with remind_on, at most 60 days ahead). Never changes the stage: that is updateApplication."""
+    with remind_on, at most 60 days ahead). Never changes the stage: that is updateApplication.
+    Optional Idempotency-Key (a UUID): the same key again gives the first row, 200 and
+    Idempotent-Replayed: true; the same key with another request is 422 idempotency_key_reused."""
     state = request.app.state
-    return await service.add_event(state.pool, state.kek, who, application_id, body)
+    made, created = await service.add_event(
+        state.pool, state.kek, who, application_id, body, idempotency_key
+    )
+    if not created:
+        response.status_code = 200
+        response.headers["Idempotent-Replayed"] = "true"
+    return made
 
 
 def _version(if_match: str) -> int:
