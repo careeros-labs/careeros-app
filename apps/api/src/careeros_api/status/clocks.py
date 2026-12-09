@@ -191,14 +191,20 @@ def days_without_work(
     date) wins: only the days after it are added. Overlapping work counts once."""
     first = opt_start if sevis is None else max(opt_start, sevis[1] + timedelta(days=1))
     base = 0 if sevis is None else sevis[0]
-    # shortcut: one step per day; at most a few hundred days per person.
-    count = 0
-    day = first
-    while day <= today:
-        if not any(start <= day <= end for start, end in worked):
-            count += 1
-        day += timedelta(days=1)
-    return base + count
+    if today < first:
+        return base
+    # Worked periods cut to the counted window, sorted and merged, so overlaps count once.
+    covered = 0
+    last_end: date | None = None
+    for start, end in sorted((max(s, first), min(e, today)) for s, e in worked):
+        if start > end:
+            continue
+        if last_end is not None and start <= last_end:
+            start = last_end + timedelta(days=1)
+        if start <= end:
+            covered += (end - start).days + 1
+        last_end = end if last_end is None else max(last_end, end)
+    return base + (today - first).days + 1 - covered
 
 
 def _unemployment_ad(who: Principal, column: str, row_id: UUID) -> bytes:

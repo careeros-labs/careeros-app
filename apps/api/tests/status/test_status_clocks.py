@@ -245,3 +245,14 @@ def test_l1_the_opt_start_and_the_dso_count_are_sealed(world: World, admin_db: s
     assert row is not None
     assert b"2027" not in bytes(row[0])
     assert b"days" not in bytes(row[1])
+
+
+def test_l1_nested_and_earlier_work_periods_are_cut_and_counted_once() -> None:
+    start = date(2027, 6, 1)
+    worked = [
+        (date(2027, 5, 1), date(2027, 6, 5)),  # began before OPT: only 1 to 5 Jun count
+        (date(2027, 6, 10), date(2027, 6, 30)),
+        (date(2027, 6, 12), date(2027, 6, 14)),  # inside the one above
+    ]
+    # 1 to 30 Jun is 30 days; 5 + 21 worked days leave 4.
+    assert clocks.days_without_work(start, date(2027, 6, 30), worked=worked) == 4
