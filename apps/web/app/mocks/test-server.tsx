@@ -43,6 +43,8 @@ export const server = setupServer(
     HttpResponse.json({ follow_up_days: 7, ghost_days: 21 }),
   ),
   http.get("/api/v1/sources/health", () => HttpResponse.json([])),
+  // No applications, unless a test says otherwise.
+  http.get("/api/v1/applications", () => HttpResponse.json({ items: [], next_cursor: null })),
   // Nothing to widen, unless a test says otherwise.
   http.get("/api/v1/insights/what-if", () =>
     HttpResponse.json({ days: 7, matches: 0, changes: [] }),

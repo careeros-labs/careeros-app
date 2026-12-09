@@ -4,7 +4,7 @@ import {
   confirmMailSuggestion,
   dismissMailSuggestion,
 } from "@careeros/api-client";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { type QueryClient, useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { PrimaryButton, SecondaryButton } from "../../components/button";
 import { STAGE_LABELS } from "../../lib/stages";
@@ -29,6 +29,13 @@ function question(s: MailSuggestionOut): { text: string; yes: string } {
   return { text: `Interview on ${time}`, yes: "Add to my interviews" };
 }
 
+/** The list and the opened mail both show a mail's link and suggestions; refresh both. */
+export function refreshMail(queryClient: QueryClient) {
+  void queryClient.invalidateQueries({
+    predicate: (q) => String(q.queryKey[0]).startsWith("/api/v1/mail/messages"),
+  });
+}
+
 /** One suggestion from a mail: nothing changes until the person says yes. */
 export function SuggestionRow({
   suggestion,
@@ -38,11 +45,7 @@ export function SuggestionRow({
   yes?: string;
 }) {
   const queryClient = useQueryClient();
-  // The list and the opened mail both show suggestions; refresh both.
-  const done = () =>
-    void queryClient.invalidateQueries({
-      predicate: (q) => String(q.queryKey[0]).startsWith("/api/v1/mail/messages"),
-    });
+  const done = () => refreshMail(queryClient);
   const version = suggestion.application?.version;
   const confirm = useMutation({
     mutationFn: () =>

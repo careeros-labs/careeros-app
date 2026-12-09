@@ -19,6 +19,7 @@ from careeros_api.mail.schemas import (
     MailConnectOut,
     MailDraftIn,
     MailDraftOut,
+    MailLinkIn,
     MailMessageDetailOut,
     MailMessageListOut,
     MailMessageOut,
@@ -258,6 +259,20 @@ async def get_mail_message(
     state = request.app.state
     google = inbox.Google(state.settings, state.google_http)
     return await inbox.message(state.pool, state.kek, google, who, mail_id)
+
+
+@router.patch("/messages/{mail_id}", operation_id="updateMailMessage", responses=INBOX_ERRORS)
+async def update_mail_message(
+    mail_id: UUID,
+    body: MailLinkIn,
+    request: Request,
+    who: Annotated[Principal, Depends(signed_in_write)],
+) -> MailMessageOut:
+    """Link the mail to one of your own applications, change the link, or remove it with null
+    (cookie + CSRF). A linked interview mail's round can then be added. 404 not_found when the
+    mail or the application is not yours. Returns the mail as it is now."""
+    state = request.app.state
+    return await inbox.link(state.pool, state.kek, who, mail_id, body.application_id)
 
 
 @router.post(

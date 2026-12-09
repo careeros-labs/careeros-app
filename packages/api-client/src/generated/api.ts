@@ -1610,6 +1610,11 @@ export interface MailDraftOut {
   used: string[];
 }
 
+export interface MailLinkIn {
+  /** One of the person's own applications; null removes the link */
+  application_id: string | null;
+}
+
 export type MailMessageDetailOutCategory = typeof MailMessageDetailOutCategory[keyof typeof MailMessageDetailOutCategory];
 
 
@@ -8992,6 +8997,87 @@ export function useGetMailMessage<TData = Awaited<ReturnType<typeof getMailMessa
 
 
 
+
+export const getUpdateMailMessageUrl = (mailId: string,) => {
+
+
+
+
+  return `/api/v1/mail/messages/${mailId}`
+}
+
+/**
+ * Link the mail to one of your own applications, change the link, or remove it with null
+ * (cookie + CSRF). A linked interview mail's round can then be added. 404 not_found when the
+ * mail or the application is not yours. Returns the mail as it is now.
+ * @summary Update Mail Message
+ */
+export const updateMailMessage = async (mailId: string,
+    mailLinkIn: MailLinkIn, options?: Parameters<typeof apiFetch>[1]): Promise<MailMessageOut> => {
+
+  return apiFetch<MailMessageOut>(getUpdateMailMessageUrl(mailId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(mailLinkIn)
+  }
+);}
+
+
+
+
+
+export const getUpdateMailMessageMutationKey = () => ['updateMailMessage'] as const;
+
+export const getUpdateMailMessageMutationOptions = <TError = ErrorOut | HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateMailMessage>>, TError,UpdateMailMessageMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateMailMessage>>, TError,UpdateMailMessageMutationVariables, TContext> => {
+
+const mutationKey = getUpdateMailMessageMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateMailMessage>>, UpdateMailMessageMutationVariables> = (props) => {
+          const {mailId,data} = props ?? {};
+
+          return  updateMailMessage(mailId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateMailMessageMutationResult = NonNullable<Awaited<ReturnType<typeof updateMailMessage>>>
+    export type UpdateMailMessageMutationBody = MailLinkIn
+    export type UpdateMailMessageMutationError = ErrorOut | HTTPValidationError
+    export type UpdateMailMessageMutationVariables = {mailId: string;data: MailLinkIn}
+
+    /**
+ * Link the mail to one of your own applications, change the link, or remove it with null
+ * (cookie + CSRF). A linked interview mail's round can then be added. 404 not_found when the
+ * mail or the application is not yours. Returns the mail as it is now.
+ * @summary Update Mail Message
+ */
+export const useUpdateMailMessage = <TError = ErrorOut | HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateMailMessage>>, TError,UpdateMailMessageMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateMailMessage>>,
+        TError,
+        UpdateMailMessageMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateMailMessageMutationOptions(options), queryClient);
+    }
 
 export const getDraftMailReplyUrl = (mailId: string,) => {
 
