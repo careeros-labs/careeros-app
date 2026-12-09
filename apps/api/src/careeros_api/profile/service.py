@@ -15,7 +15,7 @@ from psycopg import AsyncConnection
 from psycopg_pool import AsyncConnectionPool
 
 from careeros_api.identity import Principal, account_of
-from careeros_api.platform import crypto
+from careeros_api.platform import crypto, legal_log
 from careeros_api.platform.crypto import Kek
 from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.errors import ConsentRequiredError, NotFoundError, UrlNotAllowedError
@@ -90,9 +90,11 @@ async def put_preferences(
         owner = await repo.profile_owner(conn, who.workspace_id, profile_id)
         if owner is None:
             raise NotFoundError
+        had = await _consent(conn, kek, who.workspace_id, (profile_id, owner), WORK_STATUS_KEYS[1])
         if wanted.work_status is None:
             await repo.forget(conn, who.workspace_id, profile_id, WORK_STATUS_KEYS)
         await _write_facts(conn, kek, who, (profile_id, owner), PREFIX, new_values, SEALED_KEYS)
+    await _log_consent(who, profile_id, "work_status", had, wanted.work_status_consent)
     return Preferences.model_validate(new_values)
 
 
@@ -195,10 +197,12 @@ async def put_contact(
         owner = await repo.profile_owner(conn, who.workspace_id, profile_id)
         if owner is None:
             raise NotFoundError
+        had = await _consent(conn, kek, who.workspace_id, (profile_id, owner), PHONE_KEYS[1])
         if wanted.phone is None:
             await repo.forget(conn, who.workspace_id, profile_id, PHONE_KEYS)
         sealed = frozenset(CONTACT + name for name in new_values)
         await _write_facts(conn, kek, who, (profile_id, owner), CONTACT, new_values, sealed)
+    await _log_consent(who, profile_id, "phone", had, wanted.phone_consent)
     return wanted
 
 
@@ -298,6 +302,28 @@ async def _write_facts(
             (who.workspace_id, profile_id, who.user_id),
             (fact_id, key, stored, sealed),
             previous,
+        )
+
+
+async def _consent(
+    conn: AsyncConnection, kek: Kek, workspace_id: UUID, profile: tuple[UUID, UUID], key: str
+) -> bool:
+    """The stored yes/no of one consent key. The key is the whole prefix, so the sensitive value
+    next to it is never opened here."""
+    found = (await _open_facts(conn, kek, workspace_id, *profile, key)).get(key)
+    return bool(found and found[2])
+
+
+async def _log_consent(who: Principal, profile_id: UUID, kind: str, had: bool, now: bool) -> None:
+    """Only a change is a legal event: the OK given, or taken back."""
+    if had != now:
+        await legal_log.record(
+            "consent.given" if now else "consent.withdrawn",
+            "ok",
+            actor_id=who.user_id,
+            workspace_id=who.workspace_id,
+            object_type=kind,
+            object_id=profile_id,
         )
 
 

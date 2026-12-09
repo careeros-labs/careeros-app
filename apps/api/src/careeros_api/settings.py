@@ -22,6 +22,9 @@ class Settings(BaseSettings):
     # The master key (KEK) that locks each person's data key: 32 random bytes, base64. Required,
     # dev too; changing it makes stored resumes and work status unreadable (platform/crypto.py).
     data_key: SecretStr | None = None
+    # The legal log's own key (32 random bytes, base64), never the same as data_key: it seals the
+    # caller's IP address in each legal-log row. Required outside dev (platform/legal_log.py).
+    legal_log_key: SecretStr | None = None
     # Public address of the web app, used in emailed links.
     public_url: str = "http://localhost:5173"
     # Public address of this API, used where a mail program calls it (one-click unsubscribe).

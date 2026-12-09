@@ -12,7 +12,7 @@ from careeros_api.insights.router import router as insights_router
 from careeros_api.interviews.router import router as interviews_router
 from careeros_api.jobs.router import router as jobs_router
 from careeros_api.jobs.saved.router import router as saved_searches_router
-from careeros_api.platform import crypto, errors
+from careeros_api.platform import crypto, errors, legal_log
 from careeros_api.platform.db import make_pool
 from careeros_api.platform.logs import drop_query_strings
 from careeros_api.platform.mail import Mailer, mailer_for
@@ -54,6 +54,7 @@ def create_app(settings: Settings | None = None, mailer: Mailer | None = None) -
         )
         app.state.kek = crypto.load_kek(settings)
         app.state.mailer = mailer or mailer_for(settings)
+        app.state.legal_key = legal_log.load_key(settings)
         app.state.pool = make_pool(settings.database_url)
         await app.state.pool.open()
         try:
@@ -69,6 +70,7 @@ def create_app(settings: Settings | None = None, mailer: Mailer | None = None) -
         lifespan=lifespan,
     )
     errors.install(app)
+    legal_log.install(app)
     drop_query_strings()
     app.include_router(router)
     app.include_router(identity_router)

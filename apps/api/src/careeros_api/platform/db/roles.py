@@ -17,8 +17,12 @@ FENCE_ROLE = "careeros_fence"
 NOTIFY_ROLE = "careeros_notify"
 KEYS_ROLE = "careeros_keys"
 LIMITS_ROLE = "careeros_limits"
+# Owns the legal log's cleanup and export functions (schema legal).
+LEGAL_ROLE = "careeros_legal"
 # Roles nobody can log in as. Extra ones made by other branches on a shared server do no harm.
-NOLOGIN_ROLES = frozenset({OWNER_ROLE, AUTH_ROLE, FENCE_ROLE, NOTIFY_ROLE, KEYS_ROLE, LIMITS_ROLE})
+NOLOGIN_ROLES = frozenset(
+    {OWNER_ROLE, AUTH_ROLE, FENCE_ROLE, NOTIFY_ROLE, KEYS_ROLE, LIMITS_ROLE, LEGAL_ROLE}
+)
 _CRUD = frozenset({"SELECT", "INSERT", "UPDATE", "DELETE"})
 # Table privileges per role, added slice by slice.
 TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
@@ -77,6 +81,7 @@ APP_FUNCTIONS: dict[str, str] = {
     "oauth_token_resolve_jkt": AUTH_ROLE,
     "dpop_jti_use": AUTH_ROLE,
     "oauth_revoke": AUTH_ROLE,
+    "oauth_revoke_grant": AUTH_ROLE,
     "user_confirm_age_18": AUTH_ROLE,
     "task_lease_is_current": FENCE_ROLE,
     "digests_due": NOTIFY_ROLE,

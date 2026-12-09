@@ -18,6 +18,7 @@ from careeros_api.applications.schemas import (
     MyApplication,
 )
 from careeros_api.identity import Principal
+from careeros_api.platform import legal_log
 from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.errors import ConflictError, NotFoundError
 from careeros_api.platform.pagination import read_cursor, write_cursor
@@ -90,6 +91,13 @@ async def export_csv(pool: AsyncConnectionPool, who: Principal) -> str:
     """Every application of the workspace as CSV text for Excel: a BOM first, CRLF line ends."""
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         found = await repo.export_rows(conn, who.workspace_id)
+    await legal_log.record(
+        "data.export",
+        "ok",
+        actor_id=who.user_id,
+        workspace_id=who.workspace_id,
+        object_type="applications",
+    )
     out = io.StringIO()
     writer = csv.writer(out, lineterminator="\r\n")
     writer.writerow(CSV_HEADER)

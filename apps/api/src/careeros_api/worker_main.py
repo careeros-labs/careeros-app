@@ -7,21 +7,23 @@ python -m careeros_api.worker_main add-boards infra/seed/boards.json   # a list 
 python -m careeros_api.worker_main read-now    # every board due now (after fact rules change)
 python -m careeros_api.worker_main encrypt-existing   # seal resumes/work status stored before
 python -m careeros_api.worker_main shred-key <user-id> --yes   # that person's sealed data: gone
+python -m careeros_api.worker_main legal-log-export --since 2027-02-01 --until 2027-02-02 [--json]
 """
 
 import argparse
 import asyncio
+import csv
 import json
 import logging
 import sys
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from uuid import UUID
 
 import psycopg
 
 from careeros_api.jobs.saved import alerts
-from careeros_api.platform import crypto
+from careeros_api.platform import crypto, legal_log
 from careeros_api.platform.db import make_pool, scoped_tx
 from careeros_api.platform.mail import mailer_for
 from careeros_api.platform.worker import queue
@@ -72,6 +74,9 @@ async def run_scheduler() -> None:
                     await alerts.enqueue_due_digests(app_pool, queue_pool)
                     async with queue_pool.connection() as conn:
                         await queue.sweep(conn)
+                    # Its own transaction, so a problem here never undoes the queue sweep.
+                    async with queue_pool.connection() as conn:
+                        await legal_log.sweep(conn)
             except (psycopg.Error, OSError) as exc:  # e.g. the database restarts; keep going
                 logger.warning("scheduler.loop_error", extra={"error": type(exc).__name__})
             await asyncio.sleep(SCHEDULER_EVERY.total_seconds())
@@ -119,6 +124,30 @@ async def run_shred_key(user_id: UUID) -> None:
     sys.stdout.write("Key shredded.\n" if shredded else "No live key for that person.\n")
 
 
+async def run_legal_log_export(since: datetime, until: datetime, as_json: bool) -> None:
+    """For an investigation or a regulator: who did what, when, from where, as CSV or JSON. Logs
+    in as the migrator and acts as the owner, the only role allowed to read the legal log."""
+    settings = get_settings()
+    key = legal_log.load_key(settings)
+    async with await psycopg.AsyncConnection.connect(
+        settings.migrate_database_url, autocommit=True
+    ) as conn:
+        await conn.execute("SET ROLE careeros_owner")
+        rows = await legal_log.export(conn, key, since, until)
+    if as_json:
+        sys.stdout.write(json.dumps(rows, default=str, indent=1) + "\n")
+        return
+    writer = csv.DictWriter(sys.stdout, fieldnames=legal_log.EXPORT_COLUMNS, lineterminator="\n")
+    writer.writeheader()
+    writer.writerows(rows)
+
+
+def _moment(text: str) -> datetime:
+    """An ISO date or time; without a zone it is UTC."""
+    moment = datetime.fromisoformat(text)
+    return moment if moment.tzinfo else moment.replace(tzinfo=UTC)
+
+
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     parser = argparse.ArgumentParser(prog="careeros-worker")
@@ -140,6 +169,10 @@ def main() -> None:
     shred = commands.add_parser("shred-key", help="forget one person's data key (cannot be undone)")
     shred.add_argument("user_id", type=UUID)
     shred.add_argument("--yes", action="store_true", required=True, help="I know it is final")
+    export = commands.add_parser("legal-log-export", help="print the legal log for a time window")
+    export.add_argument("--since", type=_moment, required=True, help="from (ISO; UTC if no zone)")
+    export.add_argument("--until", type=_moment, required=True, help="up to, not including")
+    export.add_argument("--json", action="store_true", help="JSON instead of CSV")
     args = parser.parse_args()
     if args.command == "worker":
         asyncio.run(run_worker())
@@ -153,6 +186,8 @@ def main() -> None:
         asyncio.run(run_encrypt_existing())
     elif args.command == "shred-key":
         asyncio.run(run_shred_key(args.user_id))
+    elif args.command == "legal-log-export":
+        asyncio.run(run_legal_log_export(args.since, args.until, args.json))
     else:
         asyncio.run(run_add_board(args.url, args.company, args.tier))
 

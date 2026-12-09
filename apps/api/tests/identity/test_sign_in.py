@@ -13,7 +13,7 @@ from pydantic import SecretStr
 from careeros_api.main import create_app
 from careeros_api.platform.mail import Email, MemoryMailer, SmtpMailer
 from careeros_api.settings import Settings
-from tests.conftest import DATA_KEY, World, as_role
+from tests.conftest import DATA_KEY, LEGAL_LOG_KEY, World, as_role
 
 ALLOWED = "ravi@example.com,meera@example.com,lina@example.com,sam@example.com"
 
@@ -180,7 +180,9 @@ def test_co_adm_01_user_without_a_personal_workspace_gets_one(
 
 
 @pytest.mark.parametrize(
-    "missing", [{"secret_key": None}, {"smtp_host": None}], ids=["no-secret", "no-smtp"]
+    "missing",
+    [{"secret_key": None}, {"smtp_host": None}, {"legal_log_key": None}],
+    ids=["no-secret", "no-smtp", "no-legal-log-key"],
 )
 def test_server_refuses_to_start_without_secret_or_mailer(
     world: World, missing: dict[str, object]
@@ -190,6 +192,7 @@ def test_server_refuses_to_start_without_secret_or_mailer(
         "database_url": as_role("careeros_app"),
         "secret_key": SecretStr("s"),
         "data_key": DATA_KEY,
+        "legal_log_key": LEGAL_LOG_KEY,
         "smtp_host": "smtp.example.com",
         "smtp_user": "u",
         "smtp_password": SecretStr("p"),
