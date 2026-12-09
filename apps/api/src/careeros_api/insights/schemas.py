@@ -73,3 +73,23 @@ class InsightsOut(BaseModel):
     by_tax_term: list[Breakdown]
     by_poster_kind: list[Breakdown]
     weekly: list[WeekCount]
+
+
+WhatIfKey = Literal["hybrid", "any_job_type", "any_tax_term", "any_level", "lower_pay"]
+
+
+class WhatIfChange(BaseModel):
+    key: WhatIfKey
+    text: str
+    more: int  # strong matches this change would add
+    examples: list[str]  # up to 3 job titles, best fit first
+
+
+class WhatIfOut(BaseModel):
+    """Strong matches (excellent or good fit) among the jobs first seen in the last `days`, and
+    how many more each change to the default profile's preferences would bring. Nothing is saved.
+    A change shows only when it would loosen something the person set."""
+
+    days: int
+    matches: int
+    changes: list[WhatIfChange]
