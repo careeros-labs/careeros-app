@@ -1,5 +1,5 @@
-import { JobsPreview } from "../features/jobs/jobs-preview";
+import { JobsPage } from "../features/jobs/jobs-page";
 
 export default function Jobs() {
-  return <JobsPreview />;
+  return <JobsPage />;
 }

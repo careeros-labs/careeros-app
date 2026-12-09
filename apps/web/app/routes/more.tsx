@@ -1,3 +1,4 @@
+import { UserMenu } from "../features/auth/user-menu";
 import { MoreLinks } from "../shell/nav";
 import { PageHeader } from "../shell/page-header";
 import { MORE } from "../shell/places";
@@ -9,6 +10,9 @@ export default function More() {
       <nav aria-label="More">
         <MoreLinks />
       </nav>
+      <div className="mt-6">
+        <UserMenu />
+      </div>
     </>
   );
 }

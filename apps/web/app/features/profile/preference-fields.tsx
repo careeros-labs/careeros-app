@@ -1,0 +1,236 @@
+import { RateFloorInputPeriod } from "@careeros/api-client";
+import { type ReactNode, useId } from "react";
+
+import { Chip } from "../../components/chip";
+import { TagInput } from "../../components/tag-input";
+import { EMPLOYMENT_LABELS, type EmploymentType, TAX_TERM_LABELS } from "../../lib/job-labels";
+import { type Draft, FLOOR_TERMS, TERMS } from "./preferences";
+
+// The preference fields, shared by the Me page and the onboarding steps.
+export type FieldProps = {
+  draft: Draft;
+  errors: Record<string, string>;
+  onChange: (changed: Partial<Draft>) => void;
+};
+
+type Workplace = NonNullable<Draft["workplace"]>;
+const WORKPLACES: [Workplace | null, string][] = [
+  ["onsite_or_remote", "Onsite or remote"],
+  ["onsite_preferred", "Onsite preferred"],
+  ["remote_preferred", "Remote preferred"],
+  ["remote_only", "Remote only"],
+  [null, "No preference"],
+];
+
+const PERIOD_WORDS: Record<RateFloorInputPeriod, string> = {
+  hour: "hour",
+  day: "day",
+  week: "week",
+  month: "month",
+  year: "year",
+  unknown: "not sure",
+};
+
+/** The job types a contractor is offered; the API knows more values, which stay as they were saved. */
+export const CONTRACT_JOB_TYPES: EmploymentType[] = [
+  "contract",
+  "contract_to_hire",
+  "full_time",
+  "part_time",
+];
+export const STUDENT_JOB_TYPES: EmploymentType[] = [
+  "full_time",
+  "internship",
+  "part_time",
+  "contract",
+];
+const TAX_PILLS = ["c2c", "w2", "1099"] as const;
+
+function toggle<T>(list: T[] | undefined, value: T): T[] {
+  return list?.includes(value) ? list.filter((v) => v !== value) : [...(list ?? []), value];
+}
+
+function Pills({ label, error, children }: { label: string; error?: string; children: ReactNode }) {
+  return (
+    <fieldset className="flex flex-col gap-2">
+      <legend className="mb-1 font-medium">{label}</legend>
+      <div className="flex flex-wrap gap-1.5">{children}</div>
+      {error && <p className="text-small text-danger">{error}</p>}
+    </fieldset>
+  );
+}
+
+export function TitlesField({ draft, errors, onChange }: FieldProps) {
+  return (
+    <TagInput
+      label="Job titles"
+      addLabel="Add a job title"
+      values={draft.titles ?? []}
+      max={20}
+      error={errors.titles}
+      onChange={(titles) => onChange({ titles })}
+    />
+  );
+}
+
+export function PlacesField({ draft, errors, onChange }: FieldProps) {
+  return (
+    <TagInput
+      label="Places"
+      addLabel="Add a city or state"
+      values={draft.places ?? []}
+      max={20}
+      error={errors.places}
+      onChange={(places) => onChange({ places })}
+    />
+  );
+}
+
+export function SkillsField({ draft, errors, onChange }: FieldProps) {
+  return (
+    <TagInput
+      label="Skills"
+      addLabel="Add a skill"
+      values={draft.skills ?? []}
+      max={100}
+      error={errors.skills}
+      onChange={(skills) => onChange({ skills })}
+    />
+  );
+}
+
+export function WorkplaceField({ draft, errors, onChange }: FieldProps) {
+  return (
+    <fieldset className="flex flex-col gap-2">
+      <legend className="mb-1 font-medium">Where you want to work</legend>
+      <div className="flex flex-wrap gap-x-4 gap-y-2">
+        {WORKPLACES.map(([value, label]) => (
+          <label key={label} className="inline-flex min-h-6 items-center gap-2">
+            <input
+              type="radio"
+              name="workplace"
+              checked={(draft.workplace ?? null) === value}
+              onChange={() => onChange({ workplace: value })}
+            />
+            {label}
+          </label>
+        ))}
+      </div>
+      {errors.workplace && <p className="text-small text-danger">{errors.workplace}</p>}
+    </fieldset>
+  );
+}
+
+export function JobTypesField({
+  draft,
+  errors,
+  onChange,
+  choices,
+}: FieldProps & { choices: EmploymentType[] }) {
+  return (
+    <Pills label="Job types" error={errors.employment_types}>
+      {choices.map((type) => (
+        <Chip
+          key={type}
+          selected={draft.employment_types?.includes(type) ?? false}
+          onClick={() => onChange({ employment_types: toggle(draft.employment_types, type) })}
+        >
+          {EMPLOYMENT_LABELS[type]}
+        </Chip>
+      ))}
+    </Pills>
+  );
+}
+
+export function TaxTermsField({ draft, errors, onChange }: FieldProps) {
+  return (
+    <Pills label="Tax terms" error={errors.tax_terms}>
+      {TAX_PILLS.map((term) => (
+        <Chip
+          key={term}
+          selected={draft.tax_terms?.includes(term) ?? false}
+          onClick={() => onChange({ tax_terms: toggle(draft.tax_terms, term) })}
+        >
+          {TAX_TERM_LABELS[term]}
+        </Chip>
+      ))}
+    </Pills>
+  );
+}
+
+function RateRow({
+  term,
+  draft,
+  error,
+  onChange,
+}: {
+  term: keyof Draft["rates"];
+  draft: Draft;
+  error?: string;
+  onChange: (row: Draft["rates"][typeof term]) => void;
+}) {
+  const errorId = useId();
+  const row = draft.rates[term];
+  const label = FLOOR_TERMS[term].label;
+  return (
+    <div className="flex flex-col gap-1">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="w-20 font-medium">{label}</span>
+        <span aria-hidden="true">$</span>
+        <input
+          type="text"
+          inputMode="decimal"
+          aria-label={`${label} lowest pay`}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? errorId : undefined}
+          placeholder="No floor"
+          value={row.amount}
+          onChange={(event) => onChange({ ...row, amount: event.target.value })}
+          className="min-h-9 w-32 rounded-full border border-line-strong bg-surface px-3"
+        />
+        <select
+          aria-label={`${label} pay per`}
+          value={row.period}
+          onChange={(event) => {
+            const period = Object.values(RateFloorInputPeriod).find(
+              (p) => p === event.target.value,
+            );
+            if (period) onChange({ ...row, period });
+          }}
+          className="min-h-9 rounded-full border border-line-strong bg-surface px-3"
+        >
+          {Object.values(RateFloorInputPeriod).map((period) => (
+            <option key={period} value={period}>
+              per {PERIOD_WORDS[period]}
+            </option>
+          ))}
+        </select>
+      </div>
+      {error && (
+        <p id={errorId} className="text-small text-danger">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+export function RateFloorsField({ draft, errors, onChange }: FieldProps) {
+  return (
+    <fieldset className="flex flex-col gap-3">
+      <legend className="mb-1 font-medium">Lowest pay you will take, per tax term</legend>
+      <p className="text-small text-muted">
+        Leave a row empty when you have no floor. Missing pay on a job is never read as low pay.
+      </p>
+      {TERMS.map((term) => (
+        <RateRow
+          key={term}
+          term={term}
+          draft={draft}
+          error={errors[`rate_floors.${term}`]}
+          onChange={(row) => onChange({ rates: { ...draft.rates, [term]: row } })}
+        />
+      ))}
+    </fieldset>
+  );
+}
