@@ -33,10 +33,21 @@ from careeros_api.platform.net.fetch import Fetched, Resolver, resolve
 from careeros_api.platform.worker import queue
 from careeros_api.platform.worker.queue import NewTask, Task
 from careeros_api.sources import repo
-from careeros_api.sources.readers import BadExtractionError, board_url, parse_board_url
+from careeros_api.sources.readers import (
+    BOARD_LINK_PATTERN,
+    BadExtractionError,
+    board_url,
+    parse_board_url,
+)
 from careeros_api.sources.readers.common import BoardRead, Fetch, ReadBudgetSpentError
 from careeros_api.sources.readers.common import BoardReadError as BoardReadError  # old home
-from careeros_api.sources.schemas import SourceHealth, SourceIn, SourceUpdateIn, SystemHealth
+from careeros_api.sources.schemas import (
+    SourceHealth,
+    SourceIn,
+    SourceSuggestion,
+    SourceUpdateIn,
+    SystemHealth,
+)
 
 TASK_KIND = "ingest.board"
 READ_EVERY = {"hot": timedelta(minutes=15), "normal": timedelta(hours=8), "cold": timedelta(days=7)}
@@ -342,6 +353,86 @@ async def system_health(pool: AsyncConnectionPool, who: Principal) -> SystemHeal
         tasks_failed=row.failed,
         oldest_waiting_at=row.oldest_waiting_at,
     )
+
+
+# Ported from careeros rules/word_lists.json (board_path_words): site pages, never a company board.
+NOT_BOARDS = frozenset(
+    {
+        "api",
+        "apply",
+        "assets",
+        "blog",
+        "careers",
+        "css",
+        "embed",
+        "help",
+        "j",
+        "jobs",
+        "js",
+        "oneclick-ui",
+        "privacy",
+        "resources",
+        "search",
+        "sitemap",
+        "static",
+        "v1",
+        "www",
+    }
+)
+
+
+def suggestion_from(links: repo.BoardLinks) -> SourceSuggestion | None:
+    """The board a group of job links points at, or None when it names no board we can read."""
+    try:
+        reader, slug = parse_board_url(links.prefix)
+    except ValueError:
+        return None
+    if slug.lower() in NOT_BOARDS:
+        return None
+    name = slug.split("/")[0].replace("-", " ").replace("_", " ")
+    return SourceSuggestion(
+        url=board_url(reader.name, slug),
+        reader=reader.name,
+        company_guess=name[:1].upper() + name[1:],
+        jobs=links.jobs,
+        public_jobs=links.public_jobs,
+        example_title=links.example_title,
+        example_url=links.example_url,
+    )
+
+
+async def suggest_sources(pool: AsyncConnectionPool, who: Principal) -> list[SourceSuggestion]:
+    """Boards we do not read yet that job links point at, most jobs first. Found boards wait for
+    an admin (Ported from careeros sources/crawl.py: "never auto-activated"); nothing is fetched."""
+    async with _admin_tx(pool, who) as conn:
+        groups = await repo.admin_board_links(conn, BOARD_LINK_PATTERN)
+        known = await repo.known_board_urls(conn)
+    found: dict[str, SourceSuggestion] = {}
+    for group in groups:
+        s = suggestion_from(group)
+        if s is None or s.url in known:
+            continue
+        if s.url in found:  # "/acme" and "/acme/" or two locales: one board
+            old = found[s.url]
+            s = s.model_copy(
+                update={
+                    "jobs": old.jobs + s.jobs,
+                    "public_jobs": old.public_jobs + s.public_jobs,
+                    "example_title": old.example_title or s.example_title,
+                    "example_url": old.example_url or s.example_url,
+                }
+            )
+        found[s.url] = s
+    return sorted(found.values(), key=lambda s: (-s.jobs, s.url))
+
+
+async def dismiss_suggestion(pool: AsyncConnectionPool, who: Principal, url: str) -> None:
+    try:
+        reader, slug = parse_board_url(url)
+    except ValueError as exc:
+        raise UnknownBoardError from exc
+    async with _admin_tx(pool, who) as conn:
+        await repo.admin_dismiss_board(conn, board_url(reader.name, slug))
 
 
 def plain_reason(code: str | None) -> str | None:

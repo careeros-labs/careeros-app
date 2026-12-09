@@ -559,6 +559,14 @@ export interface DeletionOut {
   requested_at: string;
 }
 
+export interface DismissIn {
+  /**
+     * @minLength 1
+     * @maxLength 500
+     */
+  url: string;
+}
+
 export interface DocumentLine {
   n: number;
   text: string;
@@ -2619,6 +2627,25 @@ export interface SourceIn {
   url: string;
 }
 
+/**
+ * A board we do not read yet that job links point at. Nothing was fetched to find it.
+ */
+export interface SourceSuggestion {
+  /** From the link; check it before adding */
+  company_guess: string;
+  /** A public job's title; never a private one */
+  example_title: string | null;
+  /** That public job's link */
+  example_url: string | null;
+  /** Public jobs linking here, plus saves when 3+ people saved */
+  jobs: number;
+  /** Public jobs whose link points at this board (1 or more) */
+  public_jobs: number;
+  reader: string;
+  /** The board's link, ready for addSource */
+  url: string;
+}
+
 export type SourceUpdateInStatus = typeof SourceUpdateInStatus[keyof typeof SourceUpdateInStatus] | null;
 
 
@@ -3603,6 +3630,201 @@ export const useAddSource = <TError = ErrorOut,
         TContext
       > => {
       return useMutation(getAddSourceMutationOptions(options), queryClient);
+    }
+
+export const getListSourceSuggestionsUrl = () => {
+
+
+
+
+  return `/api/v1/admin/sources/suggestions`
+}
+
+/**
+ * Boards we do not read yet that public jobs' links point at; people's saves add to the
+ * count only when 3 or more people saved there. Nothing is fetched; add one with addSource.
+ * @summary List Source Suggestions
+ */
+export const listSourceSuggestions = async ( options?: Parameters<typeof apiFetch>[1]): Promise<SourceSuggestion[]> => {
+
+  return apiFetch<SourceSuggestion[]>(getListSourceSuggestionsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListSourceSuggestionsQueryKey = () => {
+    return [
+    `/api/v1/admin/sources/suggestions`
+    ] as const;
+    }
+
+
+export const getListSourceSuggestionsQueryOptions = <TData = Awaited<ReturnType<typeof listSourceSuggestions>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSourceSuggestions>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListSourceSuggestionsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listSourceSuggestions>>> = ({ signal }) => listSourceSuggestions({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listSourceSuggestions>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListSourceSuggestionsQueryResult = NonNullable<Awaited<ReturnType<typeof listSourceSuggestions>>>
+export type ListSourceSuggestionsQueryError = ErrorOut
+
+
+/**
+ * Boards we do not read yet that public jobs' links point at; people's saves add to the
+ * count only when 3 or more people saved there. Nothing is fetched; add one with addSource.
+ * @summary List Source Suggestions
+ */
+export function useListSourceSuggestions<TData = Awaited<ReturnType<typeof listSourceSuggestions>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSourceSuggestions>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSourceSuggestions>>,
+          TError,
+          Awaited<ReturnType<typeof listSourceSuggestions>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Boards we do not read yet that public jobs' links point at; people's saves add to the
+ * count only when 3 or more people saved there. Nothing is fetched; add one with addSource.
+ * @summary List Source Suggestions
+ */
+export function useListSourceSuggestions<TData = Awaited<ReturnType<typeof listSourceSuggestions>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSourceSuggestions>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSourceSuggestions>>,
+          TError,
+          Awaited<ReturnType<typeof listSourceSuggestions>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Boards we do not read yet that public jobs' links point at; people's saves add to the
+ * count only when 3 or more people saved there. Nothing is fetched; add one with addSource.
+ * @summary List Source Suggestions
+ */
+export function useListSourceSuggestions<TData = Awaited<ReturnType<typeof listSourceSuggestions>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSourceSuggestions>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Boards we do not read yet that public jobs' links point at; people's saves add to the
+ * count only when 3 or more people saved there. Nothing is fetched; add one with addSource.
+ * @summary List Source Suggestions
+ */
+export function useListSourceSuggestions<TData = Awaited<ReturnType<typeof listSourceSuggestions>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSourceSuggestions>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListSourceSuggestionsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getDismissSourceSuggestionUrl = () => {
+
+
+
+
+  return `/api/v1/admin/sources/suggestions/dismiss`
+}
+
+/**
+ * Hides a suggested board for the whole team. 422 for a link that names no board.
+ * @summary Dismiss Source Suggestion
+ */
+export const dismissSourceSuggestion = async (dismissIn: DismissIn, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getDismissSourceSuggestionUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(dismissIn)
+  }
+);}
+
+
+
+
+
+export const getDismissSourceSuggestionMutationKey = () => ['dismissSourceSuggestion'] as const;
+
+export const getDismissSourceSuggestionMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof dismissSourceSuggestion>>, TError,DismissSourceSuggestionMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof dismissSourceSuggestion>>, TError,DismissSourceSuggestionMutationVariables, TContext> => {
+
+const mutationKey = getDismissSourceSuggestionMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof dismissSourceSuggestion>>, DismissSourceSuggestionMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  dismissSourceSuggestion(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DismissSourceSuggestionMutationResult = NonNullable<Awaited<ReturnType<typeof dismissSourceSuggestion>>>
+    export type DismissSourceSuggestionMutationBody = DismissIn
+    export type DismissSourceSuggestionMutationError = ErrorOut
+    export type DismissSourceSuggestionMutationVariables = {data: DismissIn}
+
+    /**
+ * Hides a suggested board for the whole team. 422 for a link that names no board.
+ * @summary Dismiss Source Suggestion
+ */
+export const useDismissSourceSuggestion = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof dismissSourceSuggestion>>, TError,DismissSourceSuggestionMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof dismissSourceSuggestion>>,
+        TError,
+        DismissSourceSuggestionMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDismissSourceSuggestionMutationOptions(options), queryClient);
     }
 
 export const getUpdateSourceUrl = (sourceId: string,) => {
