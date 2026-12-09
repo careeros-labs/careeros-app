@@ -1,4 +1,4 @@
-// The ONE place the web app talks to the API: cookies, the CSRF header and the error shape live here only.
+// All API calls go through here: cookies, the CSRF header and error parsing.
 
 export type ApiErrorBody = { error: { code: string; message: string; details?: unknown } };
 

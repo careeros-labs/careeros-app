@@ -3,7 +3,7 @@
 ## What this is
 Multi-user job-search product. Python 3.14 + FastAPI (apps/api), PostgreSQL 18, React 19 + React Router v8
 (apps/web), WXT extension. Personal data (resumes, emails, work status). Must be honest and legal.
-Owner (Phanindra) prefers simple English. Read first: README.md, CONTRIBUTING.md, the spec for your slice
+Owner (Phanindra) prefers simple English. Read first: README.md, docs/rules.md (coding rules), the spec for your slice
 (docs/specs/<slice>.md), docs/decisions/log.md. Requirements and design: the architecture book.
 
 ## Commands
@@ -30,8 +30,14 @@ Owner (Phanindra) prefers simple English. Read first: README.md, CONTRIBUTING.md
 - Requirement IDs go in the PR body and in test names (test_co_tlr_04_...), not in commit subjects.
 - Branch names: feature/<topic>, fix/<topic>, docs/<topic>, chore/<topic>.
 
+## Write like a careful person
+- Comments only for a non-obvious why, in plain words. No decision/requirement/review IDs or tool names in code.
+- Natural names for files, functions and branches. See docs/rules.md §7a.
+
 ## Never
-- Never push to main, merge, or force-push. Never change AGENTS.md, CODEOWNERS or docs/decisions/log.md.
+- Never push to main or force-push. Merge only your OWN PR, only after CI is green and the reviewer chat wrote
+  "REVIEW: OK" (interim owner rule, 9 Dec night). Never change AGENTS.md, CODEOWNERS or docs/decisions/log.md
+  except in a docs/rules-* PR that quotes the owner's dated words.
 - Never read, copy or commit real data: .env, dumps, exports, *.db, data/, backups/. Fictional data only
   (Ravi, Meera, Arjun, Lina, Priya, Sam, "Example Bank", ravi@example.com).
 - Never put secrets in code, tests, logs, screenshots or the web bundle. Logs carry IDs only.
@@ -48,7 +54,8 @@ Owner (Phanindra) prefers simple English. Read first: README.md, CONTRIBUTING.md
 ## Every new endpoint / table
 - Endpoint: an auth-required test and a cross-user test (user A cannot read or change user B's rows).
 - Per-user table: workspace_id + user_id, an index, an RLS policy; tests run as the app role, not the owner.
-- Long work returns 202 + a task; errors are codes from the stable list, never English sentences.
+- Long work returns 202 + a task; errors carry a code from the stable list plus a plain-English message (API §7);
+  code paths and tests use the code, never the message text.
 - AI calls only through the gateway; prompt files versioned; eval run linked; fabrication = 0.
 
 ## Old CareerOS code (owner decision O-9DEC-3)
