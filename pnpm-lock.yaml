@@ -252,6 +252,24 @@ importers:
         specifier: 5.1.2
         version: 5.1.2(@types/node@26.6.11)(happy-dom@21.0.4)(msw@3.0.10(@types/node@26.6.11)(typescript@6.0.3)(vite@8.4.2(@types/node@26.6.11)))(vite@8.4.2(@types/node@26.6.11))
 
+  packages/fill-core:
+    devDependencies:
+      happy-dom:
+        specifier: 21.0.4
+        version: 21.0.4
+      oxlint:
+        specifier: 1.97.0
+        version: 1.97.0
+      prettier:
+        specifier: 3.10.2
+        version: 3.10.2
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: 5.1.2
+        version: 5.1.2(@types/node@26.6.11)(happy-dom@21.0.4)(msw@3.0.10(@types/node@26.6.11)(typescript@6.0.3)(vite@8.4.2(@types/node@26.6.11)))(vite@8.4.2(@types/node@26.6.11))
+
 packages:
 
   '@axe-core/playwright@4.14.1':

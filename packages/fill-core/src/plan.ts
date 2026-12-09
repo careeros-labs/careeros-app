@@ -1,0 +1,60 @@
+import { detectField, normalise, type Confidence, type FormField } from "./detect";
+import { profileValue, type ProfileKey, type ProfileSnapshot } from "./profile";
+
+/** One line of the fill plan. A null value means: nothing is typed into this field. */
+export type FillStep = {
+  field: FormField;
+  key: ProfileKey | null;
+  value: string | null;
+  confidence: Confidence;
+  reason: string;
+};
+
+const PLACEHOLDER = /^(select|choose|please select)\b|^$/;
+
+/** Whole-option matching only: "No" never matches "Non-citizen", and there is no first-option fallback. */
+export function pickOption(
+  options: string[],
+  answer: string,
+): { option: string; exact: boolean } | null {
+  const want = normalise(answer);
+  const real = options.filter((o) => !PLACEHOLDER.test(normalise(o)));
+  const exact = real.find((o) => normalise(o) === want);
+  if (exact) return { option: exact, exact: true };
+  const near = real.filter((o) => normalise(o).startsWith(`${want} `));
+  return near.length === 1 && near[0] ? { option: near[0], exact: false } : null;
+}
+
+/** Turns a form's fields into fill steps, in the same order. It never touches the page. */
+export function planFill(fields: FormField[], profile: ProfileSnapshot): FillStep[] {
+  return fields.map((field) => planField(field, profile));
+}
+
+function planField(field: FormField, profile: ProfileSnapshot): FillStep {
+  const found = detectField(field);
+  if (found.kind === "blocked") return skip(field, null, found.reason);
+  if (found.kind === "unknown") return skip(field, null, "Unknown question: you answer it");
+  const { key } = found;
+  if (field.hasValue)
+    return { ...skip(field, key, "Already filled in: left as it is"), confidence: "Check" };
+  if (field.type === "file" && key !== "resume")
+    return skip(field, key, "Attach this file yourself");
+  const value = profileValue(profile, key);
+  if (value === null) return skip(field, key, "Not in your profile yet");
+
+  let confidence = found.confidence;
+  let answer = value;
+  if (field.options?.length) {
+    const picked = pickOption(field.options, value);
+    if (!picked) return skip(field, key, "No choice matches your profile");
+    answer = picked.option;
+    if (!picked.exact) confidence = "Check";
+  }
+  const reason =
+    confidence === "Sure" ? "From your profile" : "Best guess from your profile: check it";
+  return { field, key, value: answer, confidence, reason };
+}
+
+function skip(field: FormField, key: ProfileKey | null, reason: string): FillStep {
+  return { field, key, value: null, confidence: "Unknown", reason };
+}

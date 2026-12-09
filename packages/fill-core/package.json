@@ -1,0 +1,21 @@
+{
+  "name": "@careeros/fill-core",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "lint": "oxlint --deny-warnings .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "happy-dom": "21.0.4",
+    "oxlint": "1.97.0",
+    "prettier": "3.10.2",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
+  }
+}
