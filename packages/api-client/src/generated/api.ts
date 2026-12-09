@@ -1745,6 +1745,8 @@ export interface MailStatusOut {
   provider: 'google' | null;
   /** What Google allowed; gmail.readonly = read only */
   scopes: string[];
+  /** Share of kept job mail (0 to 1) the rules could not sort (category unknown; a job site's alert is sorted by its kind and does not count); null when none is kept */
+  unknown_share: number | null;
 }
 
 export interface MatchIn {

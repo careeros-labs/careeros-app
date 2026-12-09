@@ -72,7 +72,7 @@ async def status(pool: AsyncConnectionPool, settings: Settings, who: Principal) 
             (who.workspace_id, who.user_id),
         )
         row = await cur.fetchone()
-        messages, jobs = await repo.counts(conn, _scope(who))
+        messages, jobs, unsorted = await repo.counts(conn, _scope(who))
         by_category = await repo.category_counts(conn, _scope(who))
     counts = MailCountsOut(
         messages=messages,
@@ -82,6 +82,7 @@ async def status(pool: AsyncConnectionPool, settings: Settings, who: Principal) 
             for category, n in sorted(by_category.items())
         ],
     )
+    unknown_share = unsorted / messages if messages else None
     if row is None:
         return MailStatusOut(
             connected=False,
@@ -95,6 +96,7 @@ async def status(pool: AsyncConnectionPool, settings: Settings, who: Principal) 
             paused=False,
             last_run=None,
             counts=counts,
+            unknown_share=unknown_share,
         )
     provider, address, scopes, connected_at, last_sync_at, needs_reconnect, paused, run = row
     return MailStatusOut(
@@ -109,6 +111,7 @@ async def status(pool: AsyncConnectionPool, settings: Settings, who: Principal) 
         paused=paused,
         last_run=MailRunOut.model_validate(run) if run else None,
         counts=counts,
+        unknown_share=unknown_share,
     )
 
 
