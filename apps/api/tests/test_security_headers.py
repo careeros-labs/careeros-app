@@ -19,6 +19,9 @@ RULES = (
     "base-uri 'none'",
     "form-action 'self'",
     "object-src 'none'",
+    # No page code may write HTML or script URLs into the DOM; we have no Trusted Types policy yet.
+    "require-trusted-types-for 'script'",
+    "trusted-types 'none'",
 )
 PAGES = ("/", "/jobs/123", "/api/v1/health", "/api/v1/nope", "/assets/app.js", "/assets/nope.js")
 
@@ -67,12 +70,16 @@ def test_scripts_only_from_our_origin_plus_the_inline_ones_in_index_html(
     assert "unsafe" not in csp
 
 
-def test_hsts_only_outside_dev(client: TestClient, tmp_path: Path) -> None:
-    assert "strict-transport-security" not in client.get("/").headers
+def test_https_rules_only_outside_dev(client: TestClient, tmp_path: Path) -> None:
+    dev = client.get("/").headers
+    assert "strict-transport-security" not in dev
+    assert "upgrade-insecure-requests" not in csp_directives(dev["content-security-policy"])
     (tmp_path / "production").mkdir()
     production = make_client(tmp_path / "production", "production")
     for path in PAGES:
-        assert production.get(path).headers["strict-transport-security"] == "max-age=31536000"
+        headers = production.get(path).headers
+        assert headers["strict-transport-security"] == "max-age=31536000"
+        assert "upgrade-insecure-requests" in csp_directives(headers["content-security-policy"])
 
 
 def test_cache_rules(client: TestClient) -> None:

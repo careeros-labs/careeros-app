@@ -38,12 +38,18 @@ class SecurityHeaders:
     def __init__(self, app: ASGIApp, *, env: str, web_dir: Path | None) -> None:
         self.app = app
         script_src = " ".join(["'self'", *inline_script_hashes(web_dir)])
+        csp = (
+            f"default-src 'self'; script-src {script_src}; style-src 'self'; "
+            "img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; "
+            "base-uri 'none'; form-action 'self'; object-src 'none'; "
+            # Page code may not write HTML or script URLs into the DOM. When SafeHtml lands it
+            # gets one named Trusted Types policy, listed here.
+            "require-trusted-types-for 'script'; trusted-types 'none'"
+        )
+        if env != "dev":
+            csp += "; upgrade-insecure-requests"
         self.headers = {
-            "content-security-policy": (
-                f"default-src 'self'; script-src {script_src}; style-src 'self'; "
-                "img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; "
-                "base-uri 'none'; form-action 'self'; object-src 'none'"
-            ),
+            "content-security-policy": csp,
             "x-content-type-options": "nosniff",
             "x-frame-options": "DENY",
             # Not no-referrer: that would send "Origin: null" on our own POSTs. Sign-in tokens
