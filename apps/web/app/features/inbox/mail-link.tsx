@@ -70,7 +70,8 @@ function ApplicationPicker({ busy, onPick }: { busy: boolean; onPick: (id: strin
   const id = useId();
   const [text, setText] = useState("");
   // shortcut: searches only the 100 most recently moved applications, in the browser; search on
-  // the server once people keep more.
+  // the server once people keep more. It also lists every member's applications (the server
+  // refuses others with 404); add a `mine` filter on listApplications when workspaces are shared.
   const apps = useListApplications({ limit: 100 });
   const words = text.trim().toLowerCase();
   const found = (apps.data?.items ?? [])
