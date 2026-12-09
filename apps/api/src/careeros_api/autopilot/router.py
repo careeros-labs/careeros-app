@@ -99,7 +99,8 @@ async def update_run(
     if_match: IfMatch,
 ) -> RunOut:
     """The person's own click: submitted (they applied) or skipped (with an optional reason).
-    409 run_closed when it is already submitted or skipped."""
+    Submitted also moves the job's application to applied (made if missing; a saved one moves,
+    applied or any later stage stays). 409 run_closed when it is already submitted or skipped."""
     changed = await service.change(
         request.app.state.pool, who, run_id, if_match_version(if_match), body
     )

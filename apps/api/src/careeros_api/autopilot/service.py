@@ -12,6 +12,7 @@ from uuid import UUID
 from psycopg import AsyncConnection
 from psycopg_pool import AsyncConnectionPool
 
+from careeros_api.applications import mark_applied
 from careeros_api.autopilot import repo
 from careeros_api.autopilot.policy import blocked, eligible, first_step, pick
 from careeros_api.autopilot.schemas import (
@@ -115,7 +116,8 @@ async def list_runs(
 async def change(
     pool: AsyncConnectionPool, who: Principal, run_id: UUID, version: int, body: RunUpdateIn
 ) -> RunOut:
-    """Only the person moves a run to submitted or skipped (their click); a closed run stays."""
+    """Only the person moves a run to submitted or skipped (their click); a closed run stays.
+    Submitted also moves the job's application to applied, in the same transaction."""
     if body.state == "submitted":
         reason = "You applied and marked it submitted."
     else:
@@ -129,6 +131,8 @@ async def change(
         if row["state"] in CLOSED:
             raise RunClosedError
         await repo.set_state(conn, who.workspace_id, run_id, body.state, reason)
+        if body.state == "submitted":
+            await mark_applied(conn, who.workspace_id, who.user_id, row["job_id"])
         changed = await repo.run(conn, who.workspace_id, who.user_id, run_id)
     if changed is None:
         raise RuntimeError("run vanished during its update")

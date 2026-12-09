@@ -6940,7 +6940,7 @@
     },
     "/api/v1/autopilot/runs/{run_id}": {
       "patch": {
-        "description": "The person's own click: submitted (they applied) or skipped (with an optional reason).\n409 run_closed when it is already submitted or skipped.",
+        "description": "The person's own click: submitted (they applied) or skipped (with an optional reason).\nSubmitted also moves the job's application to applied (made if missing; a saved one moves,\napplied or any later stage stays). 409 run_closed when it is already submitted or skipped.",
         "operationId": "updateAutopilotRun",
         "parameters": [
           {

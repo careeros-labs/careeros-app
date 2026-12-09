@@ -3524,7 +3524,8 @@ export const getUpdateAutopilotRunUrl = (runId: string,) => {
 
 /**
  * The person's own click: submitted (they applied) or skipped (with an optional reason).
- * 409 run_closed when it is already submitted or skipped.
+ * Submitted also moves the job's application to applied (made if missing; a saved one moves,
+ * applied or any later stage stays). 409 run_closed when it is already submitted or skipped.
  * @summary Update Run
  */
 export const updateAutopilotRun = async (runId: string,
@@ -3579,7 +3580,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     /**
  * The person's own click: submitted (they applied) or skipped (with an optional reason).
- * 409 run_closed when it is already submitted or skipped.
+ * Submitted also moves the job's application to applied (made if missing; a saved one moves,
+ * applied or any later stage stays). 409 run_closed when it is already submitted or skipped.
  * @summary Update Run
  */
 export const useUpdateAutopilotRun = <TError = ErrorOut,

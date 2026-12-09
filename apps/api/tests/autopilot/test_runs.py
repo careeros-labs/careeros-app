@@ -382,3 +382,70 @@ def test_co_app_07_runs_list_refuses_an_unknown_state_and_starts_empty(admin_db:
         ),
         "next_cursor": None,
     }
+
+
+def application_of(client: TestClient, job_id: str) -> dict[str, Any] | None:
+    items = client.get("/api/v1/applications", params={"limit": 100}).json()["items"]
+    found = [item for item in items if item["job"]["id"] == job_id]
+    return found[0] if found else None
+
+
+def i_applied(client: TestClient, run: dict[str, Any]) -> int:
+    done = client.patch(
+        f"{RUNS}/{run['id']}", json={"state": "submitted"}, headers={"If-Match": '"1"'}
+    )
+    return done.status_code
+
+
+async def test_co_trk_01_i_applied_moves_the_tracker_to_applied_but_never_back(
+    ingest_pool: AsyncConnectionPool,
+) -> None:
+    marker = f"zq{uuid7().hex[-10:]}"
+    await post_jobs(
+        ingest_pool, marker, "Example Bank", {"new": GOOD, "saved": GOOD, "later": GOOD}
+    )
+    with signed_in_client(fresh_email()) as client:
+        wants(client, marker)
+        careful(client, company_cap=5)
+        runs = {item["job"]["title"].split()[-1]: item for item in prepare(client)["items"]}
+        ids = {name: run["job"]["id"] for name, run in runs.items()}
+        saved = client.post("/api/v1/applications", json={"job_id": ids["saved"]}).json()
+        later = client.post("/api/v1/applications", json={"job_id": ids["later"]}).json()
+        moved = client.patch(
+            f"/api/v1/applications/{later['id']}",
+            json={"stage": "interview"},
+            headers={"If-Match": '"1"'},
+        )
+        assert moved.status_code == 200, moved.text
+        assert [i_applied(client, runs[name]) for name in ("new", "saved", "later")] == [200] * 3
+        made = application_of(client, ids["new"])
+        now_applied = application_of(client, ids["saved"])
+        unchanged = application_of(client, ids["later"])
+        timeline = client.get(f"/api/v1/applications/{saved['id']}/timeline").json()["items"]
+    assert made is not None
+    assert made["stage"] == "applied"
+    assert made["applied_at"] is not None
+    assert now_applied is not None
+    assert (now_applied["stage"], now_applied["version"]) == ("applied", saved["version"] + 1)
+    moves = [(e["from_stage"], e["to_stage"]) for e in timeline if e["type"] == "stage_changed"]
+    assert ("saved", "applied") in moves
+    assert unchanged is not None
+    assert (unchanged["stage"], unchanged["version"]) == ("interview", 2)
+
+
+async def test_co_trk_01_another_person_cannot_mark_a_run_applied_in_my_tracker(
+    ingest_pool: AsyncConnectionPool,
+) -> None:
+    marker = f"zq{uuid7().hex[-10:]}"
+    await post_jobs(ingest_pool, marker, "Example Bank", {"one": GOOD})
+    with signed_in_client(fresh_email()) as ravi:
+        wants(ravi, marker)
+        careful(ravi)
+        run = prepare(ravi)["items"][0]
+        with signed_in_client(fresh_email()) as meera:
+            status = i_applied(meera, run)
+            meeras = application_of(meera, run["job"]["id"])
+        ravis = application_of(ravi, run["job"]["id"])
+    assert status == 404
+    assert meeras is None
+    assert ravis is None
