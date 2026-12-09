@@ -39,6 +39,17 @@ def _seal(dek: bytes, who: Principal, row_id: UUID, story: dict[str, Any]) -> by
     return crypto.seal(dek, json.dumps(story, ensure_ascii=False).encode(), _ad(who, row_id))
 
 
+def seal_story(dek: bytes, who: Principal, row_id: UUID, story: dict[str, Any]) -> bytes:
+    """Public for the importer: the same sealing as a typed story."""
+    return _seal(dek, who, row_id, story)
+
+
+async def actions_in(conn: AsyncConnection, dek: bytes, who: Principal) -> list[str]:
+    """The "what you did" text of every item the person has, opened, inside the caller's
+    transaction (the importer holds its lock around this read and its inserts)."""
+    return [item.action or "" for item in (_out(dek, who, row) for row in await _rows(conn, who))]
+
+
 def _out(dek: bytes, who: Principal, row: dict[str, Any]) -> EvidenceOut:
     story = json.loads(crypto.unseal(dek, row.pop("body_enc"), _ad(who, row["id"])))
     return EvidenceOut(**story, **row)
