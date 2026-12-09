@@ -18,7 +18,7 @@ from careeros_api.mailjobs.message import sender_of
 from careeros_api.platform import crypto
 from careeros_api.platform.crypto import Kek
 
-MAIL_SOURCE = "mail"
+MAIL_SOURCE = jobs_repo.MAIL_SOURCE
 
 
 @dataclass(frozen=True)
@@ -310,6 +310,10 @@ async def _job(conn: AsyncConnection, who: Scope, job: MailJob) -> UUID:
             "confidence": 1.0,
         }
     raw: dict[str, Any] = {"kind": job.kind, "board": job.source, "alert_only": job.alert_only}
+    # shortcut: the first mail's keys only; a later vendor's "Req ID" is not added (the app role
+    # cannot update jobs). Add an update path if copies are missed.
+    if job.opening_keys:
+        raw["opening_keys"] = list(job.opening_keys)
     # The mail's own text stays sealed in mail_messages; the job keeps only the fields read from it.
     posting = replace(job.job, text=_summary(job), posted_at=job.arrived_at)
     return await jobs_repo.add_private_job(

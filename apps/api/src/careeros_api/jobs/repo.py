@@ -506,6 +506,63 @@ async def get_job(conn: AsyncConnection, job_id: UUID) -> dict[str, Any] | None:
         return await cur.fetchone()
 
 
+# A mail job's keys live in raw_json (a private job may not join a requisition). A mail job that
+# proves two openings joins neither, as for public postings.
+_SAME_OPENING = """
+WITH me AS (
+  SELECT id, requisition_id, CASE WHEN owner_workspace_id IS NULL THEN coalesce(proof_keys, '{}')
+    ELSE ARRAY(SELECT jsonb_array_elements_text(raw_json->'opening_keys')) END AS keys
+  FROM jobs WHERE id = %(job)s
+), openings AS (
+  SELECT requisition_id FROM me WHERE requisition_id IS NOT NULL
+  UNION
+  SELECT (array_agg(DISTINCT k.requisition_id))[1] FROM jobs k, me
+  WHERE me.requisition_id IS NULL AND k.owner_workspace_id IS NULL AND k.proof_keys && me.keys
+    AND k.requisition_id IS NOT NULL
+  HAVING count(DISTINCT k.requisition_id) = 1
+), postings AS (
+  SELECT o.id, o.proof_keys FROM jobs o
+  WHERE o.requisition_id IN (SELECT requisition_id FROM openings) AND o.status = 'active'
+), wanted AS (
+  SELECT keys || ARRAY(SELECT unnest(proof_keys) FROM postings) AS keys FROM me
+), copies AS (
+  SELECT id, 'req' AS match FROM postings
+  UNION
+  SELECT o.id, CASE WHEN o.raw_json->'opening_keys'
+    ?| ARRAY(SELECT k FROM unnest(w.keys) k WHERE left(k, 4) = 'req ') THEN 'req' ELSE 'likely' END
+  FROM jobs o, wanted w
+  WHERE o.owner_workspace_id = %(ws)s AND o.source = %(mail)s
+    AND o.raw_json->'opening_keys' ?| w.keys
+)
+SELECT o.id, copies.match,
+  CASE WHEN o.owner_workspace_id IS NULL THEN 'company_site'
+       WHEN s.kind = 'job_alert' THEN 'job_board' ELSE 'vendor_mail' END AS source_kind,
+  coalesce(s.sender_name, c.name) AS poster, coalesce(f.facts, '{}'::jsonb) AS facts,
+  coalesce(s.arrived_at, o.first_seen_at) AS first_seen_at
+FROM copies JOIN jobs o ON o.id = copies.id
+LEFT JOIN companies c ON c.id = o.company_id
+LEFT JOIN job_facts f ON f.job_id = o.id
+LEFT JOIN mail_job_sources s ON s.job_id = o.id
+WHERE o.id <> %(job)s
+ORDER BY 6 DESC, o.id DESC
+LIMIT %(limit)s
+"""
+
+
+async def same_opening(
+    conn: AsyncConnection, workspace_id: UUID, job_id: UUID, limit: int
+) -> list[dict[str, Any]]:
+    """Other copies of the job's opening this person may see, newest first: the requisition's
+    postings, and the workspace's mail jobs sharing a key with the job or those postings. match is
+    "req" for the same requisition or a shared "Req ID" proof, "likely" for the same title, client
+    and duration only. A mail job sent by several vendors is one row per vendor."""
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(
+            _SAME_OPENING, {"job": job_id, "ws": workspace_id, "mail": MAIL_SOURCE, "limit": limit}
+        )
+        return await cur.fetchall()
+
+
 async def passed_jobs(
     conn: AsyncConnection, after: tuple[datetime, UUID] | None, limit: int
 ) -> list[dict[str, Any]]:
@@ -562,6 +619,7 @@ async def undo_pass(conn: AsyncConnection, who: tuple[UUID, UUID], job_id: UUID)
 
 # Capture runs as careeros_app: row-level security lets it add private jobs to its own workspace.
 CAPTURE_SOURCE = "capture"
+MAIL_SOURCE = "mail"  # a private job read from the person's own job mail
 
 
 async def public_job_with_link(conn: AsyncConnection, links: list[str]) -> UUID | None:
