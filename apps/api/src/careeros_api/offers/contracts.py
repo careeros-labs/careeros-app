@@ -1,4 +1,5 @@
-"""Accept an offer into a contract, undo it within 30 minutes, and read contracts.
+"""Accept an offer into a contract, undo it within 30 minutes, read, extend and end contracts, and
+list the contract-end reminders.
 
 The application moves through the tracker's own change_stage in the same transaction, so its
 version and history stay right; the undo is a new move back, never a deleted event.
@@ -6,7 +7,8 @@ version and history stay right; the undo is a new move back, never a deleted eve
 
 import calendar
 from datetime import UTC, date, datetime, timedelta
-from typing import Any
+from decimal import Decimal
+from typing import Any, Literal
 from uuid import UUID
 
 from psycopg import AsyncConnection, sql
@@ -18,7 +20,15 @@ from careeros_api.applications import repo as tracker
 from careeros_api.identity import Principal
 from careeros_api.offers import rates
 from careeros_api.offers import repo as offers
-from careeros_api.offers.schemas import AcceptIn, ContractListOut, ContractOut
+from careeros_api.offers.schemas import (
+    AcceptIn,
+    ContractListOut,
+    ContractOut,
+    ContractPatch,
+    ExtensionIn,
+    ReminderListOut,
+    ReminderOut,
+)
 from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.errors import NotFoundError, UndoWindowPassedError
 from careeros_api.platform.pagination import read_cursor, write_cursor
@@ -26,7 +36,12 @@ from careeros_api.platform.pagination import read_cursor, write_cursor
 UNDO_MINUTES = 30
 _COLUMNS = sql.SQL(
     "id, offer_id, application_id, client, vendor_chain, rate_history, start_date, end_date,"
-    " status, net_days, stage_before, undo_until, created_at"
+    " status, net_days, stage_before, undo_until, created_at, end_reason,"
+    " coalesce((SELECT jsonb_agg(jsonb_build_object('id', e.id, 'end_date', e.end_date,"
+    " 'rate_amount', e.rate_amount, 'from_date', e.from_date, 'created_at', e.created_at)"
+    " ORDER BY e.created_at, e.id) FROM contract_extensions e"
+    " WHERE e.workspace_id = contracts.workspace_id AND e.contract_id = contracts.id), '[]')"
+    " AS extensions"
 )
 
 
@@ -199,3 +214,126 @@ async def list_contracts(
         items=[_out(r) for r in rows[:limit]],
         next_cursor=write_cursor(last["created_at"], last["id"]) if last else None,
     )
+
+
+# Statuses after which a contract is over: no extensions, no reminders.
+_OVER = ("ended", "cut_early", "converted")
+Days = Literal[60, 45, 30, 0]
+REMINDER_DAYS: tuple[Days, ...] = (60, 45, 30, 0)
+DEFAULT_WINDOW_DAYS = 60
+
+
+def reminder_dates(end: date) -> list[tuple[Days, date]]:
+    """End 31 Mar -> 30 Jan, 14 Feb, 1 Mar and 31 Mar."""
+    return [(days, end - timedelta(days=days)) for days in REMINDER_DAYS]
+
+
+async def _locked(conn: AsyncConnection, workspace_id: UUID, contract_id: UUID) -> dict[str, Any]:
+    await conn.execute(
+        "SELECT 1 FROM contracts WHERE workspace_id = %s AND id = %s FOR UPDATE",
+        (workspace_id, contract_id),
+    )
+    rows = await _select(conn, workspace_id, "id = %s", (contract_id,))
+    if not rows:
+        raise NotFoundError
+    return rows[0]
+
+
+async def extend(
+    pool: AsyncConnectionPool, who: Principal, contract_id: UUID, wanted: ExtensionIn
+) -> ContractOut:
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        row = await _locked(conn, who.workspace_id, contract_id)
+        if row["status"] in _OVER:
+            raise rates.FieldError(["body", "end_date"], "This contract has ended.")
+        if row["end_date"] is not None and wanted.end_date <= row["end_date"]:
+            raise rates.FieldError(
+                ["body", "end_date"], "The new end date must be after the current one."
+            )
+        history = row["rate_history"]
+        if wanted.rate_amount is not None:
+            history = [
+                *history,
+                history[-1]
+                | {
+                    "amount": str(wanted.rate_amount.quantize(Decimal("0.01"))),
+                    "from_date": wanted.from_date.isoformat() if wanted.from_date else None,
+                },
+            ]
+        await conn.execute(
+            "INSERT INTO contract_extensions (workspace_id, user_id, contract_id, end_date,"
+            " rate_amount, from_date) VALUES (%s, %s, %s, %s, %s, %s)",
+            (
+                who.workspace_id,
+                who.user_id,
+                contract_id,
+                wanted.end_date,
+                wanted.rate_amount,
+                wanted.from_date,
+            ),
+        )
+        await conn.execute(
+            "UPDATE contracts SET end_date = %s, status = 'extended', rate_history = %s"
+            " WHERE workspace_id = %s AND id = %s",
+            (wanted.end_date, Jsonb(history), who.workspace_id, contract_id),
+        )
+        rows = await _select(conn, who.workspace_id, "id = %s", (contract_id,))
+    return _out(rows[0])
+
+
+async def update(
+    pool: AsyncConnectionPool, who: Principal, contract_id: UUID, change: ContractPatch
+) -> ContractOut:
+    values = change.model_dump(exclude_unset=True)
+    if values.get("status") is None:
+        values.pop("status", None)
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        await _locked(conn, who.workspace_id, contract_id)
+        if values:
+            sets = sql.SQL(", ").join(sql.SQL("{} = %s").format(sql.Identifier(c)) for c in values)
+            await conn.execute(
+                sql.SQL("UPDATE contracts SET {} WHERE workspace_id = %s AND id = %s").format(sets),
+                (*values.values(), who.workspace_id, contract_id),
+            )
+        rows = await _select(conn, who.workspace_id, "id = %s", (contract_id,))
+    return _out(rows[0])
+
+
+def _message(client: str | None, end: date, days: int, no_extension: bool) -> str:
+    name = client or "Your contract"
+    when = f"{end.day} {end:%b %Y}"
+    if days == 0:
+        return f"{name} ends today ({when})."
+    text = f"{name} ends on {when}, in {days} days. Ask 2 people for a reference."
+    return text + (" No written extension yet: start applying?" if no_extension else "")
+
+
+async def reminders(
+    pool: AsyncConnectionPool, who: Principal, before: date | None
+) -> ReminderListOut:
+    today = datetime.now(UTC).date()
+    until = before or today + timedelta(days=DEFAULT_WINDOW_DAYS)
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        rows = await _select(
+            conn,
+            who.workspace_id,
+            "status NOT IN ('ended', 'cut_early', 'converted') AND end_date >= %s",
+            (today,),
+        )
+    found = []
+    for row in rows:
+        for days, due in reminder_dates(row["end_date"]):
+            if today <= due <= until:
+                no_extension = days == 45 and not row["extensions"]
+                found.append(
+                    ReminderOut(
+                        contract_id=row["id"],
+                        client=row["client"],
+                        end_date=row["end_date"],
+                        due_on=due,
+                        days_before=days,
+                        no_extension=no_extension,
+                        message=_message(row["client"], row["end_date"], days, no_extension),
+                    )
+                )
+    return ReminderListOut(items=sorted(found, key=lambda r: (r.due_on, str(r.contract_id))))

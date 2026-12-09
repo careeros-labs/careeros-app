@@ -23,7 +23,7 @@ from careeros_api.offers.schemas import (
     RateConvertOut,
     ReminderListOut,
 )
-from careeros_api.platform.errors import ErrorOut, IdempotencyKeyRequiredError, NotBuiltError
+from careeros_api.platform.errors import ErrorOut, IdempotencyKeyRequiredError
 from careeros_api.platform.pagination import DEFAULT_LIMIT, MAX_LIMIT
 
 router = APIRouter(
@@ -168,16 +168,20 @@ async def get_contract(contract_id: UUID, request: Request, who: Reader) -> Cont
 
 
 @contracts_router.patch("/{contract_id}", operation_id="updateContract")
-async def update_contract(contract_id: UUID, body: ContractPatch, who: Writer) -> ContractOut:
+async def update_contract(
+    contract_id: UUID, body: ContractPatch, request: Request, who: Writer
+) -> ContractOut:
     """Mark it ended, cut early or converted, with an optional reason."""
-    raise NotBuiltError
+    return await contracts.update(request.app.state.pool, who, contract_id, body)
 
 
 @contracts_router.post("/{contract_id}/extensions", operation_id="extendContract", status_code=201)
-async def extend_contract(contract_id: UUID, body: ExtensionIn, who: Writer) -> ContractOut:
+async def extend_contract(
+    contract_id: UUID, body: ExtensionIn, request: Request, who: Writer
+) -> ContractOut:
     """A new end date (later than the current one), and a new rate when it changes. Each extension
     is kept as its own row. 422 when the contract has ended or the date is not later."""
-    raise NotBuiltError
+    return await contracts.extend(request.app.state.pool, who, contract_id, body)
 
 
 reminders_router = APIRouter(
@@ -187,16 +191,16 @@ reminders_router = APIRouter(
         401: {"model": ErrorOut},
         403: {"model": ErrorOut},
         422: {"model": ErrorOut},
-        501: {"model": ErrorOut},
     },
 )
 
 
 @reminders_router.get("", operation_id="listReminders")
 async def list_reminders(
+    request: Request,
     who: Reader,
     before: Annotated[date | None, Query(description="Default: 60 days from today")] = None,
 ) -> ReminderListOut:
     """Contract-end reminders from today up to `before`: 60, 45 and 30 days before each running
     contract's end date and on the last day, soonest first."""
-    raise NotBuiltError
+    return await contracts.reminders(request.app.state.pool, who, before)
