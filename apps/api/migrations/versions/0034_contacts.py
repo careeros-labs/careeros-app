@@ -13,7 +13,7 @@ A link goes when its contact or its application goes; the contact itself stays.
 from alembic import op
 
 revision = "0034"
-down_revision = "0019"
+down_revision = "0021"
 
 SQL = """
 SET LOCAL lock_timeout = '5s';
