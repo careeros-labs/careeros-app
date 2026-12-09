@@ -1,5 +1,6 @@
 import { getExportInvoicesUrl } from "@careeros/api-client";
 import { fireEvent, screen, within } from "@testing-library/react";
+import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
 
 import { makeContract, moneyApi } from "../../mocks/money";
@@ -47,6 +48,7 @@ describe("Invoices", () => {
     fireEvent.click(within(card).getByRole("button", { name: "Mark sent" }));
     expect(await within(card).findByText("Open")).toBeTruthy();
     fireEvent.click(within(card).getByRole("button", { name: "Mark paid" }));
+    fireEvent.click(within(card).getByRole("button", { name: "Save payment" }));
     expect(await within(card).findByText("Paid")).toBeTruthy();
 
     const months = screen.getByRole("table", { name: "Money by month" });
@@ -82,5 +84,42 @@ describe("Invoices", () => {
       "textContent",
       "This contract already has an invoice with that number.",
     );
+  });
+
+  it("records a short payment, offers its reminder, and can undo", async () => {
+    const fake = api();
+    open();
+    await addInvoice("INV-10", {
+      "Sent on (optional)": daysAgo(3),
+      "Days until paid (optional)": "30",
+    });
+    const card = await screen.findByRole("article", { name: "INV-10 · Example Bank" });
+    fireEvent.click(within(card).getByRole("button", { name: "Mark paid" }));
+    const received = within(card).getByLabelText("Amount received ($)") as HTMLInputElement;
+    expect(received.value).toBe("13600.00");
+    fireEvent.change(received, { target: { value: "13000" } });
+    fireEvent.click(within(card).getByRole("button", { name: "Save payment" }));
+    expect(await within(card).findByText("Short paid")).toBeTruthy();
+    expect(fake.invoices[0]?.paid_amount).toBe("13000");
+    expect(within(card).getByRole("button", { name: "Reminder email" })).toBeTruthy();
+
+    fireEvent.click(within(card).getByRole("button", { name: "Undo payment" }));
+    expect(await within(card).findByText("Open")).toBeTruthy();
+    fireEvent.click(within(card).getByRole("button", { name: "Undo sent" }));
+    expect(await within(card).findByText("Draft")).toBeTruthy();
+  });
+
+  it("says when invoices, totals or contracts cannot be loaded", async () => {
+    api();
+    server.use(
+      http.get("/api/v1/invoices", () => HttpResponse.json({}, { status: 500 })),
+      http.get("/api/v1/invoices/summary", () => HttpResponse.json({}, { status: 500 })),
+      http.get("/api/v1/contracts", () => HttpResponse.json({}, { status: 500 })),
+    );
+    open();
+    expect(await screen.findByText("Invoices could not be loaded.")).toBeTruthy();
+    expect(await screen.findByText("Monthly totals could not be loaded.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Add an invoice" }));
+    expect(await screen.findByText("Contracts could not be loaded.")).toBeTruthy();
   });
 });

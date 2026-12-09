@@ -95,3 +95,6 @@ export function endText(contract: ContractOut): string | null {
   const word = OVER_STATUSES.includes(contract.status) ? "Planned end" : "Ends";
   return `${word} ${dateText(contract.end_date)}`;
 }
+
+/** Today as YYYY-MM-DD in UTC: the app counts days in UTC. */
+export const todayUtc = () => new Date().toISOString().slice(0, 10);

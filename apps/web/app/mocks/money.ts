@@ -399,6 +399,7 @@ export function moneyApi(start: OfferOut[] = [], startContracts: ContractOut[] =
       const patch = (await request.json()) as InvoicePatch;
       const next = { ...current, ...patch } as InvoiceOut;
       if (patch.paid_on && patch.paid_amount === undefined) next.paid_amount = next.amount;
+      if (patch.paid_on === null) next.paid_amount = null;
       invoices[at] = settle(next);
       return json(invoices[at]);
     }),

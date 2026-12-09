@@ -13,12 +13,10 @@ import { type FormEvent, useId, useState } from "react";
 
 import { PrimaryButton, SecondaryButton } from "../../components/button";
 import { NoAccess, isForbidden } from "../../lib/no-access";
-import { dateText, moneyText, serverReason, useReloadMoney } from "./words";
+import { dateText, moneyText, serverReason, todayUtc, useReloadMoney } from "./words";
 
 const input = "min-h-9 rounded-xl border border-line-strong bg-surface px-3";
 const pill = "rounded-full bg-soft px-2 text-small font-medium";
-// The app counts days in UTC, so "today" here is the UTC date too.
-const todayUtc = () => new Date().toISOString().slice(0, 10);
 const monthWords = new Intl.DateTimeFormat("en-GB", {
   month: "short",
   year: "numeric",
@@ -74,6 +72,8 @@ function InvoiceCard({ invoice }: { invoice: InvoiceOut }) {
   const id = useId();
   const reload = useReloadMoney();
   const [reminding, setReminding] = useState(false);
+  const [paying, setPaying] = useState(false);
+  const [received, setReceived] = useState(invoice.amount);
   const update = useUpdateInvoice({ mutation: { onSettled: reload } });
   const facts = [
     `${dateText(invoice.period_start)} – ${dateText(invoice.period_end)}`,
@@ -102,18 +102,60 @@ function InvoiceCard({ invoice }: { invoice: InvoiceOut }) {
             Mark sent
           </SecondaryButton>
         )}
+        {(invoice.status === "open" || invoice.status === "overdue") && !paying && (
+          <SecondaryButton onClick={() => setPaying(true)}>Mark paid</SecondaryButton>
+        )}
         {(invoice.status === "open" || invoice.status === "overdue") && (
           <SecondaryButton
             disabled={update.isPending}
-            onClick={() => update.mutate({ invoiceId: invoice.id, data: { paid_on: todayUtc() } })}
+            onClick={() => update.mutate({ invoiceId: invoice.id, data: { sent_on: null } })}
           >
-            Mark paid
+            Undo sent
+          </SecondaryButton>
+        )}
+        {(invoice.status === "paid" || invoice.status === "short_paid") && (
+          <SecondaryButton
+            disabled={update.isPending}
+            onClick={() => update.mutate({ invoiceId: invoice.id, data: { paid_on: null } })}
+          >
+            Undo payment
           </SecondaryButton>
         )}
         {(invoice.status === "overdue" || invoice.status === "short_paid") && !reminding && (
           <SecondaryButton onClick={() => setReminding(true)}>Reminder email</SecondaryButton>
         )}
       </div>
+      {paying && (
+        <form
+          aria-label="Record the payment"
+          onSubmit={(e) => {
+            e.preventDefault();
+            update.mutate(
+              {
+                invoiceId: invoice.id,
+                data: { paid_on: todayUtc(), paid_amount: received.trim() },
+              },
+              { onSuccess: () => setPaying(false) },
+            );
+          }}
+          className="flex flex-wrap items-end gap-2"
+        >
+          <label className="flex flex-col gap-1">
+            <span className="font-medium">Amount received ($)</span>
+            <input
+              required
+              inputMode="decimal"
+              value={received}
+              onChange={(e) => setReceived(e.target.value)}
+              className={input}
+            />
+          </label>
+          <PrimaryButton type="submit" disabled={update.isPending}>
+            Save payment
+          </PrimaryButton>
+          <SecondaryButton onClick={() => setPaying(false)}>Cancel</SecondaryButton>
+        </form>
+      )}
       {reminding && <Reminder invoiceId={invoice.id} />}
       {update.isError && (
         <p role="alert" className="text-small text-danger">
@@ -171,6 +213,7 @@ function InvoiceForm({ onDone }: { onDone: () => void }) {
       <h3 id={titleId} className="font-semibold">
         Add an invoice
       </h3>
+      {contracts.isError && <p role="alert">Contracts could not be loaded.</p>}
       <div className="grid gap-3 md:grid-cols-2">
         <label className="flex flex-col gap-1">
           <span className="font-medium">Contract</span>
@@ -253,6 +296,7 @@ export function InvoicesTab() {
         </a>
       </div>
       {adding && <InvoiceForm onDone={() => setAdding(false)} />}
+      {summary.isError && <p role="alert">Monthly totals could not be loaded.</p>}
       {months.length > 0 && (
         <table aria-labelledby={captionId} className="w-full text-left">
           <caption id={captionId} className="text-left font-semibold">
