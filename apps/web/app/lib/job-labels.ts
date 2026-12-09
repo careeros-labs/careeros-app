@@ -1,4 +1,9 @@
-import type { EmploymentFact, JobCard, TaxTermsFact } from "@careeros/api-client";
+import type {
+  EmploymentFact,
+  JobCard,
+  SavedSearchOutFrequency,
+  TaxTermsFact,
+} from "@careeros/api-client";
 
 export type TaxTerm = NonNullable<TaxTermsFact["value"]>[number];
 export type EmploymentType = NonNullable<EmploymentFact["value"]>[number];
@@ -27,4 +32,9 @@ export const EMPLOYMENT_LABELS: Record<EmploymentType, string> = {
   part_time: "Part-time",
   temporary: "Temporary",
   internship: "Internship",
+};
+
+export const FREQUENCY_LABELS: Record<SavedSearchOutFrequency, string> = {
+  daily: "Daily",
+  weekly: "Weekly",
 };

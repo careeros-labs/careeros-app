@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { type JobFilters, hasFilters, readFilters, toggleValue, writeFilters } from "./filters";
+import {
+  type JobFilters,
+  describeFilters,
+  hasFilters,
+  readFilters,
+  toggleValue,
+  writeFilters,
+} from "./filters";
 
 describe("job filters in the URL", () => {
   it("writes every filter to the URL and reads the same filters back", () => {
@@ -47,5 +54,20 @@ describe("job filters in the URL", () => {
     expect(hasFilters({})).toBe(false);
     expect(hasFilters({ tax_terms: [] })).toBe(false);
     expect(hasFilters({ posted_within: 7 })).toBe(true);
+  });
+
+  it("describes the filters in a few words, for a saved search's name", () => {
+    expect(
+      describeFilters({
+        q: "python",
+        tax_terms: ["c2c"],
+        employment_type: ["contract"],
+        workplace: ["remote", "hybrid"],
+        location: "Austin, TX",
+        posted_within: 7,
+      }),
+    ).toBe("python · C2C · Contract · Remote · Hybrid · Austin, TX · Last 7 days");
+    expect(describeFilters({ posted_within: 1 })).toBe("Last 1 day");
+    expect(describeFilters({})).toBe("All jobs");
   });
 });

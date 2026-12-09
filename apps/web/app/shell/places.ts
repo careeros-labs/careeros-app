@@ -1,4 +1,5 @@
 import {
+  BellRing,
   Briefcase,
   CircleUser,
   ClipboardList,
@@ -36,6 +37,13 @@ export const PLACES: readonly Place[] = [
     label: "Jobs",
     purpose: "Find jobs that fit you and save the good ones.",
     onPhoneTabBar: true,
+  },
+  {
+    id: "saved-searches",
+    icon: BellRing,
+    path: "/saved-searches",
+    label: "Saved searches",
+    purpose: "Searches you saved, and which ones email you new jobs.",
   },
   {
     id: "applications",
