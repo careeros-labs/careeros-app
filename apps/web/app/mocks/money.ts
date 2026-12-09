@@ -1,5 +1,8 @@
 import type {
   ContractOut,
+  InvoiceIn,
+  InvoiceOut,
+  InvoicePatch,
   ContractPatch,
   ExtensionIn,
   ReminderOut,
@@ -75,6 +78,23 @@ function termsOut(contractId: string, marks: Record<string, string>): TermsOut {
   };
 }
 
+/** Due date, status and days late from the dates, like the API (counted in whole UTC days). */
+function settle(invoice: InvoiceOut): InvoiceOut {
+  const day = (iso: string) => Date.parse(`${iso}T00:00:00Z`) / 864e5;
+  const due =
+    invoice.sent_on && invoice.net_days != null
+      ? new Date((day(invoice.sent_on) + invoice.net_days) * 864e5).toISOString().slice(0, 10)
+      : null;
+  const today = Math.floor(Date.now() / 864e5);
+  let status: InvoiceOut["status"] = "open";
+  if (invoice.paid_on) {
+    status = Number(invoice.paid_amount) < Number(invoice.amount) ? "short_paid" : "paid";
+  } else if (!invoice.sent_on) status = "draft";
+  else if (due && day(due) < today) status = "overdue";
+  const late = status === "overdue" && due ? today - day(due) : 0;
+  return { ...invoice, due_on: due, status, days_late: late };
+}
+
 export function makeOffer(overrides: Partial<OfferOut> = {}): OfferOut {
   return {
     id: "0193b0a0-0000-7000-8000-0000000000c1",
@@ -138,6 +158,7 @@ export function moneyApi(start: OfferOut[] = [], startContracts: ContractOut[] =
   const terms = new Map<string, Record<string, string>>();
   const reminders: ReminderOut[] = [];
   const timesheets: TimesheetOut[] = [];
+  const invoices: InvoiceOut[] = [];
   const accepted: { offerId: string; key: string | null }[] = [];
   const undone: string[] = [];
   const handlers = [
@@ -342,6 +363,77 @@ export function moneyApi(start: OfferOut[] = [], startContracts: ContractOut[] =
       timesheets.splice(at, 1);
       return new HttpResponse(null, { status: 204 });
     }),
+    http.get("/api/v1/invoices", () => json({ items: [...invoices].reverse(), next_cursor: null })),
+    http.post("/api/v1/invoices", async ({ request }) => {
+      const body = (await request.json()) as InvoiceIn;
+      const contract = contracts.find((c) => c.id === body.contract_id);
+      if (!contract) return error(404, "not_found");
+      if (invoices.some((i) => i.contract_id === body.contract_id && i.number === body.number))
+        return error(409, "conflict");
+      const invoice = settle({
+        id: crypto.randomUUID(),
+        contract_id: contract.id,
+        client: contract.client,
+        number: body.number,
+        period_start: body.period_start,
+        period_end: body.period_end,
+        hours: body.hours == null ? null : Number(body.hours).toFixed(2),
+        amount: Number(body.amount).toFixed(2),
+        currency: "USD",
+        sent_on: body.sent_on ?? null,
+        net_days: body.net_days ?? contract.net_days,
+        due_on: null,
+        paid_on: null,
+        paid_amount: null,
+        status: "draft",
+        days_late: 0,
+        created_at: new Date().toISOString(),
+      });
+      invoices.push(invoice);
+      return json(invoice, 201);
+    }),
+    http.patch("/api/v1/invoices/:id", async ({ request, params }) => {
+      const at = invoices.findIndex((i) => i.id === params.id);
+      const current = invoices[at];
+      if (!current) return error(404, "not_found");
+      const patch = (await request.json()) as InvoicePatch;
+      const next = { ...current, ...patch } as InvoiceOut;
+      if (patch.paid_on && patch.paid_amount === undefined) next.paid_amount = next.amount;
+      invoices[at] = settle(next);
+      return json(invoices[at]);
+    }),
+    http.get("/api/v1/invoices/summary", () => {
+      const months = new Map<string, { invoiced: number; paid: number; owed: number }>();
+      for (const i of invoices) {
+        const m = months.get(i.period_end.slice(0, 7)) ?? { invoiced: 0, paid: 0, owed: 0 };
+        m.invoiced += Number(i.amount);
+        m.paid += Number(i.paid_amount ?? 0);
+        if (i.sent_on && i.status !== "paid")
+          m.owed += Number(i.amount) - Number(i.paid_amount ?? 0);
+        months.set(i.period_end.slice(0, 7), m);
+      }
+      const list = [...months].sort(([a], [b]) => b.localeCompare(a));
+      return json({
+        months: list.map(([month, m]) => ({
+          month,
+          invoiced: m.invoiced.toFixed(2),
+          paid: m.paid.toFixed(2),
+          owed: m.owed.toFixed(2),
+        })),
+        currency: "USD",
+      });
+    }),
+    http.get("/api/v1/invoices/:id/reminder-draft", ({ params }) => {
+      const invoice = invoices.find((i) => i.id === params.id);
+      if (!invoice) return error(404, "not_found");
+      if (!["overdue", "short_paid"].includes(invoice.status))
+        return error(422, "validation_failed");
+      return json({
+        subject: `Payment reminder: invoice ${invoice.number}`,
+        body: `Hello,\n\nInvoice ${invoice.number} is now ${invoice.days_late} days past due.\n`,
+        note: "A draft for you to copy. CareerOS never sends it.",
+      });
+    }),
   ];
-  return { handlers, offers, contracts, accepted, undone, terms, reminders, timesheets };
+  return { handlers, offers, contracts, accepted, undone, terms, reminders, timesheets, invoices };
 }

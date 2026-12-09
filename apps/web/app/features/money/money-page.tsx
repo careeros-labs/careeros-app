@@ -5,6 +5,7 @@ import { ComparePay } from "../../lib/compare-pay";
 import { PageHeader } from "../../shell/page-header";
 import { placeById } from "../../shell/places";
 import { ContractsTab } from "./contracts-tab";
+import { InvoicesTab } from "./invoices-tab";
 import { OffersTab } from "./offers-tab";
 
 const money = placeById("money");
@@ -25,12 +26,21 @@ export function MoneyPage() {
           <Chip selected={tab === "contracts"} onClick={() => setUrl({ tab: "contracts" })}>
             Contracts
           </Chip>
+          <Chip selected={tab === "invoices"} onClick={() => setUrl({ tab: "invoices" })}>
+            Invoices
+          </Chip>
         </fieldset>
         <div className="ml-auto">
           <ComparePay />
         </div>
       </div>
-      {tab === "contracts" ? <ContractsTab /> : <OffersTab />}
+      {tab === "contracts" ? (
+        <ContractsTab />
+      ) : tab === "invoices" ? (
+        <InvoicesTab />
+      ) : (
+        <OffersTab />
+      )}
     </>
   );
 }
