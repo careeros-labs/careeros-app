@@ -13,42 +13,55 @@ const dollars = new Intl.NumberFormat("en-US", {
 const tagShape = "rounded-full px-2.5 py-0.5 text-caption font-medium";
 const tag = `${tagShape} bg-surface text-ink`;
 
+export function matchLabel(score: number): string {
+  if (score >= 85) return "Excellent";
+  if (score >= 70) return "Good";
+  if (score >= 55) return "Fair";
+  return "Low";
+}
+
 function MatchRing({ percent }: { percent: number }) {
+  const label = matchLabel(percent);
   return (
-    <div className="relative size-12 shrink-0">
-      <svg viewBox="0 0 36 36" aria-hidden="true" className="size-full -rotate-90">
-        <circle
-          cx="18"
-          cy="18"
-          r="15"
-          pathLength="100"
-          fill="none"
-          strokeWidth="3"
-          className="stroke-surface"
-        />
-        <circle
-          cx="18"
-          cy="18"
-          r="15"
-          pathLength="100"
-          fill="none"
-          strokeWidth="3"
-          strokeDasharray={`${percent} 100`}
-          strokeLinecap="round"
-          className="stroke-primary"
-        />
-      </svg>
-      <span
-        aria-hidden="true"
-        className="absolute inset-0 grid place-items-center text-caption font-semibold"
-      >
-        {percent}%
+    <div className="flex shrink-0 flex-col items-center gap-0.5">
+      <span className="sr-only">
+        Match {percent} · {label}
+      </span>
+      <div aria-hidden="true" className="relative size-12">
+        <svg viewBox="0 0 36 36" className="size-full -rotate-90">
+          <circle
+            cx="18"
+            cy="18"
+            r="15"
+            pathLength="100"
+            fill="none"
+            strokeWidth="3"
+            className="stroke-surface"
+          />
+          <circle
+            cx="18"
+            cy="18"
+            r="15"
+            pathLength="100"
+            fill="none"
+            strokeWidth="3"
+            strokeDasharray={`${percent} 100`}
+            strokeLinecap="round"
+            className="stroke-primary"
+          />
+        </svg>
+        <span className="absolute inset-0 grid place-items-center text-caption font-semibold">
+          {percent}
+        </span>
+      </div>
+      <span aria-hidden="true" className="text-caption font-medium">
+        {label}
       </span>
     </div>
   );
 }
 
-// shortcut: the buttons do nothing yet; they get actions when the jobs API exists.
+// The buttons are disabled until the jobs API exists; the page says it is a preview.
 export function JobCard({ job }: { job: PreviewJob }) {
   const titleId = useId();
   return (
@@ -75,12 +88,18 @@ export function JobCard({ job }: { job: PreviewJob }) {
             </li>
           ))}
         </ul>
-        {job.ratePerHour !== undefined && (
-          <p className="font-medium">{dollars.format(job.ratePerHour)} /hr</p>
-        )}
+        <p className="font-medium">
+          {job.ratePerHour === undefined
+            ? "Pay not stated"
+            : `${dollars.format(job.ratePerHour)} /hr`}
+        </p>
         <div className="mt-auto flex gap-2">
-          <SecondaryButton aria-label={`Save ${job.title}`}>Save</SecondaryButton>
-          <SecondaryButton aria-label={`Details for ${job.title}`}>Details</SecondaryButton>
+          <SecondaryButton disabled aria-label={`Save ${job.title}`}>
+            Save
+          </SecondaryButton>
+          <SecondaryButton disabled aria-label={`Details for ${job.title}`}>
+            Details
+          </SecondaryButton>
         </div>
       </div>
       <CardFooter>
@@ -90,8 +109,12 @@ export function JobCard({ job }: { job: PreviewJob }) {
             <span className="text-caption text-muted">{job.companyType}</span>
           </p>
           <div className="flex gap-2">
-            <SecondaryButton aria-label={`Pass on ${job.title}`}>Pass</SecondaryButton>
-            <PrimaryButton aria-label={`Apply to ${job.title}`}>Apply</PrimaryButton>
+            <SecondaryButton disabled aria-label={`Pass on ${job.title}`}>
+              Pass
+            </SecondaryButton>
+            <PrimaryButton disabled aria-label={`Apply to ${job.title}`}>
+              Apply
+            </PrimaryButton>
           </div>
         </div>
       </CardFooter>

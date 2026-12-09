@@ -7,7 +7,7 @@ export type PreviewJob = {
   id: string;
   title: string;
   company: string;
-  companyType: "Staffing agency" | "Direct employer";
+  companyType: "Direct employer" | "Staffing agency" | "Prime vendor" | "Unknown";
   city: string;
   remote: boolean;
   postedDaysAgo: number;

@@ -1,7 +1,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, it } from "vitest";
 
-import { JobCard } from "./job-card";
+import { JobCard, matchLabel } from "./job-card";
 import type { PreviewJob } from "./preview-jobs";
 
 afterEach(cleanup);
@@ -32,13 +32,27 @@ it("shows the job facts, the contract type and the rate", () => {
     "Python",
     "$70 /hr",
     "Staffing agency",
+    "86 · Excellent",
   ]) {
     expect(card.textContent).toContain(text);
   }
   expect(screen.getByRole("button", { name: "Apply to Data Engineer" })).toBeTruthy();
 });
 
-it("leaves out the rate when it is not known", () => {
+it("says Pay not stated when the rate is not known", () => {
   render(<JobCard job={{ ...job, ratePerHour: undefined }} />);
-  expect(screen.getByRole("article").textContent).not.toContain("/hr");
+  expect(screen.getByRole("article").textContent).toContain("Pay not stated");
+});
+
+it("names the match: Excellent from 85, Good from 70, Fair from 55, else Low", () => {
+  expect([100, 85, 84, 70, 69, 55, 54, 0].map(matchLabel)).toEqual([
+    "Excellent",
+    "Excellent",
+    "Good",
+    "Good",
+    "Fair",
+    "Fair",
+    "Low",
+    "Low",
+  ]);
 });
