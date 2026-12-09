@@ -315,6 +315,22 @@ export const worker = setupWorker(
       }),
     );
   }),
+  // Fixed demo numbers; the API scores the week's jobs with a looser copy of the preferences.
+  http.get("/api/v1/insights/what-if", () =>
+    HttpResponse.json({
+      days: 7,
+      matches: 3,
+      changes: [
+        {
+          key: "any_tax_term",
+          text: "If any tax term were fine",
+          more: 2,
+          examples: ["Data Engineer (W2)", "Analytics Engineer"],
+        },
+        { key: "lower_pay", text: "If your lowest pay were 10% lower", more: 0, examples: [] },
+      ],
+    }),
+  ),
   http.get("/api/v1/insights", ({ request }) => {
     const days = new URL(request.url).searchParams.get("days");
     return HttpResponse.json(

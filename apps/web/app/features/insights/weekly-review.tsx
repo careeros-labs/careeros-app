@@ -4,6 +4,7 @@ import { Link, useSearchParams } from "react-router";
 import { Chip } from "../../components/chip";
 import { LoadError } from "../../lib/load-error";
 import { STAGE_LABELS } from "../../lib/stages";
+import { WhatIf } from "./what-if";
 
 const PERIODS = Object.values(Period);
 const DEFAULT_DAYS = Period.NUMBER_30;
@@ -145,6 +146,7 @@ export function WeeklyReview() {
         ))}
       </fieldset>
       {body}
+      <WhatIf />
     </div>
   );
 }
