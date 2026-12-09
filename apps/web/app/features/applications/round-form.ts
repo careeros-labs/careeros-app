@@ -73,6 +73,17 @@ export function outcomeLocked(starts: string, now: Date): boolean {
   return !start || start > now;
 }
 
+/** Any zone this browser knows, aliases included, like the API's own check. */
+function knownZone(zone: string): boolean {
+  try {
+    // Throws a RangeError for a zone it does not know.
+    const known = new Intl.DateTimeFormat(undefined, { timeZone: zone }).resolvedOptions();
+    return zone.trim() !== "" && known.timeZone !== "";
+  } catch {
+    return false;
+  }
+}
+
 function pick<T extends string>(choices: Record<string, T>, value: string): T | undefined {
   return Object.values(choices).find((choice) => choice === value);
 }
@@ -89,6 +100,9 @@ export function readRoundForm(
   const outcome = pick(RoundInOutcome, fields.outcome) ?? "pending";
   if (!roundType) errors.round_type = "Choose the round type.";
   if (!start) errors.starts = "Pick the start date and time.";
+  if (!knownZone(fields.other_tz)) {
+    errors.other_tz = "Pick a time zone from the list, e.g. America/Chicago.";
+  }
   if (start && end && end <= start) errors.ends = "The end must be after the start.";
   if (link && !safeHref(link)) errors.meeting_link = "Use a full link that starts with https://.";
   if (start && outcome !== "pending" && outcomeLocked(fields.starts, now)) {
@@ -102,7 +116,7 @@ export function readRoundForm(
       format: pick(RoundInFormat, fields.format) ?? null,
       starts_at: start.toISOString(),
       ends_at: end?.toISOString() ?? null,
-      other_tz: fields.other_tz,
+      other_tz: fields.other_tz.trim(),
       outcome,
       with_whom: text(fields.with_whom),
       location: text(fields.location),

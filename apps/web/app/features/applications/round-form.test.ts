@@ -75,6 +75,18 @@ describe("readRoundForm", () => {
       errors: { outcome: "You can save a result only after the round starts." },
     });
   });
+
+  it("asks for a real time zone for the interviewer", () => {
+    const base = { round_type: "hr_final", starts: "2027-03-16T10:00" };
+    expect(readRoundForm(fields({ ...base, other_tz: "Mars/Olympus" }), now)).toEqual({
+      errors: { other_tz: "Pick a time zone from the list, e.g. America/Chicago." },
+    });
+    expect(readRoundForm(fields({ ...base, other_tz: "" }), now)).toHaveProperty("errors");
+    expect(readRoundForm(fields({ ...base, other_tz: "Asia/Kolkata" }), now)).toHaveProperty(
+      "data.other_tz",
+      "Asia/Kolkata",
+    );
+  });
 });
 
 describe("outcomeLocked", () => {

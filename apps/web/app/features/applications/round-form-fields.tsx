@@ -10,17 +10,8 @@ import { PrimaryButton, SecondaryButton } from "../../components/button";
 import { type RoundErrors, type RoundFields, outcomeLocked, readRoundForm } from "./round-form";
 import { FORMAT_LABELS, OUTCOME_LABELS, ROUND_TYPE_LABELS, myZone } from "./round-words";
 
-// shortcut: a short list of the zones US contract interviews come from; offer the full
-// Intl.supportedValuesOf("timeZone") list if people ask for others.
-const ZONES = [
-  "America/New_York",
-  "America/Chicago",
-  "America/Denver",
-  "America/Los_Angeles",
-  "Asia/Kolkata",
-  "Europe/London",
-  "UTC",
-];
+// Every zone the browser knows; typing "Chicago" or "Kolkata" narrows the list.
+const ZONES = Intl.supportedValuesOf("timeZone");
 const box = "min-h-9 rounded-xl border border-line-strong bg-surface px-3";
 
 type RoundFormProps = {
@@ -39,7 +30,6 @@ export function RoundForm({ name, initial, saving, failure, onSave, onCancel }: 
   const [now] = useState(() => new Date());
   const id = useId();
   const zone = myZone();
-  const zones = [...new Set([zone, fields.other_tz, ...ZONES])];
   // Still open when a result is set but the start moved later, so it can be put back to Pending.
   const locked = outcomeLocked(fields.starts, now) && fields.outcome === "pending";
   // Set at once, unlike `saving`, which comes a moment later: a double click sends one request.
@@ -126,13 +116,19 @@ export function RoundForm({ name, initial, saving, failure, onSave, onCancel }: 
       {field(
         "other_tz",
         "Interviewer's time zone",
-        <select {...control("other_tz")} className={box}>
-          {zones.map((z) => (
-            <option key={z} value={z}>
-              {z === zone ? `Same as mine (${z})` : z}
-            </option>
-          ))}
-        </select>,
+        <>
+          <input list={`${id}-zones`} autoComplete="off" {...control("other_tz")} className={box} />
+          <datalist id={`${id}-zones`}>
+            {ZONES.map((z) => (
+              <option key={z} value={z}>
+                {z}
+              </option>
+            ))}
+          </datalist>
+          {fields.other_tz === zone && (
+            <p className="text-small text-muted">Same as yours. Change it if they are elsewhere.</p>
+          )}
+        </>,
       )}
       {field(
         "with_whom",
