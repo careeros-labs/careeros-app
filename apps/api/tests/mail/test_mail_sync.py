@@ -14,6 +14,7 @@ from email.utils import format_datetime
 from typing import Any
 from urllib.parse import parse_qsl
 
+import anyio
 import httpx2
 import psycopg
 import pytest
@@ -29,6 +30,7 @@ from careeros_api.platform import crypto
 from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.worker import queue
 from careeros_api.platform.worker.queue import Task
+from careeros_api.platform.worker.runner import run_once
 from careeros_api.settings import Settings
 from tests.conftest import DATA_KEY, Person, World
 from tests.mailjobs.mails import HOTLISTS, SAME_REQUIREMENT, linkedin, requirement, rows
@@ -71,6 +73,7 @@ class FakeGmail:
         self.added: list[str] | None = []  # messages added since the stored history id
         self.token_error: str | None = None
         self.busy: dict[str, int] = {}  # message id -> how many 429 answers before a 200
+        self.history_busy = 0  # how many 429 answers the history call gives before a 200
         self.broken: set[str] = set()  # message ids whose full fetch always fails
         self.on_full: Callable[[str], None] = lambda _: None
         self.calls: list[tuple[str, dict[str, str]]] = []
@@ -135,6 +138,9 @@ class FakeGmail:
         if path == f"{GMAIL}/profile":
             return httpx2.Response(200, json={"historyId": self.history_id})
         if path == f"{GMAIL}/history":
+            if self.history_busy:
+                self.history_busy -= 1
+                return httpx2.Response(429, json={"error": {"code": 429}})
             if self.added is None:
                 return httpx2.Response(404, json={"error": {"code": 404}})
             added = [
@@ -213,7 +219,7 @@ def clean(admin_db: str) -> None:
         conn.execute("DELETE FROM jobs WHERE source = 'mail'")
         conn.execute("DELETE FROM mail_messages")
         conn.execute("DELETE FROM mail_accounts")
-        conn.execute("DELETE FROM tasks WHERE kind = %s", (sync.TASK_KIND,))
+        conn.execute("DELETE FROM tasks WHERE kind = ANY(%s)", ([sync.TASK_KIND, sync.CHECK_KIND],))
 
 
 @pytest.fixture
@@ -1020,7 +1026,8 @@ async def test_nfr_09_app_may_update_only_the_sync_columns_of_a_mailbox(
         await conn.execute(
             "UPDATE mail_accounts SET last_sync_at = now(), history_id = '1',"
             " sync_requested_at = now(), needs_reconnect = false, paused = false,"
-            " pending_ids = '{}', pending_history_id = NULL, last_run = '{}', skip_streak = 0"
+            " pending_ids = '{}', pending_history_id = NULL, last_run = '{}', skip_streak = 0,"
+            " quick_checked_at = now(), quick_check_after = NULL"
         )
     with pytest.raises(psycopg.errors.InsufficientPrivilege):
         async with scoped_tx(
@@ -1035,7 +1042,252 @@ async def test_nfr_09_app_may_update_only_the_sync_columns_of_a_mailbox(
 async def test_nfr_09_only_the_scheduler_role_lists_due_mailboxes_and_forgets_old_mail(
     app_pool: AsyncConnectionPool, connected: Person
 ) -> None:
-    for call in ("SELECT * FROM mail_syncs_due(15)", "SELECT mail_forget_old()"):
+    for call in (
+        "SELECT * FROM mail_syncs_due(15)",
+        "SELECT * FROM mail_checks_due(120)",
+        "SELECT mail_forget_old()",
+    ):
         with pytest.raises(psycopg.errors.InsufficientPrivilege):
             async with app_pool.connection() as conn:
                 await conn.execute(call)
+
+
+LEASE = timedelta(seconds=30)
+
+
+def set_account(admin_db: str, assignments: str) -> None:
+    with psycopg.connect(admin_db, autocommit=True) as conn:
+        conn.execute(sql.SQL("UPDATE mail_accounts SET {}").format(sql.SQL(assignments)))
+
+
+def waiting(admin_db: str, kind: str) -> int:
+    with psycopg.connect(admin_db) as conn:
+        row = conn.execute("SELECT count(*) FROM tasks WHERE kind = %s", (kind,)).fetchone()
+    return row[0] if row else 0
+
+
+async def tick(
+    app_pool: AsyncConnectionPool, queue_pool: AsyncConnectionPool, gmail: FakeGmail
+) -> int:
+    """One scheduler round of quick checks, then the worker runs whatever is due; returns how
+    many checks were queued."""
+
+    async def no_wait(_: float) -> None:
+        return None
+
+    http = httpx2.AsyncClient(transport=httpx2.MockTransport(gmail.handle))
+    handlers = {
+        sync.CHECK_KIND: sync.make_check_mail(app_pool, queue_pool, KEK, SETTINGS, http),
+        sync.TASK_KIND: sync.make_sync_mail(app_pool, KEK, SETTINGS, http, sleep=no_wait),
+    }
+    queued = await sync.enqueue_due_checks(queue_pool, every_seconds=120)
+    while await run_once(queue_pool, handlers, "w1", LEASE):
+        pass
+    return queued
+
+
+async def test_e7_quick_check_without_new_mail_moves_only_the_checked_time(
+    app_pool: AsyncConnectionPool,
+    queue_pool: AsyncConnectionPool,
+    connected: Person,
+    gmail: FakeGmail,
+    admin_db: str,
+) -> None:
+    gmail.add(at(SAME_REQUIREMENT[0], 30))
+    await run_sync(app_pool, gmail, connected)
+    before = account(admin_db)
+    gmail.calls.clear()
+
+    assert await tick(app_pool, queue_pool, gmail) == 1
+
+    assert [call for call, _ in gmail.calls] == ["token", "/history"]
+    [(_, params)] = [c for c in gmail.calls if c[0] == "/history"]
+    assert params["startHistoryId"] == "1000"
+    after = account(admin_db)
+    assert after["quick_checked_at"] is not None
+    assert after | {"quick_checked_at": None} == before
+    assert waiting(admin_db, sync.TASK_KIND) == waiting(admin_db, sync.CHECK_KIND) == 0
+    assert await tick(app_pool, queue_pool, gmail) == 0  # not due again for 2 minutes
+
+
+async def test_e7_new_mail_runs_the_full_sync_in_the_same_tick(
+    app_pool: AsyncConnectionPool,
+    queue_pool: AsyncConnectionPool,
+    connected: Person,
+    gmail: FakeGmail,
+    admin_db: str,
+) -> None:
+    gmail.add(at(SAME_REQUIREMENT[0], 30))
+    await run_sync(app_pool, gmail, connected)
+    new = gmail.add(
+        at(requirement("Sam Lee <sam@quickhire.example>", "pipe", rate="$70/hr C2C"), 1)
+    )
+    gmail.added, gmail.history_id = [new], "1100"
+    gmail.calls.clear()
+
+    assert await tick(app_pool, queue_pool, gmail) == 1
+
+    assert gmail.fulls() == [new]
+    assert new in {r["provider_id"] for r in stored(admin_db)}
+    row = account(admin_db)
+    assert row["history_id"] == "1100"
+    assert row["quick_checked_at"] is not None
+    assert waiting(admin_db, sync.TASK_KIND) == 0
+
+
+async def test_e7_history_too_old_also_runs_the_full_sync(
+    app_pool: AsyncConnectionPool,
+    queue_pool: AsyncConnectionPool,
+    connected: Person,
+    gmail: FakeGmail,
+    admin_db: str,
+) -> None:
+    await run_sync(app_pool, gmail, connected)
+    new = gmail.add(at(SAME_REQUIREMENT[0], 1))
+    gmail.added, gmail.history_id = None, "5000"
+
+    await tick(app_pool, queue_pool, gmail)
+
+    assert [r["provider_id"] for r in stored(admin_db)] == [new]
+    assert account(admin_db)["history_id"] == "5000"
+
+
+async def test_e7_paused_and_reconnect_mailboxes_are_not_checked(
+    app_pool: AsyncConnectionPool,
+    queue_pool: AsyncConnectionPool,
+    connected: Person,
+    gmail: FakeGmail,
+    admin_db: str,
+) -> None:
+    await run_sync(app_pool, gmail, connected)
+    gmail.calls.clear()
+    set_account(admin_db, "paused = true")
+    assert await tick(app_pool, queue_pool, gmail) == 0
+    set_account(admin_db, "paused = false, needs_reconnect = true")
+    assert await tick(app_pool, queue_pool, gmail) == 0
+    assert gmail.calls == []
+
+    set_account(admin_db, "needs_reconnect = false")
+    gmail.token_error = "invalid_grant"  # noqa: S105 (an OAuth error code, not a secret)
+    assert await tick(app_pool, queue_pool, gmail) == 1
+    row = account(admin_db)
+    assert (row["needs_reconnect"], row["quick_checked_at"]) == (True, None)
+    assert [call for call, _ in gmail.calls] == ["token"]
+    assert await tick(app_pool, queue_pool, gmail) == 0
+
+
+async def test_e7_gmail_busy_rests_quick_checks_for_that_mailbox(
+    app_pool: AsyncConnectionPool,
+    queue_pool: AsyncConnectionPool,
+    connected: Person,
+    gmail: FakeGmail,
+    admin_db: str,
+) -> None:
+    await run_sync(app_pool, gmail, connected)
+    gmail.calls.clear()
+    gmail.history_busy = 99
+
+    assert await tick(app_pool, queue_pool, gmail) == 1
+
+    assert [call for call, _ in gmail.calls] == ["token", "/history"]  # no retry inside a check
+    row = account(admin_db)
+    assert row["quick_checked_at"] is None
+    assert row["quick_check_after"] > datetime.now(UTC) + timedelta(minutes=9)
+    assert waiting(admin_db, sync.CHECK_KIND) == 0  # done, not left to retry in 30 s
+    assert await tick(app_pool, queue_pool, gmail) == 0
+    set_account(admin_db, "quick_check_after = now() - interval '1 second'")
+    gmail.history_busy = 0
+    assert await tick(app_pool, queue_pool, gmail) == 1
+    assert account(admin_db)["quick_checked_at"] is not None
+
+
+async def test_e7_two_ticks_at_once_never_check_one_mailbox_twice(
+    app_pool: AsyncConnectionPool,
+    queue_pool: AsyncConnectionPool,
+    connected: Person,
+    gmail: FakeGmail,
+    admin_db: str,
+) -> None:
+    await run_sync(app_pool, gmail, connected)
+    counts: list[int] = []
+
+    async def schedule() -> None:
+        counts.append(await sync.enqueue_due_checks(queue_pool, every_seconds=120))
+
+    async with anyio.create_task_group() as group:
+        group.start_soon(schedule)
+        group.start_soon(schedule)
+
+    assert sorted(counts) == [0, 1]
+    async with queue_pool.connection() as conn:
+        task = await queue.claim(conn, [sync.CHECK_KIND], "w1", LEASE)
+    assert task is not None
+    assert await sync.enqueue_due_checks(queue_pool, every_seconds=120) == 0  # one is running
+    assert waiting(admin_db, sync.CHECK_KIND) == 1
+
+
+async def test_e7_quick_check_finds_new_mail_during_a_backfill(
+    app_pool: AsyncConnectionPool,
+    queue_pool: AsyncConnectionPool,
+    connected: Person,
+    gmail: FakeGmail,
+    admin_db: str,
+) -> None:
+    now = datetime.now(UTC)
+    old = []
+    for month in range(11, 4, -1):
+        msg = requirement("Sam Lee <sam@quickhire.example>", "pipe", rate=f"${50 + month}/hr C2C")
+        old.append(gmail.add(msg, received=now - timedelta(days=30 * month)))
+    await run_sync(app_pool, gmail, connected, cap=3)
+    assert account(admin_db)["backfill_ids"] == old[3:]
+    invite = Message(
+        "Lee Park <lee@juniper.example>",
+        "Interview invitation: Data Engineer",
+        now,
+        "We would like to invite you to an interview next week.",
+    )
+    new = gmail.add(invite)
+    gmail.added, gmail.history_id = [new], "1100"
+    gmail.calls.clear()
+
+    assert await tick(app_pool, queue_pool, gmail) == 1
+
+    assert gmail.metas()[0] == new  # the new mail is read before more of the older mail
+    assert new in {r["provider_id"] for r in stored(admin_db)}
+    assert account(admin_db)["history_id"] == "1100"
+
+
+async def test_e7_the_15_minute_full_sync_still_runs(
+    app_pool: AsyncConnectionPool,
+    queue_pool: AsyncConnectionPool,
+    connected: Person,
+    gmail: FakeGmail,
+    admin_db: str,
+) -> None:
+    await run_sync(app_pool, gmail, connected)
+    assert await tick(app_pool, queue_pool, gmail) == 1
+    assert await sync.enqueue_due_syncs(queue_pool, every_minutes=15) == 0
+    set_account(admin_db, "last_sync_at = now() - interval '16 minutes'")
+
+    assert await sync.enqueue_due_syncs(queue_pool, every_minutes=15) == 1
+    assert await sync.enqueue_due_checks(queue_pool, every_seconds=120) == 0
+
+
+async def test_e7_status_says_when_mail_was_last_checked(
+    app_pool: AsyncConnectionPool,
+    queue_pool: AsyncConnectionPool,
+    connected: Person,
+    gmail: FakeGmail,
+    admin_db: str,
+) -> None:
+    with signed_in_client("ravi@example.com") as client:
+        assert client.get("/api/v1/mail/status").json()["last_checked_at"] is None
+        await run_sync(app_pool, gmail, connected)
+        synced = client.get("/api/v1/mail/status").json()
+        assert synced["last_checked_at"] == synced["last_sync_at"]
+        await tick(app_pool, queue_pool, gmail)
+        checked = client.get("/api/v1/mail/status").json()
+    assert checked["last_sync_at"] == synced["last_sync_at"]
+    assert datetime.fromisoformat(checked["last_checked_at"]) > datetime.fromisoformat(
+        synced["last_sync_at"]
+    )

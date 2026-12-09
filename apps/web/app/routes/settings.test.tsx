@@ -279,6 +279,22 @@ describe("Mail", () => {
     expect(syncs).toBe(1);
   });
 
+  it("says when it last checked for new mail", async () => {
+    server.use(
+      http.get("/api/v1/mail/status", () =>
+        HttpResponse.json({
+          ...CONNECTED,
+          last_sync_at: new Date(Date.now() - 12.5 * 60_000).toISOString(),
+          last_checked_at: new Date(Date.now() - 2.5 * 60_000).toISOString(),
+        }),
+      ),
+    );
+    open();
+    const section = await screen.findByRole("region", { name: "Mail" });
+    expect(await within(section).findByText(/Checked for new mail 2 min ago/)).toBeTruthy();
+    expect(section.textContent).toMatch(/Last read 12 min ago/);
+  });
+
   it("says when Sync now must wait", async () => {
     server.use(
       http.get("/api/v1/mail/status", () => HttpResponse.json(CONNECTED)),

@@ -109,6 +109,7 @@ export function MailSection() {
       address,
       connected_at,
       last_sync_at,
+      last_checked_at,
       needs_reconnect,
       counts,
       paused,
@@ -139,6 +140,7 @@ export function MailSection() {
               {last_sync_at
                 ? `Last read ${arrivedAgo(last_sync_at, now)}. `
                 : "Not read yet: the first read takes a few minutes. "}
+              {last_checked_at && `Checked for new mail ${arrivedAgo(last_checked_at, now)}. `}
               {`${counts.jobs} job${counts.jobs === 1 ? "" : "s"} from ${counts.messages} job mail${counts.messages === 1 ? "" : "s"} so far.`}
             </p>
             {reading_broken && (

@@ -2266,6 +2266,8 @@ export interface MailStatusOut {
   counts: MailCountsOut;
   /** How long kept job mail stays: until the person deletes it (default), or 90 days or 1 year after CareerOS stored it */
   keep_mail: MailStatusOutKeepMail;
+  /** When CareerOS last asked Gmail for new mail (a quick check every couple of minutes, or a sync); null until mail is read for the first time */
+  last_checked_at: string | null;
   last_run: MailRunOut | null;
   /** null until mail is read for the first time */
   last_sync_at: string | null;

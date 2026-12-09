@@ -68,6 +68,10 @@ class MailStatusOut(BaseModel):
     scopes: list[str] = Field(description="What Google allowed; gmail.readonly = read only")
     connected_at: datetime | None
     last_sync_at: datetime | None = Field(description="null until mail is read for the first time")
+    last_checked_at: datetime | None = Field(
+        description="When CareerOS last asked Gmail for new mail (a quick check every couple of"
+        " minutes, or a sync); null until mail is read for the first time"
+    )
     needs_reconnect: bool = Field(
         description="Google no longer accepts the connection: connect again to keep syncing"
     )

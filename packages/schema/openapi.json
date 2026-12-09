@@ -5516,6 +5516,19 @@
             "title": "Keep Mail",
             "type": "string"
           },
+          "last_checked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When CareerOS last asked Gmail for new mail (a quick check every couple of minutes, or a sync); null until mail is read for the first time",
+            "title": "Last Checked At"
+          },
           "last_run": {
             "anyOf": [
               {
@@ -5599,6 +5612,7 @@
           "scopes",
           "connected_at",
           "last_sync_at",
+          "last_checked_at",
           "needs_reconnect",
           "paused",
           "keep_mail",
