@@ -52,6 +52,8 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
         "application_views": frozenset({"SELECT", "INSERT", "DELETE"}),
         # UPDATE is a column grant: the two waits, never the owner.
         "follow_up_settings": frozenset({"SELECT", "INSERT"}),
+        # UPDATE is a column grant: the text and its time, never the owner or the date.
+        "journal_entries": frozenset({"SELECT", "INSERT", "DELETE"}),
         "profiles": frozenset({"SELECT", "INSERT"}),
         # DELETE only for the two work-status facts (a restrictive policy), on withdrawn consent.
         "profile_facts": frozenset({"SELECT", "INSERT", "DELETE"}),

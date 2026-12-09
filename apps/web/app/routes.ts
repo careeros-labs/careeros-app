@@ -36,6 +36,7 @@ export default [
       route("network/contacts", "routes/contacts.tsx"),
       route("network/contacts/:contactId", "routes/contact.tsx"),
       route("me", "routes/me.tsx"),
+      route("me/journal", "routes/journal.tsx"),
       route("settings", "routes/settings.tsx"),
       route("autopilot", "routes/autopilot.tsx"),
       // The other places share one placeholder page; the route id tells it which place to show.

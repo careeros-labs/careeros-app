@@ -50,6 +50,7 @@ PERSONAL = {
     "call_applications": "user_id",
     "promises": "user_id",
     "referral_asks": "user_id",
+    "journal_entries": "user_id",
 }
 PER_WORKSPACE = {
     "workspaces": "id",
@@ -133,6 +134,8 @@ def fill_account(client: TestClient, marker: str) -> dict[str, Any]:
     ask = {"application_id": application["id"], "asked_on": "2026-12-01", "note": "On LinkedIn"}
     referral = client.post(f"/api/v1/contacts/{made.json()['id']}/referrals", json=ask)
     assert referral.status_code == 201, referral.text
+    entry = client.post("/api/v1/journal", json={"text": "Hard week, but I learned a lot."})
+    assert entry.status_code == 201, entry.text
     return {"profile": profile, "application": application}
 
 
@@ -205,6 +208,7 @@ async def test_co_adm_01_export_holds_everything_the_person_owns_opened(
     assert [c["told_rate"] for c in data["calls"]] == ["$70/hr C2C"]
     assert data["calls"][0]["promises"][0]["text"] == "Send the RTR"
     assert [r["note"] for r in data["referrals"]] == ["On LinkedIn"]
+    assert [entry["text"] for entry in data["journal"]] == ["Hard week, but I learned a lot."]
 
 
 async def test_co_adm_01_nobody_else_can_see_or_download_an_export(
@@ -392,7 +396,14 @@ async def test_co_adm_01_after_the_grace_every_row_goes_and_the_key_is_shredded(
         signed_out = client.get("/api/v1/me")
     assert all(
         before[table] > 0
-        for table in ("user_keys", "resumes", "interview_rounds", "jobs", "promises")
+        for table in (
+            "user_keys",
+            "resumes",
+            "interview_rounds",
+            "jobs",
+            "promises",
+            "journal_entries",
+        )
     )
     assert counts(admin_db, user_id, workspace_id) == {
         table: 0 for table in PERSONAL | PER_WORKSPACE

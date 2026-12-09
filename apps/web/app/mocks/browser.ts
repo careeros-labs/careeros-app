@@ -18,6 +18,8 @@ import type {
   FindableIn,
   Health,
   JobCaptureIn,
+  JournalEntryIn,
+  JournalEntryOut,
   FitOut,
   JobDetail,
   MeOut,
@@ -156,6 +158,8 @@ let contact: ContactDetails = { phone_consent: false };
 let mySkills: string[] = [];
 const answers = new Map<string, AnswerOut>();
 const plan = planApi();
+// Journal entries, newest first; only in this page's memory.
+let journal: JournalEntryOut[] = [];
 
 // shortcut: a tiny stand-in for the backend's fit, only the C2C pay floor; enough to show the screens.
 function fitFor(job: JobDetail): FitOut | null {
@@ -615,6 +619,29 @@ export const worker = setupWorker(
   http.post("/api/v1/admin/sources/suggestions/dismiss", async ({ request }) => {
     const { url } = (await request.json()) as DismissIn;
     suggestions = suggestions.filter((s) => s.url !== url);
+    return new HttpResponse(null, { status: 204 });
+  }),
+  http.get("/api/v1/journal", () => HttpResponse.json({ items: journal, next_cursor: null })),
+  http.post("/api/v1/journal", async ({ request }) => {
+    const { text } = (await request.json()) as JournalEntryIn;
+    const now = new Date().toISOString();
+    const entry = { id: crypto.randomUUID(), text: text.trim(), created_at: now, updated_at: now };
+    journal = [entry, ...journal];
+    return HttpResponse.json(entry, { status: 201 });
+  }),
+  http.patch("/api/v1/journal/:id", async ({ request, params }) => {
+    const { text } = (await request.json()) as JournalEntryIn;
+    const now = new Date().toISOString();
+    journal = journal.map((e) =>
+      e.id === params.id ? { ...e, text: text.trim(), updated_at: now } : e,
+    );
+    const changed = journal.find((e) => e.id === params.id);
+    return changed
+      ? HttpResponse.json(changed)
+      : HttpResponse.json({ error: { code: "not_found", message: "" } }, { status: 404 });
+  }),
+  http.delete("/api/v1/journal/:id", ({ params }) => {
+    journal = journal.filter((e) => e.id !== params.id);
     return new HttpResponse(null, { status: 204 });
   }),
   ...rounds.handlers,
