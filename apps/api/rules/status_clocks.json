@@ -1,5 +1,5 @@
 {
-  "_about": "L1 work permit clocks. Written 2026-12-09 from the CareerOS book (careeros-architecture idea/people.md, the EAD and OPT parts); the official pages were not re-read that day. General information, not legal advice. Change `checked` whenever a rule here is re-checked; after `review_days` the page says the rules may have changed.",
+  "_about": "L1 work permit clocks. The EAD rule was read on 2026-12-09 by the team's reviewer from the official Federal Register pages: 2025-19702 (30 Oct 2025, interim final rule) https://www.federalregister.gov/documents/2025/10/30/2025-19702/removal-of-the-automatic-extension-of-employment-authorization-documents and 2026-20955 (final rule, 14 Oct 2026) https://www.federalregister.gov/documents/2026/10/14/2026-20955/removal-of-automatic-extensions-for-certain-employment-authorization-documents . The OPT and STEM OPT clocks only count days and point to the DSO. General information, not legal advice. Change `checked` only when a person re-reads these pages; after `review_days` the page says the rules may have changed.",
   "checked": "2026-12-09",
   "review_days": 90,
   "confirm_days": 90,
@@ -8,8 +8,8 @@
     "ead_end": {
       "label": "EAD ends",
       "act_from_days": 180,
-      "act": "You can file to renew now. Automatic extensions ended on 30 Oct 2025, so file early.",
-      "source": "USCIS Form I-765 page (as summed up in the CareerOS book)"
+      "act": "You can file to renew now. For most renewals filed on or after 30 Oct 2025 there is no automatic extension (TPS and a STEM OPT extension differ), so file early.",
+      "source": "Federal Register 2025-19702 (30 Oct 2025) and 2026-20955 (14 Oct 2026)"
     },
     "opt_end": {
       "label": "OPT ends",

@@ -41,6 +41,8 @@ def test_l1_days_left_and_the_ead_renewal_window(world: World) -> None:
     by_kind = {c["kind"]: c for c in body["clocks"]}
     assert by_kind["ead_end"]["days_left"] == 150
     assert by_kind["ead_end"]["act"].startswith("You can file to renew now.")
+    assert "TPS and a STEM OPT extension differ" in by_kind["ead_end"]["act"]
+    assert by_kind["ead_end"]["source"].startswith("Federal Register 2025-19702")
     assert by_kind["opt_end"]["days_left"] == 400
     assert by_kind["opt_end"]["act"] is None
     assert by_kind["ead_end"]["needs_confirm"] is False
