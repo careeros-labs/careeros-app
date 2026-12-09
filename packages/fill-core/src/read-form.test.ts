@@ -109,3 +109,17 @@ it("returns the page elements next to each field, in page order", () => {
   expect(found[0]?.elements[0]?.id).toBe("first_name");
   expect(found.find((f) => f.field.type === "radio")?.elements).toHaveLength(3);
 });
+
+it("finds the question of a radio group that has no fieldset", () => {
+  document.body.innerHTML = `
+    <li class="application-question">
+      <div class="application-label">Will you now or in the future require visa sponsorship?</div>
+      <ul>
+        <li><label><input type="radio" name="sp" value="Yes"><span>Yes</span></label></li>
+        <li><label><input type="radio" name="sp" value="No"><span>No</span></label></li>
+      </ul>
+    </li>`;
+  const [group] = readForm(document);
+  expect(group?.field.nearbyText).toMatch(/require visa sponsorship/);
+  expect(planFill(group ? [group.field] : [], ravi)[0]?.reason).toMatch(/always ask me/i);
+});

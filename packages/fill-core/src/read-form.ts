@@ -34,7 +34,24 @@ export function readForm(root: ParentNode): FoundField[] {
     }
     found.push({ field: describe(el, type), elements: [el] });
   }
+  for (const group of radios.values())
+    if (!group.field.label) group.field.nearbyText ??= questionNear(group);
   return found;
+}
+
+// Some forms put a radio question in a plain div, not a fieldset: climb a few levels to the
+// first box with text beyond the options themselves.
+function questionNear(group: FoundField): string | undefined {
+  let node = group.elements[0]?.parentElement;
+  for (let level = 0; node && level < 4; level++, node = node.parentElement) {
+    const text = textOf(node);
+    const rest = (group.field.options ?? []).reduce(
+      (left, option) => left.replace(option, ""),
+      text,
+    );
+    if (rest.trim()) return text.slice(0, 300);
+  }
+  return undefined;
 }
 
 function labelOf(el: Control): string {

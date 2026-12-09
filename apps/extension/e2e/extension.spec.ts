@@ -1,26 +1,8 @@
 import { expect, test as base, type BrowserContext, type Page } from "@playwright/test";
 import path from "node:path";
+import { ATS_CASES } from "./ats-pages";
 
 const EXTENSION = path.resolve(import.meta.dirname, "../.output/chrome-mv3");
-
-// A fictional Greenhouse-like form. The page records a submit or a button click, so the test can
-// prove the extension never does either.
-const FORM = `<!doctype html><title>Apply</title>
-<form>
-  <label for="fn">First name</label><input id="fn">
-  <label for="em">Email</label><input id="em" type="email">
-  <label for="trap">Email address</label>
-  <input id="trap" tabindex="-1" style="position:absolute;left:-10000px">
-  <label for="auth">Are you legally authorized to work in the United States?</label>
-  <select id="auth"><option value="">Select...</option><option>Yes</option><option>No</option></select>
-  <label for="co">Country</label>
-  <select id="co"><option value="">Select...</option><option>United States of America</option></select>
-  <button type="submit">Submit application</button>
-</form>
-<script>
-  document.querySelector("form").addEventListener("submit", (e) => { e.preventDefault(); document.body.dataset.submitted = "yes"; });
-  document.querySelector("button").addEventListener("click", () => { document.body.dataset.clicked = "yes"; });
-</script>`;
 
 const JOB = `<!doctype html><title>Data Engineer</title>
 <script type="application/ld+json">${JSON.stringify({
@@ -33,10 +15,11 @@ const JOB = `<!doctype html><title>Data Engineer</title>
   url: "https://boards.greenhouse.io/examplebank/jobs/4242",
 })}</script><h1>Data Engineer</h1>`;
 
+const GREENHOUSE_FORM = ATS_CASES[0]?.html ?? "";
 const PAGES: Record<string, string> = {
-  "https://boards.greenhouse.io/examplebank/jobs/4242/apply": FORM,
+  ...Object.fromEntries(ATS_CASES.map((c) => [c.url, c.html])),
   "https://boards.greenhouse.io/examplebank/jobs/4242": JOB,
-  "https://careers.example.com/apply": FORM,
+  "https://careers.example.com/apply": GREENHOUSE_FORM,
 };
 
 const test = base.extend<{ context: BrowserContext; popup: Page }>({
@@ -51,7 +34,9 @@ const test = base.extend<{ context: BrowserContext; popup: Page }>({
       // The extension's own files (chrome-extension://) load as usual.
       if (!url.startsWith("http")) return route.continue();
       const body = PAGES[url];
-      return body ? route.fulfill({ body, contentType: "text/html" }) : route.abort();
+      return body
+        ? route.fulfill({ body, contentType: "text/html; charset=utf-8" })
+        : route.abort();
     });
     await use(context);
     await context.close();
@@ -73,26 +58,35 @@ async function openInFront(context: BrowserContext, url: string) {
   return page;
 }
 
-test("fills only Sure fields on an ATS form and never submits", async ({ context, popup }) => {
-  const page = await openInFront(
-    context,
-    "https://boards.greenhouse.io/examplebank/jobs/4242/apply",
-  );
-  await popup.getByRole("button", { name: "Fill this page" }).click();
-  const panel = page.getByRole("region", { name: "CareerOS fill plan" });
-  await expect(panel).toContainText("Sure");
-  await expect(panel).toContainText("Always ask me");
-  await panel.getByRole("button", { name: "Fill" }).click();
-  await expect(panel.getByRole("status")).toContainText("Filled 2 fields");
-
-  await expect(page.locator("#fn")).toHaveValue("Ravi");
-  await expect(page.locator("#em")).toHaveValue("ravi@example.com");
-  await expect(page.locator("#auth")).toHaveValue("");
-  await expect(page.locator("#co")).toHaveValue("");
-  await expect(page.locator("#trap")).toHaveValue("");
-  await expect(page.locator("body")).not.toHaveAttribute("data-submitted");
-  await expect(page.locator("body")).not.toHaveAttribute("data-clicked");
-});
+for (const ats of ATS_CASES) {
+  test(`${ats.name} form: fills only Sure fields and never submits`, async ({ context, popup }) => {
+    const page = await openInFront(context, ats.url);
+    await popup.getByRole("button", { name: "Fill this page" }).click();
+    const panel = page.getByRole("region", { name: "CareerOS fill plan" });
+    await expect(panel).toContainText("Sure");
+    await expect(panel).toContainText("Always ask me");
+    await panel.getByRole("button", { name: "Fill" }).click();
+    for (const [id, value] of Object.entries(ats.filled)) {
+      await expect(page.locator(`[id="${id}"]`)).toHaveValue(value);
+    }
+    const count = Object.keys(ats.filled).length;
+    await expect(panel.getByRole("status")).toContainText(`Filled ${count} fields`);
+    for (const selector of ats.untouched) {
+      const untouched = await page
+        .locator(selector)
+        .evaluate((el) =>
+          el instanceof HTMLInputElement && (el.type === "radio" || el.type === "checkbox")
+            ? !el.checked
+            : "value" in el && el.value === "",
+        );
+      expect(untouched, selector).toBe(true);
+    }
+    // Give a late submit or click time to happen, so it would be caught too.
+    await page.waitForTimeout(500);
+    await expect(page.locator("body")).not.toHaveAttribute("data-submitted");
+    await expect(page.locator("body")).not.toHaveAttribute("data-clicked");
+  });
+}
 
 test("shows a preview of the job on the page", async ({ context, popup }) => {
   await openInFront(context, "https://boards.greenhouse.io/examplebank/jobs/4242");
@@ -107,5 +101,7 @@ test("does not run on a site outside the ATS list", async ({ context, popup }) =
   const page = await openInFront(context, "https://careers.example.com/apply");
   await popup.getByRole("button", { name: "Fill this page" }).click();
   await expect(popup.getByRole("status")).toContainText("Open a job application on Greenhouse");
+  await page.waitForTimeout(500);
   await expect(page.locator("careeros-fill-panel")).toHaveCount(0);
+  await expect(page.locator("body")).not.toHaveAttribute("data-submitted");
 });
