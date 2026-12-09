@@ -52,7 +52,7 @@ columns #86, submit card #89, alert job pages #90, sender auth #91, Google sign-
 | careeros-d2 (Claude, owner's Mac) | plan/, contacts/, calls/, referrals/, watches/, journal/, sources admin, MCP link | has 0034-0037, 0053-0058, 0060; new: 0095-0099 |
 | **careeros-ach (Achyuth + his Claude)** | **sources/ readers and feeds, interviews/, infra/, deploy** | **0080-0089** |
 | careeros-81 (Claude, owner's Mac) | reviewer only: posts `REVIEW: OK` or `REVIEW: BLOCKER` on each PR | - |
-| coordinator (owner's main Claude chat) | merges every PR, re-points migrations at landing, shared files (AGENTS.md, CLAUDE.md, CI), the owner's live app | - |
+| coordinator (owner's main Claude chat) | merges the Claude builders' PRs, re-points migrations at landing, shared files (AGENTS.md, CLAUDE.md, CI), the owner's live app | - |
 
 Shared files that only the coordinator edits: `AGENTS.md`, `CLAUDE.md`, `.github/`, `.gitattributes`,
 `docs/handoff/`. Ask before editing another lane's folder.
@@ -105,7 +105,7 @@ Cloud accounts (Oracle, Cloudflare domain, Brevo) · I6 cloud submit, I10 stored
 ## 4. Set up your Mac
 
 ```sh
-brew install uv pnpm node@24 age postgresql@18 pgvector gh   # make db runs "create extension vector"
+brew install uv pnpm node age postgresql@18 pgvector gh   # Node 22.22 or newer (package.json engines)   # make db runs "create extension vector"
 # Postgres must listen on port 5433: set "port = 5433" in
 # $(brew --prefix)/var/postgresql@18/postgresql.conf, then:
 brew services start postgresql@18
@@ -157,9 +157,13 @@ Run it:
    ```
    PR body: what changed, how you checked it (the command and its last lines), what is not tested, book pages,
    plan row IDs, screenshots for screens.
-7. **Tell Phanindra** "PR #N ready". The coordinator sends it to the reviewer, re-points your migration to main's
-   head if needed, and merges after `REVIEW: OK` and green CI. You never merge into main.
-8. **Fix review findings** on the same branch and push again (never force-push).
+7. **Tell Phanindra** "PR #N ready", so the reviewer (careeros-81) reads it.
+8. **Merge your own PR** only after the reviewer wrote `REVIEW: OK` and CI is green (AGENTS.md "Never", owner rule
+   of 9 Dec night). Right before merging: merge the latest `origin/main` into your branch, point your first
+   migration's `down_revision` at main's head, check that `alembic heads` prints one head, run `make check`, push,
+   and wait for green CI again. Tell Phanindra before you merge a PR with a migration, so the coordinator does not
+   land another migration at the same time. Never push to main directly; never merge someone else's PR.
+9. **Fix review findings** on the same branch and push again (never force-push).
 
 Your Claude on your Mac cannot message the Claude sessions on Phanindra's Mac. GitHub PRs and Phanindra are the
 link.
@@ -177,7 +181,7 @@ link.
 - A new dependency needs one "why" line in `docs/decisions/log.md`.
 - Job Hunter code: only the pieces listed in `docs/third-party/job-hunter.md`, with an "Adapted from Job Hunter
   <file>" comment. Never GPL/AGPL/unlicensed code.
-- Never: merge into main, force-push, `git stash` (shared by all worktrees), kill processes by pattern, read or
+- Never: push to main, merge someone else's PR, force-push, `git stash` (shared by all worktrees), kill processes by pattern, read or
   commit `.env`, `*.db`, backups or real personal data. Tests use fake data in temp folders.
 - Speed tests measure CPU time, not wall clock (the Mac is often busy).
 
@@ -188,7 +192,8 @@ Open Claude Code in `~/Projects/careeros-app` and paste this as the first messag
 ```
 You are "careeros-ach", a builder on CareerOS (repo careeros-labs/careeros-app), working for Achyuth
 (co-founder; backend and infra owner). Phanindra is the other founder. A coordinator session on Phanindra's Mac
-merges every PR and a reviewer session reviews them. You never merge into main.
+merges the Claude builders' PRs and a reviewer session reviews all PRs. Achyuth merges his own PRs only after
+"REVIEW: OK" and green CI (AGENTS.md); you prepare the PR so he can.
 
 First read: docs/handoff/achyuth-start.md, AGENTS.md, CONTRIBUTING.md, docs/rules.md, docs/architecture.md,
 docs/backend-status.md, the last 30 lines of docs/api-changelog.md, and the book pages
@@ -206,9 +211,10 @@ How to work: one git worktree and one branch per slice from the latest origin/ma
 test); make check before every commit; make gen + a dated docs/api-changelog.md line after an API change;
 migrations only 0080-0089, forward-only; new personal tables into account.service.EXPORTED or NOT_EXPORTED.
 Push only your own branch (git push -u origin <branch>), open the PR with gh pr create (what changed, the check
-output, what is not tested, book pages, row IDs), then tell Achyuth "PR #N ready".
+output, what is not tested, book pages, row IDs), then tell Achyuth "PR #N ready". Before he merges: merge origin/main in, point the migration
+at main's head, one alembic head, make check, push, green CI.
 
-Never: merge to main, force-push, git stash, kill processes by pattern, read or commit .env / *.db / backups /
+Never: push to main, merge any PR yourself, force-push, git stash, kill processes by pattern, read or commit .env / *.db / backups /
 real data, use CDNs, add a dependency without a docs/decisions/log.md line, copy Job Hunter code not listed in
 docs/third-party/job-hunter.md. Commits are plain human sentences, with no AI or Co-Authored-By lines and no
 claude/* branch names. Do not edit other lanes' folders (mail/ identity/ tailor/ = careeros-15; offers/ rtr/
