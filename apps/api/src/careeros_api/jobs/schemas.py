@@ -8,6 +8,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 
 from careeros_api.applications import MyApplication
+from careeros_api.matching.fit import Fact as FitFact
 
 
 @dataclass(frozen=True)
@@ -171,7 +172,7 @@ class QualityFlagOut(BaseModel):
 
 
 class FitReason(BaseModel):
-    fact: str  # which part: title, skills, employment_type, tax_terms, workplace, pay, eligibility
+    fact: FitFact
     status: Literal["match", "miss", "check"]
     text: str
 

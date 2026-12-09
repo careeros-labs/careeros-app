@@ -85,6 +85,25 @@ async def test_co_ing_10_the_type_filter_finds_types_read_from_the_text(
     assert body["items"][0]["level"]["value"] is None
 
 
+@pytest.mark.parametrize(
+    ("level", "expected"),
+    [
+        ("senior", ["Senior Java Developer"]),
+        (["junior", "senior"], ["Senior Java Developer"]),
+        ("mid_level", []),
+    ],
+)
+async def test_co_srch_02_level_filter_skips_jobs_with_no_level(
+    ingest_pool: AsyncConnectionPool, world: World, level: str | list[str], expected: list[str]
+) -> None:
+    marker = await seed(ingest_pool, java_title="Senior Java Developer")
+    with signed_in_client("ravi@example.com") as client:
+        body = client.get("/api/v1/jobs/search", params={"q": marker, "level": level}).json()
+        unknown = client.get("/api/v1/jobs/search", params={"level": "unknown"})
+    assert titles(body) == expected
+    assert unknown.status_code == 422
+
+
 async def test_co_srch_01_pages_with_a_cursor(
     ingest_pool: AsyncConnectionPool, world: World
 ) -> None:
