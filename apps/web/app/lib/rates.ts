@@ -1,7 +1,8 @@
 import type { Money, PayOut, RateFloorOutput, TaxTermsFact } from "@careeros/api-client";
 
-// A rule of thumb, not tax maths: W2 pay is about 15–25% below C2C or 1099 pay for the same work,
-// because the contractor pays the employer's taxes and has no benefits. The user can change the range.
+// A rule of thumb, not tax maths: C2C or 1099 pay is about 15–25% above W2 pay for the same work
+// (C2C = W2 × (1 + p)), because the contractor pays the employer's taxes and has no benefits.
+// The user can change the range.
 export type Gap = { min: number; max: number };
 export const DEFAULT_GAP: Gap = { min: 15, max: 25 };
 const HOURS_A_YEAR = 2080;
@@ -65,17 +66,20 @@ function hourlyRange(pay: PayOut | null): [number, number] | null {
   return low === null || high === null ? null : [low, high];
 }
 
-// cents × (100 − p) / 100 and cents × 100 / (100 − p), each rounded half up with whole numbers only.
-const lower = (cents: number, percent: number) => Math.floor((cents * (100 - percent) + 50) / 100);
-const raise = (cents: number, percent: number) =>
-  Math.floor((cents * 200 + (100 - percent)) / (2 * (100 - percent)));
+/** C2C or 1099 cents ÷ (1 + p), in whole cents rounded half up, with whole numbers only. */
+export const toW2Cents = (cents: number, percent: number) =>
+  Math.floor((cents * 200 + (100 + percent)) / (2 * (100 + percent)));
+
+/** W2 cents × (1 + p), in whole cents rounded half up. */
+export const toC2cCents = (cents: number, percent: number) =>
+  Math.floor((cents * (100 + percent) + 50) / 100);
 
 function dollarRange(low: number, high: number): string {
   const [a, b] = [wholeDollars(low), wholeDollars(high)];
   return a === b ? `$${a}` : `$${a}–${b}`;
 }
 
-/** "≈ $53–60/hr W2 (rule of thumb)" for hourly C2C or 1099 pay, the other way for W2; else null. */
+/** "≈ $56–61/hr W2 (rule of thumb)" for hourly C2C or 1099 pay, the other way for W2; else null. */
 export function estimateLine(pay: PayOut | null, terms: TaxTermsFact, gap: Gap): string | null {
   const range = hourlyRange(pay);
   const family = rateFamily(terms);
@@ -83,8 +87,8 @@ export function estimateLine(pay: PayOut | null, terms: TaxTermsFact, gap: Gap):
   const [low, high] = range;
   const text =
     family === "w2"
-      ? `${dollarRange(raise(low, gap.min), raise(high, gap.max))}/hr C2C`
-      : `${dollarRange(lower(low, gap.max), lower(high, gap.min))}/hr W2`;
+      ? `${dollarRange(toC2cCents(low, gap.min), toC2cCents(high, gap.max))}/hr C2C`
+      : `${dollarRange(toW2Cents(low, gap.max), toW2Cents(high, gap.min))}/hr W2`;
   return `≈ ${text} (rule of thumb)`;
 }
 

@@ -78,7 +78,11 @@ describe("Pay estimates", () => {
     fireEvent.change(highest, { target: { value: "20" } });
     fireEvent.click(within(section).getByRole("button", { name: "Save range" }));
     expect(storedGap()).toEqual({ min: 10, max: 20 });
-    expect(within(section).getByText("Saved. Example: $70/hr C2C ≈ $56–63/hr W2.")).toBeTruthy();
+    expect(
+      within(section).getByText(
+        "Saved. Example: $70 ÷ 1.20 = $58.33 and $70 ÷ 1.10 = $63.64, so $70/hr C2C ≈ $58–64/hr W2.",
+      ),
+    ).toBeTruthy();
 
     fireEvent.click(within(section).getByRole("button", { name: "Reset" }));
     expect(storedGap()).toEqual({ min: 15, max: 25 });

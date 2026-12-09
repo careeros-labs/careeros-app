@@ -110,8 +110,9 @@ export function PayEstimatesSection() {
         Pay estimates
       </h2>
       <p className="text-muted">
-        On contract jobs we guess the W2 pay from C2C or 1099 pay (and the other way) by taking off
-        a percentage. It is a rule of thumb on this device, not tax advice.
+        On contract jobs we guess the W2 pay from C2C or 1099 pay (and the other way), taking C2C
+        pay to be this many percent above W2 pay. It is a rule of thumb on this device, not tax
+        advice.
       </p>
       <div className="flex flex-wrap items-center gap-3">
         {field("min", "Lowest %")}

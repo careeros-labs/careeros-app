@@ -6,7 +6,7 @@ import { rateExample } from "../../lib/rate-example";
 import { useGap } from "../../lib/rate-gap";
 import { estimateLine, floorLine } from "../../lib/rates";
 
-/** "≈ $53–60/hr W2 (rule of thumb) · Meets your $65 C2C floor", or nothing when it cannot be said honestly. */
+/** "≈ $56–61/hr W2 (rule of thumb) · Meets your $65 C2C floor", or nothing when it cannot be said honestly. */
 export function RateEstimate({ job }: { job: Pick<JobCard, "pay" | "tax_terms"> }) {
   const gap = useGap();
   const { preferences } = useDefaultProfile();
@@ -25,9 +25,10 @@ export function HowWeEstimate() {
       <summary className="cursor-pointer font-medium text-primary">How we estimate</summary>
       <div className="mt-2 flex flex-col gap-1 text-muted">
         <p>
-          For C2C or 1099 pay we take {gap.min}% to {gap.max}% off to guess the W2 pay for the same
-          work, because a contractor pays the employer's share of taxes and gets no paid benefits.
-          For W2 pay we do the opposite.
+          We take C2C or 1099 pay to be {gap.min}% to {gap.max}% above W2 pay for the same work,
+          because a contractor pays the employer's share of taxes and gets no paid benefits. So we
+          divide C2C or 1099 pay by 1 plus that percentage to guess the W2 pay, and multiply W2 pay
+          by it to guess the C2C pay.
         </p>
         <p>For example: {rateExample(gap)}.</p>
         <p>

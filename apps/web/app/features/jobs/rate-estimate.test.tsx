@@ -35,7 +35,7 @@ describe("rate estimate on jobs", () => {
 
     const row = within(await screen.findByRole("list", { name: "Jobs" })).getByRole("link");
     expect(await within(row).findByText(/Meets your \$65 C2C floor/)).toBeTruthy();
-    expect(row.textContent).toContain("≈ $53–60/hr W2 (rule of thumb)");
+    expect(row.textContent).toContain("≈ $56–61/hr W2 (rule of thumb)");
   });
 
   it("uses the range saved in Settings", async () => {
@@ -43,7 +43,7 @@ describe("rate estimate on jobs", () => {
     searchReturns(searchPage([job]));
     openJobs("/jobs");
 
-    expect(await screen.findByText(/≈ \$56–60\/hr W2 \(rule of thumb\)/)).toBeTruthy();
+    expect(await screen.findByText(/≈ \$58–61\/hr W2 \(rule of thumb\)/)).toBeTruthy();
   });
 
   it("shows no estimate when the tax term is unknown", async () => {
@@ -62,7 +62,9 @@ describe("rate estimate on jobs", () => {
     expect(await within(facts).findByText(/Meets your \$65 C2C floor/)).toBeTruthy();
     const how = within(facts).getByText("How we estimate").closest("details");
     expect(how?.textContent).toContain("15% to 25%");
-    expect(how?.textContent).toContain("$70/hr C2C ≈ $53–60/hr W2");
+    expect(how?.textContent).toContain(
+      "$70 ÷ 1.25 = $56.00 and $70 ÷ 1.15 = $60.87, so $70/hr C2C ≈ $56–61/hr W2",
+    );
     expect(how?.textContent).toContain("2,080");
     expect(how?.textContent).toContain("not tax advice");
   });

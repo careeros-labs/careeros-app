@@ -6,7 +6,9 @@ import {
   estimateLine,
   floorLine,
   rateFamily,
+  toC2cCents,
   toCents,
+  toW2Cents,
   wholeDollars,
   yearlyCents,
 } from "./rates";
@@ -63,25 +65,38 @@ describe("rateFamily", () => {
 });
 
 describe("estimateLine", () => {
-  it("lowers C2C and 1099 to a W2 range", () => {
+  // The book's rule: C2C = W2 × (1 + p), so W2 = C2C ÷ (1 + p).
+  it("divides C2C and 1099 pay by 1 + p to guess W2 pay", () => {
+    // $70 ÷ 1.25 = $56.00 and $70 ÷ 1.15 = $60.87
     expect(estimateLine(hourly("70"), terms("c2c"), DEFAULT_GAP)).toBe(
-      "≈ $53–60/hr W2 (rule of thumb)",
+      "≈ $56–61/hr W2 (rule of thumb)",
     );
+    // $70 ÷ 1.25 = $56.00 and $75 ÷ 1.15 = $65.22
     expect(estimateLine(hourly("70", "75"), terms("1099"), DEFAULT_GAP)).toBe(
-      "≈ $53–64/hr W2 (rule of thumb)",
+      "≈ $56–65/hr W2 (rule of thumb)",
     );
   });
 
-  it("raises W2 to a C2C range", () => {
+  it("multiplies W2 pay by 1 + p to guess C2C pay", () => {
+    // $56 × 1.15 = $64.40 and $56 × 1.20 = $67.20
     expect(estimateLine(hourly("56"), terms("w2"), { min: 15, max: 20 })).toBe(
-      "≈ $66–70/hr C2C (rule of thumb)",
+      "≈ $64–67/hr C2C (rule of thumb)",
     );
   });
 
   it("uses the edited range and shows one number when the range is one value", () => {
+    // $100 ÷ 1.20 = $83.33
     expect(estimateLine(hourly("100"), terms("c2c"), { min: 20, max: 20 })).toBe(
-      "≈ $80/hr W2 (rule of thumb)",
+      "≈ $83/hr W2 (rule of thumb)",
     );
+  });
+
+  it("works in whole cents, half up, before rounding to dollars", () => {
+    expect(toW2Cents(7000, 25)).toBe(5600);
+    expect(toW2Cents(7000, 15)).toBe(6087); // 6086.96
+    expect(toW2Cents(3, 20)).toBe(3); // 2.5 rounds up
+    expect(toC2cCents(5600, 15)).toBe(6440);
+    expect(toC2cCents(5, 10)).toBe(6); // 5.5 rounds up
   });
 
   it("says nothing for unknown or yearly pay, or an unknown tax term", () => {
