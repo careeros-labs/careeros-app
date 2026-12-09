@@ -215,6 +215,10 @@ class JobCard(BaseModel):
     apply_url: str | None
     quality_flags: list[QualityFlagOut]  # high first; empty when there are none
     requisition: RequisitionOut | None = None  # None for a private job
+    watching: list[str] = Field(
+        default=[],
+        description="Your watched companies and skills this job matches (search and job detail)",
+    )
 
 
 class SourceOut(BaseModel):

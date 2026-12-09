@@ -50,6 +50,7 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
         "profile_facts": frozenset({"SELECT", "INSERT", "DELETE"}),
         "resumes": frozenset({"SELECT", "INSERT", "DELETE"}),
         "saved_searches": frozenset({"SELECT", "INSERT", "DELETE"}),
+        "watches": frozenset({"SELECT", "INSERT", "DELETE"}),
         "unsubscribe_tokens": frozenset({"INSERT"}),
         "oauth_codes": frozenset({"INSERT"}),
         # Own key only; UPDATE (column grant, not listed here) may only shred it.

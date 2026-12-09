@@ -1,5 +1,6 @@
 """Job search and job detail for a signed-in user."""
 
+from dataclasses import replace
 from datetime import UTC, datetime
 from typing import Any, Literal, get_args
 from uuid import UUID
@@ -49,6 +50,7 @@ from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.errors import NotBuiltError, NotFoundError, NothingToCaptureError
 from careeros_api.platform.pagination import read_cursor, write_cursor
 from careeros_api.profile import default_preferences
+from careeros_api.watches.service import search_terms
 
 
 async def search(
@@ -61,6 +63,7 @@ async def search(
 ) -> JobSearchOut:
     after = read_cursor(cursor) if cursor else None
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        filters = replace(filters, watches=await search_terms(conn, who.workspace_id))
         rows, total = await repo.search_jobs(conn, filters, after, limit + 1)
         page = rows[:limit]
         mine = await my_applications(conn, who.workspace_id, [row["id"] for row in page])
@@ -75,7 +78,7 @@ async def search(
 
 async def get(pool: AsyncConnectionPool, kek: Kek, who: Principal, job_id: UUID) -> JobDetail:
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
-        row = await repo.get_job(conn, job_id)
+        row = await repo.get_job(conn, job_id, await search_terms(conn, who.workspace_id))
         mine = await my_applications(conn, who.workspace_id, [job_id]) if row else {}
         prefs = await default_preferences(conn, kek, who.workspace_id)
     if row is None:
@@ -166,6 +169,7 @@ def job_card(
         my_application=mine,
         apply_url=row["apply_url"],
         quality_flags=_quality_flags(facts.get("quality_flags")),
+        watching=row.get("watching") or [],
         requisition=RequisitionOut(
             id=row["requisition_id"],
             copies=row["copies"],

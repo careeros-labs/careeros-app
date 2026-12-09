@@ -303,6 +303,8 @@ class JobFilters:
     level: tuple[str, ...] = ()
     posted_within_days: int | None = None
     seen_after: datetime | None = None  # only jobs we first saw after this time (alert digests)
+    watches: tuple[query.Term, ...] = ()  # the person's company: and skill: watches
+    only_watched: bool = False
 
 
 def _contains(text: str) -> str:
@@ -342,6 +344,28 @@ def _search_text(parsed: query.Query) -> tuple[list[sql.Composable], list[object
         parts.append(sql.SQL("NOT coalesce({}, false)").format(piece))
         params += piece_params
     return parts, params
+
+
+def _any_term(terms: tuple[query.Term, ...]) -> tuple[sql.Composable, list[object]]:
+    """True when one of the terms matches; false when there are none."""
+    if not terms:
+        return sql.SQL("false"), []
+    pieces = [_term(t) for t in terms]
+    return sql.SQL("({})").format(sql.SQL(" OR ").join(p[0] for p in pieces)), [
+        v for p in pieces for v in p[1]
+    ]
+
+
+def _watching(terms: tuple[query.Term, ...]) -> tuple[sql.Composable, list[object]]:
+    """A `watching` column: the watched names this job matches, in watch order."""
+    cases: list[sql.Composable] = []
+    params: list[object] = []
+    for term in terms:
+        piece, piece_params = _term(term)
+        cases.append(sql.SQL("CASE WHEN {} THEN %s END").format(piece))
+        params += [*piece_params, term.text]
+    names = sql.SQL(", ").join(cases) if cases else sql.SQL("")
+    return sql.SQL("array_remove(ARRAY[{}]::text[], NULL) AS watching").format(names), params
 
 
 def _where(filters: JobFilters) -> tuple[sql.Composable, list[object]]:
@@ -386,6 +410,10 @@ def _where(filters: JobFilters) -> tuple[sql.Composable, list[object]]:
     if filters.seen_after:
         parts.append(sql.SQL("j.first_seen_at > %s"))
         params.append(filters.seen_after)
+    if filters.only_watched:
+        watched, watched_params = _any_term(filters.watches)
+        parts.append(watched)
+        params += watched_params
     return sql.SQL(" AND ").join(parts), params
 
 
@@ -401,12 +429,13 @@ async def search_jobs(
             "{} AND (coalesce(j.posted_at, j.first_seen_at), j.id) < (%s, %s)"
         ).format(where)
         page_params += [after[0], after[1]]
+    watching, watching_params = _watching(filters.watches)
     query = sql.SQL(
-        "SELECT {cols} {frm} WHERE {where}"
+        "SELECT {cols}, {watching} {frm} WHERE {where}"
         " ORDER BY coalesce(j.posted_at, j.first_seen_at) DESC, j.id DESC LIMIT %s"
-    ).format(cols=sql.SQL(_CARD_COLUMNS), frm=sql.SQL(_FROM), where=page_where)
+    ).format(cols=sql.SQL(_CARD_COLUMNS), watching=watching, frm=sql.SQL(_FROM), where=page_where)
     async with conn.cursor(row_factory=dict_row) as cur:
-        await cur.execute(query, [*page_params, limit])
+        await cur.execute(query, [*watching_params, *page_params, limit])
         rows = await cur.fetchall()
         # shortcut: an exact count is fine for thousands of jobs; switch to job_search estimates
         # before the index reaches about 100,000 jobs.
@@ -443,13 +472,16 @@ async def fresh_jobs(
         return await cur.fetchall()
 
 
-async def get_job(conn: AsyncConnection, job_id: UUID) -> dict[str, Any] | None:
+async def get_job(
+    conn: AsyncConnection, job_id: UUID, watches: tuple[query.Term, ...] = ()
+) -> dict[str, Any] | None:
+    watching, watching_params = _watching(watches)
     async with conn.cursor(row_factory=dict_row) as cur:
         await cur.execute(
-            sql.SQL("SELECT {cols} {frm} WHERE j.id = %s").format(
-                cols=sql.SQL(_CARD_COLUMNS), frm=sql.SQL(_FROM)
+            sql.SQL("SELECT {cols}, {watching} {frm} WHERE j.id = %s").format(
+                cols=sql.SQL(_CARD_COLUMNS), watching=watching, frm=sql.SQL(_FROM)
             ),
-            (job_id,),
+            (*watching_params, job_id),
         )
         return await cur.fetchone()
 

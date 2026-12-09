@@ -132,6 +132,12 @@ class FastLaneTakenError(AppError):
     message = "Another saved search is your Fast lane. Turn that one off first."
 
 
+class WatchCapReachedError(AppError):
+    status = 422
+    code = "validation_failed"
+    message = "You watch 50 names. Remove one first."
+
+
 class InvalidVersionError(AppError):
     status = 422
     code = "validation_failed"

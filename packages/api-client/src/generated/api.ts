@@ -967,6 +967,8 @@ export interface JobCard {
   requisition?: RequisitionOut | null;
   tax_terms: TaxTermsFact;
   title: string;
+  /** Your watched companies and skills this job matches (search and job detail) */
+  watching?: string[];
   workplace: JobCardWorkplace;
   workplace_quote: string | null;
 }
@@ -1044,6 +1046,8 @@ export interface JobDetail {
   source: SourceOut;
   tax_terms: TaxTermsFact;
   title: string;
+  /** Your watched companies and skills this job matches (search and job detail) */
+  watching?: string[];
   work_authorization: WorkAuthorizationOut;
   workplace: JobDetailWorkplace;
   workplace_quote: string | null;
@@ -1888,6 +1892,42 @@ export interface TokenOut {
   token_type: string;
 }
 
+export type WatchInKind = typeof WatchInKind[keyof typeof WatchInKind];
+
+
+export const WatchInKind = {
+  company: 'company',
+  skill: 'skill',
+} as const;
+
+export interface WatchIn {
+  kind: WatchInKind;
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  value: string;
+}
+
+export type WatchOutKind = typeof WatchOutKind[keyof typeof WatchOutKind];
+
+
+export const WatchOutKind = {
+  company: 'company',
+  skill: 'skill',
+} as const;
+
+export interface WatchOut {
+  created_at: string;
+  id: string;
+  kind: WatchOutKind;
+  value: string;
+}
+
+export interface WatchListOut {
+  items: WatchOut[];
+}
+
 export type ListApplicationsParams = {
   stage?: ('saved' | 'applied' | 'submitted_by_vendor' | 'screening' | 'assessment' | 'interview' | 'offer' | 'negotiating' | 'accepted' | 'rejected' | 'withdrawn' | 'ghosted')[] | null;
   /**
@@ -1921,6 +1961,8 @@ export type SearchJobsParams = {
   level?: ('internship' | 'entry_level' | 'junior' | 'mid_level' | 'senior' | 'staff' | 'principal' | 'lead' | 'architect' | 'manager' | 'director' | 'executive')[] | null;
   /** days */
   posted_within?: PostedWithin | null;
+  /** Only jobs that match a company or skill you watch */
+  watched?: boolean;
   /**
    * @minimum 1
    * @maximum 100
@@ -7172,6 +7214,274 @@ export function useGetToday<TData = Awaited<ReturnType<typeof getToday>>, TError
 
 
 
+
+export const getListWatchesUrl = () => {
+
+
+
+
+  return `/api/v1/watches`
+}
+
+/**
+ * Companies and skills you watch, oldest first.
+ * @summary List Watches
+ */
+export const listWatches = async ( options?: Parameters<typeof apiFetch>[1]): Promise<WatchListOut> => {
+
+  return apiFetch<WatchListOut>(getListWatchesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListWatchesQueryKey = () => {
+    return [
+    `/api/v1/watches`
+    ] as const;
+    }
+
+
+export const getListWatchesQueryOptions = <TData = Awaited<ReturnType<typeof listWatches>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listWatches>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListWatchesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listWatches>>> = ({ signal }) => listWatches({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listWatches>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListWatchesQueryResult = NonNullable<Awaited<ReturnType<typeof listWatches>>>
+export type ListWatchesQueryError = ErrorOut
+
+
+/**
+ * Companies and skills you watch, oldest first.
+ * @summary List Watches
+ */
+export function useListWatches<TData = Awaited<ReturnType<typeof listWatches>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listWatches>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listWatches>>,
+          TError,
+          Awaited<ReturnType<typeof listWatches>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Companies and skills you watch, oldest first.
+ * @summary List Watches
+ */
+export function useListWatches<TData = Awaited<ReturnType<typeof listWatches>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listWatches>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listWatches>>,
+          TError,
+          Awaited<ReturnType<typeof listWatches>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Companies and skills you watch, oldest first.
+ * @summary List Watches
+ */
+export function useListWatches<TData = Awaited<ReturnType<typeof listWatches>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listWatches>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Companies and skills you watch, oldest first.
+ * @summary List Watches
+ */
+export function useListWatches<TData = Awaited<ReturnType<typeof listWatches>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listWatches>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListWatchesQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateWatchUrl = () => {
+
+
+
+
+  return `/api/v1/watches`
+}
+
+/**
+ * 201 new; 200 with the existing watch when this name (any case) is already watched. At most
+ * 50 watches (422 validation_failed).
+ * @summary Create Watch
+ */
+export const createWatch = async (watchIn: WatchIn, options?: Parameters<typeof apiFetch>[1]): Promise<WatchOut> => {
+
+  return apiFetch<WatchOut>(getCreateWatchUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(watchIn)
+  }
+);}
+
+
+
+
+
+export const getCreateWatchMutationKey = () => ['createWatch'] as const;
+
+export const getCreateWatchMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createWatch>>, TError,CreateWatchMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createWatch>>, TError,CreateWatchMutationVariables, TContext> => {
+
+const mutationKey = getCreateWatchMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createWatch>>, CreateWatchMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createWatch(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateWatchMutationResult = NonNullable<Awaited<ReturnType<typeof createWatch>>>
+    export type CreateWatchMutationBody = WatchIn
+    export type CreateWatchMutationError = ErrorOut
+    export type CreateWatchMutationVariables = {data: WatchIn}
+
+    /**
+ * 201 new; 200 with the existing watch when this name (any case) is already watched. At most
+ * 50 watches (422 validation_failed).
+ * @summary Create Watch
+ */
+export const useCreateWatch = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createWatch>>, TError,CreateWatchMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createWatch>>,
+        TError,
+        CreateWatchMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateWatchMutationOptions(options), queryClient);
+    }
+
+export const getDeleteWatchUrl = (watchId: string,) => {
+
+
+
+
+  return `/api/v1/watches/${watchId}`
+}
+
+/**
+ * Stop watching. Another person's watch is 404.
+ * @summary Delete Watch
+ */
+export const deleteWatch = async (watchId: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getDeleteWatchUrl(watchId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteWatchMutationKey = () => ['deleteWatch'] as const;
+
+export const getDeleteWatchMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteWatch>>, TError,DeleteWatchMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteWatch>>, TError,DeleteWatchMutationVariables, TContext> => {
+
+const mutationKey = getDeleteWatchMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteWatch>>, DeleteWatchMutationVariables> = (props) => {
+          const {watchId} = props ?? {};
+
+          return  deleteWatch(watchId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteWatchMutationResult = NonNullable<Awaited<ReturnType<typeof deleteWatch>>>
+
+    export type DeleteWatchMutationError = ErrorOut
+    export type DeleteWatchMutationVariables = {watchId: string}
+
+    /**
+ * Stop watching. Another person's watch is 404.
+ * @summary Delete Watch
+ */
+export const useDeleteWatch = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteWatch>>, TError,DeleteWatchMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteWatch>>,
+        TError,
+        DeleteWatchMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteWatchMutationOptions(options), queryClient);
+    }
 
 export const getStartEmailSignInUrl = () => {
 
