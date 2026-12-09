@@ -47,6 +47,9 @@ class Settings(BaseSettings):
     # networks, e.g. 10.0.0.0/8. Empty = the header is ignored; the connection's address counts.
     trusted_proxies: str = ""
     # Rate limits: calls allowed per window (one minute, or one hour for job capture).
+    # Reads are GET and HEAD; writes are every other method. Both per signed-in person.
+    limit_reads_per_user: PositiveInt = 120
+    limit_writes_per_user: PositiveInt = 30
     limit_email_start_per_ip: PositiveInt = 10
     limit_email_verify_per_ip: PositiveInt = 10
     limit_oauth_token_per_ip: PositiveInt = 30
