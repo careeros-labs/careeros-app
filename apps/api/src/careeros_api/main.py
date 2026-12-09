@@ -24,6 +24,7 @@ from careeros_api.insights.router import router as insights_router
 from careeros_api.interviews.router import router as interviews_router
 from careeros_api.jobs.router import router as jobs_router
 from careeros_api.jobs.saved.router import router as saved_searches_router
+from careeros_api.linkedin.router import router as linkedin_router
 from careeros_api.mail.router import router as mail_router
 from careeros_api.network.router import router as vendors_router
 from careeros_api.offers.invoice_router import router as invoices_router
@@ -111,11 +112,15 @@ def create_app(
         )
         app.state.google_keys = KeyCache()
         app.state.pool = make_pool(settings.database_url)
+        # Only tailoring queues work from the API; no connection is made until it does.
+        app.state.queue_pool = make_pool(settings.queue_database_url, min_size=0, max_size=2)
         await app.state.pool.open()
+        await app.state.queue_pool.open()
         try:
             await crypto.check_kek(app.state.pool, app.state.kek)
             yield
         finally:
+            await app.state.queue_pool.close()
             await app.state.pool.close()
             if google_http is None:
                 await app.state.google_http.aclose()
@@ -156,6 +161,7 @@ def create_app(
     app.include_router(reminders_router, responses=errors.COUNTED)
     app.include_router(invoices_router, responses=errors.COUNTED)
     app.include_router(timesheets_router, responses=errors.COUNTED)
+    app.include_router(linkedin_router, responses=errors.COUNTED)
     app.add_middleware(SecurityHeaders, env=settings.env, web_dir=settings.web_dir)
     if settings.web_dir is not None:
         mount_web(app, settings.web_dir)

@@ -703,6 +703,7 @@ export interface DocumentOut {
   job_id: string;
   kind: DocumentOutKind;
   lines: DocumentLine[];
+  refused_changes: number;
   resume_id: string;
   sent_at: string | null;
   sent_to: string | null;
@@ -1611,6 +1612,24 @@ export interface JobSearchOut {
   approx_total: number;
   items: JobCard[];
   next_cursor: string | null;
+}
+
+export interface LinkedInCheckOut {
+  /** Jobs read from the pasted text */
+  linkedin_roles: number;
+  mismatches: string[];
+  note: string;
+  /** Jobs read from your newest resume */
+  resume_roles: number;
+}
+
+export interface LinkedInIn {
+  /**
+     * Your LinkedIn About and Experience text, pasted; never stored
+     * @minLength 1
+     * @maxLength 20000
+     */
+  text: string;
 }
 
 export type MailCategoryCountCategory = typeof MailCategoryCountCategory[keyof typeof MailCategoryCountCategory];
@@ -6263,6 +6282,7 @@ export const getApproveDocumentUrl = (documentId: string,) => {
 }
 
 /**
+ * Approves the version the person saw (If-Match); 409 when the draft changed since.
  * @summary Approve Document
  */
 export const approveDocument = async (documentId: string, options?: Parameters<typeof apiFetch>[1]): Promise<DocumentOut> => {
@@ -6314,7 +6334,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type ApproveDocumentMutationError = ErrorOut
     export type ApproveDocumentMutationVariables = {documentId: string}
 
-    /** @summary Approve Document */
+    /**
+ * Approves the version the person saw (If-Match); 409 when the draft changed since.
+ * @summary Approve Document
+ */
 export const useApproveDocument = <TError = ErrorOut,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approveDocument>>, TError,ApproveDocumentMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -8913,6 +8936,84 @@ export const useTailorResume = <TError = ErrorOut,
         TContext
       > => {
       return useMutation(getTailorResumeMutationOptions(options), queryClient);
+    }
+
+export const getCheckLinkedInUrl = () => {
+
+
+
+
+  return `/api/v1/linkedin-check`
+}
+
+/**
+ * Compare pasted LinkedIn text with your newest resume and profile skills: different titles
+ * or dates, and employers or skills on only one side. A POST only because the text can be long.
+ * @summary Check Linkedin
+ */
+export const checkLinkedIn = async (linkedInIn: LinkedInIn, options?: Parameters<typeof apiFetch>[1]): Promise<LinkedInCheckOut> => {
+
+  return apiFetch<LinkedInCheckOut>(getCheckLinkedInUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(linkedInIn)
+  }
+);}
+
+
+
+
+
+export const getCheckLinkedInMutationKey = () => ['checkLinkedIn'] as const;
+
+export const getCheckLinkedInMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkLinkedIn>>, TError,CheckLinkedInMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof checkLinkedIn>>, TError,CheckLinkedInMutationVariables, TContext> => {
+
+const mutationKey = getCheckLinkedInMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof checkLinkedIn>>, CheckLinkedInMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  checkLinkedIn(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CheckLinkedInMutationResult = NonNullable<Awaited<ReturnType<typeof checkLinkedIn>>>
+    export type CheckLinkedInMutationBody = LinkedInIn
+    export type CheckLinkedInMutationError = ErrorOut
+    export type CheckLinkedInMutationVariables = {data: LinkedInIn}
+
+    /**
+ * Compare pasted LinkedIn text with your newest resume and profile skills: different titles
+ * or dates, and employers or skills on only one side. A POST only because the text can be long.
+ * @summary Check Linkedin
+ */
+export const useCheckLinkedIn = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkLinkedIn>>, TError,CheckLinkedInMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof checkLinkedIn>>,
+        TError,
+        CheckLinkedInMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCheckLinkedInMutationOptions(options), queryClient);
     }
 
 export const getDisconnectMailUrl = (params?: DisconnectMailParams,) => {

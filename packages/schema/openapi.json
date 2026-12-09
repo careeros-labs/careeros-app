@@ -1750,6 +1750,10 @@
             "title": "Lines",
             "type": "array"
           },
+          "refused_changes": {
+            "title": "Refused Changes",
+            "type": "integer"
+          },
           "resume_id": {
             "format": "uuid",
             "title": "Resume Id",
@@ -1800,6 +1804,7 @@
           "status",
           "version",
           "fact_check",
+          "refused_changes",
           "lines",
           "changes",
           "frozen",
@@ -4073,6 +4078,56 @@
           }
         },
         "title": "LevelFact",
+        "type": "object"
+      },
+      "LinkedInCheckOut": {
+        "properties": {
+          "linkedin_roles": {
+            "description": "Jobs read from the pasted text",
+            "title": "Linkedin Roles",
+            "type": "integer"
+          },
+          "mismatches": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Mismatches",
+            "type": "array"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "resume_roles": {
+            "description": "Jobs read from your newest resume",
+            "title": "Resume Roles",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "mismatches",
+          "linkedin_roles",
+          "resume_roles",
+          "note"
+        ],
+        "title": "LinkedInCheckOut",
+        "type": "object"
+      },
+      "LinkedInIn": {
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "description": "Your LinkedIn About and Experience text, pasted; never stored",
+            "maxLength": 20000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "LinkedInIn",
         "type": "object"
       },
       "MailCategoryCount": {
@@ -13102,6 +13157,7 @@
     },
     "/api/v1/documents/{document_id}/approve": {
       "post": {
+        "description": "Approves the version the person saw (If-Match); 409 when the draft changed since.",
         "operationId": "approveDocument",
         "parameters": [
           {
@@ -13111,6 +13167,15 @@
             "schema": {
               "format": "uuid",
               "title": "Document Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "schema": {
+              "title": "If-Match",
               "type": "string"
             }
           }
@@ -15762,7 +15827,7 @@
                 }
               }
             },
-            "description": "Too many requests (rate_limited)",
+            "description": "Too many requests (rate_limited), or today's tailorings are used up (usage_limit_reached, details.resets_at)",
             "headers": {
               "Retry-After": {
                 "description": "Seconds to wait first",
@@ -15781,11 +15846,101 @@
               }
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "No AI key on the server (not_configured)"
           }
         },
         "summary": "Tailor Resume",
         "tags": [
           "tailor"
+        ]
+      }
+    },
+    "/api/v1/linkedin-check": {
+      "post": {
+        "description": "Compare pasted LinkedIn text with your newest resume and profile skills: different titles\nor dates, and employers or skills on only one side. A POST only because the text can be long.",
+        "operationId": "checkLinkedIn",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkedInIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkedInCheckOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Check Linkedin",
+        "tags": [
+          "profile"
         ]
       }
     },

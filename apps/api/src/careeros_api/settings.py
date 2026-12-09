@@ -67,6 +67,13 @@ class Settings(BaseSettings):
     limit_google_callback_per_ip: PositiveInt = 10
     limit_oauth_token_per_ip: PositiveInt = 30
     limit_job_capture_per_user: PositiveInt = 30
+    # Tailored resumes a person may start per day (UTC). Each one costs AI money.
+    limit_tailorings_per_day: PositiveInt = 5
+    # Tailoring with Claude. Unset = tailoring answers 503 not_configured. Never logged.
+    anthropic_api_key: SecretStr | None = None
+    # The writer, and a different, cheaper checker: a model should not judge its own text.
+    tailor_draft_model: str = "claude-sonnet-5-5"
+    tailor_check_model: str = "claude-haiku-4-5-20251001"
     limit_account_export_per_user: PositiveInt = 3
     # "Sync now" presses per person a minute.
     limit_mail_sync_per_user: PositiveInt = 1

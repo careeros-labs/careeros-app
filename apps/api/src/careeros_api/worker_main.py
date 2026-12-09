@@ -1,6 +1,6 @@
 """Background processes.
 
-python -m careeros_api.worker_main worker      # boards, mail, digests, account exports, deletions
+python -m careeros_api.worker_main worker      # boards, mail, digests, account data, tailoring
 python -m careeros_api.worker_main scheduler   # queue all of that when due; one leader at a time
 python -m careeros_api.worker_main add-board https://jobs.lever.co/example --company "Example"
 python -m careeros_api.worker_main add-boards infra/seed/boards.json   # a list of {company, url}
@@ -36,6 +36,8 @@ from careeros_api.platform.worker.runner import new_worker_id, work
 from careeros_api.profile.service import encrypt_existing
 from careeros_api.settings import get_settings
 from careeros_api.sources import service
+from careeros_api.tailor import service as tailoring
+from careeros_api.tailor.ai import AnthropicModel
 
 SCHEDULER_EVERY = timedelta(seconds=10)
 LEADER_LEASE = timedelta(seconds=30)
@@ -64,6 +66,12 @@ async def run_worker() -> None:
             re_enrich.TASK_KIND: re_enrich.make_handler(ingest_pool, queue_pool),
             mail_sync.TASK_KIND: sync_mail,
         }
+        if settings.anthropic_api_key is not None:
+            model = AnthropicModel(settings.anthropic_api_key.get_secret_value())
+            kek = crypto.load_kek(settings)
+            handlers[tailoring.TASK_KIND] = tailoring.make_run_tailoring(
+                app_pool, kek, model, settings
+            )
         try:
             await work(queue_pool, handlers)
         finally:

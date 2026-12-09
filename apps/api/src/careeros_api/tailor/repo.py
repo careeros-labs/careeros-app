@@ -1,0 +1,147 @@
+"""SQL for tailoring runs, documents and their changes. Every call runs as careeros_app inside a
+scoped transaction, so row-level security keeps each workspace to itself."""
+
+from typing import Any
+from uuid import UUID
+
+from psycopg import AsyncConnection
+from psycopg.rows import dict_row
+
+_RUN = (
+    "SELECT id, kind, state, progress, step, error_code, error_message, document_id,"
+    " created_at, updated_at FROM tailor_runs"
+)
+_DOCUMENT = (
+    "SELECT id, user_id, kind, job_id, resume_id, status, version, fact_check, refused_count,"
+    " lines_enc, sent_to, sent_at, created_at FROM documents"
+)
+
+
+async def _one(conn: AsyncConnection, query: str, params: tuple[Any, ...]) -> dict[str, Any] | None:
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(query, params)
+        return await cur.fetchone()
+
+
+async def runs_and_document_ids_of(
+    conn: AsyncConnection, user_id: UUID
+) -> tuple[list[dict[str, Any]], list[UUID]]:
+    """The person's own runs and document ids; RLS is per workspace, so filter by user too."""
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(_RUN + " WHERE user_id = %s ORDER BY created_at", (user_id,))
+        runs = await cur.fetchall()
+        await cur.execute(
+            "SELECT id FROM documents WHERE user_id = %s ORDER BY created_at", (user_id,)
+        )
+        return runs, [row["id"] for row in await cur.fetchall()]
+
+
+async def run_by_key(conn: AsyncConnection, user_id: UUID, key: UUID) -> dict[str, Any] | None:
+    return await _one(conn, _RUN + " WHERE user_id = %s AND idempotency_key = %s", (user_id, key))
+
+
+async def add_run(conn: AsyncConnection, row: dict[str, Any]) -> UUID | None:
+    """None when the same key was used at the same moment by another request."""
+    cur = await conn.execute(
+        "INSERT INTO tailor_runs (workspace_id, user_id, job_id, resume_id, kind, strength,"
+        " idempotency_key) VALUES (%(workspace_id)s, %(user_id)s, %(job_id)s, %(resume_id)s,"
+        " 'tailor', %(strength)s, %(key)s) ON CONFLICT DO NOTHING RETURNING id",
+        row,
+    )
+    found = await cur.fetchone()
+    return found[0] if found else None
+
+
+async def get_run(conn: AsyncConnection, run_id: UUID) -> dict[str, Any] | None:
+    return await _one(conn, _RUN + " WHERE id = %s", (run_id,))
+
+
+async def begin_run(conn: AsyncConnection, run_id: UUID, step: str) -> dict[str, Any] | None:
+    """Marks a waiting run as running; None when it was started before or is finished."""
+    return await _one(
+        conn,
+        "UPDATE tailor_runs SET state = 'running', progress = 20, step = %s, updated_at = now()"
+        " WHERE id = %s AND state = 'queued'"
+        " RETURNING workspace_id, user_id, job_id, resume_id, strength",
+        (step, run_id),
+    )
+
+
+async def set_progress(conn: AsyncConnection, run_id: UUID, progress: int, step: str) -> None:
+    await conn.execute(
+        "UPDATE tailor_runs SET progress = %s, step = %s, updated_at = now()"
+        " WHERE id = %s AND state = 'running'",
+        (progress, step, run_id),
+    )
+
+
+async def end_run(
+    conn: AsyncConnection,
+    run_id: UUID,
+    document_id: UUID | None,
+    error: tuple[str, str] | None = None,
+) -> bool:
+    """Succeeded with a document, or failed with (code, message). False if it was not running."""
+    code, message = error or (None, None)
+    cur = await conn.execute(
+        "UPDATE tailor_runs SET state = %s, progress = 100, step = NULL, document_id = %s,"
+        " error_code = %s, error_message = %s, updated_at = now()"
+        " WHERE id = %s AND state IN ('queued', 'running')",
+        ("failed" if error else "succeeded", document_id, code, message, run_id),
+    )
+    return cur.rowcount == 1
+
+
+async def add_document(conn: AsyncConnection, row: dict[str, Any]) -> None:
+    await conn.execute(
+        "INSERT INTO documents (id, workspace_id, user_id, job_id, resume_id, kind, fact_check,"
+        " refused_count, lines_enc, prompt_version) VALUES (%(id)s, %(workspace_id)s,"
+        " %(user_id)s, %(job_id)s, %(resume_id)s, 'resume', 'passed', %(refused_count)s,"
+        " %(lines_enc)s, %(prompt_version)s)",
+        row,
+    )
+
+
+async def add_changes(conn: AsyncConnection, rows: list[dict[str, Any]]) -> None:
+    async with conn.cursor() as cur:
+        await cur.executemany(
+            "INSERT INTO document_changes (id, workspace_id, user_id, document_id, position,"
+            " line_n, before_enc, after_enc, reason_enc, proof_lines) VALUES (%(id)s,"
+            " %(workspace_id)s, %(user_id)s, %(document_id)s, %(position)s, %(line_n)s,"
+            " %(before_enc)s, %(after_enc)s, %(reason_enc)s, %(proof_lines)s)",
+            rows,
+        )
+
+
+async def get_document(
+    conn: AsyncConnection, document_id: UUID, *, lock: bool = False
+) -> dict[str, Any] | None:
+    query = _DOCUMENT + " WHERE id = %s FOR UPDATE" if lock else _DOCUMENT + " WHERE id = %s"
+    return await _one(conn, query, (document_id,))
+
+
+async def changes_of(conn: AsyncConnection, document_id: UUID) -> list[dict[str, Any]]:
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(
+            "SELECT id, line_n, before_enc, after_enc, reason_enc, proof_lines, status"
+            " FROM document_changes WHERE document_id = %s ORDER BY position",
+            (document_id,),
+        )
+        return await cur.fetchall()
+
+
+async def set_change(
+    conn: AsyncConnection, document_id: UUID, change_id: UUID, status: str
+) -> bool:
+    cur = await conn.execute(
+        "UPDATE document_changes SET status = %s WHERE id = %s AND document_id = %s",
+        (status, change_id, document_id),
+    )
+    return cur.rowcount == 1
+
+
+async def set_document(conn: AsyncConnection, document_id: UUID, status: str) -> None:
+    await conn.execute(
+        "UPDATE documents SET status = %s, version = version + 1 WHERE id = %s",
+        (status, document_id),
+    )

@@ -42,6 +42,7 @@ from careeros_api.profile import (
     list_resumes,
     resume_lines,
 )
+from careeros_api.tailor.export import export_tailoring
 
 EXPORT_LIFETIME = timedelta(hours=24)
 # An export not ready by then counts as failed; the person may ask again.
@@ -76,6 +77,9 @@ EXPORTED = {
     "autopilot_settings": "autopilot.settings",
     "autopilot_runs": "autopilot.runs",
     "passed_jobs": "passed_jobs",
+    "tailor_runs": "tailoring.runs",
+    "documents": "tailoring.documents",
+    "document_changes": "tailoring.documents",
 }
 
 
@@ -175,6 +179,7 @@ async def build_export(pool: AsyncConnectionPool, kek: Kek, who: Principal, now:
         "consents": consents,
         "captured_jobs": captured,
         "passed_jobs": passed,
+        "tailoring": await export_tailoring(pool, kek, who),
         "money": await export_money(pool, kek, who),
         "mail": await export_mail(pool, kek, who),
     }
