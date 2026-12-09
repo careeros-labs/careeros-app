@@ -79,6 +79,30 @@ describe("Inbox", () => {
     await waitFor(() => expect(asked.at(-1)?.searchParams.get("category")).toBe("offer"));
   });
 
+  it("shows mail the person sent with who it went to, the last contact, and asks to mark it applied", async () => {
+    const saved = makeApplication({ stage: "saved", version: 2 });
+    connected([
+      makeMail({
+        direction: "sent",
+        from_address: "arjun@talentbridge.example",
+        last_contact_at: "2026-12-09T10:00:00Z",
+        category: "unknown",
+        reason: "Mail you sent about a job.",
+        application: saved,
+        suggestions: [
+          { ...moveToRejected, id: "s-applied", application: saved, proposed_stage: "applied" },
+        ],
+      }),
+    ]);
+    renderScreens({ "/inbox": InboxPage }, "/inbox");
+
+    const yes = await screen.findByRole("button", { name: "Mark applied" });
+    expect(screen.getByText(/You wrote about .*\. Mark it Applied\?/)).toBeTruthy();
+    const card = yes.closest("ul")!.closest("li")!;
+    expect(card.textContent).toMatch(/To arjun@talentbridge\.example/);
+    expect(card.textContent).toMatch(/Last contact/);
+  });
+
   it("says no without changing anything else", async () => {
     connected();
     const dismissed: string[] = [];

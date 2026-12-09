@@ -5,6 +5,7 @@ import {
   useSyncMailNow,
   useUpdateMail,
   type MailRunOut,
+  type MailStatusOut,
 } from "@careeros/api-client";
 import { useState } from "react";
 import { useSearchParams } from "react-router";
@@ -29,6 +30,17 @@ const BACK_FROM_GOOGLE: Record<string, string> = {
 const TRY_AGAIN = "Gmail could not be connected. Try again.";
 
 const since = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
+const count = new Intl.NumberFormat();
+
+const KEEP_CHOICES: Record<MailStatusOut["keep_mail"], string> = {
+  until_deleted: "Until I delete it",
+  "90_days": "90 days after it is read",
+  "1_year": "1 year after it is read",
+};
+
+function isKeepChoice(value: string): value is MailStatusOut["keep_mail"] {
+  return Object.hasOwn(KEEP_CHOICES, value);
+}
 
 // How the last read went, in plain words; never any mail content.
 function lastRunText(run: MailRunOut): string {
@@ -104,6 +116,7 @@ export function MailSection() {
       reading_broken,
       skip_streak,
     } = status.data;
+    const { older_mail, keep_mail } = status.data;
     body = (
       <>
         <p>
@@ -134,7 +147,29 @@ export function MailSection() {
                 into it; your other mail is fine.
               </p>
             )}
+            {older_mail && (
+              <p>
+                {`Reading older mail (the last 12 months): ${count.format(older_mail.read)} of ${count.format(older_mail.total)} mails looked at.`}
+              </p>
+            )}
             {last_run && <p className="text-muted">{lastRunText(last_run)}</p>}
+            <label className="flex flex-col gap-1">
+              <span className="font-medium">Keep job mail</span>
+              <select
+                value={keep_mail}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  if (isKeepChoice(value)) pause.mutate({ data: { keep_mail: value } });
+                }}
+                className="min-h-9 w-64 rounded-full border border-line-strong bg-surface px-3"
+              >
+                {Object.entries(KEEP_CHOICES).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
             <Checkbox
               label="Pause mail reading"
               checked={paused}
@@ -217,8 +252,9 @@ export function MailSection() {
       <p className="text-muted">
         Connect Gmail so vendor requirements and job alerts from your mail show up as jobs. CareerOS
         asks only to read your mail: it cannot send, change or delete anything. Only job mail is
-        kept, locked with your own key, for at most 90 days. What it reads from Google is used as
-        the Google API Services User Data Policy says, including its Limited Use rules.
+        kept, locked with your own key, until you delete it or for the time you choose below. What
+        it reads from Google is used as the Google API Services User Data Policy says, including its
+        Limited Use rules.
       </p>
       {params.get("mail") === "connected" && <output>Gmail is connected.</output>}
       {backError && (

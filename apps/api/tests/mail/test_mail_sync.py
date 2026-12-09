@@ -138,16 +138,22 @@ class FakeGmail:
             if self.added is None:
                 return httpx2.Response(404, json={"error": {"code": 404}})
             added = [
-                {"message": {"id": m, "threadId": self.raw[m]["threadId"]}} for m in self.added
+                {"message": {k: self.raw[m][k] for k in ("id", "threadId", "labelIds")}}
+                for m in self.added
             ]
             history = [{"id": self.history_id, "messagesAdded": added}] if added else []
             return httpx2.Response(200, json={"history": history, "historyId": self.history_id})
         if path == f"{GMAIL}/messages":
             start = int(params.get("pageToken", "0"))
             size = int(params["maxResults"])
-            page = self.newest_first[start : start + size]
+            listed = [
+                m
+                for m in self.newest_first
+                if "-in:drafts" not in params["q"] or "DRAFT" not in self.raw[m]["labelIds"]
+            ]
+            page = listed[start : start + size]
             body: dict[str, Any] = {"messages": [{"id": m, "threadId": f"t{m}"} for m in page]}
-            if start + size < len(self.newest_first):
+            if start + size < len(listed):
                 body["nextPageToken"] = str(start + size)
             return httpx2.Response(200, json=body)
         return self.message(request)
@@ -162,7 +168,7 @@ class FakeGmail:
         raw = self.raw[message_id]
         if params["format"] == "metadata":
             wanted = set(url.params.get_list("metadataHeaders"))
-            assert wanted == {"From", "Subject"}
+            assert wanted == {"From", "To", "Subject"}
             headers = [h for h in raw["payload"]["headers"] if h["name"] in wanted]
             meta = {k: v for k, v in raw.items() if k not in ("payload", "snippet")}
             return httpx2.Response(200, json=meta | {"payload": {"headers": headers}})
@@ -267,7 +273,7 @@ def mail_cards(client: TestClient) -> list[dict[str, Any]]:
         params["cursor"] = page["next_cursor"]
 
 
-async def test_e5_e6_first_sync_lists_14_days_and_keeps_only_job_mail(
+async def test_e5_e6_first_sync_lists_12_months_and_keeps_only_job_mail(
     app_pool: AsyncConnectionPool, connected: Person, gmail: FakeGmail, admin_db: str
 ) -> None:
     vendor = gmail.add(at(SAME_REQUIREMENT[0], 30))
@@ -285,7 +291,7 @@ async def test_e5_e6_first_sync_lists_14_days_and_keeps_only_job_mail(
     await run_sync(app_pool, gmail, connected)
 
     [listed] = gmail.lists()
-    assert listed["q"] == "newer_than:14d"
+    assert listed["q"] == "newer_than:12m -in:drafts"
     assert [call for call, _ in gmail.calls if call == "/history"] == []
     assert gmail.metas() == [vendor, alert, hotlist, personal]  # oldest first
     assert gmail.fulls() == [vendor, alert, hotlist]  # the personal mail is never read in full
@@ -327,7 +333,7 @@ async def test_e5_e6_next_sync_reads_only_the_history_since_the_last(
     assert account(admin_db)["history_id"] == "1100"
 
 
-async def test_e5_e6_history_too_old_falls_back_to_the_14_day_list(
+async def test_e5_e6_history_too_old_falls_back_to_the_12_month_list(
     app_pool: AsyncConnectionPool, connected: Person, gmail: FakeGmail, admin_db: str
 ) -> None:
     first = gmail.add(at(SAME_REQUIREMENT[0], 30))
@@ -340,7 +346,7 @@ async def test_e5_e6_history_too_old_falls_back_to_the_14_day_list(
 
     await run_sync(app_pool, gmail, connected)
 
-    assert [params["q"] for params in gmail.lists()] == ["newer_than:14d"]
+    assert [params["q"] for params in gmail.lists()] == ["newer_than:12m -in:drafts"]
     assert gmail.metas() == [second]  # the one already kept is not fetched again
     assert {r["provider_id"] for r in stored(admin_db)} == {first, second}
     assert account(admin_db)["history_id"] == "5000"
@@ -450,6 +456,61 @@ async def test_co_mail_b1_history_past_the_cap_is_read_in_batches_too(
     assert gmail.metas() == [first, *others]
     assert account(admin_db)["history_id"] == "2000"
     assert [r["provider_id"] for r in stored(admin_db)] == [first]
+
+
+async def test_co_mail_backfill_reads_a_year_over_several_runs_and_shows_progress(
+    app_pool: AsyncConnectionPool, connected: Person, gmail: FakeGmail, admin_db: str
+) -> None:
+    now = datetime.now(UTC)
+    for month in range(11, 4, -1):
+        msg = requirement("Sam Lee <sam@quickhire.example>", "pipe", rate=f"${50 + month}/hr C2C")
+        gmail.add(msg, received=now - timedelta(days=30 * month))
+
+    def older_mail() -> object:
+        with signed_in_client("ravi@example.com") as client:
+            return client.get("/api/v1/mail/status").json()["older_mail"]
+
+    assert older_mail() is None
+    progress = []
+    for _ in range(3):
+        before = len(gmail.metas())
+        await run_sync(app_pool, gmail, connected, cap=3)
+        assert len(gmail.metas()) - before <= 3
+        progress.append((older_mail(), account(admin_db)["history_id"]))
+
+    assert progress == [
+        ({"read": 3, "total": 7}, None),
+        ({"read": 6, "total": 7}, None),
+        (None, "1000"),
+    ]
+    assert len(gmail.lists()) == 1
+    assert len(stored(admin_db)) == 7
+
+    gmail.calls.clear()
+    new = gmail.add(at(requirement("Sam Lee <sam@quickhire.example>", "block"), 1))
+    gmail.added, gmail.history_id = [new], "1100"
+    await run_sync(app_pool, gmail, connected, cap=3)
+
+    assert gmail.lists() == []
+    assert [p for p, _ in gmail.calls if p == "/history"] == ["/history"]
+    assert gmail.fulls() == [new]
+    assert older_mail() is None
+
+
+async def test_co_mail_drafts_are_never_listed_or_read(
+    app_pool: AsyncConnectionPool, connected: Person, gmail: FakeGmail, admin_db: str
+) -> None:
+    draft = gmail.add(at(SAME_REQUIREMENT[0], 9), labels=("DRAFT",))
+    job = gmail.add(at(SAME_REQUIREMENT[1], 5))
+    await run_sync(app_pool, gmail, connected)
+    later_draft = gmail.add(at(SAME_REQUIREMENT[2], 1), labels=("DRAFT",))
+    gmail.added, gmail.history_id = [later_draft], "1100"
+    await run_sync(app_pool, gmail, connected)
+
+    assert gmail.metas() == [job]
+    assert gmail.fulls() == [job]
+    assert draft not in str(gmail.lists())
+    assert [r["provider_id"] for r in stored(admin_db)] == [job]
 
 
 async def test_co_mail_12_bodies_and_snippets_are_stored_sealed(
@@ -602,7 +663,16 @@ async def test_co_mail_01_disconnect_without_delete_data_keeps_the_mail_jobs(
     assert len(stored(admin_db)) == 1
 
 
-async def test_co_mail_12_old_job_mail_is_deleted_by_gmails_date_even_when_not_syncing(
+def stored_days_ago(admin_db: str, provider_id: str, days: int) -> None:
+    with psycopg.connect(admin_db, autocommit=True) as conn:
+        conn.execute(
+            "UPDATE mail_messages SET created_at = now() - make_interval(days => %s)"
+            " WHERE provider_id = %s",
+            (days, provider_id),
+        )
+
+
+async def test_co_mail_12_kept_mail_is_never_deleted_by_default_even_when_not_syncing(
     app_pool: AsyncConnectionPool,
     queue_pool: AsyncConnectionPool,
     connected: Person,
@@ -610,26 +680,55 @@ async def test_co_mail_12_old_job_mail_is_deleted_by_gmails_date_even_when_not_s
     admin_db: str,
 ) -> None:
     now = datetime.now(UTC)
-    old = gmail.add(SAME_REQUIREMENT[0], received=now - timedelta(days=91))
+    eight_months = gmail.add(SAME_REQUIREMENT[0], received=now - timedelta(days=240))
     say_2000 = replace(SAME_REQUIREMENT[1], date=datetime(2000, 1, 1, tzinfo=UTC))
-    kept = gmail.add(say_2000, received=now - timedelta(minutes=5))
+    recent = gmail.add(say_2000, received=now - timedelta(minutes=5))
     say_2099 = replace(SAME_REQUIREMENT[2], date=datetime(2099, 1, 1, tzinfo=UTC))
-    future = gmail.add(say_2099, received=now - timedelta(days=100))
+    long_ago = gmail.add(say_2099, received=now - timedelta(days=100))
     await run_sync(app_pool, gmail, connected)
-    assert {r["provider_id"] for r in stored(admin_db)} == {old, kept, future}
+    stored_days_ago(admin_db, long_ago, 400)
     google = httpx2.AsyncClient(transport=httpx2.MockTransport(lambda _: httpx2.Response(200)))
     with signed_in_client("ravi@example.com", google_http=google) as client:
-        [card] = mail_cards(client)
+        assert client.get("/api/v1/mail/status").json()["keep_mail"] == "until_deleted"
+        assert await sync.forget_old(queue_pool) == 0
         assert client.delete("/api/v1/mail").status_code == 204  # disconnected, data kept
-
-    assert await sync.forget_old(queue_pool) == 2
-
-    assert [r["provider_id"] for r in stored(admin_db)] == [kept]
-    first = datetime.fromisoformat(card["from_mail"]["first_arrived_at"])
-    assert abs(first - (now - timedelta(days=100))) < timedelta(minutes=1)  # never 2000 or 2099
-    with signed_in_client("ravi@example.com") as client:
+        assert await sync.forget_old(queue_pool) == 0
         [card] = mail_cards(client)
-    assert card["from_mail"]["vendors"] == 3  # who sent it stays; the old bodies do not
+
+    assert {r["provider_id"] for r in stored(admin_db)} == {eight_months, recent, long_ago}
+    first = datetime.fromisoformat(card["from_mail"]["first_arrived_at"])
+    assert abs(first - (now - timedelta(days=240))) < timedelta(minutes=1)  # never 2000 or 2099
+
+
+async def test_co_mail_12_a_chosen_keep_time_counts_from_when_the_mail_was_stored(
+    app_pool: AsyncConnectionPool,
+    queue_pool: AsyncConnectionPool,
+    connected: Person,
+    gmail: FakeGmail,
+    admin_db: str,
+) -> None:
+    now = datetime.now(UTC)
+    read_today = gmail.add(SAME_REQUIREMENT[0], received=now - timedelta(days=240))
+    stored_long_ago = gmail.add(SAME_REQUIREMENT[1], received=now - timedelta(days=95))
+    await run_sync(app_pool, gmail, connected)
+    stored_days_ago(admin_db, stored_long_ago, 91)
+    with signed_in_client("ravi@example.com") as client:
+        changed = client.patch("/api/v1/mail", json={"keep_mail": "90_days"})
+        assert changed.status_code == 200, changed.text
+        assert (changed.json()["keep_mail"], changed.json()["paused"]) == ("90_days", False)
+
+        assert await sync.forget_old(queue_pool) == 1
+
+        assert [r["provider_id"] for r in stored(admin_db)] == [read_today]
+        [card] = mail_cards(client)
+        assert card["from_mail"]["vendors"] == 2  # the job and who sent it stay
+        year = client.patch("/api/v1/mail", json={"keep_mail": "1_year"}).json()
+        assert (year["keep_mail"], year["paused"]) == ("1_year", False)
+        bad = client.patch("/api/v1/mail", json={"keep_mail": "forever"})
+        assert bad.status_code == 422
+    ravi = Principal(connected.user_id, connected.workspace_id, b"")
+    await service.save(app_pool, KEK, ravi, "ravi@example.com", [READONLY], REFRESH)
+    assert account(admin_db)["keep_days"] == 365  # connecting again keeps the choice
 
 
 async def test_co_mail_disconnect_during_a_sync_stores_nothing(

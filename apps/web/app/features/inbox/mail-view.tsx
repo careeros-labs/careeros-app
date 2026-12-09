@@ -30,7 +30,8 @@ export function MailView({ mailId, closeHref }: { mailId: string; closeHref: str
           <bdi>{mail.data.subject || "(no subject)"}</bdi>
         </h2>
         <p className="text-small text-muted">
-          From <bdi>{mail.data.from_address}</bdi> · {shownTime(mail.data.received_at)}
+          {mail.data.direction === "sent" ? "To" : "From"} <bdi>{mail.data.from_address}</bdi> ·{" "}
+          {shownTime(mail.data.received_at)}
         </p>
         <MailWarnings mail={mail.data} />
         <pre

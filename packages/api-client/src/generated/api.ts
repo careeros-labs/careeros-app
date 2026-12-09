@@ -2024,6 +2024,17 @@ export const MailMessageDetailOutCategory = {
 } as const;
 
 /**
+ * received, or sent by the person
+ */
+export type MailMessageDetailOutDirection = typeof MailMessageDetailOutDirection[keyof typeof MailMessageDetailOutDirection];
+
+
+export const MailMessageDetailOutDirection = {
+  received: 'received',
+  sent: 'sent',
+} as const;
+
+/**
  * Set when the mail held jobs: a vendor's requirement or a job site's alert
  */
 export type MailMessageDetailOutKind = typeof MailMessageDetailOutKind[keyof typeof MailMessageDetailOutKind] | null;
@@ -2063,7 +2074,8 @@ export const MailSuggestionOutProposedStage = {
 
 /**
  * What a mail suggests; nothing happens until the person confirms it.
- * stage: move `application` to proposed_stage. round: add `interview` to the mail's
+ * stage: move `application` to proposed_stage (applied: the person wrote about a job they had
+ * only saved). round: add `interview` to the mail's
  * application. link: this mail may be about `application` (two or more matched).
  */
 export interface MailSuggestionOut {
@@ -2080,15 +2092,20 @@ export interface MailMessageDetailOut {
   /** The mail as plain text (a job alert: its short preview). Untrusted: show it as text, never as HTML, and never turn its addresses into links */
   body: string;
   category: MailMessageDetailOutCategory;
+  /** received, or sent by the person */
+  direction: MailMessageDetailOutDirection;
   /** An ID, tax or bank paper the mail names (e.g. passport). CareerOS never drafts a reply to such mail: the person answers it */
   document_mention: string | null;
+  /** Who sent it; for sent mail, who it went to */
   from_address: string;
   id: string;
   /** Set when the mail held jobs: a vendor's requirement or a job site's alert */
   kind: MailMessageDetailOutKind;
+  /** The newest kept mail, received or sent, with this same address */
+  last_contact_at: string;
   /** Why the rules sorted it so, written by CareerOS */
   reason: string | null;
-  /** When Gmail got it */
+  /** When Gmail got it (sent mail: when it was sent) */
   received_at: string;
   /** Signs to check the sender, in plain words */
   sender_warnings: string[];
@@ -2114,6 +2131,17 @@ export const MailMessageOutCategory = {
 } as const;
 
 /**
+ * received, or sent by the person
+ */
+export type MailMessageOutDirection = typeof MailMessageOutDirection[keyof typeof MailMessageOutDirection];
+
+
+export const MailMessageOutDirection = {
+  received: 'received',
+  sent: 'sent',
+} as const;
+
+/**
  * Set when the mail held jobs: a vendor's requirement or a job site's alert
  */
 export type MailMessageOutKind = typeof MailMessageOutKind[keyof typeof MailMessageOutKind] | null;
@@ -2131,15 +2159,20 @@ export interface MailMessageOut {
   /** The application this mail is about */
   application: ApplicationOut | null;
   category: MailMessageOutCategory;
+  /** received, or sent by the person */
+  direction: MailMessageOutDirection;
   /** An ID, tax or bank paper the mail names (e.g. passport). CareerOS never drafts a reply to such mail: the person answers it */
   document_mention: string | null;
+  /** Who sent it; for sent mail, who it went to */
   from_address: string;
   id: string;
   /** Set when the mail held jobs: a vendor's requirement or a job site's alert */
   kind: MailMessageOutKind;
+  /** The newest kept mail, received or sent, with this same address */
+  last_contact_at: string;
   /** Why the rules sorted it so, written by CareerOS */
   reason: string | null;
-  /** When Gmail got it */
+  /** When Gmail got it (sent mail: when it was sent) */
   received_at: string;
   /** Signs to check the sender, in plain words */
   sender_warnings: string[];
@@ -2153,8 +2186,35 @@ export interface MailMessageListOut {
   next_cursor: string | null;
 }
 
+/**
+ * Reading the last 12 months of mail, a few hundred mails a run.
+ */
+export interface MailOlderOut {
+  /** Mails of the 12-month listing looked at so far */
+  read: number;
+  /** Mails in the 12-month listing (at most the newest 20,000) */
+  total: number;
+}
+
+/**
+ * How long kept job mail stays
+ */
+export type MailPauseInKeepMail = typeof MailPauseInKeepMail[keyof typeof MailPauseInKeepMail] | null;
+
+
+export const MailPauseInKeepMail = {
+  until_deleted: 'until_deleted',
+  '90_days': '90_days',
+  '1_year': '1_year',
+} as const;
+
+/**
+ * Change what is given; leave the rest out.
+ */
 export interface MailPauseIn {
-  paused: boolean;
+  /** How long kept job mail stays */
+  keep_mail?: MailPauseInKeepMail;
+  paused?: boolean | null;
 }
 
 /**
@@ -2184,6 +2244,18 @@ export interface MailRunOut {
   skipped?: number;
 }
 
+/**
+ * How long kept job mail stays: until the person deletes it (default), or 90 days or 1 year after CareerOS stored it
+ */
+export type MailStatusOutKeepMail = typeof MailStatusOutKeepMail[keyof typeof MailStatusOutKeepMail];
+
+
+export const MailStatusOutKeepMail = {
+  until_deleted: 'until_deleted',
+  '90_days': '90_days',
+  '1_year': '1_year',
+} as const;
+
 export interface MailStatusOut {
   /** The connected mailbox */
   address: string | null;
@@ -2192,11 +2264,15 @@ export interface MailStatusOut {
   connected: boolean;
   connected_at: string | null;
   counts: MailCountsOut;
+  /** How long kept job mail stays: until the person deletes it (default), or 90 days or 1 year after CareerOS stored it */
+  keep_mail: MailStatusOutKeepMail;
   last_run: MailRunOut | null;
   /** null until mail is read for the first time */
   last_sync_at: string | null;
   /** Google no longer accepts the connection: connect again to keep syncing */
   needs_reconnect: boolean;
+  /** Set while older mail is still being read; null when there is none left */
+  older_mail: MailOlderOut | null;
   /** The person paused mail reading; nothing is read until resumed */
   paused: boolean;
   provider: 'google' | null;
@@ -11430,8 +11506,10 @@ export const getUpdateMailUrl = () => {
 }
 
 /**
- * Pause or resume mail reading (cookie + CSRF). Paused: no syncs, and Sync now answers 409
- * mail_paused. 409 mail_not_connected without a mailbox.
+ * Pause or resume mail reading, or say how long kept job mail stays (cookie + CSRF).
+ * Paused: no syncs, and Sync now answers 409 mail_paused. keep_mail 90_days or 1_year deletes
+ * kept mail that long after CareerOS stored it; until_deleted (the default) never deletes it.
+ * 409 mail_not_connected without a mailbox.
  * @summary Update Mail
  */
 export const updateMail = async (mailPauseIn: MailPauseIn, options?: Parameters<typeof apiFetch>[1]): Promise<MailStatusOut> => {
@@ -11484,8 +11562,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type UpdateMailMutationVariables = {data: MailPauseIn}
 
     /**
- * Pause or resume mail reading (cookie + CSRF). Paused: no syncs, and Sync now answers 409
- * mail_paused. 409 mail_not_connected without a mailbox.
+ * Pause or resume mail reading, or say how long kept job mail stays (cookie + CSRF).
+ * Paused: no syncs, and Sync now answers 409 mail_paused. keep_mail 90_days or 1_year deletes
+ * kept mail that long after CareerOS stored it; until_deleted (the default) never deletes it.
+ * 409 mail_not_connected without a mailbox.
  * @summary Update Mail
  */
 export const useUpdateMail = <TError = ErrorOut | HTTPValidationError,

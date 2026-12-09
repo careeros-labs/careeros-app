@@ -53,6 +53,7 @@ STAGE_FOR: dict[str, ApplicationStage] = {
     "rejection": "rejected",
 }
 THREAD_REPLY = "A reply in a conversation you already have in CareerOS."
+MailDirection = Literal["received", "sent"]
 FLAG_WORDS = {
     "sender_unreadable": "The sender's address cannot be read, so nobody can tell who sent this.",
     "name_shows_other_address": "The sender's name shows a different address from the one the"
@@ -97,6 +98,28 @@ def read(message: mailrules.Message) -> Signals:
         document_item=mentions[0].item if mentions else None,
         interview=proposal,
     )
+
+
+SENT = Signals(
+    category="unknown",
+    reason="Mail you sent about a job.",
+    sender_flags=(),
+    document_item=None,
+    interview=None,
+)
+
+
+def stage_for(
+    category: str, direction: MailDirection, current: str | None
+) -> ApplicationStage | None:
+    """The stage a mail suggests for its application, or None. Mail the person sent about a job
+    they only saved suggests they applied; the person confirms every move."""
+    if current is None:
+        return None
+    if direction == "sent":
+        return "applied" if current == "saved" else None
+    stage = STAGE_FOR.get(category)
+    return None if stage == current else stage
 
 
 def warnings(flags: Iterable[str]) -> list[str]:

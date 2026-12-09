@@ -5080,6 +5080,15 @@
             "title": "Category",
             "type": "string"
           },
+          "direction": {
+            "description": "received, or sent by the person",
+            "enum": [
+              "received",
+              "sent"
+            ],
+            "title": "Direction",
+            "type": "string"
+          },
           "document_mention": {
             "anyOf": [
               {
@@ -5093,6 +5102,7 @@
             "title": "Document Mention"
           },
           "from_address": {
+            "description": "Who sent it; for sent mail, who it went to",
             "title": "From Address",
             "type": "string"
           },
@@ -5117,6 +5127,12 @@
             "description": "Set when the mail held jobs: a vendor's requirement or a job site's alert",
             "title": "Kind"
           },
+          "last_contact_at": {
+            "description": "The newest kept mail, received or sent, with this same address",
+            "format": "date-time",
+            "title": "Last Contact At",
+            "type": "string"
+          },
           "reason": {
             "anyOf": [
               {
@@ -5130,7 +5146,7 @@
             "title": "Reason"
           },
           "received_at": {
-            "description": "When Gmail got it",
+            "description": "When Gmail got it (sent mail: when it was sent)",
             "format": "date-time",
             "title": "Received At",
             "type": "string"
@@ -5159,7 +5175,9 @@
         "required": [
           "id",
           "received_at",
+          "direction",
           "from_address",
+          "last_contact_at",
           "subject",
           "category",
           "reason",
@@ -5231,6 +5249,15 @@
             "title": "Category",
             "type": "string"
           },
+          "direction": {
+            "description": "received, or sent by the person",
+            "enum": [
+              "received",
+              "sent"
+            ],
+            "title": "Direction",
+            "type": "string"
+          },
           "document_mention": {
             "anyOf": [
               {
@@ -5244,6 +5271,7 @@
             "title": "Document Mention"
           },
           "from_address": {
+            "description": "Who sent it; for sent mail, who it went to",
             "title": "From Address",
             "type": "string"
           },
@@ -5268,6 +5296,12 @@
             "description": "Set when the mail held jobs: a vendor's requirement or a job site's alert",
             "title": "Kind"
           },
+          "last_contact_at": {
+            "description": "The newest kept mail, received or sent, with this same address",
+            "format": "date-time",
+            "title": "Last Contact At",
+            "type": "string"
+          },
           "reason": {
             "anyOf": [
               {
@@ -5281,7 +5315,7 @@
             "title": "Reason"
           },
           "received_at": {
-            "description": "When Gmail got it",
+            "description": "When Gmail got it (sent mail: when it was sent)",
             "format": "date-time",
             "title": "Received At",
             "type": "string"
@@ -5310,7 +5344,9 @@
         "required": [
           "id",
           "received_at",
+          "direction",
           "from_address",
+          "last_contact_at",
           "subject",
           "category",
           "reason",
@@ -5323,17 +5359,60 @@
         "title": "MailMessageOut",
         "type": "object"
       },
-      "MailPauseIn": {
-        "additionalProperties": false,
+      "MailOlderOut": {
+        "description": "Reading the last 12 months of mail, a few hundred mails a run.",
         "properties": {
-          "paused": {
-            "title": "Paused",
-            "type": "boolean"
+          "read": {
+            "description": "Mails of the 12-month listing looked at so far",
+            "title": "Read",
+            "type": "integer"
+          },
+          "total": {
+            "description": "Mails in the 12-month listing (at most the newest 20,000)",
+            "title": "Total",
+            "type": "integer"
           }
         },
         "required": [
-          "paused"
+          "read",
+          "total"
         ],
+        "title": "MailOlderOut",
+        "type": "object"
+      },
+      "MailPauseIn": {
+        "additionalProperties": false,
+        "description": "Change what is given; leave the rest out.",
+        "properties": {
+          "keep_mail": {
+            "anyOf": [
+              {
+                "enum": [
+                  "until_deleted",
+                  "90_days",
+                  "1_year"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How long kept job mail stays",
+            "title": "Keep Mail"
+          },
+          "paused": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paused"
+          }
+        },
         "title": "MailPauseIn",
         "type": "object"
       },
@@ -5427,6 +5506,16 @@
           "counts": {
             "$ref": "#/components/schemas/MailCountsOut"
           },
+          "keep_mail": {
+            "description": "How long kept job mail stays: until the person deletes it (default), or 90 days or 1 year after CareerOS stored it",
+            "enum": [
+              "until_deleted",
+              "90_days",
+              "1_year"
+            ],
+            "title": "Keep Mail",
+            "type": "string"
+          },
           "last_run": {
             "anyOf": [
               {
@@ -5454,6 +5543,17 @@
             "description": "Google no longer accepts the connection: connect again to keep syncing",
             "title": "Needs Reconnect",
             "type": "boolean"
+          },
+          "older_mail": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MailOlderOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set while older mail is still being read; null when there is none left"
           },
           "paused": {
             "description": "The person paused mail reading; nothing is read until resumed",
@@ -5501,6 +5601,8 @@
           "last_sync_at",
           "needs_reconnect",
           "paused",
+          "keep_mail",
+          "older_mail",
           "last_run",
           "skip_streak",
           "reading_broken",
@@ -5510,7 +5612,7 @@
         "type": "object"
       },
       "MailSuggestionOut": {
-        "description": "What a mail suggests; nothing happens until the person confirms it.\nstage: move `application` to proposed_stage. round: add `interview` to the mail's\napplication. link: this mail may be about `application` (two or more matched).",
+        "description": "What a mail suggests; nothing happens until the person confirms it.\nstage: move `application` to proposed_stage (applied: the person wrote about a job they had\nonly saved). round: add `interview` to the mail's\napplication. link: this mail may be about `application` (two or more matched).",
         "properties": {
           "application": {
             "anyOf": [
@@ -20003,7 +20105,7 @@
         ]
       },
       "patch": {
-        "description": "Pause or resume mail reading (cookie + CSRF). Paused: no syncs, and Sync now answers 409\nmail_paused. 409 mail_not_connected without a mailbox.",
+        "description": "Pause or resume mail reading, or say how long kept job mail stays (cookie + CSRF).\nPaused: no syncs, and Sync now answers 409 mail_paused. keep_mail 90_days or 1_year deletes\nkept mail that long after CareerOS stored it; until_deleted (the default) never deletes it.\n409 mail_not_connected without a mailbox.",
         "operationId": "updateMail",
         "requestBody": {
           "content": {
