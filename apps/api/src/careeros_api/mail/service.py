@@ -13,11 +13,11 @@ from psycopg_pool import AsyncConnectionPool
 
 from careeros_api.identity import Principal, email_of
 from careeros_api.mail import gmail, repo
-from careeros_api.mail.schemas import MailCountsOut, MailStatusOut
+from careeros_api.mail.schemas import MailCountsOut, MailRunOut, MailStatusOut
 from careeros_api.platform import crypto
 from careeros_api.platform.crypto import Kek
 from careeros_api.platform.db import scoped_tx
-from careeros_api.platform.errors import MailNotConnectedError
+from careeros_api.platform.errors import MailNotConnectedError, MailPausedError
 from careeros_api.settings import Settings
 
 logger = logging.getLogger(__name__)
@@ -58,8 +58,8 @@ async def status(pool: AsyncConnectionPool, settings: Settings, who: Principal) 
     can_connect = settings.google_sign_in and await may_connect(pool, settings, who)
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         cur = await conn.execute(
-            "SELECT provider, address, scopes, connected_at, last_sync_at, needs_reconnect"
-            " FROM mail_accounts WHERE workspace_id = %s AND user_id = %s",
+            "SELECT provider, address, scopes, connected_at, last_sync_at, needs_reconnect,"
+            " paused, last_run FROM mail_accounts WHERE workspace_id = %s AND user_id = %s",
             (who.workspace_id, who.user_id),
         )
         row = await cur.fetchone()
@@ -75,9 +75,11 @@ async def status(pool: AsyncConnectionPool, settings: Settings, who: Principal) 
             connected_at=None,
             last_sync_at=None,
             needs_reconnect=False,
+            paused=False,
+            last_run=None,
             counts=counts,
         )
-    provider, address, scopes, connected_at, last_sync_at, needs_reconnect = row
+    provider, address, scopes, connected_at, last_sync_at, needs_reconnect, paused, run = row
     return MailStatusOut(
         connected=True,
         can_connect=can_connect,
@@ -87,17 +89,35 @@ async def status(pool: AsyncConnectionPool, settings: Settings, who: Principal) 
         connected_at=connected_at,
         last_sync_at=last_sync_at,
         needs_reconnect=needs_reconnect,
+        paused=paused,
+        last_run=MailRunOut.model_validate(run) if run else None,
         counts=counts,
     )
 
 
 async def request_sync(pool: AsyncConnectionPool, who: Principal) -> None:
-    """The scheduler starts the sync within seconds. Raises MailNotConnectedError."""
+    """The scheduler starts the sync within seconds. Raises MailNotConnectedError, or
+    MailPausedError while reading is paused."""
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         cur = await conn.execute(
             "UPDATE mail_accounts SET sync_requested_at = now()"
-            " WHERE workspace_id = %s AND user_id = %s AND NOT needs_reconnect",
+            " WHERE workspace_id = %s AND user_id = %s AND NOT needs_reconnect"
+            " RETURNING paused",
             (who.workspace_id, who.user_id),
+        )
+        row = await cur.fetchone()
+        if row is None:
+            raise MailNotConnectedError
+        if row[0]:
+            raise MailPausedError  # rolls the request back
+
+
+async def set_paused(pool: AsyncConnectionPool, who: Principal, paused: bool) -> None:
+    """Raises MailNotConnectedError without a mailbox."""
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        cur = await conn.execute(
+            "UPDATE mail_accounts SET paused = %s WHERE workspace_id = %s AND user_id = %s",
+            (paused, who.workspace_id, who.user_id),
         )
     if cur.rowcount != 1:
         raise MailNotConnectedError

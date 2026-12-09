@@ -134,6 +134,14 @@ class MailNotConnectedError(AppError):
     message = "Connect Gmail first (or connect it again) in Settings."
 
 
+class MailPausedError(AppError):
+    """The person paused mail reading."""
+
+    status = 409
+    code = "mail_paused"
+    message = "Mail reading is paused. Turn it back on in Settings first."
+
+
 class CsrfFailedError(AppError):
     status = 403
     code = "csrf_failed"

@@ -1,11 +1,12 @@
 """SQL for mail sync. Everything runs as careeros_app inside one person's workspace scope."""
 
-from dataclasses import dataclass, replace
-from datetime import timedelta
+from dataclasses import dataclass, field, replace
+from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID, uuid7
 
 from psycopg import AsyncConnection
+from psycopg.types.json import Jsonb
 
 from careeros_api.jobs import repo as jobs_repo
 from careeros_api.mail.reader import Fetched
@@ -15,13 +16,15 @@ from careeros_api.platform import crypto
 from careeros_api.platform.crypto import Kek
 
 MAIL_SOURCE = "mail"
-KEEP_BODIES = timedelta(days=90)
 
 
 @dataclass(frozen=True)
 class Account:
-    refresh_token: str
+    id: UUID
+    refresh_token: str = field(repr=False)
     history_id: str | None
+    pending_ids: list[str]  # still to read, oldest first
+    pending_history_id: str | None  # where history_id moves once none are left
 
 
 @dataclass(frozen=True)
@@ -31,11 +34,11 @@ class Scope:
 
 
 async def account(conn: AsyncConnection, kek: Kek, who: Scope) -> Account | None:
-    """The mailbox to sync, or None when there is none, it needs a reconnect, or its token can no
-    longer be opened (then it is marked as needing a reconnect)."""
+    """The mailbox to sync, or None when there is none, it is paused, it needs a reconnect, or its
+    token can no longer be opened (then it is marked as needing a reconnect)."""
     cur = await conn.execute(
-        "SELECT id, token_enc, history_id FROM mail_accounts"
-        " WHERE workspace_id = %s AND user_id = %s AND NOT needs_reconnect",
+        "SELECT id, token_enc, history_id, pending_ids, pending_history_id FROM mail_accounts"
+        " WHERE workspace_id = %s AND user_id = %s AND NOT needs_reconnect AND NOT paused",
         (who.workspace_id, who.user_id),
     )
     row = await cur.fetchone()
@@ -46,23 +49,59 @@ async def account(conn: AsyncConnection, kek: Kek, who: Scope) -> Account | None
         dek = await crypto.data_key(conn, kek, who.user_id)
         token = crypto.unseal(dek, row[1], bound).decode()
     except crypto.UnreadableError:
-        await needs_reconnect(conn, who)
+        await needs_reconnect(
+            conn, who, {"result": "reconnect", "at": datetime.now(UTC).isoformat()}
+        )
         return None
-    return Account(refresh_token=token, history_id=row[2])
+    return Account(row[0], token, row[2], list(row[3]), row[4])
 
 
-async def needs_reconnect(conn: AsyncConnection, who: Scope) -> None:
+async def needs_reconnect(conn: AsyncConnection, who: Scope, run: dict[str, Any]) -> None:
     await conn.execute(
-        "UPDATE mail_accounts SET needs_reconnect = true WHERE workspace_id = %s AND user_id = %s",
-        (who.workspace_id, who.user_id),
+        "UPDATE mail_accounts SET needs_reconnect = true, last_run = %s"
+        " WHERE workspace_id = %s AND user_id = %s",
+        (Jsonb(run), who.workspace_id, who.user_id),
     )
 
 
-async def synced(conn: AsyncConnection, who: Scope, history_id: str) -> None:
+async def still_connected(conn: AsyncConnection, who: Scope, account_id: UUID) -> bool:
+    """Locks the mailbox row until the transaction ends, so a disconnect waits for this write or
+    has already happened (then nothing read in this run is stored)."""
+    cur = await conn.execute(
+        "SELECT 1 FROM mail_accounts WHERE id = %s AND workspace_id = %s AND user_id = %s"
+        " FOR UPDATE",
+        (account_id, who.workspace_id, who.user_id),
+    )
+    return await cur.fetchone() is not None
+
+
+async def progress(
+    conn: AsyncConnection,
+    who: Scope,
+    left: list[str],
+    next_history_id: str,
+    run: dict[str, Any],
+    *,
+    finished: bool,
+) -> None:
+    """Saves what is left to read; history_id moves only when nothing is left. A run that Gmail
+    stopped (finished=False) keeps last_sync_at as it was."""
     await conn.execute(
-        "UPDATE mail_accounts SET last_sync_at = now(), history_id = %s"
-        " WHERE workspace_id = %s AND user_id = %s",
-        (history_id or None, who.workspace_id, who.user_id),
+        "UPDATE mail_accounts SET pending_ids = %(left)s,"
+        " pending_history_id = CASE WHEN %(done)s THEN NULL ELSE %(next)s END,"
+        " history_id = CASE WHEN %(done)s THEN %(next)s ELSE history_id END,"
+        " last_sync_at = CASE WHEN %(finished)s THEN now() ELSE last_sync_at END,"
+        " last_run = %(run)s"
+        " WHERE workspace_id = %(ws)s AND user_id = %(user)s",
+        {
+            "left": left,
+            "done": not left,
+            "next": next_history_id or None,
+            "finished": finished,
+            "run": Jsonb(run),
+            "ws": who.workspace_id,
+            "user": who.user_id,
+        },
     )
 
 
@@ -122,14 +161,6 @@ async def keep(
                 job.arrived_at,
             ),
         )
-
-
-async def forget_old(conn: AsyncConnection, who: Scope) -> None:
-    await conn.execute(
-        "DELETE FROM mail_messages WHERE workspace_id = %s AND user_id = %s"
-        " AND received_at < now() - %s",
-        (who.workspace_id, who.user_id, KEEP_BODIES),
-    )
 
 
 async def delete_data(conn: AsyncConnection, who: Scope) -> None:

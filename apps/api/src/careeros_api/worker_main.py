@@ -90,9 +90,8 @@ async def run_scheduler() -> None:
                     await service.enqueue_due_boards(ingest_pool, queue_pool)
                     await alerts.enqueue_due_digests(app_pool, queue_pool)
                     await account_tasks.enqueue_due(queue_pool)
-                    await mail_sync.enqueue_due_syncs(
-                        app_pool, queue_pool, settings.mail_sync_minutes
-                    )
+                    await mail_sync.forget_old(queue_pool)
+                    await mail_sync.enqueue_due_syncs(queue_pool, settings.mail_sync_minutes)
                     async with queue_pool.connection() as conn:
                         await queue.sweep(conn)
             except (psycopg.Error, OSError) as exc:  # e.g. the database restarts; keep going

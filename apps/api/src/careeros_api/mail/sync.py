@@ -1,18 +1,25 @@
 """Mail sync (task kind "mail.sync"): read a connected mailbox's new mail and keep the job mail.
 
 The scheduler queues a sync for each connected mailbox every few minutes (setting
-mail_sync_minutes), right after it is connected, and when the person presses "Sync now". A sync:
+mail_sync_minutes), right after it is connected, when the person presses "Sync now", and again
+at once while ids are left over. Paused mailboxes are skipped. A sync:
 1. opens the sealed refresh token and asks Google for an access token; a refused grant marks the
    mailbox "needs reconnect" and it is not synced again until the person connects it again;
-2. lists new mail: Gmail's history since the last sync, or the last 14 days the first time (and
-   when Gmail no longer has history that old); at most `cap` messages a run;
-3. reads each message (format=full) and hands it to the mail-to-jobs parser. Only mail that holds
-   a job is kept: vendor requirements and board alerts, sealed. Other mail is dropped unread by
-   anyone. Job mail older than 90 days is deleted.
+2. when nothing is left over from the last run, lists new mail: Gmail's history since the last
+   sync, or all of the last 14 days the first time (and when Gmail no longer has history that
+   old). The ids are saved oldest first with the history id they lead to;
+3. reads at most `cap` of the saved ids, oldest first: the From and Subject lines first, the whole
+   mail only when it may hold jobs, and hands that to the mail-to-jobs parser. Only mail that
+   holds a job is kept (sealed). A mail that cannot be read or parsed is skipped and counted (its
+   id only). The history id moves only when no ids are left.
 No network call happens inside a database transaction, and no link in a mail is ever opened.
+The scheduler also deletes kept mail older than 90 days, for every mailbox (mail_forget_old()).
 """
 
+import logging
 from collections.abc import Awaitable, Callable
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
 
 import anyio
 import httpx2
@@ -28,36 +35,66 @@ from careeros_api.mail.reader import (
     access_token,
 )
 from careeros_api.mail.repo import Scope
-from careeros_api.mailjobs import MailJob, jobs_from_mail
+from careeros_api.mailjobs import MailJob, jobs_from_mail, might_hold_jobs
 from careeros_api.platform.crypto import Kek
 from careeros_api.platform.worker import queue
 from careeros_api.platform.worker.queue import NewTask, Task
 from careeros_api.platform.worker.runner import task_tx
 from careeros_api.settings import Settings
 
-__all__ = ["TASK_KIND", "GmailBusyError", "enqueue_due_syncs", "make_sync_mail"]
+__all__ = ["TASK_KIND", "GmailBusyError", "enqueue_due_syncs", "forget_old", "make_sync_mail"]
 
 TASK_KIND = "mail.sync"
 MAX_MESSAGES = 200
+MAX_SKIPPED_IDS = 50
 
-type Kept = tuple[Fetched, list[MailJob]]
+logger = logging.getLogger(__name__)
 
 
-async def enqueue_due_syncs(
-    app_pool: AsyncConnectionPool, queue_pool: AsyncConnectionPool, every_minutes: int
-) -> int:
+async def enqueue_due_syncs(queue_pool: AsyncConnectionPool, every_minutes: int) -> int:
     """One task per due mailbox; the queue's (kind, key) rule stops doubles while one waits."""
-    async with app_pool.connection() as conn:
+    async with queue_pool.connection() as conn:
         cur = await conn.execute(
             "SELECT workspace_id, user_id FROM mail_syncs_due(%s)", (every_minutes,)
         )
-        due = await cur.fetchall()
-    queued = 0
-    async with queue_pool.connection() as conn:
-        for workspace_id, user_id in due:
+        queued = 0
+        for workspace_id, user_id in await cur.fetchall():
             task = NewTask(TASK_KIND, f"mail:{workspace_id}:{user_id}", {}, workspace_id, user_id)
             queued += await queue.enqueue(conn, task) is not None
     return queued
+
+
+async def forget_old(queue_pool: AsyncConnectionPool) -> int:
+    """Deletes every kept job mail older than 90 days (by when Gmail got it); returns how many."""
+    async with queue_pool.connection() as conn:
+        cur = await conn.execute("SELECT mail_forget_old()")
+        row = await cur.fetchone()
+    return int(row[0]) if row else 0
+
+
+@dataclass
+class Run:
+    """One run's reading: the job mail found, what was done, and why it stopped early."""
+
+    kept: list[tuple[Fetched, list[MailJob]]] = field(default_factory=list)
+    done: int = 0
+    skipped: list[str] = field(default_factory=list)
+    stopped: Exception | None = None
+
+    def record(self) -> dict[str, object]:
+        """No mail content: the result, counts, Gmail ids of skipped mail, an error kind."""
+        result = "ok"
+        if self.stopped is not None:
+            result = "busy" if isinstance(self.stopped, GmailBusyError) else "error"
+        elif self.skipped:
+            result = "skipped"
+        return {
+            "result": result,
+            "at": datetime.now(UTC).isoformat(),
+            "skipped": len(self.skipped),
+            "skipped_ids": self.skipped[:MAX_SKIPPED_IDS],
+            "error": type(self.stopped).__name__ if self.stopped else None,
+        }
 
 
 def make_sync_mail(
@@ -80,52 +117,71 @@ def make_sync_mail(
         if account is None:
             return
         try:
-            history_id, kept, busy = await _read_new(
-                Gmail(http, await access_token(settings, http, account.refresh_token), sleep),
-                app_pool,
-                task,
-                who,
-                account,
-                cap,
-            )
+            gmail = Gmail(http, await access_token(settings, http, account.refresh_token), sleep)
+            ids, next_history_id = await _to_read(gmail, account)
+            run = await _read(gmail, app_pool, task, who, ids[:cap])
         except ReconnectNeededError:
             async with task_tx(app_pool, task) as conn:
-                await repo.needs_reconnect(conn, who)
+                await repo.needs_reconnect(
+                    conn, who, {"result": "reconnect", "at": datetime.now(UTC).isoformat()}
+                )
             return
         async with task_tx(app_pool, task) as conn:
-            for mail, jobs in kept:
+            if not await repo.still_connected(conn, who, account.id):
+                return  # disconnected meanwhile: keep nothing from this run
+            for mail, jobs in run.kept:
                 await repo.keep(conn, kek, who, mail, jobs)
-            await repo.forget_old(conn, who)
-            if busy is None:
-                await repo.synced(conn, who, history_id)
-        if busy is not None:
-            raise busy  # what was read is kept; the queue tries the rest again later
+            finished = run.stopped is None
+            await repo.progress(
+                conn, who, ids[run.done :], next_history_id, run.record(), finished=finished
+            )
+        if run.stopped is not None:
+            raise run.stopped  # what was read is kept; the queue tries the rest again later
 
     return sync_mail
 
 
-async def _read_new(
-    gmail: Gmail,
-    app_pool: AsyncConnectionPool,
-    task: Task,
-    who: Scope,
-    account: repo.Account,
-    cap: int,
-) -> tuple[str, list[Kept], GmailBusyError | None]:
-    """The new history id, the new job mail, and whether Gmail stopped us part way."""
-    found = await gmail.added_since(account.history_id, cap) if account.history_id else None
+async def _to_read(gmail: Gmail, account: repo.Account) -> tuple[list[str], str]:
+    """The ids left over from the last run, or a new listing; and the history id they lead to."""
+    if account.pending_ids:
+        return account.pending_ids, account.pending_history_id or account.history_id or ""
+    found = await gmail.added_since(account.history_id) if account.history_id else None
     if found is None:
         history_id = await gmail.history_id()
-        found = await gmail.recent(cap), history_id
-    ids, history_id = found
+        found = await gmail.recent(), history_id
+    return found
+
+
+async def _read(
+    gmail: Gmail, app_pool: AsyncConnectionPool, task: Task, who: Scope, ids: list[str]
+) -> Run:
     async with task_tx(app_pool, task) as conn:
         seen = await repo.known(conn, who, ids)
-    kept: list[Kept] = []
-    try:
-        for provider_id in ids:
-            mail = None if provider_id in seen else await gmail.message(provider_id)
-            if mail and (jobs := jobs_from_mail(mail.message)):
-                kept.append((mail, jobs))
-    except GmailBusyError as exc:
-        return history_id, kept, exc
-    return history_id, kept, None
+    run = Run()
+    for provider_id in ids:
+        try:
+            if provider_id not in seen:
+                await _read_one(gmail, provider_id, run)
+        except ReconnectNeededError:
+            raise
+        except (GmailBusyError, httpx2.HTTPError) as exc:
+            run.stopped = exc
+            break
+        except Exception as exc:  # one bad mail must not stop the whole mailbox
+            run.skipped.append(provider_id)
+            logger.warning(
+                "mail.message_skipped",
+                extra={"message_id": provider_id, "error": type(exc).__name__},
+            )
+        run.done += 1
+    return run
+
+
+async def _read_one(gmail: Gmail, provider_id: str, run: Run) -> None:
+    look = await gmail.first_look(provider_id)
+    if look is None or not might_hold_jobs(*look):
+        return
+    mail = await gmail.message(provider_id)
+    jobs = jobs_from_mail(mail.message) if mail else []
+    if mail and jobs:
+        run.kept.append((mail, jobs))

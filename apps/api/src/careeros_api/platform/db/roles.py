@@ -95,7 +95,6 @@ APP_FUNCTIONS: dict[str, str] = {
     "account_erase": AUTH_ROLE,
     "task_lease_is_current": FENCE_ROLE,
     "digests_due": NOTIFY_ROLE,
-    "mail_syncs_due": NOTIFY_ROLE,
     "unsubscribe_owner": NOTIFY_ROLE,
     "data_key_kek_ids": KEYS_ROLE,
     "plaintext_owners": KEYS_ROLE,
@@ -106,4 +105,6 @@ APP_FUNCTIONS: dict[str, str] = {
 QUEUE_FUNCTIONS: dict[str, str] = {
     "account_work_due": AUTH_ROLE,
     "account_exports_expire": AUTH_ROLE,
+    "mail_syncs_due": NOTIFY_ROLE,
+    "mail_forget_old": NOTIFY_ROLE,
 }

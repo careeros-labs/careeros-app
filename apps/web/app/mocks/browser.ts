@@ -350,6 +350,8 @@ export const worker = setupWorker(
       connected_at: null,
       last_sync_at: null,
       needs_reconnect: false,
+      paused: false,
+      last_run: null,
       counts: { messages: 0, jobs: 0 },
     }),
   ),

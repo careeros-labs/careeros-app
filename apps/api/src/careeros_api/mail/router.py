@@ -13,7 +13,7 @@ from psycopg_pool import AsyncConnectionPool
 from careeros_api.identity import Principal, signed_in, signed_in_write
 from careeros_api.identity.google import FLOW_SECONDS, GoogleError, identity_in, swap_code
 from careeros_api.mail import gmail, service
-from careeros_api.mail.schemas import MailConnectOut, MailStatusOut
+from careeros_api.mail.schemas import MailConnectOut, MailPauseIn, MailStatusOut
 from careeros_api.platform.crypto import UnreadableError
 from careeros_api.platform import limits
 from careeros_api.platform.errors import (
@@ -189,8 +189,18 @@ async def sync_mail_now(
 ) -> Response:
     """Read new mail now instead of at the next regular sync; it starts within seconds. Once a
     minute per person (429 rate_limited with Retry-After); 409 mail_not_connected without a
-    mailbox, or when it must be connected again."""
+    mailbox, or when it must be connected again; 409 mail_paused while reading is paused."""
     limit = request.app.state.settings.limit_mail_sync_per_user
     await limits.enforce(request, "mail_sync:user", str(who.user_id), limit, limits.MINUTE)
     await service.request_sync(_pool(request), who)
     return Response(status_code=202)
+
+
+@router.patch("", operation_id="updateMail", responses={409: {"model": ErrorOut}})
+async def update_mail(
+    body: MailPauseIn, request: Request, who: Annotated[Principal, Depends(signed_in_write)]
+) -> MailStatusOut:
+    """Pause or resume mail reading (cookie + CSRF). Paused: no syncs, and Sync now answers 409
+    mail_paused. 409 mail_not_connected without a mailbox."""
+    await service.set_paused(_pool(request), who, body.paused)
+    return await service.status(_pool(request), request.app.state.settings, who)

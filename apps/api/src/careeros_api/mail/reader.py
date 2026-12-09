@@ -1,16 +1,17 @@
 """Read a Gmail mailbox: a fresh access token, which messages are new, and one message.
 
-Only GET calls to the Gmail API, read-only. A busy answer (429, or 403 rateLimitExceeded) waits
-1, 2, 4, then 8 seconds and asks again; still busy, the run stops and the task is retried later.
-Message text is untrusted: it is only handed to the mail-to-jobs parser, never followed or obeyed.
+Only GET calls to the Gmail API, read-only. New mail is first looked at by its From and Subject
+lines (format=metadata); only mail that may hold jobs is fetched in full. A busy answer (429, or
+403 rateLimitExceeded) waits 1, 2, 4, then 8 seconds and asks again; still busy, the run stops and
+the task is retried later. Message text is untrusted: it is only handed to the mail-to-jobs
+parser, never followed or obeyed.
 """
 
 import base64
 import binascii
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from email.utils import parsedate_to_datetime
 from typing import Any
 
 import httpx2
@@ -26,8 +27,12 @@ _BUSY = frozenset({"rateLimitExceeded", "userRateLimitExceeded"})
 # A part bigger than this is not a job mail worth reading; the parser cuts text far shorter anyway.
 _MAX_PART = 2_000_000
 _SKIP_LABELS = frozenset({"SENT", "DRAFT"})
+# shortcut: a listing stops at 20,000 ids (more than 1,400 mails a day for 14 days); page the
+# listing itself if a mailbox ever gets near that.
+MAX_LISTED = 20_000
 
 type Sleep = Callable[[float], Awaitable[None]]
+type Params = dict[str, str | int | list[str]]
 
 
 class ReconnectNeededError(Exception):
@@ -75,10 +80,10 @@ async def access_token(settings: Settings, http: httpx2.AsyncClient, refresh_tok
 @dataclass(frozen=True)
 class Gmail:
     http: httpx2.AsyncClient
-    token: str
+    token: str = field(repr=False)
     sleep: Sleep
 
-    async def get(self, path: str, params: dict[str, str | int]) -> dict[str, Any] | None:
+    async def get(self, path: str, params: Params) -> dict[str, Any] | None:
         """The answer, or None for 404 (gone, or a history id too old)."""
         for wait in (*BACKOFF, None):
             answer = await self.http.get(
@@ -101,23 +106,23 @@ class Gmail:
         profile = await self.get("/profile", {})
         return str((profile or {}).get("historyId", ""))[:40]
 
-    async def recent(self, cap: int) -> list[str]:
-        """Ids of the last 14 days' mail, newest first, at most `cap`."""
+    async def recent(self) -> list[str]:
+        """Ids of all of the last 14 days' mail, oldest first."""
         ids: list[str] = []
-        params: dict[str, str | int] = {"q": FIRST_SYNC, "maxResults": min(cap, 500)}
-        while len(ids) < cap:
+        params: Params = {"q": FIRST_SYNC, "maxResults": 500}
+        while len(ids) < MAX_LISTED:
             page = await self.get("/messages", params) or {}
             ids += _ids(page.get("messages"))
             if not isinstance(page.get("nextPageToken"), str):
                 break
             params["pageToken"] = page["nextPageToken"]
-        return ids[:cap]
+        return list(reversed(list(dict.fromkeys(ids))[:MAX_LISTED]))
 
-    async def added_since(self, start: str, cap: int) -> tuple[list[str], str] | None:
-        """Ids of mail added since `start` (the newest `cap`) and the new history id; None when
-        Gmail no longer has history that old."""
+    async def added_since(self, start: str) -> tuple[list[str], str] | None:
+        """Ids of all mail added since `start`, oldest first, and the history id they lead to;
+        None when Gmail no longer has history that old."""
         ids: list[str] = []
-        params: dict[str, str | int] = {
+        params: Params = {
             "startHistoryId": start,
             "historyTypes": "messageAdded",
             "maxResults": 500,
@@ -129,12 +134,21 @@ class Gmail:
             for record in page.get("history") or []:
                 added = record.get("messagesAdded") if isinstance(record, dict) else None
                 ids += _ids([a.get("message") for a in added or [] if isinstance(a, dict)])
-            if not isinstance(page.get("nextPageToken"), str):
+            if not isinstance(page.get("nextPageToken"), str) or len(ids) >= MAX_LISTED:
                 break
             params["pageToken"] = page["nextPageToken"]
-        # shortcut: past the cap the oldest new mail is skipped; read it in pages if this happens.
-        newest = list(dict.fromkeys(ids))[-cap:]
-        return newest, str(page.get("historyId", start))[:40]
+        return list(dict.fromkeys(ids))[:MAX_LISTED], str(page.get("historyId", start))[:40]
+
+    async def first_look(self, provider_id: str) -> tuple[str, str] | None:
+        """(From, Subject) only, or None when the mail is gone, sent by the person, or a draft."""
+        raw = await self.get(
+            f"/messages/{provider_id}",
+            {"format": "metadata", "metadataHeaders": ["From", "Subject"]},
+        )
+        if raw is None or _SKIP_LABELS & set(raw.get("labelIds") or []):
+            return None
+        headers = _headers(raw.get("payload") or {})
+        return headers.get("from", "")[:300], headers.get("subject", "")[:300]
 
     async def message(self, provider_id: str) -> Fetched | None:
         raw = await self.get(f"/messages/{provider_id}", {"format": "full"})
@@ -148,16 +162,13 @@ def parse(raw: dict[str, Any]) -> Fetched | None:
     if not isinstance(message_id, str) or _SKIP_LABELS & set(labels):
         return None
     payload = raw.get("payload") or {}
-    headers = {
-        str(h.get("name", "")).lower(): str(h.get("value", ""))
-        for h in payload.get("headers") or []
-        if isinstance(h, dict)
-    }
+    headers = _headers(payload)
     text, html = _part(payload, "text/plain"), _part(payload, "text/html")
     msg = Message(
         sender=headers.get("from", "")[:300],
         subject=headers.get("subject", "")[:300],
-        date=_date(headers.get("date"), raw.get("internalDate")),
+        # When Gmail got it: the sender's Date line can say anything (2000, 2099).
+        date=_received(raw.get("internalDate")),
         text=text,
         html=html,
     )
@@ -190,15 +201,20 @@ def _part(part: dict[str, Any], mime: str, depth: int = 0) -> str:
     return ""
 
 
-def _date(header: str | None, internal: object) -> datetime:
+def _headers(payload: dict[str, Any]) -> dict[str, str]:
+    return {
+        str(h.get("name", "")).lower(): str(h.get("value", ""))
+        for h in payload.get("headers") or []
+        if isinstance(h, dict)
+    }
+
+
+def _received(internal: object) -> datetime:
+    now = datetime.now(UTC)
     try:
-        return parsedate_to_datetime(header or "")
-    except TypeError, ValueError:
-        pass
-    try:
-        return datetime.fromtimestamp(int(str(internal)) / 1000, UTC)
-    except ValueError:
-        return datetime.now(UTC)
+        return min(now, datetime.fromtimestamp(int(str(internal)) / 1000, UTC))
+    except ValueError, OverflowError, OSError:
+        return now
 
 
 def _ids(items: object) -> list[str]:
