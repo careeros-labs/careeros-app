@@ -34,3 +34,35 @@ test("Ravi sets a C2C floor of $65/hr and Jobs then shows why each job fits", as
   await expect(facts).toContainText("not tax advice");
   await expectNoSeriousAccessibilityProblems(page);
 });
+
+test("Ravi saves his work status and his contact details, each with its consent", async ({
+  page,
+}) => {
+  await page.goto("/me");
+  await page.getByRole("combobox", { name: "Your work status" }).selectOption("green_card");
+  await page.getByRole("checkbox", { name: /stores my work status/ }).check();
+  await page.getByRole("button", { name: "Save preferences" }).click();
+  await expect(page.getByText("Saved. Jobs now show how well they fit you.")).toBeVisible();
+
+  const contact = page.getByRole("region", { name: "Contact" });
+  await contact.getByRole("textbox", { name: "First name" }).fill("Ravi");
+  await contact.getByRole("textbox", { name: "Last name" }).fill("Kumar");
+  await contact.getByRole("textbox", { name: "Phone" }).fill("+1 512 555 0100");
+  await contact.getByRole("textbox", { name: "LinkedIn URL" }).fill("https://example.com/ravi");
+  await contact.getByRole("button", { name: "Save contact details" }).click();
+  await expect(contact.getByText("Use your linkedin.com link", { exact: false })).toBeVisible();
+  await expect(
+    contact.getByText("Tick this box to store your phone", { exact: false }),
+  ).toBeVisible();
+  await expectNoSeriousAccessibilityProblems(page);
+
+  await contact
+    .getByRole("textbox", { name: "LinkedIn URL" })
+    .fill("https://www.linkedin.com/in/ravi-example");
+  await contact.getByRole("checkbox", { name: /Store my phone number/ }).check();
+  await contact.getByRole("button", { name: "Save contact details" }).click();
+  await expect(
+    contact.getByText("Saved. The extension will use these on job forms."),
+  ).toBeVisible();
+  await expectNoSeriousAccessibilityProblems(page);
+});
