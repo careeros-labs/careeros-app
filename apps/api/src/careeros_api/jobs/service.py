@@ -11,6 +11,7 @@ from careeros_api.identity import Principal
 from careeros_api.jobs import capture, repo
 from careeros_api.jobs.repo import JobFilters
 from careeros_api.jobs.schemas import (
+    SAME_OPENING_CAP,
     ActivityOut,
     Citizenship,
     CitizenshipFact,
@@ -31,6 +32,7 @@ from careeros_api.jobs.schemas import (
     Level,
     LevelFact,
     Money,
+    OpeningCopyOut,
     PassedJobsOut,
     PassedOut,
     PassIn,
@@ -42,6 +44,7 @@ from careeros_api.jobs.schemas import (
     SourceOut,
     Sponsorship,
     SponsorshipFact,
+    TaxTerm,
     TaxTermsFact,
     TextFact,
     WorkAuthorizationOut,
@@ -82,6 +85,7 @@ async def get(pool: AsyncConnectionPool, kek: Kek, who: Principal, job_id: UUID)
         row = await repo.get_job(conn, job_id)
         mine = await my_applications(conn, who.workspace_id, [job_id]) if row else {}
         prefs = await default_preferences(conn, kek, who.workspace_id)
+        copies = await repo.same_opening(conn, who.workspace_id, job_id, SAME_OPENING_CAP)
     if row is None:
         raise NotFoundError
     card = job_card(row, mine.get(job_id), prefs)
@@ -92,6 +96,19 @@ async def get(pool: AsyncConnectionPool, kek: Kek, who: Principal, job_id: UUID)
         source=SourceOut(name=row["source"], url=row["url"]),
         activity=ActivityOut(days_open=max(0, (datetime.now(UTC) - opened).days)),
         work_authorization=_work_authorization(row["facts"]),
+        same_opening=[_opening_copy(c) for c in copies],
+    )
+
+
+def _opening_copy(row: dict[str, Any]) -> OpeningCopyOut:
+    facts: dict[str, Any] = row["facts"]
+    return OpeningCopyOut(
+        job_id=row["id"],
+        source_kind=row["source_kind"],
+        poster=row["poster"],
+        pay=_pay(facts.get("pay")),
+        tax_terms=_list_fact(facts.get("tax_terms"), TaxTerm).get("value", []),
+        first_seen_at=row["first_seen_at"],
     )
 
 

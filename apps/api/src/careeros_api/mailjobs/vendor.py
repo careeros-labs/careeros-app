@@ -14,7 +14,7 @@ from decimal import Decimal
 
 from careeros_api.jobs.facts import to_facts
 from careeros_api.jobs.pay_text import pay_in_text
-from careeros_api.jobs.requisitions import norm_company, norm_title
+from careeros_api.jobs.requisitions import norm_company, norm_title, proof_keys
 from careeros_api.jobs.schemas import Pay, RawJob
 from careeros_api.mailjobs.message import MailJob, Message, arrived, body_text, clean, sender_of
 
@@ -136,6 +136,7 @@ def vendor_job(msg: Message) -> MailJob | None:
         duration=duration,
         visa=clean(first.get("visa", ""), 200) or None,
         requirement_key=key,
+        opening_keys=opening_keys(title, company, duration, text),
     )
 
 
@@ -145,15 +146,34 @@ def requirement_key(
     """The same title, end client (or place when no client is named), rate and duration give the
     same key, however each vendor wrote them. A missed merge is better than a wrong one, so any
     other difference gives another key."""
-    words = {_SAME_WORD.get(w, w) for w in norm_title(_BRACKETS.sub(" ", title)).split()}
+    words = _title_words(title)
     place = (
         norm_company(company)
         if company
         else " ".join(sorted(set(norm_title(_BRACKETS.sub(" ", location)).split()) - _PLACE_NOISE))
     )
     rate = f"{_number(pay.min)}-{_number(pay.max)}/{pay.period}" if pay else ""
-    parts = ["v1", " ".join(sorted(words - _TITLE_NOISE)), place, rate, _months(duration)]
+    parts = ["v1", " ".join(sorted(words)), place, rate, _months(duration)]
     return hashlib.sha256("\x1f".join(parts).encode()).hexdigest()[:32]
+
+
+def opening_keys(
+    title: str, company: str | None, duration: str | None, text: str
+) -> tuple[str, ...]:
+    """Keys shared by other copies of this opening, whatever rate each vendor offers: a board's
+    requisition proof (a "Req ID" for the end client), and the title, end client and duration when
+    the client is named. They only put copies side by side; they never merge or hide a job."""
+    keys = sorted(proof_keys(company, "", None, text))
+    if company:
+        parts = ["o1", " ".join(sorted(_title_words(title))), norm_company(company)]
+        digest = hashlib.sha256("\x1f".join([*parts, _months(duration)]).encode()).hexdigest()
+        keys.append(f"mail {digest[:32]}")
+    return tuple(keys)
+
+
+def _title_words(title: str) -> set[str]:
+    words = {_SAME_WORD.get(w, w) for w in norm_title(_BRACKETS.sub(" ", title)).split()}
+    return words - _TITLE_NOISE
 
 
 def _fields(text: str) -> dict[str, list[str]]:

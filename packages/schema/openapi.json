@@ -3894,6 +3894,15 @@
               }
             ]
           },
+          "same_opening": {
+            "default": [],
+            "description": "Other copies of this opening (other vendors' mail, the company's own posting), newest first, at most 20. Copies join on a requisition id for the end client, a board's proof, or (mail only) the same title, named end client and duration.",
+            "items": {
+              "$ref": "#/components/schemas/OpeningCopyOut"
+            },
+            "title": "Same Opening",
+            "type": "array"
+          },
           "source": {
             "$ref": "#/components/schemas/SourceOut"
           },
@@ -5649,6 +5658,77 @@
           "yearly_value"
         ],
         "title": "OfferValue",
+        "type": "object"
+      },
+      "OpeningCopyOut": {
+        "description": "Another copy of the same opening that you may see, with what it states. Unknown is null.",
+        "properties": {
+          "first_seen_at": {
+            "format": "date-time",
+            "title": "First Seen At",
+            "type": "string"
+          },
+          "job_id": {
+            "format": "uuid",
+            "title": "Job Id",
+            "type": "string"
+          },
+          "pay": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PayOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "poster": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The vendor's name as its mail gave it, or the company",
+            "title": "Poster"
+          },
+          "source_kind": {
+            "enum": [
+              "vendor_mail",
+              "job_board",
+              "company_site"
+            ],
+            "title": "Source Kind",
+            "type": "string"
+          },
+          "tax_terms": {
+            "items": {
+              "enum": [
+                "w2",
+                "c2c",
+                "1099",
+                "w2_only",
+                "no_c2c",
+                "corp_to_corp_ok"
+              ],
+              "type": "string"
+            },
+            "title": "Tax Terms",
+            "type": "array"
+          }
+        },
+        "required": [
+          "job_id",
+          "source_kind",
+          "poster",
+          "pay",
+          "tax_terms",
+          "first_seen_at"
+        ],
+        "title": "OpeningCopyOut",
         "type": "object"
       },
       "PassIn": {
