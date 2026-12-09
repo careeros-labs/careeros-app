@@ -11,7 +11,7 @@ from careeros_api.jobs.schemas import Pay, RawJob
 from careeros_api.platform.db import scoped_tx
 
 
-async def seed(ingest_pool: AsyncConnectionPool) -> str:
+async def seed(ingest_pool: AsyncConnectionPool, java_text: str = "Spring Boot. C2C or W2.") -> str:
     """Three public jobs on a fresh board; returns a word only these jobs contain."""
     marker = f"zq{uuid7().hex[-10:]}"
     now = datetime.now(UTC)
@@ -21,7 +21,7 @@ async def seed(ingest_pool: AsyncConnectionPool) -> str:
             title=f"Java Developer {marker}",
             url=f"https://jobs.example.com/{marker}/1",
             apply_url=f"https://jobs.example.com/{marker}/1/apply",
-            text="Spring Boot. C2C or W2.",
+            text=java_text,
             locations=("Dallas, TX",),
             workplace="hybrid",
             employment="Contract",

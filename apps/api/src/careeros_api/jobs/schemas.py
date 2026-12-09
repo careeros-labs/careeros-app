@@ -152,7 +152,7 @@ class QualityFlagOut(BaseModel):
 
 
 class FitReason(BaseModel):
-    fact: str  # which part: title, skills, employment_type, tax_terms, workplace, pay
+    fact: str  # which part: title, skills, employment_type, tax_terms, workplace, pay, eligibility
     status: Literal["match", "miss", "check"]
     text: str
 

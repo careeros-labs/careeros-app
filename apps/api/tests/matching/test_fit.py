@@ -17,6 +17,7 @@ PREFS: dict[str, Any] = {
     "employment_types": ["contract"],
     "tax_terms": ["c2c"],
     "workplace": "remote_preferred",
+    "work_status": "green_card",
     "rate_floors": [
         {"tax_term": "c2c", "amount": "75.00", "currency": "USD", "period": "hour"},
         {"tax_term": "w2", "amount": "62.00", "currency": "USD", "period": "hour"},
@@ -53,8 +54,9 @@ def test_co_fit_01_unknown_facts_score_halfway_and_say_check() -> None:
         "tax_terms": "check",
         "workplace": "check",
         "pay": "check",
+        "eligibility": "check",
     }
-    assert result.score == 73
+    assert result.score == 70
 
 
 def test_co_fit_01_an_excluded_employment_type_caps_the_score() -> None:
@@ -117,7 +119,8 @@ async def test_co_fit_01_job_cards_show_fit_with_reasons_once_there_are_preferen
         profile = client.post("/api/v1/profiles", json={"name": "Java"}).json()
         client.put(
             f"/api/v1/profiles/{profile['id']}/preferences",
-            json=PREFS | {"workplace": "onsite_or_remote", "tax_terms": []},
+            json=PREFS
+            | {"workplace": "onsite_or_remote", "tax_terms": [], "work_status_consent": True},
         )
         after = client.get("/api/v1/jobs/search", params={"q": marker}).json()["items"]
     assert [card["fit"] for card in before] == [None, None, None]

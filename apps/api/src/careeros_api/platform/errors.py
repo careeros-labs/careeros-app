@@ -39,6 +39,12 @@ class IdempotencyKeyRequiredError(AppError):
     message = "Send an Idempotency-Key header (a UUID) so a repeated click does nothing twice."
 
 
+class ConsentRequiredError(AppError):
+    status = 422
+    code = "consent_required"
+    message = "Saving your work status needs your OK: send work_status_consent true."
+
+
 class NotBuiltError(AppError):
     """The contract exists so the web app can be built against it; the work behind it does not."""
 

@@ -1,24 +1,27 @@
 """Score one job against one profile's preferences.
 
 Each part is "match", "miss" or "check". Check means we do not know (the job did not say), which
-never drops a job: it scores halfway and tells the user to look. An excluded employment type caps
-the score. Keywords (skills) stay under 20% of the total, so a keyword list alone is never a fit.
+never drops a job: it scores halfway and tells the user to look. An excluded employment type, or a
+job the person's work status does not fit (eligibility), caps the score. Keywords (skills) stay
+under 20% of the total, so a keyword list alone is never a fit.
 """
 
 import json
 import re
-from dataclasses import dataclass
+from dataclasses import astuple, dataclass
 from decimal import Decimal, InvalidOperation
 from functools import cache
 from pathlib import Path
 from typing import Any, Literal
 
+from careeros_api.matching.eligibility import eligibility
 from careeros_api.matching.skills import exact_word, mentions
 
 Status = Literal["match", "miss", "check"]
 Label = Literal["excellent", "good", "fair", "low"]
 WEIGHTS_FILE = Path(__file__).resolve().parents[3] / "rules" / "weights.json"
 _WORD = re.compile(r"[a-z0-9+#.]+")
+BLOCKERS = ("eligibility", "employment_type")
 
 
 @dataclass(frozen=True)
@@ -42,7 +45,8 @@ def weights() -> dict[str, Any]:
 
 
 def score(prefs: dict[str, Any], title: str, text: str, facts: dict[str, Any]) -> FitResult:
-    """prefs = the profile's Preferences as JSON; facts = the job's API facts (unknown = None)."""
+    """prefs = the profile's Preferences as JSON; facts = the job's API facts (unknown = None),
+    with the posting's work_authorization facts for eligibility."""
     parts: tuple[FitPart, ...] = (
         _title(prefs.get("titles") or [], title),
         _skills(prefs.get("skills") or [], f"{title}\n{text}"),
@@ -52,12 +56,16 @@ def score(prefs: dict[str, Any], title: str, text: str, facts: dict[str, Any]) -
         _overlap("tax_terms", prefs.get("tax_terms") or [], facts.get("tax_terms")),
         _workplace(prefs.get("workplace"), facts.get("workplace")),
         _pay(prefs.get("rate_floors"), facts),
+        FitPart("eligibility", *astuple(eligibility(prefs.get("work_status"), facts))),
     )
     rules = weights()
     value = {"match": 1.0, "check": 0.5, "miss": 0.0}
     total = sum(rules["parts"][p.name] * value[p.status] for p in parts)
     points = int(total * 100 / sum(rules["parts"].values()) + 0.5)  # half up: 72.5 shows as 73
-    blocker = next((p for p in parts if p.name == "employment_type" and p.status == "miss"), None)
+    # One cap, with the weightier reason: a job the person cannot take before a type they excluded.
+    blocker = next(
+        (p for name in BLOCKERS for p in parts if p.name == name and p.status == "miss"), None
+    )
     if blocker is not None and points > rules["blocked_cap"]:
         points = rules["blocked_cap"]
         capped = FitPart(blocker.name, "miss", f"Capped at {points}: {blocker.reason}")

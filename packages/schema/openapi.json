@@ -1518,6 +1518,31 @@
             "title": "Titles",
             "type": "array"
           },
+          "work_status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "citizen",
+                  "green_card",
+                  "h1b",
+                  "opt",
+                  "stem_opt",
+                  "h4_ead",
+                  "other"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Work Status"
+          },
+          "work_status_consent": {
+            "default": false,
+            "title": "Work Status Consent",
+            "type": "boolean"
+          },
           "workplace": {
             "anyOf": [
               {
@@ -1617,6 +1642,31 @@
             "maxItems": 20,
             "title": "Titles",
             "type": "array"
+          },
+          "work_status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "citizen",
+                  "green_card",
+                  "h1b",
+                  "opt",
+                  "stem_opt",
+                  "h4_ead",
+                  "other"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Work Status"
+          },
+          "work_status_consent": {
+            "default": false,
+            "title": "Work Status Consent",
+            "type": "boolean"
           },
           "workplace": {
             "anyOf": [

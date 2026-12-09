@@ -202,3 +202,19 @@ def test_co_prof_01_xml_entities_are_ignored_never_expanded(world: World) -> Non
         ).json()
         lines = client.get(f"/api/v1/resumes/{resume['id']}/lines").json()["lines"]
     assert "SECRET" not in " ".join(line["text"] for line in lines)
+
+
+def test_security_work_status_needs_consent(world: World) -> None:
+    with signed_in_client("ravi@example.com") as client:
+        profile = client.post("/api/v1/profiles", json={"name": "Status check"}).json()
+        url = f"/api/v1/profiles/{profile['id']}/preferences"
+        refused = client.put(url, json=PREFS | {"work_status": "green_card"})
+        saved = client.put(
+            url, json=PREFS | {"work_status": "green_card", "work_status_consent": True}
+        )
+    assert (refused.status_code, refused.json()["error"]["code"]) == (422, "consent_required")
+    assert saved.status_code == 200
+    assert (saved.json()["work_status"], saved.json()["work_status_consent"]) == (
+        "green_card",
+        True,
+    )

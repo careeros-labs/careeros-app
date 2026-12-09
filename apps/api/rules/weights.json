@@ -1,12 +1,13 @@
 {
-  "version": "fit-1",
+  "version": "fit-2",
   "parts": {
     "title": 30,
     "skills": 15,
     "employment_type": 15,
     "tax_terms": 10,
     "workplace": 15,
-    "pay": 15
+    "pay": 15,
+    "eligibility": 10
   },
   "blocked_cap": 40,
   "labels": {"excellent": 85, "good": 70, "fair": 55}

@@ -658,6 +658,19 @@ export const PreferencesInputTaxTermsItem = {
   corp_to_corp_ok: 'corp_to_corp_ok',
 } as const;
 
+export type PreferencesInputWorkStatus = typeof PreferencesInputWorkStatus[keyof typeof PreferencesInputWorkStatus] | null;
+
+
+export const PreferencesInputWorkStatus = {
+  citizen: 'citizen',
+  green_card: 'green_card',
+  h1b: 'h1b',
+  opt: 'opt',
+  stem_opt: 'stem_opt',
+  h4_ead: 'h4_ead',
+  other: 'other',
+} as const;
+
 export type PreferencesInputWorkplace = typeof PreferencesInputWorkplace[keyof typeof PreferencesInputWorkplace] | null;
 
 
@@ -726,6 +739,8 @@ export interface PreferencesInput {
      * @items.maxLength 100
      */
   titles?: string[];
+  work_status?: PreferencesInputWorkStatus;
+  work_status_consent?: boolean;
   workplace?: PreferencesInputWorkplace;
 }
 
@@ -751,6 +766,19 @@ export const PreferencesOutputTaxTermsItem = {
   w2_only: 'w2_only',
   no_c2c: 'no_c2c',
   corp_to_corp_ok: 'corp_to_corp_ok',
+} as const;
+
+export type PreferencesOutputWorkStatus = typeof PreferencesOutputWorkStatus[keyof typeof PreferencesOutputWorkStatus] | null;
+
+
+export const PreferencesOutputWorkStatus = {
+  citizen: 'citizen',
+  green_card: 'green_card',
+  h1b: 'h1b',
+  opt: 'opt',
+  stem_opt: 'stem_opt',
+  h4_ead: 'h4_ead',
+  other: 'other',
 } as const;
 
 export type PreferencesOutputWorkplace = typeof PreferencesOutputWorkplace[keyof typeof PreferencesOutputWorkplace] | null;
@@ -821,6 +849,8 @@ export interface PreferencesOutput {
      * @items.maxLength 100
      */
   titles?: string[];
+  work_status?: PreferencesOutputWorkStatus;
+  work_status_consent?: boolean;
   workplace?: PreferencesOutputWorkplace;
 }
 

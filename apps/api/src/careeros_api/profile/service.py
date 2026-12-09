@@ -10,7 +10,7 @@ from psycopg_pool import AsyncConnectionPool
 
 from careeros_api.identity import Principal
 from careeros_api.platform.db import scoped_tx
-from careeros_api.platform.errors import NotFoundError
+from careeros_api.platform.errors import ConsentRequiredError, NotFoundError
 from careeros_api.profile import repo
 from careeros_api.profile.resume_text import file_type, text_lines
 from careeros_api.profile.schemas import (
@@ -59,7 +59,10 @@ async def get_preferences(
 async def put_preferences(
     pool: AsyncConnectionPool, who: Principal, profile_id: UUID, wanted: Preferences
 ) -> Preferences:
-    """Writes a new fact version only for values that changed; history stays complete."""
+    """Writes a new fact version only for values that changed; history stays complete. The
+    consent is a fact of its own, so its date is kept."""
+    if wanted.work_status is not None and not wanted.work_status_consent:
+        raise ConsentRequiredError
     new_values = wanted.model_dump(mode="json")
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         if not await repo.profile_exists(conn, who.workspace_id, profile_id):

@@ -131,8 +131,11 @@ def _card(row: dict[str, Any], mine: MyApplication | None, prefs: dict[str, Any]
     )
     if prefs is None:
         return card
-    # Fit reads the same facts the card shows, so a reason never cites something the user can't see.
-    result = score(prefs, card.title, row.get("raw_text") or "", card.model_dump(mode="json"))
+    # Fit reads the same facts the card and the job detail show, so a reason never cites something
+    # the user can't see.
+    shown = card.model_dump(mode="json")
+    shown["work_authorization"] = _work_authorization(facts).model_dump(mode="json")
+    result = score(prefs, card.title, row.get("raw_text") or "", shown)
     card.fit = FitOut(
         score=result.score,
         label=result.label,

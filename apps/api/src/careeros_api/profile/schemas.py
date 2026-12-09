@@ -6,6 +6,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
 from careeros_api.jobs.schemas import EmploymentType, PayPeriod, TaxTerm
+from careeros_api.matching.eligibility import WorkStatus
 
 Short = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
 # CO-PROF-05: a 4-step scale, not a yes/no.
@@ -49,6 +50,11 @@ class Preferences(BaseModel):
     tax_terms: Annotated[list[TaxTerm], Field(max_length=6)] = []
     rate_floors: Annotated[list[RateFloor], Field(max_length=4)] = []
     skills: Annotated[list[Short], Field(max_length=100)] = []
+    # The person's own US work status (their word, never guessed); None = not set.
+    # Immigration status is sensitive: stored only with the person's explicit OK, sent in the same
+    # request, and never sent to an AI step.
+    work_status: WorkStatus | None = None
+    work_status_consent: bool = False
 
     @field_validator("rate_floors")
     @classmethod
