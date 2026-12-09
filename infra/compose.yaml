@@ -1,0 +1,115 @@
+# Production-like stack for one VM (Stage 0: one Oracle Always Free ARM VM). Runbook: docs/deploy.md.
+# The only way in is the Cloudflare Tunnel: no service publishes a port, so the VM needs no open inbound port.
+# Limits add up to under 11 GB, so the stack fits a 2-core/12 GB VM as well as a 4-core/24 GB one.
+name: careeros
+
+x-defaults: &defaults
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" } # keeps container logs from filling the disk
+
+services:
+  api:
+    <<: *defaults
+    build:
+      context: ..
+      dockerfile: infra/docker/api.Dockerfile
+    image: careeros-api:${API_TAG:-latest}
+    environment:
+      CAREEROS_ENV: ${CAREEROS_ENV:?set it in infra/.env}
+      # The app role, never the superuser: a superuser skips row-level security.
+      CAREEROS_DATABASE_URL: postgresql://careeros_app:${APP_DB_PASSWORD:?set it in infra/.env}@postgres:5432/${POSTGRES_DB:-careeros}
+    depends_on:
+      postgres: { condition: service_healthy }
+    networks: [edge, data]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    deploy:
+      resources:
+        limits: { cpus: "1.5", memory: 2g }
+
+  postgres:
+    <<: *defaults
+    image: pgvector/pgvector:1.0.0-pg18-trixie@sha256:63e9cea029fb69c2afb405eadc3e39e40d0619028d7745d203c04fd3352d3f2d
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in infra/.env}
+      POSTGRES_DB: ${POSTGRES_DB:-careeros}
+    volumes:
+      # Postgres 18 images keep their data under /var/lib/postgresql/18, so the volume goes one level up.
+      - pgdata:/var/lib/postgresql
+    networks: [data]
+    shm_size: 256m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    deploy:
+      resources:
+        limits: { cpus: "2", memory: 6g }
+
+  cloudflared:
+    <<: *defaults
+    image: cloudflare/cloudflared:2026.12.0@sha256:cfe98613e211b393c5dd7dfd7adc4d302a16d87d7601b5f193edf343cc1e0254
+    command: ["tunnel", "--no-autoupdate", "--metrics", "127.0.0.1:20241", "run"]
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:?set it in infra/.env}
+    depends_on:
+      api: { condition: service_healthy }
+    networks: [edge]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "cloudflared", "tunnel", "--metrics", "127.0.0.1:20241", "ready"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 256m }
+
+  # Enable when the worker lands: same image, its own database role, no network way in.
+  # worker:
+  #   <<: *defaults
+  #   image: careeros-api:${API_TAG:-latest}
+  #   command: [<worker command from apps/api>]
+  #   environment:
+  #     CAREEROS_ENV: ${CAREEROS_ENV}
+  #     CAREEROS_QUEUE_DATABASE_URL: postgresql://careeros_queue:${QUEUE_DB_PASSWORD}@postgres:5432/careeros
+  #   depends_on: { postgres: { condition: service_healthy } }
+  #   networks: [edge, data]
+  #   read_only: true
+  #   cap_drop: [ALL]
+  #   deploy: { resources: { limits: { cpus: "1.5", memory: 2g } } }
+  #
+  # Enable when the worker lands: exactly one scheduler.
+  # scheduler:
+  #   <<: *defaults
+  #   image: careeros-api:${API_TAG:-latest}
+  #   command: [<scheduler command from apps/api>]
+  #   (same environment, networks and hardening as worker)
+  #   deploy: { resources: { limits: { cpus: "0.25", memory: 256m } } }
+  #
+  # Enable when migrations land: a one-off run as the migrator role (docs/deploy.md, "Run migrations").
+  # migrate:
+  #   image: careeros-api:${API_TAG:-latest}
+  #   command: ["alembic", "upgrade", "head"]
+  #   environment:
+  #     CAREEROS_MIGRATE_DATABASE_URL: postgresql://careeros_migrator:${MIGRATOR_DB_PASSWORD}@postgres:5432/careeros
+  #   networks: [data]
+  #   profiles: [migrate]
+
+networks:
+  # edge reaches the internet (cloudflared to Cloudflare, the API to job sites).
+  edge: {}
+  # data has no way out and no way in: only containers on it can reach Postgres.
+  data:
+    internal: true
+
+volumes:
+  pgdata: {}

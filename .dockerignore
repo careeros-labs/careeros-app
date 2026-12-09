@@ -1,0 +1,17 @@
+# Allow list: the image build sees only what it needs, so no .env, data or backups can slip in.
+*
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!apps/web
+!apps/extension/package.json
+!packages/api-client
+!packages/fill-core/package.json
+!packages/schema
+!apps/api/pyproject.toml
+!apps/api/uv.lock
+!apps/api/src
+**/node_modules
+**/build
+**/.react-router
+**/.env*
