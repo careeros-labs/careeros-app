@@ -11,6 +11,8 @@ from datetime import UTC, datetime
 from typing import Any
 from urllib.parse import quote
 
+import httpx2
+
 from careeros_api.jobs.schemas import RawJob
 from careeros_api.jobs.text import MAX_TEXT, html_to_text
 from careeros_api.sources.readers.common import (
@@ -72,9 +74,14 @@ async def read(fetch: Fetch, slug: str, known: frozenset[str], now: datetime) ->
                     await fetch("GET", detail_url(slug, job.source_job_id), None)
                 )
             except BoardReadError as exc:
-                if exc.code != "http_404":
-                    raise
-                closed.add(job.source_job_id)  # closed between the list and its detail
+                if exc.code in ("http_429", "http_503"):
+                    raise  # the site asked us to slow down: the board's wait rule applies
+                if exc.code == "http_404":
+                    closed.add(job.source_job_id)  # closed between the list and its detail
+                # Any other error keeps the job with no text, asked for again on the next read:
+                # one broken posting must not fail every read and pause the whole board.
+            except httpx2.TransportError:
+                pass
     except ReadBudgetSpentError:
         # shortcut: a posting that truly has no text is asked for again on every read (within
         # the budget, after newer jobs); remember "asked, no text" if that wastes requests.

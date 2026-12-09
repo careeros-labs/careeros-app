@@ -209,7 +209,7 @@ async def test_co_src_01_smartrecruiters_reads_the_list_with_web_links() -> None
 @dataclass
 class FakeSmartRecruiters:
     """List pages answer in order; details answer by job id ({} if not given). A number is an
-    error status. Both count against one request budget."""
+    error status and an exception is raised. Both count against one request budget."""
 
     pages: list[Any]
     details: dict[str, Any] = field(default_factory=dict)
@@ -229,6 +229,8 @@ class FakeSmartRecruiters:
             answer = self.details.get(url.rsplit("/", 1)[1], {})
         if isinstance(answer, int):
             raise BoardReadError(f"http_{answer}")
+        if isinstance(answer, Exception):
+            raise answer
         return answer if isinstance(answer, bytes) else json.dumps(answer).encode()
 
 
@@ -425,12 +427,34 @@ async def test_smartrecruiters_details_go_newest_first_and_undated_last() -> Non
     assert len(got.postings) == 4  # the other two wait for a later read, with no text
 
 
-async def test_smartrecruiters_a_closed_job_is_dropped_and_other_errors_stop_the_read() -> None:
+async def test_smartrecruiters_a_closed_job_is_dropped() -> None:
     page = {"totalFound": 2, "content": [sr_row(1), sr_row(2)]}
     got = await sr_read(FakeSmartRecruiters([page], {"1": 404}))
     assert [job.source_job_id for job in got.postings] == ["2"]
-    with pytest.raises(BoardReadError):  # 429: the site asked us to slow down
-        await sr_read(FakeSmartRecruiters([dict(page)], {"1": 429}))
+
+
+@pytest.mark.parametrize("status", [429, 503])
+async def test_smartrecruiters_a_slow_down_on_a_detail_stops_the_read(status: int) -> None:
+    page = {"totalFound": 2, "content": [sr_row(1), sr_row(2)]}
+    with pytest.raises(BoardReadError, match=f"http_{status}"):
+        await sr_read(FakeSmartRecruiters([page], {"1": status}))
+
+
+@pytest.mark.parametrize(
+    "error", [500, 403, httpx2.ReadTimeout("slow"), httpx2.ConnectError("down")]
+)
+async def test_smartrecruiters_one_broken_detail_keeps_the_board_read(error: Any) -> None:
+    """A posting whose page always fails must not fail every read and pause the whole board."""
+    page = {"totalFound": 3, "content": [sr_row(n) for n in (1, 2, 3)]}
+    details = {"1": sr_detail(jobDescription="<p>One</p>"), "2": error}
+    details["3"] = sr_detail(jobDescription="<p>Three</p>")
+    got = await sr_read(FakeSmartRecruiters([page], details))
+    assert got.complete
+    assert {job.source_job_id: job.text for job in got.postings} == {
+        "1": "One",
+        "2": "",  # asked for again on the next read
+        "3": "Three",
+    }
 
 
 @pytest.mark.parametrize(
