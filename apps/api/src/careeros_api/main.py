@@ -45,6 +45,7 @@ from careeros_api.sources.router import admin_router
 from careeros_api.sources.router import router as sources_router
 from careeros_api.tailor.router import router as tailor_router
 from careeros_api.today.router import router as today_router
+from careeros_api.watches.router import router as watches_router
 
 log = logging.getLogger(__name__)
 API_PREFIX = "/api/v1"
@@ -164,6 +165,7 @@ def create_app(
     app.include_router(reminders_router, responses=errors.COUNTED)
     app.include_router(invoices_router, responses=errors.COUNTED)
     app.include_router(timesheets_router, responses=errors.COUNTED)
+    app.include_router(watches_router, responses=errors.COUNTED)
     app.add_middleware(SecurityHeaders, env=settings.env, web_dir=settings.web_dir)
     if settings.web_dir is not None:
         mount_web(app, settings.web_dir)

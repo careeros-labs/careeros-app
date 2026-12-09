@@ -42,6 +42,7 @@ PERSONAL = {
     "interview_rounds": "user_id",
     "saved_searches": "user_id",
     "application_views": "user_id",
+    "watches": "user_id",
     "account_exports": "user_id",
     "contacts": "user_id",
     "contact_applications": "user_id",
@@ -111,6 +112,8 @@ def fill_account(client: TestClient, marker: str) -> dict[str, Any]:
     assert client.put("/api/v1/follow-ups/settings", json=waits).status_code == 200
     search = {"name": "Remote data", "filters": {"q": "data"}, "notify": True}
     assert client.post("/api/v1/saved-searches", json=search).status_code == 201
+    watch = {"kind": "company", "value": "Example Bank"}
+    assert client.post("/api/v1/watches", json=watch).status_code == 201
     captured = client.post(
         "/api/v1/jobs/capture",
         json={"url": f"https://careers.example.com/{marker}", "posting": {"title": "Captured"}},
@@ -194,6 +197,7 @@ async def test_co_adm_01_export_holds_everything_the_person_owns_opened(
     assert [e["note"] for e in notes] == ["Lina will call on Friday."]
     assert data["follow_up_settings"] == {"follow_up_days": 5, "ghost_days": 30}
     assert data["saved_searches"][0]["notify"] is True
+    assert [(w["kind"], w["value"]) for w in data["watches"]] == [("company", "Example Bank")]
     assert {c["purpose"] for c in data["consents"]} >= {"terms", "privacy", "age_18_or_older"}
     assert [job["title"] for job in data["captured_jobs"]] == ["Captured"]
     assert [c["name"] for c in data["contacts"]] == ["Priya Raman"]

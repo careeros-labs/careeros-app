@@ -49,6 +49,8 @@ export const server = setupServer(
   http.get("/api/v1/admin/sources/suggestions", () => HttpResponse.json([])),
   // No saved Applications views, unless a test says otherwise.
   http.get("/api/v1/applications/views", () => HttpResponse.json([])),
+  // Nothing watched, unless a test says otherwise.
+  http.get("/api/v1/watches", () => HttpResponse.json({ items: [] })),
   // No account deletion waiting.
   http.get("/api/v1/me/deletion", () => HttpResponse.json(null)),
   http.get("/api/v1/mail/status", () => HttpResponse.json(NO_MAILBOX)),

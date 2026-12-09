@@ -31,6 +31,7 @@ import type {
   SourceHealth,
   SourceIn,
   SourceUpdateIn,
+  WatchIn,
 } from "@careeros/api-client";
 import { HttpResponse, http } from "msw";
 import { setupWorker } from "msw/browser";
@@ -50,6 +51,7 @@ import { SOURCES, SUGGESTIONS, SYSTEM_HEALTH } from "./sources";
 import { makeSavedSearch } from "./saved-searches";
 import { makeEvent, timelineApi } from "./timeline";
 import { makeToday } from "./today";
+import { watchesApi } from "./watches";
 import { CONTRACT_JOB, JOBS as TEST_JOBS, makeJob, searchPage, toCard } from "./jobs";
 
 const JOBS = [...TEST_JOBS, CONTRACT_JOB];
@@ -118,6 +120,7 @@ const calls = callsApi(
 );
 // Like saved jobs: only in this page's memory.
 let searches: SavedSearchOut[] = [];
+const watches = watchesApi();
 const timeline = timelineApi();
 // Each export is "preparing" the first time it is checked and ready after that.
 const exportsChecked = new Map<string, number>();
@@ -184,6 +187,7 @@ function withApplication(job: JobDetail): JobDetail {
     ...job,
     fit: fitFor(job),
     my_application: application ? { id: application.id, stage: application.stage } : null,
+    watching: watches.watching(job),
   };
 }
 
@@ -228,12 +232,14 @@ export const worker = setupWorker(
     const params = new URL(request.url).searchParams;
     const q = params.get("q")?.toLowerCase() ?? "";
     const terms = params.getAll("tax_terms");
-    const found = JOBS.filter(
+    const onlyWatched = params.get("watched") === "true";
+    const found = JOBS.map(withApplication).filter(
       (job) =>
         job.title.toLowerCase().includes(q) &&
-        (terms.length === 0 || terms.some((t) => job.tax_terms.value?.some((v) => v === t))),
+        (terms.length === 0 || terms.some((t) => job.tax_terms.value?.some((v) => v === t))) &&
+        (!onlyWatched || (job.watching ?? []).length > 0),
     );
-    return HttpResponse.json(searchPage(found.map(withApplication)));
+    return HttpResponse.json(searchPage(found));
   }),
   // shortcut: like the API, a link alone answers not_built; pasted text makes a private job titled by its first line.
   http.post("/api/v1/jobs/capture", async ({ request }) => {
@@ -261,6 +267,16 @@ export const worker = setupWorker(
     JOBS.push(job);
     return HttpResponse.json(toCard(withApplication(job)), { status: 201 });
   }),
+  http.get("/api/v1/watches", () => HttpResponse.json(watches.list())),
+  http.post("/api/v1/watches", async ({ request }) => {
+    const [watch, created] = watches.add((await request.json()) as WatchIn);
+    return HttpResponse.json(watch, { status: created ? 201 : 200 });
+  }),
+  http.delete("/api/v1/watches/:watchId", ({ params }) =>
+    watches.remove(String(params.watchId))
+      ? new HttpResponse(null, { status: 204 })
+      : HttpResponse.json({ error: { code: "not_found", message: "" } }, { status: 404 }),
+  ),
   http.get("/api/v1/jobs/:jobId", ({ params }) => {
     const job = JOBS.find((j) => j.id === params.jobId);
     return job

@@ -3,6 +3,7 @@ import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 
 import { SecondaryButton } from "../../components/button";
 import { NoAccess, isForbidden } from "../../lib/no-access";
+import { CompareToggle } from "./compare-picker";
 import { type JobFilters, hasFilters } from "./filters";
 import { JobCard } from "./job-card";
 import { JobRow } from "./job-row";
@@ -73,21 +74,23 @@ export function JobResults({ filters, view, selected, jobHref, onPick, onClear }
       {view === "cards" ? (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {jobs.map((job) => (
-            <div key={job.id} data-list-item={job.id}>
+            <div key={job.id} data-list-item={job.id} className="flex flex-col gap-1">
               <JobCard job={job} detailsHref={jobHref(job.id)} />
+              <CompareToggle id={job.id} title={job.title} />
             </div>
           ))}
         </div>
       ) : (
         <ul aria-label="Jobs" className="flex flex-col gap-2">
           {jobs.map((job) => (
-            <li key={job.id} data-list-item={job.id}>
+            <li key={job.id} data-list-item={job.id} className="flex flex-col gap-1">
               <JobRow
                 job={job}
                 href={jobHref(job.id)}
                 selected={job.id === selected}
                 onPick={onPick}
               />
+              <CompareToggle id={job.id} title={job.title} />
             </li>
           ))}
         </ul>

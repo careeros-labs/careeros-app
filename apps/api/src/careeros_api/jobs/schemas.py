@@ -227,6 +227,10 @@ class JobCard(BaseModel):
     quality_flags: list[QualityFlagOut]  # high first; empty when there are none
     requisition: RequisitionOut | None = None  # None for a private job
     from_mail: FromMailOut | None = None  # None unless the job came from the person's mail
+    watching: list[str] = Field(
+        default=[],
+        description="Your watched companies and skills this job matches (search and job detail)",
+    )
 
 
 class SourceOut(BaseModel):

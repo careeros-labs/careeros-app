@@ -93,6 +93,12 @@ export function FilterBar({ filters, onChange }: FilterBarProps) {
           </Chip>
         ))}
       </Group>
+      <Chip
+        selected={filters.watched ?? false}
+        onClick={() => onChange({ watched: !filters.watched || undefined })}
+      >
+        Only watched
+      </Chip>
       <LocationField
         value={filters.location ?? ""}
         onChange={(location) => onChange({ location })}

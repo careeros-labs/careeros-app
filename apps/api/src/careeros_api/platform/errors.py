@@ -192,6 +192,12 @@ class UndoWindowPassedError(AppError):
     message = "The time to undo this has passed."
 
 
+class WatchCapReachedError(AppError):
+    status = 422
+    code = "validation_failed"
+    message = "You watch 50 names. Remove one first."
+
+
 class InvalidVersionError(AppError):
     status = 422
     code = "validation_failed"

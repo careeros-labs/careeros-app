@@ -1,6 +1,6 @@
 import { useGetMe } from "@careeros/api-client";
 import { useRef } from "react";
-import { useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 
 import { Chip } from "../../components/chip";
 import { SearchBar } from "../../components/search-bar";
@@ -8,6 +8,7 @@ import { useListKeys } from "../../shell/list-keys";
 import { PageHeader } from "../../shell/page-header";
 import { placeById } from "../../shell/places";
 import { AddJob } from "./add-job";
+import { CompareBar } from "./compare-picker";
 import { FilterBar } from "./filter-bar";
 import { type JobFilters, hasFilters, readFilters, writeFilters } from "./filters";
 import { JobDetail } from "./job-detail";
@@ -77,6 +78,9 @@ export function JobsPage() {
               Clear filters
             </button>
           )}
+          <Link to="/saved-searches#watchlist" className="text-small text-primary underline">
+            Edit watchlist
+          </Link>
           <fieldset className="ml-auto flex gap-1.5">
             <legend className="sr-only">View</legend>
             <Chip selected={view === "list"} onClick={() => setUrl(withParam("view", null))}>
@@ -94,6 +98,7 @@ export function JobsPage() {
             Could not save. Try again.
           </p>
         )}
+        <CompareBar />
       </div>
       <div className={`mt-4 grid gap-6 ${split ? "grid-cols-[420px_minmax(0,1fr)]" : ""}`}>
         <JobResults
