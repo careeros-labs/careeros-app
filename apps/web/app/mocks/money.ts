@@ -9,6 +9,34 @@ import { HttpResponse, http } from "msw";
 
 // Fictional offers and contracts for the mock API and the tests. Values here are only for the
 // screens; the API does the real money maths.
+export function makeContract(overrides: Partial<ContractOut> = {}): ContractOut {
+  return {
+    id: "0193b0a0-0000-7000-8000-0000000000d1",
+    offer_id: null,
+    application_id: null,
+    client: "Example Bank",
+    vendor_chain: ["Arjun Staffing"],
+    rate_history: [
+      {
+        amount: "85.00",
+        currency: "USD",
+        period: "hour",
+        tax_term: "c2c",
+        from_date: "2027-01-31",
+      },
+    ],
+    start_date: "2027-01-31",
+    end_date: "2027-07-31",
+    status: "active",
+    net_days: 30,
+    created_at: "2027-01-20T12:00:00Z",
+    undo_until: null,
+    end_reason: null,
+    extensions: [],
+    ...overrides,
+  };
+}
+
 export function makeOffer(overrides: Partial<OfferOut> = {}): OfferOut {
   return {
     id: "0193b0a0-0000-7000-8000-0000000000c1",
@@ -72,7 +100,17 @@ export function moneyApi(start: OfferOut[] = []) {
   const accepted: { offerId: string; key: string | null }[] = [];
   const undone: string[] = [];
   const handlers = [
-    http.get("/api/v1/offers", () => json({ items: [...offers].reverse(), next_cursor: null })),
+    http.get("/api/v1/offers", () => {
+      // Like the API: each offer carries the contract it became, read from the contracts.
+      const items = [...offers].reverse().map((offer) => {
+        const contract = contracts.find((c) => c.offer_id === offer.id);
+        return {
+          ...offer,
+          contract: contract ? { id: contract.id, undo_until: contract.undo_until } : null,
+        };
+      });
+      return json({ items, next_cursor: null });
+    }),
     http.post("/api/v1/offers", async ({ request }) => {
       const body = (await request.json()) as OfferIn;
       const offer = makeOffer({

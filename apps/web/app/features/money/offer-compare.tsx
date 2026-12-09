@@ -7,7 +7,7 @@ import { FLAG_LABELS, dollarText } from "./words";
 export function OfferCompare({ ids }: { ids: string[] }) {
   const captionId = useId();
   const result = useCompareOffers({ ids });
-  if (result.isPending) return <p>Comparing…</p>;
+  if (result.isPending) return <output>Comparing…</output>;
   if (result.isError) {
     return (
       <p role="alert" className="text-danger">

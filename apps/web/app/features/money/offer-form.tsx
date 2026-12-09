@@ -139,7 +139,10 @@ export function OfferForm({ onDone }: { onDone: () => void }) {
           {(id) => (
             <input
               id={id}
-              inputMode="numeric"
+              type="number"
+              min={0}
+              max={180}
+              step={1}
               value={f.net}
               onChange={(e) => set("net")(e.target.value)}
               className={input}
@@ -161,7 +164,10 @@ export function OfferForm({ onDone }: { onDone: () => void }) {
           {(id) => (
             <input
               id={id}
-              inputMode="numeric"
+              type="number"
+              min={0}
+              max={60}
+              step={1}
               value={f.months}
               onChange={(e) => set("months")(e.target.value)}
               className={input}

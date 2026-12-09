@@ -1,12 +1,11 @@
 import {
-  type ContractOut,
+  ApiError,
   type OfferOut,
   useAcceptOffer,
   useUndoAcceptOffer,
   useUpdateOffer,
 } from "@careeros/api-client";
-import { useId, useState } from "react";
-import { Link } from "react-router";
+import { useEffect, useId, useRef, useState } from "react";
 
 import { SecondaryButton } from "../../components/button";
 import { TAX_TYPE_LABELS, payText, useReloadMoney } from "./words";
@@ -20,33 +19,58 @@ type Props = {
   onCompare: (on: boolean) => void;
 };
 
+function failure(error: unknown): string {
+  if (error instanceof ApiError && error.code === "undo_window_passed") {
+    return "The time to undo has passed.";
+  }
+  return "That did not work. Try again.";
+}
+
 /** One offer: who, what it pays, and Accept (with a 30-minute Undo) or Decline. */
 export function OfferCard({ offer, comparing, compareFull, onCompare }: Props) {
   const id = useId();
   const reload = useReloadMoney();
   const name = offer.end_client ?? "Client unknown";
-  const [contract, setContract] = useState<ContractOut | null>(null);
-  // A new key per Accept click; a retry of the same click repeats the same key.
+  // The server says whether this offer became a contract, so a reload keeps it.
+  const contract = offer.contract ?? null;
+  // The server empties undo_until once the 30 minutes pass; a late click gets a plain message.
+  const canUndo = Boolean(contract?.undo_until);
+  // A new key per Accept; a retry of the same Accept repeats the same key.
   const [key, setKey] = useState(() => crypto.randomUUID());
+  // After Accept or Undo the pressed button goes away once the list reloads; focus then moves to the
+  // button that replaced it (Undo after Accept, Accept after Undo).
+  const [focusOn, setFocusOn] = useState<"undo" | "accept" | null>(null);
+  const undoButton = useRef<HTMLButtonElement>(null);
+  const acceptButton = useRef<HTMLButtonElement>(null);
   const accept = useAcceptOffer({
     request: { headers: { "Idempotency-Key": key } },
-    mutation: { onSuccess: setContract, onSettled: reload },
+    mutation: { onSuccess: () => setFocusOn("undo"), onSettled: reload },
   });
   const undo = useUndoAcceptOffer({
     mutation: {
       onSuccess: () => {
-        setContract(null);
         setKey(crypto.randomUUID());
+        setFocusOn("accept");
       },
       onSettled: reload,
     },
   });
   const decline = useUpdateOffer({ mutation: { onSettled: reload } });
+  useEffect(() => {
+    let target: HTMLButtonElement | null = null;
+    if (focusOn === "undo" && canUndo) target = undoButton.current;
+    if (focusOn === "accept" && !contract) target = acceptButton.current;
+    if (target) {
+      target.focus();
+      setFocusOn(null);
+    }
+  }, [focusOn, canUndo, contract]);
   const terms = [
     offer.vendor_chain.length ? offer.vendor_chain.join(" → ") : "No vendor written down",
     offer.net_days != null ? `paid net ${offer.net_days}` : null,
     offer.duration_months ? `${offer.duration_months} months` : null,
   ].filter(Boolean);
+  const failed = accept.error ?? undo.error ?? decline.error;
 
   return (
     <article
@@ -78,15 +102,10 @@ export function OfferCard({ offer, comparing, compareFull, onCompare }: Props) {
       </p>
       {contract ? (
         <div className="flex flex-wrap items-center gap-2">
-          <p>Accepted. Contract made.</p>
-          <Link
-            to={`/money/contracts/${contract.id}`}
-            className="font-medium text-primary underline"
-          >
-            Open the contract
-          </Link>
-          {contract.undo_until && (
+          <output>Accepted. Contract made.</output>
+          {canUndo && (
             <SecondaryButton
+              ref={undoButton}
               disabled={undo.isPending}
               onClick={() => undo.mutate({ offerId: offer.id })}
             >
@@ -98,6 +117,7 @@ export function OfferCard({ offer, comparing, compareFull, onCompare }: Props) {
         offer.status === "open" && (
           <div className="flex flex-wrap gap-2">
             <SecondaryButton
+              ref={acceptButton}
               disabled={accept.isPending}
               onClick={() => accept.mutate({ offerId: offer.id, data: {} })}
             >
@@ -112,9 +132,9 @@ export function OfferCard({ offer, comparing, compareFull, onCompare }: Props) {
           </div>
         )
       )}
-      {(accept.isError || undo.isError || decline.isError) && (
+      {failed && (
         <p role="alert" className="text-small text-danger">
-          That did not work. Try again.
+          {failure(failed)}
         </p>
       )}
     </article>

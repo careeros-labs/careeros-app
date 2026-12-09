@@ -22,8 +22,13 @@ export function OffersTab() {
   }
 
   let list;
-  if (offers.isPending) list = <div aria-hidden="true" className="h-40 rounded-card bg-soft" />;
-  else if (isForbidden(offers.error)) list = <NoAccess />;
+  if (offers.isPending) {
+    list = (
+      <div aria-busy="true" className="h-40 rounded-card bg-soft">
+        <span className="sr-only">Loading offers</span>
+      </div>
+    );
+  } else if (isForbidden(offers.error)) list = <NoAccess />;
   else if (offers.isError) {
     list = (
       <div role="alert" className="flex flex-col items-start gap-2 py-6">

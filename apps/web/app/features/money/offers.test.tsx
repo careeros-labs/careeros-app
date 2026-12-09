@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
 
-import { makeOffer, moneyApi } from "../../mocks/money";
+import { makeContract, makeOffer, moneyApi } from "../../mocks/money";
 import { renderScreens, server } from "../../mocks/test-server";
 import { MoneyPage } from "./money-page";
 
@@ -40,6 +40,9 @@ describe("Offers", () => {
     fill(form, "End client", "Example Bank");
     fill(form, "Rate", "85");
     fill(form, "Days until an invoice is paid", "45");
+    expect((within(form).getByLabelText("Length in months") as HTMLInputElement).type).toBe(
+      "number",
+    );
     fireEvent.click(within(form).getByRole("button", { name: "Save offer" }));
 
     expect(await screen.findByRole("article", { name: "Example Bank" })).toBeTruthy();
@@ -82,20 +85,58 @@ describe("Offers", () => {
     expect(fifth.disabled).toBe(true);
   });
 
-  it("accepts with an Idempotency-Key and can undo within 30 minutes", async () => {
+  it("accepts with an Idempotency-Key, keeps it after a reload, and can undo within 30 minutes", async () => {
     const fake = api([bank]);
-    open();
+    const first = open();
     const card = await screen.findByRole("article", { name: "Example Bank" });
     fireEvent.click(within(card).getByRole("button", { name: "Accept" }));
-    expect(await within(card).findByText(/Contract made/)).toBeTruthy();
-    expect(fake.accepted[0]?.key).toMatch(/^[0-9a-f-]{36}$/);
-    expect(within(card).getByRole("link", { name: "Open the contract" }).getAttribute("href")).toBe(
-      `/money/contracts/${fake.contracts[0]?.id}`,
+    expect(await within(card).findByRole("status")).toHaveProperty(
+      "textContent",
+      "Accepted. Contract made.",
     );
+    expect(fake.accepted[0]?.key).toMatch(/^[0-9a-f-]{36}$/);
+    const undoButton = await within(card).findByRole("button", { name: "Undo" });
+    await waitFor(() => expect(document.activeElement).toBe(undoButton));
 
-    fireEvent.click(within(card).getByRole("button", { name: "Undo" }));
+    first.unmount();
+    open();
+    const again = await screen.findByRole("article", { name: "Example Bank" });
+    expect(await within(again).findByText("Accepted. Contract made.")).toBeTruthy();
+    fireEvent.click(within(again).getByRole("button", { name: "Undo" }));
     await waitFor(() => expect(fake.undone).toEqual([bank.id]));
-    expect(await within(card).findByRole("button", { name: "Accept" })).toBeTruthy();
+    const acceptButton = await within(again).findByRole("button", { name: "Accept" });
+    await waitFor(() => expect(document.activeElement).toBe(acceptButton));
+  });
+
+  it("shows no Undo once the 30 minutes have passed, and says so if it was too late", async () => {
+    const fake = api([bank]);
+    fake.contracts.push(makeContract({ offer_id: bank.id, undo_until: null }));
+    open();
+    const card = await screen.findByRole("article", { name: "Example Bank" });
+    expect(await within(card).findByText("Accepted. Contract made.")).toBeTruthy();
+    expect(within(card).queryByRole("button", { name: "Undo" })).toBeNull();
+  });
+
+  it("explains a late Undo in plain words", async () => {
+    const fake = api([bank]);
+    fake.contracts.push(
+      makeContract({ offer_id: bank.id, undo_until: new Date(Date.now() + 60_000).toISOString() }),
+    );
+    server.use(
+      http.post("/api/v1/offers/:id/accept/undo", () =>
+        HttpResponse.json(
+          { error: { code: "undo_window_passed", message: "x", details: {}, request_id: "r" } },
+          { status: 409 },
+        ),
+      ),
+    );
+    open();
+    const card = await screen.findByRole("article", { name: "Example Bank" });
+    fireEvent.click(await within(card).findByRole("button", { name: "Undo" }));
+    expect(await within(card).findByRole("alert")).toHaveProperty(
+      "textContent",
+      "The time to undo has passed.",
+    );
   });
 
   it("says so when accepting fails", async () => {
