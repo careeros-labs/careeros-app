@@ -12,6 +12,7 @@ from careeros_api.jobs.router import router as jobs_router
 from careeros_api.platform import errors
 from careeros_api.platform.db import make_pool
 from careeros_api.platform.mail import FileMailer, Mailer, SmtpMailer
+from careeros_api.profile.router import router as profile_router
 from careeros_api.settings import Settings, get_settings
 
 API_PREFIX = "/api/v1"
@@ -63,6 +64,7 @@ def create_app(settings: Settings | None = None, mailer: Mailer | None = None) -
     app.include_router(identity_router)
     app.include_router(jobs_router)
     app.include_router(applications_router)
+    app.include_router(profile_router)
     return app
 
 
