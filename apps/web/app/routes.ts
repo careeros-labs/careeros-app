@@ -8,6 +8,7 @@ const placesWithAScreen = new Set([
   "saved-searches",
   "applications",
   "network",
+  "money",
   "me",
   "settings",
 ]);
@@ -28,6 +29,7 @@ export default [
       route("saved-searches", "routes/saved-searches.tsx"),
       route("applications", "routes/applications.tsx"),
       route("network", "routes/network.tsx"),
+      route("money", "routes/money.tsx"),
       route("me", "routes/me.tsx"),
       route("settings", "routes/settings.tsx"),
       // The other places share one placeholder page; the route id tells it which place to show.
