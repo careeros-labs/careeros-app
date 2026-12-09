@@ -125,3 +125,19 @@ class InterviewOut(RoundOut):
 
 class InterviewListOut(BaseModel):
     items: list[InterviewOut]
+
+
+class PrepStep(BaseModel):
+    minutes: int
+    step: str
+    detail: str
+
+
+class PrepOut(BaseModel):
+    """A prep plan sized to the time the person has. While the round is on, `hidden` is true and
+    the plan is empty: CareerOS gives no help during a real interview."""
+
+    minutes: int
+    hidden: bool
+    steps: list[PrepStep]
+    ask_them: list[str]
