@@ -2,6 +2,7 @@
 token), the job mails kept, where jobs came from by mail, and the suggestions made from them.
 Sealed text (snippets, kept bodies, proposed interview rounds) is opened with the person's key."""
 
+import json
 from typing import Any
 
 from psycopg import AsyncConnection
@@ -21,14 +22,26 @@ async def _rows(conn: AsyncConnection, query: str, who: Principal) -> list[dict[
         return await cur.fetchall()
 
 
+def open_field(
+    dek: bytes, row: dict[str, Any], scope: repo.Scope, table: str, column: str
+) -> str | None:
+    """Opens one sealed column and drops the sealed bytes from the row. A value that will not open
+    (from before a key change, say) becomes None and is listed under "unreadable", so one bad
+    field never stops the rest of the export."""
+    sealed = row.pop(column)
+    if not sealed:
+        return None
+    try:
+        return repo.unseal(dek, sealed, scope, table, column, row["id"])
+    except crypto.UnreadableError:
+        row.setdefault("unreadable", []).append(column.removesuffix("_enc"))
+        return None
+
+
 async def export_mail(pool: AsyncConnectionPool, kek: Kek, who: Principal) -> dict[str, Any]:
     scope = repo.Scope(who.workspace_id, who.user_id)
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         dek = await crypto.data_key(conn, kek, who.user_id)
-
-        def opened(row: dict[str, Any], table: str, column: str) -> str | None:
-            sealed = row.pop(column)
-            return repo.unseal(dek, sealed, scope, table, column, row["id"]) if sealed else None
 
         mailbox = await _rows(
             conn,
@@ -44,8 +57,8 @@ async def export_mail(pool: AsyncConnectionPool, kek: Kek, who: Principal) -> di
             who,
         )
         for m in messages:
-            m["snippet"] = opened(m, "mail_messages", "snippet_enc")
-            m["body"] = opened(m, "mail_messages", "body_enc")
+            m["snippet"] = open_field(dek, m, scope, "mail_messages", "snippet_enc")
+            m["body"] = open_field(dek, m, scope, "mail_messages", "body_enc")
         sources = await _rows(
             conn,
             "SELECT job_id, provider_id, kind, sender_name, sender_email, arrived_at"
@@ -60,7 +73,9 @@ async def export_mail(pool: AsyncConnectionPool, kek: Kek, who: Principal) -> di
             who,
         )
         for s in suggestions:
-            s["proposed_round"] = opened(s, "mail_suggestions", "round_enc")
+            # The round is sealed as JSON text; the export carries it as data.
+            text = open_field(dek, s, scope, "mail_suggestions", "round_enc")
+            s["proposed_round"] = json.loads(text) if text else None
     return {
         "mailbox": mailbox[0] if mailbox else None,
         "messages": messages,

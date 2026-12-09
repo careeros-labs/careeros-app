@@ -92,3 +92,14 @@ async def test_co_adm_01_export_holds_money_and_mail_rows_opened(
     assert [t["week_start"] for t in ours["timesheets"]] == ["2026-01-05"]
     assert contract["id"] in [i["contract_id"] for i in money["invoices"]]
     assert set(data["mail"]) == {"mailbox", "messages", "job_sources", "suggestions"}
+
+
+def test_co_adm_01_one_unreadable_mail_field_does_not_stop_the_export() -> None:
+    from careeros_api.mail.export import open_field
+    from careeros_api.mail.repo import Scope
+
+    who = Scope(uuid7(), uuid7())
+    row: dict[str, object] = {"id": uuid7(), "body_enc": b"not a sealed value at all"}
+    assert open_field(b"k" * 32, row, who, "mail_messages", "body_enc") is None
+    assert row["unreadable"] == ["body"]
+    assert "body_enc" not in row
