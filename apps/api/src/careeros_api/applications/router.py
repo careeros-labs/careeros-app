@@ -1,3 +1,4 @@
+from datetime import UTC, datetime
 from typing import Annotated
 from uuid import UUID
 
@@ -55,6 +56,32 @@ async def list_applications(
 ) -> ApplicationListOut:
     return await service.list_applications(
         request.app.state.pool, who, tuple(stage or ()), cursor, limit
+    )
+
+
+@router.get(
+    "/export.csv",
+    operation_id="exportApplications",
+    response_class=Response,
+    responses={
+        200: {
+            "description": "Every application as CSV (UTF-8 with BOM, CRLF), newest change first",
+            "content": {"text/csv": {"schema": {"type": "string"}}},
+        }
+    },
+)
+async def export_applications(request: Request, who: Reader) -> Response:
+    """Every application of the workspace as a CSV file Excel opens. Times are UTC. A cell that
+    starts with = + - @, a tab or a line break gets a leading ' so Excel never runs it."""
+    text = await service.export_csv(request.app.state.pool, who)
+    name = f"careeros-applications-{datetime.now(UTC).date().isoformat()}.csv"
+    return Response(
+        text.encode(),
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": f'attachment; filename="{name}"',
+            "Cache-Control": "no-store",
+        },
     )
 
 

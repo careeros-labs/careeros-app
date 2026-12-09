@@ -1601,6 +1601,125 @@ export const useCreateApplication = <TError = ErrorOut,
       return useMutation(getCreateApplicationMutationOptions(options), queryClient);
     }
 
+export const getExportApplicationsUrl = () => {
+
+
+
+
+  return `/api/v1/applications/export.csv`
+}
+
+/**
+ * Every application of the workspace as a CSV file Excel opens. Times are UTC. A cell that
+ * starts with = + - @, a tab or a line break gets a leading ' so Excel never runs it.
+ * @summary Export Applications
+ */
+export const exportApplications = async ( options?: Parameters<typeof apiFetch>[1]): Promise<string> => {
+
+  return apiFetch<string>(getExportApplicationsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getExportApplicationsQueryKey = () => {
+    return [
+    `/api/v1/applications/export.csv`
+    ] as const;
+    }
+
+
+export const getExportApplicationsQueryOptions = <TData = Awaited<ReturnType<typeof exportApplications>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportApplications>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getExportApplicationsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof exportApplications>>> = ({ signal }) => exportApplications({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof exportApplications>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ExportApplicationsQueryResult = NonNullable<Awaited<ReturnType<typeof exportApplications>>>
+export type ExportApplicationsQueryError = ErrorOut
+
+
+/**
+ * Every application of the workspace as a CSV file Excel opens. Times are UTC. A cell that
+ * starts with = + - @, a tab or a line break gets a leading ' so Excel never runs it.
+ * @summary Export Applications
+ */
+export function useExportApplications<TData = Awaited<ReturnType<typeof exportApplications>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportApplications>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof exportApplications>>,
+          TError,
+          Awaited<ReturnType<typeof exportApplications>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Every application of the workspace as a CSV file Excel opens. Times are UTC. A cell that
+ * starts with = + - @, a tab or a line break gets a leading ' so Excel never runs it.
+ * @summary Export Applications
+ */
+export function useExportApplications<TData = Awaited<ReturnType<typeof exportApplications>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportApplications>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof exportApplications>>,
+          TError,
+          Awaited<ReturnType<typeof exportApplications>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Every application of the workspace as a CSV file Excel opens. Times are UTC. A cell that
+ * starts with = + - @, a tab or a line break gets a leading ' so Excel never runs it.
+ * @summary Export Applications
+ */
+export function useExportApplications<TData = Awaited<ReturnType<typeof exportApplications>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportApplications>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Every application of the workspace as a CSV file Excel opens. Times are UTC. A cell that
+ * starts with = + - @, a tab or a line break gets a leading ' so Excel never runs it.
+ * @summary Export Applications
+ */
+export function useExportApplications<TData = Awaited<ReturnType<typeof exportApplications>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportApplications>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getExportApplicationsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
 export const getGetApplicationUrl = (applicationId: string,) => {
 
 

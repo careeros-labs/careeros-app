@@ -86,6 +86,18 @@ async def list_page(
         return await cur.fetchall()
 
 
+async def export_rows(conn: AsyncConnection, workspace_id: UUID) -> list[dict[str, Any]]:
+    """Every application of the workspace with the job facts the CSV needs, newest change first."""
+    query = sql.SQL(
+        "SELECT {}, j.url AS job_url, j.apply_url AS job_apply_url,"
+        " f.facts->'pay'->'value' AS job_pay, f.facts->'tax_terms'->'value' AS job_tax_terms"
+        " {} WHERE a.workspace_id = %s ORDER BY a.stage_changed_at DESC, a.id DESC"
+    ).format(_COLUMNS, _FROM)
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(query, (workspace_id,))
+        return await cur.fetchall()
+
+
 async def change_stage(
     conn: AsyncConnection, workspace_id: UUID, application_id: UUID, version: int, stage: str
 ) -> str:
