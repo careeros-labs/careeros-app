@@ -71,9 +71,9 @@ async def delete_account(request: Request, who: Writer) -> DeletionOut:
     """Everything you own is erased at due_at (30 days from now) unless you cancel first. Asking
     again returns the same request. Needs a sign-in from the last 10 minutes (403
     reauth_required)."""
-    pool = request.app.state.pool
-    await service.require_recent_sign_in(pool, who, datetime.now(UTC))
-    return await service.request_deletion(pool, who)
+    state = request.app.state
+    await service.require_recent_sign_in(state.pool, who, datetime.now(UTC))
+    return await service.request_deletion(state.pool, state.kek, state.google_http, who)
 
 
 @router.get("/deletion", operation_id="getAccountDeletion")

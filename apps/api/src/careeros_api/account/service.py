@@ -169,15 +169,19 @@ def _export_ad(who: Principal, export_id: UUID) -> bytes:
     return crypto.bound_to("account_exports", "body_enc", who.workspace_id, who.user_id, export_id)
 
 
-async def request_deletion(pool: AsyncConnectionPool, who: Principal) -> DeletionOut:
+async def request_deletion(
+    pool: AsyncConnectionPool, kek: Kek, google_http: httpx2.AsyncClient, who: Principal
+) -> DeletionOut:
     """Asking again while a request is open returns the same request. Connected apps (the
-    extension) lose access now; the web sign-in stays so the person can still cancel."""
+    extension) lose access now, and Google is asked to forget the mail grant (a cancel means
+    connecting Gmail again); the web sign-in stays so the person can still cancel."""
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         await repo.add_deletion(conn, who.workspace_id, who.user_id)
         await repo.revoke_grants(conn)
         row = await repo.open_deletion(conn, who.user_id)
     if row is None:
         raise RuntimeError("deletion request vanished after insert")
+    await revoke_grant(pool, kek, google_http, who)
     return DeletionOut(**row)
 
 

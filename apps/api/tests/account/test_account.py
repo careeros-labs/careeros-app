@@ -6,11 +6,13 @@ People are made fresh for each test (never Ravi), because the deletion really er
 
 import json
 import logging
+import time
 from datetime import datetime, timedelta
 from typing import Any
 from urllib.parse import parse_qsl
 from uuid import UUID, uuid7
 
+import anyio
 import httpx2
 import psycopg
 import pytest
@@ -108,12 +110,14 @@ def fill_account(client: TestClient, marker: str) -> dict[str, Any]:
     return {"profile": profile, "application": application}
 
 
-def fake_google(status: int | None = 200) -> tuple[httpx2.AsyncClient, list[str]]:
-    """Google's revoke endpoint and the tokens it was asked to forget; None = it never answers."""
+def fake_google(status: int | None = 200, slow: float = 0) -> tuple[httpx2.AsyncClient, list[str]]:
+    """Google's revoke endpoint and the tokens it was asked to forget; None = it never answers,
+    slow = seconds it hangs first."""
     revoked: list[str] = []
 
-    def handle(request: httpx2.Request) -> httpx2.Response:
+    async def handle(request: httpx2.Request) -> httpx2.Response:
         revoked.append(dict(parse_qsl(request.content.decode()))["token"])
+        await anyio.sleep(slow)
         if status is None:
             raise httpx2.ReadTimeout("no answer", request=request)
         return httpx2.Response(status)
@@ -453,3 +457,81 @@ async def test_co_mail_01_account_erase_without_a_mailbox_calls_no_google(
     await work_all(app_pool, queue_pool, google)
     assert revoked == []
     assert rows_left(admin_db, user_id) == (0, 0)
+
+
+async def ask_to_delete_with_mailbox(
+    app_pool: AsyncConnectionPool, google: httpx2.AsyncClient, token: str
+) -> tuple[UUID, int]:
+    """A fresh person with a connected Gmail asks to delete; their id and the answer's status."""
+    with signed_in_client(fresh_email(), google_http=google) as client:
+        user_id, workspace_id = me(client)
+        who = Principal(user_id=user_id, workspace_id=workspace_id, session_hash=b"")
+        await mail_service.save(app_pool, KEK, who, "lina@example.com", ["gmail.readonly"], token)
+        asked = client.delete("/api/v1/me")
+    return user_id, asked.status_code
+
+
+def make_due(admin_db: str, user_id: UUID) -> None:
+    with psycopg.connect(admin_db) as conn:
+        conn.execute(
+            "UPDATE account_deletions SET due_at = now() - interval '1 second' WHERE user_id = %s",
+            (user_id,),
+        )
+
+
+async def test_co_mail_01_asking_to_delete_revokes_the_gmail_grant_at_once(
+    admin_db: str, app_pool: AsyncConnectionPool, queue_pool: AsyncConnectionPool, world: World
+) -> None:
+    google, revoked = fake_google()
+    user_id, status = await ask_to_delete_with_mailbox(app_pool, google, "fake-refresh-lina-3")
+    assert status == 202
+    assert revoked == ["fake-refresh-lina-3"]
+    assert rows_left(admin_db, user_id) == (1, 1)
+    make_due(admin_db, user_id)
+    await work_all(app_pool, queue_pool, google)
+    assert revoked == ["fake-refresh-lina-3", "fake-refresh-lina-3"]
+    assert rows_left(admin_db, user_id) == (0, 0)
+
+
+@pytest.mark.parametrize("status", [500, None], ids=["google-500", "google-timeout"])
+async def test_co_mail_01_asking_to_delete_answers_202_when_google_revoke_fails(
+    status: int | None, app_pool: AsyncConnectionPool, world: World, caplog: Any
+) -> None:
+    caplog.set_level(logging.DEBUG)
+    google, revoked = fake_google(status)
+    user_id, answered = await ask_to_delete_with_mailbox(app_pool, google, "fake-refresh-lina-4")
+    assert answered == 202
+    assert revoked == ["fake-refresh-lina-4"]
+    warned = [r for r in caplog.records if r.getMessage() == "mail.revoke_failed"]
+    assert [(r.levelname, r.__dict__["user_id"]) for r in warned] == [("WARNING", str(user_id))]
+    assert "fake-refresh-lina-4" not in caplog.text
+
+
+async def test_co_mail_01_account_erase_skips_google_when_the_token_no_longer_opens(
+    admin_db: str, app_pool: AsyncConnectionPool, queue_pool: AsyncConnectionPool, world: World
+) -> None:
+    user_id = await due_deletion(admin_db, app_pool, "fake-refresh-lina-5")
+    with psycopg.connect(admin_db) as conn:
+        conn.execute(
+            "UPDATE mail_accounts SET token_enc = %s WHERE user_id = %s", (b"\0" * 40, user_id)
+        )
+    google, revoked = fake_google()
+    await work_all(app_pool, queue_pool, google)
+    assert revoked == []
+    assert rows_left(admin_db, user_id) == (0, 0)
+
+
+async def test_co_mail_01_asking_to_delete_answers_202_fast_when_google_hangs(
+    app_pool: AsyncConnectionPool, world: World, caplog: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(mail_service, "REVOKE_WAIT", 0.2)
+    caplog.set_level(logging.DEBUG)
+    google, revoked = fake_google(slow=3)
+    started = time.monotonic()
+    user_id, answered = await ask_to_delete_with_mailbox(app_pool, google, "fake-refresh-lina-6")
+    assert time.monotonic() - started < 2
+    assert answered == 202
+    assert revoked == ["fake-refresh-lina-6"]
+    warned = [r for r in caplog.records if r.getMessage() == "mail.revoke_failed"]
+    assert [r.__dict__["user_id"] for r in warned] == [str(user_id)]
+    assert "fake-refresh-lina-6" not in caplog.text
