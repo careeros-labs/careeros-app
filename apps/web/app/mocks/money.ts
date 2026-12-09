@@ -520,7 +520,10 @@ export function moneyApi(start: OfferOut[] = [], startContracts: ContractOut[] =
           .sort((x, y) => x.expires_on.localeCompare(y.expires_on))
           .map((p) => ({
             ...p,
-            policy_number: p.policy_number && `•••• ${p.policy_number.slice(-4)}`,
+            // Like the API: the last 4 only when the number has 8 or more characters.
+            policy_number:
+              p.policy_number &&
+              (p.policy_number.length >= 8 ? `•••• ${p.policy_number.slice(-4)}` : "••••"),
           })),
       }),
     ),
