@@ -2,6 +2,7 @@ import { useListApplications } from "@careeros/api-client";
 import { Link } from "react-router";
 
 import type { BlockStatus } from "../../lib/block-status";
+import { NoAccess, isForbidden } from "../../lib/no-access";
 import { STAGE_LABELS } from "../../lib/stages";
 
 // The stages where the next move is the user's, with that move in plain words.
@@ -33,6 +34,7 @@ export function WaitingApplications() {
   const waiting = useWaiting();
   let body;
   if (waiting.isPending) body = <p className="text-muted">Loading your applications…</p>;
+  else if (isForbidden(waiting.error)) body = <NoAccess />;
   else if (waiting.isError) {
     body = (
       <p role="alert">

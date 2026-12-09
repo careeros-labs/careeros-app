@@ -187,4 +187,16 @@ describe("Applications", () => {
       within(vendor).getByRole("combobox", { name: "Stage for Java Backend Developer" }),
     ).toBeTruthy();
   });
+
+  it("says plainly when the account has no access to the list", async () => {
+    server.use(
+      http.get("/api/v1/applications", () =>
+        HttpResponse.json({ error: { code: "csrf_failed", message: "" } }, { status: 403 }),
+      ),
+    );
+    open();
+
+    expect(await screen.findByText("You don't have access to this.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  });
 });

@@ -2,6 +2,7 @@ import { ApiError, getSearchJobsQueryKey, searchJobs } from "@careeros/api-clien
 import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 
 import { SecondaryButton } from "../../components/button";
+import { NoAccess, isForbidden } from "../../lib/no-access";
 import { type JobFilters, hasFilters } from "./filters";
 import { JobCard } from "./job-card";
 import { JobRow } from "./job-row";
@@ -41,6 +42,7 @@ export function JobResults({ filters, view, selected, jobHref, onPick, onClear }
   const pages = useJobPages(filters);
 
   if (pages.isPending) return <Skeleton />;
+  if (isForbidden(pages.error)) return <NoAccess />;
   if (pages.isError) {
     return (
       <div role="alert" className="flex flex-col items-start gap-2 py-6">

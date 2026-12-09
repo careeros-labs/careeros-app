@@ -29,6 +29,7 @@ function api({
   jobs = [] as JobDetail[],
   applications = [] as ReturnType<typeof makeApplication>[],
   searchStatus = 200,
+  applicationsStatus = 200,
 } = {}) {
   const asked: Record<string, URLSearchParams> = {};
   server.use(
@@ -42,7 +43,9 @@ function api({
     }),
     http.get("/api/v1/applications", ({ request }) => {
       asked.applications = new URL(request.url).searchParams;
-      return HttpResponse.json(applicationPage(applications));
+      return applicationsStatus === 200
+        ? HttpResponse.json(applicationPage(applications))
+        : HttpResponse.json({ error: { code: "x", message: "" } }, { status: applicationsStatus });
     }),
   );
   return asked;
@@ -132,5 +135,37 @@ describe("Today", () => {
     expect(within(jobs).getByRole("button", { name: "Try again" })).toBeTruthy();
     expect(await screen.findByText("Apply next")).toBeTruthy();
     expect(screen.queryByText("You're done for today.")).toBeNull();
+  });
+
+  it("says plainly when the account has no access, in each block", async () => {
+    api({ searchStatus: 403, applicationsStatus: 403 });
+    open();
+
+    const jobs = await screen.findByRole("region", { name: "New jobs that fit you" });
+    expect(await within(jobs).findByText("You don't have access to this.")).toBeTruthy();
+    const waiting = screen.getByRole("region", { name: "Applications waiting on you" });
+    expect(await within(waiting).findByText("You don't have access to this.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  });
+
+  it("does not search jobs when Jobs is not turned on for the account", async () => {
+    const asked = api({ jobs: [job(1, { fit: fit(90, "excellent") })] });
+    server.use(
+      http.get("/api/v1/me", () =>
+        HttpResponse.json({
+          id: "0193b0a0-0000-7000-8000-000000000001",
+          email: "ravi@example.com",
+          name: "Ravi",
+          role: "member",
+          workspace_id: "0193b0a0-0000-7000-8000-000000000002",
+          flags: { jobs: false, tracker: true, profile: true },
+        }),
+      ),
+    );
+    open();
+
+    expect(await screen.findByText("You're done for today.")).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "New jobs that fit you" })).toBeNull();
+    expect(asked.search).toBeUndefined();
   });
 });

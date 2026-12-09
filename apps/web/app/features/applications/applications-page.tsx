@@ -11,6 +11,7 @@ import { Link, useSearchParams } from "react-router";
 
 import { SecondaryButton } from "../../components/button";
 import { Chip } from "../../components/chip";
+import { NoAccess, isForbidden } from "../../lib/no-access";
 import { STAGE_LABELS } from "../../lib/stages";
 import { PageHeader } from "../../shell/page-header";
 import { placeById } from "../../shell/places";
@@ -132,6 +133,8 @@ export function ApplicationsPage() {
           aria-hidden="true"
           className="h-40 rounded-card bg-soft opacity-100 transition-opacity delay-300 starting:opacity-0"
         />
+      ) : isForbidden(pages.error) ? (
+        <NoAccess />
       ) : pages.isError ? (
         <div role="alert" className="flex flex-col items-start gap-2 py-6">
           <p>Applications could not be loaded.</p>

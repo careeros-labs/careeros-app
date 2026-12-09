@@ -187,4 +187,16 @@ describe("Jobs list", () => {
     expect(card.textContent).toContain("Closed");
     expect(within(card).getByRole("link", { name: `Details for ${northwind.title}` })).toBeTruthy();
   });
+
+  it("says plainly when the account has no access, without offering a retry", async () => {
+    server.use(
+      http.get("/api/v1/jobs/search", () =>
+        HttpResponse.json({ error: { code: "csrf_failed", message: "" } }, { status: 403 }),
+      ),
+    );
+    openJobs("/jobs");
+
+    expect(await screen.findByText("You don't have access to this.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  });
 });

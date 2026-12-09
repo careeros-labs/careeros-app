@@ -4,6 +4,7 @@ import { Link } from "react-router";
 
 import { SafeLink, safeHref } from "../../lib/safe-link";
 import { EMPLOYMENT_LABELS, TAX_TERM_LABELS } from "../../lib/job-labels";
+import { NoAccess, isForbidden } from "../../lib/no-access";
 import { formatPay, seenText } from "./format";
 import {
   CompanyLine,
@@ -74,6 +75,7 @@ export function JobDetail({ jobId, listHref, focusRef }: JobDetailProps) {
       </div>
     );
   }
+  if (isForbidden(error)) return <NoAccess />;
   if (!job) {
     return (
       <p role="alert" className="py-6">

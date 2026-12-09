@@ -148,4 +148,12 @@ describe("Why this job", () => {
     });
     expect(hint.getAttribute("href")).toBe("/me");
   });
+
+  it("says plainly when the account has no access to the job", async () => {
+    showJob({ error: { code: "csrf_failed", message: "" } }, 403);
+    openJobs(`/jobs/${job.id}`);
+
+    expect(await screen.findByText("You don't have access to this.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  });
 });

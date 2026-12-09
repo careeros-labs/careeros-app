@@ -1,6 +1,7 @@
-import { useSearchJobs } from "@careeros/api-client";
+import { useGetMe, useSearchJobs } from "@careeros/api-client";
 
 import type { BlockStatus } from "../../lib/block-status";
+import { NoAccess, isForbidden } from "../../lib/no-access";
 import { PreferencesHint } from "./job-facts";
 import { JobRow } from "./job-row";
 import { SaveButton } from "./save-button";
@@ -11,27 +12,35 @@ const TOP = 5;
 
 // shortcut: the best 5 of the newest 25 from the last 3 days; a server-side fit sort can replace this later.
 function useTodayJobs() {
-  const search = useSearchJobs({ posted_within: 3, limit: 25 });
+  const flags = useGetMe().data?.flags;
+  const search = useSearchJobs(
+    { posted_within: 3, limit: 25 },
+    { query: { enabled: flags?.jobs === true } },
+  );
+  const off = flags !== undefined && !flags.jobs;
   const items = search.data?.items ?? [];
   const best = items
     .filter((job) => job.fit && GOOD_FIT.has(job.fit.label))
     .sort((a, b) => (b.fit?.score ?? 0) - (a.fit?.score ?? 0))
     .slice(0, TOP);
   const noFit = items.length > 0 && items.every((job) => job.fit === null);
-  return { search, best, noFit };
+  return { off, search, best, noFit };
 }
 
 export function useTodayJobsStatus(): BlockStatus {
-  const { search, best, noFit } = useTodayJobs();
+  const { off, search, best, noFit } = useTodayJobs();
+  if (off) return "empty";
   if (search.isPending) return "loading";
   if (search.isError) return "error";
   return best.length > 0 || noFit ? "ready" : "empty";
 }
 
 export function TodayJobs() {
-  const { search, best, noFit } = useTodayJobs();
+  const { off, search, best, noFit } = useTodayJobs();
+  if (off) return null;
   let body;
   if (search.isPending) body = <Skeleton />;
+  else if (isForbidden(search.error)) body = <NoAccess />;
   else if (search.isError) {
     body = (
       <p role="alert">
