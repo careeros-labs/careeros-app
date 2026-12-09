@@ -13449,6 +13449,7 @@ export const getDeleteTimesheetUrl = (timesheetId: string,) => {
 }
 
 /**
+ * If-Match (optional for now): an older version gives 409 conflict and deletes nothing.
  * @summary Delete Timesheet
  */
 export const deleteTimesheet = async (timesheetId: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
@@ -13500,7 +13501,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type DeleteTimesheetMutationError = ErrorOut
     export type DeleteTimesheetMutationVariables = {timesheetId: string}
 
-    /** @summary Delete Timesheet */
+    /**
+ * If-Match (optional for now): an older version gives 409 conflict and deletes nothing.
+ * @summary Delete Timesheet
+ */
 export const useDeleteTimesheet = <TError = ErrorOut,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteTimesheet>>, TError,DeleteTimesheetMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient): UseMutationResult<

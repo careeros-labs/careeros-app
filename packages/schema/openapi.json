@@ -20056,6 +20056,7 @@
     },
     "/api/v1/timesheets/{timesheet_id}": {
       "delete": {
+        "description": "If-Match (optional for now): an older version gives 409 conflict and deletes nothing.",
         "operationId": "deleteTimesheet",
         "parameters": [
           {
@@ -20066,6 +20067,25 @@
               "format": "uuid",
               "title": "Timesheet Id",
               "type": "string"
+            }
+          },
+          {
+            "description": "The ETag you loaded, e.g. \"3\"; an older one gives 409. Optional for now.",
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 20,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The ETag you loaded, e.g. \"3\"; an older one gives 409. Optional for now.",
+              "title": "If-Match"
             }
           }
         ],

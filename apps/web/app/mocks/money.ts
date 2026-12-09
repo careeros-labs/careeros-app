@@ -433,9 +433,11 @@ export function moneyApi(start: OfferOut[] = [], startContracts: ContractOut[] =
       timesheets[at] = next;
       return json(next);
     }),
-    http.delete("/api/v1/timesheets/:id", ({ params }) => {
+    http.delete("/api/v1/timesheets/:id", ({ request, params }) => {
       const at = timesheets.findIndex((t) => t.id === params.id);
-      if (at < 0) return error(404, "not_found");
+      const current = timesheets[at];
+      if (!current) return error(404, "not_found");
+      if (stale(request, current.version)) return error(409, "conflict");
       timesheets.splice(at, 1);
       return new HttpResponse(null, { status: 204 });
     }),
