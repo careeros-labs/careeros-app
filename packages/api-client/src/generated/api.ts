@@ -1731,7 +1731,8 @@ export interface TodayApplication {
 }
 
 /**
- * How many items each list has before its cap.
+ * How many items each list has before its cap. new_matches counts among the up to 200 newest
+ * candidates scored per request, and interviews_soon among the next 50 rounds.
  */
 export interface TodayCounts {
   follow_ups_due: number;
@@ -1784,6 +1785,7 @@ export type ListInterviewsParams = {
 };
 
 export type SearchJobsParams = {
+  /** Words, or a search language: "exact phrase", a OR b (capital OR), -word to leave out, company:, title:, skill: (a whole word); a field takes a quoted value too (company:"Example Bank"). Plain words are one text, as before. Text it cannot read (an unclosed quote, company: alone) is searched as plain text. */
   q?: string | null;
   location?: string | null;
   workplace?: ('remote' | 'hybrid' | 'onsite')[] | null;
@@ -3570,7 +3572,10 @@ export const getGetInsightsUrl = (params?: GetInsightsParams,) => {
 /**
  * Your own numbers for the last 7, 30 or 90 days. Rates count applications sent in the
  * period (by the day they were sent); `saved` counts jobs saved in it. A rate is a percent only
- * from 30 applications, with a 95% range from 5; below that only "x of n".
+ * from 30 applications, with a 95% range from 5; below that only "x of n". A rate is final only
+ * when every case is 30 days old (60 for offers), so with 7 or 30 days most rates are still open
+ * and replied-by-day is often "0 of 0"; 90 days gives settled numbers. A stage counts once it was
+ * reached, even if a mis-click was undone later.
  * @summary Get Insights
  */
 export const getInsights = async (params?: GetInsightsParams, options?: Parameters<typeof apiFetch>[1]): Promise<InsightsOut> => {
@@ -3620,7 +3625,10 @@ export type GetInsightsQueryError = ErrorOut
 /**
  * Your own numbers for the last 7, 30 or 90 days. Rates count applications sent in the
  * period (by the day they were sent); `saved` counts jobs saved in it. A rate is a percent only
- * from 30 applications, with a 95% range from 5; below that only "x of n".
+ * from 30 applications, with a 95% range from 5; below that only "x of n". A rate is final only
+ * when every case is 30 days old (60 for offers), so with 7 or 30 days most rates are still open
+ * and replied-by-day is often "0 of 0"; 90 days gives settled numbers. A stage counts once it was
+ * reached, even if a mis-click was undone later.
  * @summary Get Insights
  */
 export function useGetInsights<TData = Awaited<ReturnType<typeof getInsights>>, TError = ErrorOut>(
@@ -3636,7 +3644,10 @@ export function useGetInsights<TData = Awaited<ReturnType<typeof getInsights>>, 
 /**
  * Your own numbers for the last 7, 30 or 90 days. Rates count applications sent in the
  * period (by the day they were sent); `saved` counts jobs saved in it. A rate is a percent only
- * from 30 applications, with a 95% range from 5; below that only "x of n".
+ * from 30 applications, with a 95% range from 5; below that only "x of n". A rate is final only
+ * when every case is 30 days old (60 for offers), so with 7 or 30 days most rates are still open
+ * and replied-by-day is often "0 of 0"; 90 days gives settled numbers. A stage counts once it was
+ * reached, even if a mis-click was undone later.
  * @summary Get Insights
  */
 export function useGetInsights<TData = Awaited<ReturnType<typeof getInsights>>, TError = ErrorOut>(
@@ -3652,7 +3663,10 @@ export function useGetInsights<TData = Awaited<ReturnType<typeof getInsights>>, 
 /**
  * Your own numbers for the last 7, 30 or 90 days. Rates count applications sent in the
  * period (by the day they were sent); `saved` counts jobs saved in it. A rate is a percent only
- * from 30 applications, with a 95% range from 5; below that only "x of n".
+ * from 30 applications, with a 95% range from 5; below that only "x of n". A rate is final only
+ * when every case is 30 days old (60 for offers), so with 7 or 30 days most rates are still open
+ * and replied-by-day is often "0 of 0"; 90 days gives settled numbers. A stage counts once it was
+ * reached, even if a mis-click was undone later.
  * @summary Get Insights
  */
 export function useGetInsights<TData = Awaited<ReturnType<typeof getInsights>>, TError = ErrorOut>(
@@ -3662,7 +3676,10 @@ export function useGetInsights<TData = Awaited<ReturnType<typeof getInsights>>, 
 /**
  * Your own numbers for the last 7, 30 or 90 days. Rates count applications sent in the
  * period (by the day they were sent); `saved` counts jobs saved in it. A rate is a percent only
- * from 30 applications, with a 95% range from 5; below that only "x of n".
+ * from 30 applications, with a 95% range from 5; below that only "x of n". A rate is final only
+ * when every case is 30 days old (60 for offers), so with 7 or 30 days most rates are still open
+ * and replied-by-day is often "0 of 0"; 90 days gives settled numbers. A stage counts once it was
+ * reached, even if a mis-click was undone later.
  * @summary Get Insights
  */
 export function useGetInsights<TData = Awaited<ReturnType<typeof getInsights>>, TError = ErrorOut>(
