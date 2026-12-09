@@ -51,6 +51,8 @@ export function callsApi(
 ) {
   const calls: CallOut[] = [];
   const sent: CallIn[] = [];
+  const keys: (string | null)[] = [];
+  const byKey = new Map<string, CallOut>();
   const of = (contactId: string) =>
     calls
       .filter((c) => c.contact_id === contactId)
@@ -59,6 +61,10 @@ export function callsApi(
   const handlers = [
     http.post("/api/v1/contacts/:id/calls", async ({ request, params }) => {
       const body = (await request.json()) as CallIn;
+      const key = request.headers.get("Idempotency-Key");
+      keys.push(key);
+      const seen = key ? byKey.get(key) : undefined;
+      if (seen) return HttpResponse.json(seen, { headers: { "Idempotent-Replayed": "true" } });
       sent.push(body);
       const id = crypto.randomUUID();
       const now = new Date().toISOString();
@@ -83,6 +89,7 @@ export function callsApi(
         created_at: now,
       });
       calls.push(call);
+      if (key) byKey.set(key, call);
       return HttpResponse.json(call, { status: 201 });
     }),
     http.get("/api/v1/contacts/:id/calls", ({ params }) =>
@@ -122,5 +129,5 @@ export function callsApi(
       return new HttpResponse(null, { status: 204 });
     }),
   ];
-  return { handlers, calls, sent };
+  return { handlers, calls, sent, keys };
 }

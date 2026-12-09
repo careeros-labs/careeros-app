@@ -4304,6 +4304,8 @@ export const getLogCallUrl = (contactId: string,) => {
 /**
  * A call with this contact, after it happened: notes, what the user told them (rate,
  * availability), whether an RTR was given, and promises (who owes what by when).
+ * Optional Idempotency-Key (a UUID): the same key again gives the first call, 200 and
+ * Idempotent-Replayed: true; the same key with another request is 422 idempotency_key_reused.
  * @summary Log Call
  */
 export const logCall = async (contactId: string,
@@ -4359,6 +4361,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     /**
  * A call with this contact, after it happened: notes, what the user told them (rate,
  * availability), whether an RTR was given, and promises (who owes what by when).
+ * Optional Idempotency-Key (a UUID): the same key again gives the first call, 200 and
+ * Idempotent-Replayed: true; the same key with another request is 422 idempotency_key_reused.
  * @summary Log Call
  */
 export const useLogCall = <TError = ErrorOut,

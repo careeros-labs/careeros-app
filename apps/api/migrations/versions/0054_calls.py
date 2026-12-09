@@ -5,6 +5,8 @@ are stored only sealed in `private_enc` (the data key of the call's owner), like
 When the call happened, whether an RTR was given, who owes a promise, its due day and when it was
 done stay readable for lists and reminders.
 
+`idempotency_key` makes a repeated request (same Idempotency-Key header) log one call, not two.
+
 A call goes with its contact; its promises and application links go with it. Every foreign key
 carries the workspace, so nothing can point into another workspace, even past row-level security.
 """
@@ -26,12 +28,15 @@ CREATE TABLE calls (
   called_at timestamptz NOT NULL,
   rtr_given boolean,
   private_enc bytea NOT NULL,
+  idempotency_key uuid,
   version int NOT NULL DEFAULT 1,
   created_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (id, workspace_id),
   FOREIGN KEY (contact_id, workspace_id) REFERENCES contacts (id, workspace_id) ON DELETE CASCADE
 );
 CREATE INDEX calls_contact_idx ON calls (workspace_id, contact_id, called_at);
+CREATE UNIQUE INDEX calls_idempotency_key ON calls (workspace_id, idempotency_key)
+  WHERE idempotency_key IS NOT NULL;
 
 CREATE TABLE call_applications (
   workspace_id uuid NOT NULL REFERENCES workspaces ON DELETE CASCADE,
