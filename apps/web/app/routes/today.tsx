@@ -1,3 +1,4 @@
+import { ComingUp, useComingUpStatus } from "../features/applications/coming-up";
 import {
   WaitingApplications,
   useWaitingStatus,
@@ -11,9 +12,12 @@ const today = placeById("today");
 
 // Each block loads and fails on its own; the page only puts them in order.
 export default function Today() {
-  const done = [useSetupStatus().status, useTodayJobsStatus(), useWaitingStatus()].every(
-    (status) => status === "empty",
-  );
+  const done = [
+    useSetupStatus().status,
+    useWaitingStatus(),
+    useTodayJobsStatus(),
+    useComingUpStatus(),
+  ].every((status) => status === "empty");
   return (
     <>
       <PageHeader title={today.label} purpose={today.purpose} />
@@ -21,6 +25,7 @@ export default function Today() {
         <SetupBlock />
         <WaitingApplications />
         <TodayJobs />
+        <ComingUp />
         {done && (
           <p className="text-h1 font-semibold">
             You're done for today.
