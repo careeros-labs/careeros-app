@@ -10,6 +10,7 @@ import {
   SkillsField,
   TaxTermsField,
   TitlesField,
+  WorkStatusField,
   WorkplaceField,
 } from "./preference-fields";
 import { type Draft, toDraft } from "./preferences";
@@ -28,18 +29,24 @@ export function PreferencesForm({ profileId, initial }: PreferencesFormProps) {
     onChange: (changed: Partial<Draft>) => setDraft((current) => ({ ...current, ...changed })),
   };
 
-  async function submit() {
+  async function submit(sent: Draft, done?: string) {
     setStatus("");
-    const result = await save(draft);
+    const result = await save(sent);
     setErrors(result.errors);
-    setStatus(result.message);
+    setStatus(result.ok && done ? done : result.message);
+  }
+
+  function removeStatus() {
+    const sent = { ...draft, work_status: null, work_status_consent: false };
+    setDraft(sent);
+    void submit(sent, "Your work status is removed, and its saved history is deleted.");
   }
 
   return (
     <form
       onSubmit={(event) => {
         event.preventDefault();
-        void submit();
+        void submit(draft);
       }}
       className="flex max-w-3xl flex-col gap-6"
     >
@@ -50,6 +57,7 @@ export function PreferencesForm({ profileId, initial }: PreferencesFormProps) {
       <TaxTermsField {...fields} />
       <RateFloorsField {...fields} />
       <SkillsField {...fields} />
+      <WorkStatusField {...fields} onRemove={removeStatus} />
       <div className="flex flex-wrap items-center gap-3">
         <PrimaryButton type="submit" disabled={saving}>
           {saving ? "Saving…" : "Save preferences"}

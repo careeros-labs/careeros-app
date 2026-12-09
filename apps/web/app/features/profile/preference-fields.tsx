@@ -1,6 +1,8 @@
-import { RateFloorInputPeriod } from "@careeros/api-client";
+import { PreferencesInputWorkStatus, RateFloorInputPeriod } from "@careeros/api-client";
 import { type ReactNode, useId } from "react";
 
+import { SecondaryButton } from "../../components/button";
+import { Checkbox } from "../../components/checkbox";
 import { Chip } from "../../components/chip";
 import { TagInput } from "../../components/tag-input";
 import { EMPLOYMENT_LABELS, type EmploymentType, TAX_TERM_LABELS } from "../../lib/job-labels";
@@ -231,6 +233,68 @@ export function RateFloorsField({ draft, errors, onChange }: FieldProps) {
           onChange={(row) => onChange({ rates: { ...draft.rates, [term]: row } })}
         />
       ))}
+    </fieldset>
+  );
+}
+
+type WorkStatus = NonNullable<Draft["work_status"]>;
+const WORK_STATUSES: Record<WorkStatus, string> = {
+  citizen: "US citizen",
+  green_card: "Green card holder",
+  h1b: "H-1B",
+  opt: "F-1 OPT",
+  stem_opt: "F-1 STEM OPT",
+  h4_ead: "H-4 EAD",
+  other: "Other",
+};
+
+export function WorkStatusField({
+  draft,
+  errors,
+  onChange,
+  onRemove,
+}: FieldProps & { onRemove: () => void }) {
+  return (
+    <fieldset className="flex flex-col gap-3">
+      <legend className="mb-1 font-medium">Work status</legend>
+      <label className="flex flex-col gap-1">
+        Your work status
+        <select
+          value={draft.work_status ?? ""}
+          onChange={(event) => {
+            const status = Object.values(PreferencesInputWorkStatus).find(
+              (s) => s === event.target.value,
+            );
+            onChange(
+              status ? { work_status: status } : { work_status: null, work_status_consent: false },
+            );
+          }}
+          className="min-h-9 w-fit rounded-full border border-line-strong bg-surface px-3"
+        >
+          <option value="">Prefer not to say</option>
+          {Object.values(PreferencesInputWorkStatus).map((status) => (
+            <option key={status} value={status}>
+              {WORK_STATUSES[status]}
+            </option>
+          ))}
+        </select>
+      </label>
+      {draft.work_status && (
+        <>
+          <Checkbox
+            label="I agree CareerOS stores my work status to check which jobs I can take. It is sensitive, and it is never sent to an AI."
+            checked={draft.work_status_consent ?? false}
+            error={errors.work_status_consent}
+            onChange={(work_status_consent) => onChange({ work_status_consent })}
+          />
+          <div className="flex flex-wrap items-center gap-3">
+            <SecondaryButton onClick={onRemove}>Remove my work status</SecondaryButton>
+            <p className="text-small text-muted">
+              This deletes it now, with every earlier version we kept.
+            </p>
+          </div>
+        </>
+      )}
     </fieldset>
   );
 }

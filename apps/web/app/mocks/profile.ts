@@ -1,4 +1,9 @@
-import type { PreferencesOutput, ProfileOut, ResumeOut } from "@careeros/api-client";
+import type {
+  ContactDetails,
+  PreferencesOutput,
+  ProfileOut,
+  ResumeOut,
+} from "@careeros/api-client";
 
 // Fictional profile data for the mock API and the tests.
 export const PROFILE: ProfileOut = {
@@ -16,6 +21,22 @@ export const PREFERENCES: PreferencesOutput = {
   tax_terms: ["c2c"],
   rate_floors: [{ tax_term: "c2c", amount: "65", currency: "USD", period: "hour" }],
   skills: ["Python", "Spark"],
+};
+
+export const CONTACT: ContactDetails = {
+  first_name: "Ravi",
+  last_name: "Kumar",
+  phone: null,
+  phone_consent: false,
+  city: "Austin",
+  state: "TX",
+  country: "United States",
+  linkedin_url: "https://www.linkedin.com/in/ravi-example",
+  github_url: null,
+  website_url: null,
+  years_experience: 8,
+  current_title: "Data Engineer",
+  current_company: "Example Bank",
 };
 
 export function makeResume(overrides: Partial<ResumeOut> = {}): ResumeOut {

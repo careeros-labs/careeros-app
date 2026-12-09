@@ -3,12 +3,15 @@ import { fireEvent, screen, within } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
 
-import { PREFERENCES, PROFILE } from "../../mocks/profile";
+import { CONTACT, PREFERENCES, PROFILE } from "../../mocks/profile";
 import { renderScreens, server } from "../../mocks/test-server";
 import { ProfilePage } from "./profile-page";
 
 function open() {
-  server.use(http.get("/api/v1/resumes", () => HttpResponse.json([])));
+  server.use(
+    http.get("/api/v1/resumes", () => HttpResponse.json([])),
+    http.get(`/api/v1/profiles/${PROFILE.id}/contact`, () => HttpResponse.json(CONTACT)),
+  );
   return renderScreens({ "/me": ProfilePage }, "/me");
 }
 
@@ -190,5 +193,96 @@ describe("Preferences", () => {
     expect(await screen.findByText("Saved. Jobs now show how well they fit you.")).toBeTruthy();
     expect(created).toBe(1);
     expect(puts).toHaveLength(2);
+  });
+});
+
+/** The error text an input points at with aria-describedby. */
+function describedBy(input: HTMLElement) {
+  return document.getElementById(input.getAttribute("aria-describedby") ?? "")?.textContent;
+}
+
+const CONSENT =
+  "I agree CareerOS stores my work status to check which jobs I can take. It is sensitive, and it is never sent to an AI.";
+
+describe("Work status", () => {
+  it("sends the status with its consent in the same save", async () => {
+    const sent = savedProfile();
+    open();
+
+    fireEvent.change(await screen.findByRole("combobox", { name: "Your work status" }), {
+      target: { value: "green_card" },
+    });
+    fireEvent.click(screen.getByRole("checkbox", { name: CONSENT }));
+    save();
+
+    expect(await screen.findByText("Saved. Jobs now show how well they fit you.")).toBeTruthy();
+    expect(sent[0]).toMatchObject({ work_status: "green_card", work_status_consent: true });
+    expect(sent[0]?.titles).toEqual(["Data Engineer"]);
+  });
+
+  it("asks for the consent in the browser before sending a status", async () => {
+    const sent = savedProfile();
+    open();
+
+    fireEvent.change(await screen.findByRole("combobox", { name: "Your work status" }), {
+      target: { value: "h1b" },
+    });
+    save();
+
+    const box = await screen.findByRole("checkbox", { name: CONSENT });
+    await screen.findByText("Some answers need a fix. See the notes below each one.");
+    expect(box.getAttribute("aria-invalid")).toBe("true");
+    expect(describedBy(box)).toMatch(/Tick this box/);
+    expect(sent).toHaveLength(0);
+  });
+
+  it("shows the server's consent_required answer next to the consent box", async () => {
+    savedProfile({
+      status: 422,
+      body: {
+        error: {
+          code: "consent_required",
+          message: "",
+          details: { field: "work_status_consent" },
+        },
+      },
+    });
+    open();
+    fireEvent.change(await screen.findByRole("combobox", { name: "Your work status" }), {
+      target: { value: "opt" },
+    });
+    fireEvent.click(screen.getByRole("checkbox", { name: CONSENT }));
+
+    save();
+
+    await screen.findByText("Some answers need a fix. See the notes below each one.");
+    expect(describedBy(screen.getByRole("checkbox", { name: CONSENT }))).toMatch(/Tick this box/);
+  });
+
+  it("removes a saved status: sends null and says its history is deleted", async () => {
+    const sent: PreferencesInput[] = [];
+    server.use(
+      http.get("/api/v1/profiles", () => HttpResponse.json([PROFILE])),
+      http.get(`/api/v1/profiles/${PROFILE.id}/preferences`, () =>
+        HttpResponse.json({ ...PREFERENCES, work_status: "stem_opt", work_status_consent: true }),
+      ),
+      http.put(`/api/v1/profiles/${PROFILE.id}/preferences`, async ({ request }) => {
+        const body = (await request.json()) as PreferencesInput;
+        sent.push(body);
+        return HttpResponse.json(body);
+      }),
+    );
+    open();
+    const status = await screen.findByRole<HTMLSelectElement>("combobox", {
+      name: "Your work status",
+    });
+    expect(status.value).toBe("stem_opt");
+
+    fireEvent.click(screen.getByRole("button", { name: "Remove my work status" }));
+
+    expect(await screen.findByText(/history is deleted/)).toBeTruthy();
+    expect(sent[0]).toMatchObject({ work_status: null, work_status_consent: false });
+    expect(status.value).toBe("");
+    expect(screen.queryByRole("checkbox", { name: CONSENT })).toBeNull();
   });
 });

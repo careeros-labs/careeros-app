@@ -54,9 +54,17 @@ export function toInput({ rates, ...rest }: Draft): PreferencesInput {
 
 const AMOUNT = /^\d{1,10}(\.\d{1,2})?$/;
 
+export const FIX_MESSAGE = "Some answers need a fix. See the notes below each one.";
+export const STATUS_NOTES = {
+  work_status_consent: 'Tick this box to save your work status, or choose "Prefer not to say".',
+};
+
 /** Errors the browser can find before sending, keyed like the server's ("rate_floors.c2c"). */
 export function checkDraft(draft: Draft): Record<string, string> {
   const errors: Record<string, string> = {};
+  if (draft.work_status && !draft.work_status_consent) {
+    errors.work_status_consent = STATUS_NOTES.work_status_consent;
+  }
   for (const term of TERMS) {
     const amount = draft.rates[term].amount.trim();
     if (amount && (!AMOUNT.test(amount) || !/[1-9]/.test(amount))) {
@@ -68,10 +76,18 @@ export function checkDraft(draft: Draft): Record<string, string> {
 
 type FieldProblem = { loc?: unknown; msg?: unknown };
 
-/** The server's 422 errors keyed by field, so each shows next to its own input. */
-export function fieldErrors(error: unknown, sent: PreferencesInput): Record<string, string> {
+/** The server's 422 errors keyed by field, so each shows next to its own input. A coded error
+ * (consent_required, url_not_allowed) names one field in details.field and gets its text from notes. */
+export function fieldErrors(
+  error: unknown,
+  sent: Pick<PreferencesInput, "rate_floors">,
+  notes: Record<string, string> = {},
+): Record<string, string> {
   if (!(error instanceof ApiError) || error.status !== 422) return {};
-  const details = error.details as { fields?: FieldProblem[] } | undefined; // shape from the API's error handler
+  // shape from the API's error handler
+  const details = error.details as { fields?: FieldProblem[]; field?: unknown } | undefined;
+  const named = details?.field;
+  if (typeof named === "string") return { [named]: notes[named] ?? "Check this answer." };
   const errors: Record<string, string> = {};
   for (const { loc, msg } of details?.fields ?? []) {
     if (!Array.isArray(loc) || typeof msg !== "string") continue;
