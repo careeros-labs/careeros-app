@@ -5,6 +5,7 @@ import type {
   ApplicationUpdateIn,
   ContactDetails,
   FollowUpOut,
+  FollowUpWaits,
   Health,
   FitOut,
   JobDetail,
@@ -46,6 +47,7 @@ const rounds = roundsApi((id) => [...saved.values()].find((a) => a.id === id)?.j
 // Like saved jobs: only in this page's memory.
 let searches: SavedSearchOut[] = [];
 const timeline = timelineApi();
+let waits: FollowUpWaits = { follow_up_days: 7, ghost_days: 21 };
 const QUIET = new Set(["follow_up_sent", "reply_received", "follow_up_snoozed"]);
 
 // shortcut: no clock here. Applied counts as quiet for weeks and Screening as due for a follow-up,
@@ -198,6 +200,11 @@ export const worker = setupWorker(
   }),
   ...timeline.handlers,
   http.get("/api/v1/follow-ups", () => HttpResponse.json({ items: followUps() })),
+  http.get("/api/v1/follow-ups/settings", () => HttpResponse.json(waits)),
+  http.put("/api/v1/follow-ups/settings", async ({ request }) => {
+    waits = (await request.json()) as FollowUpWaits;
+    return HttpResponse.json(waits);
+  }),
   http.patch("/api/v1/applications/:id", async ({ request, params }) => {
     const current = [...saved.values()].find((a) => a.id === params.id);
     if (!current)
