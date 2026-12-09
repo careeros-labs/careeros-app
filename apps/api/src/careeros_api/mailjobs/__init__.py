@@ -1,11 +1,21 @@
 """Job-search mail as job postings: vendor requirements and board alert digests. Pure parsing,
 no network; mail text is untrusted data and is never obeyed."""
 
-from careeros_api.mailjobs.alerts import alert_jobs, board_of
+from careeros_api.mailjobs.alerts import BOARD_HOSTS, alert_jobs, board_of
 from careeros_api.mailjobs.message import MailJob, Message
+from careeros_api.mailjobs.page import posting_on, visible_text
 from careeros_api.mailjobs.vendor import is_hotlist, job_subject, vendor_job
 
-__all__ = ["MailJob", "Message", "is_hotlist", "jobs_from_mail", "might_hold_jobs"]
+__all__ = [
+    "BOARD_HOSTS",
+    "MailJob",
+    "Message",
+    "is_hotlist",
+    "jobs_from_mail",
+    "might_hold_jobs",
+    "posting_on",
+    "visible_text",
+]
 
 
 def jobs_from_mail(msg: Message) -> list[MailJob]:

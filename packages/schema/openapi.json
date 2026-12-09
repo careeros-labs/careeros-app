@@ -2414,6 +2414,22 @@
             "title": "First Arrived At",
             "type": "string"
           },
+          "page": {
+            "anyOf": [
+              {
+                "enum": [
+                  "read",
+                  "not_readable"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An alert job's own board page: read (its text and facts are in), or not_readable (gone, blocked or not a job page; not tried again). Null until then",
+            "title": "Page"
+          },
           "vendor_names": {
             "description": "The vendors' names as their mail gave them",
             "items": {

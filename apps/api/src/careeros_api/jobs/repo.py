@@ -289,7 +289,9 @@ r.id AS requisition_id, r.first_seen_at AS requisition_first_seen_at, r.repost_c
    'vendor_names', coalesce(jsonb_agg(DISTINCT s.sender_name)
                             FILTER (WHERE s.kind = 'vendor_requirement'), '[]'),
    'first_arrived_at', min(s.arrived_at),
-   'alert_only', bool_and(s.kind = 'job_alert'))
+   'alert_only', bool_and(s.kind = 'job_alert') AND j.page_state IS DISTINCT FROM 'read',
+   'page', CASE WHEN j.page_state = 'read' THEN 'read'
+                WHEN j.page_state IS NOT NULL AND j.page_next_at IS NULL THEN 'not_readable' END)
  FROM mail_job_sources s WHERE s.job_id = j.id HAVING count(*) > 0) AS from_mail
 """
 _FROM = """
@@ -534,3 +536,19 @@ async def add_private_job(
     )
     job_id: UUID = row[0]
     return job_id
+
+
+async def refresh_private_job(
+    conn: AsyncConnection, workspace_id: UUID, job_id: UUID, job: RawJob, facts: dict[str, Any]
+) -> None:
+    """New text and facts for one of the workspace's own jobs; its title and links stay."""
+    await conn.execute(
+        "UPDATE jobs SET raw_text = %s, content_hash = %s, posted_at = coalesce(%s, posted_at)"
+        " WHERE id = %s AND owner_workspace_id = %s",
+        (job.text, content_hash(job), job.posted_at, job_id, workspace_id),
+    )
+    await conn.execute(
+        "UPDATE job_facts SET schema_version = %s, rules_version = %s, facts = %s,"
+        " enriched_at = %s WHERE job_id = %s",
+        (SCHEMA_VERSION, RULES_VERSION, Jsonb(facts), datetime.now(UTC), job_id),
+    )

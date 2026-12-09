@@ -87,6 +87,25 @@ it("names one vendor in the singular and an alert-only job as alert mail", () =>
   expect(renderCard(alert).textContent).toContain("From a job alert mail · arrived 3 days ago");
 });
 
+it("says whether an alert job's own page was read", () => {
+  const alertMail = {
+    vendors: 0,
+    vendor_names: [],
+    first_arrived_at: minutesAgo(3 * 24 * 60),
+  };
+  const read = toCard(makeJob({ from_mail: { ...alertMail, alert_only: false, page: "read" } }));
+  expect(renderCard(read).textContent).toContain(
+    "From a job alert mail · page read · arrived 3 days ago",
+  );
+  cleanup();
+  const notReadable = toCard(
+    makeJob({ from_mail: { ...alertMail, alert_only: true, page: "not_readable" } }),
+  );
+  expect(renderCard(notReadable).textContent).toContain(
+    "From a job alert mail · page not readable · arrived 3 days ago",
+  );
+});
+
 it("shows nothing about mail for other jobs, and the line in a list row too", () => {
   expect(renderCard(toCard(makeJob())).textContent).not.toContain("From mail");
   cleanup();

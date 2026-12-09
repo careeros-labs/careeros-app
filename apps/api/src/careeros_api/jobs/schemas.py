@@ -202,6 +202,11 @@ class FromMailOut(BaseModel):
     alert_only: bool = Field(
         description="Only from board alert mail: title, company, place and link, nothing more"
     )
+    page: Literal["read", "not_readable"] | None = Field(
+        default=None,
+        description="An alert job's own board page: read (its text and facts are in), or"
+        " not_readable (gone, blocked or not a job page; not tried again). Null until then",
+    )
 
 
 class JobCard(BaseModel):
