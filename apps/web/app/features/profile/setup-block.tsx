@@ -4,9 +4,10 @@ import { Link } from "react-router";
 import type { BlockStatus } from "../../lib/block-status";
 import { useDefaultProfile } from "../../lib/default-profile";
 
-function isEmpty(preferences: PreferencesOutput): boolean {
-  const { workplace, ...lists } = preferences;
-  return !workplace && Object.values(lists).every((list) => !list?.length);
+// Work status alone does not make a search: only the workplace and the lists count.
+function isEmpty(p: PreferencesOutput): boolean {
+  const lists = [p.titles, p.places, p.employment_types, p.tax_terms, p.rate_floors, p.skills];
+  return !p.workplace && lists.every((list) => !list?.length);
 }
 
 /** "ready" when the user still has to set up a profile or preferences. */

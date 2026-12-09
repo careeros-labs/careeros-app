@@ -68,6 +68,29 @@ describe("Today", () => {
     expect(screen.queryByText("You're done for today.")).toBeNull();
   });
 
+  it("still asks to finish setting up when only the work status is saved", async () => {
+    api();
+    const onlyWorkStatus = {
+      titles: [],
+      places: [],
+      workplace: null,
+      employment_types: [],
+      tax_terms: [],
+      rate_floors: [],
+      skills: [],
+      work_status: "green_card",
+      work_status_consent: true,
+    };
+    server.use(
+      http.get(`/api/v1/profiles/${PROFILE.id}/preferences`, () =>
+        HttpResponse.json(onlyWorkStatus),
+      ),
+    );
+    open();
+
+    expect(await screen.findByRole("region", { name: "Finish setting up" })).toBeTruthy();
+  });
+
   it("shows the top 5 new jobs that fit well, best first, each with Save", async () => {
     const asked = api({
       jobs: [
@@ -102,6 +125,7 @@ describe("Today", () => {
             id: "0193b0a0-0000-7000-8000-00000000a003",
             title: "ML Engineer",
             company_name: "Acme Analytics",
+            workplace: "remote",
           },
         }),
       ],

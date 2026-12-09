@@ -72,6 +72,7 @@ export const worker = setupWorker(
       role: "member",
       workspace_id: "0193b0a0-0000-7000-8000-000000000002",
       flags: { jobs: true, tracker: true, profile: true },
+      needs_acceptance: false,
     }),
   ),
   // shortcut: only the text and tax-term filters work here; the real API does the rest.
@@ -103,7 +104,12 @@ export const worker = setupWorker(
       version: 1,
       stage_changed_at: now,
       created_at: now,
-      job: { id: job.id, title: job.title, company_name: job.company?.name ?? null },
+      job: {
+        id: job.id,
+        title: job.title,
+        company_name: job.company?.name ?? null,
+        workplace: job.workplace,
+      },
     });
     saved.set(job.id, saved.get(job.id) ?? application);
     return HttpResponse.json(saved.get(job.id), { status: 201 });

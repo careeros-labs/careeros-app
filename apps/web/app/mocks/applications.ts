@@ -13,6 +13,7 @@ export function makeApplication(overrides: Partial<ApplicationOut> = {}): Applic
       id: "0193b0a0-0000-7000-8000-00000000a001",
       title: "Senior Data Engineer",
       company_name: "Acme Analytics",
+      workplace: "remote",
     },
     ...overrides,
   };

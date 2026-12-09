@@ -11,9 +11,12 @@ export function makeJob(overrides: Partial<JobDetail> = {}): JobDetail {
       id: "0193b0a0-0000-7000-8000-00000000c001",
       name: "Acme Analytics",
       kind: "employer",
+      kind_quote: null,
     },
+    company_as_given: unknownFact,
     locations: ["Austin, TX"],
     workplace: "remote",
+    workplace_quote: null,
     employment_type: {
       value: ["contract"],
       quote: "This is a 12 month contract.",
@@ -32,6 +35,13 @@ export function makeJob(overrides: Partial<JobDetail> = {}): JobDetail {
     fit: null,
     closed: false,
     my_application: null,
+    quality_flags: [],
+    work_authorization: {
+      citizenship: unknownFact,
+      sponsorship: unknownFact,
+      clearance: unknownFact,
+      export_control: unknownFact,
+    },
     description: "Build data pipelines in Python and Spark.\nWork with the analytics team.",
     apply_url: "https://jobs.example.com/acme/apply/1",
     source: { name: "Greenhouse", url: "https://boards.example.com/acme/jobs/1" },
@@ -49,6 +59,7 @@ export const JOBS: JobDetail[] = [
       id: "0193b0a0-0000-7000-8000-00000000c002",
       name: "Lakeside Talent Partners",
       kind: "staffing_agency",
+      kind_quote: null,
     },
     locations: ["Dallas, TX"],
     workplace: "hybrid",
@@ -71,6 +82,7 @@ export const JOBS: JobDetail[] = [
       id: "0193b0a0-0000-7000-8000-00000000c003",
       name: "Northwind Health",
       kind: "unknown",
+      kind_quote: null,
     },
     locations: ["New York, NY"],
     workplace: "onsite",
@@ -103,6 +115,7 @@ export const CONTRACT_JOB: JobDetail = makeJob({
     id: "0193b0a0-0000-7000-8000-00000000c002",
     name: "Lakeside Talent Partners",
     kind: "staffing_agency",
+    kind_quote: null,
   },
   tax_terms: { value: ["c2c"], quote: "C2C only", source: "rules", confidence: 0.9 },
   pay: {
@@ -116,9 +129,9 @@ export const CONTRACT_JOB: JobDetail = makeJob({
 
 export function toCard({
   description: _description,
-  apply_url: _applyUrl,
   source: _source,
   activity: _activity,
+  work_authorization: _workAuthorization,
   ...card
 }: JobDetail): JobCard {
   return card;

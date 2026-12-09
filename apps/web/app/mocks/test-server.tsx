@@ -15,6 +15,7 @@ const ravi: MeOut = {
   role: "member",
   workspace_id: "0193b0a0-0000-7000-8000-000000000002",
   flags: { jobs: true, tracker: true, profile: true },
+  needs_acceptance: false,
 };
 export const server = setupServer(
   http.get("/api/v1/me", () => HttpResponse.json(ravi)),

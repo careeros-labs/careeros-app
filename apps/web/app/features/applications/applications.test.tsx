@@ -16,6 +16,7 @@ const vendorJob = makeApplication({
     id: "0193b0a0-0000-7000-8000-00000000a002",
     title: "Java Backend Developer",
     company_name: "Lakeside Talent Partners",
+    workplace: "hybrid",
   },
 });
 
