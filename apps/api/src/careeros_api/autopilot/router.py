@@ -15,8 +15,9 @@ from careeros_api.autopilot.schemas import (
     RunUpdateIn,
 )
 from careeros_api.identity import Principal, signed_in, signed_in_write
-from careeros_api.platform.errors import ErrorOut, IdempotencyKeyRequiredError, if_match_version
+from careeros_api.platform.errors import ErrorOut, IdempotencyKeyRequiredError
 from careeros_api.platform.pagination import DEFAULT_LIMIT, MAX_LIMIT
+from careeros_api.platform.versions import required_version
 
 router = APIRouter(
     prefix="/api/v1/autopilot",
@@ -102,7 +103,7 @@ async def update_run(
     Submitted also moves the job's application to applied (made if missing; a saved one moves,
     applied or any later stage stays). 409 run_closed when it is already submitted or skipped."""
     changed = await service.change(
-        request.app.state.pool, who, run_id, if_match_version(if_match), body
+        request.app.state.pool, who, run_id, required_version(if_match), body
     )
     response.headers["ETag"] = f'"{changed.version}"'
     return changed

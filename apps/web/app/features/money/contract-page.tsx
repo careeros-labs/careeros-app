@@ -21,6 +21,7 @@ import {
   TERM_STATE_LABELS,
   dateText,
   endText,
+  ifMatch,
   payText,
   serverReason,
   useReloadMoney,
@@ -31,10 +32,15 @@ const box = "flex flex-col gap-3 rounded-2xl border border-line p-4";
 const STATES = Object.keys(TERM_STATE_LABELS) as TermOut["state"][];
 const ENDINGS: NonNullable<ContractPatch["status"]>[] = ["ended", "cut_early", "converted"];
 
-function TermsSection({ contractId }: { contractId: string }) {
+function TermsSection({ contractId, version }: { contractId: string; version: number }) {
   const terms = useGetContractTerms(contractId);
   const reload = useReloadMoney();
-  const update = useUpdateContractTerms({ mutation: { onSettled: reload } });
+  // Set at once (isPending only turns true a moment later), so a fast second change waits.
+  const saving = useRef(false);
+  const update = useUpdateContractTerms({
+    request: { headers: ifMatch(version) },
+    mutation: { onSettled: reload },
+  });
   if (terms.isPending) return <p>Loading the terms…</p>;
   if (terms.isError) return <p role="alert">The terms could not be loaded.</p>;
   const { items, checked, to_ask, note } = terms.data;
@@ -60,12 +66,19 @@ function TermsSection({ contractId }: { contractId: string }) {
               id={`term-${term.item}`}
               aria-describedby={`term-${term.item}-hint`}
               value={term.state}
-              onChange={(e) =>
-                update.mutate({
-                  contractId,
-                  data: { items: { [term.item]: e.target.value as TermOut["state"] } },
-                })
-              }
+              // One change at a time: the next one must carry the version the first one makes.
+              aria-disabled={update.isPending}
+              onChange={(e) => {
+                if (saving.current) return;
+                saving.current = true;
+                update.mutate(
+                  {
+                    contractId,
+                    data: { items: { [term.item]: e.target.value as TermOut["state"] } },
+                  },
+                  { onSettled: () => (saving.current = false) },
+                );
+              }}
               className={`${input} self-start`}
             >
               {STATES.map((s) => (
@@ -79,7 +92,7 @@ function TermsSection({ contractId }: { contractId: string }) {
       </ul>
       {update.isError && (
         <p role="alert" className="text-danger">
-          The change was not saved. Try again.
+          {serverReason(update.error, "The change was not saved. Try again.")}
         </p>
       )}
     </section>
@@ -93,6 +106,7 @@ function ExtendForm({ contract }: { contract: ContractOut }) {
   const [rate, setRate] = useState("");
   const [from, setFrom] = useState("");
   const extend = useExtendContract({
+    request: { headers: ifMatch(contract.version) },
     mutation: {
       onSuccess: () => [setEnd, setRate, setFrom].forEach((set) => set("")),
       onSettled: reload,
@@ -169,7 +183,10 @@ function EndForm({ contract }: { contract: ContractOut }) {
     setConfirming(on);
     setAskedOnce(true);
   }
-  const update = useUpdateContract({ mutation: { onSettled: reload } });
+  const update = useUpdateContract({
+    request: { headers: ifMatch(contract.version) },
+    mutation: { onSettled: reload },
+  });
   function save(event: FormEvent) {
     event.preventDefault();
     if (!confirming) {
@@ -287,7 +304,7 @@ export function ContractPage() {
             </p>
           )}
         </section>
-        <TermsSection contractId={c.id} />
+        <TermsSection contractId={c.id} version={c.version} />
         <TimesheetsSection contractId={c.id} />
         {!over && <ExtendForm contract={c} />}
         {!over && <EndForm contract={c} />}
