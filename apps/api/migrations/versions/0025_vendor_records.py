@@ -27,7 +27,9 @@ CREATE TABLE vendor_records (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE UNIQUE INDEX vendor_records_key ON vendor_records (workspace_id, vendor_key);
--- The scorecard groups a workspace's RTRs by vendor.
+-- The scorecard groups a workspace's RTRs by vendor. rtr_records is new in this release (0024), so
+-- it is empty here and a plain index blocks nothing.
+-- squawk-ignore require-concurrent-index-creation
 CREATE INDEX rtr_records_vendor_idx ON rtr_records (workspace_id, vendor_key);
 
 ALTER TABLE vendor_records ENABLE ROW LEVEL SECURITY;

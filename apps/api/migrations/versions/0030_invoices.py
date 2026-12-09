@@ -23,7 +23,7 @@ CREATE TABLE invoices (
   period_end date NOT NULL,
   hours numeric(7, 2) CHECK (hours > 0),
   amount numeric(12, 2) NOT NULL CHECK (amount > 0),
-  currency char(3) NOT NULL DEFAULT 'USD' CHECK (currency = 'USD'),
+  currency text NOT NULL DEFAULT 'USD' CHECK (currency = 'USD'),
   sent_on date,
   net_days int CHECK (net_days BETWEEN 0 AND 180),
   paid_on date,
