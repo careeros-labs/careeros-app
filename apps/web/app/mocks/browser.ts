@@ -4,6 +4,7 @@ import type {
   ApplicationOut,
   ApplicationUpdateIn,
   ContactDetails,
+  DeletionOut,
   ExportOut,
   FollowUpOut,
   FollowUpWaits,
@@ -50,6 +51,7 @@ let searches: SavedSearchOut[] = [];
 const timeline = timelineApi();
 // Each export is "preparing" the first time it is checked and ready after that.
 const exportsChecked = new Map<string, number>();
+let deletion: DeletionOut | null = null;
 let waits: FollowUpWaits = { follow_up_days: 7, ghost_days: 21 };
 const QUIET = new Set(["follow_up_sent", "reply_received", "follow_up_snoozed"]);
 
@@ -203,6 +205,21 @@ export const worker = setupWorker(
   }),
   ...timeline.handlers,
   http.get("/api/v1/follow-ups", () => HttpResponse.json({ items: followUps() })),
+  http.get("/api/v1/me/deletion", () => HttpResponse.json(deletion)),
+  http.delete("/api/v1/me", () => {
+    const now = Date.now();
+    deletion ??= {
+      requested_at: new Date(now).toISOString(),
+      due_at: new Date(now + 30 * 86_400_000).toISOString(),
+    };
+    return HttpResponse.json(deletion, { status: 202 });
+  }),
+  http.delete("/api/v1/me/deletion", () => {
+    if (!deletion)
+      return HttpResponse.json({ error: { code: "not_found", message: "" } }, { status: 404 });
+    deletion = null;
+    return new HttpResponse(null, { status: 204 });
+  }),
   http.post("/api/v1/me/export", () => {
     const id = crypto.randomUUID();
     exportsChecked.set(id, 0);
