@@ -5,10 +5,13 @@ People are made fresh for each test (never Ravi), because the deletion really er
 """
 
 import json
+import logging
 from datetime import datetime, timedelta
 from typing import Any
+from urllib.parse import parse_qsl
 from uuid import UUID, uuid7
 
+import httpx2
 import psycopg
 import pytest
 from fastapi.testclient import TestClient
@@ -16,6 +19,8 @@ from psycopg import sql
 from psycopg_pool import AsyncConnectionPool
 
 from careeros_api.account import tasks
+from careeros_api.identity import Principal
+from careeros_api.mail import service as mail_service
 from careeros_api.platform import crypto
 from careeros_api.platform.worker.runner import run_once
 from careeros_api.settings import Settings
@@ -103,10 +108,27 @@ def fill_account(client: TestClient, marker: str) -> dict[str, Any]:
     return {"profile": profile, "application": application}
 
 
-async def work_all(app_pool: AsyncConnectionPool, queue_pool: AsyncConnectionPool) -> None:
+def fake_google(status: int | None = 200) -> tuple[httpx2.AsyncClient, list[str]]:
+    """Google's revoke endpoint and the tokens it was asked to forget; None = it never answers."""
+    revoked: list[str] = []
+
+    def handle(request: httpx2.Request) -> httpx2.Response:
+        revoked.append(dict(parse_qsl(request.content.decode()))["token"])
+        if status is None:
+            raise httpx2.ReadTimeout("no answer", request=request)
+        return httpx2.Response(status)
+
+    return httpx2.AsyncClient(transport=httpx2.MockTransport(handle)), revoked
+
+
+async def work_all(
+    app_pool: AsyncConnectionPool,
+    queue_pool: AsyncConnectionPool,
+    google: httpx2.AsyncClient | None = None,
+) -> None:
     """What the scheduler and the worker do: queue due account work, then run all of it."""
     await tasks.enqueue_due(queue_pool)
-    handlers = tasks.handlers(app_pool, KEK)
+    handlers = tasks.handlers(app_pool, KEK, google or fake_google()[0])
     while await run_once(queue_pool, handlers, "test-worker", LEASE):
         pass
 
@@ -364,3 +386,70 @@ async def test_co_adm_01_after_the_grace_every_row_goes_and_the_key_is_shredded(
             (user_id,),
         ).fetchall()
     assert kept == [(workspace_id, True)]
+
+
+async def due_deletion(admin_db: str, app_pool: AsyncConnectionPool, token: str | None) -> UUID:
+    """A fresh person whose deletion is due now, with a connected Gmail when token is given."""
+    with signed_in_client(fresh_email()) as client:
+        user_id, workspace_id = me(client)
+        assert client.delete("/api/v1/me").status_code == 202
+    if token is not None:
+        who = Principal(user_id=user_id, workspace_id=workspace_id, session_hash=b"")
+        await mail_service.save(app_pool, KEK, who, "lina@example.com", ["gmail.readonly"], token)
+    with psycopg.connect(admin_db) as conn:
+        conn.execute(
+            "UPDATE account_deletions SET due_at = now() - interval '1 second' WHERE user_id = %s",
+            (user_id,),
+        )
+    return user_id
+
+
+def rows_left(admin_db: str, user_id: UUID) -> tuple[int, int]:
+    with psycopg.connect(admin_db) as conn:
+        users = conn.execute("SELECT count(*) FROM users WHERE id = %s", (user_id,)).fetchone()
+        mail = conn.execute(
+            "SELECT count(*) FROM mail_accounts WHERE user_id = %s", (user_id,)
+        ).fetchone()
+    assert users is not None
+    assert mail is not None
+    return users[0], mail[0]
+
+
+async def test_co_mail_01_account_erase_revokes_the_gmail_grant(
+    admin_db: str, app_pool: AsyncConnectionPool, queue_pool: AsyncConnectionPool, world: World
+) -> None:
+    user_id = await due_deletion(admin_db, app_pool, "fake-refresh-lina-1")
+    google, revoked = fake_google()
+    await work_all(app_pool, queue_pool, google)
+    assert revoked == ["fake-refresh-lina-1"]
+    assert rows_left(admin_db, user_id) == (0, 0)
+
+
+@pytest.mark.parametrize("status", [500, None], ids=["google-500", "google-timeout"])
+async def test_co_mail_01_account_erase_goes_on_when_google_revoke_fails(
+    status: int | None,
+    admin_db: str,
+    app_pool: AsyncConnectionPool,
+    queue_pool: AsyncConnectionPool,
+    world: World,
+    caplog: Any,
+) -> None:
+    caplog.set_level(logging.DEBUG)
+    user_id = await due_deletion(admin_db, app_pool, "fake-refresh-lina-2")
+    google, revoked = fake_google(status)
+    await work_all(app_pool, queue_pool, google)
+    assert revoked == ["fake-refresh-lina-2"]
+    assert rows_left(admin_db, user_id) == (0, 0)
+    warned = [r for r in caplog.records if r.getMessage() == "mail.revoke_failed"]
+    assert [(r.levelname, r.__dict__["user_id"]) for r in warned] == [("WARNING", str(user_id))]
+    assert "fake-refresh-lina-2" not in caplog.text
+
+
+async def test_co_mail_01_account_erase_without_a_mailbox_calls_no_google(
+    admin_db: str, app_pool: AsyncConnectionPool, queue_pool: AsyncConnectionPool, world: World
+) -> None:
+    user_id = await due_deletion(admin_db, app_pool, None)
+    google, revoked = fake_google()
+    await work_all(app_pool, queue_pool, google)
+    assert revoked == []
+    assert rows_left(admin_db, user_id) == (0, 0)

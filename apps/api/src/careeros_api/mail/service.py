@@ -9,6 +9,7 @@ import logging
 from uuid import UUID, uuid7
 
 import httpx2
+from psycopg import AsyncConnection
 from psycopg_pool import AsyncConnectionPool
 
 from careeros_api.identity import Principal, email_of
@@ -144,11 +145,38 @@ async def disconnect(
         row = await cur.fetchone()
         if row is None:
             return
-        try:
-            dek = await crypto.data_key(conn, kek, who.user_id)
-            token = crypto.unseal(dek, row[1], _ad(who, row[0])).decode()
-        except crypto.UnreadableError:
-            token = None
+        token = await _open_token(conn, kek, who, row)
+    await _revoke(http, who, token)
+
+
+async def revoke_grant(
+    pool: AsyncConnectionPool, kek: Kek, http: httpx2.AsyncClient, who: Principal
+) -> None:
+    """Asks Google to forget the grant and leaves the row as it is, for an account about to be
+    erased. A failure is only logged: Google must never hold up a deletion."""
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        cur = await conn.execute(
+            "SELECT id, token_enc FROM mail_accounts WHERE workspace_id = %s AND user_id = %s",
+            (who.workspace_id, who.user_id),
+        )
+        row = await cur.fetchone()
+        if row is None:
+            return
+        token = await _open_token(conn, kek, who, row)
+    await _revoke(http, who, token)
+
+
+async def _open_token(
+    conn: AsyncConnection, kek: Kek, who: Principal, row: tuple[UUID, bytes]
+) -> str | None:
+    try:
+        dek = await crypto.data_key(conn, kek, who.user_id)
+        return crypto.unseal(dek, row[1], _ad(who, row[0])).decode()
+    except crypto.UnreadableError:
+        return None
+
+
+async def _revoke(http: httpx2.AsyncClient, who: Principal, token: str | None) -> None:
     if token is None or not await gmail.revoke(http, token):
         logger.warning("mail.revoke_failed", extra={"user_id": str(who.user_id)})
 
