@@ -1,0 +1,136 @@
+"""Accept an offer: one contract with the offer's dates and rate, the application moved to
+accepted through the tracker, and a 30-minute undo that puts everything back."""
+
+from typing import Any
+from uuid import uuid7
+
+import psycopg
+import pytest
+from fastapi.testclient import TestClient
+from psycopg_pool import AsyncConnectionPool
+
+from tests.conftest import World
+from tests.support.client import signed_in_client
+from tests.support.jobs import seed
+
+pytestmark = pytest.mark.anyio
+
+
+def accept(client: TestClient, offer: Any, **body: Any) -> Any:
+    return client.post(
+        f"/api/v1/offers/{offer['id']}/accept", json=body, headers={"Idempotency-Key": str(uuid7())}
+    )
+
+
+def application_at_offer_stage(client: TestClient, marker: str) -> Any:
+    job = client.get("/api/v1/jobs/search", params={"q": marker}).json()["items"][0]["id"]
+    app = client.post("/api/v1/applications", json={"job_id": job}).json()
+    moved = client.patch(
+        f"/api/v1/applications/{app['id']}",
+        json={"stage": "offer"},
+        headers={"If-Match": f'"{app["version"]}"'},
+    )
+    assert moved.status_code == 200, moved.text
+    return moved.json()
+
+
+async def test_co_ofr_08_accept_makes_one_contract_and_moves_the_application(
+    ingest_pool: AsyncConnectionPool, world: World
+) -> None:
+    marker = await seed(ingest_pool)
+    with signed_in_client("ravi@example.com") as client:
+        app = application_at_offer_stage(client, marker)
+        offer = client.post(
+            "/api/v1/offers",
+            json={
+                "application_id": app["id"],
+                "tax_term": "c2c",
+                "rate_amount": "85",
+                "vendor_chain": ["Apex Staffing"],
+                "end_client": "Example Bank",
+                "net_days": 30,
+                "start_date": "2027-01-31",
+                "duration_months": 6,
+            },
+        ).json()
+        first = accept(client, offer)
+        again = accept(client, offer)
+        stage = client.get(f"/api/v1/applications/{app['id']}").json()["stage"]
+        listed = [c["id"] for c in client.get("/api/v1/contracts").json()["items"]]
+    assert (first.status_code, again.status_code) == (201, 200)
+    contract = first.json()
+    assert again.json()["id"] == contract["id"]
+    assert (contract["client"], contract["vendor_chain"], contract["status"]) == (
+        "Example Bank",
+        ["Apex Staffing"],
+        "active",
+    )
+    assert (contract["start_date"], contract["end_date"]) == ("2027-01-31", "2027-07-31")
+    assert contract["rate_history"] == [
+        {
+            "amount": "85.00",
+            "currency": "USD",
+            "period": "hour",
+            "tax_term": "c2c",
+            "from_date": "2027-01-31",
+        }
+    ]
+    assert contract["undo_until"] is not None
+    assert stage == "accepted"
+    assert contract["id"] in listed
+
+
+async def test_co_ofr_08_undo_within_30_minutes_puts_everything_back(
+    ingest_pool: AsyncConnectionPool, world: World
+) -> None:
+    marker = await seed(ingest_pool)
+    with signed_in_client("ravi@example.com") as client:
+        app = application_at_offer_stage(client, marker)
+        offer = client.post(
+            "/api/v1/offers",
+            json={"application_id": app["id"], "tax_term": "w2", "rate_amount": "70"},
+        ).json()
+        contract = accept(client, offer).json()
+        undone = client.post(f"/api/v1/offers/{offer['id']}/accept/undo")
+        stage = client.get(f"/api/v1/applications/{app['id']}").json()["stage"]
+        gone = client.get(f"/api/v1/contracts/{contract['id']}")
+        twice = client.post(f"/api/v1/offers/{offer['id']}/accept/undo")
+        accepted_again = accept(client, offer)
+    assert undone.status_code == 204
+    assert stage == "offer"
+    assert (gone.status_code, twice.status_code) == (404, 404)
+    assert accepted_again.status_code == 201
+
+
+def test_co_ofr_08_undo_after_30_minutes_is_refused(admin_db: str, world: World) -> None:
+    with signed_in_client("ravi@example.com") as client:
+        offer = client.post("/api/v1/offers", json={"tax_term": "c2c", "rate_amount": "90"}).json()
+        contract = accept(client, offer).json()
+        with psycopg.connect(admin_db, autocommit=True) as conn:
+            conn.execute(
+                "UPDATE contracts SET undo_until = now() - interval '1 minute' WHERE id = %s",
+                (contract["id"],),
+            )
+        late = client.post(f"/api/v1/offers/{offer['id']}/accept/undo")
+        kept = client.get(f"/api/v1/contracts/{contract['id']}").json()
+    assert late.status_code == 409
+    assert late.json()["error"]["code"] == "undo_window_passed"
+    assert kept["undo_until"] is None
+    assert (contract["application_id"], contract["start_date"], contract["end_date"]) == (
+        None,
+        None,
+        None,
+    )
+
+
+def test_h7_another_workspace_cannot_accept_undo_or_read(world: World) -> None:
+    with signed_in_client("ravi@example.com") as ravi:
+        offer = ravi.post("/api/v1/offers", json={"tax_term": "c2c", "rate_amount": "90"}).json()
+        contract = accept(ravi, offer).json()
+    with signed_in_client("meera@example.com") as meera:
+        taken = accept(meera, offer)
+        undone = meera.post(f"/api/v1/offers/{offer['id']}/accept/undo")
+        read = meera.get(f"/api/v1/contracts/{contract['id']}")
+        listed = [c["id"] for c in meera.get("/api/v1/contracts").json()["items"]]
+    assert {taken.status_code, undone.status_code, read.status_code} == {404}
+    assert contract["id"] not in listed
