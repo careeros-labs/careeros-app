@@ -51,4 +51,30 @@ describe("explanations", () => {
     expect(short).not.toContain("word word word word word word word word word word word word");
     expect(short).toBe("I rewrote the joins in Spark. Loads finish in 40 minutes.");
   });
+
+  it("treats each line as a sentence, so bullets without full stops stay apart", () => {
+    const bullets = {
+      ...study,
+      built: [
+        "Built nightly pipelines in Spark for forty teams across three regions",
+        "Moved the reporting jobs to Airflow with retries and alerts",
+        "Partitioned the data by day to cut the scan size",
+        "Added data quality checks before each load",
+        "Wrote the runbook for the on-call engineers",
+      ].join("\n"),
+    };
+    const { short } = explanations(bullets);
+    expect(short).toContain(
+      "Built nightly pipelines in Spark for forty teams across three regions",
+    );
+    expect(short).not.toContain("Moved the reporting jobs");
+  });
+
+  it("does not split after an abbreviation followed by a lower-case word", () => {
+    const abbrev = { ...study, built: "Worked at Example Corp. on data. Then I tuned it." };
+    const { long } = explanations(abbrev);
+    expect(long).toContain("Worked at Example Corp. on data. Then I tuned it.");
+    const { short } = explanations(abbrev);
+    expect(short).toContain("Worked at Example Corp. on data.");
+  });
 });

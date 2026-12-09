@@ -8,7 +8,9 @@ type Part = (typeof ORDER)[number];
 export const words = (text: string) => text.split(/\s+/).filter(Boolean).length;
 const sentences = (text: string | null | undefined) =>
   (text ?? "")
-    .split(/(?<=[.!?])\s+/)
+    // A line end always ends a sentence (bullets often have no full stop); after . ! ? only when
+    // the next word starts with a capital or a digit, so "Example Corp. on data." stays whole.
+    .split(/(?<=[.!?])\s+(?=[^a-z])|\n+/)
     .map((s) => s.trim())
     .filter(Boolean);
 
