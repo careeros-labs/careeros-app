@@ -1,6 +1,36 @@
 {
   "components": {
     "schemas": {
+      "AcceptanceIn": {
+        "additionalProperties": false,
+        "description": "Sign-up answers: only a person who says they are 18 or older may go on.",
+        "properties": {
+          "is_18_or_older": {
+            "const": true,
+            "title": "Is 18 Or Older",
+            "type": "boolean"
+          },
+          "privacy_version": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Privacy Version",
+            "type": "string"
+          },
+          "terms_version": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Terms Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "is_18_or_older",
+          "terms_version",
+          "privacy_version"
+        ],
+        "title": "AcceptanceIn",
+        "type": "object"
+      },
       "ActivityOut": {
         "properties": {
           "days_open": {
@@ -1879,6 +1909,10 @@
             ],
             "title": "Name"
           },
+          "needs_acceptance": {
+            "title": "Needs Acceptance",
+            "type": "boolean"
+          },
           "role": {
             "title": "Role",
             "type": "string"
@@ -1895,7 +1929,8 @@
           "name",
           "role",
           "workspace_id",
-          "flags"
+          "flags",
+          "needs_acceptance"
         ],
         "title": "MeOut",
         "type": "object"
@@ -4761,6 +4796,61 @@
           }
         },
         "summary": "Get Me",
+        "tags": [
+          "identity"
+        ]
+      }
+    },
+    "/api/v1/me/acceptance": {
+      "post": {
+        "description": "Sign-up answers: 18 or older, and the current terms and privacy notice versions.\n\n422 validation_failed when is_18_or_older is not true, or when a version is not the current\none (details then name the current terms_version and privacy_version).",
+        "operationId": "acceptTerms",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptanceIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Accept Terms",
         "tags": [
           "identity"
         ]

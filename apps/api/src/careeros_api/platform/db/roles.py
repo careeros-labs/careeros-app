@@ -48,6 +48,8 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
         "oauth_codes": frozenset({"INSERT"}),
         # Own key only; UPDATE (column grant, not listed here) may only shred it.
         "user_keys": frozenset({"SELECT", "INSERT"}),
+        # Append-only: a consent is never changed or deleted by the app.
+        "consents": frozenset({"SELECT", "INSERT"}),
     },
     "careeros_queue": {t: _CRUD for t in ("tasks", "leader_leases")},
     "careeros_ingest": {
@@ -69,6 +71,7 @@ APP_FUNCTIONS: dict[str, str] = {
     "oauth_refresh": AUTH_ROLE,
     "oauth_token_resolve": AUTH_ROLE,
     "oauth_revoke": AUTH_ROLE,
+    "user_confirm_age_18": AUTH_ROLE,
     "task_lease_is_current": FENCE_ROLE,
     "digests_due": NOTIFY_ROLE,
     "unsubscribe_owner": NOTIFY_ROLE,

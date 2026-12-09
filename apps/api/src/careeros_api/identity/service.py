@@ -12,7 +12,12 @@ from careeros_api.identity import repo
 from careeros_api.identity.schemas import MeOut
 from careeros_api.identity.tokens import digest, new_secret
 from careeros_api.platform.db import scoped_tx
-from careeros_api.platform.errors import LinkExpiredError, UnauthenticatedError
+from careeros_api.platform.errors import (
+    AcceptanceRequiredError,
+    LinkExpiredError,
+    StaleNoticeError,
+    UnauthenticatedError,
+)
 from careeros_api.platform.mail import Email, Mailer
 from careeros_api.settings import Settings
 
@@ -96,11 +101,14 @@ async def sign_out(pool: AsyncConnectionPool, principal: Principal) -> None:
         await repo.revoke_session(conn, principal.session_hash)
 
 
-async def get_me(pool: AsyncConnectionPool, principal: Principal) -> MeOut:
+async def get_me(pool: AsyncConnectionPool, settings: Settings, principal: Principal) -> MeOut:
     async with scoped_tx(
         pool, user_id=principal.user_id, workspace_id=principal.workspace_id
     ) as conn:
         user = await repo.get_user(conn, principal.user_id)
+        accepted = await repo.has_accepted(
+            conn, principal.user_id, settings.terms_version, settings.privacy_version
+        )
     if user is None:
         raise UnauthenticatedError
     user_id, email, name, role = user
@@ -111,7 +119,37 @@ async def get_me(pool: AsyncConnectionPool, principal: Principal) -> MeOut:
         role=role,
         workspace_id=principal.workspace_id,
         flags=FEATURE_FLAGS,
+        needs_acceptance=not accepted,
     )
+
+
+async def require_acceptance(
+    pool: AsyncConnectionPool, settings: Settings, principal: Principal
+) -> Principal:
+    """Raises acceptance_required until the person accepts the current terms and privacy notice."""
+    async with scoped_tx(pool, user_id=principal.user_id, workspace_id=None) as conn:
+        accepted = await repo.has_accepted(
+            conn, principal.user_id, settings.terms_version, settings.privacy_version
+        )
+    if not accepted:
+        raise AcceptanceRequiredError
+    return principal
+
+
+async def accept_terms(
+    pool: AsyncConnectionPool, settings: Settings, principal: Principal, terms: str, privacy: str
+) -> None:
+    """Records the 18+ answer and both notices; accepting the same versions again adds rows."""
+    if (terms, privacy) != (settings.terms_version, settings.privacy_version):
+        raise StaleNoticeError(
+            terms_version=settings.terms_version, privacy_version=settings.privacy_version
+        )
+    async with scoped_tx(
+        pool, user_id=principal.user_id, workspace_id=principal.workspace_id
+    ) as conn:
+        await repo.record_acceptance(
+            conn, principal.user_id, principal.workspace_id, terms, privacy
+        )
 
 
 def _link_text(link: str) -> str:

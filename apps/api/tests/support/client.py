@@ -16,7 +16,10 @@ from tests.conftest import ADMIN_URL, DATA_KEY, TEST_DB, as_role
 
 
 @contextmanager
-def signed_in_client(email: str, extension_redirects: str = "") -> Iterator[TestClient]:
+def signed_in_client(
+    email: str, extension_redirects: str = "", *, accept: bool = True
+) -> Iterator[TestClient]:
+    """accept=False leaves a new person at the 18+ / terms question, for the gate's own tests."""
     mailer = MemoryMailer()
     settings = Settings(
         env="dev",
@@ -33,6 +36,11 @@ def signed_in_client(email: str, extension_redirects: str = "") -> Iterator[Test
         client.post("/auth/email/start", json={"email": email})
         token = re.search(r"#token=(\S+)", mailer.sent[-1].body)
         assert token is not None
-        assert client.post("/auth/email/verify", json={"token": token.group(1)}).status_code == 200
+        verified = client.post("/auth/email/verify", json={"token": token.group(1)})
+        assert verified.status_code == 200
         client.headers["X-CSRF-Token"] = client.cookies["__Host-csrf"]
+        if accept and verified.json()["needs_acceptance"]:
+            current = {"terms_version": settings.terms_version, "is_18_or_older": True}
+            current["privacy_version"] = settings.privacy_version
+            assert client.post("/api/v1/me/acceptance", json=current).status_code == 204
         yield client

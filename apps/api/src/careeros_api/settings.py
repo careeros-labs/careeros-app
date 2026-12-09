@@ -36,6 +36,9 @@ class Settings(BaseSettings):
     # Browser-extension sign-in: comma-separated redirect addresses, matched exactly, e.g.
     # https://<extension-id>.chromiumapp.org/cb. Empty = the extension cannot sign in.
     extension_redirects: str = ""
+    # The terms and privacy notice people accept at sign-up. A new version asks everyone again.
+    terms_version: str = "draft-2026-12"
+    privacy_version: str = "draft-2026-12"
 
     @property
     def allowed_email_set(self) -> frozenset[str]:

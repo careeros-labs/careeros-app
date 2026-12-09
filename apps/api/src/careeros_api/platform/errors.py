@@ -78,6 +78,22 @@ class InsufficientScopeError(AppError):
     message = "This app was not allowed to do that. Connect it again and allow it."
 
 
+class AcceptanceRequiredError(AppError):
+    """The person has not yet confirmed 18+ and accepted the current terms and privacy notice."""
+
+    status = 403
+    code = "acceptance_required"
+    message = "Please confirm you are 18 or older and accept the terms and privacy notice first."
+
+
+class StaleNoticeError(AppError):
+    """details name the current terms_version and privacy_version."""
+
+    status = 422
+    code = "validation_failed"
+    message = "The terms or privacy notice changed. Reload the page and read the new version."
+
+
 class LinkExpiredError(AppError):
     status = 400
     code = "magic_link_used_or_expired"

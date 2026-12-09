@@ -24,6 +24,23 @@ import type {
 } from '@tanstack/react-query';
 
 import { apiFetch } from '../fetcher';
+/**
+ * Sign-up answers: only a person who says they are 18 or older may go on.
+ */
+export interface AcceptanceIn {
+  is_18_or_older: true;
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  privacy_version: string;
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  terms_version: string;
+}
+
 export interface ActivityOut {
   days_open: number;
 }
@@ -733,6 +750,7 @@ export interface MeOut {
   flags: MeOutFlags;
   id: string;
   name: string | null;
+  needs_acceptance: boolean;
   role: string;
   workspace_id: string;
 }
@@ -2655,6 +2673,88 @@ export function useGetMe<TData = Awaited<ReturnType<typeof getMe>>, TError = Err
 
 
 
+
+export const getAcceptTermsUrl = () => {
+
+
+
+
+  return `/api/v1/me/acceptance`
+}
+
+/**
+ * Sign-up answers: 18 or older, and the current terms and privacy notice versions.
+ *
+ * 422 validation_failed when is_18_or_older is not true, or when a version is not the current
+ * one (details then name the current terms_version and privacy_version).
+ * @summary Accept Terms
+ */
+export const acceptTerms = async (acceptanceIn: AcceptanceIn, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getAcceptTermsUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(acceptanceIn)
+  }
+);}
+
+
+
+
+
+export const getAcceptTermsMutationKey = () => ['acceptTerms'] as const;
+
+export const getAcceptTermsMutationOptions = <TError = ErrorOut | HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof acceptTerms>>, TError,AcceptTermsMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof acceptTerms>>, TError,AcceptTermsMutationVariables, TContext> => {
+
+const mutationKey = getAcceptTermsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof acceptTerms>>, AcceptTermsMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  acceptTerms(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AcceptTermsMutationResult = NonNullable<Awaited<ReturnType<typeof acceptTerms>>>
+    export type AcceptTermsMutationBody = AcceptanceIn
+    export type AcceptTermsMutationError = ErrorOut | HTTPValidationError
+    export type AcceptTermsMutationVariables = {data: AcceptanceIn}
+
+    /**
+ * Sign-up answers: 18 or older, and the current terms and privacy notice versions.
+ *
+ * 422 validation_failed when is_18_or_older is not true, or when a version is not the current
+ * one (details then name the current terms_version and privacy_version).
+ * @summary Accept Terms
+ */
+export const useAcceptTerms = <TError = ErrorOut | HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof acceptTerms>>, TError,AcceptTermsMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof acceptTerms>>,
+        TError,
+        AcceptTermsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAcceptTermsMutationOptions(options), queryClient);
+    }
 
 export const getUnsubscribeFromAlertsUrl = (params?: UnsubscribeFromAlertsParams,) => {
   const normalizedParams = new URLSearchParams();

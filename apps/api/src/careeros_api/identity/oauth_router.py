@@ -272,7 +272,7 @@ def _back(request: Request, redirect_uri: str, values: dict[str, str]) -> Respon
 
 
 async def _consent_page(request: Request, who: Principal, auth: oauth.AuthRequest) -> Response:
-    me = await service.get_me(_pool(request), who)
+    me = await service.get_me(_pool(request), request.app.state.settings, who)
     fields = {
         "client_id": oauth.CLIENT_ID,
         "redirect_uri": auth.redirect_uri,

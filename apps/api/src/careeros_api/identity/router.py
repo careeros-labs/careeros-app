@@ -1,4 +1,9 @@
-"""Sign-in endpoints. The session lives in an HttpOnly cookie; writes also need the CSRF token."""
+"""Sign-in endpoints. The session lives in an HttpOnly cookie; writes also need the CSRF token.
+
+The shared sign-in dependencies below (signed_in, signed_in_write, with_token and the two that mix
+them) also refuse anyone who has not yet accepted the current terms (403 acceptance_required), so
+every route built on them is covered. Only /me, the acceptance itself and sign-out skip that check.
+"""
 
 from collections.abc import Awaitable, Callable
 from typing import Annotated
@@ -7,7 +12,7 @@ from fastapi import APIRouter, Depends, Request, Response
 from psycopg_pool import AsyncConnectionPool
 
 from careeros_api.identity import oauth, service
-from careeros_api.identity.schemas import EmailStartIn, EmailVerifyIn, MeOut
+from careeros_api.identity.schemas import AcceptanceIn, EmailStartIn, EmailVerifyIn, MeOut
 from careeros_api.identity.service import Principal
 from careeros_api.identity.tokens import csrf_token, csrf_valid
 from careeros_api.platform.errors import (
@@ -37,12 +42,13 @@ def _refuse_cross_site(request: Request) -> None:
         raise CsrfFailedError
 
 
-async def signed_in(request: Request) -> Principal:
+async def _session(request: Request) -> Principal:
+    """The cookie session, accepted terms or not."""
     return await service.principal_from_cookie(_pool(request), request.cookies.get(SESSION_COOKIE))
 
 
-async def signed_in_write(
-    request: Request, principal: Annotated[Principal, Depends(signed_in)]
+async def _session_write(
+    request: Request, principal: Annotated[Principal, Depends(_session)]
 ) -> Principal:
     """Cookie writes: the CSRF header must match its cookie and be signed for this session."""
     _refuse_cross_site(request)
@@ -52,6 +58,19 @@ async def signed_in_write(
     ):
         raise CsrfFailedError
     return principal
+
+
+async def _accepted(request: Request, principal: Principal) -> Principal:
+    settings = request.app.state.settings
+    return await service.require_acceptance(_pool(request), settings, principal)
+
+
+async def signed_in(request: Request) -> Principal:
+    return await _accepted(request, await _session(request))
+
+
+async def signed_in_write(request: Request) -> Principal:
+    return await _accepted(request, await _session_write(request, await _session(request)))
 
 
 def with_token(scope: str) -> Callable[[Request], Awaitable[Principal]]:
@@ -69,7 +88,7 @@ def with_token(scope: str) -> Callable[[Request], Awaitable[Principal]]:
         if scope not in scopes:
             challenge = f'Bearer error="insufficient_scope", scope="{scope}"'
             raise InsufficientScopeError(headers={"WWW-Authenticate": challenge})
-        return principal
+        return await _accepted(request, principal)
 
     return token_principal
 
@@ -93,7 +112,7 @@ def signed_in_write_or_token(scope: str) -> Callable[[Request], Awaitable[Princi
     async def either(request: Request) -> Principal:
         if "authorization" in request.headers:
             return await by_token(request)
-        return await signed_in_write(request, await signed_in(request))
+        return await signed_in_write(request)
 
     return either
 
@@ -111,18 +130,19 @@ async def start_email_sign_in(body: EmailStartIn, request: Request) -> Response:
 async def verify_email_sign_in(body: EmailVerifyIn, request: Request, response: Response) -> MeOut:
     _refuse_cross_site(request)
     pool = _pool(request)
+    settings = request.app.state.settings
     new = await service.sign_in_with_link(
-        pool, request.app.state.settings, body.token, request.headers.get("user-agent")
+        pool, settings, body.token, request.headers.get("user-agent")
     )
     _set_cookie(response, SESSION_COOKIE, new.cookie_value, http_only=True)
     signed = csrf_token(request.app.state.secret, new.principal.session_hash)
     _set_cookie(response, CSRF_COOKIE, signed, http_only=False)
-    return await service.get_me(pool, new.principal)
+    return await service.get_me(pool, settings, new.principal)
 
 
 @router.post("/auth/logout", operation_id="signOut", status_code=204)
 async def sign_out(
-    request: Request, principal: Annotated[Principal, Depends(signed_in_write)]
+    request: Request, principal: Annotated[Principal, Depends(_session_write)]
 ) -> Response:
     await service.sign_out(_pool(request), principal)
     response = Response(status_code=204)
@@ -132,8 +152,29 @@ async def sign_out(
 
 
 @router.get("/api/v1/me", operation_id="getMe")
-async def get_me(request: Request, principal: Annotated[Principal, Depends(signed_in)]) -> MeOut:
-    return await service.get_me(_pool(request), principal)
+async def get_me(request: Request, principal: Annotated[Principal, Depends(_session)]) -> MeOut:
+    return await service.get_me(_pool(request), request.app.state.settings, principal)
+
+
+@router.post("/api/v1/me/acceptance", operation_id="acceptTerms", status_code=204)
+async def accept_terms(
+    body: AcceptanceIn,
+    request: Request,
+    principal: Annotated[Principal, Depends(_session_write)],
+) -> Response:
+    """Sign-up answers: 18 or older, and the current terms and privacy notice versions.
+
+    422 validation_failed when is_18_or_older is not true, or when a version is not the current
+    one (details then name the current terms_version and privacy_version).
+    """
+    await service.accept_terms(
+        _pool(request),
+        request.app.state.settings,
+        principal,
+        body.terms_version,
+        body.privacy_version,
+    )
+    return Response(status_code=204)
 
 
 def _set_cookie(response: Response, name: str, value: str, *, http_only: bool) -> None:

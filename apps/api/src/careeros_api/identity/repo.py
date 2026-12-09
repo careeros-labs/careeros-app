@@ -71,6 +71,32 @@ async def get_user(
     return (row[0], row[1], row[2], row[3]) if row else None
 
 
+async def has_accepted(conn: AsyncConnection, user_id: UUID, terms: str, privacy: str) -> bool:
+    cur = await conn.execute(
+        "SELECT count(DISTINCT purpose) = 2 FROM consents"
+        " WHERE user_id = %s AND grantee = 'careeros' AND revoked_at IS NULL"
+        " AND ((purpose = 'terms' AND notice_version = %s)"
+        " OR (purpose = 'privacy' AND notice_version = %s))",
+        (user_id, terms, privacy),
+    )
+    row = await cur.fetchone()
+    return bool(row and row[0])
+
+
+async def record_acceptance(
+    conn: AsyncConnection, user_id: UUID, workspace_id: UUID, terms: str, privacy: str
+) -> None:
+    """The 18+ answer was given on the sign-up form, so it carries the terms version."""
+    rows = [("age_18_or_older", terms), ("terms", terms), ("privacy", privacy)]
+    async with conn.cursor() as cur:
+        await cur.executemany(
+            "INSERT INTO consents (workspace_id, user_id, grantee, data_kind, purpose,"
+            " notice_version, channel) VALUES (%s, %s, 'careeros', 'account', %s, %s, 'web')",
+            [(workspace_id, user_id, purpose, version) for purpose, version in rows],
+        )
+    await conn.execute("SELECT user_confirm_age_18()")
+
+
 async def create_oauth_code(
     conn: AsyncConnection,
     code_hash: bytes,
