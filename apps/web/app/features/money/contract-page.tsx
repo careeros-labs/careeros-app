@@ -8,7 +8,7 @@ import {
   useUpdateContract,
   useUpdateContractTerms,
 } from "@careeros/api-client";
-import { type FormEvent, useId, useState } from "react";
+import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
 
 import { PrimaryButton, SecondaryButton } from "../../components/button";
@@ -154,11 +154,27 @@ function EndForm({ contract }: { contract: ContractOut }) {
   const reload = useReloadMoney();
   const [status, setStatus] = useState<(typeof ENDINGS)[number]>("ended");
   const [reason, setReason] = useState("");
-  // Ending cannot be undone (an ended contract cannot be extended), so it is asked twice.
+  // Ending cannot be undone (an ended contract cannot be extended), so it is asked twice, also
+  // when Enter is pressed in a field. Focus follows the question in and out.
   const [confirming, setConfirming] = useState(false);
+  const [askedOnce, setAskedOnce] = useState(false);
+  const yesButton = useRef<HTMLButtonElement>(null);
+  const endButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (confirming) yesButton.current?.focus();
+    else if (askedOnce) endButton.current?.focus();
+  }, [confirming, askedOnce]);
+  function ask(on: boolean) {
+    setConfirming(on);
+    setAskedOnce(true);
+  }
   const update = useUpdateContract({ mutation: { onSettled: reload } });
   function save(event: FormEvent) {
     event.preventDefault();
+    if (!confirming) {
+      ask(true);
+      return;
+    }
     update.mutate({ contractId: contract.id, data: { status, end_reason: reason.trim() || null } });
   }
   return (
@@ -196,14 +212,16 @@ function EndForm({ contract }: { contract: ContractOut }) {
             it after.
           </legend>
           <div className="flex gap-2">
-            <PrimaryButton type="submit" disabled={update.isPending}>
+            <PrimaryButton ref={yesButton} type="submit" disabled={update.isPending}>
               Yes, end it
             </PrimaryButton>
-            <SecondaryButton onClick={() => setConfirming(false)}>Keep it open</SecondaryButton>
+            <SecondaryButton onClick={() => ask(false)}>Keep it open</SecondaryButton>
           </div>
         </fieldset>
       ) : (
-        <SecondaryButton onClick={() => setConfirming(true)}>End the contract</SecondaryButton>
+        <SecondaryButton ref={endButton} onClick={() => ask(true)}>
+          End the contract
+        </SecondaryButton>
       )}
     </form>
   );
