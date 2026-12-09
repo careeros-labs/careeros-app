@@ -331,6 +331,15 @@ export const worker = setupWorker(
       ],
     }),
   ),
+  // LinkedIn check: a fixed demo answer; the real API compares with the newest resume.
+  http.post("/api/v1/linkedin-check", () =>
+    HttpResponse.json({
+      mismatches: ["LinkedIn lists Example Health; your resume does not name it."],
+      linkedin_roles: 2,
+      resume_roles: 2,
+      note: "Rules only, no AI: dated job lines are compared by employer. Nothing you paste is stored. Advice only: change your resume or LinkedIn yourself.",
+    }),
+  ),
   http.get("/api/v1/insights", ({ request }) => {
     const days = new URL(request.url).searchParams.get("days");
     return HttpResponse.json(

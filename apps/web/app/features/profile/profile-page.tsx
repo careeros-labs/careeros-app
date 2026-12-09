@@ -9,6 +9,7 @@ import { ContactForm } from "./contact-form";
 import { PreferencesForm } from "./preferences-form";
 import { EMPTY_PREFERENCES } from "./preferences";
 import { ResumesSection } from "./resumes-section";
+import { LinkedInCheck } from "../linkedin-check/linkedin-check";
 
 const me = placeById("me");
 
@@ -88,6 +89,9 @@ export function ProfilePage() {
       </section>
       <div className="mt-10">
         <ResumesSection />
+      </div>
+      <div className="mt-10">
+        <LinkedInCheck />
       </div>
     </>
   );
