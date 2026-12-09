@@ -2226,6 +2226,101 @@
         "title": "JobSearchOut",
         "type": "object"
       },
+      "MailConnectOut": {
+        "properties": {
+          "authorization_url": {
+            "description": "Open this page (a full-page visit) to ask Google",
+            "title": "Authorization Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "authorization_url"
+        ],
+        "title": "MailConnectOut",
+        "type": "object"
+      },
+      "MailStatusOut": {
+        "properties": {
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The connected mailbox",
+            "title": "Address"
+          },
+          "can_connect": {
+            "description": "This server has a Google client and this person may connect Gmail",
+            "title": "Can Connect",
+            "type": "boolean"
+          },
+          "connected": {
+            "title": "Connected",
+            "type": "boolean"
+          },
+          "connected_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Connected At"
+          },
+          "last_sync_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null until mail is read for the first time",
+            "title": "Last Sync At"
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "const": "google",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider"
+          },
+          "scopes": {
+            "description": "What Google allowed; gmail.readonly = read only",
+            "items": {
+              "type": "string"
+            },
+            "title": "Scopes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "connected",
+          "can_connect",
+          "provider",
+          "address",
+          "scopes",
+          "connected_at",
+          "last_sync_at"
+        ],
+        "title": "MailStatusOut",
+        "type": "object"
+      },
       "MeOut": {
         "properties": {
           "email": {
@@ -6740,6 +6835,299 @@
         "summary": "Tailor Resume",
         "tags": [
           "tailor"
+        ]
+      }
+    },
+    "/api/v1/mail": {
+      "delete": {
+        "description": "Forgets the connection here and asks Google to revoke it; done here even when Google cannot\nbe reached. Already disconnected: 204 too.",
+        "operationId": "disconnectMail",
+        "parameters": [
+          {
+            "description": "Also delete the mail data CareerOS kept (none yet: mail is not read)",
+            "in": "query",
+            "name": "delete_data",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Also delete the mail data CareerOS kept (none yet: mail is not read)",
+              "title": "Delete Data",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Disconnect Mail",
+        "tags": [
+          "mail"
+        ]
+      }
+    },
+    "/api/v1/mail/callback/google": {
+      "get": {
+        "description": "Google sends the browser here. Connected: the refresh token is stored sealed and the browser\ngoes to /settings?mail=connected. Otherwise /settings?mail_error= with one of not_configured,\nunauthenticated, acceptance_required, rate_limited, denied, bad_state, wrong_person,\ngoogle_unavailable, bad_token, scope_missing, not_allowed.",
+        "operationId": "finishGmailConnect",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "code",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2000,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Code"
+            }
+          },
+          {
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "State"
+            }
+          },
+          {
+            "in": "query",
+            "name": "error",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Error"
+            }
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "To /settings?mail=connected or /settings?mail_error=<code>"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Finish Gmail Connect",
+        "tags": [
+          "mail"
+        ]
+      }
+    },
+    "/api/v1/mail/connect/google": {
+      "post": {
+        "description": "The Google page that asks to read this person's Gmail (gmail.readonly only, offline,\nPKCE); the web app opens it as a full-page visit. 403 not_allowed when the person's address\nis not on CAREEROS_GMAIL_ALLOWED_EMAILS (empty = nobody); 503 not_configured without a\nGoogle client.",
+        "operationId": "connectGmail",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailConnectOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Connect Gmail",
+        "tags": [
+          "mail"
+        ]
+      }
+    },
+    "/api/v1/mail/status": {
+      "get": {
+        "description": "Whether a mailbox is connected, which one, what Google allowed, and whether this person\nmay connect one.",
+        "operationId": "getMailStatus",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailStatusOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Mail Status",
+        "tags": [
+          "mail"
         ]
       }
     },

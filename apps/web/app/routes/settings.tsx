@@ -6,6 +6,7 @@ import {
   PayEstimatesSection,
 } from "../features/settings/settings-sections";
 import { JobSourcesSection } from "../features/settings/job-sources";
+import { MailSection } from "../features/settings/mail-section";
 import { PageHeader } from "../shell/page-header";
 import { placeById } from "../shell/places";
 
@@ -20,6 +21,7 @@ export default function Settings() {
         <PayEstimatesSection />
         <ExportSection />
         <JobSourcesSection />
+        <MailSection />
         <AccountSection />
         <ComingSoonSections />
       </div>

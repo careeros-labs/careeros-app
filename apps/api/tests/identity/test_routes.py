@@ -23,6 +23,8 @@ from tests.conftest import DATA_KEY, World, as_role
 # getOAuthToken, revokeOAuthToken: the extension calls them with a code or token, no cookie.
 # startGoogleSignIn, finishGoogleSignIn: the browser goes through them to sign in.
 # getAuthOptions: the sign-in page asks which ways to sign in exist.
+# finishGmailConnect: Google sends the browser back; it checks the cookie itself and goes back to
+#   the settings page with mail_error=unauthenticated instead of a 401.
 PUBLIC = {
     "getHealth",
     "startEmailSignIn",
@@ -36,6 +38,7 @@ PUBLIC = {
     "startGoogleSignIn",
     "finishGoogleSignIn",
     "getAuthOptions",
+    "finishGmailConnect",
 }
 
 

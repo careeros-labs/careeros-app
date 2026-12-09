@@ -34,6 +34,7 @@ KEYS_SECONDS = 3600
 # An unknown kid may mean Google rotated its keys; ask again, but not more than once a minute.
 REFETCH_GAP = 60
 MAX_NEXT = 2000
+SIGN_IN = b"careeros google sign-in"
 
 
 class GoogleError(Exception):
@@ -85,7 +86,6 @@ def new_flow(next_path: str) -> Flow:
 
 
 def authorize_url(settings: Settings, flow: Flow) -> str:
-    challenge = _b64(hashlib.sha256(flow.verifier.encode()).digest())
     query = {
         "response_type": "code",
         "client_id": settings.google_client_id,
@@ -93,28 +93,47 @@ def authorize_url(settings: Settings, flow: Flow) -> str:
         "scope": "openid email",
         "state": flow.state,
         "nonce": flow.nonce,
-        "code_challenge": challenge,
+        "code_challenge": challenge(flow.verifier),
         "code_challenge_method": "S256",
         "prompt": "select_account",
     }
     return f"{AUTHORIZE_URL}?{urlencode(query)}"
 
 
+def challenge(verifier: str) -> str:
+    """The PKCE S256 code challenge for a verifier."""
+    return _b64(hashlib.sha256(verifier.encode()).digest())
+
+
 def seal(secret: bytes, flow: Flow) -> str:
-    body = _b64(json.dumps(asdict(flow), separators=(",", ":")).encode())
-    return f"{body}.{_sign(secret, body)}"
+    return pack(secret, SIGN_IN, asdict(flow))
 
 
 def unseal(secret: bytes, value: str | None) -> Flow | None:
     """The flow from the cookie, or None when it is missing, forged or older than 10 minutes."""
-    body, _, signature = (value or "").partition(".")
-    if not body or not hmac.compare_digest(signature, _sign(secret, body)):
-        return None
     try:
-        flow = Flow(**json.loads(_unb64(body)))
+        flow = Flow(**unpack(secret, SIGN_IN, value))
     except ValueError, TypeError:
         return None
     return flow if flow.expires > time.time() else None
+
+
+def pack(secret: bytes, purpose: bytes, data: dict[str, Any]) -> str:
+    """Signed (not secret) cookie text. `purpose` keeps one flow's cookie from passing as
+    another's."""
+    body = _b64(json.dumps(data, separators=(",", ":")).encode())
+    return f"{body}.{_sign(secret, purpose, body)}"
+
+
+def unpack(secret: bytes, purpose: bytes, value: str | None) -> dict[str, Any]:
+    """The data from `pack`; ValueError when it is missing or forged."""
+    body, _, signature = (value or "").partition(".")
+    if not body or not hmac.compare_digest(signature, _sign(secret, purpose, body)):
+        raise ValueError("missing or forged")
+    data = json.loads(_unb64(body))
+    if not isinstance(data, dict):
+        raise ValueError("not an object")
+    return data
 
 
 class KeyCache:
@@ -138,14 +157,22 @@ async def sign_in_identity(
     settings: Settings, http: httpx2.AsyncClient, keys: KeyCache, flow: Flow, code: str
 ) -> Identity:
     """Swaps the code for an ID token and returns who Google says signed in."""
+    answer = await swap_code(settings, http, code, flow.verifier, callback_url(settings))
+    return await identity_in(settings, http, keys, answer, flow.nonce)
+
+
+async def swap_code(
+    settings: Settings, http: httpx2.AsyncClient, code: str, verifier: str, redirect_uri: str
+) -> dict[str, Any]:
+    """Google's token answer (JSON object) for an authorization code and its PKCE verifier."""
     secret = settings.google_client_secret
     form = {
         "grant_type": "authorization_code",
         "code": code,
         "client_id": settings.google_client_id or "",
         "client_secret": secret.get_secret_value() if secret else "",
-        "redirect_uri": callback_url(settings),
-        "code_verifier": flow.verifier,
+        "redirect_uri": redirect_uri,
+        "code_verifier": verifier,
     }
     try:
         answer = await http.post(TOKEN_URL, data=form)
@@ -154,13 +181,27 @@ async def sign_in_identity(
     if answer.status_code != 200:
         raise GoogleError("bad_token")
     try:
-        id_token = answer.json()["id_token"]
-    except (ValueError, KeyError, TypeError) as exc:
+        body = answer.json()
+    except ValueError as exc:
         raise GoogleError("bad_token") from exc
+    if not isinstance(body, dict):
+        raise GoogleError("bad_token")
+    return body
+
+
+async def identity_in(
+    settings: Settings,
+    http: httpx2.AsyncClient,
+    keys: KeyCache,
+    answer: dict[str, Any],
+    nonce: str,
+) -> Identity:
+    """Who the ID token in a token answer names, after every check."""
+    id_token = answer.get("id_token")
     if not isinstance(id_token, str):
         raise GoogleError("bad_token")
     claims = await verify_id_token(http, keys, id_token, settings.google_client_id or "")
-    return _identity(claims, flow.nonce)
+    return _identity(claims, nonce)
 
 
 async def verify_id_token(
@@ -238,9 +279,9 @@ def _json_object(part: str) -> dict[str, Any]:
     return value
 
 
-def _sign(secret: bytes, body: str) -> str:
+def _sign(secret: bytes, purpose: bytes, body: str) -> str:
     # A key of its own, so this signature can never stand in for a CSRF token made with `secret`.
-    own = hmac.new(secret, b"careeros google sign-in", hashlib.sha256).digest()
+    own = hmac.new(secret, purpose, hashlib.sha256).digest()
     return _b64(hmac.new(own, body.encode(), hashlib.sha256).digest())
 
 

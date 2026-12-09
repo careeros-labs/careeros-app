@@ -44,10 +44,6 @@ const COMING: [title: string, words: string][] = [
     "Coming soon: choose which updates reach you, by email or on your phone, and when.",
   ],
   [
-    "Connected email",
-    "Coming soon: connect Gmail or Outlook so replies from employers and vendors show up here.",
-  ],
-  [
     "Autopilot",
     "Coming soon: decide what CareerOS may do for you on its own, and what always waits for you.",
   ],

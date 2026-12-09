@@ -911,6 +911,25 @@ export interface JobSearchOut {
   next_cursor: string | null;
 }
 
+export interface MailConnectOut {
+  /** Open this page (a full-page visit) to ask Google */
+  authorization_url: string;
+}
+
+export interface MailStatusOut {
+  /** The connected mailbox */
+  address: string | null;
+  /** This server has a Google client and this person may connect Gmail */
+  can_connect: boolean;
+  connected: boolean;
+  connected_at: string | null;
+  /** null until mail is read for the first time */
+  last_sync_at: string | null;
+  provider: 'google' | null;
+  /** What Google allowed; gmail.readonly = read only */
+  scopes: string[];
+}
+
 export type MeOutFlags = {[key: string]: boolean};
 
 export interface MeOut {
@@ -1641,6 +1660,17 @@ export type SearchJobsParams = {
    */
   limit?: number;
   cursor?: string | null;
+};
+
+export type DisconnectMailParams = {
+  /** Also delete the mail data CareerOS kept (none yet: mail is not read) */
+  delete_data?: boolean;
+};
+
+export type FinishGmailConnectParams = {
+  code?: string | null;
+  state?: string | null;
+  error?: string | null;
 };
 
 export type UnsubscribeFromAlertsParams = {
@@ -3739,6 +3769,428 @@ export const useTailorResume = <TError = ErrorOut,
       > => {
       return useMutation(getTailorResumeMutationOptions(options), queryClient);
     }
+
+export const getDisconnectMailUrl = (params?: DisconnectMailParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/mail?${stringifiedParams}` : `/api/v1/mail`
+}
+
+/**
+ * Forgets the connection here and asks Google to revoke it; done here even when Google cannot
+ * be reached. Already disconnected: 204 too.
+ * @summary Disconnect Mail
+ */
+export const disconnectMail = async (params?: DisconnectMailParams, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getDisconnectMailUrl(params),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDisconnectMailMutationKey = () => ['disconnectMail'] as const;
+
+export const getDisconnectMailMutationOptions = <TError = ErrorOut | HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof disconnectMail>>, TError,DisconnectMailMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof disconnectMail>>, TError,DisconnectMailMutationVariables, TContext> => {
+
+const mutationKey = getDisconnectMailMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof disconnectMail>>, DisconnectMailMutationVariables> = (props) => {
+          const {params} = props ?? {};
+
+          return  disconnectMail(params,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DisconnectMailMutationResult = NonNullable<Awaited<ReturnType<typeof disconnectMail>>>
+
+    export type DisconnectMailMutationError = ErrorOut | HTTPValidationError
+    export type DisconnectMailMutationVariables = {params?: DisconnectMailParams}
+
+    /**
+ * Forgets the connection here and asks Google to revoke it; done here even when Google cannot
+ * be reached. Already disconnected: 204 too.
+ * @summary Disconnect Mail
+ */
+export const useDisconnectMail = <TError = ErrorOut | HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof disconnectMail>>, TError,DisconnectMailMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof disconnectMail>>,
+        TError,
+        DisconnectMailMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDisconnectMailMutationOptions(options), queryClient);
+    }
+
+export const getFinishGmailConnectUrl = (params?: FinishGmailConnectParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/mail/callback/google?${stringifiedParams}` : `/api/v1/mail/callback/google`
+}
+
+/**
+ * Google sends the browser here. Connected: the refresh token is stored sealed and the browser
+ * goes to /settings?mail=connected. Otherwise /settings?mail_error= with one of not_configured,
+ * unauthenticated, acceptance_required, rate_limited, denied, bad_state, wrong_person,
+ * google_unavailable, bad_token, scope_missing, not_allowed.
+ * @summary Finish Gmail Connect
+ */
+export const finishGmailConnect = async (params?: FinishGmailConnectParams, options?: Parameters<typeof apiFetch>[1]): Promise<unknown> => {
+
+  return apiFetch<unknown>(getFinishGmailConnectUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getFinishGmailConnectQueryKey = (params?: FinishGmailConnectParams,) => {
+    return [
+    `/api/v1/mail/callback/google`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getFinishGmailConnectQueryOptions = <TData = Awaited<ReturnType<typeof finishGmailConnect>>, TError = void | ErrorOut | HTTPValidationError>(params?: FinishGmailConnectParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof finishGmailConnect>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getFinishGmailConnectQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof finishGmailConnect>>> = ({ signal }) => finishGmailConnect(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof finishGmailConnect>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type FinishGmailConnectQueryResult = NonNullable<Awaited<ReturnType<typeof finishGmailConnect>>>
+export type FinishGmailConnectQueryError = void | ErrorOut | HTTPValidationError
+
+
+/**
+ * Google sends the browser here. Connected: the refresh token is stored sealed and the browser
+ * goes to /settings?mail=connected. Otherwise /settings?mail_error= with one of not_configured,
+ * unauthenticated, acceptance_required, rate_limited, denied, bad_state, wrong_person,
+ * google_unavailable, bad_token, scope_missing, not_allowed.
+ * @summary Finish Gmail Connect
+ */
+export function useFinishGmailConnect<TData = Awaited<ReturnType<typeof finishGmailConnect>>, TError = void | ErrorOut | HTTPValidationError>(
+ params: undefined |  FinishGmailConnectParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof finishGmailConnect>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof finishGmailConnect>>,
+          TError,
+          Awaited<ReturnType<typeof finishGmailConnect>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Google sends the browser here. Connected: the refresh token is stored sealed and the browser
+ * goes to /settings?mail=connected. Otherwise /settings?mail_error= with one of not_configured,
+ * unauthenticated, acceptance_required, rate_limited, denied, bad_state, wrong_person,
+ * google_unavailable, bad_token, scope_missing, not_allowed.
+ * @summary Finish Gmail Connect
+ */
+export function useFinishGmailConnect<TData = Awaited<ReturnType<typeof finishGmailConnect>>, TError = void | ErrorOut | HTTPValidationError>(
+ params?: FinishGmailConnectParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof finishGmailConnect>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof finishGmailConnect>>,
+          TError,
+          Awaited<ReturnType<typeof finishGmailConnect>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Google sends the browser here. Connected: the refresh token is stored sealed and the browser
+ * goes to /settings?mail=connected. Otherwise /settings?mail_error= with one of not_configured,
+ * unauthenticated, acceptance_required, rate_limited, denied, bad_state, wrong_person,
+ * google_unavailable, bad_token, scope_missing, not_allowed.
+ * @summary Finish Gmail Connect
+ */
+export function useFinishGmailConnect<TData = Awaited<ReturnType<typeof finishGmailConnect>>, TError = void | ErrorOut | HTTPValidationError>(
+ params?: FinishGmailConnectParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof finishGmailConnect>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Google sends the browser here. Connected: the refresh token is stored sealed and the browser
+ * goes to /settings?mail=connected. Otherwise /settings?mail_error= with one of not_configured,
+ * unauthenticated, acceptance_required, rate_limited, denied, bad_state, wrong_person,
+ * google_unavailable, bad_token, scope_missing, not_allowed.
+ * @summary Finish Gmail Connect
+ */
+export function useFinishGmailConnect<TData = Awaited<ReturnType<typeof finishGmailConnect>>, TError = void | ErrorOut | HTTPValidationError>(
+ params?: FinishGmailConnectParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof finishGmailConnect>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getFinishGmailConnectQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getConnectGmailUrl = () => {
+
+
+
+
+  return `/api/v1/mail/connect/google`
+}
+
+/**
+ * The Google page that asks to read this person's Gmail (gmail.readonly only, offline,
+ * PKCE); the web app opens it as a full-page visit. 403 not_allowed when the person's address
+ * is not on CAREEROS_GMAIL_ALLOWED_EMAILS (empty = nobody); 503 not_configured without a
+ * Google client.
+ * @summary Connect Gmail
+ */
+export const connectGmail = async ( options?: Parameters<typeof apiFetch>[1]): Promise<MailConnectOut> => {
+
+  return apiFetch<MailConnectOut>(getConnectGmailUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getConnectGmailMutationKey = () => ['connectGmail'] as const;
+
+export const getConnectGmailMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof connectGmail>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof connectGmail>>, TError,void, TContext> => {
+
+const mutationKey = getConnectGmailMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof connectGmail>>, void> = () => {
+
+
+          return  connectGmail(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ConnectGmailMutationResult = NonNullable<Awaited<ReturnType<typeof connectGmail>>>
+
+    export type ConnectGmailMutationError = ErrorOut
+
+
+    /**
+ * The Google page that asks to read this person's Gmail (gmail.readonly only, offline,
+ * PKCE); the web app opens it as a full-page visit. 403 not_allowed when the person's address
+ * is not on CAREEROS_GMAIL_ALLOWED_EMAILS (empty = nobody); 503 not_configured without a
+ * Google client.
+ * @summary Connect Gmail
+ */
+export const useConnectGmail = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof connectGmail>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof connectGmail>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getConnectGmailMutationOptions(options), queryClient);
+    }
+
+export const getGetMailStatusUrl = () => {
+
+
+
+
+  return `/api/v1/mail/status`
+}
+
+/**
+ * Whether a mailbox is connected, which one, what Google allowed, and whether this person
+ * may connect one.
+ * @summary Get Mail Status
+ */
+export const getMailStatus = async ( options?: Parameters<typeof apiFetch>[1]): Promise<MailStatusOut> => {
+
+  return apiFetch<MailStatusOut>(getGetMailStatusUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetMailStatusQueryKey = () => {
+    return [
+    `/api/v1/mail/status`
+    ] as const;
+    }
+
+
+export const getGetMailStatusQueryOptions = <TData = Awaited<ReturnType<typeof getMailStatus>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMailStatus>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMailStatusQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMailStatus>>> = ({ signal }) => getMailStatus({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMailStatus>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetMailStatusQueryResult = NonNullable<Awaited<ReturnType<typeof getMailStatus>>>
+export type GetMailStatusQueryError = ErrorOut
+
+
+/**
+ * Whether a mailbox is connected, which one, what Google allowed, and whether this person
+ * may connect one.
+ * @summary Get Mail Status
+ */
+export function useGetMailStatus<TData = Awaited<ReturnType<typeof getMailStatus>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMailStatus>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMailStatus>>,
+          TError,
+          Awaited<ReturnType<typeof getMailStatus>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Whether a mailbox is connected, which one, what Google allowed, and whether this person
+ * may connect one.
+ * @summary Get Mail Status
+ */
+export function useGetMailStatus<TData = Awaited<ReturnType<typeof getMailStatus>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMailStatus>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMailStatus>>,
+          TError,
+          Awaited<ReturnType<typeof getMailStatus>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Whether a mailbox is connected, which one, what Google allowed, and whether this person
+ * may connect one.
+ * @summary Get Mail Status
+ */
+export function useGetMailStatus<TData = Awaited<ReturnType<typeof getMailStatus>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMailStatus>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Whether a mailbox is connected, which one, what Google allowed, and whether this person
+ * may connect one.
+ * @summary Get Mail Status
+ */
+export function useGetMailStatus<TData = Awaited<ReturnType<typeof getMailStatus>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMailStatus>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetMailStatusQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getGetMeUrl = () => {
 

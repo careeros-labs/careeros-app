@@ -108,6 +108,18 @@ class NotConfiguredError(AppError):
     message = "This sign-in option is not set up on this server."
 
 
+class MailNotConfiguredError(NotConfiguredError):
+    message = "Connecting Gmail is not set up on this server."
+
+
+class NotAllowedError(AppError):
+    """Open only to a list of people for now (for example Gmail: the founders)."""
+
+    status = 403
+    code = "not_allowed"
+    message = "This is not open to your account yet."
+
+
 class CsrfFailedError(AppError):
     status = 403
     code = "csrf_failed"
