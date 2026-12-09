@@ -18,8 +18,8 @@ from careeros_api.identity import Principal, account_of
 from careeros_api.platform import crypto
 from careeros_api.platform.crypto import Kek
 from careeros_api.platform.db import scoped_tx
-from careeros_api.platform.errors import ConsentRequiredError, NotFoundError, UrlNotAllowedError
-from careeros_api.platform.net import check_link
+from careeros_api.platform.errors import ConsentRequiredError, NotFoundError
+from careeros_api.platform.net import site_link
 from careeros_api.profile import repo
 from careeros_api.profile.resume_text import file_type, text_lines
 from careeros_api.profile.schemas import (
@@ -186,7 +186,8 @@ async def put_contact(
     for name, site in LINK_SITES.items():
         link = getattr(wanted, name)
         if link is not None:
-            _check_link(name, link, site)
+            link = site_link(link, name, site)
+            wanted = wanted.model_copy(update={name: link})
             if site and link[:7].lower() == "http://":
                 # These sites serve only https; a form should never get the http form.
                 wanted = wanted.model_copy(update={name: "https://" + link[7:]})
@@ -229,16 +230,6 @@ async def fill_snapshot(pool: AsyncConnectionPool, kek: Kek, who: Principal) -> 
         email=email,
         rate_expectation=next((by_term[t] for t in RATE_ORDER if t in by_term), None),
     )
-
-
-def _check_link(name: str, link: str, site: str | None) -> None:
-    """Shape and public address via check_link (no DNS: the link is only stored and shown)."""
-    try:
-        host = check_link(link).host
-    except UrlNotAllowedError as exc:
-        raise UrlNotAllowedError(field=name, **exc.details) from None
-    if site is not None and host != site and not host.endswith("." + site):
-        raise UrlNotAllowedError(field=name, reason=f"only {site} links")
 
 
 async def encrypt_existing(pool: AsyncConnectionPool, kek: Kek) -> tuple[int, int]:

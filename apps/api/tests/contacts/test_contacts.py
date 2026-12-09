@@ -123,7 +123,15 @@ def test_co_con_01_bad_contacts_are_refused(
 
 @pytest.mark.parametrize(
     "link",
-    ["https://example.com/in/priya", "javascript:alert(1)", "http://127.0.0.1/in/priya"],
+    [
+        "https://example.com/in/priya",
+        "javascript:alert(1)",
+        "http://127.0.0.1/in/priya",
+        "https://evil.com\\.linkedin.com/in/priya",
+        "https://evil.com%2elinkedin.com/in/priya",
+        "https://linkedin.com@evil.com/in/priya",
+        "https://EVIL.com\\.LinkedIn.com/in/priya",
+    ],
 )
 def test_co_con_01_linkedin_links_must_be_public_linkedin_pages(world: World, link: str) -> None:
     with signed_in_client("ravi@example.com") as client:
@@ -242,3 +250,22 @@ def test_co_con_01_not_signed_in_is_401(world: World) -> None:
         response = client.get(CONTACTS)
     assert response.status_code == 401
     assert response.json()["error"]["code"] == "unauthenticated"
+
+
+async def test_h7_a_link_can_never_join_two_workspaces(
+    ingest_pool: AsyncConnectionPool, world: World, admin_db: str
+) -> None:
+    marker = await seed(ingest_pool)
+    with signed_in_client("meera@example.com") as meera:
+        theirs = applications(meera, marker)[0]
+    with signed_in_client("ravi@example.com") as ravi:
+        mine = add(ravi)
+    # As the database admin, past the code and row-level security: the database itself refuses,
+    # whichever workspace the row claims.
+    for owner in (world.ravi, world.meera):
+        with psycopg.connect(admin_db) as conn, pytest.raises(psycopg.errors.ForeignKeyViolation):
+            conn.execute(
+                "INSERT INTO contact_applications (workspace_id, user_id, contact_id,"
+                " application_id) VALUES (%s, %s, %s, %s)",
+                (owner.workspace_id, owner.user_id, mine["id"], theirs["id"]),
+            )
