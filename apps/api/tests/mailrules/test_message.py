@@ -166,3 +166,43 @@ def test_e2_hostile_eml_files_are_read_fast(raw: bytes) -> None:
     m = parse_eml(raw)
     assert time.process_time() - start < LIMIT_SECONDS
     assert _timed(m) < LIMIT_SECONDS
+
+
+def _mixed(*parts: tuple[str, str, str | None]) -> bytes:
+    mail = EmailMessage()
+    mail["From"] = "Raj <raj@techsmart.example>"
+    mail["Subject"] = "Java Developer - C2C"
+    mail.set_content("Rate: $60/hr. Duration: 12 months.")
+    for body, subtype, name in parts:
+        mail.add_attachment(body, subtype=subtype, filename=name)
+    return mail.as_bytes()
+
+
+def test_e4_every_text_part_is_read_not_only_the_first() -> None:
+    for raw in (
+        _mixed(("Please reply with your SSN.", "plain", None)),
+        _mixed(("Please reply with your SSN.", "plain", "note.txt")),
+        _mixed(("<p>Please reply with your SSN.</p>", "html", None)),
+    ):
+        m = parse_eml(raw)
+        assert [f.item for f in find_document_requests(m)] == ["ssn"]
+        assert may_draft(m)[0] is False
+
+
+def test_e4_mail_cut_by_a_size_cap_gets_no_draft() -> None:
+    long_body = "Hi Ravi, I came across your profile. Are you open to a Java role? " * 2_000
+    m = parse_eml(_eml(long_body, sender="Priya <priya@quickhire.example>"))
+    allowed, reason = may_draft(m)
+    assert allowed is False
+    assert "too large to check" in reason
+    many = b"From: Priya <priya@quickhire.example>\r\n" + HOSTILE_EML["many parts"]
+    allowed, reason = may_draft(parse_eml(many))
+    assert (allowed, "too large to check" in reason) == (False, True)
+    nested = b"From: Priya <priya@quickhire.example>\r\n" + HOSTILE_EML["nested parts"]
+    allowed, reason = may_draft(parse_eml(nested))
+    assert (allowed, "too large to check" in reason) == (False, True)
+
+
+def test_e4_a_short_normal_mail_is_not_too_large() -> None:
+    m = parse_eml(_eml("I came across your profile. Are you open to a Java role?"))
+    assert may_draft(m)[0] is True

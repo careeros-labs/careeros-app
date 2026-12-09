@@ -2,7 +2,7 @@
 
 from careeros_api.jobs.quality import quality_flags
 from careeros_api.mailrules.documents import ITEM_NAMES, find_document_requests
-from careeros_api.mailrules.message import Message, visible_text
+from careeros_api.mailrules.message import Message, too_large, visible_text
 from careeros_api.mailrules.senders import sender_checks
 from careeros_api.mailrules.sorting import classify
 
@@ -17,6 +17,10 @@ def may_draft(message: Message) -> tuple[bool, str]:
             f"It asks for your {ITEM_NAMES[asks[0].item]}. CareerOS never drafts a reply to a"
             " request for ID, tax or bank papers: answer it yourself, and send such papers only"
             " after a written offer."
+        )
+    if too_large(message):
+        return False, (
+            "The mail is too large to check in full, so CareerOS offers no draft; read it yourself."
         )
     category = classify(message).category
     if category not in DRAFTABLE:

@@ -6,8 +6,7 @@ any pattern runs, and every pattern is linear, so hostile mail cannot make the r
 
 import email
 import re
-from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from email import policy
 from email.errors import HeaderParseError
@@ -47,6 +46,7 @@ class Message:
     attachments: tuple[Attachment, ...] = ()
     auto_reply: bool = False  # "Auto-Submitted: auto-replied": an answer a machine sent to you
     automatic: bool = False  # any sign a machine sent it (Auto-Submitted, Precedence, List-*)
+    truncated: bool = False  # a size, part or nesting limit stopped the reading early
 
 
 def parse_eml(raw: bytes) -> Message:
@@ -56,36 +56,61 @@ def parse_eml(raw: bytes) -> Message:
     # compat32 leaves header values as text: the newer header parser is slow and recursive
     # on hostile headers.
     try:
-        m = email.message_from_bytes(raw, policy=policy.compat32)
+        m, nested_too_deep = email.message_from_bytes(raw, policy=policy.compat32), False
     except RecursionError:  # parts nested thousands deep: only the headers are read
-        m = BytesParser(policy=policy.compat32).parsebytes(raw, headersonly=True)
+        m, nested_too_deep = BytesParser(policy=policy.compat32).parsebytes(raw, True), True
         m.set_payload("")
-    plain: EmailPart | None = None
-    html: EmailPart | None = None
-    attachments: list[Attachment] = []
-    for part in _parts(m):
-        kind, name = part.get_content_type(), _filename(part)
-        if kind == "text/plain" and not name and plain is None:
-            plain = part
-        elif kind == "text/html" and not name and html is None:
-            html = part
-        elif (kind == "text/calendar" or name) and len(attachments) < MAX_ATTACHMENTS:
-            attachments.append(_attachment(part, kind, name))
+    body = _Body()
+    parts, cut = _parts(m)
+    for part in parts:
+        body.add(part)
+    text, text_cut = _joined(body.plain)
+    html, html_cut = _joined(body.html)
     auto = _header(m, "auto-submitted").lower()
     return Message(
         sender=_header(m, "from"),
         subject=_header(m, "subject"),
-        text=_content(plain) if plain else "",
-        html=_content(html) if html else "",
+        text=text,
+        html=html,
         reply_to=_header(m, "reply-to"),
         to=_header(m, "to"),
         date=_date(_header(m, "date")),
-        attachments=tuple(attachments),
+        attachments=tuple(body.attachments),
         auto_reply=auto.startswith("auto-replied"),
         automatic=auto not in ("", "no")
         or bool(_header(m, "x-autoreply") or _header(m, "list-unsubscribe"))
         or _header(m, "precedence").lower() in ("bulk", "list", "junk"),
+        truncated=nested_too_deep or cut or text_cut or html_cut or body.cut,
     )
+
+
+@dataclass
+class _Body:
+    """Every text part is read: the second plain part or a note.txt can carry the request."""
+
+    plain: list[str] = field(default_factory=list)
+    html: list[str] = field(default_factory=list)
+    attachments: list[Attachment] = field(default_factory=list)
+    cut: bool = False
+
+    def add(self, part: EmailPart) -> None:
+        kind, name = part.get_content_type(), _filename(part)
+        if kind == "text/html":
+            self.html.append(self._text(part))
+        elif kind.startswith("text/") and kind != "text/calendar":
+            self.plain.append(self._text(part))
+        if (kind == "text/calendar" or name) and len(self.attachments) < MAX_ATTACHMENTS:
+            self.attachments.append(_attachment(part, kind, name))
+
+    def _text(self, part: EmailPart) -> str:
+        text, cut = _content(part)
+        self.cut |= cut
+        return text
+
+
+def _joined(texts: list[str]) -> tuple[str, bool]:
+    joined = "\n".join(texts)
+    return joined[:MAX_TEXT], len(joined) > MAX_TEXT
 
 
 def address_of(header: str) -> tuple[str, str]:
@@ -97,10 +122,11 @@ def address_of(header: str) -> tuple[str, str]:
     return name, address.lower()
 
 
-def _parts(m: EmailPart) -> Iterator[EmailPart]:
+def _parts(m: EmailPart) -> tuple[list[EmailPart], bool]:
     """The leaf parts, without recursion (hostile mail nests thousands of levels), at most
-    MAX_PARTS of them, each with its type headers cut to MAX_HEADER."""
-    stack, seen = [m], 0
+    MAX_PARTS of them, each with its type headers cut to MAX_HEADER; and whether some were
+    left unread."""
+    stack, seen, leaves = [m], 0, list[EmailPart]()
     while stack and seen < MAX_PARTS:
         part, seen = stack.pop(), seen + 1
         for name in ("content-type", "content-disposition"):
@@ -110,7 +136,8 @@ def _parts(m: EmailPart) -> Iterator[EmailPart]:
         if isinstance(payload, list):
             stack.extend(p for p in reversed(payload) if isinstance(p, EmailPart))
         else:
-            yield part
+            leaves.append(part)
+    return leaves, bool(stack)
 
 
 def _header(m: EmailPart, name: str) -> str:
@@ -128,15 +155,17 @@ def _filename(part: EmailPart) -> str:
         return ""
 
 
-def _content(part: EmailPart) -> str:
+def _content(part: EmailPart) -> tuple[str, bool]:
+    """The part's text, and whether it was cut at MAX_TEXT."""
     payload = part.get_payload(decode=True)
     if not isinstance(payload, bytes):
-        return ""
+        return "", False
     data = payload[: MAX_TEXT * 4]  # at most 4 bytes a character
     try:
-        return data.decode(part.get_content_charset() or "utf-8", "replace")[:MAX_TEXT]
+        text = data.decode(part.get_content_charset() or "utf-8", "replace")
     except LookupError:  # an unknown character set
-        return data.decode("utf-8", "replace")[:MAX_TEXT]
+        text = data.decode("utf-8", "replace")
+    return text[:MAX_TEXT], len(text) > MAX_TEXT or len(payload) > len(data)
 
 
 def _attachment(part: EmailPart, kind: str, name: str) -> Attachment:
@@ -210,6 +239,17 @@ def visible_text(message: Message) -> str:
     if message.html.strip():
         return html_to_text(drop_hidden(drop_style_script(message.html[:MAX_TEXT])))[:RULES_TEXT]
     return message.text[:RULES_TEXT]
+
+
+def too_large(message: Message) -> bool:
+    """True when some of the mail lies beyond what the rules read, so a check could miss it."""
+    html = html_to_text(drop_style_script(message.html[:MAX_TEXT])) if message.html else ""
+    return (
+        message.truncated
+        or len(message.text) > RULES_TEXT
+        or len(message.html) > MAX_TEXT
+        or len(html) > RULES_TEXT
+    )
 
 
 def all_text(message: Message) -> str:
