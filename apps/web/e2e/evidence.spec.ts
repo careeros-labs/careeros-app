@@ -35,5 +35,7 @@ test("Ravi brings a resume line in as a draft, confirms it, and adds a story", a
     "What I built: Built nightly pipelines in Spark",
   );
   await expect(page.getByRole("link", { name: "Download case studies as JSON" })).toBeVisible();
+  const spoken = page.getByRole("list", { name: "Say it out loud" });
+  await expect(spoken).toContainText("30 seconds: Built nightly pipelines in Spark for 40 teams.");
   await expectNoSeriousAccessibilityProblems(page);
 });
