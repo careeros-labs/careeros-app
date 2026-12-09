@@ -49,9 +49,13 @@ export function useReloadMoney() {
     queryClient.invalidateQueries({
       predicate: ({ queryKey: [url] }) =>
         typeof url === "string" &&
-        ["/api/v1/offers", "/api/v1/contracts", "/api/v1/invoices", "/api/v1/timesheets"].some(
-          (prefix) => url.startsWith(prefix),
-        ),
+        [
+          "/api/v1/offers",
+          "/api/v1/contracts",
+          "/api/v1/invoices",
+          "/api/v1/timesheets",
+          "/api/v1/insurance",
+        ].some((prefix) => url.startsWith(prefix)),
     });
 }
 
