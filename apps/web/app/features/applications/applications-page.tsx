@@ -14,6 +14,7 @@ import { Chip } from "../../components/chip";
 import { NoAccess, isForbidden } from "../../lib/no-access";
 import { STAGE_LABELS } from "../../lib/stages";
 import { PageHeader } from "../../shell/page-header";
+import { useApplicationContracts } from "../money/contract-columns";
 import { placeById } from "../../shell/places";
 import { ApplicationsBoard, ApplicationsTable } from "./application-views";
 import { InterviewsTab } from "./interviews-tab";
@@ -52,6 +53,7 @@ export function ApplicationsPage() {
   const interviews = url.get("tab") === "interviews";
   const tab: Tab = url.get("tab") === "closed" ? "closed" : "active";
   const view = url.get("view") === "board" ? "board" : "table";
+  const withContracts = url.get("contract") === "1";
   const pages = useApplicationPages(tab, view, !interviews);
   const queryClient = useQueryClient();
 
@@ -82,7 +84,7 @@ export function ApplicationsPage() {
   }
 
   // The default value leaves the URL, so the plain /applications link stays the same page.
-  function choose(key: "tab" | "view", value: string, fallback: string) {
+  function choose(key: "tab" | "view" | "contract", value: string, fallback: string) {
     setUrl((current) => {
       const next = new URLSearchParams(current);
       if (value === fallback) next.delete(key);
@@ -90,6 +92,13 @@ export function ApplicationsPage() {
       return next;
     });
   }
+
+  const items = pages.data?.pages.flatMap((page) => page.items) ?? [];
+  const showContracts = withContracts && view === "table" && !interviews;
+  const contracts = useApplicationContracts(
+    items.map((application) => application.id),
+    showContracts,
+  );
 
   if (me.data && !me.data.flags.tracker) {
     return (
@@ -100,7 +109,6 @@ export function ApplicationsPage() {
     );
   }
 
-  const items = pages.data?.pages.flatMap((page) => page.items) ?? [];
   const views = { onMoved: showMoved, items };
 
   return (
@@ -133,6 +141,14 @@ export function ApplicationsPage() {
           <Chip selected={view === "board"} onClick={() => choose("view", "board", "table")}>
             Board
           </Chip>
+          {view === "table" && (
+            <Chip
+              selected={withContracts}
+              onClick={() => choose("contract", withContracts ? "" : "1", "")}
+            >
+              Contract details
+            </Chip>
+          )}
         </fieldset>
       </div>
       <output className="block">
@@ -179,7 +195,7 @@ export function ApplicationsPage() {
       ) : view === "board" ? (
         <ApplicationsBoard {...views} stages={stagesIn(tab)} />
       ) : (
-        <ApplicationsTable {...views} />
+        <ApplicationsTable {...views} contracts={showContracts ? contracts : undefined} />
       )}
       {!interviews && pages.hasNextPage && (
         <div className="mt-4">

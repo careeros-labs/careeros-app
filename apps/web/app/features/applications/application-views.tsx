@@ -1,9 +1,10 @@
-import type { ApplicationOut } from "@careeros/api-client";
+import type { ApplicationOut, ContractOut } from "@careeros/api-client";
 import { Fragment, useState } from "react";
 import { Link } from "react-router";
 
 import { daysAgo } from "../../lib/days-ago";
 import { STAGE_LABELS } from "../../lib/stages";
+import { ContractCells, ContractHeaders } from "../money/contract-columns";
 import { RoundsPanel } from "./rounds-panel";
 import { StageSelect } from "./stage-select";
 import { TimelinePanel } from "./timeline-panel";
@@ -13,8 +14,14 @@ type ViewProps = {
   onMoved: (updated: ApplicationOut, from: ApplicationOut["stage"]) => void;
 };
 
-export function ApplicationsTable({ items, onMoved }: ViewProps) {
+/** `contracts` (by application id) adds the contract columns; leave it out to hide them. */
+export function ApplicationsTable({
+  items,
+  onMoved,
+  contracts,
+}: ViewProps & { contracts?: Map<string, ContractOut> }) {
   const [now] = useState(() => new Date());
+  const columns = contracts ? 10 : 6;
   const [open, setOpen] = useState<string | null>(null);
   const [timeline, setTimeline] = useState<string | null>(null);
   return (
@@ -27,6 +34,7 @@ export function ApplicationsTable({ items, onMoved }: ViewProps) {
             <th className="px-3 py-2 font-medium">Company</th>
             <th className="px-3 py-2 font-medium">Stage</th>
             <th className="px-3 py-2 font-medium">Changed</th>
+            {contracts && <ContractHeaders />}
             <th className="px-3 py-2 font-medium">Interviews</th>
             <th className="px-3 py-2 font-medium">History</th>
           </tr>
@@ -54,6 +62,7 @@ export function ApplicationsTable({ items, onMoved }: ViewProps) {
                 <td className="px-3 py-2 text-small text-muted">
                   {daysAgo(application.stage_changed_at, now)}
                 </td>
+                {contracts && <ContractCells contract={contracts.get(application.id)} />}
                 <td className="px-3 py-2">
                   <button
                     type="button"
@@ -81,14 +90,14 @@ export function ApplicationsTable({ items, onMoved }: ViewProps) {
               </tr>
               {open === application.id && (
                 <tr id={`rounds-${application.id}`}>
-                  <td colSpan={6} className="px-3">
+                  <td colSpan={columns} className="px-3">
                     <RoundsPanel application={application} />
                   </td>
                 </tr>
               )}
               {timeline === application.id && (
                 <tr id={`timeline-${application.id}`}>
-                  <td colSpan={6} className="px-3">
+                  <td colSpan={columns} className="px-3">
                     <TimelinePanel application={application} />
                   </td>
                 </tr>
