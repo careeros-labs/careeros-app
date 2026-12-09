@@ -632,6 +632,31 @@ export interface CoverLetterIn {
 }
 
 /**
+ * Something the person said they would do, e.g. send a code sample by Friday.
+ */
+export interface DebriefPromise {
+  done?: boolean;
+  due_on?: string | null;
+  /**
+     * @minLength 1
+     * @maxLength 300
+     */
+  text: string;
+}
+
+/**
+ * Written after the round: what went well, the questions asked (one per line), one topic
+ * for the thank-you note, and the promises made.
+ */
+export interface Debrief {
+  /** @maxItems 20 */
+  promises?: DebriefPromise[];
+  questions?: string | null;
+  topic?: string | null;
+  went_well?: string | null;
+}
+
+/**
  * A pending account deletion: everything is erased at due_at unless it is cancelled first.
  */
 export interface DeletionOut {
@@ -1065,6 +1090,16 @@ export interface InsightsOut {
   weekly: WeekCount[];
 }
 
+export type InterviewOutChecklistItem = typeof InterviewOutChecklistItem[keyof typeof InterviewOutChecklistItem];
+
+
+export const InterviewOutChecklistItem = {
+  id_ready: 'id_ready',
+  camera_on: 'camera_on',
+  quiet_room: 'quiet_room',
+  no_ai: 'no_ai',
+} as const;
+
 export type InterviewOutFormat = typeof InterviewOutFormat[keyof typeof InterviewOutFormat] | null;
 
 
@@ -1102,7 +1137,9 @@ export const InterviewOutRoundType = {
  */
 export interface InterviewOut {
   application_id: string;
+  checklist?: InterviewOutChecklistItem[];
   created_at: string;
+  debrief?: Debrief | null;
   ends_at: string | null;
   format: InterviewOutFormat;
   id: string;
@@ -2484,6 +2521,16 @@ export interface RoundIn {
   with_whom?: string | null;
 }
 
+export type RoundOutChecklistItem = typeof RoundOutChecklistItem[keyof typeof RoundOutChecklistItem];
+
+
+export const RoundOutChecklistItem = {
+  id_ready: 'id_ready',
+  camera_on: 'camera_on',
+  quiet_room: 'quiet_room',
+  no_ai: 'no_ai',
+} as const;
+
 export type RoundOutFormat = typeof RoundOutFormat[keyof typeof RoundOutFormat] | null;
 
 
@@ -2518,7 +2565,9 @@ export const RoundOutRoundType = {
 
 export interface RoundOut {
   application_id: string;
+  checklist?: RoundOutChecklistItem[];
   created_at: string;
+  debrief?: Debrief | null;
   ends_at: string | null;
   format: RoundOutFormat;
   id: string;
@@ -2575,6 +2624,8 @@ export const RoundUpdateInRoundType = {
  * other_tz and outcome cannot be null.
  */
 export interface RoundUpdateIn {
+  checklist?: ('id_ready' | 'camera_on' | 'quiet_room' | 'no_ai')[] | null;
+  debrief?: Debrief | null;
   ends_at?: string | null;
   format?: RoundUpdateInFormat;
   location?: string | null;
@@ -2850,6 +2901,42 @@ export interface SavedSearchPatch {
   frequency?: SavedSearchPatchFrequency;
   name?: string | null;
   notify?: boolean | null;
+}
+
+export interface SignalGroup {
+  interview: Rate;
+  label: string;
+  offer: Rate;
+  reply: Rate;
+  sent: number;
+  value: string;
+}
+
+export type SignalRowSignal = typeof SignalRowSignal[keyof typeof SignalRowSignal];
+
+
+export const SignalRowSignal = {
+  fit: 'fit',
+  sponsorship: 'sponsorship',
+  poster: 'poster',
+} as const;
+
+export interface SignalRow {
+  /** Most applications first */
+  groups: SignalGroup[];
+  signal: SignalRowSignal;
+  title: string;
+}
+
+/**
+ * Applications sent in the last `days`, grouped by each signal their job showed, with what
+ * followed. Read only.
+ */
+export interface SignalOutcomesOut {
+  applications: number;
+  days: number;
+  note: string;
+  signals: SignalRow[];
 }
 
 export type SourceHealthStatus = typeof SourceHealthStatus[keyof typeof SourceHealthStatus];
@@ -3346,6 +3433,35 @@ export interface VendorPatch {
   notes?: string | null;
 }
 
+export type WhatIfChangeKey = typeof WhatIfChangeKey[keyof typeof WhatIfChangeKey];
+
+
+export const WhatIfChangeKey = {
+  hybrid: 'hybrid',
+  any_job_type: 'any_job_type',
+  any_tax_term: 'any_tax_term',
+  any_level: 'any_level',
+  lower_pay: 'lower_pay',
+} as const;
+
+export interface WhatIfChange {
+  examples: string[];
+  key: WhatIfChangeKey;
+  more: number;
+  text: string;
+}
+
+/**
+ * Strong matches (excellent or good fit) among the jobs first seen in the last `days`, and
+ * how many more each change to the default profile's preferences would bring. Nothing is saved.
+ * A change shows only when it would loosen something the person set.
+ */
+export interface WhatIfOut {
+  changes: WhatIfChange[];
+  days: number;
+  matches: number;
+}
+
 export type ListApplicationsParams = {
   stage?: ('saved' | 'applied' | 'submitted_by_vendor' | 'screening' | 'assessment' | 'interview' | 'offer' | 'negotiating' | 'accepted' | 'rejected' | 'withdrawn' | 'ghosted')[] | null;
   /**
@@ -3388,6 +3504,10 @@ export type ListContractsParams = {
 };
 
 export type GetInsightsParams = {
+  days?: Period;
+};
+
+export type GetSignalOutcomesParams = {
   days?: Period;
 };
 
@@ -6885,6 +7005,256 @@ export function useGetInsights<TData = Awaited<ReturnType<typeof getInsights>>, 
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetInsightsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetSignalOutcomesUrl = (params?: GetSignalOutcomesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/insights/signals?${stringifiedParams}` : `/api/v1/insights/signals`
+}
+
+/**
+ * For each signal a job showed (fit, sponsorship in the posting, who posted it): the replies,
+ * interviews and offers that followed the applications you sent. Read only.
+ * @summary Get Signal Outcomes
+ */
+export const getSignalOutcomes = async (params?: GetSignalOutcomesParams, options?: Parameters<typeof apiFetch>[1]): Promise<SignalOutcomesOut> => {
+
+  return apiFetch<SignalOutcomesOut>(getGetSignalOutcomesUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetSignalOutcomesQueryKey = (params?: GetSignalOutcomesParams,) => {
+    return [
+    `/api/v1/insights/signals`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetSignalOutcomesQueryOptions = <TData = Awaited<ReturnType<typeof getSignalOutcomes>>, TError = ErrorOut>(params?: GetSignalOutcomesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSignalOutcomes>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetSignalOutcomesQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSignalOutcomes>>> = ({ signal }) => getSignalOutcomes(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSignalOutcomes>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetSignalOutcomesQueryResult = NonNullable<Awaited<ReturnType<typeof getSignalOutcomes>>>
+export type GetSignalOutcomesQueryError = ErrorOut
+
+
+/**
+ * For each signal a job showed (fit, sponsorship in the posting, who posted it): the replies,
+ * interviews and offers that followed the applications you sent. Read only.
+ * @summary Get Signal Outcomes
+ */
+export function useGetSignalOutcomes<TData = Awaited<ReturnType<typeof getSignalOutcomes>>, TError = ErrorOut>(
+ params: undefined |  GetSignalOutcomesParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSignalOutcomes>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSignalOutcomes>>,
+          TError,
+          Awaited<ReturnType<typeof getSignalOutcomes>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * For each signal a job showed (fit, sponsorship in the posting, who posted it): the replies,
+ * interviews and offers that followed the applications you sent. Read only.
+ * @summary Get Signal Outcomes
+ */
+export function useGetSignalOutcomes<TData = Awaited<ReturnType<typeof getSignalOutcomes>>, TError = ErrorOut>(
+ params?: GetSignalOutcomesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSignalOutcomes>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSignalOutcomes>>,
+          TError,
+          Awaited<ReturnType<typeof getSignalOutcomes>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * For each signal a job showed (fit, sponsorship in the posting, who posted it): the replies,
+ * interviews and offers that followed the applications you sent. Read only.
+ * @summary Get Signal Outcomes
+ */
+export function useGetSignalOutcomes<TData = Awaited<ReturnType<typeof getSignalOutcomes>>, TError = ErrorOut>(
+ params?: GetSignalOutcomesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSignalOutcomes>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * For each signal a job showed (fit, sponsorship in the posting, who posted it): the replies,
+ * interviews and offers that followed the applications you sent. Read only.
+ * @summary Get Signal Outcomes
+ */
+export function useGetSignalOutcomes<TData = Awaited<ReturnType<typeof getSignalOutcomes>>, TError = ErrorOut>(
+ params?: GetSignalOutcomesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSignalOutcomes>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetSignalOutcomesQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetWhatIfUrl = () => {
+
+
+
+
+  return `/api/v1/insights/what-if`
+}
+
+/**
+ * How many more strong matches (excellent or good fit) the last 7 days of jobs would give if
+ * one saved preference were looser: workplace, job type, tax term, level or 10% lower pay. Read
+ * only: it scores a copy and saves nothing.
+ * @summary Get What If
+ */
+export const getWhatIf = async ( options?: Parameters<typeof apiFetch>[1]): Promise<WhatIfOut> => {
+
+  return apiFetch<WhatIfOut>(getGetWhatIfUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetWhatIfQueryKey = () => {
+    return [
+    `/api/v1/insights/what-if`
+    ] as const;
+    }
+
+
+export const getGetWhatIfQueryOptions = <TData = Awaited<ReturnType<typeof getWhatIf>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWhatIf>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetWhatIfQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getWhatIf>>> = ({ signal }) => getWhatIf({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getWhatIf>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetWhatIfQueryResult = NonNullable<Awaited<ReturnType<typeof getWhatIf>>>
+export type GetWhatIfQueryError = ErrorOut
+
+
+/**
+ * How many more strong matches (excellent or good fit) the last 7 days of jobs would give if
+ * one saved preference were looser: workplace, job type, tax term, level or 10% lower pay. Read
+ * only: it scores a copy and saves nothing.
+ * @summary Get What If
+ */
+export function useGetWhatIf<TData = Awaited<ReturnType<typeof getWhatIf>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWhatIf>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getWhatIf>>,
+          TError,
+          Awaited<ReturnType<typeof getWhatIf>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * How many more strong matches (excellent or good fit) the last 7 days of jobs would give if
+ * one saved preference were looser: workplace, job type, tax term, level or 10% lower pay. Read
+ * only: it scores a copy and saves nothing.
+ * @summary Get What If
+ */
+export function useGetWhatIf<TData = Awaited<ReturnType<typeof getWhatIf>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWhatIf>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getWhatIf>>,
+          TError,
+          Awaited<ReturnType<typeof getWhatIf>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * How many more strong matches (excellent or good fit) the last 7 days of jobs would give if
+ * one saved preference were looser: workplace, job type, tax term, level or 10% lower pay. Read
+ * only: it scores a copy and saves nothing.
+ * @summary Get What If
+ */
+export function useGetWhatIf<TData = Awaited<ReturnType<typeof getWhatIf>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWhatIf>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * How many more strong matches (excellent or good fit) the last 7 days of jobs would give if
+ * one saved preference were looser: workplace, job type, tax term, level or 10% lower pay. Read
+ * only: it scores a copy and saves nothing.
+ * @summary Get What If
+ */
+export function useGetWhatIf<TData = Awaited<ReturnType<typeof getWhatIf>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWhatIf>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetWhatIfQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

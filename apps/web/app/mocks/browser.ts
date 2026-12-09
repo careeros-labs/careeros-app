@@ -372,6 +372,110 @@ export const worker = setupWorker(
     statusDates.clear();
     return new HttpResponse(null, { status: 204 });
   }),
+  // Fixed demo numbers; the API scores the week's jobs with a looser copy of the preferences.
+  http.get("/api/v1/insights/what-if", () =>
+    HttpResponse.json({
+      days: 7,
+      matches: 3,
+      changes: [
+        {
+          key: "any_tax_term",
+          text: "If any tax term were fine",
+          more: 2,
+          examples: ["Data Engineer (W2)", "Analytics Engineer"],
+        },
+        { key: "lower_pay", text: "If your lowest pay were 10% lower", more: 0, examples: [] },
+      ],
+    }),
+  ),
+  // Signal outcomes: fixed demo numbers.
+  http.get("/api/v1/insights/signals", ({ request }) =>
+    HttpResponse.json({
+      days: Number(new URL(request.url).searchParams.get("days") ?? 90),
+      applications: 9,
+      signals: [
+        {
+          signal: "fit",
+          title: "Fit",
+          groups: [
+            {
+              value: "excellent",
+              label: "Excellent fit",
+              sent: 5,
+              reply: {
+                numerator: 3,
+                denominator: 5,
+                rate: null,
+                wilson_low: null,
+                wilson_high: null,
+                enough_data: false,
+                maturity: "still_open",
+                text: "3 of 5",
+              },
+              interview: {
+                numerator: 2,
+                denominator: 5,
+                rate: null,
+                wilson_low: null,
+                wilson_high: null,
+                enough_data: false,
+                maturity: "still_open",
+                text: "2 of 5",
+              },
+              offer: {
+                numerator: 0,
+                denominator: 5,
+                rate: null,
+                wilson_low: null,
+                wilson_high: null,
+                enough_data: false,
+                maturity: "still_open",
+                text: "0 of 5",
+              },
+            },
+            {
+              value: "fair",
+              label: "Fair fit",
+              sent: 4,
+              reply: {
+                numerator: 1,
+                denominator: 4,
+                rate: null,
+                wilson_low: null,
+                wilson_high: null,
+                enough_data: false,
+                maturity: "still_open",
+                text: "1 of 4",
+              },
+              interview: {
+                numerator: 0,
+                denominator: 4,
+                rate: null,
+                wilson_low: null,
+                wilson_high: null,
+                enough_data: false,
+                maturity: "still_open",
+                text: "0 of 4",
+              },
+              offer: {
+                numerator: 0,
+                denominator: 4,
+                rate: null,
+                wilson_low: null,
+                wilson_high: null,
+                enough_data: false,
+                maturity: "still_open",
+                text: "0 of 4",
+              },
+            },
+          ],
+        },
+        { signal: "sponsorship", title: "Sponsorship in the posting", groups: [] },
+        { signal: "poster", title: "Who posted it", groups: [] },
+      ],
+      note: "Fit is scored with your profile as it is now, not as it was when you applied.",
+    }),
+  ),
   http.get("/api/v1/insights", ({ request }) => {
     const days = new URL(request.url).searchParams.get("days");
     return HttpResponse.json(
