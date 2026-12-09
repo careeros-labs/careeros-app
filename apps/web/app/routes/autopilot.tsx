@@ -1,6 +1,7 @@
 import { useSearchParams } from "react-router";
 
 import { Chip } from "../components/chip";
+import { AutopilotRuns } from "../features/autopilot/autopilot-runs";
 import { WeeklyReview } from "../features/insights/weekly-review";
 import { PageHeader } from "../shell/page-header";
 import { placeById } from "../shell/places";
@@ -33,7 +34,7 @@ export default function Autopilot() {
           Autopilot runs
         </Chip>
       </fieldset>
-      {runs ? <p className="text-muted">Autopilot runs: coming soon.</p> : <WeeklyReview />}
+      {runs ? <AutopilotRuns /> : <WeeklyReview />}
     </>
   );
 }

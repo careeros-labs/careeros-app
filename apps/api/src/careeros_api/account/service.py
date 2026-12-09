@@ -21,6 +21,8 @@ from psycopg_pool import AsyncConnectionPool
 from careeros_api.account import repo
 from careeros_api.account.schemas import DeletionOut, ExportOut, ExportStatus
 from careeros_api.applications import list_applications, timeline
+from careeros_api.autopilot import get_settings as autopilot_settings
+from careeros_api.autopilot import list_runs as autopilot_runs
 from careeros_api.followups import get_waits
 from careeros_api.identity import Principal, account_of
 from careeros_api.interviews import rounds_of_application
@@ -134,6 +136,10 @@ async def build_export(pool: AsyncConnectionPool, kek: Kek, who: Principal, now:
         "resumes": resumes,
         "applications": await _applications(pool, kek, who),
         "follow_up_settings": (await get_waits(pool, who)).model_dump(mode="json"),
+        "autopilot": {
+            "settings": (await autopilot_settings(pool, who)).model_dump(mode="json"),
+            "runs": await _autopilot_runs(pool, who),
+        },
         "saved_searches": [s.model_dump(mode="json") for s in await list_searches(pool, who)],
         "consents": consents,
         "captured_jobs": captured,
@@ -156,6 +162,18 @@ async def _applications(
                 | {"interview_rounds": rounds.model_dump(mode="json")["items"]}
                 | {"timeline": events.model_dump(mode="json")["items"]}
             )
+        if page.next_cursor is None:
+            return found
+        cursor = page.next_cursor
+
+
+async def _autopilot_runs(pool: AsyncConnectionPool, who: Principal) -> list[dict[str, Any]]:
+    # same shape as _applications: every page of the list
+    found: list[dict[str, Any]] = []
+    cursor = None
+    while True:
+        page = await autopilot_runs(pool, who, None, cursor, MAX_LIMIT)
+        found += [run.model_dump(mode="json") for run in page.items]
         if page.next_cursor is None:
             return found
         cursor = page.next_cursor

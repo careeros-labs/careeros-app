@@ -1,0 +1,160 @@
+"""SQL for autopilot. Runs as careeros_app inside the user's workspace; every query also filters
+on the workspace and the person."""
+
+from datetime import datetime
+from typing import Any
+from uuid import UUID
+
+from psycopg import AsyncConnection, sql
+from psycopg.rows import dict_row
+
+_SETTINGS = (
+    "mode",
+    "daily_cap",
+    "company_cap",
+    "max_age_days",
+    "min_fit",
+    "tax_terms",
+    "pause_until",
+)
+_RUN = sql.SQL(
+    "SELECT r.id, r.state, r.reason, r.version, r.created_at, r.updated_at, r.job_id,"
+    " j.title AS job_title, j.apply_url AS job_apply_url,"
+    # A captured job has no shared company; it shows the name its page gave.
+    " coalesce(c.name, f.facts->'company_as_given'->>'value') AS company_name"
+    " FROM autopilot_runs r JOIN jobs j ON j.id = r.job_id"
+    " LEFT JOIN companies c ON c.id = j.company_id LEFT JOIN job_facts f ON f.job_id = j.id"
+    " WHERE r.workspace_id = %s AND r.user_id = %s"
+)
+
+
+async def settings(
+    conn: AsyncConnection, workspace_id: UUID, user_id: UUID, *, lock: bool = False
+) -> dict[str, Any] | None:
+    """lock: hold the row until the transaction ends, so two Prepares run one after another."""
+    query = sql.SQL(
+        "SELECT {} FROM autopilot_settings WHERE workspace_id = %s AND user_id = %s{}"
+    ).format(
+        sql.SQL(", ").join(map(sql.Identifier, _SETTINGS)),
+        sql.SQL(" FOR UPDATE" if lock else ""),
+    )
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(query, (workspace_id, user_id))
+        return await cur.fetchone()
+
+
+async def save_settings(
+    conn: AsyncConnection, workspace_id: UUID, user_id: UUID, values: dict[str, Any]
+) -> None:
+    names = [sql.Identifier(name) for name in _SETTINGS]
+    query = sql.SQL(
+        "INSERT INTO autopilot_settings (workspace_id, user_id, {cols})"
+        " VALUES (%(workspace_id)s, %(user_id)s, {vals})"
+        " ON CONFLICT (workspace_id, user_id) DO UPDATE SET ({cols}, updated_at) ="
+        " ({excluded}, now())"
+    ).format(
+        cols=sql.SQL(", ").join(names),
+        vals=sql.SQL(", ").join(sql.Placeholder(name) for name in _SETTINGS),
+        excluded=sql.SQL(", ").join(sql.SQL("EXCLUDED.{}").format(n) for n in names),
+    )
+    await conn.execute(query, {**values, "workspace_id": workspace_id, "user_id": user_id})
+
+
+async def runs_made_with(
+    conn: AsyncConnection, workspace_id: UUID, user_id: UUID, key: UUID
+) -> list[dict[str, Any]]:
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(
+            _RUN + sql.SQL(" AND r.prepare_key = %s ORDER BY r.id"), (workspace_id, user_id, key)
+        )
+        return await cur.fetchall()
+
+
+async def run_history(
+    conn: AsyncConnection, workspace_id: UUID, user_id: UUID, since: datetime
+) -> list[dict[str, Any]]:
+    """Every job the person ever had a run for, and whether that run counts toward today's caps
+    (made since `since`, not skipped or failed), with its company for the per-company cap."""
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(
+            "SELECT r.job_id, (r.created_at > %s AND r.state NOT IN ('skipped', 'failed'))"
+            " AS counts, coalesce(j.company_id::text,"
+            " lower(trim(f.facts->'company_as_given'->>'value'))) AS company"
+            " FROM autopilot_runs r JOIN jobs j ON j.id = r.job_id"
+            " LEFT JOIN job_facts f ON f.job_id = j.id"
+            " WHERE r.workspace_id = %s AND r.user_id = %s",
+            (since, workspace_id, user_id),
+        )
+        return await cur.fetchall()
+
+
+async def next_interview(
+    conn: AsyncConnection, workspace_id: UUID, user_id: UUID, start: datetime, end: datetime
+) -> datetime | None:
+    cur = await conn.execute(
+        "SELECT min(starts_at) FROM interview_rounds WHERE workspace_id = %s AND user_id = %s"
+        " AND starts_at BETWEEN %s AND %s",
+        (workspace_id, user_id, start, end),
+    )
+    row = await cur.fetchone()
+    return row[0] if row else None
+
+
+async def add_run(conn: AsyncConnection, values: dict[str, Any]) -> None:
+    await conn.execute(
+        "INSERT INTO autopilot_runs (workspace_id, user_id, job_id, state, reason, prepare_key)"
+        " VALUES (%(workspace_id)s, %(user_id)s, %(job_id)s, %(state)s, %(reason)s, %(key)s)"
+        " ON CONFLICT (workspace_id, user_id, job_id) DO NOTHING",
+        values,
+    )
+
+
+async def run(
+    conn: AsyncConnection, workspace_id: UUID, user_id: UUID, run_id: UUID, *, lock: bool = False
+) -> dict[str, Any] | None:
+    query = _RUN + sql.SQL(" AND r.id = %s" + (" FOR UPDATE OF r" if lock else ""))
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(query, (workspace_id, user_id, run_id))
+        return await cur.fetchone()
+
+
+async def list_runs(
+    conn: AsyncConnection,
+    workspace_id: UUID,
+    user_id: UUID,
+    state: str | None,
+    after: tuple[datetime, UUID] | None,
+    limit: int,
+) -> list[dict[str, Any]]:
+    """Newest first."""
+    query: sql.Composable = _RUN
+    params: list[object] = [workspace_id, user_id]
+    if state is not None:
+        query += sql.SQL(" AND r.state = %s")
+        params.append(state)
+    if after is not None:
+        query += sql.SQL(" AND (r.created_at, r.id) < (%s, %s)")
+        params += [after[0], after[1]]
+    query += sql.SQL(" ORDER BY r.created_at DESC, r.id DESC LIMIT %s")
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(query, [*params, limit])
+        return await cur.fetchall()
+
+
+async def counts(conn: AsyncConnection, workspace_id: UUID, user_id: UUID) -> dict[str, int]:
+    cur = await conn.execute(
+        "SELECT state, count(*) FROM autopilot_runs WHERE workspace_id = %s AND user_id = %s"
+        " GROUP BY state",
+        (workspace_id, user_id),
+    )
+    return {state: int(n) for state, n in await cur.fetchall()}
+
+
+async def set_state(
+    conn: AsyncConnection, workspace_id: UUID, run_id: UUID, state: str, reason: str
+) -> None:
+    await conn.execute(
+        "UPDATE autopilot_runs SET state = %s, reason = %s, version = version + 1,"
+        " updated_at = now() WHERE workspace_id = %s AND id = %s",
+        (state, reason, workspace_id, run_id),
+    )
