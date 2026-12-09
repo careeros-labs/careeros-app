@@ -2,7 +2,7 @@ import ipaddress
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import PositiveInt, SecretStr, field_validator
+from pydantic import Field, PositiveInt, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -73,7 +73,8 @@ class Settings(BaseSettings):
     # How often the scheduler syncs each connected mailbox, in minutes.
     mail_sync_minutes: PositiveInt = 15
     # How often the scheduler asks Gmail's history whether each mailbox has new mail, in seconds.
-    mail_quick_check_seconds: PositiveInt = 120
+    # At least a minute: a typo like 1 would check every mailbox every round and burn Gmail quota.
+    mail_quick_check_seconds: int = Field(default=120, ge=60)
     # After this many syncs in a row left out a mail they could not read, log mail.skips_repeat
     # (an error) and warn the person in Settings; the log repeats every 10 runs after that.
     mail_skip_alert_runs: PositiveInt = 3
