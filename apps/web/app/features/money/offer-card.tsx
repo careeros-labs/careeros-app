@@ -10,6 +10,7 @@ import { Link } from "react-router";
 
 import { SecondaryButton } from "../../components/button";
 import { TAX_TYPE_LABELS, payText, useReloadMoney } from "./words";
+import { GoQuiet } from "./go-quiet";
 
 const pill = "rounded-full bg-soft px-2 text-small font-medium";
 
@@ -102,24 +103,27 @@ export function OfferCard({ offer, comparing, compareFull, onCompare }: Props) {
         <bdi>{terms.join(" · ")}</bdi>
       </p>
       {contract ? (
-        <div className="flex flex-wrap items-center gap-2">
-          <output>Accepted. Contract made.</output>
-          <Link
-            to={`/money/contracts/${contract.id}`}
-            className="font-medium text-primary underline"
-          >
-            Open the contract
-          </Link>
-          {canUndo && (
-            <SecondaryButton
-              ref={undoButton}
-              disabled={undo.isPending}
-              onClick={() => undo.mutate({ offerId: offer.id })}
+        <>
+          <div className="flex flex-wrap items-center gap-2">
+            <output>Accepted. Contract made.</output>
+            <Link
+              to={`/money/contracts/${contract.id}`}
+              className="font-medium text-primary underline"
             >
-              Undo
-            </SecondaryButton>
-          )}
-        </div>
+              Open the contract
+            </Link>
+            {canUndo && (
+              <SecondaryButton
+                ref={undoButton}
+                disabled={undo.isPending}
+                onClick={() => undo.mutate({ offerId: offer.id })}
+              >
+                Undo
+              </SecondaryButton>
+            )}
+          </div>
+          <GoQuiet />
+        </>
       ) : (
         offer.status === "open" && (
           <div className="flex flex-wrap gap-2">
