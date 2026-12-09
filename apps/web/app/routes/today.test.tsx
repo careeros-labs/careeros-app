@@ -168,4 +168,28 @@ describe("Today", () => {
     expect(screen.queryByRole("region", { name: "New jobs that fit you" })).toBeNull();
     expect(asked.search).toBeUndefined();
   });
+
+  it("does not list applications when Applications is not turned on for the account", async () => {
+    const asked = api({
+      jobs: [job(1, { fit: fit(30, "low") })],
+      applications: [makeApplication()],
+    });
+    server.use(
+      http.get("/api/v1/me", () =>
+        HttpResponse.json({
+          id: "0193b0a0-0000-7000-8000-000000000001",
+          email: "ravi@example.com",
+          name: "Ravi",
+          role: "member",
+          workspace_id: "0193b0a0-0000-7000-8000-000000000002",
+          flags: { jobs: true, tracker: false, profile: true },
+        }),
+      ),
+    );
+    open();
+
+    expect(await screen.findByText("You're done for today.")).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Applications waiting on you" })).toBeNull();
+    expect(asked.applications).toBeUndefined();
+  });
 });

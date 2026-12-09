@@ -1,4 +1,4 @@
-import { useListApplications } from "@careeros/api-client";
+import { useGetMe, useListApplications } from "@careeros/api-client";
 import { Link } from "react-router";
 
 import type { BlockStatus } from "../../lib/block-status";
@@ -20,18 +20,25 @@ const STAGES = [
 ] as const satisfies readonly (keyof typeof NEXT_STEP)[];
 
 function useWaiting() {
-  return useListApplications({ stage: [...STAGES], limit: 25 });
+  const flags = useGetMe().data?.flags;
+  const waiting = useListApplications(
+    { stage: [...STAGES], limit: 25 },
+    { query: { enabled: flags?.tracker === true } },
+  );
+  return { off: flags !== undefined && !flags.tracker, waiting };
 }
 
 export function useWaitingStatus(): BlockStatus {
-  const waiting = useWaiting();
+  const { off, waiting } = useWaiting();
+  if (off) return "empty";
   if (waiting.isPending) return "loading";
   if (waiting.isError) return "error";
   return waiting.data.items.length > 0 ? "ready" : "empty";
 }
 
 export function WaitingApplications() {
-  const waiting = useWaiting();
+  const { off, waiting } = useWaiting();
+  if (off) return null;
   let body;
   if (waiting.isPending) body = <p className="text-muted">Loading your applications…</p>;
   else if (isForbidden(waiting.error)) body = <NoAccess />;
