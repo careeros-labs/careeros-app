@@ -3296,6 +3296,35 @@ export interface VendorPatch {
   notes?: string | null;
 }
 
+export type WhatIfChangeKey = typeof WhatIfChangeKey[keyof typeof WhatIfChangeKey];
+
+
+export const WhatIfChangeKey = {
+  hybrid: 'hybrid',
+  any_job_type: 'any_job_type',
+  any_tax_term: 'any_tax_term',
+  any_level: 'any_level',
+  lower_pay: 'lower_pay',
+} as const;
+
+export interface WhatIfChange {
+  examples: string[];
+  key: WhatIfChangeKey;
+  more: number;
+  text: string;
+}
+
+/**
+ * Strong matches (excellent or good fit) among the jobs first seen in the last `days`, and
+ * how many more each change to the default profile's preferences would bring. Nothing is saved.
+ * A change shows only when it would loosen something the person set.
+ */
+export interface WhatIfOut {
+  changes: WhatIfChange[];
+  days: number;
+  matches: number;
+}
+
 export type ListApplicationsParams = {
   stage?: ('saved' | 'applied' | 'submitted_by_vendor' | 'screening' | 'assessment' | 'interview' | 'offer' | 'negotiating' | 'accepted' | 'rejected' | 'withdrawn' | 'ghosted')[] | null;
   /**
@@ -6835,6 +6864,130 @@ export function useGetInsights<TData = Awaited<ReturnType<typeof getInsights>>, 
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetInsightsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetWhatIfUrl = () => {
+
+
+
+
+  return `/api/v1/insights/what-if`
+}
+
+/**
+ * How many more strong matches (excellent or good fit) the last 7 days of jobs would give if
+ * one saved preference were looser: workplace, job type, tax term, level or 10% lower pay. Read
+ * only: it scores a copy and saves nothing.
+ * @summary Get What If
+ */
+export const getWhatIf = async ( options?: Parameters<typeof apiFetch>[1]): Promise<WhatIfOut> => {
+
+  return apiFetch<WhatIfOut>(getGetWhatIfUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetWhatIfQueryKey = () => {
+    return [
+    `/api/v1/insights/what-if`
+    ] as const;
+    }
+
+
+export const getGetWhatIfQueryOptions = <TData = Awaited<ReturnType<typeof getWhatIf>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWhatIf>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetWhatIfQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getWhatIf>>> = ({ signal }) => getWhatIf({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getWhatIf>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetWhatIfQueryResult = NonNullable<Awaited<ReturnType<typeof getWhatIf>>>
+export type GetWhatIfQueryError = ErrorOut
+
+
+/**
+ * How many more strong matches (excellent or good fit) the last 7 days of jobs would give if
+ * one saved preference were looser: workplace, job type, tax term, level or 10% lower pay. Read
+ * only: it scores a copy and saves nothing.
+ * @summary Get What If
+ */
+export function useGetWhatIf<TData = Awaited<ReturnType<typeof getWhatIf>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWhatIf>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getWhatIf>>,
+          TError,
+          Awaited<ReturnType<typeof getWhatIf>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * How many more strong matches (excellent or good fit) the last 7 days of jobs would give if
+ * one saved preference were looser: workplace, job type, tax term, level or 10% lower pay. Read
+ * only: it scores a copy and saves nothing.
+ * @summary Get What If
+ */
+export function useGetWhatIf<TData = Awaited<ReturnType<typeof getWhatIf>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWhatIf>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getWhatIf>>,
+          TError,
+          Awaited<ReturnType<typeof getWhatIf>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * How many more strong matches (excellent or good fit) the last 7 days of jobs would give if
+ * one saved preference were looser: workplace, job type, tax term, level or 10% lower pay. Read
+ * only: it scores a copy and saves nothing.
+ * @summary Get What If
+ */
+export function useGetWhatIf<TData = Awaited<ReturnType<typeof getWhatIf>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWhatIf>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * How many more strong matches (excellent or good fit) the last 7 days of jobs would give if
+ * one saved preference were looser: workplace, job type, tax term, level or 10% lower pay. Read
+ * only: it scores a copy and saves nothing.
+ * @summary Get What If
+ */
+export function useGetWhatIf<TData = Awaited<ReturnType<typeof getWhatIf>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWhatIf>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetWhatIfQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
