@@ -14,6 +14,7 @@ Read this first. Updated at the end of every slice. Last update: 2026-12-09 (aft
 | `feature/tracker` | Applications (one per job per workspace, 12 stages, timeline, ETag / If-Match versions), `my_application` on job cards, shared cursor, migration 0005 | OK |
 | `feature/profile` | Profiles (one default), preferences as versioned facts (`profile_facts`), resume upload (PDF/DOCX → numbered lines in a worker thread, same file stored once, type from magic bytes, lying zip sizes and size bombs refused, any parser failure = 415), migration 0006 | OK |
 | `feature/fit` | Fit score 0–100 + label + reasons on job cards from the default profile's preferences (`matching/fit.py`, pure rules, `rules/weights.json`; skills < 20%; excluded employment type caps at 40; unknown = check, half points; pay compared only with the floor for the same tax term, within 10% = check) | OK (1 should-fix: short skills) |
+| `feature/job-card-details` | `apply_url` and `workplace_quote` on job cards, the job's workplace on applications (frontend gaps) | not yet reviewed |
 | `feature/saved-searches` | Saved searches (`/api/v1/saved-searches`: filters as in search, daily/weekly, `notify` capped at 20 per workspace with an advisory lock, one `fast_lane` per workspace by a partial unique index), migration 0007 | not yet reviewed |
 
 Branch SHAs move when a lower branch is fixed; `git branch -v` shows them. Rebase the stack with
@@ -51,8 +52,22 @@ Set `CAREEROS_ALLOWED_EMAILS` (founders only) in `.env`. Outside dev the API nee
 - No per-host token bucket (`host_buckets`); one board per task is enough for the founders.
 - Applications are keyed on `job_id` until `requisitions` exist.
 
-## Next (book order)
+## Next (port order agreed 9 Dec)
 
-1. Alerts: daily/weekly digest emails from saved searches with one-click unsubscribe; feed new-count — CO-NTF, CO-SRCH-09.
-2. Resume parsing into facts (needs an AI key; CO-PARSE line method); answer bank (CO-ANS).
-3. Google sign-in; founders' Gmail (forwarding first) — CO-MAIL-17.
+Achyuth's old app (`careeros-achyuth-backend`) has good rules and tests; take the rules and tests, rewrite the
+storage code (Postgres, `%s`, `scoped_tx`, no module-level per-user settings). Order:
+
+0. Gold set: 145 labelled fictional postings are in `apps/api/tests/fixtures/job_texts.json` and gate tax terms
+   (precision >= 0.95, no refusal read as allowed). Next: the 205-posting holdout as a measurement only.
+1. Tax terms: also read the title; "USC/GC only" wording; employment type from the text when the board has no field.
+2. Who posted it (staffing agency or direct employer): old `posting_signals.org_type` + `rules/org_signals.json`
+   as a job fact; set `companies.kind` only from the name lists.
+3. Work-authorization fact (sponsorship, citizenship, clearance, export control) with "Not legal advice".
+4. Skill synonyms into fit.
+5. Quality flags (repost, old, evergreen) and scam flags.
+6. Dedupe via a `requisitions` table (proof only).
+7. Workday reader (POST paging through `safe_fetch`).
+8. Work-status verdict in fit (reads the profile and an injected clock, never global config).
+
+Also: re-enrich old jobs when the rules version changes; a new pay parser with its own test table; alert digest
+emails with one-click unsubscribe; resume parsing into facts (needs an AI key); Google sign-in; founders' Gmail.

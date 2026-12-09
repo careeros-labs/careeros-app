@@ -32,10 +32,20 @@ export interface ApplicationCreateIn {
   job_id: string;
 }
 
+export type ApplicationJobOutWorkplace = typeof ApplicationJobOutWorkplace[keyof typeof ApplicationJobOutWorkplace] | null;
+
+
+export const ApplicationJobOutWorkplace = {
+  remote: 'remote',
+  hybrid: 'hybrid',
+  onsite: 'onsite',
+} as const;
+
 export interface ApplicationJobOut {
   company_name: string | null;
   id: string;
   title: string;
+  workplace: ApplicationJobOutWorkplace;
 }
 
 export type ApplicationOutStage = typeof ApplicationOutStage[keyof typeof ApplicationOutStage];
@@ -305,6 +315,7 @@ export interface TaxTermsFact {
 }
 
 export interface JobCard {
+  apply_url: string | null;
   closed: boolean;
   company: CompanyOut | null;
   employment_type: EmploymentFact;
@@ -319,6 +330,7 @@ export interface JobCard {
   tax_terms: TaxTermsFact;
   title: string;
   workplace: JobCardWorkplace;
+  workplace_quote: string | null;
 }
 
 export type JobDetailWorkplace = typeof JobDetailWorkplace[keyof typeof JobDetailWorkplace] | null;
@@ -354,6 +366,7 @@ export interface JobDetail {
   tax_terms: TaxTermsFact;
   title: string;
   workplace: JobDetailWorkplace;
+  workplace_quote: string | null;
 }
 
 export interface JobSearchOut {

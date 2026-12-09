@@ -4,6 +4,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
 
+# The job's workplace values; jobs imports this module, so it cannot import them back.
+JobWorkplace = Literal["remote", "hybrid", "onsite"]
 ApplicationStage = Literal[
     "saved",
     "applied",
@@ -34,6 +36,7 @@ class ApplicationJobOut(BaseModel):
     id: UUID
     title: str
     company_name: str | None
+    workplace: JobWorkplace | None
 
 
 class ApplicationOut(BaseModel):

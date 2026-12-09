@@ -12,11 +12,12 @@ from psycopg.rows import dict_row
 
 _COLUMNS = sql.SQL(
     "a.id, a.stage, a.stage_changed_at, a.applied_at, a.created_at, a.version,"
-    " j.id AS job_id, j.title AS job_title, c.name AS company_name"
+    " j.id AS job_id, j.title AS job_title, c.name AS company_name,"
+    " f.facts->'workplace'->>'value' AS job_workplace"
 )
 _FROM = sql.SQL(
     "FROM applications a JOIN jobs j ON j.id = a.job_id"
-    " LEFT JOIN companies c ON c.id = j.company_id"
+    " LEFT JOIN companies c ON c.id = j.company_id LEFT JOIN job_facts f ON f.job_id = j.id"
 )
 
 

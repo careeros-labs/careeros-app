@@ -68,7 +68,6 @@ async def get(pool: AsyncConnectionPool, who: Principal, job_id: UUID) -> JobDet
     return JobDetail(
         **card.model_dump(),
         description=row["raw_text"],
-        apply_url=row["apply_url"],
         source=SourceOut(name=row["source"], url=row["url"]),
         activity=ActivityOut(days_open=max(0, (datetime.now(UTC) - opened).days)),
     )
@@ -88,6 +87,7 @@ def _card(row: dict[str, Any], mine: MyApplication | None, prefs: dict[str, Any]
         company=company,
         locations=places if isinstance(places, list) else [],
         workplace=_allowed(_value(facts.get("workplace")), Workplace),
+        workplace_quote=_fact(facts.get("workplace")).get("quote"),
         employment_type=EmploymentFact(**_list_fact(facts.get("employment_type"), EmploymentType)),
         tax_terms=TaxTermsFact(**_list_fact(facts.get("tax_terms"), None)),
         pay=_pay(facts.get("pay")),
@@ -97,6 +97,7 @@ def _card(row: dict[str, Any], mine: MyApplication | None, prefs: dict[str, Any]
         fit=None,
         closed=row["status"] != "active",
         my_application=mine,
+        apply_url=row["apply_url"],
     )
     if prefs is None:
         return card

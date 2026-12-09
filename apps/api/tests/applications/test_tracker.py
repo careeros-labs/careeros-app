@@ -1,5 +1,6 @@
 """The tracker: save a job once, move it through stages safely, and keep it private."""
 
+from typing import get_args
 from uuid import uuid7
 
 import psycopg
@@ -7,6 +8,8 @@ import pytest
 from fastapi.testclient import TestClient
 from psycopg_pool import AsyncConnectionPool
 
+from careeros_api.applications.schemas import JobWorkplace
+from careeros_api.jobs.schemas import Workplace
 from tests.conftest import World
 from tests.support.client import signed_in_client
 from tests.support.jobs import seed
@@ -42,6 +45,7 @@ async def test_h4_saving_a_job_twice_gives_the_same_application(
     assert (first.status_code, again.status_code) == (201, 200)
     assert first.json()["id"] == again.json()["id"]
     assert first.json()["stage"] == "saved"
+    assert first.json()["job"]["workplace"] is None  # the newest job, Data Analyst, states none
     assert card["my_application"] == {"id": first.json()["id"], "stage": "saved"}
 
 
@@ -203,3 +207,17 @@ async def test_co_trk_01_a_broken_if_match_is_refused(
         )
     assert response.status_code == 422
     assert response.json()["error"]["code"] == "validation_failed"
+
+
+async def test_co_trk_01_application_shows_the_jobs_workplace(
+    ingest_pool: AsyncConnectionPool, world: World
+) -> None:
+    marker = await seed(ingest_pool)
+    with signed_in_client("ravi@example.com") as client:
+        java = job_ids(client, marker)[2]
+        saved = client.post("/api/v1/applications", json={"job_id": java}).json()
+    assert saved["job"]["workplace"] == "hybrid"
+
+
+def test_application_workplace_values_match_the_jobs() -> None:
+    assert get_args(JobWorkplace) == get_args(Workplace)

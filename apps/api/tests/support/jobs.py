@@ -20,6 +20,7 @@ async def seed(ingest_pool: AsyncConnectionPool) -> str:
             source_job_id=f"{marker}-1",
             title=f"Java Developer {marker}",
             url=f"https://jobs.example.com/{marker}/1",
+            apply_url=f"https://jobs.example.com/{marker}/1/apply",
             text="Spring Boot. C2C or W2.",
             locations=("Dallas, TX",),
             workplace="hybrid",

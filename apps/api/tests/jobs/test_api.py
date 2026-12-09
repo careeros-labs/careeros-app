@@ -31,6 +31,10 @@ async def test_co_srch_01_search_is_newest_first_with_facts_and_proof(
     assert body["approx_total"] == 3
     java = body["items"][2]
     assert java["workplace"] == "hybrid"
+    assert java["workplace_quote"] is None  # the board gave only a flag, no words
+    assert java["apply_url"] == f"https://jobs.example.com/{marker}/1/apply"
+    react = body["items"][1]
+    assert (react["workplace"], react["workplace_quote"]) == ("remote", "Remote - United States")
     assert java["employment_type"]["value"] == ["contract"]
     assert java["employment_type"]["quote"] == "Contract"
     assert java["pay"]["min"] == {"amount": "70", "currency": "USD", "period": "hour"}

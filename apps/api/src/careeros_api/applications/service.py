@@ -1,6 +1,6 @@
 """The tracker: save a job, list applications, move one to another stage."""
 
-from typing import Any
+from typing import Any, get_args
 from uuid import UUID
 
 from psycopg import AsyncConnection
@@ -11,6 +11,7 @@ from careeros_api.applications.schemas import (
     ApplicationJobOut,
     ApplicationListOut,
     ApplicationOut,
+    JobWorkplace,
     MyApplication,
 )
 from careeros_api.identity import Principal
@@ -92,6 +93,16 @@ def _out(row: dict[str, Any]) -> ApplicationOut:
         created_at=row["created_at"],
         version=row["version"],
         job=ApplicationJobOut(
-            id=row["job_id"], title=row["job_title"], company_name=row["company_name"]
+            id=row["job_id"],
+            title=row["job_title"],
+            company_name=row["company_name"],
+            workplace=_workplace(row["job_workplace"]),
         ),
     )
+
+
+_WORKPLACES: dict[str | None, JobWorkplace] = {w: w for w in get_args(JobWorkplace)}
+
+
+def _workplace(value: str | None) -> JobWorkplace | None:
+    return _WORKPLACES.get(value)  # stored "unknown" becomes null

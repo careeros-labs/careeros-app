@@ -114,8 +114,9 @@ class JobCard(BaseModel):
     id: UUID
     title: str
     company: CompanyOut | None
-    locations: list[str]
+    locations: list[str]  # the source's own words
     workplace: Workplace | None
+    workplace_quote: str | None  # the posting's words for it; None when the board gave a flag
     employment_type: EmploymentFact
     tax_terms: TaxTermsFact
     pay: PayOut | None
@@ -125,6 +126,7 @@ class JobCard(BaseModel):
     fit: FitOut | None
     closed: bool
     my_application: MyApplication | None
+    apply_url: str | None
 
 
 class SourceOut(BaseModel):
@@ -138,7 +140,6 @@ class ActivityOut(BaseModel):
 
 class JobDetail(JobCard):
     description: str
-    apply_url: str | None
     source: SourceOut
     activity: ActivityOut
 
