@@ -64,6 +64,9 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
         "user_keys": frozenset({"SELECT", "INSERT"}),
         # Append-only: a consent is never changed or deleted by the app.
         "consents": frozenset({"SELECT", "INSERT"}),
+        # UPDATE is a column grant (not listed here): the contact's fields, never its owner.
+        "contacts": frozenset({"SELECT", "INSERT", "DELETE"}),
+        "contact_applications": frozenset({"SELECT", "INSERT", "DELETE"}),
         "account_exports": frozenset({"SELECT", "INSERT", "DELETE"}),
         # INSERT and UPDATE are column grants (not listed here): no dates, and only cancelling.
         "account_deletions": frozenset({"SELECT"}),

@@ -12,8 +12,9 @@ from careeros_api.interviews.schemas import (
     RoundOut,
     RoundUpdateIn,
 )
-from careeros_api.platform.errors import ErrorOut, InvalidVersionError
+from careeros_api.platform.errors import ErrorOut
 from careeros_api.platform.pagination import DEFAULT_LIMIT, MAX_LIMIT
+from careeros_api.platform.versions import version_from
 
 router = APIRouter(
     prefix="/api/v1",
@@ -72,13 +73,15 @@ async def update_round(
 ) -> RoundOut:
     """Only the fields sent change. outcome other than pending needs a round that has started."""
     state = request.app.state
-    changed = await service.change(state.pool, state.kek, who, round_id, _version(if_match), body)
+    changed = await service.change(
+        state.pool, state.kek, who, round_id, version_from(if_match), body
+    )
     return _with_etag(response, changed)
 
 
 @router.delete("/rounds/{round_id}", operation_id="deleteInterviewRound", status_code=204)
 async def delete_round(round_id: UUID, request: Request, who: Writer, if_match: IfMatch) -> None:
-    await service.remove(request.app.state.pool, who, round_id, _version(if_match))
+    await service.remove(request.app.state.pool, who, round_id, version_from(if_match))
 
 
 @router.get("/interviews", operation_id="listInterviews")
@@ -93,14 +96,6 @@ async def list_interviews(
     first."""
     state = request.app.state
     return await service.interviews(state.pool, state.kek, who, upcoming, limit)
-
-
-def _version(if_match: str) -> int:
-    """Reads "3", W/"3" or 3, like the applications endpoints."""
-    tag = if_match.strip().removeprefix("W/").strip('"')
-    if not tag.isdigit():
-        raise InvalidVersionError
-    return int(tag)
 
 
 def _with_etag(response: Response, round_out: RoundOut) -> RoundOut:

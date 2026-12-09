@@ -24,8 +24,11 @@ _TAG = re.compile(r"[0-9]{1,9}")
 
 def wanted_version(if_match: str | None) -> int | None:
     """Reads "3", W/"3" or 3; None when the header was not sent."""
-    if if_match is None:
-        return None
+    return None if if_match is None else version_from(if_match)
+
+
+def version_from(if_match: str) -> int:
+    """The version in a required If-Match header: "3", W/"3" or 3."""
     tag = if_match.strip().removeprefix("W/").strip('"')
     # Plain ASCII digits only: str.isdigit() also accepts "²" or "٣", which int() then refuses.
     # Nine digits at most, so it always fits the database's int.
