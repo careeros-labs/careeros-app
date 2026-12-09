@@ -1,55 +1,245 @@
 /*
- * Sign-in for the background worker. Only the worker imports this; content scripts never get the token.
- * Today it is a fake. When the backend's OAuth 2.1 for extensions exists, replace signIn() with:
- *
- * 1. verifier = createCodeVerifier(); challenge = await codeChallengeS256(verifier)  (./pkce.ts)
- * 2. browser.identity.launchWebAuthFlow({ interactive: true, url:
- *      {api}/oauth/authorize?client_id=careeros-extension&response_type=code
- *        &code_challenge={challenge}&code_challenge_method=S256&scope=fill:read%20jobs:save
- *        &redirect_uri=https://<extension-id>.chromiumapp.org/ })
- *    and read `code` from the redirect URL it returns.
- * 3. POST {api}/oauth/token, form-encoded: grant_type=authorization_code, code, code_verifier,
- *    client_id=careeros-extension, redirect_uri
- *    -> { access_token, token_type: "DPoP", expires_in: 900, refresh_token, scope }
- * 4. Keep the access token in this module (or chrome.storage.session at most), never in
- *    chrome.storage.local and never in a message to a page. That step also adds the "identity"
- *    permission and the API host to the manifest.
+ * Sign-in for the background worker (OAuth 2.1 authorization code + PKCE). Only the worker imports
+ * this. The access token lives in this module's memory only; the refresh token lives in
+ * chrome.storage.session, which content scripts cannot read. Neither ever leaves the worker
+ * except in a request to the API.
  */
+import { codeChallengeS256, createCodeVerifier } from "./pkce";
 
-let accessToken: string | null = null;
+const CLIENT_ID = "careeros-extension";
+const SCOPE = "jobs:save fill:read";
+const REFRESH_KEY = "refreshToken";
+// Refresh this long before the access token runs out, so a request never carries a dying token.
+const EARLY_MS = 60_000;
 
-export async function signIn(): Promise<void> {
-  accessToken = "fake-token-until-backend-sign-in";
-}
-
-export function getAccessToken(): string | null {
-  return accessToken;
-}
-
-export function signOut(): void {
-  accessToken = null;
-}
-
-type Sender = { id?: string; tab?: unknown };
-const ACTIONS: Record<string, () => Promise<void> | void> = {
-  "sign-in": signIn,
-  "sign-out": signOut,
-  "auth-status": () => undefined,
+export const MESSAGES = {
+  signInFirst: "Sign in to CareerOS in this browser first, then try again.",
+  declined: "You chose not to connect the extension. Nothing was shared.",
+  retry: "Sign-in did not finish. Please try again.",
+  notCareerOS: "Sign-in answer was not from CareerOS",
+  unreachable: "CareerOS could not be reached. Check your connection and try again.",
+  ended: "Your sign-in has ended. Please sign in again.",
 };
 
-/** Answers our own popup only. The reply says whether the user is signed in, never the token. */
+/** A problem whose message the popup can show as it is. */
+class SignInError extends Error {}
+
+type Store = {
+  get(key: string): Promise<Record<string, unknown>>;
+  set(items: Record<string, unknown>): Promise<void>;
+  remove(key: string): Promise<void>;
+};
+
+export type AuthDeps = {
+  api: string;
+  redirectUrl: string;
+  launchWebAuthFlow(details: { url: string; interactive: boolean }): Promise<string | undefined>;
+  session: Store;
+};
+
+type Access = { token: string; type: string; expiresAt: number };
+export type AuthReply = { signedIn: boolean; email?: string; error?: string };
+export type Auth = ReturnType<typeof createAuth>;
+
+/** Reads a JSON object's fields without trusting its shape. */
+function fieldsOf(body: unknown): Map<string, unknown> {
+  return new Map(typeof body === "object" && body !== null ? Object.entries(body) : []);
+}
+
+export function createAuth(deps: AuthDeps) {
+  let access: Access | null = null;
+  let refreshing: Promise<Access> | null = null;
+
+  const storedRefresh = async () => {
+    const value = (await deps.session.get(REFRESH_KEY))[REFRESH_KEY];
+    return typeof value === "string" ? value : null;
+  };
+
+  async function send(path: string, init: RequestInit): Promise<Response> {
+    try {
+      return await fetch(`${deps.api}${path}`, init);
+    } catch {
+      throw new SignInError(MESSAGES.unreachable);
+    }
+  }
+
+  const postForm = (path: string, form: Record<string, string>) =>
+    send(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams(form),
+    });
+
+  async function takeTokens(response: Response, failure: string): Promise<Access> {
+    if (!response.ok)
+      throw new SignInError(response.status >= 500 ? MESSAGES.unreachable : failure);
+    const fields = fieldsOf(await response.json().catch(() => null));
+    const token = fields.get("access_token");
+    const type = fields.get("token_type");
+    const life = fields.get("expires_in");
+    const nextRefresh = fields.get("refresh_token");
+    if (
+      typeof token !== "string" ||
+      !token ||
+      typeof type !== "string" ||
+      !/^[A-Za-z]+$/.test(type) ||
+      typeof life !== "number" ||
+      !(life > 0) ||
+      typeof nextRefresh !== "string" ||
+      !nextRefresh
+    )
+      throw new SignInError(failure);
+    await deps.session.set({ [REFRESH_KEY]: nextRefresh });
+    access = { token, type, expiresAt: Date.now() + life * 1000 };
+    return access;
+  }
+
+  async function signIn(): Promise<void> {
+    const verifier = createCodeVerifier();
+    const state = createCodeVerifier();
+    const query = new URLSearchParams({
+      client_id: CLIENT_ID,
+      response_type: "code",
+      redirect_uri: deps.redirectUrl,
+      scope: SCOPE,
+      state,
+      code_challenge: await codeChallengeS256(verifier),
+      code_challenge_method: "S256",
+    });
+    let redirect: string | undefined;
+    try {
+      redirect = await deps.launchWebAuthFlow({
+        url: `${deps.api}/oauth/authorize?${query}`,
+        interactive: true,
+      });
+    } catch {
+      // Chrome gives the same error for a closed window and for a page that never redirected,
+      // which is what happens when the user is not signed in to the web app.
+      throw new SignInError(MESSAGES.signInFirst);
+    }
+    const answer = URL.parse(redirect ?? "")?.searchParams;
+    if (answer?.get("state") !== state) throw new SignInError(MESSAGES.retry);
+    // Our server always names itself (RFC 9207); a missing or other issuer may be a mix-up attack.
+    if (answer.get("iss") !== deps.api) throw new SignInError(MESSAGES.notCareerOS);
+    if (answer.get("error") === "access_denied") throw new SignInError(MESSAGES.declined);
+    const code = answer.get("code");
+    if (!code) throw new SignInError(MESSAGES.retry);
+    const response = await postForm("/oauth/token", {
+      grant_type: "authorization_code",
+      code,
+      code_verifier: verifier,
+      client_id: CLIENT_ID,
+      redirect_uri: deps.redirectUrl,
+    });
+    await takeTokens(response, MESSAGES.retry);
+  }
+
+  async function refresh(): Promise<Access> {
+    access = null;
+    const old = await storedRefresh();
+    if (!old) throw new SignInError(MESSAGES.ended);
+    // A refresh token is good for one use, and the server ends the sign-in if it sees one twice.
+    // So it is forgotten before it is sent: a lost answer means signing in again, never a resend.
+    await deps.session.remove(REFRESH_KEY);
+    const response = await postForm("/oauth/token", {
+      grant_type: "refresh_token",
+      refresh_token: old,
+      client_id: CLIENT_ID,
+    });
+    return takeTokens(response, MESSAGES.ended);
+  }
+
+  /** Every caller that needs a refresh at the same time shares one request. */
+  function refreshOnce(): Promise<Access> {
+    refreshing ??= refresh().finally(() => {
+      refreshing = null;
+    });
+    return refreshing;
+  }
+
+  const validAccess = () =>
+    access && Date.now() < access.expiresAt - EARLY_MS ? Promise.resolve(access) : refreshOnce();
+
+  const withToken = (path: string, used: Access) =>
+    send(path, { headers: { Authorization: `${used.type} ${used.token}` } });
+
+  /** A GET to the API with the access token; on a 401 it refreshes and tries once more. */
+  async function apiGet(path: string): Promise<Response> {
+    const used = await validAccess();
+    const first = await withToken(path, used);
+    if (first.status !== 401) return first;
+    // Another request may have refreshed already; only throw away the token that failed.
+    if (access === used) access = null;
+    return withToken(path, await validAccess());
+  }
+
+  async function account(): Promise<AuthReply> {
+    if (!access && !(await storedRefresh())) return { signedIn: false };
+    const response = await apiGet("/api/v1/me");
+    if (response.status === 401) {
+      await forget();
+      throw new SignInError(MESSAGES.ended);
+    }
+    const email = response.ok
+      ? fieldsOf(await response.json().catch(() => null)).get("email")
+      : null;
+    if (typeof email !== "string") throw new SignInError(MESSAGES.unreachable);
+    return { signedIn: true, email };
+  }
+
+  async function forget(): Promise<void> {
+    access = null;
+    await deps.session.remove(REFRESH_KEY);
+  }
+
+  async function signOut(): Promise<void> {
+    // A refresh still on its way would store a new token after the sign-out.
+    await refreshing?.catch(() => undefined);
+    const token = (await storedRefresh()) ?? access?.token;
+    await forget();
+    if (token) await postForm("/oauth/revoke", { token });
+  }
+
+  const isSignedIn = async () => access !== null || (await storedRefresh()) !== null;
+
+  return { signIn, signOut, account, apiGet, isSignedIn };
+}
+
+type Sender = { id?: string; url?: string };
+const ACTIONS: Record<string, (auth: Auth) => Promise<AuthReply>> = {
+  "sign-in": async (auth) => {
+    await auth.signIn();
+    return auth.account();
+  },
+  "sign-out": async (auth) => {
+    await auth.signOut();
+    return { signedIn: false };
+  },
+  "auth-status": (auth) => auth.account(),
+};
+
+/**
+ * Answers our own extension pages only (`extensionUrl` is runtime.getURL("/")). A content script
+ * shares our id but its url is the web page's, so it is refused. The reply never holds a token.
+ */
 export async function authReply(
   message: unknown,
   sender: Sender,
-  extensionId: string,
-): Promise<{ signedIn: boolean } | undefined> {
-  // A sender with a tab is a content script or a web page.
-  if (sender.id !== extensionId || sender.tab !== undefined) return undefined;
-  const type =
-    typeof message === "object" && message !== null && "type" in message ? message.type : null;
+  extensionUrl: string,
+  auth: Auth,
+): Promise<AuthReply | undefined> {
+  if (sender.id !== new URL(extensionUrl).host || !sender.url?.startsWith(extensionUrl))
+    return undefined;
+  const type = fieldsOf(message).get("type");
   const action =
     typeof type === "string" && Object.hasOwn(ACTIONS, type) ? ACTIONS[type] : undefined;
   if (!action) return undefined;
-  await action();
-  return { signedIn: accessToken !== null };
+  try {
+    return await action(auth);
+  } catch (error) {
+    return {
+      signedIn: await auth.isSignedIn(),
+      error: error instanceof SignInError ? error.message : MESSAGES.retry,
+    };
+  }
 }
