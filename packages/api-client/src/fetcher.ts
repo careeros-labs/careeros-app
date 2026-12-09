@@ -22,8 +22,9 @@ export async function apiFetch<T>(url: string, init: RequestInit = {}): Promise<
   if (token && init.method && init.method !== "GET") headers.set("X-CSRF-Token", token);
   const response = await fetch(url, { ...init, headers, credentials: "include" });
   if (!response.ok) {
-    const body = (await response.json().catch(() => null)) as ApiErrorBody | null;
-    throw new ApiError(response.status, body?.error.code ?? "unknown_error", body?.error.details);
+    // The body may be our error shape, FastAPI's default {"detail": ...}, or not JSON at all.
+    const body = (await response.json().catch(() => null)) as Partial<ApiErrorBody> | null;
+    throw new ApiError(response.status, body?.error?.code ?? "unknown_error", body?.error?.details);
   }
   return (response.status === 204 ? undefined : await response.json()) as T;
 }

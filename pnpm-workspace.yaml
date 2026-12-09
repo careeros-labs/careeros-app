@@ -9,5 +9,7 @@ allowBuilds:
 # pnpm waits a few days before trusting a new release. These exact pinned versions are allowed early.
 minimumReleaseAgeExclude:
   - vite@8.4.2
-  - "@tanstack/query-core@5.108.7"
-  - "@tanstack/react-query@5.108.7"
+
+# One react-query version everywhere (Orval would otherwise pull in a release too new for the age policy).
+overrides:
+  "@tanstack/react-query": "5.108.6"

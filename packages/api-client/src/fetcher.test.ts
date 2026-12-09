@@ -31,7 +31,15 @@ describe("apiFetch", () => {
     await expect(apiFetch("/api/v1/x")).rejects.toMatchObject({ status: 403, code: "not_eligible" });
   });
 
-  it("uses unknown_error when the body is not our error shape", async () => {
+  it("keeps status and code on a FastAPI default error body", async () => {
+    stubFetch(404, { detail: "Not Found" });
+    await expect(apiFetch("/api/v1/missing")).rejects.toMatchObject({
+      status: 404,
+      code: "unknown_error",
+    });
+  });
+
+  it("uses unknown_error when the body is not JSON", async () => {
     vi.stubGlobal("document", { cookie: "" });
     vi.stubGlobal("fetch", vi.fn(async () => new Response("oops", { status: 502 })));
     const error = await apiFetch("/api/v1/x").catch((e: unknown) => e);
