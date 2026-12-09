@@ -19,6 +19,7 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
+from careeros_api.mail import service
 from tests.conftest import World
 from tests.identity.test_google_sign_in import (
     CERTS_URL,
@@ -384,3 +385,97 @@ def test_h7_another_workspace_cannot_see_or_remove_the_connection(
     assert google.revoked == []
     assert len(stored(admin_db, world)) == 1
     assert ravi.get("/api/v1/mail/status").json()["connected"] is True
+
+
+def refuse_scope(google: FakeGoogle) -> None:
+    google.scope = "openid https://www.googleapis.com/auth/userinfo.email"
+
+
+def refuse_address(google: FakeGoogle) -> None:
+    google.email = "ravi.other@example.com"
+
+
+def refuse_id_token(google: FakeGoogle) -> None:
+    google.nonce = "not-the-nonce"
+
+
+def refuse_no_refresh_token(google: FakeGoogle) -> None:
+    google.refresh_token = ""
+
+
+@pytest.mark.parametrize(
+    ("spoil", "code", "revoked"),
+    [
+        pytest.param(refuse_scope, "scope_missing", "refresh", id="scope_missing"),
+        pytest.param(refuse_address, "not_allowed", "refresh", id="not_allowed"),
+        pytest.param(refuse_id_token, "bad_token", "refresh", id="bad_id_token"),
+        pytest.param(refuse_no_refresh_token, "bad_token", "access", id="no_refresh_token"),
+    ],
+)
+def test_co_mail_01_refused_after_the_swap_revokes_what_google_gave(
+    ravi: TestClient,
+    google: FakeGoogle,
+    admin_db: str,
+    world: World,
+    spoil: Any,
+    code: str,
+    revoked: str,
+) -> None:
+    started = start(ravi, google)
+    spoil(google)
+    assert finish(ravi, started) == f"/settings?mail_error={code}"
+    expected = google.refresh_token if revoked == "refresh" else "fake-access-token"
+    assert google.revoked == [expected]
+    assert stored(admin_db, world) == []
+
+
+def test_co_mail_01_failed_revoke_after_a_refusal_is_only_logged(
+    ravi: TestClient, google: FakeGoogle, caplog: Any
+) -> None:
+    caplog.set_level(logging.WARNING)
+    started = start(ravi, google)
+    refuse_scope(google)
+    google.revoke_down = True
+    assert finish(ravi, started) == "/settings?mail_error=scope_missing"
+    assert "mail.revoke_failed" in caplog.text
+    assert google.refresh_token not in caplog.text
+
+
+def test_co_mail_01_unexpected_failure_goes_back_to_settings_and_clears_the_cookie(
+    ravi: TestClient, google: FakeGoogle, monkeypatch: pytest.MonkeyPatch, caplog: Any
+) -> None:
+    async def broken_save(*_: Any) -> None:
+        raise RuntimeError("the database went away")
+
+    monkeypatch.setattr(service, "save", broken_save)
+    started = start(ravi, google)
+    assert finish(ravi, started) == "/settings?mail_error=internal"
+    assert google.revoked == [google.refresh_token]
+    assert google.refresh_token not in caplog.text
+
+
+def test_co_mail_01_a_sign_in_flow_cookie_does_not_pass_as_a_gmail_one(
+    ravi: TestClient, google: FakeGoogle
+) -> None:
+    response = ravi.get("/auth/google/start", follow_redirects=False)
+    query = parse_qs(urlsplit(response.headers["location"]).query)
+    sign_in_cookie = ravi.cookies["__Host-google"]
+    ravi.cookies.set("__Host-gmail", sign_in_cookie, domain="testserver.local", path="/")
+    assert finish(ravi, {"state": query["state"][0]}) == "/settings?mail_error=bad_state"
+    assert google.forms == []
+
+
+def test_co_mail_01_a_gmail_flow_cookie_does_not_pass_as_a_sign_in_one(
+    ravi: TestClient, google: FakeGoogle
+) -> None:
+    started = start(ravi, google)
+    ravi.cookies.set(
+        "__Host-google", ravi.cookies["__Host-gmail"], domain="testserver.local", path="/"
+    )
+    response = ravi.get(
+        "/auth/google/callback",
+        params={"code": "fake-code", "state": started["state"]},
+        follow_redirects=False,
+    )
+    assert response.headers["location"] == "/sign-in?error=bad_state"
+    assert google.forms == []

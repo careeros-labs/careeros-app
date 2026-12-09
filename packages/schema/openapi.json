@@ -6907,7 +6907,7 @@
     },
     "/api/v1/mail/callback/google": {
       "get": {
-        "description": "Google sends the browser here. Connected: the refresh token is stored sealed and the browser\ngoes to /settings?mail=connected. Otherwise /settings?mail_error= with one of not_configured,\nunauthenticated, acceptance_required, rate_limited, denied, bad_state, wrong_person,\ngoogle_unavailable, bad_token, scope_missing, not_allowed.",
+        "description": "Google sends the browser here. Connected: the refresh token is stored sealed and the browser\ngoes to /settings?mail=connected. Otherwise /settings?mail_error= with one of not_configured,\nunauthenticated, acceptance_required, rate_limited, denied, bad_state, wrong_person,\ngoogle_unavailable, bad_token, scope_missing, not_allowed, internal.",
         "operationId": "finishGmailConnect",
         "parameters": [
           {

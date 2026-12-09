@@ -3874,7 +3874,7 @@ export const getFinishGmailConnectUrl = (params?: FinishGmailConnectParams,) => 
  * Google sends the browser here. Connected: the refresh token is stored sealed and the browser
  * goes to /settings?mail=connected. Otherwise /settings?mail_error= with one of not_configured,
  * unauthenticated, acceptance_required, rate_limited, denied, bad_state, wrong_person,
- * google_unavailable, bad_token, scope_missing, not_allowed.
+ * google_unavailable, bad_token, scope_missing, not_allowed, internal.
  * @summary Finish Gmail Connect
  */
 export const finishGmailConnect = async (params?: FinishGmailConnectParams, options?: Parameters<typeof apiFetch>[1]): Promise<unknown> => {
@@ -3925,7 +3925,7 @@ export type FinishGmailConnectQueryError = void | ErrorOut | HTTPValidationError
  * Google sends the browser here. Connected: the refresh token is stored sealed and the browser
  * goes to /settings?mail=connected. Otherwise /settings?mail_error= with one of not_configured,
  * unauthenticated, acceptance_required, rate_limited, denied, bad_state, wrong_person,
- * google_unavailable, bad_token, scope_missing, not_allowed.
+ * google_unavailable, bad_token, scope_missing, not_allowed, internal.
  * @summary Finish Gmail Connect
  */
 export function useFinishGmailConnect<TData = Awaited<ReturnType<typeof finishGmailConnect>>, TError = void | ErrorOut | HTTPValidationError>(
@@ -3942,7 +3942,7 @@ export function useFinishGmailConnect<TData = Awaited<ReturnType<typeof finishGm
  * Google sends the browser here. Connected: the refresh token is stored sealed and the browser
  * goes to /settings?mail=connected. Otherwise /settings?mail_error= with one of not_configured,
  * unauthenticated, acceptance_required, rate_limited, denied, bad_state, wrong_person,
- * google_unavailable, bad_token, scope_missing, not_allowed.
+ * google_unavailable, bad_token, scope_missing, not_allowed, internal.
  * @summary Finish Gmail Connect
  */
 export function useFinishGmailConnect<TData = Awaited<ReturnType<typeof finishGmailConnect>>, TError = void | ErrorOut | HTTPValidationError>(
@@ -3959,7 +3959,7 @@ export function useFinishGmailConnect<TData = Awaited<ReturnType<typeof finishGm
  * Google sends the browser here. Connected: the refresh token is stored sealed and the browser
  * goes to /settings?mail=connected. Otherwise /settings?mail_error= with one of not_configured,
  * unauthenticated, acceptance_required, rate_limited, denied, bad_state, wrong_person,
- * google_unavailable, bad_token, scope_missing, not_allowed.
+ * google_unavailable, bad_token, scope_missing, not_allowed, internal.
  * @summary Finish Gmail Connect
  */
 export function useFinishGmailConnect<TData = Awaited<ReturnType<typeof finishGmailConnect>>, TError = void | ErrorOut | HTTPValidationError>(
@@ -3970,7 +3970,7 @@ export function useFinishGmailConnect<TData = Awaited<ReturnType<typeof finishGm
  * Google sends the browser here. Connected: the refresh token is stored sealed and the browser
  * goes to /settings?mail=connected. Otherwise /settings?mail_error= with one of not_configured,
  * unauthenticated, acceptance_required, rate_limited, denied, bad_state, wrong_person,
- * google_unavailable, bad_token, scope_missing, not_allowed.
+ * google_unavailable, bad_token, scope_missing, not_allowed, internal.
  * @summary Finish Gmail Connect
  */
 export function useFinishGmailConnect<TData = Awaited<ReturnType<typeof finishGmailConnect>>, TError = void | ErrorOut | HTTPValidationError>(

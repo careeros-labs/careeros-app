@@ -1,8 +1,10 @@
 """Mail endpoints: connect Gmail read-only, its status, and disconnect."""
 
 import hmac
+import logging
 from typing import Annotated
 
+import httpx2
 from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.responses import RedirectResponse
 from psycopg_pool import AsyncConnectionPool
@@ -17,6 +19,8 @@ from careeros_api.platform.errors import (
     MailNotConfiguredError,
     NotAllowedError,
 )
+
+logger = logging.getLogger(__name__)
 
 GMAIL_COOKIE = "__Host-gmail"
 SETTINGS_PAGE = "/settings"
@@ -75,11 +79,14 @@ async def finish_gmail_connect(
     """Google sends the browser here. Connected: the refresh token is stored sealed and the browser
     goes to /settings?mail=connected. Otherwise /settings?mail_error= with one of not_configured,
     unauthenticated, acceptance_required, rate_limited, denied, bad_state, wrong_person,
-    google_unavailable, bad_token, scope_missing, not_allowed."""
+    google_unavailable, bad_token, scope_missing, not_allowed, internal."""
     try:
         await _connect(request, code, state, error)
     except GoogleError as exc:
         target = f"{SETTINGS_PAGE}?mail_error={exc.code}"
+    except Exception as exc:  # a person lands here from Google; a 500 page would strand them
+        logger.warning("mail.connect_failed", extra={"error": type(exc).__name__})
+        target = f"{SETTINGS_PAGE}?mail_error=internal"
     else:
         target = f"{SETTINGS_PAGE}?mail=connected"
     response = RedirectResponse(target, status_code=302)
@@ -107,11 +114,24 @@ async def _connect(
         raise GoogleError("wrong_person")
     http = app.state.google_http
     answer = await swap_code(settings, http, code, flow.verifier, gmail.callback_url(settings))
-    scopes, refresh_token = _granted(answer)
-    found = await identity_in(settings, http, app.state.google_keys, answer, flow.nonce)
-    if found.email not in settings.gmail_allowed_set:
-        raise GoogleError("not_allowed")
-    await service.save(_pool(request), app.state.kek, who, found.email, scopes, refresh_token)
+    try:
+        scopes, refresh_token = _granted(answer)
+        found = await identity_in(settings, http, app.state.google_keys, answer, flow.nonce)
+        if found.email not in settings.gmail_allowed_set:
+            raise GoogleError("not_allowed")
+        await service.save(_pool(request), app.state.kek, who, found.email, scopes, refresh_token)
+    except Exception:
+        # Not kept, so not left valid at Google either.
+        await _revoke_unused(http, answer, who)
+        raise
+
+
+async def _revoke_unused(
+    http: httpx2.AsyncClient, answer: dict[str, object], who: Principal
+) -> None:
+    token = answer.get("refresh_token") or answer.get("access_token")
+    if isinstance(token, str) and not await gmail.revoke(http, token):
+        logger.warning("mail.revoke_failed", extra={"user_id": str(who.user_id)})
 
 
 def _granted(answer: dict[str, object]) -> tuple[list[str], str]:
