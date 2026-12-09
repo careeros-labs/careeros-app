@@ -1,5 +1,6 @@
 packages:
   - "apps/web"
+  - "apps/extension"
   - "packages/*"
 
 # Only these packages may run install scripts (supply-chain safety). esbuild downloads its native binary.

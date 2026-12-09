@@ -2,10 +2,11 @@
 API := apps/api
 WEB := apps/web
 FILL := packages/fill-core
+EXT := apps/extension
 UV := env -u VIRTUAL_ENV uv --directory $(API)
 PG_PORT ?= 5433
 
-.PHONY: setup db api web gen check check-api check-web check-packages check-contract check-licenses audit report e2e
+.PHONY: setup db api web gen check check-api check-web check-packages check-extension check-contract check-licenses audit report e2e
 
 setup:            ## install everything and turn on the git hooks in .githooks
 	$(UV) sync
@@ -26,7 +27,7 @@ gen:              ## write the API contract from FastAPI, then regenerate the ty
 	$(UV) run python -m careeros_api.export_openapi ../../packages/schema/openapi.json
 	pnpm --dir packages/api-client gen
 
-check: check-api check-web check-packages check-contract check-licenses   ## the gate: must pass before every commit
+check: check-api check-web check-packages check-extension check-contract check-licenses   ## the gate: must pass before every commit
 
 check-api:
 	$(UV) run ruff check .
@@ -47,6 +48,13 @@ check-packages:   ## shared TypeScript packages that are not part of the web bui
 	pnpm --dir $(FILL) lint
 	pnpm --dir $(FILL) typecheck
 	pnpm --dir $(FILL) format:check
+
+check-extension:  ## builds the extension first, so its tests check what would really ship
+	pnpm --dir $(EXT) build
+	pnpm --dir $(EXT) test
+	pnpm --dir $(EXT) lint
+	pnpm --dir $(EXT) typecheck
+	pnpm --dir $(EXT) format:check
 
 check-contract:   ## fails if the contract or the generated client is out of date (never edit them by hand)
 	$(MAKE) gen

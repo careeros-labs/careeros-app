@@ -12,6 +12,8 @@ node_modules/
 dist/
 build/
 .react-router/
+.output/
+.wxt/
 *.tsbuildinfo
 # Secrets and real data (never commit)
 .env
