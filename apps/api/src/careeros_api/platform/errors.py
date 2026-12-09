@@ -132,6 +132,14 @@ class InvalidVersionError(AppError):
     message = 'The If-Match header must be the version you loaded, for example "3".'
 
 
+def version_from(if_match: str) -> int:
+    """The version in an If-Match header: "3", W/"3" or 3."""
+    tag = if_match.strip().removeprefix("W/").strip('"')
+    if not tag.isdigit():
+        raise InvalidVersionError
+    return int(tag)
+
+
 class InvalidCursorError(AppError):
     status = 422
     code = "validation_failed"

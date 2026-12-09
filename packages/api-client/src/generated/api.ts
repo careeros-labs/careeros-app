@@ -904,6 +904,11 @@ export interface JobSearchOut {
   next_cursor: string | null;
 }
 
+export interface LinkedApplication {
+  application_id: string;
+  job: ApplicationJobOut;
+}
+
 export type MeOutFlags = {[key: string]: boolean};
 
 export interface MeOut {
@@ -932,6 +937,110 @@ export const Period = {
   NUMBER_30: 30,
   NUMBER_90: 90,
 } as const;
+
+export type PersonInRole = typeof PersonInRole[keyof typeof PersonInRole];
+
+
+export const PersonInRole = {
+  recruiter: 'recruiter',
+  vendor_rep: 'vendor_rep',
+  hiring_manager: 'hiring_manager',
+  referral: 'referral',
+  interviewer: 'interviewer',
+  other: 'other',
+} as const;
+
+/**
+ * application_ids: the workspace's own applications this person is about.
+ */
+export interface PersonIn {
+  /** @maxItems 50 */
+  application_ids?: string[];
+  company?: string | null;
+  email?: string | null;
+  last_contacted_on?: string | null;
+  linkedin_url?: string | null;
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
+  name: string;
+  notes?: string | null;
+  phone?: string | null;
+  role: PersonInRole;
+  /**
+     * @maxItems 10
+     * @items.maxLength 40
+     */
+  tags?: string[];
+  title?: string | null;
+}
+
+export type PersonOutRole = typeof PersonOutRole[keyof typeof PersonOutRole];
+
+
+export const PersonOutRole = {
+  recruiter: 'recruiter',
+  vendor_rep: 'vendor_rep',
+  hiring_manager: 'hiring_manager',
+  referral: 'referral',
+  interviewer: 'interviewer',
+  other: 'other',
+} as const;
+
+export interface PersonOut {
+  applications: LinkedApplication[];
+  company: string | null;
+  created_at: string;
+  email: string | null;
+  id: string;
+  last_contacted_on: string | null;
+  linkedin_url: string | null;
+  name: string;
+  notes: string | null;
+  phone: string | null;
+  role: PersonOutRole;
+  source: 'manual';
+  tags: string[];
+  title: string | null;
+  updated_at: string;
+  version: number;
+}
+
+export interface PersonListOut {
+  items: PersonOut[];
+  next_cursor: string | null;
+}
+
+export type PersonUpdateInRole = typeof PersonUpdateInRole[keyof typeof PersonUpdateInRole] | null;
+
+
+export const PersonUpdateInRole = {
+  recruiter: 'recruiter',
+  vendor_rep: 'vendor_rep',
+  hiring_manager: 'hiring_manager',
+  referral: 'referral',
+  interviewer: 'interviewer',
+  other: 'other',
+} as const;
+
+/**
+ * Only the fields sent change; null clears an optional field. name and role cannot be null.
+ * application_ids, when sent, replaces the whole set of linked applications.
+ */
+export interface PersonUpdateIn {
+  application_ids?: string[] | null;
+  company?: string | null;
+  email?: string | null;
+  last_contacted_on?: string | null;
+  linkedin_url?: string | null;
+  name?: string | null;
+  notes?: string | null;
+  phone?: string | null;
+  role?: PersonUpdateInRole;
+  tags?: string[] | null;
+  title?: string | null;
+}
 
 /**
  * Days. An enum (not Literal) so the query string "3" is read as the number 3.
@@ -1599,6 +1708,15 @@ export interface TokenOut {
 
 export type ListApplicationsParams = {
   stage?: ('saved' | 'applied' | 'submitted_by_vendor' | 'screening' | 'assessment' | 'interview' | 'offer' | 'negotiating' | 'accepted' | 'rejected' | 'withdrawn' | 'ghosted')[] | null;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number;
+  cursor?: string | null;
+};
+
+export type ListPeopleParams = {
   /**
    * @minimum 1
    * @maximum 100
@@ -2510,6 +2628,457 @@ export const useCreateInterviewRound = <TError = ErrorOut,
         TContext
       > => {
       return useMutation(getCreateInterviewRoundMutationOptions(options), queryClient);
+    }
+
+export const getListPeopleUrl = (params?: ListPeopleParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/contacts?${stringifiedParams}` : `/api/v1/contacts`
+}
+
+/**
+ * The workspace's contacts, newest first.
+ * @summary List People
+ */
+export const listPeople = async (params?: ListPeopleParams, options?: Parameters<typeof apiFetch>[1]): Promise<PersonListOut> => {
+
+  return apiFetch<PersonListOut>(getListPeopleUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListPeopleQueryKey = (params?: ListPeopleParams,) => {
+    return [
+    `/api/v1/contacts`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListPeopleQueryOptions = <TData = Awaited<ReturnType<typeof listPeople>>, TError = ErrorOut>(params?: ListPeopleParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPeople>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListPeopleQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listPeople>>> = ({ signal }) => listPeople(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listPeople>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListPeopleQueryResult = NonNullable<Awaited<ReturnType<typeof listPeople>>>
+export type ListPeopleQueryError = ErrorOut
+
+
+/**
+ * The workspace's contacts, newest first.
+ * @summary List People
+ */
+export function useListPeople<TData = Awaited<ReturnType<typeof listPeople>>, TError = ErrorOut>(
+ params: undefined |  ListPeopleParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPeople>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listPeople>>,
+          TError,
+          Awaited<ReturnType<typeof listPeople>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The workspace's contacts, newest first.
+ * @summary List People
+ */
+export function useListPeople<TData = Awaited<ReturnType<typeof listPeople>>, TError = ErrorOut>(
+ params?: ListPeopleParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPeople>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listPeople>>,
+          TError,
+          Awaited<ReturnType<typeof listPeople>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The workspace's contacts, newest first.
+ * @summary List People
+ */
+export function useListPeople<TData = Awaited<ReturnType<typeof listPeople>>, TError = ErrorOut>(
+ params?: ListPeopleParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPeople>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The workspace's contacts, newest first.
+ * @summary List People
+ */
+export function useListPeople<TData = Awaited<ReturnType<typeof listPeople>>, TError = ErrorOut>(
+ params?: ListPeopleParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPeople>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListPeopleQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreatePersonUrl = () => {
+
+
+
+
+  return `/api/v1/contacts`
+}
+
+/**
+ * A new contact. application_ids must be the workspace's own applications (else 422).
+ * @summary Create Person
+ */
+export const createPerson = async (personIn: PersonIn, options?: Parameters<typeof apiFetch>[1]): Promise<PersonOut> => {
+
+  return apiFetch<PersonOut>(getCreatePersonUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(personIn)
+  }
+);}
+
+
+
+
+
+export const getCreatePersonMutationKey = () => ['createPerson'] as const;
+
+export const getCreatePersonMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPerson>>, TError,CreatePersonMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createPerson>>, TError,CreatePersonMutationVariables, TContext> => {
+
+const mutationKey = getCreatePersonMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createPerson>>, CreatePersonMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createPerson(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreatePersonMutationResult = NonNullable<Awaited<ReturnType<typeof createPerson>>>
+    export type CreatePersonMutationBody = PersonIn
+    export type CreatePersonMutationError = ErrorOut
+    export type CreatePersonMutationVariables = {data: PersonIn}
+
+    /**
+ * A new contact. application_ids must be the workspace's own applications (else 422).
+ * @summary Create Person
+ */
+export const useCreatePerson = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPerson>>, TError,CreatePersonMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createPerson>>,
+        TError,
+        CreatePersonMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreatePersonMutationOptions(options), queryClient);
+    }
+
+export const getDeletePersonUrl = (contactId: string,) => {
+
+
+
+
+  return `/api/v1/contacts/${contactId}`
+}
+
+/**
+ * Removes the contact and its links; the applications stay.
+ * @summary Delete Person
+ */
+export const deletePerson = async (contactId: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getDeletePersonUrl(contactId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeletePersonMutationKey = () => ['deletePerson'] as const;
+
+export const getDeletePersonMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deletePerson>>, TError,DeletePersonMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deletePerson>>, TError,DeletePersonMutationVariables, TContext> => {
+
+const mutationKey = getDeletePersonMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deletePerson>>, DeletePersonMutationVariables> = (props) => {
+          const {contactId} = props ?? {};
+
+          return  deletePerson(contactId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeletePersonMutationResult = NonNullable<Awaited<ReturnType<typeof deletePerson>>>
+
+    export type DeletePersonMutationError = ErrorOut
+    export type DeletePersonMutationVariables = {contactId: string}
+
+    /**
+ * Removes the contact and its links; the applications stay.
+ * @summary Delete Person
+ */
+export const useDeletePerson = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deletePerson>>, TError,DeletePersonMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deletePerson>>,
+        TError,
+        DeletePersonMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeletePersonMutationOptions(options), queryClient);
+    }
+
+export const getGetPersonUrl = (contactId: string,) => {
+
+
+
+
+  return `/api/v1/contacts/${contactId}`
+}
+
+/**
+ * @summary Get Person
+ */
+export const getPerson = async (contactId: string, options?: Parameters<typeof apiFetch>[1]): Promise<PersonOut> => {
+
+  return apiFetch<PersonOut>(getGetPersonUrl(contactId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPersonQueryKey = (contactId: string,) => {
+    return [
+    `/api/v1/contacts/${contactId}`
+    ] as const;
+    }
+
+
+export const getGetPersonQueryOptions = <TData = Awaited<ReturnType<typeof getPerson>>, TError = ErrorOut>(contactId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPerson>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPersonQueryKey(contactId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPerson>>> = ({ signal }) => getPerson(contactId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: contactId !== null && contactId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPerson>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetPersonQueryResult = NonNullable<Awaited<ReturnType<typeof getPerson>>>
+export type GetPersonQueryError = ErrorOut
+
+
+/** @summary Get Person */
+export function useGetPerson<TData = Awaited<ReturnType<typeof getPerson>>, TError = ErrorOut>(
+ contactId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPerson>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPerson>>,
+          TError,
+          Awaited<ReturnType<typeof getPerson>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Person */
+export function useGetPerson<TData = Awaited<ReturnType<typeof getPerson>>, TError = ErrorOut>(
+ contactId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPerson>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPerson>>,
+          TError,
+          Awaited<ReturnType<typeof getPerson>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Person */
+export function useGetPerson<TData = Awaited<ReturnType<typeof getPerson>>, TError = ErrorOut>(
+ contactId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPerson>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Person */
+export function useGetPerson<TData = Awaited<ReturnType<typeof getPerson>>, TError = ErrorOut>(
+ contactId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPerson>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetPersonQueryOptions(contactId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUpdatePersonUrl = (contactId: string,) => {
+
+
+
+
+  return `/api/v1/contacts/${contactId}`
+}
+
+/**
+ * Only the fields sent change. application_ids, when sent, replaces the linked set.
+ * @summary Update Person
+ */
+export const updatePerson = async (contactId: string,
+    personUpdateIn: PersonUpdateIn, options?: Parameters<typeof apiFetch>[1]): Promise<PersonOut> => {
+
+  return apiFetch<PersonOut>(getUpdatePersonUrl(contactId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(personUpdateIn)
+  }
+);}
+
+
+
+
+
+export const getUpdatePersonMutationKey = () => ['updatePerson'] as const;
+
+export const getUpdatePersonMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updatePerson>>, TError,UpdatePersonMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updatePerson>>, TError,UpdatePersonMutationVariables, TContext> => {
+
+const mutationKey = getUpdatePersonMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updatePerson>>, UpdatePersonMutationVariables> = (props) => {
+          const {contactId,data} = props ?? {};
+
+          return  updatePerson(contactId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdatePersonMutationResult = NonNullable<Awaited<ReturnType<typeof updatePerson>>>
+    export type UpdatePersonMutationBody = PersonUpdateIn
+    export type UpdatePersonMutationError = ErrorOut
+    export type UpdatePersonMutationVariables = {contactId: string;data: PersonUpdateIn}
+
+    /**
+ * Only the fields sent change. application_ids, when sent, replaces the linked set.
+ * @summary Update Person
+ */
+export const useUpdatePerson = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updatePerson>>, TError,UpdatePersonMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updatePerson>>,
+        TError,
+        UpdatePersonMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdatePersonMutationOptions(options), queryClient);
     }
 
 export const getGetDocumentUrl = (documentId: string,) => {
