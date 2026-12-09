@@ -40,6 +40,7 @@ check-api:
 
 check-web:
 	pnpm --dir packages/api-client test
+	pnpm --dir $(WEB) test
 	pnpm --dir $(WEB) lint
 	pnpm --dir $(WEB) typecheck
 	pnpm --dir $(WEB) format:check

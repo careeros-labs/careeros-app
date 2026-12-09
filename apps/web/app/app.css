@@ -1,1 +1,40 @@
 @import "tailwindcss";
+
+/* Design tokens: architecture book, frontend/design.md §2 (a proposal; the owner confirms).
+   Components use only these names (bg-page, text-muted, ...), never raw colours. */
+:root {
+  color-scheme: light dark;
+  --page: light-dark(#fafaf7, #121513);
+  --surface: light-dark(#ffffff, #1a1e1b);
+  --ink: light-dark(#1c1f1d, #ecefec);
+  --muted: light-dark(#525954, #a9b1ab);
+  --line: light-dark(#e7e7e1, #2c322e);
+  --line-strong: light-dark(#868d88, #717a74);
+  --primary: light-dark(#1f3d2f, #9fd3b4);
+  --primary-ink: light-dark(#ffffff, #0e1f16);
+  --primary-soft: light-dark(#e4ece6, #24332a);
+  --danger: light-dark(#b3261e, #f59a92);
+}
+
+@theme inline {
+  --color-page: var(--page);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-primary: var(--primary);
+  --color-primary-ink: var(--primary-ink);
+  --color-primary-soft: var(--primary-soft);
+  --color-danger: var(--danger);
+}
+
+@layer base {
+  body {
+    @apply bg-page text-ink;
+  }
+  :focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+}
