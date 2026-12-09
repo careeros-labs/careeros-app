@@ -9,7 +9,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="CAREEROS_", env_file=".env", extra="ignore")
 
     env: str = "dev"
-    # One login per role (architecture book, Data §5). URL or libpq "key=value" string.
+    # Each database role logs in separately. A URL or a libpq "key=value" string.
     database_url: str = "postgresql://careeros_app@localhost:5433/careeros"
     migrate_database_url: str = "postgresql://careeros_migrator@localhost:5433/careeros"
 

@@ -1,6 +1,6 @@
--- Cluster-wide roles for CareerOS. Run once per Postgres server as a superuser (make db does this).
--- Idempotent. Roles have no passwords here: local dev and CI use trust auth; production sets passwords
--- from the secret store. Master list: architecture book, Data §5; checked by tests/architecture/test_roles.py.
+-- Database roles for CareerOS. Run once per Postgres server as a superuser (`make db` does it).
+-- Safe to run again. No passwords here: local dev and CI use trust auth, production sets them from
+-- the secret store. Checked by apps/api/tests/platform/test_roles.py.
 DO $$
 DECLARE
   r text;

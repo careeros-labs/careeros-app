@@ -1,4 +1,4 @@
-"""CO-FND-13 and forward-only migrations."""
+"""Migrations run from an empty database, only go forward, and create time-ordered ids."""
 
 import psycopg
 import pytest

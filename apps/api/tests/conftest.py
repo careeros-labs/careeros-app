@@ -1,20 +1,20 @@
-"""A fresh test database per test run: roles bootstrap, migrations, two fictional workspaces.
+"""Each run gets a fresh database with two fictional people, Ravi and Meera.
 
-Tests talk to the database as careeros_app (a real login, not the owner, not a superuser),
-so row-level security is what is being tested. Only seeding uses the admin login.
-Fictional people only.
+Tests log in as careeros_app, never as the owner or a superuser, so row-level security is
+really in play. Only seeding uses the admin login.
 """
 
 import os
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Iterator
 from dataclasses import dataclass
 from pathlib import Path
-from uuid import UUID
+from uuid import UUID, uuid7
 
 import psycopg
 import pytest
 from alembic import command
 from alembic.config import Config
+from psycopg import sql
 from psycopg.conninfo import make_conninfo
 from psycopg_pool import AsyncConnectionPool
 
@@ -23,7 +23,8 @@ from careeros_api.settings import get_settings
 
 API_DIR = Path(__file__).resolve().parents[1]
 ROLES_SQL = API_DIR.parents[1] / "infra" / "db" / "roles.sql"
-TEST_DB = "careeros_test"
+# One database per run: several chats share this Postgres; a fixed name let runs wipe each other.
+TEST_DB = f"careeros_test_{uuid7().hex[-12:]}"
 ADMIN_URL = os.environ.get("CAREEROS_TEST_ADMIN_URL", "postgresql://localhost:5433/postgres")
 
 
@@ -44,21 +45,26 @@ class World:
 
 
 @pytest.fixture(scope="session")
-def admin_db() -> str:
-    """Create the test database from scratch and migrate it to head."""
+def admin_db() -> Iterator[str]:
+    """Create this run's database, migrate it to head, and drop it at the end."""
+    db = sql.Identifier(TEST_DB)
     with psycopg.connect(ADMIN_URL, autocommit=True) as conn:
+        # Roles are shared by every run on the server; the lock stops two runs creating one twice.
+        conn.execute("SELECT pg_advisory_lock(hashtext('careeros_roles'))")
         conn.execute(ROLES_SQL.read_text())
-        conn.execute(f"DROP DATABASE IF EXISTS {TEST_DB} WITH (FORCE)")
-        conn.execute(f"CREATE DATABASE {TEST_DB} OWNER careeros_owner")
+        conn.execute("SELECT pg_advisory_unlock(hashtext('careeros_roles'))")
+        conn.execute(sql.SQL("CREATE DATABASE {} OWNER careeros_owner").format(db))
     os.environ["CAREEROS_MIGRATE_DATABASE_URL"] = as_role("careeros_migrator")
     get_settings.cache_clear()
     command.upgrade(Config(str(API_DIR / "alembic.ini")), "head")
-    return make_conninfo(ADMIN_URL, dbname=TEST_DB)
+    yield make_conninfo(ADMIN_URL, dbname=TEST_DB)
+    with psycopg.connect(ADMIN_URL, autocommit=True) as conn:
+        conn.execute(sql.SQL("DROP DATABASE IF EXISTS {} WITH (FORCE)").format(db))
 
 
 @pytest.fixture(scope="session")
 def world(admin_db: str) -> World:
-    """Ravi and Meera, each with a personal workspace. Seeded as admin (RLS skips admin)."""
+    """Ravi and Meera, each with a personal workspace."""
     with psycopg.connect(admin_db, autocommit=True) as conn:
         people = []
         for email, name in (("ravi@example.com", "Ravi"), ("meera@example.com", "Meera")):

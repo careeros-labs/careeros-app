@@ -1,6 +1,4 @@
-"""Alembic runs hand-written SQL only (no ORM models). It logs in as careeros_migrator and
-switches to careeros_owner, so every table is owned by the NOLOGIN owner role, never by a
-login role."""
+"""Run migrations as careeros_owner, so no login role ever owns a table."""
 
 import psycopg
 from alembic import context

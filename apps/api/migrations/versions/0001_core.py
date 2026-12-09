@@ -8,6 +8,7 @@ down_revision = None
 # The two request-scoped settings, read once per query (initplan), empty -> NULL -> zero rows.
 SQL = """
 SET LOCAL lock_timeout = '5s';
+SET LOCAL statement_timeout = '60s';
 
 CREATE FUNCTION app_user_id() RETURNS uuid LANGUAGE sql STABLE
   AS $$ SELECT NULLIF(current_setting('app.user_id', true), '')::uuid $$;
@@ -24,10 +25,10 @@ CREATE TABLE workspaces (
 );
 CREATE TABLE users (
   id uuid PRIMARY KEY DEFAULT uuidv7(),
-  email text NOT NULL UNIQUE,
+  email text NOT NULL,
   name text,
   role text NOT NULL DEFAULT 'student' CHECK (role IN ('student', 'support', 'admin')),
-  country char(2),
+  country text CHECK (country ~ '^[A-Z]{2}$'),
   settings jsonb NOT NULL DEFAULT '{}',
   age_confirmed_18 boolean NOT NULL DEFAULT false,
   last_feed_visit_at timestamptz,
@@ -42,6 +43,8 @@ CREATE TABLE memberships (
   PRIMARY KEY (workspace_id, user_id)
 );
 CREATE INDEX memberships_user_id_idx ON memberships (user_id);
+-- "Ravi@Example.com" and "ravi@example.com" are one account.
+CREATE UNIQUE INDEX users_email_key ON users (lower(email));
 
 ALTER TABLE workspaces ENABLE ROW LEVEL SECURITY;
 ALTER TABLE workspaces FORCE ROW LEVEL SECURITY;
@@ -64,7 +67,10 @@ CREATE POLICY workspaces_scope ON workspaces
   )
   WITH CHECK (id = (SELECT app_workspace_id()));
 
-GRANT SELECT, INSERT, UPDATE, DELETE ON workspaces, users, memberships TO careeros_app;
+-- Least privilege: the app reads; it may change only harmless profile columns. Role, email and
+-- memberships change only through owner-run functions (sign-in, invites), never by a direct UPDATE.
+GRANT SELECT ON workspaces, users, memberships TO careeros_app;
+GRANT UPDATE (name, country, settings, last_feed_visit_at) ON users TO careeros_app;
 """
 
 
