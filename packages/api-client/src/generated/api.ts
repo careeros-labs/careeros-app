@@ -120,6 +120,24 @@ export interface ApplicationUpdateIn {
   stage: ApplicationUpdateInStage;
 }
 
+export type AssumptionOutLabel = typeof AssumptionOutLabel[keyof typeof AssumptionOutLabel];
+
+
+export const AssumptionOutLabel = {
+  fact: 'fact',
+  guess: 'guess',
+  company_claim: 'company_claim',
+} as const;
+
+export interface AssumptionOut {
+  checked_on: string | null;
+  editable: boolean;
+  label: AssumptionOutLabel;
+  name: string;
+  source_url: string | null;
+  value: string;
+}
+
 export interface AuthServerMetadata {
   authorization_endpoint: string;
   authorization_response_iss_parameter_supported: boolean;
@@ -132,6 +150,41 @@ export interface AuthServerMetadata {
   scopes_supported: string[];
   token_endpoint: string;
   token_endpoint_auth_methods_supported: string[];
+}
+
+export type EquivalentPeriod = typeof EquivalentPeriod[keyof typeof EquivalentPeriod];
+
+
+export const EquivalentPeriod = {
+  hour: 'hour',
+  year: 'year',
+} as const;
+
+export type EquivalentTaxType = typeof EquivalentTaxType[keyof typeof EquivalentTaxType];
+
+
+export const EquivalentTaxType = {
+  c2c: 'c2c',
+  NUMBER_1099: '1099',
+  w2: 'w2',
+  salary: 'salary',
+} as const;
+
+export interface Equivalent {
+  amount: string;
+  currency?: 'USD';
+  period: EquivalentPeriod;
+  tax_type: EquivalentTaxType;
+}
+
+export interface BenchCase {
+  /** Unpaid weeks between contracts a year (contract types) */
+  bench_weeks: number;
+  equivalents: Equivalent[];
+  /** Hours a contractor is paid for in a year */
+  paid_hours: string;
+  /** The salary that would leave you in the same place */
+  yearly_value: string;
 }
 
 export interface BodyUploadResume {
@@ -987,6 +1040,59 @@ export interface ProfileOut {
   id: string;
   is_default: boolean;
   name: string;
+}
+
+/**
+ * Leave a field out to use the default; GET-free: the defaults come back in every answer.
+ */
+export interface RateAssumptions {
+  business_costs?: number | string | null;
+  employer_health?: number | string | null;
+  holidays?: number | string | null;
+  hours_per_week?: number | string | null;
+  interest_rate?: number | string | null;
+  match_pct?: number | string | null;
+  net_days?: number | string | null;
+  sick_used?: number | string | null;
+  vacation?: number | string | null;
+  w2_health_value?: number | string | null;
+  w2_match_pct?: number | string | null;
+}
+
+export type RateConvertInFromTaxType = typeof RateConvertInFromTaxType[keyof typeof RateConvertInFromTaxType];
+
+
+export const RateConvertInFromTaxType = {
+  c2c: 'c2c',
+  NUMBER_1099: '1099',
+  w2: 'w2',
+  salary: 'salary',
+} as const;
+
+export interface RateConvertIn {
+  /** Per hour; per year for salary */
+  amount: number | string;
+  assumptions?: RateAssumptions;
+  from_tax_type: RateConvertInFromTaxType;
+}
+
+export type RateConvertOutFromTaxType = typeof RateConvertOutFromTaxType[keyof typeof RateConvertOutFromTaxType];
+
+
+export const RateConvertOutFromTaxType = {
+  c2c: 'c2c',
+  NUMBER_1099: '1099',
+  w2: 'w2',
+  salary: 'salary',
+} as const;
+
+export interface RateConvertOut {
+  amount: string;
+  assumptions: AssumptionOut[];
+  /** 0, 4 and 8 bench weeks: a range, never one number */
+  cases: BenchCase[];
+  from_tax_type: RateConvertOutFromTaxType;
+  note: string;
 }
 
 export interface ResumeLine {
@@ -4353,6 +4459,86 @@ export const usePutPreferences = <TError = ErrorOut,
         TContext
       > => {
       return useMutation(getPutPreferencesMutationOptions(options), queryClient);
+    }
+
+export const getConvertRateUrl = () => {
+
+
+
+
+  return `/api/v1/rates/convert`
+}
+
+/**
+ * A rate or salary as a yearly value in salary dollars, and the matching rate for each other
+ * tax type, at 0, 4 and 8 bench weeks. Every assumption comes back with its label and source.
+ * Not tax advice: no income tax, state tax or S-corp split.
+ * @summary Convert Rate
+ */
+export const convertRate = async (rateConvertIn: RateConvertIn, options?: Parameters<typeof apiFetch>[1]): Promise<RateConvertOut> => {
+
+  return apiFetch<RateConvertOut>(getConvertRateUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(rateConvertIn)
+  }
+);}
+
+
+
+
+
+export const getConvertRateMutationKey = () => ['convertRate'] as const;
+
+export const getConvertRateMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof convertRate>>, TError,ConvertRateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof convertRate>>, TError,ConvertRateMutationVariables, TContext> => {
+
+const mutationKey = getConvertRateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof convertRate>>, ConvertRateMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  convertRate(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ConvertRateMutationResult = NonNullable<Awaited<ReturnType<typeof convertRate>>>
+    export type ConvertRateMutationBody = RateConvertIn
+    export type ConvertRateMutationError = ErrorOut
+    export type ConvertRateMutationVariables = {data: RateConvertIn}
+
+    /**
+ * A rate or salary as a yearly value in salary dollars, and the matching rate for each other
+ * tax type, at 0, 4 and 8 bench weeks. Every assumption comes back with its label and source.
+ * Not tax advice: no income tax, state tax or S-corp split.
+ * @summary Convert Rate
+ */
+export const useConvertRate = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof convertRate>>, TError,ConvertRateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof convertRate>>,
+        TError,
+        ConvertRateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getConvertRateMutationOptions(options), queryClient);
     }
 
 export const getListResumesUrl = () => {

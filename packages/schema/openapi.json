@@ -230,6 +230,64 @@
         "title": "ApplicationUpdateIn",
         "type": "object"
       },
+      "AssumptionOut": {
+        "properties": {
+          "checked_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked On"
+          },
+          "editable": {
+            "title": "Editable",
+            "type": "boolean"
+          },
+          "label": {
+            "enum": [
+              "fact",
+              "guess",
+              "company_claim"
+            ],
+            "title": "Label",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "value",
+          "editable",
+          "label",
+          "source_url",
+          "checked_on"
+        ],
+        "title": "AssumptionOut",
+        "type": "object"
+      },
       "AuthServerMetadata": {
         "properties": {
           "authorization_endpoint": {
@@ -309,6 +367,40 @@
           "dpop_signing_alg_values_supported"
         ],
         "title": "AuthServerMetadata",
+        "type": "object"
+      },
+      "BenchCase": {
+        "properties": {
+          "bench_weeks": {
+            "description": "Unpaid weeks between contracts a year (contract types)",
+            "title": "Bench Weeks",
+            "type": "integer"
+          },
+          "equivalents": {
+            "items": {
+              "$ref": "#/components/schemas/Equivalent"
+            },
+            "title": "Equivalents",
+            "type": "array"
+          },
+          "paid_hours": {
+            "description": "Hours a contractor is paid for in a year",
+            "title": "Paid Hours",
+            "type": "string"
+          },
+          "yearly_value": {
+            "description": "The salary that would leave you in the same place",
+            "title": "Yearly Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "bench_weeks",
+          "paid_hours",
+          "yearly_value",
+          "equivalents"
+        ],
+        "title": "BenchCase",
         "type": "object"
       },
       "Body_uploadResume": {
@@ -1100,6 +1192,45 @@
           }
         },
         "title": "EmploymentFact",
+        "type": "object"
+      },
+      "Equivalent": {
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          },
+          "currency": {
+            "const": "USD",
+            "default": "USD",
+            "title": "Currency",
+            "type": "string"
+          },
+          "period": {
+            "enum": [
+              "hour",
+              "year"
+            ],
+            "title": "Period",
+            "type": "string"
+          },
+          "tax_type": {
+            "enum": [
+              "c2c",
+              "1099",
+              "w2",
+              "salary"
+            ],
+            "title": "Tax Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tax_type",
+          "amount",
+          "period"
+        ],
+        "title": "Equivalent",
         "type": "object"
       },
       "ErrorBody": {
@@ -2463,6 +2594,275 @@
           "quote"
         ],
         "title": "QualityFlagOut",
+        "type": "object"
+      },
+      "RateAssumptions": {
+        "additionalProperties": false,
+        "description": "Leave a field out to use the default; GET-free: the defaults come back in every answer.",
+        "properties": {
+          "business_costs": {
+            "anyOf": [
+              {
+                "maximum": 100000.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Business Costs"
+          },
+          "employer_health": {
+            "anyOf": [
+              {
+                "maximum": 100000.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Employer Health"
+          },
+          "holidays": {
+            "anyOf": [
+              {
+                "maximum": 30.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holidays"
+          },
+          "hours_per_week": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 80.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hours Per Week"
+          },
+          "interest_rate": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interest Rate"
+          },
+          "match_pct": {
+            "anyOf": [
+              {
+                "maximum": 0.5,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Match Pct"
+          },
+          "net_days": {
+            "anyOf": [
+              {
+                "maximum": 180.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Net Days"
+          },
+          "sick_used": {
+            "anyOf": [
+              {
+                "maximum": 30.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sick Used"
+          },
+          "vacation": {
+            "anyOf": [
+              {
+                "maximum": 60.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vacation"
+          },
+          "w2_health_value": {
+            "anyOf": [
+              {
+                "maximum": 100000.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "W2 Health Value"
+          },
+          "w2_match_pct": {
+            "anyOf": [
+              {
+                "maximum": 0.5,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "W2 Match Pct"
+          }
+        },
+        "title": "RateAssumptions",
+        "type": "object"
+      },
+      "RateConvertIn": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 10000000.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "Per hour; per year for salary",
+            "title": "Amount"
+          },
+          "assumptions": {
+            "$ref": "#/components/schemas/RateAssumptions",
+            "default": {}
+          },
+          "from_tax_type": {
+            "enum": [
+              "c2c",
+              "1099",
+              "w2",
+              "salary"
+            ],
+            "title": "From Tax Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount",
+          "from_tax_type"
+        ],
+        "title": "RateConvertIn",
+        "type": "object"
+      },
+      "RateConvertOut": {
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          },
+          "assumptions": {
+            "items": {
+              "$ref": "#/components/schemas/AssumptionOut"
+            },
+            "title": "Assumptions",
+            "type": "array"
+          },
+          "cases": {
+            "description": "0, 4 and 8 bench weeks: a range, never one number",
+            "items": {
+              "$ref": "#/components/schemas/BenchCase"
+            },
+            "title": "Cases",
+            "type": "array"
+          },
+          "from_tax_type": {
+            "enum": [
+              "c2c",
+              "1099",
+              "w2",
+              "salary"
+            ],
+            "title": "From Tax Type",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "from_tax_type",
+          "amount",
+          "cases",
+          "assumptions",
+          "note"
+        ],
+        "title": "RateConvertOut",
         "type": "object"
       },
       "RateFloor-Input": {
@@ -7108,6 +7508,78 @@
         "summary": "Put Preferences",
         "tags": [
           "profile"
+        ]
+      }
+    },
+    "/api/v1/rates/convert": {
+      "post": {
+        "description": "A rate or salary as a yearly value in salary dollars, and the matching rate for each other\ntax type, at 0, 4 and 8 bench weeks. Every assumption comes back with its label and source.\nNot tax advice: no income tax, state tax or S-corp split.",
+        "operationId": "convertRate",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RateConvertIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateConvertOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "summary": "Convert Rate",
+        "tags": [
+          "offers"
         ]
       }
     },
