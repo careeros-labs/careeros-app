@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from careeros_api.mailrules import Message, sender_checks
+from careeros_api.mailrules import Message, may_draft, sender_checks
 from tests.mailrules.cases import CASES, message, named
 
 
@@ -16,8 +16,15 @@ def test_e11_sender_checks(case: dict[str, Any]) -> None:
         assert "fraud" not in f.reason.lower()
 
 
-def test_e11_no_address_means_no_checks() -> None:
-    assert sender_checks(Message(sender="")) == []
+def test_e11_an_unreadable_sender_is_a_flag_and_blocks_the_draft() -> None:
+    for sender in ("", "::::", "Recruiting Team", "<>"):
+        m = Message(
+            sender=sender,
+            reply_to="boss@evil.example",
+            text="I came across your profile. Are you open to a Java role?",
+        )
+        assert [f.code for f in sender_checks(m)] == ["sender_unreadable"], sender
+        assert may_draft(m)[0] is False
 
 
 def test_e11_reasons_say_which_domains() -> None:

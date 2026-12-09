@@ -1,5 +1,5 @@
 {
- "_about": "Sender checks for job mail (careeros_api/mailrules/senders.py). shared_domains: the second-level name of domains that send mail for many employers (job sites, hiring systems, free mail), so the domain does not tell who the employer is. common_word_names: company names that are also everyday words; in mail text they count as a company only with a capital letter. big_companies: well-known employers people impersonate, each with the other domains it really uses (its own name.com always counts). alert_sites: job sites whose alert mails list jobs. hiring_systems: applicant tracking systems that send mail for employers. shared_domains and common_word_names are ported from the old CareerOS rules/word_lists.json; hiring_systems from its rules/hiring_senders.json (adapted from Job Hunter mail.py HIRING_DOMAINS).",
+ "_about": "Sender checks for job mail (careeros_api/mailrules/senders.py). shared_domains: the second-level name of domains that send mail for many employers (job sites, hiring systems, free mail), so the domain does not tell who the employer is. common_word_names: company names that are also everyday words; in mail text they count as a company only with a capital letter. big_companies: well-known employers people impersonate, each with the other domains it really uses (its own name.com always counts; any other domain using the name is flagged). alert_sites: job sites whose alert mails list jobs. hiring_systems: applicant tracking systems that send mail for employers. shared_domains and common_word_names are ported from the old CareerOS rules/word_lists.json; hiring_systems from its rules/hiring_senders.json (adapted from Job Hunter mail.py HIRING_DOMAINS).",
  "shared_domains": [
   "ashbyhq",
   "dice",
@@ -142,6 +142,7 @@
   "smartrecruiters.com",
   "myworkday.com",
   "icims.com",
-  "jobvite.com"
+  "jobvite.com",
+  "myworkdayjobs.com"
  ]
 }

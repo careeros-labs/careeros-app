@@ -41,9 +41,11 @@ class SenderFlag:
 def sender_checks(message: Message) -> list[SenderFlag]:
     """Each sign that the sender may not be who it says. An empty list means none was seen."""
     name, address = address_of(message.sender)
-    domain = address.rpartition("@")[2].strip(".")
-    if not domain:
-        return []
+    user, _, domain = address.partition("@")
+    domain = domain.strip(".")
+    if not user or "." not in domain:
+        reason = "The sender's address cannot be read, so nobody can tell who sent this."
+        return [SenderFlag("sender_unreadable", reason, message.sender[:160] or "(no sender)")]
     checks = (
         _other_address(name, domain),
         _lookalike(domain),
@@ -75,12 +77,24 @@ def is_alert_site(address: str) -> bool:
     return _within(address.rpartition("@")[2].lower(), ALERT_SITES)
 
 
+_OFFICIAL = {brand: (f"{brand}.com", *others) for brand, others in BIG_COMPANIES.items()}
+_KNOWN = (*ALERT_SITES, *HIRING_SYSTEMS, *(d for ds in _OFFICIAL.values() for d in ds))
+# Names of job sites and hiring systems worth guarding; "hiring" (hiring.cafe) is an everyday
+# word in staffing domains.
+_SITE_NAMES = {_label(d) for d in (*ALERT_SITES, *HIRING_SYSTEMS)} - {"hiring"}
+
+
+def _known(domain: str) -> bool:
+    return _within(domain, _KNOWN)
+
+
 def _sends_for_others(domain: str) -> bool:
-    return domain not in FREE_MAIL and _label(domain) in SHARED_DOMAINS
+    """A job site or hiring system that sends mail for many employers."""
+    return _label(domain) in SHARED_DOMAINS and domain not in FREE_MAIL and _known(domain)
 
 
 def _owns(domain: str, brand: str) -> bool:
-    return _label(domain) == brand or _within(domain, BIG_COMPANIES[brand])
+    return _within(domain, _OFFICIAL[brand])
 
 
 def _other_address(name: str, domain: str) -> SenderFlag | None:
@@ -94,12 +108,19 @@ def _other_address(name: str, domain: str) -> SenderFlag | None:
     )
 
 
+_WORD = re.compile(r"[A-Za-z]{3,30}")
+_CAMEL_PART = re.compile(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+")
+
+
 def _brand_word(text: str) -> str | None:
-    """A big company named in text; an everyday-word name ("target") only with a capital."""
-    for m in re.finditer(r"[A-Za-z]{3,30}", text):
-        brand = m[0].lower()
-        if brand in BIG_COMPANIES and (brand not in COMMON_WORD_NAMES or m[0][0].isupper()):
-            return brand
+    """A big company named in text, also glued into a word ("MicrosoftCareers") or written with
+    look-alike letters; an everyday-word name ("target") only with a capital."""
+    for m in _WORD.finditer(text.translate(_FOLD)):
+        words: list[str] = [m[0], *_CAMEL_PART.findall(m[0])]
+        for word in words:
+            brand = word.lower()
+            if brand in BIG_COMPANIES and (brand not in COMMON_WORD_NAMES or word[0].isupper()):
+                return brand
     return None
 
 
@@ -125,16 +146,19 @@ def _claim(name: str, domain: str, body: str) -> SenderFlag | None:
 
 def _brand_in_domain(domain: str) -> SenderFlag | None:
     label = _label(domain)
-    for brand in BIG_COMPANIES:
-        inside = brand in label.split("-") or (len(brand) >= 6 and brand in label)
-        if inside and not _owns(domain, brand):
+    if _known(domain):
+        return None
+    for brand in (*BIG_COMPANIES, *_SITE_NAMES):
+        parts = label.split("-")
+        inside = (brand in parts and parts != [brand]) or (len(brand) >= 6 and brand in label)
+        if inside and label != brand:
             company = brand.capitalize()
             reason = f"The domain {domain} uses the name {company}, but it is not {company}'s."
             return SenderFlag("brand_in_domain", reason, domain)
     return None
 
 
-_PROTECTED = frozenset(BIG_COMPANIES) | {_label(d) for d in (*ALERT_SITES, *HIRING_SYSTEMS)}
+_PROTECTED = frozenset(BIG_COMPANIES) | _SITE_NAMES
 _DIGIT_LOOKS = str.maketrans("01i|35$", "olllees")
 
 
@@ -149,14 +173,18 @@ _PROTECTED_LOOKS = {_skeleton(name): name for name in _PROTECTED}
 
 
 def _lookalike(domain: str) -> SenderFlag | None:
-    label = _label(domain)
-    shown = _unicode(label)
+    if _known(domain):
+        return None
+    shown = _unicode(_label(domain))
     for part in (shown, *shown.split("-")):
         if part in _PROTECTED:
-            continue
+            if part != shown:
+                continue  # a name inside a longer domain: brand_in_domain says so
+            reason = f"The domain {domain} uses the name {part} with an ending {part} does not use."
+            return SenderFlag("lookalike_domain", reason, domain)
         looks = _skeleton(part)
         name = _PROTECTED_LOOKS.get(looks) or next(
-            (n for s, n in _PROTECTED_LOOKS.items() if len(s) >= 7 and _one_edit(looks, s)), None
+            (n for s, n in _PROTECTED_LOOKS.items() if len(s) >= 5 and _one_edit(looks, s)), None
         )
         if name:
             reason = f"The domain {domain} looks like {name} but is a different address."
