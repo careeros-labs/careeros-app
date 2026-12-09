@@ -12,6 +12,11 @@ _SPACES = re.compile(r"[ \t\r\f\v]+")
 _BLANK_LINES = re.compile(r"\n\s*\n+")
 
 
+def safe_text(value: str) -> str:
+    """Postgres refuses NUL bytes and broken surrogates, so untrusted text loses them."""
+    return value.replace("\x00", "").encode("utf-8", "ignore").decode("utf-8")
+
+
 def html_to_text(value: str | None) -> str:
     """Plain text from HTML that may itself be HTML-escaped (Greenhouse sends it that way)."""
     text = html.unescape(str(value or "")[:MAX_TEXT])

@@ -138,14 +138,49 @@ def _parse(url: str) -> httpx2.URL:
         raise UrlNotAllowedError(reason="not a valid address") from exc
 
 
-async def _pinned_request(
-    client: httpx2.AsyncClient, url: httpx2.URL, resolver: Resolver, method: str, json_body: Any
-) -> httpx2.Request:
+def check_link(url: str) -> httpx2.URL:
+    """The checks that need no DNS answer, for links we store now and open later. A host name is
+    only proven public when safe_fetch resolves it."""
+    parsed = _parse(url)
+    _check_shape(parsed)
+    host = parsed.host
+    if host == "localhost" or host.endswith(".localhost") or ("." not in host and ":" not in host):
+        raise UrlNotAllowedError(reason="not a public address")
+    try:
+        ipaddress.ip_address(host)
+    except ValueError:
+        numeric = _old_style_ipv4(host)
+        if numeric is None:
+            return parsed
+        host = numeric
+    if not is_public(host):
+        raise UrlNotAllowedError(reason="not a public address")
+    return parsed
+
+
+def _old_style_ipv4(host: str) -> str | None:
+    """Browsers still open "127.1" and "0x7f.1" as 127.0.0.1; read them the same way, so a stored
+    link can never point at the user's own machine."""
+    try:
+        return str(ipaddress.IPv4Address(socket.inet_aton(host)))
+    except OSError:
+        return None
+
+
+def _check_shape(url: httpx2.URL) -> int:
+    """The port to use, after refusing anything but plain http and https on ports 80 and 443."""
     if url.scheme not in ("http", "https") or not url.host or url.userinfo:
         raise UrlNotAllowedError(reason="only plain http and https links")
     port = url.port or (443 if url.scheme == "https" else 80)
     if port not in ALLOWED_PORTS:
         raise UrlNotAllowedError(reason="only ports 80 and 443")
+    return port
+
+
+async def _pinned_request(
+    client: httpx2.AsyncClient, url: httpx2.URL, resolver: Resolver, method: str, json_body: Any
+) -> httpx2.Request:
+    port = _check_shape(url)
     addresses = await resolver(url.host, port)
     if not addresses or not all(is_public(a) for a in addresses):
         raise UrlNotAllowedError(reason="not a public address")

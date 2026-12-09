@@ -2,7 +2,7 @@
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
@@ -241,3 +241,74 @@ async def get_job(conn: AsyncConnection, job_id: UUID) -> dict[str, Any] | None:
             (job_id,),
         )
         return await cur.fetchone()
+
+
+# Capture runs as careeros_app: row-level security lets it add private jobs to its own workspace.
+CAPTURE_SOURCE = "capture"
+
+
+async def public_job_with_link(conn: AsyncConnection, links: list[str]) -> UUID | None:
+    """A public job whose page or apply link is one of these; an open one first."""
+    # shortcut: no index on url yet; a scan is fine for thousands of jobs. Add one (CREATE INDEX
+    # CONCURRENTLY, outside a transaction) before about 100,000 jobs.
+    cur = await conn.execute(
+        "SELECT id FROM jobs WHERE owner_workspace_id IS NULL"
+        " AND (url = ANY(%s) OR apply_url = ANY(%s))"
+        " ORDER BY status = 'active' DESC, first_seen_at LIMIT 1",
+        (links, links),
+    )
+    row = await cur.fetchone()
+    return row[0] if row else None
+
+
+async def captured_job(conn: AsyncConnection, workspace_id: UUID, key: str) -> UUID | None:
+    """This workspace's earlier capture of the page. Holds a lock until the transaction ends, so
+    two captures of one page at once make one job."""
+    await conn.execute(
+        "SELECT pg_advisory_xact_lock(hashtextextended('jobs:capture:' || %s, 0))", (key,)
+    )
+    cur = await conn.execute(
+        "SELECT id FROM jobs WHERE owner_workspace_id = %s AND source = %s AND source_job_id = %s",
+        (workspace_id, CAPTURE_SOURCE, key),
+    )
+    row = await cur.fetchone()
+    return row[0] if row else None
+
+
+async def add_private_job(
+    conn: AsyncConnection,
+    workspace_id: UUID,
+    job: RawJob,
+    facts: dict[str, Any],
+    raw: dict[str, Any],
+) -> UUID:
+    now = datetime.now(UTC)
+    cur = await conn.execute(
+        "INSERT INTO jobs (source, source_job_id, url, apply_url, title, raw_text, raw_json,"
+        " content_hash, posted_at, first_seen_at, last_seen_at, owner_workspace_id)"
+        " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
+        (
+            CAPTURE_SOURCE,
+            job.source_job_id,
+            job.url,
+            job.apply_url,
+            job.title,
+            job.text,
+            Jsonb(raw),
+            content_hash(job),
+            job.posted_at,
+            now,
+            now,
+            workspace_id,
+        ),
+    )
+    row = await cur.fetchone()
+    if row is None:
+        raise RuntimeError("job insert returned no row")
+    await conn.execute(
+        "INSERT INTO job_facts (job_id, schema_version, rules_version, facts, enriched_at)"
+        " VALUES (%s, %s, %s, %s, %s)",
+        (row[0], SCHEMA_VERSION, RULES_VERSION, Jsonb(facts), now),
+    )
+    job_id: UUID = row[0]
+    return job_id

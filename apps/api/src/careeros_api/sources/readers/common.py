@@ -9,7 +9,7 @@ from decimal import Decimal, InvalidOperation
 from typing import Any
 
 from careeros_api.jobs.schemas import RawJob
-from careeros_api.jobs.text import MAX_TEXT
+from careeros_api.jobs.text import MAX_TEXT, safe_text
 from careeros_api.platform.net.fetch import MAX_BYTES
 
 MAX_PAY = Decimal(10_000_000)
@@ -137,8 +137,7 @@ def _refuse_constant(name: str) -> None:
 
 def _clean(value: Any) -> Any:
     if isinstance(value, str):
-        text = value[:MAX_TEXT].replace("\x00", "")
-        return text.encode("utf-8", "ignore").decode("utf-8")  # drops lone surrogates
+        return safe_text(value[:MAX_TEXT])
     if isinstance(value, list):
         return [_clean(item) for item in value]
     if isinstance(value, dict):

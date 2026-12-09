@@ -1,14 +1,16 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, Query, Request, Response
 from psycopg_pool import AsyncConnectionPool
 
-from careeros_api.identity import Principal, signed_in
+from careeros_api.identity import Principal, signed_in, signed_in_write_or_token
 from careeros_api.jobs import service
 from careeros_api.jobs.repo import JobFilters
 from careeros_api.jobs.schemas import (
     EmploymentType,
+    JobCaptureIn,
+    JobCard,
     JobDetail,
     JobSearchOut,
     PostedWithin,
@@ -24,6 +26,8 @@ router = APIRouter(
 )
 
 SignedIn = Annotated[Principal, Depends(signed_in)]
+# The browser extension sends the job page you are on with its token (scope jobs:save).
+Saver = Annotated[Principal, Depends(signed_in_write_or_token("jobs:save"))]
 
 
 def _pool(request: Request) -> AsyncConnectionPool:
@@ -53,6 +57,33 @@ async def search_jobs(
         posted_within_days=int(posted_within) if posted_within else None,
     )
     return await service.search(_pool(request), who, filters, cursor, limit)
+
+
+@router.post(
+    "/capture",
+    operation_id="captureJob",
+    status_code=201,
+    responses={
+        200: {"model": JobCard, "description": "Already known: a public job or your capture"},
+        403: {"model": ErrorOut},
+        501: {"model": ErrorOut},
+    },
+)
+async def capture_job(
+    body: JobCaptureIn, request: Request, response: Response, who: Saver
+) -> JobCard:
+    """Add a job you found on any page as a private job only your workspace sees.
+    Send the page's url plus the posting fields the extension read (at least a title), or job text
+    you pasted. The url is never opened yet: a url with nothing else answers 501 not_built unless
+    the job is already known. Tracking parameters (utm_*, gclid, fbclid) and the #part are dropped
+    from the url. 201 for a new private job; 200 when a public job has that page or apply link, or
+    your workspace captured it before (the earlier capture is kept as it was). 422
+    url_not_allowed for links that are not plain public http(s). Also takes `Authorization:
+    Bearer` with scope jobs:save (the browser extension), then no cookie and no X-CSRF-Token.
+    Then call createApplication with the returned id to save it."""
+    card, created = await service.capture_job(_pool(request), who, body)
+    response.status_code = 201 if created else 200
+    return card
 
 
 @router.get("/{job_id}", operation_id="getJob")

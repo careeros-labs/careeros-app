@@ -5,7 +5,7 @@ from enum import IntEnum
 from typing import Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
 
 from careeros_api.applications import MyApplication
 
@@ -167,6 +167,8 @@ class JobCard(BaseModel):
     id: UUID
     title: str
     company: CompanyOut | None
+    # A captured job's company as the page named it, unchecked; company stays null for it.
+    company_as_given: TextFact
     locations: list[str]  # the source's own words
     workplace: Workplace | None
     workplace_quote: str | None  # the posting's words for it; None when the board gave a flag
@@ -203,3 +205,32 @@ class JobSearchOut(BaseModel):
     items: list[JobCard]
     next_cursor: str | None
     approx_total: int
+
+
+# Capture: everything here came from a page the person was reading, so all of it is untrusted.
+SHORT_FIELD = 10_000  # a generous request limit; we keep at most a few hundred characters
+MAX_URL = 2048
+MAX_PASTED_TEXT = 200_000
+
+
+class CapturedPostingIn(BaseModel):
+    """The page's JobPosting fields (schema.org JSON-LD) as the browser extension read them."""
+
+    model_config = ConfigDict(extra="forbid")
+    title: str | None = Field(default=None, max_length=SHORT_FIELD)
+    company: str | None = Field(default=None, max_length=SHORT_FIELD)
+    location: str | None = Field(default=None, max_length=SHORT_FIELD)
+    employment_type: str | None = Field(default=None, max_length=SHORT_FIELD)
+    pay_text: str | None = Field(default=None, max_length=SHORT_FIELD)
+    date_posted: str | None = Field(default=None, max_length=SHORT_FIELD)
+    apply_url: str | None = Field(default=None, max_length=SHORT_FIELD)
+    description: str | None = Field(default=None, max_length=2_000_000, description="HTML or text")
+
+
+class JobCaptureIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    url: str = Field(max_length=MAX_URL, description="The page's address, http or https")
+    posting: CapturedPostingIn | None = None
+    text: str | None = Field(
+        default=None, max_length=MAX_PASTED_TEXT, description="Job text the person pasted"
+    )

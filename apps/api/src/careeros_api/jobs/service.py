@@ -8,7 +8,7 @@ from psycopg_pool import AsyncConnectionPool
 
 from careeros_api.applications import MyApplication, my_applications
 from careeros_api.identity import Principal
-from careeros_api.jobs import repo
+from careeros_api.jobs import capture, repo
 from careeros_api.jobs.repo import JobFilters
 from careeros_api.jobs.schemas import (
     ActivityOut,
@@ -23,6 +23,7 @@ from careeros_api.jobs.schemas import (
     ExportControlFact,
     FitOut,
     FitReason,
+    JobCaptureIn,
     JobCard,
     JobDetail,
     JobSearchOut,
@@ -41,7 +42,7 @@ from careeros_api.jobs.schemas import (
 )
 from careeros_api.matching import score
 from careeros_api.platform.db import scoped_tx
-from careeros_api.platform.errors import NotFoundError
+from careeros_api.platform.errors import NotBuiltError, NotFoundError, NothingToCaptureError
 from careeros_api.platform.pagination import read_cursor, write_cursor
 from careeros_api.profile import default_preferences
 
@@ -85,6 +86,34 @@ async def get(pool: AsyncConnectionPool, who: Principal, job_id: UUID) -> JobDet
     )
 
 
+async def capture_job(
+    pool: AsyncConnectionPool, who: Principal, body: JobCaptureIn
+) -> tuple[JobCard, bool]:
+    """The job for a page the person found: a public job with that link, this workspace's earlier
+    capture, or a new private job. Returns the card and whether it is new. Nothing is fetched."""
+    link = capture.canonical_url(body.url)
+    key = capture.source_job_id(who.workspace_id, link)
+    found = capture.read(key, link, body.posting, body.text, datetime.now(UTC))
+    if found is None and (body.posting is not None or body.text is not None):
+        raise NothingToCaptureError
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        job_id = await repo.public_job_with_link(conn, [link, body.url.strip()])
+        job_id = job_id or await repo.captured_job(conn, who.workspace_id, key)
+        created = job_id is None
+        if job_id is None:
+            if found is None:
+                raise NotBuiltError  # only a link: reading the page ourselves comes later
+            job_id = await repo.add_private_job(
+                conn, who.workspace_id, found.job, found.facts, found.raw
+            )
+        row = await repo.get_job(conn, job_id)
+        mine = await my_applications(conn, who.workspace_id, [job_id])
+        prefs = await default_preferences(conn, who.workspace_id)
+    if row is None:
+        raise NotFoundError
+    return _card(row, mine.get(job_id), prefs), created
+
+
 def _work_authorization(facts: dict[str, Any]) -> WorkAuthorizationOut:
     return WorkAuthorizationOut(
         citizenship=CitizenshipFact(**_one_of(facts.get("citizenship"), Citizenship)),
@@ -114,6 +143,7 @@ def _card(row: dict[str, Any], mine: MyApplication | None, prefs: dict[str, Any]
         id=row["id"],
         title=row["title"],
         company=company,
+        company_as_given=TextFact(**_fact(facts.get("company_as_given"))),
         locations=places if isinstance(places, list) else [],
         workplace=_allowed(_value(facts.get("workplace")), Workplace),
         workplace_quote=_fact(facts.get("workplace")).get("quote"),

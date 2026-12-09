@@ -12,7 +12,9 @@ from psycopg.rows import dict_row
 
 _COLUMNS = sql.SQL(
     "a.id, a.stage, a.stage_changed_at, a.applied_at, a.created_at, a.version,"
-    " j.id AS job_id, j.title AS job_title, c.name AS company_name,"
+    " j.id AS job_id, j.title AS job_title,"
+    # A captured job has no shared company; it shows the name its page gave.
+    " coalesce(c.name, f.facts->'company_as_given'->>'value') AS company_name,"
     " f.facts->'workplace'->>'value' AS job_workplace"
 )
 _FROM = sql.SQL(

@@ -120,6 +120,21 @@ export interface BodyUploadResume {
   file: Blob | File;
 }
 
+/**
+ * The page's JobPosting fields (schema.org JSON-LD) as the browser extension read them.
+ */
+export interface CapturedPostingIn {
+  apply_url?: string | null;
+  company?: string | null;
+  date_posted?: string | null;
+  /** HTML or text */
+  description?: string | null;
+  employment_type?: string | null;
+  location?: string | null;
+  pay_text?: string | null;
+  title?: string | null;
+}
+
 export type ChangeOutStatus = typeof ChangeOutStatus[keyof typeof ChangeOutStatus];
 
 
@@ -395,6 +410,17 @@ export interface Health {
   version: string;
 }
 
+export interface JobCaptureIn {
+  posting?: CapturedPostingIn | null;
+  /** Job text the person pasted */
+  text?: string | null;
+  /**
+     * The page's address, http or https
+     * @maxLength 2048
+     */
+  url: string;
+}
+
 export type JobCardWorkplace = typeof JobCardWorkplace[keyof typeof JobCardWorkplace] | null;
 
 
@@ -526,6 +552,7 @@ export interface JobCard {
   apply_url: string | null;
   closed: boolean;
   company: CompanyOut | null;
+  company_as_given: TextFact;
   employment_type: EmploymentFact;
   end_client: TextFact;
   first_seen_at: string;
@@ -598,6 +625,7 @@ export interface JobDetail {
   apply_url: string | null;
   closed: boolean;
   company: CompanyOut | null;
+  company_as_given: TextFact;
   description: string;
   employment_type: EmploymentFact;
   end_client: TextFact;
@@ -2025,6 +2053,98 @@ export function useGetHealth<TData = Awaited<ReturnType<typeof getHealth>>, TErr
 
 
 
+
+export const getCaptureJobUrl = () => {
+
+
+
+
+  return `/api/v1/jobs/capture`
+}
+
+/**
+ * Add a job you found on any page as a private job only your workspace sees.
+ * Send the page's url plus the posting fields the extension read (at least a title), or job text
+ * you pasted. The url is never opened yet: a url with nothing else answers 501 not_built unless
+ * the job is already known. Tracking parameters (utm_*, gclid, fbclid) and the #part are dropped
+ * from the url. 201 for a new private job; 200 when a public job has that page or apply link, or
+ * your workspace captured it before (the earlier capture is kept as it was). 422
+ * url_not_allowed for links that are not plain public http(s). Also takes `Authorization:
+ * Bearer` with scope jobs:save (the browser extension), then no cookie and no X-CSRF-Token.
+ * Then call createApplication with the returned id to save it.
+ * @summary Capture Job
+ */
+export const captureJob = async (jobCaptureIn: JobCaptureIn, options?: Parameters<typeof apiFetch>[1]): Promise<JobCard> => {
+
+  return apiFetch<JobCard>(getCaptureJobUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(jobCaptureIn)
+  }
+);}
+
+
+
+
+
+export const getCaptureJobMutationKey = () => ['captureJob'] as const;
+
+export const getCaptureJobMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof captureJob>>, TError,CaptureJobMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof captureJob>>, TError,CaptureJobMutationVariables, TContext> => {
+
+const mutationKey = getCaptureJobMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof captureJob>>, CaptureJobMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  captureJob(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CaptureJobMutationResult = NonNullable<Awaited<ReturnType<typeof captureJob>>>
+    export type CaptureJobMutationBody = JobCaptureIn
+    export type CaptureJobMutationError = ErrorOut
+    export type CaptureJobMutationVariables = {data: JobCaptureIn}
+
+    /**
+ * Add a job you found on any page as a private job only your workspace sees.
+ * Send the page's url plus the posting fields the extension read (at least a title), or job text
+ * you pasted. The url is never opened yet: a url with nothing else answers 501 not_built unless
+ * the job is already known. Tracking parameters (utm_*, gclid, fbclid) and the #part are dropped
+ * from the url. 201 for a new private job; 200 when a public job has that page or apply link, or
+ * your workspace captured it before (the earlier capture is kept as it was). 422
+ * url_not_allowed for links that are not plain public http(s). Also takes `Authorization:
+ * Bearer` with scope jobs:save (the browser extension), then no cookie and no X-CSRF-Token.
+ * Then call createApplication with the returned id to save it.
+ * @summary Capture Job
+ */
+export const useCaptureJob = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof captureJob>>, TError,CaptureJobMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof captureJob>>,
+        TError,
+        CaptureJobMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCaptureJobMutationOptions(options), queryClient);
+    }
 
 export const getSearchJobsUrl = (params?: SearchJobsParams,) => {
   const normalizedParams = new URLSearchParams();

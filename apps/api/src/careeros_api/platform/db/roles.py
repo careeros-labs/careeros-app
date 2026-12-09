@@ -30,10 +30,11 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
                 "auth_identities",
                 "companies",
                 "boards",
-                "jobs",
-                "job_facts",
             )
         },
+        # Private jobs only: row-level security limits inserts to the request's own workspace.
+        "jobs": frozenset({"SELECT", "INSERT"}),
+        "job_facts": frozenset({"SELECT", "INSERT"}),
         "sessions": frozenset({"SELECT", "INSERT"}),
         "applications": frozenset({"SELECT", "INSERT"}),
         "application_events": frozenset({"SELECT", "INSERT"}),

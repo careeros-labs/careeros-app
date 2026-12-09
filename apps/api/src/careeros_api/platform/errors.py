@@ -120,6 +120,12 @@ class InvalidCursorError(AppError):
     message = "This page link is not valid any more. Start the list again."
 
 
+class NothingToCaptureError(AppError):
+    status = 422
+    code = "validation_failed"
+    message = "Send the job's title or its text."
+
+
 class UrlNotAllowedError(AppError):
     status = 422
     code = "url_not_allowed"

@@ -288,6 +288,111 @@
         "title": "Body_uploadResume",
         "type": "object"
       },
+      "CapturedPostingIn": {
+        "additionalProperties": false,
+        "description": "The page's JobPosting fields (schema.org JSON-LD) as the browser extension read them.",
+        "properties": {
+          "apply_url": {
+            "anyOf": [
+              {
+                "maxLength": 10000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Apply Url"
+          },
+          "company": {
+            "anyOf": [
+              {
+                "maxLength": 10000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company"
+          },
+          "date_posted": {
+            "anyOf": [
+              {
+                "maxLength": 10000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date Posted"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 2000000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "HTML or text",
+            "title": "Description"
+          },
+          "employment_type": {
+            "anyOf": [
+              {
+                "maxLength": 10000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Employment Type"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "maxLength": 10000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          },
+          "pay_text": {
+            "anyOf": [
+              {
+                "maxLength": 10000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pay Text"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 10000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "title": "CapturedPostingIn",
+        "type": "object"
+      },
       "ChangeOut": {
         "properties": {
           "after": {
@@ -982,6 +1087,45 @@
         "title": "Health",
         "type": "object"
       },
+      "JobCaptureIn": {
+        "additionalProperties": false,
+        "properties": {
+          "posting": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CapturedPostingIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "text": {
+            "anyOf": [
+              {
+                "maxLength": 200000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Job text the person pasted",
+            "title": "Text"
+          },
+          "url": {
+            "description": "The page's address, http or https",
+            "maxLength": 2048,
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "title": "JobCaptureIn",
+        "type": "object"
+      },
       "JobCard": {
         "properties": {
           "apply_url": {
@@ -1008,6 +1152,9 @@
                 "type": "null"
               }
             ]
+          },
+          "company_as_given": {
+            "$ref": "#/components/schemas/TextFact"
           },
           "employment_type": {
             "$ref": "#/components/schemas/EmploymentFact"
@@ -1120,6 +1267,7 @@
           "id",
           "title",
           "company",
+          "company_as_given",
           "locations",
           "workplace",
           "workplace_quote",
@@ -1167,6 +1315,9 @@
                 "type": "null"
               }
             ]
+          },
+          "company_as_given": {
+            "$ref": "#/components/schemas/TextFact"
           },
           "description": {
             "title": "Description",
@@ -1289,6 +1440,7 @@
           "id",
           "title",
           "company",
+          "company_as_given",
           "locations",
           "workplace",
           "workplace_quote",
@@ -3585,6 +3737,98 @@
         "summary": "Health",
         "tags": [
           "system"
+        ]
+      }
+    },
+    "/api/v1/jobs/capture": {
+      "post": {
+        "description": "Add a job you found on any page as a private job only your workspace sees.\nSend the page's url plus the posting fields the extension read (at least a title), or job text\nyou pasted. The url is never opened yet: a url with nothing else answers 501 not_built unless\nthe job is already known. Tracking parameters (utm_*, gclid, fbclid) and the #part are dropped\nfrom the url. 201 for a new private job; 200 when a public job has that page or apply link, or\nyour workspace captured it before (the earlier capture is kept as it was). 422\nurl_not_allowed for links that are not plain public http(s). Also takes `Authorization:\nBearer` with scope jobs:save (the browser extension), then no cookie and no X-CSRF-Token.\nThen call createApplication with the returned id to save it.",
+        "operationId": "captureJob",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JobCaptureIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobCard"
+                }
+              }
+            },
+            "description": "Already known: a public job or your capture"
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobCard"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "summary": "Capture Job",
+        "tags": [
+          "jobs"
         ]
       }
     },
