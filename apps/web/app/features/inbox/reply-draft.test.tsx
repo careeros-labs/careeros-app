@@ -1,0 +1,106 @@
+import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { HttpResponse, http } from "msw";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { CONNECTED, makeMail } from "../../mocks/mail";
+import { renderScreens, server } from "../../mocks/test-server";
+import { InboxPage } from "./inbox-page";
+
+const outreach = makeMail({
+  category: "recruiter_outreach",
+  subject: "Data Engineer opportunity",
+  application: null,
+});
+const DRAFT = "Hello,\n\n<b>Thank you</b> for your email about this role.\n\nBest regards,\nRavi";
+
+function opened(mail = outreach, drafted?: (body: unknown) => Response) {
+  server.use(
+    http.get("/api/v1/mail/status", () => HttpResponse.json(CONNECTED)),
+    http.get("/api/v1/mail/messages", () =>
+      HttpResponse.json({ items: [mail], next_cursor: null }),
+    ),
+    http.get("/api/v1/mail/messages/:id", () => HttpResponse.json({ ...mail, body: "Hi Ravi" })),
+    http.post("/api/v1/mail/messages/:id/draft", async ({ request }) =>
+      drafted
+        ? drafted(await request.json())
+        : HttpResponse.json({ text: DRAFT, used: ["your name (your account)"] }),
+    ),
+  );
+  renderScreens({ "/inbox": InboxPage }, `/inbox?mail=${mail.id}`);
+}
+
+afterEach(() => vi.restoreAllMocks());
+
+describe("Reply draft", () => {
+  it("shows the draft as plain text the person can edit, and copies what they edited", async () => {
+    const writeText = vi.fn<(text: string) => Promise<void>>().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    opened();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Draft a reply" }));
+    const box = await screen.findByRole<HTMLTextAreaElement>("textbox", { name: /Your reply/ });
+    expect(box.value).toBe(DRAFT);
+    expect(box.querySelector("b")).toBeNull();
+    expect(screen.getByText("your name (your account)")).toBeTruthy();
+    fireEvent.change(box, { target: { value: `${DRAFT}\nPS: edited` } });
+    fireEvent.click(screen.getByRole("button", { name: "Copy" }));
+
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(`${DRAFT}\nPS: edited`));
+    expect(await screen.findByText("Copied. Paste it into your reply in Gmail.")).toBeTruthy();
+  });
+
+  it("asks for a polite no when the person is not interested", async () => {
+    const sent: unknown[] = [];
+    opened(outreach, (body) => {
+      sent.push(body);
+      return HttpResponse.json({ text: "Hello,\n\nNo, thank you.", used: [] });
+    });
+
+    fireEvent.click(await screen.findByRole("checkbox", { name: "I am not interested" }));
+    fireEvent.click(screen.getByRole("button", { name: "Draft a reply" }));
+
+    await waitFor(() => expect(sent).toEqual([{ interested: false }]));
+  });
+
+  it("offers no draft, with the reason, for mail that names an ID paper", async () => {
+    opened(makeMail({ ...outreach, document_mention: "passport" }));
+
+    expect(
+      await screen.findByText(
+        "No reply draft: this mail mentions your passport. Answer it yourself.",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Draft a reply" })).toBeNull();
+  });
+
+  it("offers no draft when the sender needs checking", async () => {
+    opened(makeMail({ ...outreach, sender_warnings: ["The sender's address looks odd."] }));
+
+    expect(
+      await screen.findByText("No reply draft: check who sent this first, and answer it yourself."),
+    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Draft a reply" })).toBeNull();
+  });
+
+  it("shows the plain reason when CareerOS refuses the draft", async () => {
+    opened(outreach, () =>
+      HttpResponse.json(
+        {
+          error: {
+            code: "draft_not_allowed",
+            message: "",
+            details: { reason: "It shows a scam sign: asks you to pay a fee." },
+          },
+        },
+        { status: 409 },
+      ),
+    );
+
+    fireEvent.click(await screen.findByRole("button", { name: "Draft a reply" }));
+
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "No reply draft: It shows a scam sign: asks you to pay a fee.",
+    );
+    expect(screen.queryByRole("textbox", { name: /Your reply/ })).toBeNull();
+  });
+});

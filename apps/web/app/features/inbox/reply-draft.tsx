@@ -1,0 +1,95 @@
+import { ApiError, type MailMessageOut, useDraftMailReply } from "@careeros/api-client";
+import { useRef, useState } from "react";
+
+import { PrimaryButton, SecondaryButton } from "../../components/button";
+import { Checkbox } from "../../components/checkbox";
+
+// CareerOS offers a reply draft only for these; the server decides again on every request.
+const DRAFTED = new Set<MailMessageOut["category"]>(["recruiter_outreach", "interview"]);
+
+function refusal(error: unknown): string {
+  const details = error instanceof ApiError ? error.details : undefined;
+  if (details && typeof details === "object" && "reason" in details) {
+    if (typeof details.reason === "string") return `No reply draft: ${details.reason}`;
+  }
+  return "The draft could not be made. Try again.";
+}
+
+function noDraftReason(mail: MailMessageOut): string | null {
+  if (mail.document_mention) {
+    return `No reply draft: this mail mentions your ${mail.document_mention}. Answer it yourself.`;
+  }
+  if (mail.sender_warnings.length > 0) {
+    return "No reply draft: check who sent this first, and answer it yourself.";
+  }
+  return null;
+}
+
+/** A reply to copy, built by CareerOS from what the person saved. CareerOS never sends it. */
+export function ReplyDraft({ mail }: { mail: MailMessageOut }) {
+  const [notInterested, setNotInterested] = useState(false);
+  const [copied, setCopied] = useState<"yes" | "failed" | null>(null);
+  const reply = useRef<HTMLTextAreaElement>(null);
+  const draft = useDraftMailReply();
+  if (!DRAFTED.has(mail.category)) return null;
+  const reason = noDraftReason(mail);
+  if (reason) return <p className="text-small">{reason}</p>;
+
+  const copy = () => {
+    navigator.clipboard.writeText(reply.current?.value ?? "").then(
+      () => setCopied("yes"),
+      () => setCopied("failed"),
+    );
+  };
+  return (
+    <section aria-label="Reply draft" className="flex flex-col gap-2 rounded-card bg-soft p-3">
+      <Checkbox label="I am not interested" checked={notInterested} onChange={setNotInterested} />
+      <PrimaryButton
+        disabled={draft.isPending}
+        onClick={() => {
+          setCopied(null);
+          draft.mutate({ mailId: mail.id, data: { interested: !notInterested } });
+        }}
+      >
+        Draft a reply
+      </PrimaryButton>
+      {draft.isError && (
+        <p role="alert" className="text-small text-danger">
+          {refusal(draft.error)}
+        </p>
+      )}
+      {draft.data && (
+        <>
+          <label className="flex flex-col gap-1">
+            Your reply (check every line and fill each “[please fill: …]”; CareerOS never sends it)
+            <textarea
+              key={draft.data.text}
+              ref={reply}
+              defaultValue={draft.data.text}
+              rows={10}
+              className="rounded-xl border border-line-strong bg-surface px-3 py-2 font-sans"
+            />
+          </label>
+          {draft.data.used.length > 0 && (
+            <div className="text-small text-muted">
+              <p>Filled in from:</p>
+              <ul className="list-disc pl-5">
+                {draft.data.used.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+          <SecondaryButton onClick={copy}>Copy</SecondaryButton>
+          {copied && (
+            <output className="text-small">
+              {copied === "yes"
+                ? "Copied. Paste it into your reply in Gmail."
+                : "Copy did not work: select the text and copy it yourself."}
+            </output>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
