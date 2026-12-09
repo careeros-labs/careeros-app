@@ -445,13 +445,25 @@ def test_co_mail_01_unexpected_failure_goes_back_to_settings_and_clears_the_cook
     ravi: TestClient, google: FakeGoogle, monkeypatch: pytest.MonkeyPatch, caplog: Any
 ) -> None:
     async def broken_save(*_: Any) -> None:
-        raise RuntimeError("the database went away")
+        raise psycopg.OperationalError("the database went away")
 
     monkeypatch.setattr(service, "save", broken_save)
     started = start(ravi, google)
     assert finish(ravi, started) == "/settings?mail_error=internal"
     assert google.revoked == [google.refresh_token]
     assert google.refresh_token not in caplog.text
+
+
+def test_co_mail_01_a_programming_error_is_not_swallowed(
+    ravi: TestClient, google: FakeGoogle, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def buggy_save(*_: Any) -> None:
+        raise TypeError("a bug, not a known failure")
+
+    monkeypatch.setattr(service, "save", buggy_save)
+    started = start(ravi, google)
+    with pytest.raises(TypeError, match="a bug"):
+        ravi.get(CALLBACK, params={"code": "fake-code", "state": started["state"]})
 
 
 def test_co_mail_01_a_sign_in_flow_cookie_does_not_pass_as_a_gmail_one(

@@ -5,6 +5,7 @@ import logging
 from typing import Annotated
 
 import httpx2
+import psycopg
 from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.responses import RedirectResponse
 from psycopg_pool import AsyncConnectionPool
@@ -13,6 +14,7 @@ from careeros_api.identity import Principal, signed_in, signed_in_write
 from careeros_api.identity.google import FLOW_SECONDS, GoogleError, identity_in, swap_code
 from careeros_api.mail import gmail, service
 from careeros_api.mail.schemas import MailConnectOut, MailStatusOut
+from careeros_api.platform.crypto import UnreadableError
 from careeros_api.platform.errors import (
     AppError,
     ErrorOut,
@@ -24,6 +26,8 @@ logger = logging.getLogger(__name__)
 
 GMAIL_COOKIE = "__Host-gmail"
 SETTINGS_PAGE = "/settings"
+# What can really go wrong after the code swap; anything else is a bug and is not caught.
+KNOWN_FAILURES = (GoogleError, AppError, psycopg.Error, httpx2.HTTPError, UnreadableError)
 
 router = APIRouter(prefix="/api/v1/mail", tags=["mail"], responses={401: {"model": ErrorOut}})
 
@@ -84,7 +88,7 @@ async def finish_gmail_connect(
         await _connect(request, code, state, error)
     except GoogleError as exc:
         target = f"{SETTINGS_PAGE}?mail_error={exc.code}"
-    except Exception as exc:  # a person lands here from Google; a 500 page would strand them
+    except KNOWN_FAILURES as exc:  # a person lands here from Google; a 500 page strands them
         logger.warning("mail.connect_failed", extra={"error": type(exc).__name__})
         target = f"{SETTINGS_PAGE}?mail_error=internal"
     else:
@@ -120,7 +124,7 @@ async def _connect(
         if found.email not in settings.gmail_allowed_set:
             raise GoogleError("not_allowed")
         await service.save(_pool(request), app.state.kek, who, found.email, scopes, refresh_token)
-    except Exception:
+    except KNOWN_FAILURES:
         # Not kept, so not left valid at Google either.
         await _revoke_unused(http, answer, who)
         raise
