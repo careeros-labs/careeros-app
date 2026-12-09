@@ -10,6 +10,7 @@ from starlette.responses import Response
 from starlette.staticfiles import StaticFiles
 from starlette.types import Scope
 
+from careeros_api.account.router import router as account_router
 from careeros_api.applications.router import router as applications_router
 from careeros_api.followups.router import router as followups_router
 from careeros_api.identity.oauth_router import router as oauth_router
@@ -108,6 +109,7 @@ def create_app(settings: Settings | None = None, mailer: Mailer | None = None) -
     app.include_router(profile_router)
     app.include_router(tailor_router)
     app.include_router(sources_router)
+    app.include_router(account_router)
     app.add_middleware(SecurityHeaders, env=settings.env, web_dir=settings.web_dir)
     if settings.web_dir is not None:
         mount_web(app, settings.web_dir)

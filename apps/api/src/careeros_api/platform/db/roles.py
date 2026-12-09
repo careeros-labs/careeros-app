@@ -56,6 +56,9 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
         "user_keys": frozenset({"SELECT", "INSERT"}),
         # Append-only: a consent is never changed or deleted by the app.
         "consents": frozenset({"SELECT", "INSERT"}),
+        "account_exports": frozenset({"SELECT", "INSERT", "DELETE"}),
+        # INSERT and UPDATE are column grants (not listed here): no dates, and only cancelling.
+        "account_deletions": frozenset({"SELECT"}),
     },
     "careeros_queue": {t: _CRUD for t in ("tasks", "leader_leases")},
     "careeros_ingest": {
@@ -80,6 +83,9 @@ APP_FUNCTIONS: dict[str, str] = {
     "dpop_jti_use": AUTH_ROLE,
     "oauth_revoke": AUTH_ROLE,
     "user_confirm_age_18": AUTH_ROLE,
+    # Account deletion: ends the extension sign-ins on request, then the erase itself.
+    "account_revoke_grants": AUTH_ROLE,
+    "account_erase": AUTH_ROLE,
     "task_lease_is_current": FENCE_ROLE,
     "digests_due": NOTIFY_ROLE,
     "unsubscribe_owner": NOTIFY_ROLE,
@@ -87,4 +93,9 @@ APP_FUNCTIONS: dict[str, str] = {
     "plaintext_owners": KEYS_ROLE,
     # Counters are shared by everyone and used before sign-in; the app never reads them.
     "rate_hit": LIMITS_ROLE,
+}
+# Functions only the scheduler's role may call: they list or change every person's rows (IDs only).
+QUEUE_FUNCTIONS: dict[str, str] = {
+    "account_work_due": AUTH_ROLE,
+    "account_exports_expire": AUTH_ROLE,
 }

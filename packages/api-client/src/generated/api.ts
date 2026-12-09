@@ -289,6 +289,14 @@ export interface CoverLetterIn {
   resume_id: string;
 }
 
+/**
+ * A pending account deletion: everything is erased at due_at unless it is cancelled first.
+ */
+export interface DeletionOut {
+  due_at: string;
+  requested_at: string;
+}
+
 export interface DocumentLine {
   n: number;
   text: string;
@@ -415,6 +423,24 @@ export interface ExportControlFact {
   quote?: string | null;
   source?: ExportControlFactSource;
   value?: 'mentioned' | null;
+}
+
+export type ExportOutStatus = typeof ExportOutStatus[keyof typeof ExportOutStatus];
+
+
+export const ExportOutStatus = {
+  preparing: 'preparing',
+  ready: 'ready',
+  expired: 'expired',
+  failed: 'failed',
+} as const;
+
+export interface ExportOut {
+  expires_at: string | null;
+  id: string;
+  ready_at: string | null;
+  requested_at: string;
+  status: ExportOutStatus;
 }
 
 export type RateFloorOutputPeriod = typeof RateFloorOutputPeriod[keyof typeof RateFloorOutputPeriod];
@@ -1612,6 +1638,8 @@ export type SearchJobsParams = {
   limit?: number;
   cursor?: string | null;
 };
+
+export type DownloadAccountExport200 = { [key: string]: unknown };
 
 export type UnsubscribeFromAlertsParams = {
   token?: string | null;
@@ -3952,6 +3980,86 @@ export const useTailorResume = <TError = ErrorOut,
       return useMutation(getTailorResumeMutationOptions(options), queryClient);
     }
 
+export const getDeleteAccountUrl = () => {
+
+
+
+
+  return `/api/v1/me`
+}
+
+/**
+ * Everything you own is erased at due_at (30 days from now) unless you cancel first. Asking
+ * again returns the same request. Needs a sign-in from the last 10 minutes (403
+ * reauth_required).
+ * @summary Delete Account
+ */
+export const deleteAccount = async ( options?: Parameters<typeof apiFetch>[1]): Promise<DeletionOut> => {
+
+  return apiFetch<DeletionOut>(getDeleteAccountUrl(),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteAccountMutationKey = () => ['deleteAccount'] as const;
+
+export const getDeleteAccountMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteAccount>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteAccount>>, TError,void, TContext> => {
+
+const mutationKey = getDeleteAccountMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteAccount>>, void> = () => {
+
+
+          return  deleteAccount(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteAccountMutationResult = NonNullable<Awaited<ReturnType<typeof deleteAccount>>>
+
+    export type DeleteAccountMutationError = ErrorOut
+
+
+    /**
+ * Everything you own is erased at due_at (30 days from now) unless you cancel first. Asking
+ * again returns the same request. Needs a sign-in from the last 10 minutes (403
+ * reauth_required).
+ * @summary Delete Account
+ */
+export const useDeleteAccount = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteAccount>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteAccount>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getDeleteAccountMutationOptions(options), queryClient);
+    }
+
 export const getGetMeUrl = () => {
 
 
@@ -4134,6 +4242,476 @@ export const useAcceptTerms = <TError = ErrorOut | HTTPValidationError,
       > => {
       return useMutation(getAcceptTermsMutationOptions(options), queryClient);
     }
+
+export const getCancelAccountDeletionUrl = () => {
+
+
+
+
+  return `/api/v1/me/deletion`
+}
+
+/**
+ * Keeps the account; 404 when no deletion is waiting.
+ * @summary Cancel Deletion
+ */
+export const cancelAccountDeletion = async ( options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getCancelAccountDeletionUrl(),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getCancelAccountDeletionMutationKey = () => ['cancelAccountDeletion'] as const;
+
+export const getCancelAccountDeletionMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelAccountDeletion>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof cancelAccountDeletion>>, TError,void, TContext> => {
+
+const mutationKey = getCancelAccountDeletionMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof cancelAccountDeletion>>, void> = () => {
+
+
+          return  cancelAccountDeletion(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CancelAccountDeletionMutationResult = NonNullable<Awaited<ReturnType<typeof cancelAccountDeletion>>>
+
+    export type CancelAccountDeletionMutationError = ErrorOut
+
+
+    /**
+ * Keeps the account; 404 when no deletion is waiting.
+ * @summary Cancel Deletion
+ */
+export const useCancelAccountDeletion = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelAccountDeletion>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof cancelAccountDeletion>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getCancelAccountDeletionMutationOptions(options), queryClient);
+    }
+
+export const getGetAccountDeletionUrl = () => {
+
+
+
+
+  return `/api/v1/me/deletion`
+}
+
+/**
+ * The open deletion request, or null when there is none.
+ * @summary Get Deletion
+ */
+export const getAccountDeletion = async ( options?: Parameters<typeof apiFetch>[1]): Promise<DeletionOut | null> => {
+
+  return apiFetch<DeletionOut | null>(getGetAccountDeletionUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAccountDeletionQueryKey = () => {
+    return [
+    `/api/v1/me/deletion`
+    ] as const;
+    }
+
+
+export const getGetAccountDeletionQueryOptions = <TData = Awaited<ReturnType<typeof getAccountDeletion>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountDeletion>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAccountDeletionQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAccountDeletion>>> = ({ signal }) => getAccountDeletion({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAccountDeletion>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAccountDeletionQueryResult = NonNullable<Awaited<ReturnType<typeof getAccountDeletion>>>
+export type GetAccountDeletionQueryError = ErrorOut
+
+
+/**
+ * The open deletion request, or null when there is none.
+ * @summary Get Deletion
+ */
+export function useGetAccountDeletion<TData = Awaited<ReturnType<typeof getAccountDeletion>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountDeletion>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAccountDeletion>>,
+          TError,
+          Awaited<ReturnType<typeof getAccountDeletion>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The open deletion request, or null when there is none.
+ * @summary Get Deletion
+ */
+export function useGetAccountDeletion<TData = Awaited<ReturnType<typeof getAccountDeletion>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountDeletion>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAccountDeletion>>,
+          TError,
+          Awaited<ReturnType<typeof getAccountDeletion>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The open deletion request, or null when there is none.
+ * @summary Get Deletion
+ */
+export function useGetAccountDeletion<TData = Awaited<ReturnType<typeof getAccountDeletion>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountDeletion>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The open deletion request, or null when there is none.
+ * @summary Get Deletion
+ */
+export function useGetAccountDeletion<TData = Awaited<ReturnType<typeof getAccountDeletion>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountDeletion>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAccountDeletionQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getRequestAccountExportUrl = () => {
+
+
+
+
+  return `/api/v1/me/export`
+}
+
+/**
+ * Starts a JSON file of everything you own; poll getAccountExport until it is ready. Needs a
+ * sign-in from the last 10 minutes (403 reauth_required). A few a day per person (429).
+ * @summary Request Export
+ */
+export const requestAccountExport = async ( options?: Parameters<typeof apiFetch>[1]): Promise<ExportOut> => {
+
+  return apiFetch<ExportOut>(getRequestAccountExportUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getRequestAccountExportMutationKey = () => ['requestAccountExport'] as const;
+
+export const getRequestAccountExportMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestAccountExport>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof requestAccountExport>>, TError,void, TContext> => {
+
+const mutationKey = getRequestAccountExportMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof requestAccountExport>>, void> = () => {
+
+
+          return  requestAccountExport(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RequestAccountExportMutationResult = NonNullable<Awaited<ReturnType<typeof requestAccountExport>>>
+
+    export type RequestAccountExportMutationError = ErrorOut
+
+
+    /**
+ * Starts a JSON file of everything you own; poll getAccountExport until it is ready. Needs a
+ * sign-in from the last 10 minutes (403 reauth_required). A few a day per person (429).
+ * @summary Request Export
+ */
+export const useRequestAccountExport = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestAccountExport>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof requestAccountExport>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getRequestAccountExportMutationOptions(options), queryClient);
+    }
+
+export const getGetAccountExportUrl = (exportId: string,) => {
+
+
+
+
+  return `/api/v1/me/exports/${exportId}`
+}
+
+/**
+ * @summary Get Export
+ */
+export const getAccountExport = async (exportId: string, options?: Parameters<typeof apiFetch>[1]): Promise<ExportOut> => {
+
+  return apiFetch<ExportOut>(getGetAccountExportUrl(exportId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAccountExportQueryKey = (exportId: string,) => {
+    return [
+    `/api/v1/me/exports/${exportId}`
+    ] as const;
+    }
+
+
+export const getGetAccountExportQueryOptions = <TData = Awaited<ReturnType<typeof getAccountExport>>, TError = ErrorOut | HTTPValidationError>(exportId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountExport>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAccountExportQueryKey(exportId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAccountExport>>> = ({ signal }) => getAccountExport(exportId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: exportId !== null && exportId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAccountExport>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAccountExportQueryResult = NonNullable<Awaited<ReturnType<typeof getAccountExport>>>
+export type GetAccountExportQueryError = ErrorOut | HTTPValidationError
+
+
+/** @summary Get Export */
+export function useGetAccountExport<TData = Awaited<ReturnType<typeof getAccountExport>>, TError = ErrorOut | HTTPValidationError>(
+ exportId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountExport>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAccountExport>>,
+          TError,
+          Awaited<ReturnType<typeof getAccountExport>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Export */
+export function useGetAccountExport<TData = Awaited<ReturnType<typeof getAccountExport>>, TError = ErrorOut | HTTPValidationError>(
+ exportId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountExport>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAccountExport>>,
+          TError,
+          Awaited<ReturnType<typeof getAccountExport>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Export */
+export function useGetAccountExport<TData = Awaited<ReturnType<typeof getAccountExport>>, TError = ErrorOut | HTTPValidationError>(
+ exportId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountExport>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Export */
+export function useGetAccountExport<TData = Awaited<ReturnType<typeof getAccountExport>>, TError = ErrorOut | HTTPValidationError>(
+ exportId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountExport>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAccountExportQueryOptions(exportId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getDownloadAccountExportUrl = (exportId: string,) => {
+
+
+
+
+  return `/api/v1/me/exports/${exportId}/file`
+}
+
+/**
+ * @summary Download Export
+ */
+export const downloadAccountExport = async (exportId: string, options?: Parameters<typeof apiFetch>[1]): Promise<DownloadAccountExport200> => {
+
+  return apiFetch<DownloadAccountExport200>(getDownloadAccountExportUrl(exportId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getDownloadAccountExportQueryKey = (exportId: string,) => {
+    return [
+    `/api/v1/me/exports/${exportId}/file`
+    ] as const;
+    }
+
+
+export const getDownloadAccountExportQueryOptions = <TData = Awaited<ReturnType<typeof downloadAccountExport>>, TError = ErrorOut | HTTPValidationError>(exportId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadAccountExport>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getDownloadAccountExportQueryKey(exportId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof downloadAccountExport>>> = ({ signal }) => downloadAccountExport(exportId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: exportId !== null && exportId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof downloadAccountExport>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type DownloadAccountExportQueryResult = NonNullable<Awaited<ReturnType<typeof downloadAccountExport>>>
+export type DownloadAccountExportQueryError = ErrorOut | HTTPValidationError
+
+
+/** @summary Download Export */
+export function useDownloadAccountExport<TData = Awaited<ReturnType<typeof downloadAccountExport>>, TError = ErrorOut | HTTPValidationError>(
+ exportId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadAccountExport>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof downloadAccountExport>>,
+          TError,
+          Awaited<ReturnType<typeof downloadAccountExport>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Download Export */
+export function useDownloadAccountExport<TData = Awaited<ReturnType<typeof downloadAccountExport>>, TError = ErrorOut | HTTPValidationError>(
+ exportId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadAccountExport>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof downloadAccountExport>>,
+          TError,
+          Awaited<ReturnType<typeof downloadAccountExport>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Download Export */
+export function useDownloadAccountExport<TData = Awaited<ReturnType<typeof downloadAccountExport>>, TError = ErrorOut | HTTPValidationError>(
+ exportId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadAccountExport>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Download Export */
+export function useDownloadAccountExport<TData = Awaited<ReturnType<typeof downloadAccountExport>>, TError = ErrorOut | HTTPValidationError>(
+ exportId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadAccountExport>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getDownloadAccountExportQueryOptions(exportId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getUnsubscribeFromAlertsUrl = (params?: UnsubscribeFromAlertsParams,) => {
   const normalizedParams = new URLSearchParams();

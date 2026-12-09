@@ -4,6 +4,7 @@ from careeros_api.applications.schemas import ApplicationJobOut, ApplicationStag
 from careeros_api.applications.service import (
     application_owner,
     jobs_of,
+    list_applications,
     my_applications,
     round_added,
 )
@@ -14,6 +15,7 @@ __all__ = [
     "MyApplication",
     "application_owner",
     "jobs_of",
+    "list_applications",
     "my_applications",
     "round_added",
 ]
