@@ -34,6 +34,8 @@ export function fakeApi() {
     // Forced answers for the next capture requests, before the normal ones.
     captureAnswers: [] as Response[],
     snapshotAnswers: [] as Response[],
+    // Forced answers for the next refresh requests; like the real server, they leave the token unused.
+    refreshAnswers: [] as Response[],
     // What the sign-in window hands back.
     answer: (state: string): Record<string, string> => ({ code: "code-1", state, iss: API }),
   };
@@ -78,6 +80,8 @@ export function fakeApi() {
             (await codeChallengeS256(form.get("code_verifier") ?? "")) === challenge;
           return good ? tokens() : Response.json({ error: "invalid_grant" }, { status: 400 });
         }
+        const forced = api.refreshAnswers.shift();
+        if (forced) return forced;
         const old = form.get("refresh_token") ?? "";
         if (!liveRefresh.delete(old)) {
           // An old refresh token used again ends the whole sign-in, as on the real server.

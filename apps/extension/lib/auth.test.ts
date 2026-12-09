@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { MESSAGES } from "./auth";
+import { MESSAGES, retryAfterSeconds } from "./auth";
 import {
   API,
   contentScript,
@@ -163,6 +163,93 @@ describe("refresh", () => {
   it("is signed out, without calling the API, when there is no stored sign-in", async () => {
     await expect(server.ask("auth-status")).resolves.toEqual({ signedIn: false });
     expect(server.api.calls).toEqual([]);
+  });
+});
+
+describe("a busy server (429) while refreshing", () => {
+  const busy = (retryAfter: string) =>
+    new Response(null, { status: 429, headers: { "Retry-After": retryAfter } });
+  const sentRefresh = () => server.grants("refresh_token").map((c) => c.form.get("refresh_token"));
+
+  it("keeps the refresh token and the sign-in, and says when to try again", async () => {
+    await server.ask("sign-in");
+    vi.advanceTimersByTime(900_000);
+    server.api.refreshAnswers.push(busy("12"));
+    await expect(server.ask("auth-status")).resolves.toEqual({
+      signedIn: true,
+      error: "CareerOS is busy. Try again in 12 s.",
+    });
+    expect(server.session.get("refreshToken")).toBe("refresh-1");
+  });
+
+  it("asks again only after Retry-After, then succeeds once with the same token", async () => {
+    await server.ask("sign-in");
+    vi.advanceTimersByTime(900_000);
+    server.api.refreshAnswers.push(busy("12"));
+    await server.ask("auth-status");
+    vi.advanceTimersByTime(5_000);
+    await expect(server.ask("auth-status")).resolves.toEqual({
+      signedIn: true,
+      error: "CareerOS is busy. Try again in 7 s.",
+    });
+    expect(sentRefresh()).toEqual(["refresh-1"]);
+    vi.advanceTimersByTime(7_000);
+    await expect(server.ask("auth-status")).resolves.toEqual({
+      signedIn: true,
+      email: "ravi@example.com",
+    });
+    expect(sentRefresh()).toEqual(["refresh-1", "refresh-1"]);
+    expect(server.session.get("refreshToken")).toBe("refresh-2");
+  });
+
+  it("makes one request for callers waiting at the same time", async () => {
+    await server.ask("sign-in");
+    vi.advanceTimersByTime(900_000);
+    server.api.refreshAnswers.push(busy("30"));
+    const replies = await Promise.all([server.ask("auth-status"), server.ask("auth-status")]);
+    expect(replies.map((reply) => reply?.error)).toEqual([
+      "CareerOS is busy. Try again in 30 s.",
+      "CareerOS is busy. Try again in 30 s.",
+    ]);
+    expect(sentRefresh()).toEqual(["refresh-1"]);
+  });
+
+  it("still signs out after a network error or a refused token", async () => {
+    await server.ask("sign-in");
+    vi.advanceTimersByTime(900_000);
+    server.fetch.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    await expect(server.ask("auth-status")).resolves.toEqual({
+      signedIn: false,
+      error: MESSAGES.unreachable,
+    });
+    expect(server.session.size).toBe(0);
+
+    await server.ask("sign-in");
+    vi.advanceTimersByTime(900_000);
+    server.api.refreshAnswers.push(Response.json({ error: "invalid_grant" }, { status: 400 }));
+    await expect(server.ask("auth-status")).resolves.toEqual({
+      signedIn: false,
+      error: MESSAGES.ended,
+    });
+    expect(server.session.size).toBe(0);
+  });
+});
+
+describe("retryAfterSeconds", () => {
+  const now = Date.parse("2026-12-09T12:00:00Z");
+
+  it("reads seconds or an HTTP date", () => {
+    expect(retryAfterSeconds("12", now)).toBe(12);
+    expect(retryAfterSeconds("Wed, 09 Dec 2026 12:00:45 GMT", now)).toBe(45);
+  });
+
+  it("uses 30 s for a missing or bad value, waits at least 1 s and at most 300 s", () => {
+    expect(retryAfterSeconds(null, now)).toBe(30);
+    expect(retryAfterSeconds("soon", now)).toBe(30);
+    expect(retryAfterSeconds("-5", now)).toBe(30);
+    expect(retryAfterSeconds("0", now)).toBe(1);
+    expect(retryAfterSeconds("Wed, 09 Dec 2026 11:00:00 GMT", now)).toBe(1);
+    expect(retryAfterSeconds("86400", now)).toBe(300);
   });
 });
 
