@@ -66,7 +66,15 @@ describe("Export", () => {
     const link = within(section).getByRole("link", { name: "Download my applications (CSV)" });
     expect(link.getAttribute("href")).toBe("/api/v1/applications/export.csv");
     expect(link.hasAttribute("download")).toBe(true);
-    expect(section.textContent).toMatch(/opens in Excel/);
+    expect(section.textContent).toMatch(/open in Excel/);
+  });
+
+  it("has a plain download link to one Excel workbook with everything", async () => {
+    open();
+    const section = await screen.findByRole("region", { name: "Export" });
+    const link = within(section).getByRole("link", { name: "Download everything (Excel)" });
+    expect(link.getAttribute("href")).toBe("/api/v1/export/workbook.xlsx");
+    expect(link.hasAttribute("download")).toBe(true);
   });
 });
 
