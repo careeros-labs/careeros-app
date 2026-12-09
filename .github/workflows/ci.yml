@@ -75,3 +75,4 @@ jobs:
         with:
           node-version: 24
       - run: make audit
+      - run: make report # prints possible dead code and copies; never fails yet
