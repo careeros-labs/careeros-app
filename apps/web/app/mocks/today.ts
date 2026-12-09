@@ -1,5 +1,8 @@
 import type { InterviewOut, TodayApplication, TodayOut } from "@careeros/api-client";
 
+import { makeApplication } from "./applications";
+import { makeRound } from "./rounds";
+
 // Fictional Today answers for the mock API and the tests.
 export function makeTodayApplication(overrides: Partial<TodayApplication> = {}): TodayApplication {
   return {
@@ -17,30 +20,7 @@ export function makeTodayApplication(overrides: Partial<TodayApplication> = {}):
 }
 
 export function makeInterview(overrides: Partial<InterviewOut> = {}): InterviewOut {
-  return {
-    id: "0193b0a0-0000-7000-8000-0000000000e1",
-    application_id: "0193b0a0-0000-7000-8000-0000000000f2",
-    round_type: "client_technical",
-    format: "video",
-    starts_at: "2026-12-11T15:00:00Z",
-    ends_at: null,
-    other_tz: "America/Chicago",
-    outcome: "pending",
-    with_whom: null,
-    location: null,
-    meeting_link: null,
-    notes: null,
-    created_at: "2026-12-08T09:00:00Z",
-    updated_at: "2026-12-08T09:00:00Z",
-    version: 1,
-    job: {
-      id: "0193b0a0-0000-7000-8000-00000000a002",
-      title: "Java Backend Developer",
-      company_name: "Example Bank",
-      workplace: "hybrid",
-    },
-    ...overrides,
-  };
+  return { ...makeRound(), job: makeApplication().job, ...overrides };
 }
 
 /** Empty lists unless a test fills them; the counts follow the lists. */

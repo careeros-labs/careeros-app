@@ -12,7 +12,7 @@ test("Today shows what waits, the best new jobs and the interviews coming up", a
     await expect(page.getByRole("region", { name })).toBeVisible();
   }
   const comingUp = page.getByRole("region", { name: "Coming up" });
-  await expect(comingUp.getByRole("link", { name: "Java Backend Developer" })).toBeVisible();
+  await expect(comingUp.getByRole("link", { name: "Senior Data Engineer" })).toBeVisible();
   await expect(page.getByText("You're done for today.")).toHaveCount(0);
   await expectNoSeriousAccessibilityProblems(page);
 });

@@ -3,6 +3,7 @@ import { HttpResponse, http } from "msw";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { resetGap, storedGap } from "../lib/rate-gap";
+import { SOURCES } from "../mocks/sources";
 import { renderScreens, server } from "../mocks/test-server";
 import Settings from "./settings";
 
@@ -55,6 +56,52 @@ describe("Settings", () => {
       const section = await screen.findByRole("region", { name });
       expect(section.textContent).toMatch(/Coming soon/);
     }
+  });
+});
+
+describe("Export", () => {
+  it("is a plain download link to the CSV file, which opens in Excel", async () => {
+    open();
+    const section = await screen.findByRole("region", { name: "Export" });
+    const link = within(section).getByRole("link", { name: "Download my applications (CSV)" });
+    expect(link.getAttribute("href")).toBe("/api/v1/applications/export.csv");
+    expect(link.hasAttribute("download")).toBe(true);
+    expect(section.textContent).toMatch(/opens in Excel/);
+  });
+});
+
+describe("Job sources", () => {
+  it("shows each board's status with an icon and a word, its last read, jobs and problem", async () => {
+    server.use(http.get("/api/v1/sources/health", () => HttpResponse.json(SOURCES)));
+    open();
+    const section = await screen.findByRole("region", { name: "Job sources" });
+    expect(await within(section).findByText("3 boards: 1 OK, 1 failing, 1 paused.")).toBeTruthy();
+
+    const rows = within(section).getAllByRole("row").slice(1);
+    const cells = rows.map((row) =>
+      within(row)
+        .getAllByRole("cell")
+        .map((c) => c.textContent),
+    );
+    expect(cells.map((c) => [c[0], c[1], c[2], c[4], c[5]])).toEqual([
+      ["Acme Analytics", "greenhouse", "OK", "42", ""],
+      ["Example Bank", "workday", "Failing", "7", "The board did not answer in time."],
+      ["Lakeside Talent Partners", "lever", "Paused", "0", "The board's address no longer exists."],
+    ]);
+    expect(cells[2]?.[3]).toBe("Never");
+    expect(rows[0]!.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
+  });
+
+  it("says so when the boards cannot be loaded, with Try again", async () => {
+    server.use(
+      http.get("/api/v1/sources/health", () =>
+        HttpResponse.json({ error: { code: "internal_error", message: "" } }, { status: 500 }),
+      ),
+    );
+    open();
+    const section = await screen.findByRole("region", { name: "Job sources" });
+    expect(await within(section).findByText(/Job sources could not be loaded/)).toBeTruthy();
+    expect(within(section).getByRole("button", { name: "Try again" })).toBeTruthy();
   });
 });
 

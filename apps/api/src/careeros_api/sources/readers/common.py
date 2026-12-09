@@ -55,6 +55,7 @@ class Reader:
     parse: Callable[[bytes, str], list[RawJob]]  # (the one answer, the board's slug)
     max_bytes: int = MAX_BYTES
     paged: PagedRead | None = None  # set when one GET cannot hold the board (Workday)
+    reread_textless: bool = False  # stored jobs with no text are not "known", so read again
 
 
 def load_json(body: bytes) -> Any:

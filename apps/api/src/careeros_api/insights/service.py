@@ -61,7 +61,7 @@ def summarize(rows: list[Row], now: datetime, days: int) -> InsightsOut:
             len(interviewed),
             mature=all(r["interview_at"] <= now - OFFER_MATURE for r in interviewed),
         ),
-        replied_by_day=[_replied_by(sent, now, d) for d in REPLY_DAYS],
+        replied_by_day=[replied_by(sent, now, d) for d in REPLY_DAYS],
         median_days_to_first_reply=(
             float(statistics.median(waits)) if len(waits) >= MEDIAN_FROM else None
         ),
@@ -121,10 +121,12 @@ def _funnel(group: list[Row], now: datetime) -> tuple[Rate, Rate]:
     )
 
 
-def _replied_by(sent: list[Row], now: datetime, day: int) -> ReplyByDay:
+def replied_by(sent: list[Row], now: datetime, day: int) -> ReplyByDay:
     """Only applications at least `day` days old count, so silence that may still end is never
     counted as silence."""
-    old = [r for r in sent if r["sent"] <= now - timedelta(days=day)]
+    # Calendar days on both sides, and only once day `day` has fully ended, so a case never flips
+    # from "no reply" to "reply" later.
+    old = [r for r in sent if _days(r["sent"], now) > day]
     hit = sum(
         r["first_reply_at"] is not None and _days(r["sent"], r["first_reply_at"]) <= day
         for r in old

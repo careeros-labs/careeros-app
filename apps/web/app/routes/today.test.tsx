@@ -132,16 +132,23 @@ describe("Today", () => {
     expect(screen.queryByText("You're done for today.")).toBeNull();
   });
 
-  it("shows interviews coming up with the job, the round and the time", async () => {
+  it("shows interviews coming up with the job, the round, the time, the link and a calendar file", async () => {
     api({ today: makeToday({ interviews_soon: [makeInterview()] }) });
     open();
 
     const block = await screen.findByRole("region", { name: "Coming up" });
     const item = await within(block).findByRole("listitem");
-    expect(within(item).getByRole("link", { name: "Java Backend Developer" })).toBeTruthy();
-    expect(within(item).getByText("Example Bank")).toBeTruthy();
-    expect(within(item).getByText("Client technical round · Video")).toBeTruthy();
-    expect(within(item).getByRole("time").getAttribute("datetime")).toBe("2026-12-11T15:00:00Z");
+    expect(within(item).getByRole("link", { name: "Senior Data Engineer" })).toBeTruthy();
+    expect(within(item).getByText("Acme Analytics")).toBeTruthy();
+    expect(within(item).getByText("Client technical · Video · Pending")).toBeTruthy();
+    expect(item.querySelector("time")?.getAttribute("datetime")).toBe("2027-03-16T15:00:00Z");
+    expect(within(item).getByRole("link", { name: "Join the meeting" }).getAttribute("href")).toBe(
+      "https://meet.example.com/abc",
+    );
+    expect(within(item).getByRole("link", { name: "Download .ics" })).toBeTruthy();
+    expect(within(block).getByRole("link", { name: "All interviews" }).getAttribute("href")).toBe(
+      "/applications?tab=interviews",
+    );
   });
 
   it("says each block is empty in plain words, and Done for today when nothing is left", async () => {
@@ -169,7 +176,7 @@ describe("Today", () => {
 
     api({ today: makeToday({ interviews_soon: [makeInterview()] }) });
     fireEvent.click(screen.getAllByRole("button", { name: "Try again" })[0]!);
-    expect(await screen.findByRole("link", { name: "Java Backend Developer" })).toBeTruthy();
+    expect(await screen.findByRole("link", { name: "Senior Data Engineer" })).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull();
   });
 

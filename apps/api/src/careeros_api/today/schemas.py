@@ -20,7 +20,8 @@ class TodayApplication(BaseModel):
 
 
 class TodayCounts(BaseModel):
-    """How many items each list has before its cap."""
+    """How many items each list has before its cap. new_matches counts among the up to 200 newest
+    candidates scored per request, and interviews_soon among the next 50 rounds."""
 
     follow_ups_due: int
     new_matches: int

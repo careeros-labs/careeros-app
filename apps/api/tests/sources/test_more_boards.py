@@ -14,11 +14,12 @@ import pytest
 from psycopg_pool import AsyncConnectionPool
 
 from careeros_api.jobs.facts import to_facts
+from careeros_api.jobs.text import MAX_TEXT
 from careeros_api.platform.worker.queue import Task
 from careeros_api.sources import service
 from careeros_api.sources.readers import READERS, BadExtractionError, board_url, parse_board_url
 from careeros_api.sources.readers.common import BoardRead, BoardReadError, ReadBudgetSpentError
-from careeros_api.sources.readers.smartrecruiters import MAX_PAGES, PAGE_SIZE
+from careeros_api.sources.readers.smartrecruiters import MAX_PAGES, PAGE_SIZE, detail_url
 
 pytestmark = pytest.mark.anyio
 
@@ -182,6 +183,7 @@ async def test_co_src_01_smartrecruiters_reads_the_list_with_web_links() -> None
     board = FakeSmartRecruiters([read("smartrecruiters_postings.json")])
     got = await sr_read(board)
     assert board.sent == [SR_API + "?offset=0&limit=100"]
+    assert board.detail_sent == [SR_API + "/743999000000001", SR_API + "/743999000000002"]
     first, second = got.postings
     assert first.source_job_id == "743999000000001"
     assert first.title == "Senior Data Engineer"
@@ -190,7 +192,7 @@ async def test_co_src_01_smartrecruiters_reads_the_list_with_web_links() -> None
     assert first.apply_url == first.url
     assert first.locations == ("Austin, Texas",)
     assert first.posted_at == datetime(2026, 11, 1, 12, tzinfo=UTC)
-    assert first.text == ""  # the list has no job text
+    assert first.text == ""  # the list has no job text and this board sent no detail
     assert first.raw["refNumber"] == "REQ-1"
     assert to_facts(first)["workplace"]["value"] == "remote"
     assert to_facts(first)["employment_type"]["value"] == "full_time"
@@ -206,27 +208,38 @@ async def test_co_src_01_smartrecruiters_reads_the_list_with_web_links() -> None
 
 @dataclass
 class FakeSmartRecruiters:
-    """Answers GETs in order (a number is an error status) within a request budget."""
+    """List pages answer in order; details answer by job id ({} if not given). A number is an
+    error status and an exception is raised. Both count against one request budget."""
 
     pages: list[Any]
+    details: dict[str, Any] = field(default_factory=dict)
     budget: int = 1000
     sent: list[str] = field(default_factory=list)
+    detail_sent: list[str] = field(default_factory=list)
 
     async def __call__(self, method: str, url: str, body: dict[str, Any] | None = None) -> bytes:
         assert (method, body) == ("GET", None)
-        if len(self.sent) >= self.budget:
+        if len(self.sent) + len(self.detail_sent) >= self.budget:
             raise ReadBudgetSpentError
-        self.sent.append(url)
-        answer = self.pages.pop(0)
+        if "?" in url:
+            self.sent.append(url)
+            answer = self.pages.pop(0)
+        else:
+            self.detail_sent.append(url)
+            answer = self.details.get(url.rsplit("/", 1)[1], {})
         if isinstance(answer, int):
             raise BoardReadError(f"http_{answer}")
+        if isinstance(answer, Exception):
+            raise answer
         return answer if isinstance(answer, bytes) else json.dumps(answer).encode()
 
 
-async def sr_read(board: FakeSmartRecruiters, slug: str = "Fictional") -> BoardRead:
+async def sr_read(
+    board: FakeSmartRecruiters, slug: str = "Fictional", known: frozenset[str] = frozenset()
+) -> BoardRead:
     paged = READERS["smartrecruiters"].paged
     assert paged is not None
-    return await paged(board, slug, frozenset(), NOW)
+    return await paged(board, slug, known, NOW)
 
 
 async def test_smartrecruiters_reads_every_page_by_offset() -> None:
@@ -346,6 +359,148 @@ async def test_smartrecruiters_slug_is_escaped_in_both_addresses() -> None:
         "https://api.smartrecruiters.com/v1/companies/a.b/postings?offset=0&limit=100"
     ]
     assert got.postings[0].url == "https://jobs.smartrecruiters.com/a.b/1"
+    assert board.detail_sent == ["https://api.smartrecruiters.com/v1/companies/a.b/postings/1"]
+    assert detail_url("a/../b?x=1", "1") == (
+        "https://api.smartrecruiters.com/v1/companies/a%2F..%2Fb%3Fx%3D1/postings/1"
+    )
+
+
+# SmartRecruiters job text, one detail request per new job
+
+
+def sr_detail(**sections: object) -> dict[str, Any]:
+    return {"jobAd": {"sections": {key: {"text": text} for key, text in sections.items()}}}
+
+
+async def test_co_src_01_smartrecruiters_reads_the_text_of_each_new_job() -> None:
+    page = read("smartrecruiters_postings.json")
+    detail = json.loads(read("smartrecruiters_posting.json"))
+    got = await sr_read(FakeSmartRecruiters([page], {"743999000000001": detail}))
+    first, second = got.postings
+    assert first.text == (
+        "Company Description\nFictional Robotics builds pretend robots.\n\n"
+        "Job Description\nBuild data pipelines in Python & SQL.\nRate: $70/hr C2C\n\n"
+        "Qualifications\nFive years of data work."
+    )
+    facts = to_facts(first)
+    assert facts["pay"]["value"]["min"] == "70"
+    assert facts["pay"]["value"]["period"] == "hour"
+    assert facts["tax_terms"]["value"] == ["c2c"]
+    assert facts["workplace"]["value"] == "remote"  # the list's facts are kept
+    assert (first.title, first.url) == (
+        "Senior Data Engineer",
+        "https://jobs.smartrecruiters.com/Fictional/743999000000001",
+    )
+    assert second.text == ""
+    assert got.complete
+
+
+async def test_smartrecruiters_stored_jobs_get_no_detail_request_and_are_marked_seen() -> None:
+    board = FakeSmartRecruiters([{"totalFound": 3, "content": [sr_row(1), sr_row(2), sr_row(3)]}])
+    got = await sr_read(board, known=frozenset({"1", "3"}))
+    assert board.detail_sent == [SR_API + "/2"]
+    assert [job.source_job_id for job in got.postings] == ["2"]
+    assert got.seen_ids == ("1", "3")
+    assert got.complete
+
+
+async def test_smartrecruiters_a_budget_spent_on_details_keeps_the_list() -> None:
+    rows = [sr_row(n) for n in range(4)]
+    details = {str(n): sr_detail(jobDescription=f"<p>Job {n}</p>") for n in range(4)}
+    board = FakeSmartRecruiters([{"totalFound": 4, "content": rows}], details, budget=3)
+    got = await sr_read(board)
+    assert len(board.detail_sent) == 2
+    assert [job.text for job in got.postings] == ["Job 0", "Job 1", "", ""]
+    assert got.complete  # the whole list was read; only some texts are missing
+
+
+async def test_smartrecruiters_details_go_newest_first_and_undated_last() -> None:
+    rows = [
+        sr_row("old", releasedDate="2026-10-01T00:00:00Z"),
+        sr_row("undated"),
+        sr_row("new", releasedDate="2026-12-08T00:00:00Z"),
+        sr_row("mid", releasedDate="2026-11-15T00:00:00Z"),
+    ]
+    board = FakeSmartRecruiters([{"totalFound": 4, "content": rows}], budget=3)
+    got = await sr_read(board)
+    assert board.detail_sent == [SR_API + "/new", SR_API + "/mid"]
+    assert len(got.postings) == 4  # the other two wait for a later read, with no text
+
+
+async def test_smartrecruiters_a_closed_job_is_dropped() -> None:
+    page = {"totalFound": 2, "content": [sr_row(1), sr_row(2)]}
+    got = await sr_read(FakeSmartRecruiters([page], {"1": 404}))
+    assert [job.source_job_id for job in got.postings] == ["2"]
+
+
+@pytest.mark.parametrize("status", [429, 503])
+async def test_smartrecruiters_a_slow_down_on_a_detail_stops_the_read(status: int) -> None:
+    page = {"totalFound": 2, "content": [sr_row(1), sr_row(2)]}
+    with pytest.raises(BoardReadError, match=f"http_{status}"):
+        await sr_read(FakeSmartRecruiters([page], {"1": status}))
+
+
+@pytest.mark.parametrize(
+    "error", [500, 403, httpx2.ReadTimeout("slow"), httpx2.ConnectError("down")]
+)
+async def test_smartrecruiters_one_broken_detail_keeps_the_board_read(error: Any) -> None:
+    """A posting whose page always fails must not fail every read and pause the whole board."""
+    page = {"totalFound": 3, "content": [sr_row(n) for n in (1, 2, 3)]}
+    details = {"1": sr_detail(jobDescription="<p>One</p>"), "2": error}
+    details["3"] = sr_detail(jobDescription="<p>Three</p>")
+    got = await sr_read(FakeSmartRecruiters([page], details))
+    assert got.complete
+    assert {job.source_job_id: job.text for job in got.postings} == {
+        "1": "One",
+        "2": "",  # asked for again on the next read
+        "3": "Three",
+    }
+
+
+@pytest.mark.parametrize(
+    "detail",
+    [
+        b"<html>maintenance</html>",
+        b"NaN",
+        [1, 2],
+        "text",
+        {"jobAd": "oops"},
+        {"jobAd": {"sections": ["a"]}},
+        {"jobAd": {"sections": {"jobDescription": "<p>x</p>"}}},
+        sr_detail(jobDescription=["<p>x</p>"], qualifications={"a": 1}, companyDescription=None),
+        sr_detail(jobDescription=True),
+        sr_detail(jobDescription="<script></script><style></style>"),
+    ],
+)
+async def test_co_src_05_smartrecruiters_odd_details_give_no_text_not_a_crash(
+    detail: Any,
+) -> None:
+    page = {"totalFound": 1, "content": [sr_row(1)]}
+    got = await sr_read(FakeSmartRecruiters([page], {"1": detail}))
+    (job,) = got.postings
+    assert (job.text, job.title, got.complete) == ("", "Engineer 1", True)
+
+
+async def test_h6_smartrecruiters_hostile_detail_html_is_cleaned_and_capped() -> None:
+    page = {"totalFound": 2, "content": [sr_row(1), sr_row(2)]}
+    script = sr_detail(
+        jobDescription='<script>alert("x")</script><p onclick="x()">Real text</p><img src=x>'
+    )
+    huge = "<a" * 200_000 + "b" * 200_000
+    flood = sr_detail(
+        companyDescription=huge,
+        jobDescription=huge,
+        qualifications=huge,
+        additionalInformation=huge,
+    )
+    started = time.monotonic()
+    got = await sr_read(FakeSmartRecruiters([page], {"1": script, "2": flood}))
+    assert time.monotonic() - started < 5
+    cleaned, capped = got.postings
+    assert "<" not in cleaned.text
+    assert "onclick" not in cleaned.text
+    assert "Real text" in cleaned.text
+    assert 0 < len(capped.text) <= MAX_TEXT
 
 
 # Hostile answers
@@ -632,14 +787,22 @@ async def test_co_src_05_a_smartrecruiters_board_is_read_page_by_page(
     sent: list[str] = []
 
     def answer(request: httpx2.Request) -> httpx2.Response:
+        assert request.method == "GET"
+        assert request.headers["host"] == "api.smartrecruiters.com"
+        if "offset" not in request.url.params:  # one job's detail
+            sent.append(request.url.path.rsplit("/", 1)[1])
+            return httpx2.Response(200, json=sr_detail(jobDescription="<p>Rate: $70/hr C2C</p>"))
         sent.append(str(request.url.params))
         offset = int(request.url.params["offset"])
         rows = [sr_row(f"{slug}{n}") for n in range(offset, min(offset + 100, 130))]
         return httpx2.Response(200, json={"totalFound": 130, "content": rows})
 
     client = httpx2.AsyncClient(transport=httpx2.MockTransport(answer))
-    await service.make_read_board(ingest_pool, client, resolver, pause=0)(task_for(board_id))
-    assert sent == ["offset=0&limit=100", "offset=100&limit=100"]
+    read_board = service.make_read_board(ingest_pool, client, resolver, pause=0)
+    await read_board(task_for(board_id))
+    # 2 list pages, then job texts until the 60-request budget is spent
+    assert sent[:2] == ["offset=0&limit=100", "offset=100&limit=100"]
+    assert sent[2:] == [f"{slug}{n}" for n in range(service.MAX_REQUESTS - 2)]
     source, url, host, fails, ok, jobs = stored(admin_db, board_id)
     assert (source, url, host, fails, ok) == (
         "smartrecruiters",
@@ -648,8 +811,48 @@ async def test_co_src_05_a_smartrecruiters_board_is_read_page_by_page(
         0,
         True,
     )
-    assert len(jobs) == 130
+    assert len(jobs) == 130  # a job the budget did not reach is kept, with no text
     assert all(job.startswith(f"https://jobs.smartrecruiters.com/{slug}/") for job in jobs)
+    with psycopg.connect(admin_db) as conn:
+        texts = conn.execute(
+            "SELECT j.raw_text, f.facts FROM jobs j LEFT JOIN job_facts f ON f.job_id = j.id"
+            " WHERE j.board_id = %s AND j.source_job_id = %s",
+            (board_id, f"{slug}0"),
+        ).fetchone()
+        empty = conn.execute(
+            "SELECT count(*) FROM jobs WHERE board_id = %s AND raw_text = ''", (board_id,)
+        ).fetchone()
+    assert texts is not None
+    assert texts[0] == "Rate: $70/hr C2C"
+    assert texts[1]["pay"]["value"]["min"] == "70"
+    assert texts[1]["tax_terms"]["value"] == ["c2c"]
+    assert empty == (130 - (service.MAX_REQUESTS - 2),)
+
+    # Next read: stored jobs with text get no request; those stored without text get theirs.
+    details = service.MAX_REQUESTS - 2
+    for start in (details, 2 * details):
+        sent.clear()
+        await read_board(task_for(board_id))
+        assert sent[:2] == ["offset=0&limit=100", "offset=100&limit=100"]
+        assert sent[2:] == [f"{slug}{n}" for n in range(start, min(start + details, 130))]
+    with psycopg.connect(admin_db) as conn:
+        backfilled = conn.execute(
+            "SELECT f.facts FROM jobs j JOIN job_facts f ON f.job_id = j.id"
+            " WHERE j.board_id = %s AND j.source_job_id = %s",
+            (board_id, f"{slug}{details}"),
+        ).fetchone()
+        empty = conn.execute(
+            "SELECT count(*) FROM jobs WHERE board_id = %s AND raw_text = ''", (board_id,)
+        ).fetchone()
+    assert backfilled is not None
+    assert backfilled[0]["pay"]["value"]["min"] == "70"
+    assert backfilled[0]["tax_terms"]["value"] == ["c2c"]
+    assert empty == (0,)
+
+    sent.clear()
+    await read_board(task_for(board_id))  # every job has its text now: the list only
+    assert sent == ["offset=0&limit=100", "offset=100&limit=100"]
+    assert stored(admin_db, board_id)[3:] == (0, True, jobs)
 
 
 def test_the_seed_list_has_no_unreadable_board() -> None:

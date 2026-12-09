@@ -12,7 +12,7 @@ import pytest
 from fastapi.testclient import TestClient
 from psycopg.types.json import Jsonb
 
-from careeros_api.insights.service import rate_of
+from careeros_api.insights.service import rate_of, replied_by
 from careeros_api.main import create_app
 from careeros_api.platform.mail import MemoryMailer
 from careeros_api.settings import Settings
@@ -269,3 +269,17 @@ def test_co_met_not_signed_in_is_401(world: World) -> None:
         response = client.get(INSIGHTS)
     assert response.status_code == 401
     assert response.json()["error"]["code"] == "unauthenticated"
+
+
+def test_co_met_02_replied_by_day_never_flips_once_counted() -> None:
+    sent = datetime(2026, 12, 1, 0, 1, tzinfo=UTC)
+    reply = datetime(2026, 12, 8, 15, 0, tzinfo=UTC)  # calendar day 7
+    same_day = datetime(2026, 12, 8, 23, 0, tzinfo=UTC)
+    next_day = datetime(2026, 12, 9, 0, 1, tzinfo=UTC)
+    waiting = [{"sent": sent, "first_reply_at": None}]
+    answered = [{"sent": sent, "first_reply_at": reply}]
+    # On day 7 itself the case is not judged yet, so a reply later that day changes nothing.
+    assert replied_by(waiting, same_day, 7).rate.denominator == 0
+    assert replied_by(answered, same_day, 7).rate.denominator == 0
+    assert replied_by(answered, next_day, 7).rate.numerator == 1
+    assert replied_by(waiting, next_day, 7).rate.numerator == 0

@@ -14,6 +14,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from psycopg_pool import AsyncConnectionPool
 
+from careeros_api.main import app as api
 from careeros_api.platform.db import scoped_tx
 from tests.conftest import World
 from tests.identity.test_extension_sign_in import REDIRECT, as_extension, code_for, exchange
@@ -177,3 +178,14 @@ def test_co_priv_01_another_persons_acceptance_never_counts(world: World) -> Non
     with signed_in_client(email, accept=False) as stranger:
         assert stranger.get("/api/v1/me").json()["needs_acceptance"] is True
         assert blocked(stranger.get("/api/v1/profiles"))
+
+
+def test_a13_every_counted_route_lists_429_in_the_contract() -> None:
+    """Signed-in routes count toward the per-person minute limit, so the client must know 429."""
+    missing = [
+        operation["operationId"]
+        for methods in api.openapi()["paths"].values()
+        for operation in methods.values()
+        if operation["operationId"] not in PUBLIC | EXEMPT and "429" not in operation["responses"]
+    ]
+    assert missing == []

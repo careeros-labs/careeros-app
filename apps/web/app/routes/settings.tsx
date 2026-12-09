@@ -2,8 +2,10 @@ import { AccountSection } from "../features/auth/account-section";
 import {
   AppearanceSection,
   ComingSoonSections,
+  ExportSection,
   PayEstimatesSection,
 } from "../features/settings/settings-sections";
+import { JobSourcesSection } from "../features/settings/job-sources";
 import { PageHeader } from "../shell/page-header";
 import { placeById } from "../shell/places";
 
@@ -16,6 +18,8 @@ export default function Settings() {
       <div className="flex max-w-2xl flex-col gap-8">
         <AppearanceSection />
         <PayEstimatesSection />
+        <ExportSection />
+        <JobSourcesSection />
         <AccountSection />
         <ComingSoonSections />
       </div>

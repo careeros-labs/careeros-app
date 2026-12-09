@@ -1,9 +1,10 @@
 import type { ApplicationOut } from "@careeros/api-client";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { Link } from "react-router";
 
 import { daysAgo } from "../../lib/days-ago";
 import { STAGE_LABELS } from "../../lib/stages";
+import { RoundsPanel } from "./rounds-panel";
 import { StageSelect } from "./stage-select";
 
 type ViewProps = {
@@ -13,6 +14,7 @@ type ViewProps = {
 
 export function ApplicationsTable({ items, onMoved }: ViewProps) {
   const [now] = useState(() => new Date());
+  const [open, setOpen] = useState<string | null>(null);
   return (
     // On a narrow screen the table scrolls inside its own box, never the whole page (WCAG 1.4.10 allows it for tables).
     <div className="overflow-x-auto">
@@ -23,31 +25,53 @@ export function ApplicationsTable({ items, onMoved }: ViewProps) {
             <th className="px-3 py-2 font-medium">Company</th>
             <th className="px-3 py-2 font-medium">Stage</th>
             <th className="px-3 py-2 font-medium">Changed</th>
+            <th className="px-3 py-2 font-medium">Interviews</th>
           </tr>
         </thead>
         <tbody>
           {items.map((application) => (
-            <tr key={application.id} className="bg-surface">
-              <td className="rounded-l-2xl px-3 py-2">
-                {/* dir="auto" isolates the outside text like <bdi> does. */}
-                <Link
-                  to={`/jobs/${application.job.id}`}
-                  dir="auto"
-                  className="font-medium underline"
-                >
-                  {application.job.title}
-                </Link>
-              </td>
-              <td className="px-3 py-2">
-                <bdi>{application.job.company_name ?? "Not stated"}</bdi>
-              </td>
-              <td className="px-3 py-2">
-                <StageSelect application={application} onMoved={onMoved} />
-              </td>
-              <td className="rounded-r-2xl px-3 py-2 text-small text-muted">
-                {daysAgo(application.stage_changed_at, now)}
-              </td>
-            </tr>
+            <Fragment key={application.id}>
+              <tr className="bg-surface">
+                <td className="rounded-l-2xl px-3 py-2">
+                  {/* dir="auto" isolates the outside text like <bdi> does. */}
+                  <Link
+                    to={`/jobs/${application.job.id}`}
+                    dir="auto"
+                    className="font-medium underline"
+                  >
+                    {application.job.title}
+                  </Link>
+                </td>
+                <td className="px-3 py-2">
+                  <bdi>{application.job.company_name ?? "Not stated"}</bdi>
+                </td>
+                <td className="px-3 py-2">
+                  <StageSelect application={application} onMoved={onMoved} />
+                </td>
+                <td className="px-3 py-2 text-small text-muted">
+                  {daysAgo(application.stage_changed_at, now)}
+                </td>
+                <td className="rounded-r-2xl px-3 py-2">
+                  <button
+                    type="button"
+                    aria-expanded={open === application.id}
+                    aria-controls={`rounds-${application.id}`}
+                    aria-label={`Rounds for ${application.job.title}`}
+                    onClick={() => setOpen(open === application.id ? null : application.id)}
+                    className="min-h-6 font-medium underline"
+                  >
+                    Rounds
+                  </button>
+                </td>
+              </tr>
+              {open === application.id && (
+                <tr id={`rounds-${application.id}`}>
+                  <td colSpan={5} className="px-3">
+                    <RoundsPanel application={application} />
+                  </td>
+                </tr>
+              )}
+            </Fragment>
           ))}
         </tbody>
       </table>

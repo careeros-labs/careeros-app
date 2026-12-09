@@ -21,6 +21,8 @@ import { setupWorker } from "msw/browser";
 import { applicationPage, makeApplication } from "./applications";
 import { INSIGHTS } from "./insights";
 import { PROFILE } from "./profile";
+import { roundsApi } from "./rounds";
+import { SOURCES } from "./sources";
 import { makeSavedSearch } from "./saved-searches";
 import { makeInterview, makeToday } from "./today";
 import { CONTRACT_JOB, JOBS as TEST_JOBS, searchPage } from "./jobs";
@@ -40,6 +42,7 @@ const NOTICE = "draft-2026-12";
 const OPEN_ROUTES = ["/api/v1/health", "/api/v1/me", "/api/v1/me/acceptance"];
 
 let profiles: ProfileOut[] = [];
+const rounds = roundsApi((id) => [...saved.values()].find((a) => a.id === id)?.job);
 // Like saved jobs: only in this page's memory.
 let searches: SavedSearchOut[] = [];
 let preferences: PreferencesOutput | null = null;
@@ -224,6 +227,8 @@ export const worker = setupWorker(
     return HttpResponse.json(contact);
   }),
   http.get("/api/v1/resumes", () => HttpResponse.json([])),
+  http.get("/api/v1/sources/health", () => HttpResponse.json(SOURCES)),
+  ...rounds.handlers,
   http.get("/api/v1/saved-searches", () => HttpResponse.json(searches)),
   http.post("/api/v1/saved-searches", async ({ request }) => {
     const body = (await request.json()) as SavedSearchIn;
