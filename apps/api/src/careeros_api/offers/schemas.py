@@ -210,6 +210,7 @@ class ContractOut(BaseModel):
     undo_until: datetime | None = Field(description="Accept can be undone until then; null after")
     end_reason: str | None = None
     extensions: list[ExtensionOut] = Field(default=[], description="Oldest first")
+    version: int = Field(description="Send it back as If-Match; it grows by 1 per change")
 
 
 class ContractListOut(BaseModel):
@@ -288,3 +289,4 @@ class TermsOut(BaseModel):
     checked: int = Field(description="Items no longer unchecked")
     to_ask: int = Field(description="Items marked ask")
     note: str
+    version: int = Field(description="The contract's version; send it back as If-Match")
