@@ -3,7 +3,7 @@ from decimal import Decimal
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
 from careeros_api.jobs.schemas import EmploymentType, PayPeriod, TaxTerm
 
@@ -26,10 +26,15 @@ class ProfileOut(BaseModel):
     created_at: datetime
 
 
+# One floor per way of being paid: a C2C rate and a W2 rate are not comparable.
+FloorTaxTerm = Literal["c2c", "w2", "1099", "full_time"]
+
+
 class RateFloor(BaseModel):
-    """The lowest pay the user will consider, for one period. Money is Decimal, never float."""
+    """The lowest pay the user will consider for one tax term. Money is Decimal, never float."""
 
     model_config = ConfigDict(extra="forbid")
+    tax_term: FloorTaxTerm
     amount: Annotated[Decimal, Field(gt=0, max_digits=12, decimal_places=2)]
     currency: Annotated[str, StringConstraints(pattern=r"^[A-Z]{3}$")]
     period: PayPeriod
@@ -42,8 +47,16 @@ class Preferences(BaseModel):
     workplace: WorkplacePreference | None = None
     employment_types: Annotated[list[EmploymentType], Field(max_length=6)] = []
     tax_terms: Annotated[list[TaxTerm], Field(max_length=6)] = []
-    rate_floor: RateFloor | None = None
+    rate_floors: Annotated[list[RateFloor], Field(max_length=4)] = []
     skills: Annotated[list[Short], Field(max_length=100)] = []
+
+    @field_validator("rate_floors")
+    @classmethod
+    def one_floor_per_tax_term(cls, floors: list[RateFloor]) -> list[RateFloor]:
+        terms = [floor.tax_term for floor in floors]
+        if len(terms) != len(set(terms)):
+            raise ValueError("one rate floor per tax term")
+        return floors
 
 
 class ResumeOut(BaseModel):

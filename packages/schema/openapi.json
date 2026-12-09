@@ -966,15 +966,14 @@
             "title": "Places",
             "type": "array"
           },
-          "rate_floor": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/RateFloor-Input"
-              },
-              {
-                "type": "null"
-              }
-            ]
+          "rate_floors": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RateFloor-Input"
+            },
+            "maxItems": 4,
+            "title": "Rate Floors",
+            "type": "array"
           },
           "skills": {
             "default": [],
@@ -1067,15 +1066,14 @@
             "title": "Places",
             "type": "array"
           },
-          "rate_floor": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/RateFloor-Output"
-              },
-              {
-                "type": "null"
-              }
-            ]
+          "rate_floors": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RateFloor-Output"
+            },
+            "maxItems": 4,
+            "title": "Rate Floors",
+            "type": "array"
           },
           "skills": {
             "default": [],
@@ -1185,7 +1183,7 @@
       },
       "RateFloor-Input": {
         "additionalProperties": false,
-        "description": "The lowest pay the user will consider, for one period. Money is Decimal, never float.",
+        "description": "The lowest pay the user will consider for one tax term. Money is Decimal, never float.",
         "properties": {
           "amount": {
             "anyOf": [
@@ -1215,9 +1213,20 @@
             ],
             "title": "Period",
             "type": "string"
+          },
+          "tax_term": {
+            "enum": [
+              "c2c",
+              "w2",
+              "1099",
+              "full_time"
+            ],
+            "title": "Tax Term",
+            "type": "string"
           }
         },
         "required": [
+          "tax_term",
           "amount",
           "currency",
           "period"
@@ -1227,7 +1236,7 @@
       },
       "RateFloor-Output": {
         "additionalProperties": false,
-        "description": "The lowest pay the user will consider, for one period. Money is Decimal, never float.",
+        "description": "The lowest pay the user will consider for one tax term. Money is Decimal, never float.",
         "properties": {
           "amount": {
             "title": "Amount",
@@ -1249,9 +1258,20 @@
             ],
             "title": "Period",
             "type": "string"
+          },
+          "tax_term": {
+            "enum": [
+              "c2c",
+              "w2",
+              "1099",
+              "full_time"
+            ],
+            "title": "Tax Term",
+            "type": "string"
           }
         },
         "required": [
+          "tax_term",
           "amount",
           "currency",
           "period"

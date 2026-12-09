@@ -24,7 +24,10 @@ PREFS = {
     "workplace": "remote_preferred",
     "employment_types": ["contract"],
     "tax_terms": ["c2c", "w2"],
-    "rate_floor": {"amount": "70.00", "currency": "USD", "period": "hour"},
+    "rate_floors": [
+        {"tax_term": "c2c", "amount": "70.00", "currency": "USD", "period": "hour"},
+        {"tax_term": "w2", "amount": "60.00", "currency": "USD", "period": "hour"},
+    ],
     "skills": ["Python", "Spark", "SQL"],
 }
 
@@ -47,7 +50,12 @@ def test_co_prof_05_preferences_round_trip_and_keep_history(world: World, admin_
         read = client.get(url).json()
     assert saved.status_code == 200
     assert changed.json()["skills"] == ["Python", "Kafka"]
-    assert read["rate_floor"] == {"amount": "70.00", "currency": "USD", "period": "hour"}
+    assert read["rate_floors"][0] == {
+        "tax_term": "c2c",
+        "amount": "70.00",
+        "currency": "USD",
+        "period": "hour",
+    }
     assert read["workplace"] == "remote_preferred"
     with psycopg.connect(admin_db) as conn:
         versions: dict[str, int] = dict(
@@ -63,9 +71,24 @@ def test_co_prof_05_preferences_round_trip_and_keep_history(world: World, admin_
 @pytest.mark.parametrize(
     "bad",
     [
-        {"rate_floor": {"amount": "70.555", "currency": "USD", "period": "hour"}},
-        {"rate_floor": {"amount": "-5", "currency": "USD", "period": "hour"}},
-        {"rate_floor": {"amount": "70", "currency": "usd", "period": "hour"}},
+        {
+            "rate_floors": [
+                {"tax_term": "c2c", "amount": "70.555", "currency": "USD", "period": "hour"}
+            ]
+        },
+        {"rate_floors": [{"tax_term": "c2c", "amount": "-5", "currency": "USD", "period": "hour"}]},
+        {"rate_floors": [{"tax_term": "c2c", "amount": "70", "currency": "usd", "period": "hour"}]},
+        {
+            "rate_floors": [
+                {"tax_term": "corp", "amount": "70", "currency": "USD", "period": "hour"}
+            ]
+        },
+        {
+            "rate_floors": [
+                {"tax_term": "w2", "amount": "60", "currency": "USD", "period": "hour"},
+                {"tax_term": "w2", "amount": "65", "currency": "USD", "period": "hour"},
+            ]
+        },
         {"workplace": "anywhere"},
         {"surprise": 1},
     ],

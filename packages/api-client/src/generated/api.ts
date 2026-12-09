@@ -432,14 +432,25 @@ export const RateFloorInputPeriod = {
   unknown: 'unknown',
 } as const;
 
+export type RateFloorInputTaxTerm = typeof RateFloorInputTaxTerm[keyof typeof RateFloorInputTaxTerm];
+
+
+export const RateFloorInputTaxTerm = {
+  c2c: 'c2c',
+  w2: 'w2',
+  NUMBER_1099: '1099',
+  full_time: 'full_time',
+} as const;
+
 /**
- * The lowest pay the user will consider, for one period. Money is Decimal, never float.
+ * The lowest pay the user will consider for one tax term. Money is Decimal, never float.
  */
 export interface RateFloorInput {
   amount: number | string;
   /** @pattern ^[A-Z]{3}$ */
   currency: string;
   period: RateFloorInputPeriod;
+  tax_term: RateFloorInputTaxTerm;
 }
 
 export interface PreferencesInput {
@@ -451,7 +462,8 @@ export interface PreferencesInput {
      * @items.maxLength 100
      */
   places?: string[];
-  rate_floor?: RateFloorInput | null;
+  /** @maxItems 4 */
+  rate_floors?: RateFloorInput[];
   /**
      * @maxItems 100
      * @items.minLength 1
@@ -515,14 +527,25 @@ export const RateFloorOutputPeriod = {
   unknown: 'unknown',
 } as const;
 
+export type RateFloorOutputTaxTerm = typeof RateFloorOutputTaxTerm[keyof typeof RateFloorOutputTaxTerm];
+
+
+export const RateFloorOutputTaxTerm = {
+  c2c: 'c2c',
+  w2: 'w2',
+  NUMBER_1099: '1099',
+  full_time: 'full_time',
+} as const;
+
 /**
- * The lowest pay the user will consider, for one period. Money is Decimal, never float.
+ * The lowest pay the user will consider for one tax term. Money is Decimal, never float.
  */
 export interface RateFloorOutput {
   amount: string;
   /** @pattern ^[A-Z]{3}$ */
   currency: string;
   period: RateFloorOutputPeriod;
+  tax_term: RateFloorOutputTaxTerm;
 }
 
 export interface PreferencesOutput {
@@ -534,7 +557,8 @@ export interface PreferencesOutput {
      * @items.maxLength 100
      */
   places?: string[];
-  rate_floor?: RateFloorOutput | null;
+  /** @maxItems 4 */
+  rate_floors?: RateFloorOutput[];
   /**
      * @maxItems 100
      * @items.minLength 1
