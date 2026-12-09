@@ -3,8 +3,11 @@
 import hashlib
 import json
 import re
+from decimal import Decimal, InvalidOperation
 from typing import Any
 
+from careeros_api.jobs.employment import employment_type
+from careeros_api.jobs.levels import level
 from careeros_api.jobs.pay_text import pay_in_text
 from careeros_api.jobs.poster import poster_kind
 from careeros_api.jobs.quality import quality_flags
@@ -13,7 +16,7 @@ from careeros_api.jobs.text import SENTENCES, clip
 from careeros_api.jobs.work_authorization import work_authorization
 
 SCHEMA_VERSION = 1
-RULES_VERSION = "source-1"
+RULES_VERSION = "source-2"
 UNKNOWN: dict[str, Any] = {"value": "unknown"}
 
 _WORKPLACE = {"remote": "remote", "hybrid": "hybrid", "onsite": "onsite", "on-site": "onsite"}
@@ -65,11 +68,17 @@ _NEGATED = re.compile(r"\b(no|not|non)\b", re.IGNORECASE)
 
 def to_facts(job: RawJob, company: str | None = None) -> dict[str, Any]:
     """company: the name of the company whose own job board listed the job."""
+    tax_terms = _tax_terms("\n".join([*_title_terms(job.title), job.text]))
+    given = _employment(job.employment)
     return {
         "location": _given(list(job.locations)) if job.locations else UNKNOWN,
         "workplace": _workplace(job),
-        "employment_type": _employment(job.employment),
-        "tax_terms": _tax_terms("\n".join([*_title_terms(job.title), job.text])),
+        # The board's own field wins; without one, the title and text may say it.
+        "employment_type": given
+        if given is not UNKNOWN
+        else employment_type(job.title, job.text, tax_terms["value"]),
+        "tax_terms": tax_terms,
+        "level": level(job.title),
         "pay": _pay(job.pay) if job.pay else _pay_from_text(job.text),
         "poster_kind": poster_kind(company, job.text, own_board=company is not None),
         **work_authorization(job.text),
@@ -88,6 +97,44 @@ def content_hash(job: RawJob, company: str | None = None) -> bytes:
         json.dumps(to_facts(job, company), sort_keys=True),
     ]
     return hashlib.sha256("\x1f".join(parts).encode()).digest()
+
+
+def board_fields(facts: dict[str, Any]) -> dict[str, Any]:
+    """The board's own fields (RawJob keyword arguments) read back from facts written earlier: a job
+    row keeps only its title, links and text. A board employment text that no rule knew was never
+    kept, so it stays lost."""
+    given = {
+        name: fact
+        for name, fact in facts.items()
+        if isinstance(fact, dict) and fact.get("source") == "source_field"
+    }
+    fields: dict[str, Any] = {}
+    places = given.get("location", {}).get("value")
+    if isinstance(places, list):
+        fields["locations"] = tuple(str(place) for place in places)
+    if "workplace" in given:
+        fields["workplace"] = given["workplace"].get("value")
+        fields["workplace_quote"] = given["workplace"].get("quote")
+    if "employment_type" in given:
+        fields["employment"] = given["employment_type"].get("quote")
+    pay = given.get("pay", {}).get("value")
+    if isinstance(pay, dict):
+        currency = pay.get("currency")
+        fields["pay"] = Pay(
+            _decimal(pay.get("min")),
+            _decimal(pay.get("max")),
+            None if currency == "unknown" else currency,
+            pay.get("period") or "unknown",
+            pay.get("raw_text") or "",
+        )
+    return fields
+
+
+def _decimal(value: Any) -> Decimal | None:
+    try:
+        return None if value is None else Decimal(str(value))
+    except InvalidOperation:
+        return None
 
 
 def _given(value: Any, quote: str | None = None) -> dict[str, Any]:
