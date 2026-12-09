@@ -3,7 +3,7 @@ import { type ReactNode, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 
 import { PrimaryButton, SecondaryButton } from "../../components/button";
-import { useDefaultProfile } from "./default-profile";
+import { useDefaultProfile } from "../../lib/default-profile";
 import {
   CONTRACT_JOB_TYPES,
   JobTypesField,

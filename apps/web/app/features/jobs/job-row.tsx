@@ -5,6 +5,7 @@ import { Link } from "react-router";
 import { rememberJob } from "../../lib/recent-jobs";
 
 import { fitText, payLine, seenText } from "./format";
+import { RateEstimate } from "./rate-estimate";
 import { CompanyLine, StatusPills, TaxTags, placeLine } from "./job-facts";
 
 type JobRowProps = { job: JobCard; href: string; selected: boolean; onPick: () => void };
@@ -33,6 +34,7 @@ export function JobRow({ job, href, selected, onPick }: JobRowProps) {
       </span>
       <span className="text-small">
         {[payLine(job.pay), placeLine(job)].filter(Boolean).join(" · ")}
+        <RateEstimate job={job} />
       </span>
       <span className="flex flex-wrap items-center gap-2 text-small text-muted">
         {seenText(job, now)}

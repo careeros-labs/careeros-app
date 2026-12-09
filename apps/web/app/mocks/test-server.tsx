@@ -16,7 +16,11 @@ const ravi: MeOut = {
   workspace_id: "0193b0a0-0000-7000-8000-000000000002",
   flags: { jobs: true, tracker: true, profile: true },
 };
-export const server = setupServer(http.get("/api/v1/me", () => HttpResponse.json(ravi)));
+export const server = setupServer(
+  http.get("/api/v1/me", () => HttpResponse.json(ravi)),
+  // No profile yet, unless a test says otherwise.
+  http.get("/api/v1/profiles", () => HttpResponse.json([])),
+);
 beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 afterEach(() => {
   cleanup();

@@ -95,6 +95,25 @@ export const JOBS: JobDetail[] = [
   }),
 ];
 
+// A C2C-only hourly job, so the dev app and e2e can show the W2 estimate. Used by the browser mock only.
+export const CONTRACT_JOB: JobDetail = makeJob({
+  id: "0193b0a0-0000-7000-8000-00000000a004",
+  title: "Python Developer",
+  company: {
+    id: "0193b0a0-0000-7000-8000-00000000c002",
+    name: "Lakeside Talent Partners",
+    kind: "staffing_agency",
+  },
+  tax_terms: { value: ["c2c"], quote: "C2C only", source: "rules", confidence: 0.9 },
+  pay: {
+    min: { amount: "70", currency: "USD", period: "hour" },
+    max: { amount: "70", currency: "USD", period: "hour" },
+    quote: "$70/hr C2C",
+  },
+  posted_at: "2026-12-05T09:00:00Z",
+  description: "Python services for a retail client.",
+});
+
 export function toCard({
   description: _description,
   apply_url: _applyUrl,

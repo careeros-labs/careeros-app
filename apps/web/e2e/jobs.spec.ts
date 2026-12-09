@@ -8,7 +8,7 @@ test.beforeEach(({ page }) => skipWelcome(page));
 test("Ravi searches, filters C2C and opens a job beside the list", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/jobs");
-  await expect(page.getByText("About 3 jobs")).toBeVisible();
+  await expect(page.getByText("About 4 jobs")).toBeVisible();
   await expectNoSeriousAccessibilityProblems(page);
 
   await page.getByRole("searchbox", { name: "Search jobs" }).fill("engineer");
@@ -20,7 +20,7 @@ test("Ravi searches, filters C2C and opens a job beside the list", async ({ page
   await page.getByRole("button", { name: "Search", exact: true }).click();
   await page.getByRole("group", { name: "Contract" }).getByRole("button", { name: "C2C" }).click();
   await expect(page).toHaveURL("/jobs?tax_terms=c2c");
-  await expect(page.getByText("About 1 job")).toBeVisible();
+  await expect(page.getByText("About 2 jobs")).toBeVisible();
 
   await page.getByRole("list", { name: "Jobs" }).getByRole("link").first().click();
   const title = page.getByRole("heading", { level: 2, name: "Senior Data Engineer" });

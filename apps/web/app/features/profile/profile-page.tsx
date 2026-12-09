@@ -3,7 +3,7 @@ import { useGetMe } from "@careeros/api-client";
 import { SecondaryButton } from "../../components/button";
 import { PageHeader } from "../../shell/page-header";
 import { placeById } from "../../shell/places";
-import { useDefaultProfile } from "./default-profile";
+import { useDefaultProfile } from "../../lib/default-profile";
 import { PreferencesForm } from "./preferences-form";
 import { EMPTY_PREFERENCES } from "./preferences";
 import { ResumesSection } from "./resumes-section";

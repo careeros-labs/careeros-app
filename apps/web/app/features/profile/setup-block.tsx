@@ -2,7 +2,7 @@ import type { PreferencesOutput } from "@careeros/api-client";
 import { Link } from "react-router";
 
 import type { BlockStatus } from "../../lib/block-status";
-import { useDefaultProfile } from "./default-profile";
+import { useDefaultProfile } from "../../lib/default-profile";
 
 function isEmpty(preferences: PreferencesOutput): boolean {
   const { workplace, ...lists } = preferences;

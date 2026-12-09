@@ -19,7 +19,18 @@ test("Ravi sets a C2C floor of $65/hr and Jobs then shows why each job fits", as
   await expect(first).toContainText("86 · Excellent");
   await first.click();
 
+  // The C2C-only job also shows the rule-of-thumb W2 estimate and the floor check.
+  const contract = page.getByRole("link", { name: /Python Developer/ });
+  await expect(contract).toContainText("≈ $53–60/hr W2 (rule of thumb) · Meets your $65 C2C floor");
+
   const why = page.getByRole("region", { name: "Why this job: 86 · Excellent" });
   await expect(why).toContainText("Matches: Pay from $70/hour meets your C2C floor of $65/hour.");
+  await expectNoSeriousAccessibilityProblems(page);
+
+  await contract.click();
+  const facts = page.getByRole("region", { name: "Contract facts" });
+  await facts.getByText("How we estimate").click();
+  await expect(facts).toContainText("$70/hr C2C ≈ $53–60/hr W2");
+  await expect(facts).toContainText("not tax advice");
   await expectNoSeriousAccessibilityProblems(page);
 });

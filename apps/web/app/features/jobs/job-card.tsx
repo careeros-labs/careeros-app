@@ -6,6 +6,7 @@ import { Card, CardFooter, type Tone } from "../../components/card";
 import { rememberJob } from "../../lib/recent-jobs";
 import { FIT_LABELS, payLine, seenText } from "./format";
 import { CompanyLine, PreferencesHint, StatusPills, TaxTags, placeLine } from "./job-facts";
+import { RateEstimate } from "./rate-estimate";
 import { SaveButton } from "./save-button";
 
 const TONES: Tone[] = ["mint", "rose", "butter", "peach", "lavender", "sky"];
@@ -80,7 +81,10 @@ export function JobCard({ job, detailsHref }: { job: Job; detailsHref: string })
           <bdi>{job.title}</bdi>
         </h2>
         <TaxTags terms={job.tax_terms} />
-        <p className="font-medium">{payLine(job.pay)}</p>
+        <p className="font-medium">
+          {payLine(job.pay)}
+          <RateEstimate job={job} />
+        </p>
         <div className="mt-auto flex flex-wrap items-center gap-2">
           <SaveButton job={job} />
           <Link

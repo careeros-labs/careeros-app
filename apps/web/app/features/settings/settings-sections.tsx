@@ -1,3 +1,9 @@
+import { useId, useState } from "react";
+
+import { SecondaryButton } from "../../components/button";
+import { rateExample } from "../../lib/rate-example";
+import { readGap, resetGap, saveGap, useGap } from "../../lib/rate-gap";
+import { DEFAULT_GAP } from "../../lib/rates";
 import { type Theme, setTheme, useTheme } from "../../lib/theme";
 
 const THEMES: [Theme, string][] = [
@@ -53,4 +59,72 @@ export function ComingSoonSections() {
       <p className="text-muted">{words}</p>
     </section>
   ));
+}
+
+export function PayEstimatesSection() {
+  const gap = useGap();
+  const [texts, setTexts] = useState({ min: String(gap.min), max: String(gap.max) });
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  const errorId = useId();
+
+  function save() {
+    const result = readGap(texts.min, texts.max);
+    if ("error" in result) {
+      setError(result.error);
+      setMessage("");
+      return;
+    }
+    saveGap(result.gap);
+    setError("");
+    setMessage(`Saved. Example: ${rateExample(result.gap)}.`);
+  }
+
+  function reset() {
+    resetGap();
+    setTexts({ min: String(DEFAULT_GAP.min), max: String(DEFAULT_GAP.max) });
+    setError("");
+    setMessage(
+      `Back to ${DEFAULT_GAP.min}–${DEFAULT_GAP.max}%. Example: ${rateExample(DEFAULT_GAP)}.`,
+    );
+  }
+
+  const field = (key: "min" | "max", label: string) => (
+    <label className="inline-flex items-center gap-2">
+      {label}
+      <input
+        type="text"
+        inputMode="numeric"
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? errorId : undefined}
+        value={texts[key]}
+        onChange={(event) => setTexts({ ...texts, [key]: event.target.value })}
+        className="min-h-9 w-16 rounded-full border border-line-strong bg-surface px-3"
+      />
+    </label>
+  );
+
+  return (
+    <section aria-labelledby="pay-heading" className="flex flex-col items-start gap-2">
+      <h2 id="pay-heading" className="text-h2 font-semibold">
+        Pay estimates
+      </h2>
+      <p className="text-muted">
+        On contract jobs we guess the W2 pay from C2C or 1099 pay (and the other way) by taking off
+        a percentage. It is a rule of thumb on this device, not tax advice.
+      </p>
+      <div className="flex flex-wrap items-center gap-3">
+        {field("min", "Lowest %")}
+        {field("max", "Highest %")}
+        <SecondaryButton onClick={save}>Save range</SecondaryButton>
+        <SecondaryButton onClick={reset}>Reset</SecondaryButton>
+      </div>
+      {error && (
+        <p id={errorId} className="text-small text-danger">
+          {error}
+        </p>
+      )}
+      <output>{message}</output>
+    </section>
+  );
 }

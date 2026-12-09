@@ -15,7 +15,9 @@ import { setupWorker } from "msw/browser";
 
 import { applicationPage, makeApplication } from "./applications";
 import { PROFILE } from "./profile";
-import { JOBS, searchPage } from "./jobs";
+import { CONTRACT_JOB, JOBS as TEST_JOBS, searchPage } from "./jobs";
+
+const JOBS = [...TEST_JOBS, CONTRACT_JOB];
 
 // Saved jobs live only in this page's memory, so a reload starts empty.
 const saved = new Map<string, ApplicationOut>();
