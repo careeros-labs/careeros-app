@@ -47,7 +47,9 @@ def test_co_ctr_07_a_policy_keeps_its_number_sealed_and_says_when_it_expires(
         soon = policy(client, policy_number=secret, expires_on=day(20))
         later = policy(client, kind="general_liability", expires_on=day(300))
         gone = policy(client, kind="cyber", expires_on=day(-1))
-        listed = [p["id"] for p in client.get(POLICIES).json()["items"]]
+        listed_answer = client.get(POLICIES)
+        listed = [p["id"] for p in listed_answer.json()["items"]]
+        one = client.get(f"{POLICIES}/{soon['id']}").json()
         cleared = client.patch(f"{POLICIES}/{later['id']}", json={"policy_number": None}).json()
         removed = client.delete(f"{POLICIES}/{gone['id']}")
     with psycopg.connect(admin_db) as conn:
@@ -56,7 +58,10 @@ def test_co_ctr_07_a_policy_keeps_its_number_sealed_and_says_when_it_expires(
         ).fetchone()
     assert row is not None
     assert secret not in row[0]
-    assert soon["policy_number"] == secret
+    # Only a single-policy read shows the whole number; every other answer shows the last 4.
+    assert soon["policy_number"] == f"•••• {secret[-4:]}"
+    assert secret not in listed_answer.text
+    assert one["policy_number"] == secret
     assert (soon["status"], soon["days_left"]) == ("expiring", 20)
     assert (later["status"], gone["status"]) == ("ok", "expired")
     assert listed[:3] == [gone["id"], soon["id"], later["id"]]  # soonest expiry first
@@ -123,3 +128,15 @@ def test_co_ctr_07_cents_show_when_the_cover_is_not_whole_dollars() -> None:
 
     assert _dollars(Decimal("2000000")) == "$2,000,000"
     assert _dollars(Decimal("1999999.50")) == "$1,999,999.50"
+
+
+def test_co_ctr_07_a_contracts_insurance_never_shows_a_whole_policy_number(world: World) -> None:
+    secret = f"GL-{uuid7().hex[-10:]}"
+    with signed_in_client(f"sam+{uuid7().hex[-6:]}@example.com") as client:
+        c = contract(client)
+        policy(client, kind="general_liability", policy_number=secret)
+        url = f"/api/v1/contracts/{c['id']}/insurance"
+        client.post(url, json={"kind": "general_liability", "minimum_amount": "1"})
+        answer = client.get(url)
+    assert secret not in answer.text
+    assert answer.json()["requirements"][0]["policy"]["policy_number"] == f"•••• {secret[-4:]}"

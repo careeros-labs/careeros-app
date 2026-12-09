@@ -464,7 +464,7 @@ export interface PolicyOut {
   insurer: string;
   kind: PolicyOutKind;
   limit_amount: string;
-  /** Stored sealed; shown only to its owner */
+  /** Sealed at rest. Only getPolicy shows it whole; elsewhere "•••• 4821" */
   policy_number: string | null;
   /** expiring: 30 days or fewer left (UTC today) */
   status: PolicyOutStatus;
@@ -6487,6 +6487,120 @@ export const useDeletePolicy = <TError = ErrorOut,
       > => {
       return useMutation(getDeletePolicyMutationOptions(options), queryClient);
     }
+
+export const getGetPolicyUrl = (policyId: string,) => {
+
+
+
+
+  return `/api/v1/insurance/policies/${policyId}`
+}
+
+/**
+ * The one answer with the whole policy number; lists show only the last 4.
+ * @summary Get Policy
+ */
+export const getPolicy = async (policyId: string, options?: Parameters<typeof apiFetch>[1]): Promise<PolicyOut> => {
+
+  return apiFetch<PolicyOut>(getGetPolicyUrl(policyId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPolicyQueryKey = (policyId: string,) => {
+    return [
+    `/api/v1/insurance/policies/${policyId}`
+    ] as const;
+    }
+
+
+export const getGetPolicyQueryOptions = <TData = Awaited<ReturnType<typeof getPolicy>>, TError = ErrorOut>(policyId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPolicy>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPolicyQueryKey(policyId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPolicy>>> = ({ signal }) => getPolicy(policyId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: policyId !== null && policyId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPolicy>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetPolicyQueryResult = NonNullable<Awaited<ReturnType<typeof getPolicy>>>
+export type GetPolicyQueryError = ErrorOut
+
+
+/**
+ * The one answer with the whole policy number; lists show only the last 4.
+ * @summary Get Policy
+ */
+export function useGetPolicy<TData = Awaited<ReturnType<typeof getPolicy>>, TError = ErrorOut>(
+ policyId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPolicy>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPolicy>>,
+          TError,
+          Awaited<ReturnType<typeof getPolicy>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The one answer with the whole policy number; lists show only the last 4.
+ * @summary Get Policy
+ */
+export function useGetPolicy<TData = Awaited<ReturnType<typeof getPolicy>>, TError = ErrorOut>(
+ policyId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPolicy>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPolicy>>,
+          TError,
+          Awaited<ReturnType<typeof getPolicy>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The one answer with the whole policy number; lists show only the last 4.
+ * @summary Get Policy
+ */
+export function useGetPolicy<TData = Awaited<ReturnType<typeof getPolicy>>, TError = ErrorOut>(
+ policyId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPolicy>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The one answer with the whole policy number; lists show only the last 4.
+ * @summary Get Policy
+ */
+export function useGetPolicy<TData = Awaited<ReturnType<typeof getPolicy>>, TError = ErrorOut>(
+ policyId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPolicy>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetPolicyQueryOptions(policyId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getUpdatePolicyUrl = (policyId: string,) => {
 

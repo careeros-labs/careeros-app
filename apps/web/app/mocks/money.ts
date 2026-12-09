@@ -514,7 +514,15 @@ export function moneyApi(start: OfferOut[] = [], startContracts: ContractOut[] =
       });
     }),
     http.get("/api/v1/insurance/policies", () =>
-      json({ items: [...policies].sort((x, y) => x.expires_on.localeCompare(y.expires_on)) }),
+      // Like the API: a list shows only the last 4 of a policy number.
+      json({
+        items: [...policies]
+          .sort((x, y) => x.expires_on.localeCompare(y.expires_on))
+          .map((p) => ({
+            ...p,
+            policy_number: p.policy_number && `•••• ${p.policy_number.slice(-4)}`,
+          })),
+      }),
     ),
     http.post("/api/v1/insurance/policies", async ({ request }) => {
       const body = (await request.json()) as PolicyIn;

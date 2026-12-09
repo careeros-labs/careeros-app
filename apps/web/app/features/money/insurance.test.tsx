@@ -1,4 +1,5 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
 
 import { makeContract, moneyApi } from "../../mocks/money";
@@ -74,7 +75,40 @@ describe("Insurance", () => {
     fireEvent.click(within(add).getByRole("button", { name: "Save policy" }));
     const row = await within(box).findByRole("listitem", { name: /General liability/ });
     await waitFor(() => expect(within(row).getByText("Expiring")).toBeTruthy());
-    fireEvent.click(within(row).getByRole("button", { name: "Remove" }));
+    fireEvent.click(
+      within(row).getByRole("button", { name: "Remove the General liability requirement" }),
+    );
     await waitFor(() => expect(fake.needs).toHaveLength(0));
+  });
+
+  it("asks before deleting a policy every contract uses, and says when a delete fails", async () => {
+    const fake = api();
+    open();
+    const box = await section();
+    const add = within(box).getByRole("form", { name: "Add a policy" });
+    fill(add, "Insurer", "Example Mutual");
+    fill(add, "Cover per claim ($)", "1000000.50");
+    fill(add, "Expires on", inDays(200));
+    fireEvent.click(within(add).getByRole("button", { name: "Save policy" }));
+    const policies = await within(box).findByRole("list", { name: "Your policies" });
+    expect(within(policies).getByText(/\$1,000,000\.50/)).toBeTruthy();
+
+    fireEvent.click(
+      within(policies).getByRole("button", { name: "Delete the Example Mutual policy" }),
+    );
+    expect(fake.policies).toHaveLength(1); // nothing is sent before the person confirms
+    const ask = within(policies).getByRole("group", { name: /Every contract uses it/ });
+    fireEvent.click(within(ask).getByRole("button", { name: "Keep it" }));
+    expect(fake.policies).toHaveLength(1);
+
+    server.use(
+      http.delete("/api/v1/insurance/policies/:id", () => HttpResponse.json({}, { status: 500 })),
+    );
+    fireEvent.click(
+      within(policies).getByRole("button", { name: "Delete the Example Mutual policy" }),
+    );
+    fireEvent.click(within(policies).getByRole("button", { name: "Yes, delete" }));
+    expect(await within(policies).findByRole("alert")).toBeTruthy();
+    expect(fake.policies).toHaveLength(1);
   });
 });
