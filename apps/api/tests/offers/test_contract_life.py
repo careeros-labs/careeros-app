@@ -148,3 +148,33 @@ async def test_h7_the_database_refuses_an_extension_on_another_workspace_contrac
                 " VALUES (%s, %s, %s, '2030-01-01')",
                 (meera.workspace_id, meera.user_id, made["id"]),
             )
+
+
+def test_co_ctr_01_extension_dates_stay_inside_the_contract(world: World) -> None:
+    with signed_in_client("ravi@example.com") as client:
+        offer = client.post(
+            "/api/v1/offers",
+            json={"tax_term": "c2c", "rate_amount": "85", "start_date": "2027-03-01"},
+        ).json()
+        made = client.post(
+            f"/api/v1/offers/{offer['id']}/accept",
+            json={},
+            headers={"Idempotency-Key": str(uuid7())},
+        ).json()  # a start date, no end date yet
+        url = f"/api/v1/contracts/{made['id']}/extensions"
+        before_start = client.post(url, json={"end_date": "2027-02-01"})
+        rate_too_early = client.post(
+            url, json={"end_date": "2027-12-31", "rate_amount": "90", "from_date": "2027-01-01"}
+        )
+        rate_too_late = client.post(
+            url, json={"end_date": "2027-12-31", "rate_amount": "90", "from_date": "2028-01-15"}
+        )
+        fine = client.post(
+            url, json={"end_date": "2027-12-31", "rate_amount": "90", "from_date": "2027-09-01"}
+        )
+    assert before_start.status_code == 422
+    assert before_start.json()["error"]["details"]["fields"][0]["loc"] == ["body", "end_date"]
+    for refused in (rate_too_early, rate_too_late):
+        assert refused.status_code == 422
+        assert refused.json()["error"]["details"]["fields"][0]["loc"] == ["body", "from_date"]
+    assert fine.status_code == 201, fine.text

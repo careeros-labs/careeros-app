@@ -375,6 +375,18 @@ export const worker = setupWorker(
   }),
   http.get("/api/v1/resumes", () => HttpResponse.json([])),
   http.get("/api/v1/sources/health", () => HttpResponse.json(SOURCES)),
+  // Mocks cannot reach Google, so connecting Gmail is shown as not open to this person.
+  http.get("/api/v1/mail/status", () =>
+    HttpResponse.json({
+      connected: false,
+      can_connect: false,
+      provider: null,
+      address: null,
+      scopes: [],
+      connected_at: null,
+      last_sync_at: null,
+    }),
+  ),
   ...rounds.handlers,
   ...networkApi().handlers,
   ...moneyApi().handlers,

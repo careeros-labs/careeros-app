@@ -6,15 +6,23 @@ count the call against the person's reads or writes per minute (429 rate_limited
 built on them is covered. Only /me, the acceptance itself and sign-out skip both.
 """
 
+import hmac
 from collections.abc import Awaitable, Callable
 from typing import Annotated
 from urllib.parse import urlsplit
 
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, Depends, Query, Request, Response
+from fastapi.responses import RedirectResponse
 from psycopg_pool import AsyncConnectionPool
 
-from careeros_api.identity import dpop, oauth, service
-from careeros_api.identity.schemas import AcceptanceIn, EmailStartIn, EmailVerifyIn, MeOut
+from careeros_api.identity import dpop, google, oauth, service
+from careeros_api.identity.schemas import (
+    AcceptanceIn,
+    AuthOptionsOut,
+    EmailStartIn,
+    EmailVerifyIn,
+    MeOut,
+)
 from careeros_api.identity.service import Principal
 from careeros_api.identity.tokens import csrf_token, csrf_valid
 from careeros_api.platform import limits
@@ -23,11 +31,14 @@ from careeros_api.platform.errors import (
     CsrfFailedError,
     ErrorOut,
     InsufficientScopeError,
+    NotConfiguredError,
+    RateLimitedError,
     UnauthenticatedError,
 )
 
 SESSION_COOKIE = "__Host-session"
 CSRF_COOKIE = "__Host-csrf"
+GOOGLE_COOKIE = "__Host-google"
 
 router = APIRouter(
     tags=["identity"], responses={401: {"model": ErrorOut}, 403: {"model": ErrorOut}}
@@ -221,6 +232,105 @@ async def verify_email_sign_in(body: EmailVerifyIn, request: Request, response: 
     signed = csrf_token(request.app.state.secret, new.principal.session_hash)
     _set_cookie(response, CSRF_COOKIE, signed, http_only=False)
     return await service.get_me(pool, settings, new.principal)
+
+
+@router.get("/api/v1/auth/options", operation_id="getAuthOptions")
+async def get_auth_options(request: Request, response: Response) -> AuthOptionsOut:
+    """No sign-in needed. google = true when this server has a Google client id and secret, so
+    the sign-in page can show the Google button."""
+    response.headers["Cache-Control"] = "no-store"
+    return AuthOptionsOut(google=request.app.state.settings.google_sign_in)
+
+
+@router.get(
+    "/auth/google/start",
+    operation_id="startGoogleSignIn",
+    status_code=302,
+    response_class=RedirectResponse,
+    responses={302: {"description": "To Google's sign-in page"}, 503: {"model": ErrorOut}},
+)
+async def start_google_sign_in(
+    request: Request, next_path: Annotated[str, Query(alias="next", max_length=2000)] = "/"
+) -> Response:
+    """Sends the browser to Google (scope "openid email" only). `next` is a path on this site to
+    open after sign-in; anything else means Today. 503 not_configured when this server has no
+    Google client id and secret."""
+    settings = request.app.state.settings
+    if not settings.google_sign_in:
+        raise NotConfiguredError
+    flow = google.new_flow(next_path)
+    response = RedirectResponse(google.authorize_url(settings, flow), status_code=302)
+    response.set_cookie(
+        GOOGLE_COOKIE,
+        google.seal(request.app.state.secret, flow),
+        max_age=google.FLOW_SECONDS,
+        path="/",
+        secure=True,
+        httponly=True,
+        samesite="lax",  # Google's redirect back is a top-level GET from another site.
+    )
+    return response
+
+
+@router.get(
+    "/auth/google/callback",
+    operation_id="finishGoogleSignIn",
+    status_code=302,
+    response_class=RedirectResponse,
+    responses={302: {"description": "To `next`, or to /sign-in?error=<code>"}},
+)
+async def finish_google_sign_in(
+    request: Request,
+    code: Annotated[str | None, Query(max_length=2000)] = None,
+    state: Annotated[str | None, Query(max_length=200)] = None,
+    error: Annotated[str | None, Query(max_length=200)] = None,
+) -> Response:
+    """Google sends the browser here. Signed in: the session and CSRF cookies are set and the
+    browser goes to `next`. Otherwise it goes to /sign-in?error= with one of denied, bad_state,
+    bad_token, not_allowed, account_conflict (the account is deleted or already linked to
+    another Google account), rate_limited, google_unavailable, not_configured."""
+    flow = google.unseal(request.app.state.secret, request.cookies.get(GOOGLE_COOKIE))
+    try:
+        new = await _google_session(request, flow, code, state, error)
+    except google.GoogleError as exc:
+        response = RedirectResponse(f"/sign-in?error={exc.code}", status_code=302)
+    else:
+        response = RedirectResponse(flow.next if flow else "/", status_code=302)
+        _set_cookie(response, SESSION_COOKIE, new.cookie_value, http_only=True)
+        signed = csrf_token(request.app.state.secret, new.principal.session_hash)
+        _set_cookie(response, CSRF_COOKIE, signed, http_only=False)
+    response.delete_cookie(GOOGLE_COOKIE, path="/", secure=True, httponly=True, samesite="lax")
+    return response
+
+
+async def _google_session(
+    request: Request,
+    flow: google.Flow | None,
+    code: str | None,
+    state: str | None,
+    error: str | None,
+) -> service.NewSession:
+    settings = request.app.state.settings
+    if not settings.google_sign_in:
+        raise google.GoogleError("not_configured")
+    limit = settings.limit_google_callback_per_ip
+    try:
+        await limits.enforce(
+            request, "google_callback:ip", limits.client_ip(request), limit, limits.MINUTE
+        )
+    except RateLimitedError as exc:
+        raise google.GoogleError("rate_limited") from exc
+    if error is not None:
+        raise google.GoogleError("denied")
+    if flow is None or state is None or not hmac.compare_digest(state, flow.state) or not code:
+        raise google.GoogleError("bad_state")
+    app = request.app
+    found = await google.sign_in_identity(
+        settings, app.state.google_http, app.state.google_keys, flow, code
+    )
+    return await service.sign_in_with_google(
+        _pool(request), settings, found.subject, found.email, request.headers.get("user-agent")
+    )
 
 
 @router.post("/auth/logout", operation_id="signOut", status_code=204)

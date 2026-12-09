@@ -1,0 +1,20 @@
+from datetime import datetime
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+
+class MailConnectOut(BaseModel):
+    authorization_url: str = Field(description="Open this page (a full-page visit) to ask Google")
+
+
+class MailStatusOut(BaseModel):
+    connected: bool
+    can_connect: bool = Field(
+        description="This server has a Google client and this person may connect Gmail"
+    )
+    provider: Literal["google"] | None
+    address: str | None = Field(description="The connected mailbox")
+    scopes: list[str] = Field(description="What Google allowed; gmail.readonly = read only")
+    connected_at: datetime | None
+    last_sync_at: datetime | None = Field(description="null until mail is read for the first time")
