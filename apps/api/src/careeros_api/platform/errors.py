@@ -59,6 +59,14 @@ class CsrfFailedError(AppError):
     message = "This request was blocked for your safety. Reload the page and try again."
 
 
+class ConflictError(AppError):
+    """Someone changed it after you loaded it (If-Match version is old)."""
+
+    status = 409
+    code = "conflict"
+    message = "This changed in another tab or device. Reload to see the latest."
+
+
 class InvalidCursorError(AppError):
     status = 422
     code = "validation_failed"

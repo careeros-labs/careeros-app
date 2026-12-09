@@ -20,7 +20,7 @@ ABSOLUTE = timedelta(days=60)
 LINK_TTL = timedelta(minutes=15)
 LINKS_PER_HOUR = 3
 # Turned on as each part of the product ships.
-FEATURE_FLAGS: dict[str, bool] = {"jobs": True}
+FEATURE_FLAGS: dict[str, bool] = {"jobs": True, "tracker": True}
 
 logger = logging.getLogger(__name__)
 

@@ -1,14 +1,12 @@
 """Job search and job detail for a signed-in user."""
 
-import base64
-import binascii
-import json
 from datetime import UTC, datetime
 from typing import Any, get_args
 from uuid import UUID
 
 from psycopg_pool import AsyncConnectionPool
 
+from careeros_api.applications import MyApplication, my_applications
 from careeros_api.identity import Principal
 from careeros_api.jobs import repo
 from careeros_api.jobs.repo import JobFilters
@@ -29,7 +27,8 @@ from careeros_api.jobs.schemas import (
     Workplace,
 )
 from careeros_api.platform.db import scoped_tx
-from careeros_api.platform.errors import InvalidCursorError, NotFoundError
+from careeros_api.platform.errors import NotFoundError
+from careeros_api.platform.pagination import read_cursor, write_cursor
 
 
 async def search(
@@ -39,14 +38,15 @@ async def search(
     cursor: str | None,
     limit: int,
 ) -> JobSearchOut:
-    after = _read_cursor(cursor) if cursor else None
+    after = read_cursor(cursor) if cursor else None
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         rows, total = await repo.search_jobs(conn, filters, after, limit + 1)
-    page = rows[:limit]
+        page = rows[:limit]
+        mine = await my_applications(conn, [row["id"] for row in page])
     more = len(rows) > limit
     return JobSearchOut(
-        items=[_card(row) for row in page],
-        next_cursor=_write_cursor(page[-1]) if more and page else None,
+        items=[_card(row, mine.get(row["id"])) for row in page],
+        next_cursor=_next_cursor(page) if more else None,
         approx_total=total,
     )
 
@@ -54,9 +54,10 @@ async def search(
 async def get(pool: AsyncConnectionPool, who: Principal, job_id: UUID) -> JobDetail:
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         row = await repo.get_job(conn, job_id)
+        mine = await my_applications(conn, [job_id]) if row else {}
     if row is None:
         raise NotFoundError
-    card = _card(row)
+    card = _card(row, mine.get(job_id))
     opened = row["posted_at"] or row["first_seen_at"]
     return JobDetail(
         **card.model_dump(),
@@ -67,7 +68,7 @@ async def get(pool: AsyncConnectionPool, who: Principal, job_id: UUID) -> JobDet
     )
 
 
-def _card(row: dict[str, Any]) -> JobCard:
+def _card(row: dict[str, Any], mine: MyApplication | None) -> JobCard:
     facts: dict[str, Any] = row["facts"]
     company = (
         CompanyOut(id=row["company_id"], name=row["company_name"], kind="unknown")
@@ -89,6 +90,7 @@ def _card(row: dict[str, Any]) -> JobCard:
         first_seen_at=row["first_seen_at"],
         fit=None,
         closed=row["status"] != "active",
+        my_application=mine,
     )
 
 
@@ -143,16 +145,8 @@ def _pay(stored: Any) -> PayOut | None:
 _PERIODS: dict[str, PayPeriod] = {p: p for p in get_args(PayPeriod)}
 
 
-def _write_cursor(row: dict[str, Any]) -> str:
-    when: datetime = row["posted_at"] or row["first_seen_at"]
-    raw = json.dumps({"t": when.isoformat(), "id": str(row["id"])}).encode()
-    return base64.urlsafe_b64encode(raw).decode().rstrip("=")
-
-
-def _read_cursor(cursor: str) -> tuple[datetime, UUID]:
-    try:
-        raw = base64.urlsafe_b64decode(cursor + "=" * (-len(cursor) % 4))
-        data = json.loads(raw)
-        return datetime.fromisoformat(data["t"]), UUID(data["id"])
-    except (binascii.Error, ValueError, KeyError, TypeError) as exc:
-        raise InvalidCursorError from exc
+def _next_cursor(page: list[dict[str, Any]]) -> str | None:
+    if not page:
+        return None
+    last = page[-1]
+    return write_cursor(last["posted_at"] or last["first_seen_at"], last["id"])

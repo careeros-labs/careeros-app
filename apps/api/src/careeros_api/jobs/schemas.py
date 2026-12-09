@@ -7,6 +7,8 @@ from uuid import UUID
 
 from pydantic import BaseModel
 
+from careeros_api.applications import MyApplication
+
 
 @dataclass(frozen=True)
 class Pay:
@@ -115,6 +117,7 @@ class JobCard(BaseModel):
     first_seen_at: datetime
     fit: FitOut | None
     closed: bool
+    my_application: MyApplication | None
 
 
 class SourceOut(BaseModel):
