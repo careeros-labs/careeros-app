@@ -7,8 +7,12 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import uuid7
 
+import psycopg
+import pytest
 from fastapi.testclient import TestClient
+from psycopg_pool import AsyncConnectionPool
 
+from careeros_api.platform.db import scoped_tx
 from tests.conftest import World
 from tests.support.client import signed_in_client
 
@@ -162,3 +166,21 @@ def test_h7_another_workspace_cannot_add_see_or_change(world: World) -> None:
     assert on_his.status_code == 404
     assert invoice["id"] not in listed
     assert {change.status_code, gone.status_code, draft.status_code} == {404}
+
+
+@pytest.mark.anyio
+async def test_h7_the_database_refuses_an_invoice_on_another_workspace_contract(
+    app_pool: AsyncConnectionPool, world: World
+) -> None:
+    with signed_in_client("ravi@example.com") as ravi:
+        c = contract(ravi)
+    meera = world.meera
+    with pytest.raises(psycopg.errors.ForeignKeyViolation):
+        async with scoped_tx(
+            app_pool, user_id=meera.user_id, workspace_id=meera.workspace_id
+        ) as conn:
+            await conn.execute(
+                "INSERT INTO invoices (workspace_id, user_id, contract_id, number, period_start,"
+                " period_end, amount) VALUES (%s, %s, %s, 'X', '2027-02-01', '2027-02-28', 1)",
+                (meera.workspace_id, meera.user_id, c["id"]),
+            )

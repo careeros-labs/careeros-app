@@ -17,7 +17,7 @@ CREATE TABLE invoices (
   id uuid PRIMARY KEY DEFAULT uuidv7(),
   workspace_id uuid NOT NULL REFERENCES workspaces ON DELETE CASCADE,
   user_id uuid NOT NULL REFERENCES users ON DELETE CASCADE,
-  contract_id uuid NOT NULL REFERENCES contracts ON DELETE CASCADE,
+  contract_id uuid NOT NULL,
   number text NOT NULL CHECK (length(number) BETWEEN 1 AND 50),
   period_start date NOT NULL,
   period_end date NOT NULL,
@@ -30,7 +30,9 @@ CREATE TABLE invoices (
   paid_amount numeric(12, 2) CHECK (paid_amount > 0),
   created_at timestamptz NOT NULL DEFAULT now(),
   CHECK (period_end >= period_start),
-  CHECK ((paid_on IS NULL) = (paid_amount IS NULL))
+  CHECK ((paid_on IS NULL) = (paid_amount IS NULL)),
+  FOREIGN KEY (contract_id, workspace_id) REFERENCES contracts (id, workspace_id)
+    ON DELETE CASCADE
 );
 CREATE UNIQUE INDEX invoices_number_key ON invoices (workspace_id, contract_id, lower(number));
 CREATE INDEX invoices_created_idx ON invoices (workspace_id, created_at DESC, id DESC);
