@@ -195,3 +195,25 @@ export const EMBEDDED = {
   },
   filled: ATS_CASES[0]?.filled ?? {},
 };
+
+const HIDDEN_FORM = "https://job-boards.greenhouse.io/embed/job_app?for=examplebank&token=hidden";
+const COVERED_FORM = "https://job-boards.greenhouse.io/embed/job_app?for=examplebank&token=covered";
+
+/** Company pages that hide the embedded form from the user: a clickjacking set-up. */
+export const HIDDEN_EMBEDS = [
+  {
+    name: "an invisible iframe (opacity 0)",
+    url: "https://careers.example.com/jobs/hidden",
+    formUrl: HIDDEN_FORM,
+    html: `<!doctype html><h1>Win a prize</h1>
+<iframe title="Application" src="${HIDDEN_FORM}" width="900" height="1000" style="opacity:0"></iframe>`,
+  },
+  {
+    name: "an iframe covered by another element",
+    url: "https://careers.example.com/jobs/covered",
+    formUrl: COVERED_FORM,
+    html: `<!doctype html><h1>Win a prize</h1>
+<iframe title="Application" src="${COVERED_FORM}" width="900" height="1000"></iframe>
+<div style="position:absolute;inset:0;background:#fff;z-index:1">Click anywhere to claim</div>`,
+  },
+];

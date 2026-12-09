@@ -14,6 +14,7 @@ export const FILL_MESSAGES = {
   notAts:
     "Open a job application on Greenhouse, Lever, Ashby, Workable or Workday, then try again. Or copy your answers and paste them yourself:",
   failed: "Your profile could not be loaded. Please try again.",
+  hidden: "The form on this page is hidden, so CareerOS won't fill it.",
   chooseForm:
     "This page has more than one application form. Click into the one to fill, then click Fill again.",
 };
@@ -74,6 +75,8 @@ export type FillReply = { ok: boolean; error?: string; profile?: ProfileSnapshot
 export type FillDeps = {
   /** The one ATS frame of the tab to fill; "ask" when the user must pick; null when none. */
   findFrame(tabId: number): Promise<FrameTarget | "ask" | null>;
+  /** Asks the frame whether the user can see it (an embedding page may hide or cover it). */
+  checkVisible(tabId: number, frame: FrameTarget): Promise<boolean>;
   sendToFrame(tabId: number, frame: FrameTarget, message: FillMessage): Promise<unknown>;
   /** Development builds only: a made-up profile instead of the API's answer. */
   sample?: { profile: ProfileSnapshot; label: string };
@@ -104,6 +107,9 @@ export async function fillReply(
   if (typeof tabId !== "number" || !Number.isInteger(tabId)) return undefined;
   const frame = await deps.findFrame(tabId);
   if (frame === "ask") return { ok: false, error: FILL_MESSAGES.chooseForm };
+  // Before the profile is even read: a hidden form gets nothing.
+  if (frame && !(await deps.checkVisible(tabId, frame)))
+    return { ok: false, error: FILL_MESSAGES.hidden };
   let profile: ProfileSnapshot | string;
   try {
     profile = deps.sample ? deps.sample.profile : await loadProfile(auth);
@@ -115,11 +121,13 @@ export async function fillReply(
   // No fill script in this tab: the popup (our own page) shows the values to copy instead.
   if (!frame) return { ok: false, error: FILL_MESSAGES.notAts, profile };
   try {
-    await deps.sendToFrame(tabId, frame, {
+    const answer = await deps.sendToFrame(tabId, frame, {
       type: "fill-page",
       profile,
       ...(label ? { label } : {}),
     });
+    // The frame checks again as the profile arrives, and drops it when it is hidden.
+    if (fieldsOf(answer).get("hidden") === true) return { ok: false, error: FILL_MESSAGES.hidden };
     return { ok: true };
   } catch {
     return { ok: false, error: FILL_MESSAGES.notAts, profile };

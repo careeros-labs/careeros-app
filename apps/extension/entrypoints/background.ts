@@ -28,6 +28,13 @@ export default defineBackground(() => {
           () => false,
         ),
       ),
+    checkVisible: (tabId: number, frame: { documentId: string }) =>
+      browser.tabs
+        .sendMessage(tabId, { type: "fill-visible" }, { documentId: frame.documentId })
+        .then(
+          (answer) => answer === true,
+          () => false,
+        ),
     // One message to one exact document, an ATS frame: never broadcast.
     sendToFrame: (tabId: number, frame: { documentId: string }, message: unknown) =>
       browser.tabs.sendMessage(tabId, message, { documentId: frame.documentId }),

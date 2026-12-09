@@ -1,4 +1,4 @@
-import { ATS_CASES, COPY_ONLY, EMBEDDED, JOB_PAGE } from "./ats-pages";
+import { ATS_CASES, COPY_ONLY, EMBEDDED, HIDDEN_EMBEDS, JOB_PAGE } from "./ats-pages";
 import { expect, openInFront, signIn, test, waitForFormFrames } from "./fixtures";
 import { clickInPanel, panelButtons, panelText } from "./panel";
 
@@ -165,3 +165,28 @@ test("embedded form: fills only the ATS iframe; the company page and other frame
   expect(await widget.content()).not.toContain("ravi@example.com");
   await expect(form.locator("body")).not.toHaveAttribute("data-submitted");
 });
+
+for (const hidden of HIDDEN_EMBEDS) {
+  test(`${hidden.name}: no panel, no fill and no profile request`, async ({
+    api,
+    context,
+    popup,
+  }) => {
+    await signIn(popup);
+    const page = await openInFront(context, hidden.url);
+    await waitForFormFrames(context);
+    const form = page.frame({ url: hidden.formUrl });
+    if (!form) throw new Error("the fixture frame did not load");
+
+    await popup.getByRole("button", { name: "Fill this page" }).click();
+    await expect(popup.getByRole("status")).toContainText(
+      "The form on this page is hidden, so CareerOS won't fill it.",
+    );
+    expect(api.seen.snapshots).toBe(0);
+    await page.waitForTimeout(500);
+    await expect(form.locator("careeros-fill-panel")).toHaveCount(0);
+    for (const id of Object.keys(EMBEDDED.filled)) {
+      await expect(form.locator(`[id="${id}"]`)).toHaveValue("");
+    }
+  });
+}

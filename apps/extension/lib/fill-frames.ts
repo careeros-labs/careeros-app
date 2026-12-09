@@ -25,6 +25,19 @@ type FrameSender = {
 
 export const frameKey = (tabId: number) => `fillFrames:${tabId}`;
 
+// Each update reads, changes and writes a tab's list, so updates for one tab run one at a time;
+// otherwise two frames saying "ready" together would each write a list without the other.
+const queues = new Map<number, Promise<unknown>>();
+function oneAtATime<T>(tabId: number, task: () => Promise<T>): Promise<T> {
+  const next = (queues.get(tabId) ?? Promise.resolve()).then(task, task);
+  const settled = next.catch(() => undefined);
+  queues.set(tabId, settled);
+  void settled.then(() => {
+    if (queues.get(tabId) === settled) queues.delete(tabId);
+  });
+  return next;
+}
+
 async function framesOf(store: Store, tabId: number): Promise<Record<string, FrameEntry>> {
   const entries: Record<string, FrameEntry> = {};
   for (const [id, raw] of fieldsOf((await store.get(frameKey(tabId)))[frameKey(tabId)])) {
@@ -52,14 +65,16 @@ export async function frameReply(
   const tabId = sender.tab?.id;
   if (sender.id !== extensionId || !isAtsUrl(sender.url)) return undefined;
   if (typeof tabId !== "number" || typeof frameId !== "number" || !documentId) return undefined;
-  const frames = await framesOf(store, tabId);
-  const activeAt = event === "active" ? now : (frames[documentId]?.activeAt ?? 0);
-  // A frame that loaded a new document keeps its frameId; its old document is gone.
-  for (const [id, entry] of Object.entries(frames))
-    if (entry.frameId === frameId) delete frames[id];
-  frames[documentId] = { frameId, documentId, activeAt };
-  await store.set({ [frameKey(tabId)]: frames });
-  return { ok: true };
+  return oneAtATime(tabId, async () => {
+    const frames = await framesOf(store, tabId);
+    const activeAt = event === "active" ? now : (frames[documentId]?.activeAt ?? 0);
+    // A frame that loaded a new document keeps its frameId; its old document is gone.
+    for (const [id, entry] of Object.entries(frames))
+      if (entry.frameId === frameId) delete frames[id];
+    frames[documentId] = { frameId, documentId, activeAt };
+    await store.set({ [frameKey(tabId)]: frames });
+    return { ok: true } as const;
+  });
 }
 
 /**
@@ -67,6 +82,14 @@ export async function frameReply(
  * "ask" when several are live and none was clicked; null when there is none.
  */
 export async function findFrame(
+  tabId: number,
+  store: Store,
+  isAlive: (tabId: number, documentId: string) => Promise<boolean>,
+): Promise<FrameTarget | "ask" | null> {
+  return oneAtATime(tabId, () => pickFrame(tabId, store, isAlive));
+}
+
+async function pickFrame(
   tabId: number,
   store: Store,
   isAlive: (tabId: number, documentId: string) => Promise<boolean>,

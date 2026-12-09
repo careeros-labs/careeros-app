@@ -99,7 +99,7 @@ describe("switches", () => {
 });
 
 describe("showPanel", () => {
-  it("shows each field with its confidence as a word and fills on click", () => {
+  it("shows each field with its confidence as a word and fills on click", async () => {
     const plan = planPage(document, SAMPLE_PROFILE);
     const root = showPanel(document, plan, SAMPLE_PROFILE, SAMPLE_LABEL);
     const text = root.textContent ?? "";
@@ -109,8 +109,9 @@ describe("showPanel", () => {
     expect(text).toContain("Sample data (Ravi Kumar), not your profile. Don't submit.");
     const fill = [...root.querySelectorAll("button")].find((b) => b.textContent === "Fill");
     fill?.click();
+    // The click first checks the panel is visible, so filling happens a moment later.
+    await vi.waitFor(() => expect(root.textContent).toMatch(/Filled 3 fields/));
     expect(byId<HTMLInputElement>("fn").value).toBe("Ravi");
-    expect(root.textContent).toMatch(/Filled 3 fields/);
     // The warning stays after filling.
     expect(root.textContent).toContain("not your profile. Don't submit.");
   });
@@ -133,14 +134,14 @@ describe("showPanel", () => {
     expect(root?.querySelector("button[aria-label='Copy Email']")).not.toBeNull();
   });
 
-  it("says 'field' for one and 'fields' for more", () => {
+  it("says 'field' for one and 'fields' for more", async () => {
     const root = showPanel(
       document,
       planPage(document, SAMPLE_PROFILE, { email: "never", state: "never" }),
       SAMPLE_PROFILE,
     );
     [...(root?.querySelectorAll("button") ?? [])].find((b) => b.textContent === "Fill")?.click();
-    expect(root?.textContent).toMatch(/Filled 1 field\. /);
+    await vi.waitFor(() => expect(root?.textContent).toMatch(/Filled 1 field\. /));
   });
 
   it("hides the panel from the page's own scripts (closed shadow root)", () => {

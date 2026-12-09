@@ -5,6 +5,7 @@ import { planPage } from "../lib/fill-page";
 import { loadSwitches } from "../lib/fill-settings";
 import type { FillMessage } from "../lib/fill-snapshot";
 import { showPanel } from "../lib/panel";
+import { frameIsShown } from "../lib/visibility";
 
 export default defineContentScript({
   matches: ATS_HOSTS,
@@ -31,23 +32,26 @@ export default defineContentScript({
       // document; the page itself cannot reach this listener. They live only in this call and
       // the closed panel.
       if (sender.id !== browser.runtime.id || sender.url !== worker) return undefined;
-      if (isPing(message)) return Promise.resolve(true);
+      if (isType(message, "fill-ping")) return Promise.resolve(true);
+      if (isType(message, "fill-visible")) return frameIsShown(document);
       const request = fillRequest(message);
       if (!request) return undefined;
-      return loadSwitches(browser.storage.local).then((switches) => {
-        const plan = planPage(document, request.profile, switches);
-        showPanel(document, plan, request.profile, request.label);
-        return { fields: plan.length };
-      });
+      return fill(request);
     });
   },
 });
 
-const isPing = (message: unknown) =>
-  typeof message === "object" &&
-  message !== null &&
-  "type" in message &&
-  message.type === "fill-ping";
+const isType = (message: unknown, type: string) =>
+  typeof message === "object" && message !== null && "type" in message && message.type === type;
+
+// Checked again here: the page could have hidden or covered this frame since the worker asked.
+async function fill(request: FillMessage) {
+  if (!(await frameIsShown(document))) return { hidden: true };
+  const switches = await loadSwitches(browser.storage.local);
+  const plan = planPage(document, request.profile, switches);
+  showPanel(document, plan, request.profile, request.label);
+  return { fields: plan.length };
+}
 
 function fillRequest(message: unknown): FillMessage | null {
   if (typeof message !== "object" || message === null) return null;

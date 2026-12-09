@@ -2,7 +2,7 @@ import { expect, test as base, type BrowserContext, type Page } from "@playwrigh
 import { createHash } from "node:crypto";
 import path from "node:path";
 import { SAMPLE_SNAPSHOT } from "../lib/sample-profile";
-import { ATS_CASES, COPY_ONLY, EMBEDDED, JOB_PAGE } from "./ats-pages";
+import { ATS_CASES, COPY_ONLY, EMBEDDED, HIDDEN_EMBEDS, JOB_PAGE } from "./ats-pages";
 
 // The test build (`pnpm build:e2e`): the same code, except that the sign-in window is replaced by
 // a plain request to the authorize address, because Playwright cannot drive Chrome's window.
@@ -17,6 +17,12 @@ const PAGES: Record<string, string> = {
   [COPY_ONLY.url]: COPY_ONLY.html,
   [EMBEDDED.url]: EMBEDDED.html,
   ...EMBEDDED.frames,
+  ...Object.fromEntries(
+    HIDDEN_EMBEDS.flatMap((page) => [
+      [page.url, page.html],
+      [page.formUrl, ATS_CASES[0]?.html ?? ""],
+    ]),
+  ),
 };
 
 const s256 = (verifier: string) => createHash("sha256").update(verifier).digest("base64url");

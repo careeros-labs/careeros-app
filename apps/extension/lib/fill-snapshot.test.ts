@@ -50,12 +50,14 @@ describe("filling on the user's click", () => {
   let server: ReturnType<typeof fakeApi>;
   const FRAME = { frameId: 3, documentId: "doc-a" };
   const findFrame = vi.fn<(tabId: number) => Promise<typeof FRAME | "ask" | null>>();
+  const checkVisible = vi.fn<(tabId: number, frame: unknown) => Promise<boolean>>();
   const sendToFrame =
     vi.fn<(tabId: number, frame: unknown, message: unknown) => Promise<unknown>>();
   const storageSet = vi.fn<(items: object) => Promise<void>>();
   const fill = (message: object = { tabId: 7 }, sender: object = popup, sample?: object) =>
     fillReply({ type: "fill-page", ...message }, sender, EXTENSION_URL, server.auth, {
       findFrame,
+      checkVisible,
       sendToFrame,
       ...(sample ? { sample: { profile: sample, label: "Sample data" } } : {}),
     });
@@ -71,6 +73,7 @@ describe("filling on the user's click", () => {
       storage: { local: { set: storageSet }, session: { set: storageSet } },
     });
     findFrame.mockReset().mockResolvedValue(FRAME);
+    checkVisible.mockReset().mockResolvedValue(true);
     sendToFrame.mockReset().mockResolvedValue({ fields: 3 });
     storageSet.mockReset();
   });
@@ -150,6 +153,24 @@ describe("filling on the user's click", () => {
     await expect(fill()).resolves.toMatchObject({ ok: false, error: FILL_MESSAGES.notAts });
   });
 
+  it("refuses a form its page hides or covers, before reading the profile", async () => {
+    await server.ask("sign-in");
+    checkVisible.mockResolvedValueOnce(false);
+    await expect(fill()).resolves.toEqual({
+      ok: false,
+      error: "The form on this page is hidden, so CareerOS won't fill it.",
+    });
+    expect(checkVisible).toHaveBeenCalledWith(7, FRAME);
+    expect(snapshotCalls()).toEqual([]);
+    expect(sendToFrame).not.toHaveBeenCalled();
+  });
+
+  it("says so when the frame finds itself hidden as the profile arrives", async () => {
+    await server.ask("sign-in");
+    sendToFrame.mockResolvedValueOnce({ hidden: true });
+    await expect(fill()).resolves.toEqual({ ok: false, error: FILL_MESSAGES.hidden });
+  });
+
   it("asks which form to fill when the page has several, before reading the profile", async () => {
     await server.ask("sign-in");
     findFrame.mockResolvedValueOnce("ask");
@@ -179,6 +200,7 @@ describe("filling on the user's click", () => {
     await expect(
       fillReply({ type: "save-job" }, popup, EXTENSION_URL, server.auth, {
         findFrame,
+        checkVisible,
         sendToFrame,
       }),
     ).resolves.toBe(undefined);

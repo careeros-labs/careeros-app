@@ -56,6 +56,19 @@ describe("frameReply: ATS frames say where they are", () => {
     });
   });
 
+  it("records every frame when several say ready at the same time", async () => {
+    await Promise.all([
+      say("ready", frame(3, "doc-a")),
+      say("ready", frame(5, "doc-b", LEVER)),
+      say("active", frame(6, "doc-c"), 2_000),
+    ]);
+    expect(Object.keys(stored.get("fillFrames:7") ?? {}).sort()).toEqual([
+      "doc-a",
+      "doc-b",
+      "doc-c",
+    ]);
+  });
+
   it("forgets the frame's earlier document when it loads a new one", async () => {
     await say("ready", frame(3, "doc-a"));
     await say("ready", frame(3, "doc-b"));
