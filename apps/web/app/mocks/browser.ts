@@ -23,6 +23,7 @@ import { HttpResponse, http } from "msw";
 import { setupWorker } from "msw/browser";
 
 import { applicationPage, makeApplication } from "./applications";
+import { callsApi } from "./calls";
 import { peopleApi } from "./contacts";
 import { INSIGHTS } from "./insights";
 import { PROFILE } from "./profile";
@@ -51,6 +52,11 @@ let profiles: ProfileOut[] = [];
 const jobOfApplication = (id: string) => [...saved.values()].find((a) => a.id === id)?.job;
 const rounds = roundsApi(jobOfApplication);
 const people = peopleApi(jobOfApplication);
+const calls = callsApi(
+  (id) => [...saved.values()].find((a) => a.id === id),
+  (contactId) =>
+    people.people.find((p) => p.id === contactId)?.applications.map((a) => a.application_id) ?? [],
+);
 // Like saved jobs: only in this page's memory.
 let searches: SavedSearchOut[] = [];
 const timeline = timelineApi();
@@ -344,6 +350,7 @@ export const worker = setupWorker(
   http.get("/api/v1/sources/health", () => HttpResponse.json(SOURCES)),
   ...rounds.handlers,
   ...people.handlers,
+  ...calls.handlers,
   http.get("/api/v1/saved-searches", () => HttpResponse.json(searches)),
   http.post("/api/v1/saved-searches", async ({ request }) => {
     const body = (await request.json()) as SavedSearchIn;
