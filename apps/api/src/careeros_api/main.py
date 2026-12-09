@@ -16,6 +16,7 @@ from careeros_api.platform.logs import drop_query_strings
 from careeros_api.platform.mail import Mailer, mailer_for
 from careeros_api.profile.router import router as profile_router
 from careeros_api.settings import Settings, get_settings
+from careeros_api.sources.router import router as sources_router
 from careeros_api.tailor.router import router as tailor_router
 
 API_PREFIX = "/api/v1"
@@ -74,6 +75,7 @@ def create_app(settings: Settings | None = None, mailer: Mailer | None = None) -
     app.include_router(applications_router)
     app.include_router(profile_router)
     app.include_router(tailor_router)
+    app.include_router(sources_router)
     return app
 
 

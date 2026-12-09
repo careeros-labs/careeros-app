@@ -1111,6 +1111,46 @@ export interface SavedSearchPatch {
   notify?: boolean | null;
 }
 
+export type SourceHealthStatus = typeof SourceHealthStatus[keyof typeof SourceHealthStatus];
+
+
+export const SourceHealthStatus = {
+  ok: 'ok',
+  failing: 'failing',
+  paused: 'paused',
+} as const;
+
+export type SourceHealthTier = typeof SourceHealthTier[keyof typeof SourceHealthTier];
+
+
+export const SourceHealthTier = {
+  hot: 'hot',
+  normal: 'normal',
+  cold: 'cold',
+} as const;
+
+export interface SourceHealth {
+  company: string;
+  /** Failed reads in a row; paused after 6 */
+  fail_count: number;
+  id: string;
+  /** Active public jobs on this board */
+  jobs: number;
+  /** Of those, first seen in the last 24 hours */
+  jobs_today: number;
+  /** Why the last read failed, in plain words */
+  last_error: string | null;
+  /** Last good read */
+  last_read_at: string | null;
+  /** null while paused */
+  next_read_at: string | null;
+  /** greenhouse, lever, ashby, workday, ... */
+  reader: string;
+  status: SourceHealthStatus;
+  tier: SourceHealthTier;
+  url: string;
+}
+
 export type TailorInStrength = typeof TailorInStrength[keyof typeof TailorInStrength];
 
 
@@ -4303,6 +4343,125 @@ export const useUpdateSavedSearch = <TError = ErrorOut,
       > => {
       return useMutation(getUpdateSavedSearchMutationOptions(options), queryClient);
     }
+
+export const getListSourcesUrl = () => {
+
+
+
+
+  return `/api/v1/sources/health`
+}
+
+/**
+ * Every public job board we read and how healthy it is: ok, then failing, then paused,
+ * by company. Boards are added by the team, not here.
+ * @summary List Sources
+ */
+export const listSources = async ( options?: Parameters<typeof apiFetch>[1]): Promise<SourceHealth[]> => {
+
+  return apiFetch<SourceHealth[]>(getListSourcesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListSourcesQueryKey = () => {
+    return [
+    `/api/v1/sources/health`
+    ] as const;
+    }
+
+
+export const getListSourcesQueryOptions = <TData = Awaited<ReturnType<typeof listSources>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSources>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListSourcesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listSources>>> = ({ signal }) => listSources({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listSources>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListSourcesQueryResult = NonNullable<Awaited<ReturnType<typeof listSources>>>
+export type ListSourcesQueryError = ErrorOut
+
+
+/**
+ * Every public job board we read and how healthy it is: ok, then failing, then paused,
+ * by company. Boards are added by the team, not here.
+ * @summary List Sources
+ */
+export function useListSources<TData = Awaited<ReturnType<typeof listSources>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSources>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSources>>,
+          TError,
+          Awaited<ReturnType<typeof listSources>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Every public job board we read and how healthy it is: ok, then failing, then paused,
+ * by company. Boards are added by the team, not here.
+ * @summary List Sources
+ */
+export function useListSources<TData = Awaited<ReturnType<typeof listSources>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSources>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSources>>,
+          TError,
+          Awaited<ReturnType<typeof listSources>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Every public job board we read and how healthy it is: ok, then failing, then paused,
+ * by company. Boards are added by the team, not here.
+ * @summary List Sources
+ */
+export function useListSources<TData = Awaited<ReturnType<typeof listSources>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSources>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Every public job board we read and how healthy it is: ok, then failing, then paused,
+ * by company. Boards are added by the team, not here.
+ * @summary List Sources
+ */
+export function useListSources<TData = Awaited<ReturnType<typeof listSources>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSources>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListSourcesQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getGetTaskUrl = (taskId: string,) => {
 
