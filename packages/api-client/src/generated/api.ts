@@ -4308,6 +4308,8 @@ export type ListContractsParams = {
    */
   limit?: number;
   cursor?: string | null;
+  /** Only the contracts of these applications */
+  application_id?: string[] | null;
 };
 
 export type GetInsightsParams = {
@@ -8307,6 +8309,14 @@ export const getListContractsUrl = (params?: ListContractsParams,) => {
   const normalizedParams = new URLSearchParams();
 
   Object.entries(params || {}).forEach(([key, value]) => {
+    const explodeParameters = ["application_id"];
+
+    if (Array.isArray(value) && explodeParameters.includes(key)) {
+      value.forEach((v) => {
+        normalizedParams.append(key, v === null ? 'null' : String(v));
+      });
+      return;
+    }
 
     if (value !== undefined) {
       normalizedParams.append(key, value === null ? 'null' : String(value))

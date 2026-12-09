@@ -1,4 +1,4 @@
-import type { ApplicationOut } from "@careeros/api-client";
+import type { ApplicationOut, ContractOut } from "@careeros/api-client";
 import { Fragment, useState } from "react";
 import { Link } from "react-router";
 
@@ -7,6 +7,7 @@ import { daysAgo } from "../../lib/days-ago";
 import type { GlossaryWord } from "../../lib/glossary";
 import { STAGE_LABELS } from "../../lib/stages";
 import { COLUMNS, type Column } from "./list-settings";
+import { ContractCells, ContractHeaders } from "../money/contract-columns";
 import { RoundsPanel } from "./rounds-panel";
 import { StageSelect } from "./stage-select";
 import { TimelinePanel } from "./timeline-panel";
@@ -20,6 +21,8 @@ type TableProps = ViewProps & {
   columns?: Column[];
   selection?: ReadonlySet<string>;
   onSelect?: (next: ReadonlySet<string>) => void;
+  /** By application id: adds the contract columns; leave it out to hide them. */
+  contracts?: Map<string, ContractOut>;
 };
 
 export function ApplicationsTable({
@@ -28,8 +31,11 @@ export function ApplicationsTable({
   columns = COLUMNS,
   selection = new Set(),
   onSelect,
+  contracts,
 }: TableProps) {
   const [now] = useState(() => new Date());
+  // The most columns a row can have: select, job, 5 chosen, history, and 4 contract ones.
+  const span = contracts ? 12 : 8;
   const [open, setOpen] = useState<string | null>(null);
   const shows = (column: Column) => columns.includes(column);
   const allChosen = items.length > 0 && items.every((a) => selection.has(a.id));
@@ -64,6 +70,7 @@ export function ApplicationsTable({
             {shows("stage") && <th className="px-3 py-2 font-medium">Stage</th>}
             {shows("changed") && <th className="px-3 py-2 font-medium">Changed</th>}
             {shows("tags") && <th className="px-3 py-2 font-medium">Tags</th>}
+            {contracts && <ContractHeaders />}
             {shows("interviews") && <th className="px-3 py-2 font-medium">Interviews</th>}
             <th className="px-3 py-2 font-medium">History</th>
           </tr>
@@ -117,6 +124,7 @@ export function ApplicationsTable({
                     ))}
                   </td>
                 )}
+                {contracts && <ContractCells contract={contracts.get(application.id)} />}
                 <td className="px-3 py-2" hidden={!shows("interviews")}>
                   <button
                     type="button"
@@ -144,14 +152,14 @@ export function ApplicationsTable({
               </tr>
               {open === application.id && (
                 <tr id={`rounds-${application.id}`}>
-                  <td colSpan={8} className="px-3">
+                  <td colSpan={span} className="px-3">
                     <RoundsPanel application={application} />
                   </td>
                 </tr>
               )}
               {timeline === application.id && (
                 <tr id={`timeline-${application.id}`}>
-                  <td colSpan={8} className="px-3">
+                  <td colSpan={span} className="px-3">
                     <TimelinePanel application={application} />
                   </td>
                 </tr>

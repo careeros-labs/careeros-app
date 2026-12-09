@@ -14,6 +14,7 @@ import { Chip } from "../../components/chip";
 import { NoAccess, isForbidden } from "../../lib/no-access";
 import { STAGE_LABELS } from "../../lib/stages";
 import { PageHeader } from "../../shell/page-header";
+import { useApplicationContracts } from "../money/contract-columns";
 import { placeById } from "../../shell/places";
 import { useApplicationKeys } from "./application-keys";
 import { ApplicationsBoard, ApplicationsTable } from "./application-views";
@@ -64,6 +65,7 @@ export function ApplicationsPage() {
   const interviews = settings.tab === "interviews";
   const tab: Tab = settings.tab === "closed" ? "closed" : "active";
   const view = settings.layout;
+  const withContracts = url.get("contract") === "1";
   const pages = useApplicationPages(tab, settings, !interviews);
   const queryClient = useQueryClient();
   const [selection, setSelection] = useState<ReadonlySet<string>>(new Set());
@@ -106,6 +108,11 @@ export function ApplicationsPage() {
 
   const items = pages.data?.pages.flatMap((page) => page.items) ?? [];
   const markFailed = useApplicationKeys(items, showMoved);
+  const showContracts = withContracts && view === "table" && !interviews;
+  const contracts = useApplicationContracts(
+    items.map((application) => application.id),
+    showContracts,
+  );
 
   if (me.data && !me.data.flags.tracker) {
     return (
@@ -150,6 +157,14 @@ export function ApplicationsPage() {
           <Chip selected={view === "board"} onClick={() => choose("view", "board", "table")}>
             Board
           </Chip>
+          {view === "table" && (
+            <Chip
+              selected={withContracts}
+              onClick={() => choose("contract", withContracts ? "" : "1", "")}
+            >
+              Contract details
+            </Chip>
+          )}
         </fieldset>
       </div>
       {!interviews && <ListFilters key={settings.tag} settings={settings} choose={choose} />}
@@ -216,6 +231,7 @@ export function ApplicationsPage() {
           columns={settings.columns}
           selection={selection}
           onSelect={setSelection}
+          contracts={showContracts ? contracts : undefined}
         />
       )}
       {!interviews && pages.hasNextPage && (
