@@ -14,7 +14,8 @@ export type PreviewJob = {
   match: number;
   skills: string[];
   workType?: (typeof WORK_TYPES)[number];
-  ratePerHour?: number;
+  // Hourly rate and where it was read, for example "the posting".
+  pay?: { perHour: number; source: string };
   tone: Tone;
 };
 
@@ -30,7 +31,7 @@ export const PREVIEW_JOBS: PreviewJob[] = [
     match: 91,
     skills: ["Python", "Spark", "AWS"],
     workType: "C2C",
-    ratePerHour: 75,
+    pay: { perHour: 75, source: "the posting" },
     tone: "mint",
   },
   {
@@ -57,7 +58,7 @@ export const PREVIEW_JOBS: PreviewJob[] = [
     match: 78,
     skills: ["Terraform", "Kubernetes", "Azure"],
     workType: "1099",
-    ratePerHour: 68,
+    pay: { perHour: 68, source: "a recruiter email" },
     tone: "butter",
   },
   {
@@ -83,7 +84,7 @@ export const PREVIEW_JOBS: PreviewJob[] = [
     match: 69,
     skills: ["Selenium", "Python", "CI"],
     workType: "C2C",
-    ratePerHour: 55,
+    pay: { perHour: 55, source: "the posting" },
     tone: "peach",
   },
   {
@@ -97,7 +98,7 @@ export const PREVIEW_JOBS: PreviewJob[] = [
     match: 63,
     skills: ["Apex", "Lightning", "SOQL"],
     workType: "W2",
-    ratePerHour: 62,
+    pay: { perHour: 62, source: "the posting" },
     tone: "rose",
   },
 ];

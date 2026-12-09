@@ -17,7 +17,7 @@ const job: PreviewJob = {
   match: 86,
   skills: ["Python", "Spark"],
   workType: "C2C",
-  ratePerHour: 70,
+  pay: { perHour: 70, source: "the posting" },
   tone: "mint",
 };
 
@@ -30,7 +30,7 @@ it("shows the job facts, the contract type and the rate", () => {
     "3 days ago",
     "C2C",
     "Python",
-    "$70 /hr",
+    "$70/hr C2C · from the posting",
     "Staffing agency",
     "86 · Excellent",
   ]) {
@@ -40,7 +40,7 @@ it("shows the job facts, the contract type and the rate", () => {
 });
 
 it("says Pay not stated when the rate is not known", () => {
-  render(<JobCard job={{ ...job, ratePerHour: undefined }} />);
+  render(<JobCard job={{ ...job, pay: undefined }} />);
   expect(screen.getByRole("article").textContent).toContain("Pay not stated");
 });
 

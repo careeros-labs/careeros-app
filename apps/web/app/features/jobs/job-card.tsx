@@ -20,6 +20,13 @@ export function matchLabel(score: number): string {
   return "Low";
 }
 
+// Pay is never hidden: an unknown rate says so, and a known one says where it came from.
+function payLine({ pay, workType }: PreviewJob): string {
+  if (!pay) return "Pay not stated";
+  const terms = workType ? ` ${workType}` : "";
+  return `${dollars.format(pay.perHour)}/hr${terms} · from ${pay.source}`;
+}
+
 function MatchRing({ percent }: { percent: number }) {
   const label = matchLabel(percent);
   return (
@@ -88,11 +95,7 @@ export function JobCard({ job }: { job: PreviewJob }) {
             </li>
           ))}
         </ul>
-        <p className="font-medium">
-          {job.ratePerHour === undefined
-            ? "Pay not stated"
-            : `${dollars.format(job.ratePerHour)} /hr`}
-        </p>
+        <p className="font-medium">{payLine(job)}</p>
         <div className="mt-auto flex gap-2">
           <SecondaryButton disabled aria-label={`Save ${job.title}`}>
             Save
