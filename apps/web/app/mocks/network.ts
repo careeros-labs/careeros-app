@@ -283,6 +283,7 @@ export function networkApi() {
         amount: String(body.amount),
         cases: RATE_CONVERSION.cases.map((c) => ({
           ...c,
+          yearly_value: (Number(c.yearly_value) * scale).toFixed(0),
           equivalents: c.equivalents
             .filter((e) => e.tax_type !== body.from_tax_type)
             .map((e) => ({ ...e, amount: e.amount && (Number(e.amount) * scale).toFixed(2) })),

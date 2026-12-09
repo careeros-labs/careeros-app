@@ -15,17 +15,22 @@ import { PrimaryButton, SecondaryButton } from "../components/button";
 import { rateFamily } from "./rates";
 import { SafeLink } from "./safe-link";
 
-type From = RateConvertIn["from_tax_type"];
+export type From = RateConvertIn["from_tax_type"];
 type Edits = Record<string, string>;
 
-const FROM_LABELS: Record<From, string> = {
+export const FROM_LABELS: Record<From, string> = {
   c2c: "C2C per hour",
   "1099": "1099 per hour",
   w2: "W2 per hour",
   salary: "Salary per year",
 };
-const TYPE_WORDS: Record<From, string> = { c2c: "C2C", "1099": "1099", w2: "W2", salary: "Salary" };
-const TYPES = Object.keys(FROM_LABELS).filter((t): t is From => t in FROM_LABELS);
+export const TYPE_WORDS: Record<From, string> = {
+  c2c: "C2C",
+  "1099": "1099",
+  w2: "W2",
+  salary: "Salary",
+};
+export const TYPES = Object.keys(FROM_LABELS).filter((t): t is From => t in FROM_LABELS);
 const LABEL_WORDS: Record<AssumptionOutLabel, string> = {
   fact: "Fact",
   guess: "Guess",
@@ -53,13 +58,13 @@ const WORDS: Record<string, string> = {
   medicare_rate: "Medicare tax rate",
 };
 
-const hourly = new Intl.NumberFormat("en-US", {
+export const hourly = new Intl.NumberFormat("en-US", {
   style: "currency",
   currency: "USD",
   minimumFractionDigits: 2,
   trailingZeroDisplay: "stripIfInteger",
 });
-const yearly = new Intl.NumberFormat("en-US", {
+export const yearly = new Intl.NumberFormat("en-US", {
   style: "currency",
   currency: "USD",
   maximumFractionDigits: 0,
@@ -158,7 +163,7 @@ function Assumptions({ result }: { result: RateConvertOut }) {
   );
 }
 
-const box = "min-h-9 rounded-xl border border-line-strong bg-surface px-3";
+export const box = "min-h-9 rounded-xl border border-line-strong bg-surface px-3";
 
 /** "Compare pay": one amount in, what it is worth as C2C, 1099, W2 and salary for 0, 4 and 8 bench weeks. */
 export function ComparePay({ initial }: { initial?: { amount: string; from: From } }) {
