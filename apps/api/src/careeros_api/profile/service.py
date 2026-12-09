@@ -5,6 +5,7 @@ from typing import Any
 from uuid import UUID
 
 import anyio
+from psycopg import AsyncConnection
 from psycopg_pool import AsyncConnectionPool
 
 from careeros_api.identity import Principal
@@ -112,3 +113,12 @@ async def resume_lines(
 
 def _resume(row: dict[str, Any]) -> ResumeOut:
     return ResumeOut(**row, scanned=row["line_count"] == 0)
+
+
+async def default_preferences(conn: AsyncConnection, workspace_id: UUID) -> dict[str, Any] | None:
+    """The default profile's preferences as JSON, or None when the user has no profile yet."""
+    profile_id = await repo.default_profile_id(conn, workspace_id)
+    if profile_id is None:
+        return None
+    facts = await repo.current_facts(conn, workspace_id, profile_id, PREFIX)
+    return {key.removeprefix(PREFIX): value for key, (_, _, value) in facts.items()}

@@ -12,7 +12,8 @@ Read this first. Updated at the end of every slice. Last update: 2026-12-09 (nig
 | `feature/job-ingest` | `safe_fetch` (public addresses only, pinned IP, size/time caps); Greenhouse/Lever/Ashby readers (untrusted data cleaned; facts never invented), upsert + expiry, board failures + pause, scheduler, `worker_main` CLI, migration 0004 | OK |
 | `feature/jobs-api` | `GET /api/v1/jobs/search`, `GET /api/v1/jobs/{id}` (facts with quotes, unknown = null) | OK |
 | `feature/tracker` | Applications (one per job per workspace, 12 stages, timeline, ETag / If-Match versions), `my_application` on job cards, shared cursor, migration 0005 | OK |
-| `feature/profile` | Profiles (one default), preferences as versioned facts (`profile_facts`), resume upload (PDF/DOCX → numbered lines, same file stored once, zip-bomb and type checks), migration 0006 | in review |
+| `feature/profile` | Profiles (one default), preferences as versioned facts (`profile_facts`), resume upload (PDF/DOCX → numbered lines in a worker thread, same file stored once, type from magic bytes, lying zip sizes and size bombs refused, any parser failure = 415), migration 0006 | fixes sent |
+| `feature/fit` | Fit score 0–100 + label + reasons on job cards from the default profile's preferences (`matching/fit.py`, pure rules, `rules/weights.json`; skills < 20%; excluded employment type caps at 40; unknown = check, half points) | in review |
 
 Branch SHAs move when a lower branch is fixed; `git branch -v` shows them. Rebase the stack with
 `git rebase --update-refs origin/main` from the top branch; fix a lower commit with
@@ -31,6 +32,11 @@ git add -u && make check       # the gate; stage first (the contract check diffs
 
 Set `CAREEROS_ALLOWED_EMAILS` (founders only) in `.env`. Outside dev the API needs `CAREEROS_SECRET_KEY` and SMTP settings.
 
+## Hard gate before any non-founder account
+
+- **Encrypt resumes at rest** (file + text; AES-256-GCM, per-person key, crypto-shred on delete; book data.md §6 and the security page). Today they are stored unencrypted for the two founders only.
+- Per-IP sign-in rate limit, browser-bound magic links, Origin check when Sec-Fetch-Site is missing.
+
 ## Open blockers
 
 - Pushing and opening PRs is blocked by the permission system until the owner allows it; nothing is on GitHub yet.
@@ -46,7 +52,6 @@ Set `CAREEROS_ALLOWED_EMAILS` (founders only) in `.env`. Outside dev the API nee
 
 ## Next (book order)
 
-1. Fit: rule-based match score with reasons on job cards (`fit`) — CO-FIT.
-2. Saved searches and alerts — CO-SRCH-06, CO-NTF.
-3. Resume parsing into facts (needs an AI key; CO-PARSE line method); answer bank (CO-ANS).
-4. Google sign-in; founders' Gmail (forwarding first) — CO-MAIL-17.
+1. Saved searches and alerts — CO-SRCH-06, CO-NTF.
+2. Resume parsing into facts (needs an AI key; CO-PARSE line method); answer bank (CO-ANS).
+3. Google sign-in; founders' Gmail (forwarding first) — CO-MAIL-17.
