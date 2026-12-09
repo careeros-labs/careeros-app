@@ -103,11 +103,18 @@ const ADMIN = localStorage.getItem("careeros.mock.admin") === "1";
 let boards: SourceHealth[] = [...SOURCES];
 // A suggestion leaves the list once its board is added or it is dismissed.
 let suggestions = [...SUGGESTIONS];
+// An e2e test sets this key to see the Google button; the demo has no Google, so it is off.
+const GOOGLE_ON = localStorage.getItem("careeros.mock.google") === "1";
 // Signed in until Sign out; a reload signs in again.
 let signedIn = true;
 const NOTICE = "draft-2026-12";
 // Like the API: until accepted, every other /api/v1 route answers 403.
-const OPEN_ROUTES = ["/api/v1/health", "/api/v1/me", "/api/v1/me/acceptance"];
+const OPEN_ROUTES = [
+  "/api/v1/health",
+  "/api/v1/me",
+  "/api/v1/me/acceptance",
+  "/api/v1/auth/options",
+];
 
 let profiles: ProfileOut[] = [];
 const jobOfApplication = (id: string) => [...saved.values()].find((a) => a.id === id)?.job;
@@ -238,6 +245,7 @@ export const worker = setupWorker(
     return new HttpResponse(null, { status: 204 });
   }),
   http.get("/api/v1/health", () => HttpResponse.json<Health>({ status: "ok", version: "mock" })),
+  http.get("/api/v1/auth/options", () => HttpResponse.json({ google: GOOGLE_ON })),
   http.get("/api/v1/me", () =>
     signedIn
       ? HttpResponse.json<MeOut>({

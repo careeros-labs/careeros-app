@@ -1,6 +1,6 @@
 import { fireEvent, screen } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { SignInForm, safeNext } from "./sign-in-form";
 import { renderRoutes, server } from "./test-setup";
@@ -90,5 +90,63 @@ describe("SignInForm", () => {
     ]) {
       expect([unsafe, safeNext(unsafe)]).toEqual([unsafe, "/"]);
     }
+  });
+
+  it("offers Google only when the server has it on, and keeps the wanted page", async () => {
+    server.use(
+      signedOut,
+      http.get("/api/v1/auth/options", () => HttpResponse.json({ google: true })),
+    );
+    renderRoutes([{ path: "/sign-in", Component: SignInForm }], "/sign-in?next=%2Fjobs%3Fq%3Ddata");
+
+    const google = await screen.findByRole("link", { name: "Sign in with Google" });
+    expect(google.getAttribute("href")).toBe("/auth/google/start?next=%2Fjobs%3Fq%3Ddata");
+    expect(screen.getByText("or")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Email me a sign-in link" })).toBeTruthy();
+  });
+
+  it("sends Google only a path inside this app", async () => {
+    server.use(
+      signedOut,
+      http.get("/api/v1/auth/options", () => HttpResponse.json({ google: true })),
+    );
+    renderRoutes([{ path: "/sign-in", Component: SignInForm }], "/sign-in?next=%2F%2Fevil.example");
+
+    const google = await screen.findByRole("link", { name: "Sign in with Google" });
+    expect(google.getAttribute("href")).toBe("/auth/google/start?next=%2F");
+  });
+
+  it("shows no Google button when the server has it off", async () => {
+    let asked = false;
+    server.use(
+      signedOut,
+      http.get("/api/v1/auth/options", () => {
+        asked = true;
+        return HttpResponse.json({ google: false });
+      }),
+    );
+    renderRoutes([{ path: "/sign-in", Component: SignInForm }], "/sign-in");
+
+    await screen.findByRole("button", { name: "Email me a sign-in link" });
+    await vi.waitFor(() => expect(asked).toBe(true));
+    expect(screen.queryByRole("link", { name: "Sign in with Google" })).toBeNull();
+    expect(screen.queryByText("or")).toBeNull();
+  });
+
+  it.each([
+    ["not_allowed", "This Google account is not on the CareerOS invite list."],
+    ["account_conflict", "This email is already linked to another Google account"],
+    ["denied", "Google sign-in was cancelled."],
+    ["<b>evil</b>", "Google sign-in did not work. Try again, or use your email."],
+  ])("says what went wrong with Google (%s) in plain words", async (code, words) => {
+    server.use(signedOut);
+    renderRoutes(
+      [{ path: "/sign-in", Component: SignInForm }],
+      `/sign-in?error=${encodeURIComponent(code)}`,
+    );
+
+    const alert = await screen.findByText((text) => text.startsWith(words));
+    expect(alert.closest("[role=alert]")).toBeTruthy();
+    expect(document.body.textContent).not.toContain("evil");
   });
 });
