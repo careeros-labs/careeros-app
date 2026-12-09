@@ -4,7 +4,12 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query, Request, Response
 from psycopg_pool import AsyncConnectionPool
 
-from careeros_api.identity import Principal, signed_in, signed_in_write_or_token
+from careeros_api.identity import (
+    Principal,
+    signed_in,
+    signed_in_write,
+    signed_in_write_or_token,
+)
 from careeros_api.jobs import service
 from careeros_api.jobs.repo import JobFilters
 from careeros_api.jobs.schemas import (
@@ -13,6 +18,8 @@ from careeros_api.jobs.schemas import (
     JobCard,
     JobDetail,
     JobSearchOut,
+    PassedJobsOut,
+    PassIn,
     PostedWithin,
     TaxTerm,
     Workplace,
@@ -27,6 +34,7 @@ router = APIRouter(
 )
 
 SignedIn = Annotated[Principal, Depends(signed_in)]
+Writer = Annotated[Principal, Depends(signed_in_write)]
 # The browser extension sends the job page you are on with its token (scope jobs:save).
 Saver = Annotated[Principal, Depends(signed_in_write_or_token("jobs:save"))]
 
@@ -46,6 +54,9 @@ async def search_jobs(
     employment_type: Annotated[list[EmploymentType] | None, Query(max_length=6)] = None,
     tax_terms: Annotated[list[TaxTerm] | None, Query(max_length=6)] = None,
     posted_within: Annotated[PostedWithin | None, Query(description="days")] = None,
+    include_passed: Annotated[
+        bool, Query(description="Also jobs you passed (said are not for you)")
+    ] = False,
     limit: Annotated[int, Query(ge=1, le=100)] = 25,
     cursor: Annotated[str | None, Query(max_length=300)] = None,
 ) -> JobSearchOut:
@@ -56,6 +67,7 @@ async def search_jobs(
         employment_type=tuple(employment_type or ()),
         tax_terms=tuple(tax_terms or ()),
         posted_within_days=int(posted_within) if posted_within else None,
+        include_passed=include_passed,
     )
     return await service.search(_pool(request), request.app.state.kek, who, filters, cursor, limit)
 
@@ -89,6 +101,30 @@ async def capture_job(
     card, created = await service.capture_job(_pool(request), request.app.state.kek, who, body)
     response.status_code = 201 if created else 200
     return card
+
+
+@router.get("/passed", operation_id="listPassedJobs")
+async def list_passed_jobs(
+    request: Request,
+    who: SignedIn,
+    limit: Annotated[int, Query(ge=1, le=100)] = 25,
+    cursor: Annotated[str | None, Query(max_length=300)] = None,
+) -> PassedJobsOut:
+    """Jobs you said are not for you, open or closed, the latest first. Undo with unpassJob."""
+    return await service.passed(_pool(request), request.app.state.kek, who, cursor, limit)
+
+
+@router.post("/{job_id}/pass", operation_id="passJob", status_code=204)
+async def pass_job(job_id: UUID, body: PassIn, request: Request, who: Writer) -> None:
+    """Say a job is not for you, with an optional reason and a short note. Search and Today then
+    hide it from you (only you); the job itself stays. Passing again replaces the reason."""
+    await service.pass_job(_pool(request), who, job_id, body)
+
+
+@router.delete("/{job_id}/pass", operation_id="unpassJob", status_code=204)
+async def unpass_job(job_id: UUID, request: Request, who: Writer) -> None:
+    """Undo a pass. 204 also when the job was not passed; 404 when you cannot see the job."""
+    await service.undo_pass(_pool(request), who, job_id)
 
 
 @router.get("/{job_id}", operation_id="getJob")
