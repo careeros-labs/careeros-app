@@ -17,6 +17,7 @@ from urllib.parse import parse_qsl
 import anyio
 import httpx2
 import psycopg
+import pydantic
 import pytest
 from fastapi.testclient import TestClient
 from psycopg import sql
@@ -1291,3 +1292,14 @@ async def test_e7_status_says_when_mail_was_last_checked(
     assert datetime.fromisoformat(checked["last_checked_at"]) > datetime.fromisoformat(
         synced["last_sync_at"]
     )
+
+
+def test_e7_quick_check_seconds_below_a_minute_is_refused_at_load(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("CAREEROS_MAIL_QUICK_CHECK_SECONDS", "59")
+    with pytest.raises(pydantic.ValidationError):
+        Settings(env="dev", data_key=DATA_KEY)
+    monkeypatch.setenv("CAREEROS_MAIL_QUICK_CHECK_SECONDS", "60")
+    assert Settings(env="dev", data_key=DATA_KEY).mail_quick_check_seconds == 60
+    assert SETTINGS.mail_quick_check_seconds == 120
