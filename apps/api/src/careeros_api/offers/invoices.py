@@ -126,6 +126,12 @@ async def update(
         if v is not None or k not in _REQUIRED
     }
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        # Lock first: "Mark paid" copies the amount, so an amount edit at the same moment must
+        # wait, never leave paid_amount holding the old amount.
+        await conn.execute(
+            "SELECT 1 FROM invoices WHERE workspace_id = %s AND id = %s FOR UPDATE",
+            (who.workspace_id, invoice_id),
+        )
         current = await _one(conn, who.workspace_id, invoice_id)
         paid_on = values.get("paid_on", current["paid_on"])
         if "paid_on" in values and "paid_amount" not in values:
