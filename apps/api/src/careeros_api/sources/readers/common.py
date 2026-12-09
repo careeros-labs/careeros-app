@@ -10,6 +10,7 @@ from typing import Any
 
 from careeros_api.jobs.schemas import RawJob
 from careeros_api.jobs.text import MAX_TEXT
+from careeros_api.platform.net.fetch import MAX_BYTES
 
 MAX_PAY = Decimal(10_000_000)
 
@@ -24,6 +25,7 @@ class Reader:
     host: str
     api_url: Callable[[str], str]
     parse: Callable[[bytes], list[RawJob]]
+    max_bytes: int = MAX_BYTES
 
 
 def load_json(body: bytes) -> Any:

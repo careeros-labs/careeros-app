@@ -25,7 +25,8 @@ _EMPLOYMENT = tuple(
     )
 )
 _REMOTE = re.compile(r"\bremote\b", re.IGNORECASE)
-_NEGATED = re.compile(r"\b(no|not|non)[- ]?remote\b", re.IGNORECASE)
+# "No remote", "Remote not available", "Non-remote": any of these words anywhere means no proof.
+_NEGATED = re.compile(r"\b(no|not|non)\b", re.IGNORECASE)
 
 
 def to_facts(job: RawJob) -> dict[str, Any]:

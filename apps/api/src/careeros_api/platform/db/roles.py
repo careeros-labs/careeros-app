@@ -34,6 +34,8 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
             )
         },
         "sessions": frozenset({"SELECT", "INSERT"}),
+        "applications": frozenset({"SELECT", "INSERT"}),
+        "application_events": frozenset({"SELECT", "INSERT"}),
     },
     "careeros_queue": {t: _CRUD for t in ("tasks", "leader_leases")},
     "careeros_ingest": {

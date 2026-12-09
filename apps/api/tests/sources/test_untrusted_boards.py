@@ -258,3 +258,22 @@ async def test_nfr_09_ingest_cannot_change_a_private_job(
             "UPDATE jobs SET title = 'changed' WHERE owner_workspace_id IS NOT NULL"
         )
         assert cur.rowcount == 0
+
+
+async def test_a_title_with_a_nul_byte_is_cleaned_and_saved(
+    ingest_pool: AsyncConnectionPool, admin_db: str
+) -> None:
+    board_id = await new_board(ingest_pool)
+    job_id = uuid7().hex
+    body = json.dumps(
+        [{"id": job_id, "text": "A\u0000B", "hostedUrl": f"https://jobs.lever.co/a/{job_id}"}]
+    ).encode()
+    await service.make_read_board(ingest_pool, web(body), resolver)(task_for(board_id))
+    with psycopg.connect(admin_db) as conn:
+        saved = conn.execute("SELECT title FROM jobs WHERE board_id = %s", (board_id,)).fetchall()
+    assert saved == [("AB",)]
+
+
+def test_greenhouse_boards_may_send_big_answers() -> None:
+    assert READERS["greenhouse"].max_bytes == 80_000_000
+    assert READERS["lever"].max_bytes == 5_000_000

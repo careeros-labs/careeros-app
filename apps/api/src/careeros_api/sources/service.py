@@ -80,7 +80,9 @@ def make_read_board(
         reader, slug = parse_board_url(board.url)
         try:
             # No transaction is open while we wait on the network.
-            fetched = await safe_fetch(http, reader.api_url(slug), resolver=resolver)
+            fetched = await safe_fetch(
+                http, reader.api_url(slug), max_bytes=reader.max_bytes, resolver=resolver
+            )
             postings = reader.parse(_body(fetched))
         except (BoardReadError, BadExtractionError, AppError, httpx2.TransportError) as exc:
             await _record_failure(ingest_pool, board, exc)

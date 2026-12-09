@@ -24,7 +24,10 @@ def mailer() -> MemoryMailer:
 
 
 @pytest.fixture
-def client(world: World, mailer: MemoryMailer) -> Iterator[TestClient]:
+def client(world: World, mailer: MemoryMailer, admin_db: str) -> Iterator[TestClient]:
+    # Other tests sign in as the same people; start from no links so the 3-an-hour limit is fresh.
+    with psycopg.connect(admin_db, autocommit=True) as conn:
+        conn.execute("DELETE FROM magic_link_tokens")
     settings = Settings(
         env="dev",
         database_url=as_role("careeros_app"),

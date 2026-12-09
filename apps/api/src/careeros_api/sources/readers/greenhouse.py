@@ -39,4 +39,5 @@ def _job(row: dict[str, Any]) -> RawJob:
     )
 
 
-READER = Reader("greenhouse", "boards-api.greenhouse.io", api_url, parse)
+# One call returns every job with its full text; big company boards send more than 20 MB.
+READER = Reader("greenhouse", "boards-api.greenhouse.io", api_url, parse, max_bytes=80_000_000)
