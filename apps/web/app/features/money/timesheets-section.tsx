@@ -9,7 +9,7 @@ import {
 import { type FormEvent, useId, useState } from "react";
 
 import { PrimaryButton, SecondaryButton } from "../../components/button";
-import { dateText, serverReason, todayUtc, useReloadMoney } from "./words";
+import { dateText, ifMatch, serverReason, todayUtc, useReloadMoney } from "./words";
 
 const input = "min-h-9 rounded-xl border border-line-strong bg-surface px-3";
 const STATUS: Record<TimesheetOut["status"], string> = {
@@ -35,7 +35,10 @@ function statusText(sheet: TimesheetOut): string {
 function WeekRow({ sheet }: { sheet: TimesheetOut }) {
   const reload = useReloadMoney();
   const [deleting, setDeleting] = useState(false);
-  const update = useUpdateTimesheet({ mutation: { onSettled: reload } });
+  const update = useUpdateTimesheet({
+    request: { headers: ifMatch(sheet.version) },
+    mutation: { onSettled: reload },
+  });
   const remove = useDeleteTimesheet({ mutation: { onSettled: reload } });
   const mark = (data: { submitted_on?: string | null; approved_on?: string | null }) =>
     update.mutate({ timesheetId: sheet.id, data });
@@ -49,7 +52,7 @@ function WeekRow({ sheet }: { sheet: TimesheetOut }) {
         {statusText(sheet)}
         {failed && (
           <span role="alert" className="block text-small text-danger">
-            {problem(failed)}
+            {serverReason(failed, "That did not work. Try again.")}
           </span>
         )}
       </td>
