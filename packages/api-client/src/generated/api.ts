@@ -1501,6 +1501,17 @@ export const JobDetailWorkplace = {
   onsite: 'onsite',
 } as const;
 
+/**
+ * req: the same requisition or the same Req ID for the end client (proof); likely: only the same title, named end client and duration (a guess, show it as one)
+ */
+export type OpeningCopyOutMatch = typeof OpeningCopyOutMatch[keyof typeof OpeningCopyOutMatch];
+
+
+export const OpeningCopyOutMatch = {
+  req: 'req',
+  likely: 'likely',
+} as const;
+
 export type OpeningCopyOutSourceKind = typeof OpeningCopyOutSourceKind[keyof typeof OpeningCopyOutSourceKind];
 
 
@@ -1528,6 +1539,8 @@ export const OpeningCopyOutTaxTermsItem = {
 export interface OpeningCopyOut {
   first_seen_at: string;
   job_id: string;
+  /** req: the same requisition or the same Req ID for the end client (proof); likely: only the same title, named end client and duration (a guess, show it as one) */
+  match: OpeningCopyOutMatch;
   pay: PayOut | null;
   /** The vendor's name as its mail gave it, or the company */
   poster: string | null;
@@ -1598,7 +1611,7 @@ export interface JobDetail {
   posted_at: string | null;
   quality_flags: QualityFlagOut[];
   requisition?: RequisitionOut | null;
-  /** Other copies of this opening (other vendors' mail, the company's own posting), newest first, at most 20. Copies join on a requisition id for the end client, a board's proof, or (mail only) the same title, named end client and duration. */
+  /** Other copies of this opening (other vendors' mail, the company's own posting), newest first, at most 20. Copies join on a requisition id for the end client, a board's proof, or (mail only, match likely) the same title, named end client and duration in months. */
   same_opening?: OpeningCopyOut[];
   source: SourceOut;
   tax_terms: TaxTermsFact;

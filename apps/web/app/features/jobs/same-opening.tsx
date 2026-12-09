@@ -40,6 +40,7 @@ function thisJob(job: JobDetail): Row {
   const kind = mail ? (mail.alert_only ? "job_board" : "vendor_mail") : "company_site";
   return {
     job_id: null,
+    match: "req",
     source_kind: kind,
     poster:
       mail?.vendor_names.join(", ") || job.company?.name || job.company_as_given.value || null,
@@ -49,17 +50,21 @@ function thisJob(job: JobDetail): Row {
   };
 }
 
-/** "Same opening from 3 sources": this job and its other copies, with the rate each one states. */
+/** "Same opening from 3 sources": this job and its other copies, with the rate each one states.
+ *  "Probably the same opening" when every copy is only a likely match. */
 export function SameOpening({ job, now }: { job: JobDetail; now: Date }) {
   const copies = job.same_opening ?? [];
   if (!copies.length) return null;
   const rows = [thisJob(job), ...copies];
+  // A likely copy is a guess (same title, client and length), so its rate is not compared.
+  const ranges = hourlyRange(rows.filter((r) => r.match === "req").map((r) => r.pay));
+  const sure = copies.some((c) => c.match === "req");
   return (
     <section aria-labelledby="same-opening" className="rounded-card border border-line p-4">
       <h3 id="same-opening" className="font-semibold">
-        Same opening from {rows.length} sources
+        {sure ? "Same opening" : "Probably the same opening"} from {rows.length} sources
       </h3>
-      {hourlyRange(rows.map((r) => r.pay)).map(({ low, high, sources }) => (
+      {ranges.map(({ low, high, sources }) => (
         <p key={low.currency} className="text-small">
           Hourly rates from {sources} sources: lowest {moneyPer(low)}, highest {moneyPer(high)}
         </p>
@@ -85,6 +90,11 @@ export function SameOpening({ job, now }: { job: JobDetail; now: Date }) {
                     </Link>
                   ) : (
                     `${SOURCE[row.source_kind]} (this job)`
+                  )}
+                  {row.match === "likely" && (
+                    <span className="block text-muted">
+                      Probably the same opening (same title, client and length)
+                    </span>
                   )}
                 </th>
                 <td>{row.poster ? <bdi>{row.poster}</bdi> : "Not stated"}</td>

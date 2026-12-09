@@ -14,6 +14,7 @@ function hourly(amount: string, currency = "USD"): PayOut {
 function copy(fields: Partial<OpeningCopyOut>): OpeningCopyOut {
   return {
     job_id: "0193b0a0-0000-7000-8000-00000000b001",
+    match: "req",
     source_kind: "vendor_mail",
     poster: "Lina Park",
     pay: null,
@@ -78,6 +79,33 @@ describe("Same opening", () => {
     expect(odd?.[0]).toBe("<b>Arjun</b> ‮Rao");
     expect(screen.getByText("<b>Arjun</b> ‮Rao").tagName).toBe("BDI");
     expect(document.querySelector("td b")).toBeNull();
+  });
+
+  it("labels a likely copy and leaves its rate out of the low and high", async () => {
+    showJob([
+      copy({ pay: hourly("66") }),
+      copy({ match: "likely", poster: "Arjun Rao", pay: hourly("40") }),
+    ]);
+
+    const section = await screen.findByRole("region", { name: "Same opening from 3 sources" });
+    expect(section.textContent).toContain(
+      "Hourly rates from 2 sources: lowest $66/hr, highest $75/hr",
+    );
+    const likely = within(section).getByRole("row", { name: /Arjun Rao/ });
+    expect(likely.textContent).toContain(
+      "Probably the same opening (same title, client and length)",
+    );
+    const sure = within(section).getByRole("row", { name: /Lina Park/ });
+    expect(sure.textContent).not.toContain("Probably");
+  });
+
+  it("says Probably in the heading when every copy is only likely", async () => {
+    showJob([copy({ match: "likely", pay: hourly("40") })]);
+
+    const section = await screen.findByRole("region", {
+      name: "Probably the same opening from 2 sources",
+    });
+    expect(section.textContent).not.toContain("Hourly rates");
   });
 
   it("shows nothing when no other copy is known", async () => {

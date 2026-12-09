@@ -162,11 +162,14 @@ def opening_keys(
 ) -> tuple[str, ...]:
     """Keys shared by other copies of this opening, whatever rate each vendor offers: a board's
     requisition proof (a "Req ID" for the end client), and the title, end client and duration when
-    the client is named. They only put copies side by side; they never merge or hide a job."""
+    the client is named and a duration in months was read (title and client alone match every
+    such opening at that client). They only put copies side by side; they never merge or hide a
+    job."""
     keys = sorted(proof_keys(company, "", None, text))
-    if company:
-        parts = ["o1", " ".join(sorted(_title_words(title))), norm_company(company)]
-        digest = hashlib.sha256("\x1f".join([*parts, _months(duration)]).encode()).hexdigest()
+    months = _months(duration)
+    if company and months:
+        parts = ["o1", " ".join(sorted(_title_words(title))), norm_company(company), months]
+        digest = hashlib.sha256("\x1f".join(parts).encode()).hexdigest()
         keys.append(f"mail {digest[:32]}")
     return tuple(keys)
 

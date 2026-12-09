@@ -104,6 +104,7 @@ def _opening_copy(row: dict[str, Any]) -> OpeningCopyOut:
     facts: dict[str, Any] = row["facts"]
     return OpeningCopyOut(
         job_id=row["id"],
+        match=row["match"],
         source_kind=row["source_kind"],
         poster=row["poster"],
         pay=_pay(facts.get("pay")),

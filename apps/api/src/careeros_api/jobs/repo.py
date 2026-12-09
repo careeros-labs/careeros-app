@@ -523,14 +523,18 @@ WITH me AS (
 ), postings AS (
   SELECT o.id, o.proof_keys FROM jobs o
   WHERE o.requisition_id IN (SELECT requisition_id FROM openings) AND o.status = 'active'
+), wanted AS (
+  SELECT keys || ARRAY(SELECT unnest(proof_keys) FROM postings) AS keys FROM me
 ), copies AS (
-  SELECT id FROM postings
+  SELECT id, 'req' AS match FROM postings
   UNION
-  SELECT o.id FROM jobs o, me
+  SELECT o.id, CASE WHEN o.raw_json->'opening_keys'
+    ?| ARRAY(SELECT k FROM unnest(w.keys) k WHERE left(k, 4) = 'req ') THEN 'req' ELSE 'likely' END
+  FROM jobs o, wanted w
   WHERE o.owner_workspace_id = %(ws)s AND o.source = %(mail)s
-    AND o.raw_json->'opening_keys' ?| (me.keys || ARRAY(SELECT unnest(proof_keys) FROM postings))
+    AND o.raw_json->'opening_keys' ?| w.keys
 )
-SELECT o.id,
+SELECT o.id, copies.match,
   CASE WHEN o.owner_workspace_id IS NULL THEN 'company_site'
        WHEN s.kind = 'job_alert' THEN 'job_board' ELSE 'vendor_mail' END AS source_kind,
   coalesce(s.sender_name, c.name) AS poster, coalesce(f.facts, '{}'::jsonb) AS facts,
@@ -540,7 +544,7 @@ LEFT JOIN companies c ON c.id = o.company_id
 LEFT JOIN job_facts f ON f.job_id = o.id
 LEFT JOIN mail_job_sources s ON s.job_id = o.id
 WHERE o.id <> %(job)s
-ORDER BY 5 DESC, o.id DESC
+ORDER BY 6 DESC, o.id DESC
 LIMIT %(limit)s
 """
 
@@ -549,8 +553,9 @@ async def same_opening(
     conn: AsyncConnection, workspace_id: UUID, job_id: UUID, limit: int
 ) -> list[dict[str, Any]]:
     """Other copies of the job's opening this person may see, newest first: the requisition's
-    postings, and the workspace's mail jobs sharing a key with the job or those postings. A mail
-    job sent by several vendors is one row per vendor."""
+    postings, and the workspace's mail jobs sharing a key with the job or those postings. match is
+    "req" for the same requisition or a shared "Req ID" proof, "likely" for the same title, client
+    and duration only. A mail job sent by several vendors is one row per vendor."""
     async with conn.cursor(row_factory=dict_row) as cur:
         await cur.execute(
             _SAME_OPENING, {"job": job_id, "ws": workspace_id, "mail": MAIL_SOURCE, "limit": limit}

@@ -174,6 +174,16 @@ def test_b9_opening_keys_need_a_named_client_or_a_req_id() -> None:
     assert "req example bank JR-4521" in with_id.opening_keys
 
 
+@pytest.mark.parametrize("duration", ["", "long term", "TBD"])
+def test_b9_no_title_client_key_without_a_duration_in_months(duration: str) -> None:
+    text = "Role: Data Engineer | End Client: Example Bank | Rate: {}"
+    if duration:
+        text += f" | Duration: {duration}"
+    first = one(mail("a@v1.example", "Data Engineer", text.format("$60/hr C2C")))
+    second = one(mail("b@v2.example", "Data Engineer", text.format("$55/hr C2C")))
+    assert first.opening_keys == second.opening_keys == ()
+
+
 @pytest.mark.parametrize("message", HOTLISTS, ids=[m.subject for m in HOTLISTS])
 def test_e6_hotlists_are_never_jobs(message: Message) -> None:
     assert jobs_from_mail(message) == []

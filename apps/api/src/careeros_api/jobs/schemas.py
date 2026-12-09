@@ -238,6 +238,10 @@ class OpeningCopyOut(BaseModel):
     """Another copy of the same opening that you may see, with what it states. Unknown is null."""
 
     job_id: UUID
+    match: Literal["req", "likely"] = Field(
+        description="req: the same requisition or the same Req ID for the end client (proof);"
+        " likely: only the same title, named end client and duration (a guess, show it as one)"
+    )
     source_kind: Literal["vendor_mail", "job_board", "company_site"]
     poster: str | None = Field(description="The vendor's name as its mail gave it, or the company")
     pay: PayOut | None  # as stated: never converted between hourly and yearly
@@ -289,7 +293,8 @@ class JobDetail(JobCard):
         default=[],
         description="Other copies of this opening (other vendors' mail, the company's own posting),"
         f" newest first, at most {SAME_OPENING_CAP}. Copies join on a requisition id for the end"
-        " client, a board's proof, or (mail only) the same title, named end client and duration.",
+        " client, a board's proof, or (mail only, match likely) the same title, named end client"
+        " and duration in months.",
     )
 
 

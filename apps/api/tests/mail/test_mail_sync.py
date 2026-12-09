@@ -847,10 +847,12 @@ async def board_posting(ingest_pool: AsyncConnectionPool, company: str, text: st
     return str(row[0])
 
 
-def vendor_mail(sender: str, client: str, rate: str, minutes_ago: int) -> Message:
+def vendor_mail(
+    sender: str, client: str, rate: str, minutes_ago: int, rest: str = "| Req ID: JR-4521"
+) -> Message:
     text = (
         f"Role: Java Developer | End Client: {client} | Location: Charlotte, NC | Rate: {rate}"
-        " | Duration: 12 months | Req ID: JR-4521"
+        f" | Duration: 12 months {rest}"
     )
     return at(mail(sender, "Java Developer | Charlotte, NC", text), minutes_ago)
 
@@ -921,6 +923,7 @@ async def test_b9_same_opening_lists_the_other_copies_with_their_stated_rates(
     assert [c["job_id"] for c in copies] == [public_id, lina["id"]]
     board, vendor = copies
     assert board["source_kind"] == "company_site"
+    assert [c["match"] for c in copies] == ["req", "req"]
     assert board["poster"].startswith("Example Bank")
     assert board["pay"] is None
     assert board["tax_terms"] == []
@@ -979,3 +982,37 @@ async def test_b9_same_opening_shows_at_most_20_copies_newest_first(
 
     expected = [str(i) for i in ids if i != ids[5]][:20]
     assert [c["job_id"] for c in copies] == expected
+
+
+async def test_b9_title_client_and_length_alone_is_only_a_likely_copy(
+    app_pool: AsyncConnectionPool, connected: Person, gmail: FakeGmail
+) -> None:
+    client = f"Example Bank {uuid7().hex[-8:]}"
+    gmail.add(vendor_mail("Arjun Rao <arjun@talentbridge.example>", client, "$65/hr C2C", 30, ""))
+    gmail.add(vendor_mail("Lina Park <lina@northstar-it.example>", client, "$58/hr C2C", 10, ""))
+    await run_sync(app_pool, gmail, connected)
+
+    with signed_in_client("ravi@example.com") as ravi:
+        cards = {card["pay"]["min"]["amount"]: card for card in mail_cards(ravi)}
+        [copy] = ravi.get(f"/api/v1/jobs/{cards['65']['id']}").json()["same_opening"]
+    assert (copy["job_id"], copy["poster"], copy["match"]) == (
+        cards["58"]["id"],
+        "Lina Park",
+        "likely",
+    )
+
+
+async def test_b9_one_title_at_one_client_without_a_duration_is_not_a_copy(
+    app_pool: AsyncConnectionPool, connected: Person, gmail: FakeGmail
+) -> None:
+    client = f"Example Bank {uuid7().hex[-8:]}"
+    for sender, rate, minutes in (("a@v1.example", "$60/hr C2C", 30), ("b@v2.example", "$55", 9)):
+        text = f"Role: Data Engineer | End Client: {client} | Rate: {rate}"
+        gmail.add(at(mail(sender, "Data Engineer", text), minutes))
+    await run_sync(app_pool, gmail, connected)
+
+    with signed_in_client("ravi@example.com") as ravi:
+        cards = mail_cards(ravi)
+        assert len(cards) == 2
+        for card in cards:
+            assert ravi.get(f"/api/v1/jobs/{card['id']}").json()["same_opening"] == []
