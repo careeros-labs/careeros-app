@@ -269,6 +269,7 @@ async def _suggest_edits(
         check = drafting.check_call(settings.tailor_check_model, edits, lines)
         edits, more = drafting.apply_verdicts(await model.ask(check), edits)
         refused += more
+    edits += drafting.both_ways_edits(f"{job['title']}\n{job['raw_text']}", lines, edits)
     return edits, refused
 
 

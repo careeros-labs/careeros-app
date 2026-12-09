@@ -90,11 +90,14 @@ class Setup:
 
 
 async def setup(
-    client: TestClient, ingest_pool: AsyncConnectionPool, job_text: str = "Airflow and SQL."
+    client: TestClient,
+    ingest_pool: AsyncConnectionPool,
+    job_text: str = "Airflow and SQL.",
+    resume_lines: tuple[str, ...] = RESUME,
 ) -> Setup:
     marker = await seed(ingest_pool, java_text=job_text)
     found = client.get("/api/v1/jobs/search", params={"q": f"Java Developer {marker}"})
-    pdf = pdf_with_lines(*RESUME)
+    pdf = pdf_with_lines(*resume_lines)
     resume = client.post("/api/v1/resumes", files={"file": ("ravi.pdf", pdf, "application/pdf")})
     return Setup(found.json()["items"][0]["id"], resume.json()["id"])
 
@@ -126,9 +129,10 @@ async def tailor(
     pools: tuple[AsyncConnectionPool, AsyncConnectionPool, AsyncConnectionPool],
     model: FakeModel,
     job_text: str = "Airflow and SQL.",
+    resume: tuple[str, ...] = RESUME,
 ) -> tuple[dict[str, Any], dict[str, Any] | None]:
     ingest_pool, app_pool, queue_pool = pools
-    s = await setup(client, ingest_pool, job_text)
+    s = await setup(client, ingest_pool, job_text, resume)
     started = start(client, s)
     assert started.status_code == 202, started.text
     await work(app_pool, queue_pool, model)
@@ -225,6 +229,20 @@ async def test_co_tlr_12_check_model_refuses_a_claim_the_lines_do_not_support(
     assert document is not None
     assert [c["line_n"] for c in document["changes"]] == [5]
     assert document["refused_changes"] == 1
+
+
+async def test_r160_a_skill_the_job_names_another_way_is_written_both_ways(
+    pools: Any, world: World
+) -> None:
+    resume = (*RESUME[:5], "Moved the SQL reports to AWS", *RESUME[6:])
+    with signed_in_client("ravi@example.com", **KEY) as client:
+        _, document = await tailor(client, pools, fake([]), "Amazon Web Services.", resume)
+    assert document is not None
+    [change] = document["changes"]
+    assert (change["line_n"], change["before"], change["status"]) == (6, resume[5], "proposed")
+    assert change["after"] == "Moved the SQL reports to Amazon Web Services (AWS)"
+    assert [p["line_n"] for p in change["proof"]] == [6]
+    assert document["refused_changes"] == 0
 
 
 async def test_h6_instruction_in_the_job_text_never_adds_a_phd(pools: Any, world: World) -> None:
