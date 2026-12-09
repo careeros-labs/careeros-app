@@ -10,6 +10,7 @@ import { FromMailLine } from "./from-mail";
 import { CompanyLine, PreferencesHint, StatusPills, TaxTags, placeLine } from "./job-facts";
 import { WarningChips } from "./job-warnings";
 import { RateEstimate } from "./rate-estimate";
+import { PassButton } from "./pass-button";
 import { SaveButton } from "./save-button";
 
 const TONES: Tone[] = ["mint", "rose", "butter", "peach", "lavender", "sky"];
@@ -105,6 +106,7 @@ export function JobCard({ job, detailsHref }: { job: Job; detailsHref: string })
               Apply<span className="sr-only"> to {job.title}</span>
             </SafeLink>
           )}
+          <PassButton job={job} />
         </div>
       </div>
       <CardFooter>

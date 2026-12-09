@@ -8,7 +8,9 @@ and opened only to revoke it. It is never returned, logged or stored in plain te
 import logging
 from uuid import UUID, uuid7
 
+import anyio
 import httpx2
+from psycopg import AsyncConnection
 from psycopg_pool import AsyncConnectionPool
 
 from careeros_api.identity import Principal, email_of
@@ -26,6 +28,8 @@ from careeros_api.platform.errors import MailNotConnectedError, MailPausedError
 from careeros_api.settings import Settings
 
 logger = logging.getLogger(__name__)
+# The longest Google gets to revoke for a deleted account, so it never holds the deletion up.
+REVOKE_WAIT = 5.0
 
 
 async def may_connect(pool: AsyncConnectionPool, settings: Settings, who: Principal) -> bool:
@@ -157,11 +161,42 @@ async def disconnect(
         row = await cur.fetchone()
         if row is None:
             return
-        try:
-            dek = await crypto.data_key(conn, kek, who.user_id)
-            token = crypto.unseal(dek, row[1], _ad(who, row[0])).decode()
-        except crypto.UnreadableError:
-            token = None
+        token = await _open_token(conn, kek, who, row)
+    await _revoke(http, who, token)
+
+
+async def revoke_grant(
+    pool: AsyncConnectionPool, kek: Kek, http: httpx2.AsyncClient, who: Principal
+) -> None:
+    """Asks Google to forget the grant and leaves the row as it is, for an account being deleted.
+    A failure, or no answer within REVOKE_WAIT, is only logged: Google never holds up a
+    deletion."""
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        cur = await conn.execute(
+            "SELECT id, token_enc FROM mail_accounts WHERE workspace_id = %s AND user_id = %s",
+            (who.workspace_id, who.user_id),
+        )
+        row = await cur.fetchone()
+        if row is None:
+            return
+        token = await _open_token(conn, kek, who, row)
+    with anyio.move_on_after(REVOKE_WAIT) as waited:
+        await _revoke(http, who, token)
+    if waited.cancelled_caught:
+        logger.warning("mail.revoke_failed", extra={"user_id": str(who.user_id)})
+
+
+async def _open_token(
+    conn: AsyncConnection, kek: Kek, who: Principal, row: tuple[UUID, bytes]
+) -> str | None:
+    try:
+        dek = await crypto.data_key(conn, kek, who.user_id)
+        return crypto.unseal(dek, row[1], _ad(who, row[0])).decode()
+    except crypto.UnreadableError:
+        return None
+
+
+async def _revoke(http: httpx2.AsyncClient, who: Principal, token: str | None) -> None:
     if token is None or not await gmail.revoke(http, token):
         logger.warning("mail.revoke_failed", extra={"user_id": str(who.user_id)})
 

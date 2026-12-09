@@ -164,10 +164,14 @@ HOSTILE_EML = {
 
 @pytest.mark.parametrize("raw", HOSTILE_EML.values(), ids=HOSTILE_EML.keys())
 def test_e2_hostile_eml_files_are_read_fast(raw: bytes) -> None:
-    # CPU time, not wall time: a busy machine must not fail this; slow backtracking still does.
-    start = time.process_time()
-    m = parse_eml(raw)
-    assert time.process_time() - start < LIMIT_SECONDS
+    # CPU time of the fastest of 3 reads: a busy machine slows some reads, never all three,
+    # while a slow parser (backtracking, deep recursion) is slow every time.
+    seconds = []
+    for _ in range(3):
+        start = time.process_time()
+        m = parse_eml(raw)
+        seconds.append(time.process_time() - start)
+    assert min(seconds) < LIMIT_SECONDS
     assert _timed(m) < LIMIT_SECONDS
 
 

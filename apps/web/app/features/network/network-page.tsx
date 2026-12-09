@@ -2,6 +2,7 @@ import { useSearchParams } from "react-router";
 
 import { Chip } from "../../components/chip";
 import { ComparePay } from "../../lib/compare-pay";
+import { WaitOrTake } from "../../lib/wait-or-take";
 import { PageHeader } from "../../shell/page-header";
 import { placeById } from "../../shell/places";
 import { RtrTab } from "./rtr-tab";
@@ -27,8 +28,9 @@ export function NetworkPage() {
             RTR
           </Chip>
         </fieldset>
-        <div className="ml-auto">
+        <div className="ml-auto flex flex-wrap gap-2">
           <ComparePay />
+          <WaitOrTake />
         </div>
       </div>
       {rtr ? <RtrTab /> : <VendorsTab />}

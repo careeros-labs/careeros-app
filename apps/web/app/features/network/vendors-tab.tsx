@@ -28,6 +28,14 @@ function Scorecard({ card }: { card: VendorOut["scorecard"] }) {
         rateText(card.min_rate_per_hour, card.max_rate_per_hour ?? undefined),
     ],
     ["End clients", card.end_clients.join(", ") || null],
+    // The API decides when there are enough for a percent (30); below that only "x of n".
+    [
+      "Answers",
+      card.submissions > 0
+        ? `${card.replies} of ${card.submissions} submission${card.submissions === 1 ? "" : "s"} answered` +
+          (card.reply_rate.enough_data ? ` · ${card.reply_rate.text}` : "")
+        : null,
+    ],
     [
       "First and last RTR",
       card.first_rtr_at &&

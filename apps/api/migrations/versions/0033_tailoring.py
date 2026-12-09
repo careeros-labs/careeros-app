@@ -13,7 +13,7 @@ A sent document never changes again (restrictive update policies).
 from alembic import op
 
 revision = "0033"
-down_revision = "0046"
+down_revision = "0045"
 
 SQL = """
 SET LOCAL lock_timeout = '5s';

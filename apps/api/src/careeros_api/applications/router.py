@@ -16,8 +16,9 @@ from careeros_api.applications.schemas import (
     TimelineOut,
 )
 from careeros_api.identity import Principal, signed_in, signed_in_write, signed_in_write_or_token
-from careeros_api.platform.errors import ErrorOut, if_match_version
+from careeros_api.platform.errors import ErrorOut
 from careeros_api.platform.pagination import DEFAULT_LIMIT, MAX_LIMIT
+from careeros_api.platform.versions import required_version
 
 router = APIRouter(
     prefix="/api/v1/applications",
@@ -107,7 +108,7 @@ async def update_application(
         Header(max_length=20, description='The ETag you loaded, e.g. "3"; an older one gives 409'),
     ],
 ) -> ApplicationOut:
-    version = if_match_version(if_match)
+    version = required_version(if_match)
     moved = await service.move(request.app.state.pool, who, application_id, version, body.stage)
     return _with_etag(response, moved)
 

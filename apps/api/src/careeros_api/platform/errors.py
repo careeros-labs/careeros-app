@@ -192,14 +192,6 @@ class InvalidVersionError(AppError):
     message = 'The If-Match header must be the version you loaded, for example "3".'
 
 
-def if_match_version(if_match: str) -> int:
-    """Reads "3", W/"3" or 3. Weak and strong tags mean the same here: the row's version."""
-    tag = if_match.strip().removeprefix("W/").strip('"')
-    if not tag.isdigit():
-        raise InvalidVersionError
-    return int(tag)
-
-
 class InvalidCursorError(AppError):
     status = 422
     code = "validation_failed"
@@ -336,6 +328,14 @@ class MailGoneError(AppError):
     status = 404
     code = "mail_gone"
     message = "This mail is no longer in your Gmail."
+
+
+class DraftNotAllowedError(AppError):
+    """details.reason says why in plain words (for example: it mentions the person's passport)."""
+
+    status = 409
+    code = "draft_not_allowed"
+    message = "CareerOS offers no reply draft for this mail; answer it yourself."
 
 
 class UpstreamUnavailableError(AppError):

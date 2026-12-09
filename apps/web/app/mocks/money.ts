@@ -23,7 +23,6 @@ import { HttpResponse, http } from "msw";
 export function makeContract(overrides: Partial<ContractOut> = {}): ContractOut {
   return {
     id: "0193b0a0-0000-7000-8000-0000000000d1",
-    version: 1,
     offer_id: null,
     application_id: null,
     client: "Example Bank",
@@ -45,6 +44,7 @@ export function makeContract(overrides: Partial<ContractOut> = {}): ContractOut 
     undo_until: null,
     end_reason: null,
     extensions: [],
+    version: 1,
     ...overrides,
   };
 }
@@ -63,7 +63,7 @@ const TERM_ITEMS = [
   "exclusivity",
 ] as const;
 
-function termsOut(contractId: string, marks: Record<string, string>): TermsOut {
+function termsOut(contractId: string, marks: Record<string, string>, version: number): TermsOut {
   const items = TERM_ITEMS.map((item) => ({
     item,
     label: item.replaceAll("_", " "),
@@ -72,11 +72,11 @@ function termsOut(contractId: string, marks: Record<string, string>): TermsOut {
   }));
   return {
     contract_id: contractId,
-    version: 1,
     items,
     checked: items.filter((i) => i.state !== "unchecked").length,
     to_ask: items.filter((i) => i.state === "ask").length,
     note: "A list to read your contract with, not legal advice.",
+    version,
   };
 }
 
@@ -125,7 +125,6 @@ export function makeOffer(overrides: Partial<OfferOut> = {}): OfferOut {
 function contractFrom(offer: OfferOut): ContractOut {
   return {
     id: crypto.randomUUID(),
-    version: 1,
     offer_id: offer.id,
     application_id: offer.application_id,
     client: offer.end_client,
@@ -147,7 +146,14 @@ function contractFrom(offer: OfferOut): ContractOut {
     undo_until: new Date(Date.now() + 30 * 60_000).toISOString(),
     end_reason: null,
     extensions: [],
+    version: 1,
   };
+}
+
+/** Like the API: an If-Match with another version is refused; no If-Match is taken as before. */
+function stale(request: Request, version: number): boolean {
+  const tag = request.headers.get("If-Match");
+  return tag !== null && tag.replace(/^W\//, "").replaceAll('"', "") !== String(version);
 }
 
 const json = (body: unknown, status = 200) => HttpResponse.json(body as object, { status });
@@ -264,14 +270,21 @@ export function moneyApi(start: OfferOut[] = [], startContracts: ContractOut[] =
       const at = contracts.findIndex((c) => c.id === params.id);
       const current = contracts[at];
       if (!current) return error(404, "not_found");
+      if (stale(request, current.version)) return error(409, "conflict");
       const patch = (await request.json()) as ContractPatch;
-      contracts[at] = { ...current, ...patch, status: patch.status ?? current.status };
+      contracts[at] = {
+        ...current,
+        ...patch,
+        status: patch.status ?? current.status,
+        version: current.version + 1,
+      };
       return json(contracts[at]);
     }),
     http.post("/api/v1/contracts/:id/extensions", async ({ request, params }) => {
       const at = contracts.findIndex((c) => c.id === params.id);
       const current = contracts[at];
       if (!current) return error(404, "not_found");
+      if (stale(request, current.version)) return error(409, "conflict");
       const body = (await request.json()) as ExtensionIn;
       if (["ended", "cut_early", "converted"].includes(current.status))
         return error(422, "validation_failed");
@@ -280,6 +293,7 @@ export function moneyApi(start: OfferOut[] = [], startContracts: ContractOut[] =
         ...current,
         end_date: body.end_date,
         status: "extended",
+        version: current.version + 1,
         rate_history:
           body.rate_amount && last
             ? [
@@ -306,15 +320,20 @@ export function moneyApi(start: OfferOut[] = [], startContracts: ContractOut[] =
     }),
     http.get("/api/v1/contracts/:id/terms", ({ params }) => {
       const id = String(params.id);
-      if (!contracts.some((c) => c.id === id)) return error(404, "not_found");
-      return json(termsOut(id, terms.get(id) ?? {}));
+      const contract = contracts.find((c) => c.id === id);
+      if (!contract) return error(404, "not_found");
+      return json(termsOut(id, terms.get(id) ?? {}, contract.version));
     }),
     http.patch("/api/v1/contracts/:id/terms", async ({ request, params }) => {
       const id = String(params.id);
-      if (!contracts.some((c) => c.id === id)) return error(404, "not_found");
+      const at = contracts.findIndex((c) => c.id === id);
+      const contract = contracts[at];
+      if (!contract) return error(404, "not_found");
+      if (stale(request, contract.version)) return error(409, "conflict");
       const body = (await request.json()) as TermsPatch;
       terms.set(id, { ...terms.get(id), ...body.items });
-      return json(termsOut(id, terms.get(id) ?? {}));
+      contracts[at] = { ...contract, version: contract.version + 1 };
+      return json(termsOut(id, terms.get(id) ?? {}, contract.version + 1));
     }),
     http.get("/api/v1/reminders", () => json({ items: reminders })),
     http.get("/api/v1/timesheets", ({ request }) => {
@@ -339,7 +358,6 @@ export function moneyApi(start: OfferOut[] = [], startContracts: ContractOut[] =
         return error(409, "conflict");
       const sheet: TimesheetOut = {
         id: crypto.randomUUID(),
-        version: 1,
         contract_id: body.contract_id,
         week_start: body.week_start,
         hours: Number(body.hours).toFixed(2),
@@ -348,6 +366,7 @@ export function moneyApi(start: OfferOut[] = [], startContracts: ContractOut[] =
         status: body.submitted_on ? "submitted" : "draft",
         working_days_waiting: 0,
         created_at: new Date().toISOString(),
+        version: 1,
       };
       timesheets.push(sheet);
       return json(sheet, 201);
@@ -356,7 +375,12 @@ export function moneyApi(start: OfferOut[] = [], startContracts: ContractOut[] =
       const at = timesheets.findIndex((t) => t.id === params.id);
       const current = timesheets[at];
       if (!current) return error(404, "not_found");
-      const next = { ...current, ...((await request.json()) as TimesheetPatch) } as TimesheetOut;
+      if (stale(request, current.version)) return error(409, "conflict");
+      const next = {
+        ...current,
+        ...((await request.json()) as TimesheetPatch),
+        version: current.version + 1,
+      } as TimesheetOut;
       next.status = next.approved_on ? "approved" : next.submitted_on ? "submitted" : "draft";
       timesheets[at] = next;
       return json(next);
