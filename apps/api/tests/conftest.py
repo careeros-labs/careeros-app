@@ -90,6 +90,14 @@ def anyio_backend() -> str:
 
 
 @pytest.fixture
+async def ingest_pool(admin_db: str) -> AsyncIterator[AsyncConnectionPool]:
+    pool = make_pool(as_role("careeros_ingest"), max_size=2)
+    await pool.open()
+    yield pool
+    await pool.close()
+
+
+@pytest.fixture
 async def queue_pool(admin_db: str) -> AsyncIterator[AsyncConnectionPool]:
     pool = make_pool(as_role("careeros_queue"), max_size=2)
     await pool.open()

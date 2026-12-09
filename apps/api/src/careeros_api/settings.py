@@ -15,6 +15,7 @@ class Settings(BaseSettings):
     database_url: str = "postgresql://careeros_app@localhost:5433/careeros"
     migrate_database_url: str = "postgresql://careeros_migrator@localhost:5433/careeros"
     queue_database_url: str = "postgresql://careeros_queue@localhost:5433/careeros"
+    ingest_database_url: str = "postgresql://careeros_ingest@localhost:5433/careeros"
     # Signs CSRF tokens. Required outside dev; dev falls back to a random key per process.
     secret_key: SecretStr | None = None
     # Public address of the web app, used in emailed links.

@@ -1,0 +1,121 @@
+"""Helpers for every reader. Board answers are untrusted: bad types become unknown, not crashes."""
+
+import json
+import math
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from decimal import Decimal, InvalidOperation
+from typing import Any
+
+from careeros_api.jobs.schemas import RawJob
+from careeros_api.jobs.text import MAX_TEXT
+from careeros_api.platform.net.fetch import MAX_BYTES
+
+MAX_PAY = Decimal(10_000_000)
+
+
+class BadExtractionError(Exception):
+    """The board answered, but not with what we expected. Nothing is saved from such a read."""
+
+
+@dataclass(frozen=True)
+class Reader:
+    name: str
+    host: str
+    api_url: Callable[[str], str]
+    parse: Callable[[bytes], list[RawJob]]
+    max_bytes: int = MAX_BYTES
+
+
+def load_json(body: bytes) -> Any:
+    """Parses and cleans every string: Postgres refuses NUL bytes and broken surrogates."""
+    try:
+        data = json.loads(body, parse_constant=_refuse_constant)
+    except ValueError as exc:
+        raise BadExtractionError("not JSON") from exc
+    return _clean(data)
+
+
+def rows_under(data: Any, key: str | None) -> list[dict[str, Any]]:
+    rows = data.get(key) if key and isinstance(data, dict) else data
+    if not isinstance(rows, list):
+        raise BadExtractionError("no list of jobs")
+    return [row for row in rows if isinstance(row, dict)]
+
+
+def checked(jobs: Sequence[RawJob]) -> list[RawJob]:
+    """Drops jobs with no id or no web link; refuses a read where most rows lost their title."""
+    usable = [job for job in jobs if job.source_job_id and web_link(job.url)]
+    if jobs and len(usable) * 2 < len(jobs):
+        raise BadExtractionError("most jobs have no id or link")
+    if usable and sum(1 for job in usable if not job.title) * 2 > len(usable):
+        raise BadExtractionError("most jobs have no title")
+    return [job for job in usable if job.title]
+
+
+def as_dict(value: Any) -> dict[str, Any]:
+    return value if isinstance(value, dict) else {}
+
+
+def as_text(value: Any) -> str | None:
+    if isinstance(value, bool) or not isinstance(value, str | int):
+        return None
+    text = str(value).strip()
+    return text or None
+
+
+def web_link(value: Any) -> str | None:
+    text = as_text(value)
+    return text if text and text.lower().startswith(("https://", "http://")) else None
+
+
+def money(value: Any) -> Decimal | None:
+    if isinstance(value, bool) or not isinstance(value, int | float | str):
+        return None
+    try:
+        amount = Decimal(str(value))
+    except InvalidOperation:
+        return None
+    return amount if amount.is_finite() and 0 < amount < MAX_PAY else None
+
+
+def iso_time(value: Any) -> datetime | None:
+    if not isinstance(value, str) or not value:
+        return None
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
+
+
+def period_from(text: str | None) -> str:
+    words = (text or "").lower()
+    for period in ("hour", "day", "week", "month", "year"):
+        if period in words:
+            return period
+    return "unknown"
+
+
+def text_list(value: Any) -> tuple[str, ...]:
+    items = value if isinstance(value, list) else [value]
+    return tuple(text for item in items if isinstance(item, str) and (text := item.strip()))
+
+
+def _refuse_constant(name: str) -> None:
+    """NaN and Infinity are not JSON; treat them as missing."""
+    return None
+
+
+def _clean(value: Any) -> Any:
+    if isinstance(value, str):
+        text = value[:MAX_TEXT].replace("\x00", "")
+        return text.encode("utf-8", "ignore").decode("utf-8")  # drops lone surrogates
+    if isinstance(value, list):
+        return [_clean(item) for item in value]
+    if isinstance(value, dict):
+        return {str(_clean(key)): _clean(item) for key, item in value.items()}
+    if isinstance(value, float) and not math.isfinite(value):
+        return None
+    return value
