@@ -110,16 +110,18 @@ async def add_fact_version(
     )
 
 
-async def forget_work_status(conn: AsyncConnection, workspace_id: UUID, profile_id: UUID) -> int:
-    """Deletes every version of the work status and its consent, but only if some version holds a
-    status. A restrictive policy lets the app delete these two keys and nothing else."""
+async def forget(
+    conn: AsyncConnection, workspace_id: UUID, profile_id: UUID, keys: tuple[str, str]
+) -> int:
+    """keys = (sensitive key, its consent key). Deletes every version of both, but only if some
+    version holds a value. A restrictive policy lets the app delete these keys and nothing else."""
+    value_key, consent_key = keys
     cur = await conn.execute(
-        "DELETE FROM profile_facts WHERE workspace_id = %s AND profile_id = %s"
-        " AND key IN ('pref.work_status', 'pref.work_status_consent')"
+        "DELETE FROM profile_facts WHERE workspace_id = %s AND profile_id = %s AND key IN (%s, %s)"
         " AND EXISTS (SELECT 1 FROM profile_facts f WHERE f.workspace_id = %s"
-        " AND f.profile_id = %s AND f.key = 'pref.work_status'"
+        " AND f.profile_id = %s AND f.key = %s"
         " AND (f.value_enc IS NOT NULL OR f.value <> 'null'::jsonb))",
-        (workspace_id, profile_id, workspace_id, profile_id),
+        (workspace_id, profile_id, value_key, consent_key, workspace_id, profile_id, value_key),
     )
     return cur.rowcount
 

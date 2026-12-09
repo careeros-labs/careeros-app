@@ -3,11 +3,13 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request, Response, UploadFile
 
-from careeros_api.identity import Principal, signed_in, signed_in_write
+from careeros_api.identity import Principal, signed_in, signed_in_or_token, signed_in_write
 from careeros_api.platform.errors import ErrorOut, PayloadTooLargeError
 from careeros_api.profile import service
 from careeros_api.profile.resume_text import MAX_UPLOAD
 from careeros_api.profile.schemas import (
+    ContactDetails,
+    FillSnapshot,
     Preferences,
     ProfileIn,
     ProfileOut,
@@ -30,6 +32,7 @@ router = APIRouter(
 
 Reader = Annotated[Principal, Depends(signed_in)]
 Writer = Annotated[Principal, Depends(signed_in_write)]
+Filler = Annotated[Principal, Depends(signed_in_or_token("fill:read"))]
 
 
 @router.get("/profiles", operation_id="listProfiles")
@@ -63,6 +66,31 @@ async def put_preferences(
     return await service.put_preferences(
         request.app.state.pool, request.app.state.kek, who, profile_id, body
     )
+
+
+@router.get("/profiles/{profile_id}/contact", operation_id="getContact")
+async def get_contact(request: Request, who: Reader, profile_id: UUID) -> ContactDetails:
+    return await service.get_contact(request.app.state.pool, request.app.state.kek, who, profile_id)
+
+
+@router.put("/profiles/{profile_id}/contact", operation_id="putContact")
+async def put_contact(
+    profile_id: UUID, body: ContactDetails, request: Request, who: Writer
+) -> ContactDetails:
+    """A phone number needs phone_consent true in the same request; phone null deletes every
+    earlier phone version. Links: public http(s); linkedin_url on linkedin.com, github_url on
+    github.com."""
+    return await service.put_contact(
+        request.app.state.pool, request.app.state.kek, who, profile_id, body
+    )
+
+
+@router.get("/profiles/default/fill-snapshot", operation_id="getFillSnapshot")
+async def get_fill_snapshot(request: Request, response: Response, who: Filler) -> FillSnapshot:
+    """What the browser extension may fill, from the default profile; null when unknown. Cookie
+    session, or `Authorization: Bearer` with scope fill:read."""
+    response.headers["Cache-Control"] = "no-store"
+    return await service.fill_snapshot(request.app.state.pool, request.app.state.kek, who)
 
 
 @router.post("/resumes", operation_id="uploadResume", status_code=201)

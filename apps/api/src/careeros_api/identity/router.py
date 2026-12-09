@@ -74,6 +74,18 @@ def with_token(scope: str) -> Callable[[Request], Awaitable[Principal]]:
     return token_principal
 
 
+def signed_in_or_token(scope: str) -> Callable[[Request], Awaitable[Principal]]:
+    """Reads: the cookie session (no CSRF needed to read), or a bearer token with `scope`."""
+    by_token = with_token(scope)
+
+    async def either(request: Request) -> Principal:
+        if "authorization" in request.headers:
+            return await by_token(request)
+        return await signed_in(request)
+
+    return either
+
+
 def signed_in_write_or_token(scope: str) -> Callable[[Request], Awaitable[Principal]]:
     """Cookie + CSRF as before, or a bearer token with `scope` (no cookie, so no CSRF needed)."""
     by_token = with_token(scope)

@@ -83,3 +83,60 @@ class ResumeLine(BaseModel):
 
 class ResumeLinesOut(BaseModel):
     lines: list[ResumeLine]
+
+
+Phone = Annotated[
+    str,
+    StringConstraints(
+        strip_whitespace=True, max_length=30, pattern=r"^\+?[0-9(][0-9 ().-]{5,28}[0-9]$"
+    ),
+]
+Link = Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)]
+
+
+class ContactDetails(BaseModel):
+    """The person's own contact facts, for filling forms. Email is not here: it is the sign-in
+    address. Links are checked in the service (public http(s), and the right site)."""
+
+    model_config = ConfigDict(extra="forbid")
+    first_name: Short | None = None
+    last_name: Short | None = None
+    phone: Phone | None = None
+    # A phone number is stored only with the person's OK, sent in the same request.
+    phone_consent: bool = False
+    city: Short | None = None
+    state: Short | None = None
+    country: Short | None = None
+    linkedin_url: Link | None = None
+    github_url: Link | None = None
+    website_url: Link | None = None
+    years_experience: Annotated[int, Field(ge=0, le=60)] | None = None
+    current_title: Short | None = None
+    current_company: Short | None = None
+
+    @field_validator("*", mode="before")
+    @classmethod
+    def blank_is_none(cls, value: object) -> object:
+        """An emptied form box means "not set", not a 422."""
+        return None if isinstance(value, str) and not value.strip() else value
+
+
+class FillSnapshot(BaseModel):
+    """What the browser extension may fill. Never work status, consents, legal answers, IDs,
+    bank data or resume text. Unknown = null, never guessed."""
+
+    first_name: str | None
+    last_name: str | None
+    full_name: str | None
+    email: str | None
+    phone: str | None
+    city: str | None
+    state: str | None
+    country: str | None
+    linkedin_url: str | None
+    github_url: str | None
+    website_url: str | None
+    years_experience: int | None
+    current_title: str | None
+    current_company: str | None
+    rate_expectation: RateFloor | None

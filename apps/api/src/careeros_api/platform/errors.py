@@ -41,9 +41,11 @@ class IdempotencyKeyRequiredError(AppError):
 
 
 class ConsentRequiredError(AppError):
+    """details.field names the consent to send as true (work_status_consent, phone_consent)."""
+
     status = 422
     code = "consent_required"
-    message = "Saving your work status needs your OK: send work_status_consent true."
+    message = "Saving your work status or phone number needs your OK first."
 
 
 class NotBuiltError(AppError):

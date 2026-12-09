@@ -125,3 +125,9 @@ async def email_of(conn: AsyncConnection, user_id: UUID) -> str | None:
     """The user's sign-in address, for system mail such as alert digests."""
     user = await repo.get_user(conn, user_id)
     return user[1] if user else None
+
+
+async def account_of(conn: AsyncConnection, user_id: UUID) -> tuple[str | None, str | None]:
+    """(sign-in address, account name), for filling forms."""
+    user = await repo.get_user(conn, user_id)
+    return (user[1], user[2]) if user else (None, None)

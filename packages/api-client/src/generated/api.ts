@@ -246,6 +246,26 @@ export interface CompanyOut {
   name: string;
 }
 
+/**
+ * The person's own contact facts, for filling forms. Email is not here: it is the sign-in
+ * address. Links are checked in the service (public http(s), and the right site).
+ */
+export interface ContactDetails {
+  city?: string | null;
+  country?: string | null;
+  current_company?: string | null;
+  current_title?: string | null;
+  first_name?: string | null;
+  github_url?: string | null;
+  last_name?: string | null;
+  linkedin_url?: string | null;
+  phone?: string | null;
+  phone_consent?: boolean;
+  state?: string | null;
+  website_url?: string | null;
+  years_experience?: number | null;
+}
+
 export interface CoverLetterIn {
   profile_id?: string | null;
   resume_id: string;
@@ -358,6 +378,61 @@ export interface ExportControlFact {
   quote?: string | null;
   source?: ExportControlFactSource;
   value?: 'mentioned' | null;
+}
+
+export type RateFloorOutputPeriod = typeof RateFloorOutputPeriod[keyof typeof RateFloorOutputPeriod];
+
+
+export const RateFloorOutputPeriod = {
+  hour: 'hour',
+  day: 'day',
+  week: 'week',
+  month: 'month',
+  year: 'year',
+  unknown: 'unknown',
+} as const;
+
+export type RateFloorOutputTaxTerm = typeof RateFloorOutputTaxTerm[keyof typeof RateFloorOutputTaxTerm];
+
+
+export const RateFloorOutputTaxTerm = {
+  c2c: 'c2c',
+  w2: 'w2',
+  NUMBER_1099: '1099',
+  full_time: 'full_time',
+} as const;
+
+/**
+ * The lowest pay the user will consider for one tax term. Money is Decimal, never float.
+ */
+export interface RateFloorOutput {
+  amount: string;
+  /** @pattern ^[A-Z]{3}$ */
+  currency: string;
+  period: RateFloorOutputPeriod;
+  tax_term: RateFloorOutputTaxTerm;
+}
+
+/**
+ * What the browser extension may fill. Never work status, consents, legal answers, IDs,
+ * bank data or resume text. Unknown = null, never guessed.
+ */
+export interface FillSnapshot {
+  city: string | null;
+  country: string | null;
+  current_company: string | null;
+  current_title: string | null;
+  email: string | null;
+  first_name: string | null;
+  full_name: string | null;
+  github_url: string | null;
+  last_name: string | null;
+  linkedin_url: string | null;
+  phone: string | null;
+  rate_expectation: RateFloorOutput | null;
+  state: string | null;
+  website_url: string | null;
+  years_experience: number | null;
 }
 
 export type FitOutLabel = typeof FitOutLabel[keyof typeof FitOutLabel];
@@ -836,39 +911,6 @@ export const PreferencesOutputWorkplace = {
   remote_preferred: 'remote_preferred',
   remote_only: 'remote_only',
 } as const;
-
-export type RateFloorOutputPeriod = typeof RateFloorOutputPeriod[keyof typeof RateFloorOutputPeriod];
-
-
-export const RateFloorOutputPeriod = {
-  hour: 'hour',
-  day: 'day',
-  week: 'week',
-  month: 'month',
-  year: 'year',
-  unknown: 'unknown',
-} as const;
-
-export type RateFloorOutputTaxTerm = typeof RateFloorOutputTaxTerm[keyof typeof RateFloorOutputTaxTerm];
-
-
-export const RateFloorOutputTaxTerm = {
-  c2c: 'c2c',
-  w2: 'w2',
-  NUMBER_1099: '1099',
-  full_time: 'full_time',
-} as const;
-
-/**
- * The lowest pay the user will consider for one tax term. Money is Decimal, never float.
- */
-export interface RateFloorOutput {
-  amount: string;
-  /** @pattern ^[A-Z]{3}$ */
-  currency: string;
-  period: RateFloorOutputPeriod;
-  tax_term: RateFloorOutputTaxTerm;
-}
 
 export interface PreferencesOutput {
   /** @maxItems 6 */
@@ -2877,6 +2919,125 @@ export const useCreateProfile = <TError = ErrorOut,
       return useMutation(getCreateProfileMutationOptions(options), queryClient);
     }
 
+export const getGetFillSnapshotUrl = () => {
+
+
+
+
+  return `/api/v1/profiles/default/fill-snapshot`
+}
+
+/**
+ * What the browser extension may fill, from the default profile; null when unknown. Cookie
+ * session, or `Authorization: Bearer` with scope fill:read.
+ * @summary Get Fill Snapshot
+ */
+export const getFillSnapshot = async ( options?: Parameters<typeof apiFetch>[1]): Promise<FillSnapshot> => {
+
+  return apiFetch<FillSnapshot>(getGetFillSnapshotUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetFillSnapshotQueryKey = () => {
+    return [
+    `/api/v1/profiles/default/fill-snapshot`
+    ] as const;
+    }
+
+
+export const getGetFillSnapshotQueryOptions = <TData = Awaited<ReturnType<typeof getFillSnapshot>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFillSnapshot>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetFillSnapshotQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getFillSnapshot>>> = ({ signal }) => getFillSnapshot({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getFillSnapshot>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetFillSnapshotQueryResult = NonNullable<Awaited<ReturnType<typeof getFillSnapshot>>>
+export type GetFillSnapshotQueryError = ErrorOut
+
+
+/**
+ * What the browser extension may fill, from the default profile; null when unknown. Cookie
+ * session, or `Authorization: Bearer` with scope fill:read.
+ * @summary Get Fill Snapshot
+ */
+export function useGetFillSnapshot<TData = Awaited<ReturnType<typeof getFillSnapshot>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFillSnapshot>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFillSnapshot>>,
+          TError,
+          Awaited<ReturnType<typeof getFillSnapshot>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * What the browser extension may fill, from the default profile; null when unknown. Cookie
+ * session, or `Authorization: Bearer` with scope fill:read.
+ * @summary Get Fill Snapshot
+ */
+export function useGetFillSnapshot<TData = Awaited<ReturnType<typeof getFillSnapshot>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFillSnapshot>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFillSnapshot>>,
+          TError,
+          Awaited<ReturnType<typeof getFillSnapshot>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * What the browser extension may fill, from the default profile; null when unknown. Cookie
+ * session, or `Authorization: Bearer` with scope fill:read.
+ * @summary Get Fill Snapshot
+ */
+export function useGetFillSnapshot<TData = Awaited<ReturnType<typeof getFillSnapshot>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFillSnapshot>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * What the browser extension may fill, from the default profile; null when unknown. Cookie
+ * session, or `Authorization: Bearer` with scope fill:read.
+ * @summary Get Fill Snapshot
+ */
+export function useGetFillSnapshot<TData = Awaited<ReturnType<typeof getFillSnapshot>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFillSnapshot>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetFillSnapshotQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
 export const getUpdateProfileUrl = (profileId: string,) => {
 
 
@@ -2948,6 +3109,188 @@ export const useUpdateProfile = <TError = ErrorOut,
         TContext
       > => {
       return useMutation(getUpdateProfileMutationOptions(options), queryClient);
+    }
+
+export const getGetContactUrl = (profileId: string,) => {
+
+
+
+
+  return `/api/v1/profiles/${profileId}/contact`
+}
+
+/**
+ * @summary Get Contact
+ */
+export const getContact = async (profileId: string, options?: Parameters<typeof apiFetch>[1]): Promise<ContactDetails> => {
+
+  return apiFetch<ContactDetails>(getGetContactUrl(profileId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetContactQueryKey = (profileId: string,) => {
+    return [
+    `/api/v1/profiles/${profileId}/contact`
+    ] as const;
+    }
+
+
+export const getGetContactQueryOptions = <TData = Awaited<ReturnType<typeof getContact>>, TError = ErrorOut>(profileId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContact>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetContactQueryKey(profileId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getContact>>> = ({ signal }) => getContact(profileId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: profileId !== null && profileId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getContact>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetContactQueryResult = NonNullable<Awaited<ReturnType<typeof getContact>>>
+export type GetContactQueryError = ErrorOut
+
+
+/** @summary Get Contact */
+export function useGetContact<TData = Awaited<ReturnType<typeof getContact>>, TError = ErrorOut>(
+ profileId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContact>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getContact>>,
+          TError,
+          Awaited<ReturnType<typeof getContact>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Contact */
+export function useGetContact<TData = Awaited<ReturnType<typeof getContact>>, TError = ErrorOut>(
+ profileId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContact>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getContact>>,
+          TError,
+          Awaited<ReturnType<typeof getContact>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Contact */
+export function useGetContact<TData = Awaited<ReturnType<typeof getContact>>, TError = ErrorOut>(
+ profileId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContact>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Contact */
+export function useGetContact<TData = Awaited<ReturnType<typeof getContact>>, TError = ErrorOut>(
+ profileId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContact>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetContactQueryOptions(profileId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getPutContactUrl = (profileId: string,) => {
+
+
+
+
+  return `/api/v1/profiles/${profileId}/contact`
+}
+
+/**
+ * A phone number needs phone_consent true in the same request; phone null deletes every
+ * earlier phone version. Links: public http(s); linkedin_url on linkedin.com, github_url on
+ * github.com.
+ * @summary Put Contact
+ */
+export const putContact = async (profileId: string,
+    contactDetails: ContactDetails, options?: Parameters<typeof apiFetch>[1]): Promise<ContactDetails> => {
+
+  return apiFetch<ContactDetails>(getPutContactUrl(profileId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(contactDetails)
+  }
+);}
+
+
+
+
+
+export const getPutContactMutationKey = () => ['putContact'] as const;
+
+export const getPutContactMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putContact>>, TError,PutContactMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof putContact>>, TError,PutContactMutationVariables, TContext> => {
+
+const mutationKey = getPutContactMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof putContact>>, PutContactMutationVariables> = (props) => {
+          const {profileId,data} = props ?? {};
+
+          return  putContact(profileId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PutContactMutationResult = NonNullable<Awaited<ReturnType<typeof putContact>>>
+    export type PutContactMutationBody = ContactDetails
+    export type PutContactMutationError = ErrorOut
+    export type PutContactMutationVariables = {profileId: string;data: ContactDetails}
+
+    /**
+ * A phone number needs phone_consent true in the same request; phone null deletes every
+ * earlier phone version. Links: public http(s); linkedin_url on linkedin.com, github_url on
+ * github.com.
+ * @summary Put Contact
+ */
+export const usePutContact = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putContact>>, TError,PutContactMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof putContact>>,
+        TError,
+        PutContactMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPutContactMutationOptions(options), queryClient);
     }
 
 export const getGetPreferencesUrl = (profileId: string,) => {

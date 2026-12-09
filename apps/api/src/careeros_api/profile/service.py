@@ -1,7 +1,8 @@
-"""Profiles, their preferences (stored as versioned facts) and resume uploads.
+"""Profiles, their preferences and contact details (stored as versioned facts), resume uploads,
+and the fill snapshot the browser extension reads.
 
-Resume files and text, and the work status, are stored sealed with the owner's data key
-(platform/crypto.py) and opened only here, when the API needs them.
+Resume files and text, the work status and every contact value are stored sealed with the
+owner's data key (platform/crypto.py) and opened only here, when the API needs them.
 """
 
 import hashlib
@@ -13,14 +14,17 @@ import anyio
 from psycopg import AsyncConnection
 from psycopg_pool import AsyncConnectionPool
 
-from careeros_api.identity import Principal
+from careeros_api.identity import Principal, account_of
 from careeros_api.platform import crypto
 from careeros_api.platform.crypto import Kek
 from careeros_api.platform.db import scoped_tx
-from careeros_api.platform.errors import ConsentRequiredError, NotFoundError
+from careeros_api.platform.errors import ConsentRequiredError, NotFoundError, UrlNotAllowedError
+from careeros_api.platform.net import check_link
 from careeros_api.profile import repo
 from careeros_api.profile.resume_text import file_type, text_lines
 from careeros_api.profile.schemas import (
+    ContactDetails,
+    FillSnapshot,
     Preferences,
     ProfileOut,
     ResumeLine,
@@ -33,6 +37,14 @@ PREFIX = "pref."
 # consent stays readable: a dated yes/no that says nothing about the status, and is the proof of
 # the person's OK.
 SEALED_KEYS = frozenset({"pref.work_status"})
+WORK_STATUS_KEYS = ("pref.work_status", "pref.work_status_consent")
+# Contact details are all personal data, so every value is sealed, the phone consent too.
+CONTACT = "contact."
+PHONE_KEYS = ("contact.phone", "contact.phone_consent")
+# The site a link must be on; None = any public http(s) address.
+LINK_SITES = {"linkedin_url": "linkedin.com", "github_url": "github.com", "website_url": None}
+# A form asks for one expected rate: contractors' C2C rate first, then W2, 1099, full-time.
+RATE_ORDER = ("c2c", "w2", "1099", "full_time")
 
 
 async def list_profiles(pool: AsyncConnectionPool, who: Principal) -> list[ProfileOut]:
@@ -62,10 +74,8 @@ async def get_preferences(
         owner = await repo.profile_owner(conn, who.workspace_id, profile_id)
         if owner is None:
             raise NotFoundError
-        facts = await _open_facts(conn, kek, who.workspace_id, profile_id, owner)
-    return Preferences.model_validate(
-        {key.removeprefix(PREFIX): value for key, (_, _, value) in facts.items()}
-    )
+        facts = await _open_facts(conn, kek, who.workspace_id, profile_id, owner, PREFIX)
+    return Preferences.model_validate(_values(facts, PREFIX))
 
 
 async def put_preferences(
@@ -74,33 +84,15 @@ async def put_preferences(
     """Writes a new fact version only for values that changed; history stays complete, except
     that withdrawing the work status deletes every earlier status and consent version."""
     if wanted.work_status is not None and not wanted.work_status_consent:
-        raise ConsentRequiredError
+        raise ConsentRequiredError(field="work_status_consent")
     new_values = wanted.model_dump(mode="json")
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         owner = await repo.profile_owner(conn, who.workspace_id, profile_id)
         if owner is None:
             raise NotFoundError
         if wanted.work_status is None:
-            await repo.forget_work_status(conn, who.workspace_id, profile_id)
-        current = await _open_facts(conn, kek, who.workspace_id, profile_id, owner)
-        dek = None
-        for name, value in new_values.items():
-            key = PREFIX + name
-            existing = current.get(key)
-            if existing is not None and existing[2] == value:
-                continue
-            fact_id, stored, sealed = uuid7(), value, None
-            if key in SEALED_KEYS and value is not None:
-                dek = dek or await crypto.data_key(conn, kek, owner)
-                ad = _fact_ad(who.workspace_id, owner, fact_id)
-                stored, sealed = None, crypto.seal(dek, json.dumps(value).encode(), ad)
-            previous = (existing[0], existing[1]) if existing else None
-            await repo.add_fact_version(
-                conn,
-                (who.workspace_id, profile_id, who.user_id),
-                (fact_id, key, stored, sealed),
-                previous,
-            )
+            await repo.forget(conn, who.workspace_id, profile_id, WORK_STATUS_KEYS)
+        await _write_facts(conn, kek, who, (profile_id, owner), PREFIX, new_values, SEALED_KEYS)
     return Preferences.model_validate(new_values)
 
 
@@ -170,8 +162,83 @@ async def default_preferences(
     if found is None:
         return None
     profile_id, owner = found
-    facts = await _open_facts(conn, kek, workspace_id, profile_id, owner)
-    return {key.removeprefix(PREFIX): value for key, (_, _, value) in facts.items()}
+    return _values(await _open_facts(conn, kek, workspace_id, profile_id, owner, PREFIX), PREFIX)
+
+
+async def get_contact(
+    pool: AsyncConnectionPool, kek: Kek, who: Principal, profile_id: UUID
+) -> ContactDetails:
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        owner = await repo.profile_owner(conn, who.workspace_id, profile_id)
+        if owner is None:
+            raise NotFoundError
+        facts = await _open_facts(conn, kek, who.workspace_id, profile_id, owner, CONTACT)
+    return ContactDetails.model_validate(_values(facts, CONTACT))
+
+
+async def put_contact(
+    pool: AsyncConnectionPool, kek: Kek, who: Principal, profile_id: UUID, wanted: ContactDetails
+) -> ContactDetails:
+    """Like preferences: a new sealed version only for values that changed. Removing the phone
+    deletes every earlier phone and phone-consent version."""
+    if wanted.phone is not None and not wanted.phone_consent:
+        raise ConsentRequiredError(field="phone_consent")
+    for name, site in LINK_SITES.items():
+        link = getattr(wanted, name)
+        if link is not None:
+            _check_link(name, link, site)
+            if site and link[:7].lower() == "http://":
+                # These sites serve only https; a form should never get the http form.
+                wanted = wanted.model_copy(update={name: "https://" + link[7:]})
+    new_values = wanted.model_dump(mode="json")
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        owner = await repo.profile_owner(conn, who.workspace_id, profile_id)
+        if owner is None:
+            raise NotFoundError
+        if wanted.phone is None:
+            await repo.forget(conn, who.workspace_id, profile_id, PHONE_KEYS)
+        sealed = frozenset(CONTACT + name for name in new_values)
+        await _write_facts(conn, kek, who, (profile_id, owner), CONTACT, new_values, sealed)
+    return wanted
+
+
+async def fill_snapshot(pool: AsyncConnectionPool, kek: Kek, who: Principal) -> FillSnapshot:
+    """The default profile's contact details and expected rate, and the sign-in email; null when
+    unknown. Work status and other preferences are never read here."""
+    contact: dict[str, Any] = {}
+    floors: list[Any] = []
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        email, account_name = await account_of(conn, who.user_id)
+        found = await repo.default_profile(conn, who.workspace_id)
+        if found is not None:
+            profile_id, owner = found
+            where = (conn, kek, who.workspace_id, profile_id, owner)
+            contact = _values(await _open_facts(*where, CONTACT), CONTACT)
+            # The prefix is the one key, so the sealed work status is never opened here.
+            rates = _values(await _open_facts(*where, "pref.rate_floors"), "pref.")
+            floors = rates.get("rate_floors") or []
+    details = ContactDetails.model_validate(contact)
+    by_term = {
+        floor.tax_term: floor
+        for floor in Preferences.model_validate({"rate_floors": floors}).rate_floors
+    }
+    first, last = details.first_name, details.last_name
+    return FillSnapshot(
+        **details.model_dump(exclude={"phone_consent"}),
+        full_name=f"{first} {last}" if first and last else account_name or None,
+        email=email,
+        rate_expectation=next((by_term[t] for t in RATE_ORDER if t in by_term), None),
+    )
+
+
+def _check_link(name: str, link: str, site: str | None) -> None:
+    """Shape and public address via check_link (no DNS: the link is only stored and shown)."""
+    try:
+        host = check_link(link).host
+    except UrlNotAllowedError as exc:
+        raise UrlNotAllowedError(field=name, **exc.details) from None
+    if site is not None and host != site and not host.endswith("." + site):
+        raise UrlNotAllowedError(field=name, reason=f"only {site} links")
 
 
 async def encrypt_existing(pool: AsyncConnectionPool, kek: Kek) -> tuple[int, int]:
@@ -201,13 +268,50 @@ async def encrypt_existing(pool: AsyncConnectionPool, kek: Kek) -> tuple[int, in
     return resumes, facts
 
 
+async def _write_facts(
+    conn: AsyncConnection,
+    kek: Kek,
+    who: Principal,
+    profile: tuple[UUID, UUID],
+    prefix: str,
+    new_values: dict[str, Any],
+    sealed_keys: frozenset[str],
+) -> None:
+    """profile = (id, owner). A new fact version only for values that changed; non-null values
+    of `sealed_keys` are stored sealed with the owner's key."""
+    profile_id, owner = profile
+    current = await _open_facts(conn, kek, who.workspace_id, profile_id, owner, prefix)
+    dek = None
+    for name, value in new_values.items():
+        key = prefix + name
+        existing = current.get(key)
+        if existing is not None and existing[2] == value:
+            continue
+        fact_id, stored, sealed = uuid7(), value, None
+        if key in sealed_keys and value is not None:
+            dek = dek or await crypto.data_key(conn, kek, owner)
+            ad = _fact_ad(who.workspace_id, owner, fact_id)
+            stored, sealed = None, crypto.seal(dek, json.dumps(value).encode(), ad)
+        previous = (existing[0], existing[1]) if existing else None
+        await repo.add_fact_version(
+            conn,
+            (who.workspace_id, profile_id, who.user_id),
+            (fact_id, key, stored, sealed),
+            previous,
+        )
+
+
+def _values(facts: dict[str, tuple[UUID, int, Any]], prefix: str) -> dict[str, Any]:
+    return {key.removeprefix(prefix): value for key, (_, _, value) in facts.items()}
+
+
 async def _open_facts(
-    conn: AsyncConnection, kek: Kek, workspace_id: UUID, profile_id: UUID, owner: UUID
+    conn: AsyncConnection, kek: Kek, workspace_id: UUID, profile_id: UUID, owner: UUID, prefix: str
 ) -> dict[str, tuple[UUID, int, Any]]:
     """key → (fact id, version, value) with sealed values opened; the key is read only if needed."""
     dek = None
     opened = {}
-    found = await repo.current_facts(conn, workspace_id, profile_id, PREFIX)
+    found = await repo.current_facts(conn, workspace_id, profile_id, prefix)
     for key, (fact_id, version, value, sealed) in found.items():
         if sealed is not None:
             dek = dek or await crypto.data_key(conn, kek, owner)
