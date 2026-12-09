@@ -3,6 +3,7 @@ import { fireEvent, screen, within } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { letterKeysOn } from "../lib/letter-keys";
 import { resetGap, storedGap } from "../lib/rate-gap";
 import { SOURCES } from "../mocks/sources";
 import { NO_MAILBOX, renderScreens, server } from "../mocks/test-server";
@@ -31,6 +32,25 @@ describe("Settings", () => {
     expect(within(appearance).getByRole<HTMLInputElement>("radio", { name: "Dark" }).checked).toBe(
       true,
     );
+  });
+
+  it("turns single-letter keyboard shortcuts off and on with a labelled switch", async () => {
+    open();
+    const toggle = await screen.findByRole<HTMLInputElement>("switch", {
+      name: "Single-letter keyboard shortcuts",
+    });
+    expect(toggle.checked).toBe(true);
+    // A real form control, so Tab reaches it and Space flips it.
+    toggle.focus();
+    expect(document.activeElement).toBe(toggle);
+
+    fireEvent.click(toggle);
+    expect(toggle.checked).toBe(false);
+    expect(letterKeysOn()).toBe(false);
+    expect(screen.getByText("Off")).toBeTruthy();
+
+    fireEvent.click(toggle);
+    expect(letterKeysOn()).toBe(true);
   });
 
   it("shows the signed-in email and signs out", async () => {

@@ -73,13 +73,15 @@ export function JobResults({ filters, view, selected, jobHref, onPick, onClear }
       {view === "cards" ? (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {jobs.map((job) => (
-            <JobCard key={job.id} job={job} detailsHref={jobHref(job.id)} />
+            <div key={job.id} data-list-item={job.id}>
+              <JobCard job={job} detailsHref={jobHref(job.id)} />
+            </div>
           ))}
         </div>
       ) : (
         <ul aria-label="Jobs" className="flex flex-col gap-2">
           {jobs.map((job) => (
-            <li key={job.id}>
+            <li key={job.id} data-list-item={job.id}>
               <JobRow
                 job={job}
                 href={jobHref(job.id)}

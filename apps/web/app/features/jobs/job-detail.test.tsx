@@ -17,7 +17,7 @@ function showJob(answer: JsonBodyType, status = 200) {
 
 function fact(name: string) {
   const facts = screen.getByRole("region", { name: "Contract facts" });
-  return within(facts).getByText(name).nextElementSibling?.textContent;
+  return within(facts).getByText(name).closest("dt")?.nextElementSibling?.textContent;
 }
 
 describe("Job detail", () => {
@@ -32,6 +32,25 @@ describe("Job detail", () => {
     expect(fact("Tax terms")).toBe("C2C, W2From the posting: “C2C or W2”");
     expect(fact("Pay")).toBe("$70–$75/hrFrom the posting: “$70-75/hr on C2C”");
     expect(fact("End client")).toBe("Not stated");
+  });
+
+  it("explains C2C, W2, End client and the fit score in place", async () => {
+    showJob({ ...job, fit: { score: 86, label: "excellent", reasons: [] } });
+    openJobs(`/jobs/${job.id}`);
+    const facts = await screen.findByRole("region", { name: "Contract facts" });
+
+    for (const [word, meaning] of [
+      ["C2C", /bill through your own company/],
+      ["W2", /You are an employee/],
+      ["End client", /where the work is really done/],
+    ] as const) {
+      const id = within(facts).getByRole("button", { name: word }).getAttribute("popovertarget");
+      expect(document.getElementById(id ?? "")?.textContent).toMatch(meaning);
+    }
+    const fit = screen.getByRole("button", { name: "86 · Excellent" });
+    expect(document.getElementById(fit.getAttribute("popovertarget") ?? "")?.textContent).toMatch(
+      /^fit score: A number from 0 to 100/,
+    );
   });
 
   it("shows a description containing <script> as plain text", async () => {

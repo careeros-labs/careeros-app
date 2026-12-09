@@ -17,6 +17,7 @@ import type {
   FollowUpWaits,
   FindableIn,
   Health,
+  JobCaptureIn,
   FitOut,
   JobDetail,
   MeOut,
@@ -49,7 +50,7 @@ import { SOURCES, SUGGESTIONS, SYSTEM_HEALTH } from "./sources";
 import { makeSavedSearch } from "./saved-searches";
 import { makeEvent, timelineApi } from "./timeline";
 import { makeToday } from "./today";
-import { CONTRACT_JOB, JOBS as TEST_JOBS, searchPage } from "./jobs";
+import { CONTRACT_JOB, JOBS as TEST_JOBS, makeJob, searchPage, toCard } from "./jobs";
 
 const JOBS = [...TEST_JOBS, CONTRACT_JOB];
 
@@ -233,6 +234,32 @@ export const worker = setupWorker(
         (terms.length === 0 || terms.some((t) => job.tax_terms.value?.some((v) => v === t))),
     );
     return HttpResponse.json(searchPage(found.map(withApplication)));
+  }),
+  // shortcut: like the API, a link alone answers not_built; pasted text makes a private job titled by its first line.
+  http.post("/api/v1/jobs/capture", async ({ request }) => {
+    const { url, text } = (await request.json()) as JobCaptureIn;
+    const title = text
+      ?.split("\n")
+      .find((line) => line.trim())
+      ?.trim();
+    if (!title) {
+      const error = { code: "not_built", message: "Reading pages is not built yet." };
+      return HttpResponse.json({ error }, { status: 501 });
+    }
+    const unknown = { value: null, quote: null, source: null, confidence: null };
+    const job = makeJob({
+      id: crypto.randomUUID(),
+      title,
+      company: null,
+      tax_terms: unknown,
+      employment_type: unknown,
+      pay: null,
+      description: text ?? "",
+      apply_url: url,
+      source: { name: "Added by you", url },
+    });
+    JOBS.push(job);
+    return HttpResponse.json(toCard(withApplication(job)), { status: 201 });
   }),
   http.get("/api/v1/jobs/:jobId", ({ params }) => {
     const job = JOBS.find((j) => j.id === params.jobId);

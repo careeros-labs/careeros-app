@@ -15,6 +15,7 @@ import { NoAccess, isForbidden } from "../../lib/no-access";
 import { STAGE_LABELS } from "../../lib/stages";
 import { PageHeader } from "../../shell/page-header";
 import { placeById } from "../../shell/places";
+import { useApplicationKeys } from "./application-keys";
 import { ApplicationsBoard, ApplicationsTable } from "./application-views";
 import { BulkBar } from "./bulk-bar";
 import { InterviewsTab } from "./interviews-tab";
@@ -103,6 +104,9 @@ export function ApplicationsPage() {
     });
   }
 
+  const items = pages.data?.pages.flatMap((page) => page.items) ?? [];
+  const markFailed = useApplicationKeys(items, showMoved);
+
   if (me.data && !me.data.flags.tracker) {
     return (
       <PageHeader
@@ -112,7 +116,6 @@ export function ApplicationsPage() {
     );
   }
 
-  const items = pages.data?.pages.flatMap((page) => page.items) ?? [];
   const views = { onMoved: showMoved, items };
   const selected = items.filter((item) => selection.has(item.id));
 
@@ -172,6 +175,11 @@ export function ApplicationsPage() {
           </span>
         )}
       </output>
+      {markFailed && (
+        <p role="alert" className="text-danger">
+          Could not change the stage. Try again.
+        </p>
+      )}
       {!interviews && tab === "active" && <FollowUps onMoved={showMoved} />}
       {interviews ? (
         <InterviewsTab />

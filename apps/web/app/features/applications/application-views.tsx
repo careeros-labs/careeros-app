@@ -2,7 +2,9 @@ import type { ApplicationOut } from "@careeros/api-client";
 import { Fragment, useState } from "react";
 import { Link } from "react-router";
 
+import { Term } from "../../components/term";
 import { daysAgo } from "../../lib/days-ago";
+import type { GlossaryWord } from "../../lib/glossary";
 import { STAGE_LABELS } from "../../lib/stages";
 import { COLUMNS, type Column } from "./list-settings";
 import { RoundsPanel } from "./rounds-panel";
@@ -69,7 +71,7 @@ export function ApplicationsTable({
         <tbody>
           {items.map((application) => (
             <Fragment key={application.id}>
-              <tr className="bg-surface">
+              <tr className="bg-surface" data-list-item={application.id}>
                 {onSelect && (
                   <td className="rounded-l-2xl px-3 py-2">
                     <input
@@ -162,6 +164,11 @@ export function ApplicationsTable({
   );
 }
 
+const STAGE_WORDS: Partial<Record<ApplicationOut["stage"], GlossaryWord>> = {
+  submitted_by_vendor: "vendor",
+  ghosted: "ghosted",
+};
+
 // No drag: every card has the same Stage dropdown, so nothing needs a mouse (WCAG 2.5.7).
 export function ApplicationsBoard({
   items,
@@ -177,13 +184,18 @@ export function ApplicationsBoard({
           className="flex w-64 shrink-0 flex-col gap-2 rounded-card bg-soft p-3"
         >
           <h2 id={`column-${stage}`} className="font-semibold">
-            {STAGE_LABELS[stage]}
+            {STAGE_WORDS[stage] ? (
+              <Term word={STAGE_WORDS[stage]}>{STAGE_LABELS[stage]}</Term>
+            ) : (
+              STAGE_LABELS[stage]
+            )}
           </h2>
           {items
             .filter((application) => application.stage === stage)
             .map((application) => (
               <article
                 key={application.id}
+                data-list-item={application.id}
                 className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-3"
               >
                 <Link to={`/jobs/${application.job.id}`} className="font-medium underline">

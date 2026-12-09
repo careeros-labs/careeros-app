@@ -1,10 +1,12 @@
 import { ApiError, type JobDetail as Job, useGetJob } from "@careeros/api-client";
-import { type RefObject, useState } from "react";
+import { Fragment, type RefObject, useState } from "react";
 import { Link } from "react-router";
 
 import { ComparePay, payToCompare } from "../../lib/compare-pay";
+import { Term } from "../../components/term";
+import type { GlossaryWord } from "../../lib/glossary";
 import { SafeLink, safeHref } from "../../lib/safe-link";
-import { EMPLOYMENT_LABELS, TAX_TERM_LABELS } from "../../lib/job-labels";
+import { EMPLOYMENT_LABELS, TAX_TERM_LABELS, type TaxTerm } from "../../lib/job-labels";
 import { NoAccess, isForbidden } from "../../lib/no-access";
 import { formatPay, seenText } from "./format";
 import {
@@ -21,6 +23,15 @@ import { HowWeEstimate, RateEstimate } from "./rate-estimate";
 import { SaveButton } from "./save-button";
 import { Skeleton } from "./skeleton";
 import { WorkAuthorization } from "./work-authorization";
+
+const TAX_TERM_WORDS: Record<TaxTerm, GlossaryWord> = {
+  c2c: "C2C",
+  w2: "W2",
+  "1099": "1099",
+  w2_only: "W2",
+  no_c2c: "C2C",
+  corp_to_corp_ok: "C2C",
+};
 
 function ContractFacts({ job }: { job: Job }) {
   const employment = job.employment_type.value;
@@ -39,12 +50,21 @@ function ContractFacts({ job }: { job: Job }) {
         />
         <FactItem
           label="Tax terms"
-          value={tax?.length ? tax.map((t) => TAX_TERM_LABELS[t]).join(", ") : null}
+          value={
+            tax?.length
+              ? tax.map((t, i) => (
+                  <Fragment key={t}>
+                    {i > 0 && ", "}
+                    <Term word={TAX_TERM_WORDS[t]}>{TAX_TERM_LABELS[t]}</Term>
+                  </Fragment>
+                ))
+              : null
+          }
           quote={job.tax_terms.quote}
         />
         <FactItem label="Pay" value={pay} quote={job.pay?.quote} />
         <FactItem
-          label="End client"
+          label={<Term word="end client">End client</Term>}
           value={job.end_client.value ? <bdi>{job.end_client.value}</bdi> : null}
           quote={job.end_client.quote}
         />

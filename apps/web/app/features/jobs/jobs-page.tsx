@@ -4,12 +4,15 @@ import { useSearchParams } from "react-router";
 
 import { Chip } from "../../components/chip";
 import { SearchBar } from "../../components/search-bar";
+import { useListKeys } from "../../shell/list-keys";
 import { PageHeader } from "../../shell/page-header";
 import { placeById } from "../../shell/places";
+import { AddJob } from "./add-job";
 import { FilterBar } from "./filter-bar";
 import { type JobFilters, hasFilters, readFilters, writeFilters } from "./filters";
 import { JobDetail } from "./job-detail";
 import { JobResults } from "./job-results";
+import { useSaveJob } from "./save-button";
 import { SaveSearch } from "./save-search";
 import { SearchTips } from "./search-tips";
 import { useWideScreen } from "./use-wide-screen";
@@ -21,6 +24,8 @@ export function JobsPage() {
   const [url, setUrl] = useSearchParams();
   const wide = useWideScreen();
   const focusRef = useRef(false);
+  const save = useSaveJob();
+  useListKeys({ s: (id) => save.mutate({ data: { job_id: id } }) });
 
   const filters = readFilters(url);
   const view = url.get("view") === "cards" ? "cards" : "list";
@@ -62,6 +67,7 @@ export function JobsPage() {
         <SearchTips />
         <FilterBar filters={filters} onChange={change} />
         <div className="flex flex-wrap items-center gap-2">
+          <AddJob />
           {hasFilters(filters) && (
             <button
               type="button"
@@ -82,6 +88,12 @@ export function JobsPage() {
           </fieldset>
         </div>
         <SaveSearch filters={filters} />
+        <output>{save.isSuccess && "Saved to Applications."}</output>
+        {save.isError && (
+          <p role="alert" className="text-danger">
+            Could not save. Try again.
+          </p>
+        )}
       </div>
       <div className={`mt-4 grid gap-6 ${split ? "grid-cols-[420px_minmax(0,1fr)]" : ""}`}>
         <JobResults
