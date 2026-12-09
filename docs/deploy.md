@@ -84,6 +84,7 @@ cd ~/careeros-app/infra
 cp .env.example .env && chmod 600 .env
 openssl rand -hex 32              # run once per password and for CAREEROS_SECRET_KEY; paste each into .env
 openssl rand -base64 32           # once, for CAREEROS_DATA_KEY
+openssl rand -base64 32           # once more, for CAREEROS_LEGAL_LOG_KEY (a different value)
 nano .env                         # fill every value (the public age1... key too); never commit it
 ```
 
@@ -91,6 +92,8 @@ Every line in `.env.example` has a comment saying what it is. The ones that matt
 
 - **`CAREEROS_DATA_KEY`** locks every person's resume and work status. **Keep a copy in your password manager.**
   If it is lost or changed, those resumes and work statuses can never be read again, not even from a backup.
+- **`CAREEROS_LEGAL_LOG_KEY`** locks the IP addresses in the legal log (kept 1 year). It must differ from the data key.
+  **Keep a copy too**: losing it makes the legal log's addresses unreadable.
 - `CAREEROS_PUBLIC_URL` and `CAREEROS_API_URL`: both `https://app.<your-domain>` (one address for the app and the API).
 - `CAREEROS_ALLOWED_EMAILS`: the two founders' emails. Empty means nobody can sign in.
 - `CAREEROS_SMTP_*` and `CAREEROS_MAIL_FROM`: from your email provider. Without them the API will not start.
