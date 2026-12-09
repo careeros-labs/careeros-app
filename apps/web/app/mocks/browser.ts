@@ -14,6 +14,9 @@ import type {
   FitOut,
   JobDetail,
   MeOut,
+  PassIn,
+  PassedJobsOut,
+  PassedOut,
   PreferencesInput,
   PreferencesOutput,
   ProfileOut,
@@ -36,12 +39,15 @@ import { SOURCES } from "./sources";
 import { makeSavedSearch } from "./saved-searches";
 import { makeEvent, timelineApi } from "./timeline";
 import { makeToday } from "./today";
-import { CONTRACT_JOB, JOBS as TEST_JOBS, searchPage } from "./jobs";
+import { CONTRACT_JOB, JOBS as TEST_JOBS, searchPage, toCard } from "./jobs";
 
 const JOBS = [...TEST_JOBS, CONTRACT_JOB];
 
 // Saved jobs live only in this page's memory, so a reload starts empty.
 const saved = new Map<string, ApplicationOut>();
+
+// Passes too: only in this page's memory.
+const passes = new Map<string, PassedOut>();
 
 // An e2e test sets this key to start as a new person who still has to accept the terms.
 const NEW_PERSON = "careeros.mock.new-person";
@@ -131,6 +137,7 @@ function withApplication(job: JobDetail): JobDetail {
     ...job,
     fit: fitFor(job),
     my_application: application ? { id: application.id, stage: application.stage } : null,
+    passed: passes.get(job.id) ?? null,
   };
 }
 
@@ -176,12 +183,27 @@ export const worker = setupWorker(
     const params = new URL(request.url).searchParams;
     const q = params.get("q")?.toLowerCase() ?? "";
     const terms = params.getAll("tax_terms");
+    const withPassed = params.get("include_passed") === "true";
     const found = JOBS.filter(
       (job) =>
+        (withPassed || !passes.has(job.id)) &&
         job.title.toLowerCase().includes(q) &&
         (terms.length === 0 || terms.some((t) => job.tax_terms.value?.some((v) => v === t))),
     );
     return HttpResponse.json(searchPage(found.map(withApplication)));
+  }),
+  http.get("/api/v1/jobs/passed", () => {
+    const items = JOBS.filter((job) => passes.has(job.id)).map(withApplication);
+    return HttpResponse.json<PassedJobsOut>({ items: items.map(toCard), next_cursor: null });
+  }),
+  http.post("/api/v1/jobs/:jobId/pass", async ({ request, params }) => {
+    const { reason = null, note = null } = (await request.json()) as PassIn;
+    passes.set(String(params.jobId), { reason, note, at: new Date().toISOString() });
+    return new HttpResponse(null, { status: 204 });
+  }),
+  http.delete("/api/v1/jobs/:jobId/pass", ({ params }) => {
+    passes.delete(String(params.jobId));
+    return new HttpResponse(null, { status: 204 });
   }),
   http.get("/api/v1/jobs/:jobId", ({ params }) => {
     const job = JOBS.find((j) => j.id === params.jobId);
@@ -309,7 +331,7 @@ export const worker = setupWorker(
     return HttpResponse.json(
       makeToday({
         new_matches: JOBS.map(withApplication)
-          .filter((job) => job.fit?.label === "excellent" && !job.my_application)
+          .filter((job) => job.fit?.label === "excellent" && !job.my_application && !job.passed)
           .slice(0, 5),
         interviews_soon: soon.flatMap((r) => {
           const job = [...saved.values()].find((a) => a.id === r.application_id)?.job;
@@ -362,6 +384,94 @@ export const worker = setupWorker(
     );
     return new HttpResponse(null, { status: 204 });
   }),
+  // Signal outcomes: fixed demo numbers.
+  http.get("/api/v1/insights/signals", ({ request }) =>
+    HttpResponse.json({
+      days: Number(new URL(request.url).searchParams.get("days") ?? 90),
+      applications: 9,
+      signals: [
+        {
+          signal: "fit",
+          title: "Fit",
+          groups: [
+            {
+              value: "excellent",
+              label: "Excellent fit",
+              sent: 5,
+              reply: {
+                numerator: 3,
+                denominator: 5,
+                rate: null,
+                wilson_low: null,
+                wilson_high: null,
+                enough_data: false,
+                maturity: "still_open",
+                text: "3 of 5",
+              },
+              interview: {
+                numerator: 2,
+                denominator: 5,
+                rate: null,
+                wilson_low: null,
+                wilson_high: null,
+                enough_data: false,
+                maturity: "still_open",
+                text: "2 of 5",
+              },
+              offer: {
+                numerator: 0,
+                denominator: 5,
+                rate: null,
+                wilson_low: null,
+                wilson_high: null,
+                enough_data: false,
+                maturity: "still_open",
+                text: "0 of 5",
+              },
+            },
+            {
+              value: "fair",
+              label: "Fair fit",
+              sent: 4,
+              reply: {
+                numerator: 1,
+                denominator: 4,
+                rate: null,
+                wilson_low: null,
+                wilson_high: null,
+                enough_data: false,
+                maturity: "still_open",
+                text: "1 of 4",
+              },
+              interview: {
+                numerator: 0,
+                denominator: 4,
+                rate: null,
+                wilson_low: null,
+                wilson_high: null,
+                enough_data: false,
+                maturity: "still_open",
+                text: "0 of 4",
+              },
+              offer: {
+                numerator: 0,
+                denominator: 4,
+                rate: null,
+                wilson_low: null,
+                wilson_high: null,
+                enough_data: false,
+                maturity: "still_open",
+                text: "0 of 4",
+              },
+            },
+          ],
+        },
+        { signal: "sponsorship", title: "Sponsorship in the posting", groups: [] },
+        { signal: "poster", title: "Who posted it", groups: [] },
+      ],
+      note: "Fit is scored with your profile as it is now, not as it was when you applied.",
+    }),
+  ),
   http.get("/api/v1/insights", ({ request }) => {
     const days = new URL(request.url).searchParams.get("days");
     return HttpResponse.json(

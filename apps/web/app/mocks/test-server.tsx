@@ -45,6 +45,19 @@ export const server = setupServer(
   http.get("/api/v1/sources/health", () => HttpResponse.json([])),
   // No proof kept, unless a test says otherwise.
   http.get("/api/v1/applications/:id/receipts", () => HttpResponse.json({ items: [] })),
+  // No applications sent, unless a test says otherwise.
+  http.get("/api/v1/insights/signals", ({ request }) =>
+    HttpResponse.json({
+      days: Number(new URL(request.url).searchParams.get("days") ?? 90),
+      applications: 0,
+      signals: [
+        { signal: "fit", title: "Fit", groups: [] },
+        { signal: "sponsorship", title: "Sponsorship in the posting", groups: [] },
+        { signal: "poster", title: "Who posted it", groups: [] },
+      ],
+      note: "Fit is scored with your profile as it is now, not as it was when you applied.",
+    }),
+  ),
   // Nothing to widen, unless a test says otherwise.
   http.get("/api/v1/insights/what-if", () =>
     HttpResponse.json({ days: 7, matches: 0, changes: [] }),

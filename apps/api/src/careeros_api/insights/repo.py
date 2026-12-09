@@ -20,7 +20,8 @@ NOT_SENT = ["saved", "withdrawn"]
 # sent: when it was applied for. A job moved straight from Saved to a later stage was sent by
 # then, even though applied_at stays empty.
 _QUERY = """
-SELECT a.stage, a.created_at, t.sent, t.first_reply_at, t.interview_at, t.offer_at, j.source,
+SELECT a.job_id, a.stage, a.created_at, t.sent, t.first_reply_at, t.interview_at, t.offer_at,
+  j.source,
   f.facts->'tax_terms'->'value' AS tax_terms, f.facts->'poster_kind'->>'value' AS poster_kind
 FROM applications a
 JOIN LATERAL (

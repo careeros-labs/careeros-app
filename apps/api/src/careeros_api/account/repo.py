@@ -78,6 +78,19 @@ async def captured_jobs(conn: AsyncConnection, workspace_id: UUID) -> list[dict[
         return await cur.fetchall()
 
 
+async def passed_jobs(
+    conn: AsyncConnection, workspace_id: UUID, user_id: UUID
+) -> list[dict[str, Any]]:
+    """Jobs the person said are not for them, with their reason and note."""
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(
+            "SELECT job_id, reason, note, passed_at FROM passed_jobs"
+            " WHERE workspace_id = %s AND user_id = %s ORDER BY passed_at",
+            (workspace_id, user_id),
+        )
+        return await cur.fetchall()
+
+
 async def add_deletion(conn: AsyncConnection, workspace_id: UUID, user_id: UUID) -> None:
     """A second request while one is open changes nothing (a double click)."""
     await conn.execute(
