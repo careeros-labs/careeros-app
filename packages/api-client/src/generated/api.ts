@@ -275,6 +275,107 @@ export interface Breakdown {
   key: string;
 }
 
+export interface LinkedApplication {
+  application_id: string;
+  job: ApplicationJobOut;
+}
+
+export type PromiseOutWhoOwes = typeof PromiseOutWhoOwes[keyof typeof PromiseOutWhoOwes];
+
+
+export const PromiseOutWhoOwes = {
+  me: 'me',
+  them: 'them',
+} as const;
+
+export interface PromiseOut {
+  call_id: string;
+  created_at: string;
+  done_at: string | null;
+  due_on: string | null;
+  id: string;
+  text: string;
+  version: number;
+  who_owes: PromiseOutWhoOwes;
+}
+
+export interface CallOut {
+  applications: LinkedApplication[];
+  called_at: string;
+  contact_id: string;
+  created_at: string;
+  id: string;
+  notes: string | null;
+  promises: PromiseOut[];
+  rtr_given: boolean | null;
+  told_availability: string | null;
+  told_rate: string | null;
+  version: number;
+}
+
+/**
+ * What the user told this contact last, and the different value told before it, if any.
+ */
+export interface ToldOut {
+  before: string | null;
+  called_at: string;
+  value: string;
+}
+
+export interface ToldSummary {
+  availability: ToldOut | null;
+  rate: ToldOut | null;
+}
+
+/**
+ * Before a call: the applications with this contact (linked or talked about) and their
+ * stages, the last call, open promises (oldest due first) and what the user told them.
+ */
+export interface BriefingOut {
+  applications: ApplicationOut[];
+  last_call: CallOut | null;
+  open_promises: PromiseOut[];
+  told: ToldSummary;
+}
+
+export type PromiseInWhoOwes = typeof PromiseInWhoOwes[keyof typeof PromiseInWhoOwes];
+
+
+export const PromiseInWhoOwes = {
+  me: 'me',
+  them: 'them',
+} as const;
+
+export interface PromiseIn {
+  due_on?: string | null;
+  /**
+     * @minLength 1
+     * @maxLength 300
+     */
+  text: string;
+  who_owes: PromiseInWhoOwes;
+}
+
+/**
+ * called_at needs its offset ("…-06:00" or "…Z"). rtr_given null = not discussed.
+ * application_ids: the workspace's own applications the call was about.
+ */
+export interface CallIn {
+  /** @maxItems 10 */
+  application_ids?: string[];
+  called_at: string;
+  notes?: string | null;
+  /** @maxItems 10 */
+  promises?: PromiseIn[];
+  rtr_given?: boolean | null;
+  told_availability?: string | null;
+  told_rate?: string | null;
+}
+
+export interface CallListOut {
+  items: CallOut[];
+}
+
 /**
  * The page's JobPosting fields (schema.org JSON-LD) as the browser extension read them.
  */
@@ -1451,11 +1552,6 @@ export interface JobSearchOut {
   next_cursor: string | null;
 }
 
-export interface LinkedApplication {
-  application_id: string;
-  job: ApplicationJobOut;
-}
-
 export interface MailConnectOut {
   /** Open this page (a full-page visit) to ask Google */
   authorization_url: string;
@@ -2171,6 +2267,10 @@ export interface ProfileOut {
   id: string;
   is_default: boolean;
   name: string;
+}
+
+export interface PromiseUpdateIn {
+  done: boolean;
 }
 
 /**
@@ -5191,6 +5291,82 @@ export function useGetAuthOptions<TData = Awaited<ReturnType<typeof getAuthOptio
 
 
 
+export const getDeleteCallUrl = (callId: string,) => {
+
+
+
+
+  return `/api/v1/calls/${callId}`
+}
+
+/**
+ * Removes the call with its promises; the contact and the applications stay.
+ * @summary Delete Call
+ */
+export const deleteCall = async (callId: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getDeleteCallUrl(callId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteCallMutationKey = () => ['deleteCall'] as const;
+
+export const getDeleteCallMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteCall>>, TError,DeleteCallMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteCall>>, TError,DeleteCallMutationVariables, TContext> => {
+
+const mutationKey = getDeleteCallMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteCall>>, DeleteCallMutationVariables> = (props) => {
+          const {callId} = props ?? {};
+
+          return  deleteCall(callId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteCallMutationResult = NonNullable<Awaited<ReturnType<typeof deleteCall>>>
+
+    export type DeleteCallMutationError = ErrorOut
+    export type DeleteCallMutationVariables = {callId: string}
+
+    /**
+ * Removes the call with its promises; the contact and the applications stay.
+ * @summary Delete Call
+ */
+export const useDeleteCall = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteCall>>, TError,DeleteCallMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteCall>>,
+        TError,
+        DeleteCallMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteCallMutationOptions(options), queryClient);
+    }
+
 export const getListPeopleUrl = (params?: ListPeopleParams,) => {
   const normalizedParams = new URLSearchParams();
 
@@ -5640,6 +5816,322 @@ export const useUpdatePerson = <TError = ErrorOut,
         TContext
       > => {
       return useMutation(getUpdatePersonMutationOptions(options), queryClient);
+    }
+
+export const getGetCallBriefingUrl = (contactId: string,) => {
+
+
+
+
+  return `/api/v1/contacts/${contactId}/briefing`
+}
+
+/**
+ * Before a call: applications with stages, the last call, open promises and what the user
+ * told this contact last (with the different value told before it).
+ * @summary Get Call Briefing
+ */
+export const getCallBriefing = async (contactId: string, options?: Parameters<typeof apiFetch>[1]): Promise<BriefingOut> => {
+
+  return apiFetch<BriefingOut>(getGetCallBriefingUrl(contactId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetCallBriefingQueryKey = (contactId: string,) => {
+    return [
+    `/api/v1/contacts/${contactId}/briefing`
+    ] as const;
+    }
+
+
+export const getGetCallBriefingQueryOptions = <TData = Awaited<ReturnType<typeof getCallBriefing>>, TError = ErrorOut>(contactId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCallBriefing>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetCallBriefingQueryKey(contactId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCallBriefing>>> = ({ signal }) => getCallBriefing(contactId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: contactId !== null && contactId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCallBriefing>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetCallBriefingQueryResult = NonNullable<Awaited<ReturnType<typeof getCallBriefing>>>
+export type GetCallBriefingQueryError = ErrorOut
+
+
+/**
+ * Before a call: applications with stages, the last call, open promises and what the user
+ * told this contact last (with the different value told before it).
+ * @summary Get Call Briefing
+ */
+export function useGetCallBriefing<TData = Awaited<ReturnType<typeof getCallBriefing>>, TError = ErrorOut>(
+ contactId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCallBriefing>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getCallBriefing>>,
+          TError,
+          Awaited<ReturnType<typeof getCallBriefing>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Before a call: applications with stages, the last call, open promises and what the user
+ * told this contact last (with the different value told before it).
+ * @summary Get Call Briefing
+ */
+export function useGetCallBriefing<TData = Awaited<ReturnType<typeof getCallBriefing>>, TError = ErrorOut>(
+ contactId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCallBriefing>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getCallBriefing>>,
+          TError,
+          Awaited<ReturnType<typeof getCallBriefing>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Before a call: applications with stages, the last call, open promises and what the user
+ * told this contact last (with the different value told before it).
+ * @summary Get Call Briefing
+ */
+export function useGetCallBriefing<TData = Awaited<ReturnType<typeof getCallBriefing>>, TError = ErrorOut>(
+ contactId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCallBriefing>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Before a call: applications with stages, the last call, open promises and what the user
+ * told this contact last (with the different value told before it).
+ * @summary Get Call Briefing
+ */
+export function useGetCallBriefing<TData = Awaited<ReturnType<typeof getCallBriefing>>, TError = ErrorOut>(
+ contactId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCallBriefing>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetCallBriefingQueryOptions(contactId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListCallsUrl = (contactId: string,) => {
+
+
+
+
+  return `/api/v1/contacts/${contactId}/calls`
+}
+
+/**
+ * This contact's calls, newest first (at most 100).
+ * @summary List Calls
+ */
+export const listCalls = async (contactId: string, options?: Parameters<typeof apiFetch>[1]): Promise<CallListOut> => {
+
+  return apiFetch<CallListOut>(getListCallsUrl(contactId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListCallsQueryKey = (contactId: string,) => {
+    return [
+    `/api/v1/contacts/${contactId}/calls`
+    ] as const;
+    }
+
+
+export const getListCallsQueryOptions = <TData = Awaited<ReturnType<typeof listCalls>>, TError = ErrorOut>(contactId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCalls>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListCallsQueryKey(contactId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listCalls>>> = ({ signal }) => listCalls(contactId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: contactId !== null && contactId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listCalls>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListCallsQueryResult = NonNullable<Awaited<ReturnType<typeof listCalls>>>
+export type ListCallsQueryError = ErrorOut
+
+
+/**
+ * This contact's calls, newest first (at most 100).
+ * @summary List Calls
+ */
+export function useListCalls<TData = Awaited<ReturnType<typeof listCalls>>, TError = ErrorOut>(
+ contactId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCalls>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listCalls>>,
+          TError,
+          Awaited<ReturnType<typeof listCalls>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * This contact's calls, newest first (at most 100).
+ * @summary List Calls
+ */
+export function useListCalls<TData = Awaited<ReturnType<typeof listCalls>>, TError = ErrorOut>(
+ contactId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCalls>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listCalls>>,
+          TError,
+          Awaited<ReturnType<typeof listCalls>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * This contact's calls, newest first (at most 100).
+ * @summary List Calls
+ */
+export function useListCalls<TData = Awaited<ReturnType<typeof listCalls>>, TError = ErrorOut>(
+ contactId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCalls>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * This contact's calls, newest first (at most 100).
+ * @summary List Calls
+ */
+export function useListCalls<TData = Awaited<ReturnType<typeof listCalls>>, TError = ErrorOut>(
+ contactId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCalls>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListCallsQueryOptions(contactId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getLogCallUrl = (contactId: string,) => {
+
+
+
+
+  return `/api/v1/contacts/${contactId}/calls`
+}
+
+/**
+ * A call with this contact, after it happened: notes, what the user told them (rate,
+ * availability), whether an RTR was given, and promises (who owes what by when).
+ * Optional Idempotency-Key (a UUID): the same key again gives the first call, 200 and
+ * Idempotent-Replayed: true; the same key with another request is 422 idempotency_key_reused.
+ * @summary Log Call
+ */
+export const logCall = async (contactId: string,
+    callIn: CallIn, options?: Parameters<typeof apiFetch>[1]): Promise<CallOut> => {
+
+  return apiFetch<CallOut>(getLogCallUrl(contactId),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(callIn)
+  }
+);}
+
+
+
+
+
+export const getLogCallMutationKey = () => ['logCall'] as const;
+
+export const getLogCallMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof logCall>>, TError,LogCallMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof logCall>>, TError,LogCallMutationVariables, TContext> => {
+
+const mutationKey = getLogCallMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof logCall>>, LogCallMutationVariables> = (props) => {
+          const {contactId,data} = props ?? {};
+
+          return  logCall(contactId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type LogCallMutationResult = NonNullable<Awaited<ReturnType<typeof logCall>>>
+    export type LogCallMutationBody = CallIn
+    export type LogCallMutationError = ErrorOut
+    export type LogCallMutationVariables = {contactId: string;data: CallIn}
+
+    /**
+ * A call with this contact, after it happened: notes, what the user told them (rate,
+ * availability), whether an RTR was given, and promises (who owes what by when).
+ * Optional Idempotency-Key (a UUID): the same key again gives the first call, 200 and
+ * Idempotent-Replayed: true; the same key with another request is 422 idempotency_key_reused.
+ * @summary Log Call
+ */
+export const useLogCall = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof logCall>>, TError,LogCallMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof logCall>>,
+        TError,
+        LogCallMutationVariables,
+        TContext
+      > => {
+      return useMutation(getLogCallMutationOptions(options), queryClient);
     }
 
 export const getListContractsUrl = (params?: ListContractsParams,) => {
@@ -12294,6 +12786,83 @@ export const usePutPreferences = <TError = ErrorOut,
         TContext
       > => {
       return useMutation(getPutPreferencesMutationOptions(options), queryClient);
+    }
+
+export const getUpdatePromiseUrl = (promiseId: string,) => {
+
+
+
+
+  return `/api/v1/promises/${promiseId}`
+}
+
+/**
+ * done true marks it done (the first time counts); false opens it again.
+ * @summary Update Promise
+ */
+export const updatePromise = async (promiseId: string,
+    promiseUpdateIn: PromiseUpdateIn, options?: Parameters<typeof apiFetch>[1]): Promise<PromiseOut> => {
+
+  return apiFetch<PromiseOut>(getUpdatePromiseUrl(promiseId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(promiseUpdateIn)
+  }
+);}
+
+
+
+
+
+export const getUpdatePromiseMutationKey = () => ['updatePromise'] as const;
+
+export const getUpdatePromiseMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updatePromise>>, TError,UpdatePromiseMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updatePromise>>, TError,UpdatePromiseMutationVariables, TContext> => {
+
+const mutationKey = getUpdatePromiseMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updatePromise>>, UpdatePromiseMutationVariables> = (props) => {
+          const {promiseId,data} = props ?? {};
+
+          return  updatePromise(promiseId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdatePromiseMutationResult = NonNullable<Awaited<ReturnType<typeof updatePromise>>>
+    export type UpdatePromiseMutationBody = PromiseUpdateIn
+    export type UpdatePromiseMutationError = ErrorOut
+    export type UpdatePromiseMutationVariables = {promiseId: string;data: PromiseUpdateIn}
+
+    /**
+ * done true marks it done (the first time counts); false opens it again.
+ * @summary Update Promise
+ */
+export const useUpdatePromise = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updatePromise>>, TError,UpdatePromiseMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updatePromise>>,
+        TError,
+        UpdatePromiseMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdatePromiseMutationOptions(options), queryClient);
     }
 
 export const getConvertRateUrl = () => {

@@ -16,6 +16,7 @@ import { LoadError } from "../../lib/load-error";
 import { SafeLink } from "../../lib/safe-link";
 import { fieldsOf, ROLE_LABELS } from "./person-form";
 import { PersonForm } from "./person-form-fields";
+import { CallsSection } from "./calls-section";
 import { LinkedApplications } from "./linked-applications";
 
 // Same words as applications/stage-select.tsx; features do not import each other.
@@ -123,6 +124,7 @@ function Person({ person }: { person: PersonOut }) {
           </div>
         </>
       )}
+      <CallsSection person={person} />
       <LinkedApplications
         person={person}
         saving={links.isPending}
