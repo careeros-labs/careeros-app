@@ -15,6 +15,8 @@ from careeros_api.jobs.schemas import (
     CompanyOut,
     EmploymentFact,
     EmploymentType,
+    FitOut,
+    FitReason,
     JobCard,
     JobDetail,
     JobSearchOut,
@@ -26,9 +28,11 @@ from careeros_api.jobs.schemas import (
     TextFact,
     Workplace,
 )
+from careeros_api.matching import score
 from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.errors import NotFoundError
 from careeros_api.platform.pagination import read_cursor, write_cursor
+from careeros_api.profile import default_preferences
 
 
 async def search(
@@ -43,9 +47,10 @@ async def search(
         rows, total = await repo.search_jobs(conn, filters, after, limit + 1)
         page = rows[:limit]
         mine = await my_applications(conn, who.workspace_id, [row["id"] for row in page])
+        prefs = await default_preferences(conn, who.workspace_id)
     more = len(rows) > limit
     return JobSearchOut(
-        items=[_card(row, mine.get(row["id"])) for row in page],
+        items=[_card(row, mine.get(row["id"]), prefs) for row in page],
         next_cursor=_next_cursor(page) if more else None,
         approx_total=total,
     )
@@ -55,9 +60,10 @@ async def get(pool: AsyncConnectionPool, who: Principal, job_id: UUID) -> JobDet
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         row = await repo.get_job(conn, job_id)
         mine = await my_applications(conn, who.workspace_id, [job_id]) if row else {}
+        prefs = await default_preferences(conn, who.workspace_id)
     if row is None:
         raise NotFoundError
-    card = _card(row, mine.get(job_id))
+    card = _card(row, mine.get(job_id), prefs)
     opened = row["posted_at"] or row["first_seen_at"]
     return JobDetail(
         **card.model_dump(),
@@ -68,7 +74,7 @@ async def get(pool: AsyncConnectionPool, who: Principal, job_id: UUID) -> JobDet
     )
 
 
-def _card(row: dict[str, Any], mine: MyApplication | None) -> JobCard:
+def _card(row: dict[str, Any], mine: MyApplication | None, prefs: dict[str, Any] | None) -> JobCard:
     facts: dict[str, Any] = row["facts"]
     company = (
         CompanyOut(id=row["company_id"], name=row["company_name"], kind="unknown")
@@ -76,7 +82,7 @@ def _card(row: dict[str, Any], mine: MyApplication | None) -> JobCard:
         else None
     )
     places = _value(facts.get("location"))
-    return JobCard(
+    card = JobCard(
         id=row["id"],
         title=row["title"],
         company=company,
@@ -92,6 +98,16 @@ def _card(row: dict[str, Any], mine: MyApplication | None) -> JobCard:
         closed=row["status"] != "active",
         my_application=mine,
     )
+    if prefs is None:
+        return card
+    # Fit reads the same facts the card shows, so a reason never cites something the user can't see.
+    result = score(prefs, card.title, row.get("raw_text") or "", card.model_dump(mode="json"))
+    card.fit = FitOut(
+        score=result.score,
+        label=result.label,
+        reasons=[FitReason(fact=p.name, status=p.status, text=p.reason) for p in result.parts],
+    )
+    return card
 
 
 def _value(stored: Any) -> Any:
