@@ -11,8 +11,9 @@ from careeros_api.profile import Phone
 PersonRole = Literal[
     "recruiter", "vendor_rep", "hiring_manager", "referral", "interviewer", "other"
 ]
-# Where the details came from. Only typed by the user for now; mail and imports come later.
-PersonSource = Literal["manual"]
+# Where the details came from: typed by the user, or their own LinkedIn data export.
+PersonSource = Literal["manual", "linkedin_export"]
+ImportStatus = Literal["new", "existing", "bad"]
 
 # Ported from careeros network/desk.py (LIMITS and EMAIL): the same lengths and email shape.
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
@@ -119,3 +120,38 @@ class PersonOut(BaseModel):
 class PersonListOut(BaseModel):
     items: list[PersonOut]
     next_cursor: str | None
+
+
+class ImportRowOut(BaseModel):
+    """One connection of the file. existing = already a contact (same LinkedIn page or email) or
+    earlier in the same file; bad = cannot be imported, `reason` says why."""
+
+    line: int
+    status: ImportStatus
+    name: str
+    company: str | None
+    title: str | None
+    email: str | None
+    linkedin_url: str | None
+    reason: str | None
+
+
+class ImportCounts(BaseModel):
+    new: int
+    existing: int
+    bad: int
+
+
+class ImportPreviewOut(BaseModel):
+    """has_contact_columns false: an export without email, company and position (made from
+    20 Dec 2026)."""
+
+    rows: list[ImportRowOut]
+    counts: ImportCounts
+    has_contact_columns: bool
+
+
+class ImportResultOut(BaseModel):
+    created: int
+    existing: int
+    bad: int

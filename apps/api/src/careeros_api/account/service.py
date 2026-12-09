@@ -38,6 +38,7 @@ from careeros_api.profile import (
     list_resumes,
     resume_lines,
 )
+from careeros_api.referrals import every_referral
 
 EXPORT_LIFETIME = timedelta(hours=24)
 # An export not ready by then counts as failed; the person may ask again.
@@ -139,6 +140,7 @@ async def build_export(pool: AsyncConnectionPool, kek: Kek, who: Principal, now:
         "captured_jobs": captured,
         "contacts": await _contacts(pool, kek, who),
         "calls": [c.model_dump(mode="json") for c in await every_call(pool, kek, who)],
+        "referrals": [r.model_dump(mode="json") for r in await every_referral(pool, kek, who)],
     }
     return json.dumps(data, ensure_ascii=False, indent=2, default=_plain).encode()
 

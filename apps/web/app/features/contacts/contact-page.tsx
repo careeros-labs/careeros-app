@@ -18,6 +18,7 @@ import { fieldsOf, ROLE_LABELS } from "./person-form";
 import { PersonForm } from "./person-form-fields";
 import { CallsSection } from "./calls-section";
 import { LinkedApplications } from "./linked-applications";
+import { ReferralsSection } from "./referrals-section";
 
 // Same words as applications/stage-select.tsx; features do not import each other.
 const CHANGED_ELSEWHERE = "This changed in another tab or device. Reload to see the latest.";
@@ -125,6 +126,7 @@ function Person({ person }: { person: PersonOut }) {
         </>
       )}
       <CallsSection person={person} />
+      <ReferralsSection person={person} />
       <LinkedApplications
         person={person}
         saving={links.isPending}

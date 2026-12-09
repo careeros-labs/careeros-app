@@ -34,6 +34,7 @@ import { ANSWER_KEYS } from "../features/profile/answers";
 import { applicationPage, makeApplication } from "./applications";
 import { callsApi } from "./calls";
 import { peopleApi } from "./contacts";
+import { referralsApi } from "./referrals";
 import { INSIGHTS } from "./insights";
 import { moneyApi } from "./money";
 import { networkApi } from "./network";
@@ -70,6 +71,10 @@ let profiles: ProfileOut[] = [];
 const jobOfApplication = (id: string) => [...saved.values()].find((a) => a.id === id)?.job;
 const rounds = roundsApi(jobOfApplication);
 const people = peopleApi(jobOfApplication);
+const referrals = referralsApi(
+  (id) => people.people.find((p) => p.id === id)?.name,
+  jobOfApplication,
+);
 const calls = callsApi(
   (id) => [...saved.values()].find((a) => a.id === id),
   (contactId) =>
@@ -480,6 +485,7 @@ export const worker = setupWorker(
   ...moneyApi().handlers,
   ...people.handlers,
   ...calls.handlers,
+  ...referrals.handlers,
   http.get("/api/v1/saved-searches", () => HttpResponse.json(searches)),
   http.post("/api/v1/saved-searches", async ({ request }) => {
     const body = (await request.json()) as SavedSearchIn;

@@ -10,6 +10,7 @@ import { Link } from "react-router";
 
 import { SecondaryButton } from "../../components/button";
 import { LoadError } from "../../lib/load-error";
+import { LinkedinImport } from "./linkedin-import";
 import { BLANK_PERSON, ROLE_LABELS } from "./person-form";
 import { PersonForm } from "./person-form-fields";
 
@@ -89,6 +90,7 @@ function PeopleTable({ people }: { people: PersonOut[] }) {
 export function ContactsTab() {
   const people = useListPeople({ limit: LIMIT });
   const [adding, setAdding] = useState(false);
+  const [importing, setImporting] = useState(false);
 
   let body;
   if (people.isPending) body = <p className="text-muted">Loading contacts…</p>;
@@ -116,10 +118,14 @@ export function ContactsTab() {
       {adding ? (
         <AddPerson onDone={() => setAdding(false)} />
       ) : (
-        <div>
+        <div className="flex flex-wrap gap-2">
           <SecondaryButton onClick={() => setAdding(true)}>Add a contact</SecondaryButton>
+          <SecondaryButton aria-expanded={importing} onClick={() => setImporting(!importing)}>
+            Import from LinkedIn
+          </SecondaryButton>
         </div>
       )}
+      {importing && <LinkedinImport />}
       {body}
     </section>
   );

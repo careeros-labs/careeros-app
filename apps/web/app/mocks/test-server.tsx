@@ -50,6 +50,8 @@ export const server = setupServer(
   // No account deletion waiting.
   http.get("/api/v1/me/deletion", () => HttpResponse.json(null)),
   http.get("/api/v1/mail/status", () => HttpResponse.json(NO_MAILBOX)),
+  // No referral asks, unless a test says otherwise.
+  http.get("/api/v1/referrals", () => HttpResponse.json({ items: [] })),
 );
 beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 afterEach(() => {

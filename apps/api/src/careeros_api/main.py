@@ -37,6 +37,7 @@ from careeros_api.platform.db import make_pool
 from careeros_api.platform.logs import drop_query_strings
 from careeros_api.platform.mail import Mailer, mailer_for
 from careeros_api.profile.router import router as profile_router
+from careeros_api.referrals.router import router as referrals_router
 from careeros_api.rtr.router import router as rtr_router
 from careeros_api.security_headers import SecurityHeaders
 from careeros_api.settings import Settings, get_settings
@@ -152,6 +153,7 @@ def create_app(
     app.include_router(plan_router, responses=errors.COUNTED)
     app.include_router(contacts_router, responses=errors.COUNTED)
     app.include_router(calls_router, responses=errors.COUNTED)
+    app.include_router(referrals_router, responses=errors.COUNTED)
     app.include_router(account_router, responses=errors.COUNTED)
     app.include_router(mail_router, responses=errors.COUNTED)
     app.include_router(rtr_router, responses=errors.COUNTED)

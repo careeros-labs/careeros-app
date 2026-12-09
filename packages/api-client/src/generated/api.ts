@@ -239,6 +239,14 @@ export interface BenchCase {
   yearly_value: string;
 }
 
+export interface BodyImportLinkedin {
+  file: Blob | File;
+}
+
+export interface BodyPreviewLinkedinImport {
+  file: Blob | File;
+}
+
 export interface BodyUploadResume {
   file: Blob | File;
 }
@@ -520,6 +528,11 @@ export interface ContactDetails {
   state?: string | null;
   website_url?: string | null;
   years_experience?: number | null;
+}
+
+export interface ContactRef {
+  id: string;
+  name: string;
 }
 
 export interface ExtensionOut {
@@ -1058,6 +1071,52 @@ export interface HTTPValidationError {
 export interface Health {
   status: string;
   version: string;
+}
+
+export interface ImportCounts {
+  bad: number;
+  existing: number;
+  new: number;
+}
+
+export type ImportRowOutStatus = typeof ImportRowOutStatus[keyof typeof ImportRowOutStatus];
+
+
+export const ImportRowOutStatus = {
+  new: 'new',
+  existing: 'existing',
+  bad: 'bad',
+} as const;
+
+/**
+ * One connection of the file. existing = already a contact (same LinkedIn page or email) or
+ * earlier in the same file; bad = cannot be imported, `reason` says why.
+ */
+export interface ImportRowOut {
+  company: string | null;
+  email: string | null;
+  line: number;
+  linkedin_url: string | null;
+  name: string;
+  reason: string | null;
+  status: ImportRowOutStatus;
+  title: string | null;
+}
+
+/**
+ * has_contact_columns false: an export without email, company and position (made from
+ * 20 Dec 2026).
+ */
+export interface ImportPreviewOut {
+  counts: ImportCounts;
+  has_contact_columns: boolean;
+  rows: ImportRowOut[];
+}
+
+export interface ImportResultOut {
+  bad: number;
+  created: number;
+  existing: number;
 }
 
 /**
@@ -1898,6 +1957,14 @@ export const PersonOutRole = {
   other: 'other',
 } as const;
 
+export type PersonOutSource = typeof PersonOutSource[keyof typeof PersonOutSource];
+
+
+export const PersonOutSource = {
+  manual: 'manual',
+  linkedin_export: 'linkedin_export',
+} as const;
+
 export interface PersonOut {
   applications: LinkedApplication[];
   company: string | null;
@@ -1910,7 +1977,7 @@ export interface PersonOut {
   notes: string | null;
   phone: string | null;
   role: PersonOutRole;
-  source: 'manual';
+  source: PersonOutSource;
   tags: string[];
   title: string | null;
   updated_at: string;
@@ -2324,6 +2391,80 @@ export interface RateConvertOut {
   cases: BenchCase[];
   from_tax_type: RateConvertOutFromTaxType;
   note: string;
+}
+
+export type ReferralInStatus = typeof ReferralInStatus[keyof typeof ReferralInStatus];
+
+
+export const ReferralInStatus = {
+  asked: 'asked',
+  agreed: 'agreed',
+  submitted: 'submitted',
+  declined: 'declined',
+  no_answer: 'no_answer',
+} as const;
+
+/**
+ * To an application of the workspace, or to a company by name (at least one).
+ */
+export interface ReferralIn {
+  application_id?: string | null;
+  asked_on: string;
+  company?: string | null;
+  note?: string | null;
+  status?: ReferralInStatus;
+  thank_you_on?: string | null;
+}
+
+export type ReferralOutStatus = typeof ReferralOutStatus[keyof typeof ReferralOutStatus];
+
+
+export const ReferralOutStatus = {
+  asked: 'asked',
+  agreed: 'agreed',
+  submitted: 'submitted',
+  declined: 'declined',
+  no_answer: 'no_answer',
+} as const;
+
+export interface ReferralOut {
+  application: LinkedApplication | null;
+  asked_on: string;
+  company: string | null;
+  contact: ContactRef;
+  created_at: string;
+  id: string;
+  note: string | null;
+  status: ReferralOutStatus;
+  thank_you_on: string | null;
+  thanked_at: string | null;
+  updated_at: string;
+  version: number;
+}
+
+export interface ReferralListOut {
+  items: ReferralOut[];
+}
+
+export type ReferralUpdateInStatus = typeof ReferralUpdateInStatus[keyof typeof ReferralUpdateInStatus] | null;
+
+
+export const ReferralUpdateInStatus = {
+  asked: 'asked',
+  agreed: 'agreed',
+  submitted: 'submitted',
+  declined: 'declined',
+  no_answer: 'no_answer',
+} as const;
+
+/**
+ * Only the fields sent change. thanked true stamps the thank-you as sent; false clears it.
+ */
+export interface ReferralUpdateIn {
+  note?: string | null;
+  status?: ReferralUpdateInStatus;
+  thank_you_on?: string | null;
+  thanked?: boolean | null;
 }
 
 export interface ReminderDraftOut {
@@ -3433,6 +3574,11 @@ export type PutPlanParams = {
 export type MarkFindableParams = {
   /** @maxLength 64 */
   tz?: string;
+};
+
+export type ListReferralsParams = {
+  contact_id?: string | null;
+  open?: boolean;
 };
 
 export type ListRemindersParams = {
@@ -5564,6 +5710,166 @@ export const useCreatePerson = <TError = ErrorOut,
       return useMutation(getCreatePersonMutationOptions(options), queryClient);
     }
 
+export const getImportLinkedinUrl = () => {
+
+
+
+
+  return `/api/v1/contacts/import/linkedin`
+}
+
+/**
+ * The same file again: its new rows become contacts (source linkedin_export, role other).
+ * Running it twice adds nobody twice.
+ * @summary Import Linkedin
+ */
+export const importLinkedin = async (bodyImportLinkedin: BodyImportLinkedin, options?: Parameters<typeof apiFetch>[1]): Promise<ImportResultOut> => {
+    const formData = new FormData();
+formData.append(`file`, bodyImportLinkedin.file);
+
+  return apiFetch<ImportResultOut>(getImportLinkedinUrl(),
+  {
+    ...options,
+    method: 'POST'
+    ,
+    body: formData
+  }
+);}
+
+
+
+
+
+export const getImportLinkedinMutationKey = () => ['importLinkedin'] as const;
+
+export const getImportLinkedinMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importLinkedin>>, TError,ImportLinkedinMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof importLinkedin>>, TError,ImportLinkedinMutationVariables, TContext> => {
+
+const mutationKey = getImportLinkedinMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof importLinkedin>>, ImportLinkedinMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  importLinkedin(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ImportLinkedinMutationResult = NonNullable<Awaited<ReturnType<typeof importLinkedin>>>
+    export type ImportLinkedinMutationBody = BodyImportLinkedin
+    export type ImportLinkedinMutationError = ErrorOut
+    export type ImportLinkedinMutationVariables = {data: BodyImportLinkedin}
+
+    /**
+ * The same file again: its new rows become contacts (source linkedin_export, role other).
+ * Running it twice adds nobody twice.
+ * @summary Import Linkedin
+ */
+export const useImportLinkedin = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importLinkedin>>, TError,ImportLinkedinMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof importLinkedin>>,
+        TError,
+        ImportLinkedinMutationVariables,
+        TContext
+      > => {
+      return useMutation(getImportLinkedinMutationOptions(options), queryClient);
+    }
+
+export const getPreviewLinkedinImportUrl = () => {
+
+
+
+
+  return `/api/v1/contacts/import/linkedin/preview`
+}
+
+/**
+ * Connections.csv from the user's own LinkedIn data export (at most 2 MB and 5,000 rows):
+ * each row new, existing or bad. Nothing is stored; LinkedIn is never contacted.
+ * @summary Preview Linkedin Import
+ */
+export const previewLinkedinImport = async (bodyPreviewLinkedinImport: BodyPreviewLinkedinImport, options?: Parameters<typeof apiFetch>[1]): Promise<ImportPreviewOut> => {
+    const formData = new FormData();
+formData.append(`file`, bodyPreviewLinkedinImport.file);
+
+  return apiFetch<ImportPreviewOut>(getPreviewLinkedinImportUrl(),
+  {
+    ...options,
+    method: 'POST'
+    ,
+    body: formData
+  }
+);}
+
+
+
+
+
+export const getPreviewLinkedinImportMutationKey = () => ['previewLinkedinImport'] as const;
+
+export const getPreviewLinkedinImportMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewLinkedinImport>>, TError,PreviewLinkedinImportMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof previewLinkedinImport>>, TError,PreviewLinkedinImportMutationVariables, TContext> => {
+
+const mutationKey = getPreviewLinkedinImportMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof previewLinkedinImport>>, PreviewLinkedinImportMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  previewLinkedinImport(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PreviewLinkedinImportMutationResult = NonNullable<Awaited<ReturnType<typeof previewLinkedinImport>>>
+    export type PreviewLinkedinImportMutationBody = BodyPreviewLinkedinImport
+    export type PreviewLinkedinImportMutationError = ErrorOut
+    export type PreviewLinkedinImportMutationVariables = {data: BodyPreviewLinkedinImport}
+
+    /**
+ * Connections.csv from the user's own LinkedIn data export (at most 2 MB and 5,000 rows):
+ * each row new, existing or bad. Nothing is stored; LinkedIn is never contacted.
+ * @summary Preview Linkedin Import
+ */
+export const usePreviewLinkedinImport = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewLinkedinImport>>, TError,PreviewLinkedinImportMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof previewLinkedinImport>>,
+        TError,
+        PreviewLinkedinImportMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPreviewLinkedinImportMutationOptions(options), queryClient);
+    }
+
 export const getDeletePersonUrl = (contactId: string,) => {
 
 
@@ -6132,6 +6438,85 @@ export const useLogCall = <TError = ErrorOut,
         TContext
       > => {
       return useMutation(getLogCallMutationOptions(options), queryClient);
+    }
+
+export const getCreateReferralUrl = (contactId: string,) => {
+
+
+
+
+  return `/api/v1/contacts/${contactId}/referrals`
+}
+
+/**
+ * The user asked this contact for a referral to an application or a company. Nothing is
+ * sent: the user asks them in their own words.
+ * @summary Create Referral
+ */
+export const createReferral = async (contactId: string,
+    referralIn: ReferralIn, options?: Parameters<typeof apiFetch>[1]): Promise<ReferralOut> => {
+
+  return apiFetch<ReferralOut>(getCreateReferralUrl(contactId),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(referralIn)
+  }
+);}
+
+
+
+
+
+export const getCreateReferralMutationKey = () => ['createReferral'] as const;
+
+export const getCreateReferralMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createReferral>>, TError,CreateReferralMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createReferral>>, TError,CreateReferralMutationVariables, TContext> => {
+
+const mutationKey = getCreateReferralMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createReferral>>, CreateReferralMutationVariables> = (props) => {
+          const {contactId,data} = props ?? {};
+
+          return  createReferral(contactId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateReferralMutationResult = NonNullable<Awaited<ReturnType<typeof createReferral>>>
+    export type CreateReferralMutationBody = ReferralIn
+    export type CreateReferralMutationError = ErrorOut
+    export type CreateReferralMutationVariables = {contactId: string;data: ReferralIn}
+
+    /**
+ * The user asked this contact for a referral to an application or a company. Nothing is
+ * sent: the user asks them in their own words.
+ * @summary Create Referral
+ */
+export const useCreateReferral = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createReferral>>, TError,CreateReferralMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createReferral>>,
+        TError,
+        CreateReferralMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateReferralMutationOptions(options), queryClient);
     }
 
 export const getListContractsUrl = (params?: ListContractsParams,) => {
@@ -12943,6 +13328,209 @@ export const useConvertRate = <TError = ErrorOut,
         TContext
       > => {
       return useMutation(getConvertRateMutationOptions(options), queryClient);
+    }
+
+export const getListReferralsUrl = (params?: ListReferralsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/referrals?${stringifiedParams}` : `/api/v1/referrals`
+}
+
+/**
+ * Newest ask first (at most 200). contact_id: one contact's asks (404 when not here).
+ * open=true: waiting for an answer (asked, agreed) or a thank-you still to send.
+ * @summary List Referrals
+ */
+export const listReferrals = async (params?: ListReferralsParams, options?: Parameters<typeof apiFetch>[1]): Promise<ReferralListOut> => {
+
+  return apiFetch<ReferralListOut>(getListReferralsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListReferralsQueryKey = (params?: ListReferralsParams,) => {
+    return [
+    `/api/v1/referrals`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListReferralsQueryOptions = <TData = Awaited<ReturnType<typeof listReferrals>>, TError = ErrorOut>(params?: ListReferralsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listReferrals>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListReferralsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listReferrals>>> = ({ signal }) => listReferrals(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listReferrals>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListReferralsQueryResult = NonNullable<Awaited<ReturnType<typeof listReferrals>>>
+export type ListReferralsQueryError = ErrorOut
+
+
+/**
+ * Newest ask first (at most 200). contact_id: one contact's asks (404 when not here).
+ * open=true: waiting for an answer (asked, agreed) or a thank-you still to send.
+ * @summary List Referrals
+ */
+export function useListReferrals<TData = Awaited<ReturnType<typeof listReferrals>>, TError = ErrorOut>(
+ params: undefined |  ListReferralsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listReferrals>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listReferrals>>,
+          TError,
+          Awaited<ReturnType<typeof listReferrals>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Newest ask first (at most 200). contact_id: one contact's asks (404 when not here).
+ * open=true: waiting for an answer (asked, agreed) or a thank-you still to send.
+ * @summary List Referrals
+ */
+export function useListReferrals<TData = Awaited<ReturnType<typeof listReferrals>>, TError = ErrorOut>(
+ params?: ListReferralsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listReferrals>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listReferrals>>,
+          TError,
+          Awaited<ReturnType<typeof listReferrals>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Newest ask first (at most 200). contact_id: one contact's asks (404 when not here).
+ * open=true: waiting for an answer (asked, agreed) or a thank-you still to send.
+ * @summary List Referrals
+ */
+export function useListReferrals<TData = Awaited<ReturnType<typeof listReferrals>>, TError = ErrorOut>(
+ params?: ListReferralsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listReferrals>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Newest ask first (at most 200). contact_id: one contact's asks (404 when not here).
+ * open=true: waiting for an answer (asked, agreed) or a thank-you still to send.
+ * @summary List Referrals
+ */
+export function useListReferrals<TData = Awaited<ReturnType<typeof listReferrals>>, TError = ErrorOut>(
+ params?: ListReferralsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listReferrals>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListReferralsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUpdateReferralUrl = (referralId: string,) => {
+
+
+
+
+  return `/api/v1/referrals/${referralId}`
+}
+
+/**
+ * Only the fields sent change. thanked true stamps the thank-you as sent.
+ * @summary Update Referral
+ */
+export const updateReferral = async (referralId: string,
+    referralUpdateIn: ReferralUpdateIn, options?: Parameters<typeof apiFetch>[1]): Promise<ReferralOut> => {
+
+  return apiFetch<ReferralOut>(getUpdateReferralUrl(referralId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(referralUpdateIn)
+  }
+);}
+
+
+
+
+
+export const getUpdateReferralMutationKey = () => ['updateReferral'] as const;
+
+export const getUpdateReferralMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateReferral>>, TError,UpdateReferralMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateReferral>>, TError,UpdateReferralMutationVariables, TContext> => {
+
+const mutationKey = getUpdateReferralMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateReferral>>, UpdateReferralMutationVariables> = (props) => {
+          const {referralId,data} = props ?? {};
+
+          return  updateReferral(referralId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateReferralMutationResult = NonNullable<Awaited<ReturnType<typeof updateReferral>>>
+    export type UpdateReferralMutationBody = ReferralUpdateIn
+    export type UpdateReferralMutationError = ErrorOut
+    export type UpdateReferralMutationVariables = {referralId: string;data: ReferralUpdateIn}
+
+    /**
+ * Only the fields sent change. thanked true stamps the thank-you as sent.
+ * @summary Update Referral
+ */
+export const useUpdateReferral = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateReferral>>, TError,UpdateReferralMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateReferral>>,
+        TError,
+        UpdateReferralMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateReferralMutationOptions(options), queryClient);
     }
 
 export const getListRemindersUrl = (params?: ListRemindersParams,) => {
