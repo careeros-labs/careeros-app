@@ -79,6 +79,8 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
         "contract_extensions": frozenset({"SELECT", "INSERT"}),
         "invoices": frozenset({"SELECT", "INSERT", "DELETE"}),
         "timesheets": frozenset({"SELECT", "INSERT", "DELETE"}),
+        "insurance_policies": frozenset({"SELECT", "INSERT", "DELETE"}),
+        "contract_insurance": frozenset({"SELECT", "INSERT", "DELETE"}),
     },
     "careeros_queue": {t: _CRUD for t in ("tasks", "leader_leases")},
     "careeros_ingest": {
