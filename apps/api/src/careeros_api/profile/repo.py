@@ -45,6 +45,18 @@ async def default_profile_id(conn: AsyncConnection, workspace_id: UUID) -> UUID 
     return row[0] if row else None
 
 
+async def rename_profile(
+    conn: AsyncConnection, workspace_id: UUID, profile_id: UUID, name: str
+) -> dict[str, Any] | None:
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(
+            "UPDATE profiles SET name = %s WHERE workspace_id = %s AND id = %s"
+            " RETURNING id, name, is_default, created_at",
+            (name, workspace_id, profile_id),
+        )
+        return await cur.fetchone()
+
+
 async def profile_exists(conn: AsyncConnection, workspace_id: UUID, profile_id: UUID) -> bool:
     cur = await conn.execute(
         "SELECT 1 FROM profiles WHERE workspace_id = %s AND id = %s", (workspace_id, profile_id)

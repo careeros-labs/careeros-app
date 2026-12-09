@@ -41,6 +41,18 @@ def test_co_prof_04_first_profile_is_the_default(world: World) -> None:
     assert [p["name"] for p in listed] == ["Data roles", "Analyst roles"]
 
 
+def test_co_prof_04_a_profile_can_be_renamed(world: World) -> None:
+    with signed_in_client("lina@example.com") as client:
+        profile = client.post("/api/v1/profiles", json={"name": "My profile"}).json()
+        renamed = client.patch(f"/api/v1/profiles/{profile['id']}", json={"name": "Data roles"})
+        empty = client.patch(f"/api/v1/profiles/{profile['id']}", json={"name": "  "})
+    with signed_in_client("meera@example.com") as other:
+        theirs = other.patch(f"/api/v1/profiles/{profile['id']}", json={"name": "Taken"})
+    assert (renamed.status_code, renamed.json()["name"]) == (200, "Data roles")
+    assert renamed.json()["is_default"] == profile["is_default"]
+    assert (empty.status_code, theirs.status_code) == (422, 404)
+
+
 def test_co_prof_05_preferences_round_trip_and_keep_history(world: World, admin_db: str) -> None:
     with signed_in_client("ravi@example.com") as client:
         profile = client.post("/api/v1/profiles", json={"name": "Contract data"}).json()

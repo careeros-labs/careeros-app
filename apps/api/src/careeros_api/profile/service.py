@@ -34,6 +34,16 @@ async def create_profile(pool: AsyncConnectionPool, who: Principal, name: str) -
         return ProfileOut(**await repo.create_profile(conn, who.workspace_id, who.user_id, name))
 
 
+async def rename_profile(
+    pool: AsyncConnectionPool, who: Principal, profile_id: UUID, name: str
+) -> ProfileOut:
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        row = await repo.rename_profile(conn, who.workspace_id, profile_id, name)
+    if row is None:
+        raise NotFoundError
+    return ProfileOut(**row)
+
+
 async def get_preferences(
     pool: AsyncConnectionPool, who: Principal, profile_id: UUID
 ) -> Preferences:

@@ -1954,6 +1954,79 @@ export const useCreateProfile = <TError = ErrorOut,
       return useMutation(getCreateProfileMutationOptions(options), queryClient);
     }
 
+export const getUpdateProfileUrl = (profileId: string,) => {
+
+
+
+
+  return `/api/v1/profiles/${profileId}`
+}
+
+/**
+ * @summary Update Profile
+ */
+export const updateProfile = async (profileId: string,
+    profileIn: ProfileIn, options?: Parameters<typeof apiFetch>[1]): Promise<ProfileOut> => {
+
+  return apiFetch<ProfileOut>(getUpdateProfileUrl(profileId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(profileIn)
+  }
+);}
+
+
+
+
+
+export const getUpdateProfileMutationKey = () => ['updateProfile'] as const;
+
+export const getUpdateProfileMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateProfile>>, TError,UpdateProfileMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateProfile>>, TError,UpdateProfileMutationVariables, TContext> => {
+
+const mutationKey = getUpdateProfileMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateProfile>>, UpdateProfileMutationVariables> = (props) => {
+          const {profileId,data} = props ?? {};
+
+          return  updateProfile(profileId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateProfileMutationResult = NonNullable<Awaited<ReturnType<typeof updateProfile>>>
+    export type UpdateProfileMutationBody = ProfileIn
+    export type UpdateProfileMutationError = ErrorOut
+    export type UpdateProfileMutationVariables = {profileId: string;data: ProfileIn}
+
+    /** @summary Update Profile */
+export const useUpdateProfile = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateProfile>>, TError,UpdateProfileMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateProfile>>,
+        TError,
+        UpdateProfileMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateProfileMutationOptions(options), queryClient);
+    }
+
 export const getGetPreferencesUrl = (profileId: string,) => {
 
 

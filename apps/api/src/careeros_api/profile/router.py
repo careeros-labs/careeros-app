@@ -42,6 +42,13 @@ async def create_profile(body: ProfileIn, request: Request, who: Writer) -> Prof
     return await service.create_profile(request.app.state.pool, who, body.name)
 
 
+@router.patch("/profiles/{profile_id}", operation_id="updateProfile")
+async def update_profile(
+    profile_id: UUID, body: ProfileIn, request: Request, who: Writer
+) -> ProfileOut:
+    return await service.rename_profile(request.app.state.pool, who, profile_id, body.name)
+
+
 @router.get("/profiles/{profile_id}/preferences", operation_id="getPreferences")
 async def get_preferences(request: Request, who: Reader, profile_id: UUID) -> Preferences:
     return await service.get_preferences(request.app.state.pool, who, profile_id)
