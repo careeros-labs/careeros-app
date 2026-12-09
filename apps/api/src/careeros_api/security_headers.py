@@ -6,6 +6,7 @@ import re
 from pathlib import Path
 
 from starlette.datastructures import MutableHeaders
+from starlette.responses import PlainTextResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 YEAR = 31536000
@@ -68,9 +69,12 @@ class SecurityHeaders:
             await self.app(scope, receive, send)
             return
         path: str = scope["path"]
+        started = False
 
         async def send_with_headers(message: Message) -> None:
+            nonlocal started
             if message["type"] == "http.response.start":
+                started = True
                 headers = MutableHeaders(scope=message)
                 headers.update(self.headers)
                 if path in self.no_csp:
@@ -79,4 +83,13 @@ class SecurityHeaders:
                     headers["cache-control"] = cache_rule(path, message["status"])
             await send(message)
 
-        await self.app(scope, receive, send_with_headers)
+        try:
+            await self.app(scope, receive, send_with_headers)
+        except Exception:
+            if started:
+                raise
+            # The outer error handler would answer without these headers. Answer here with a plain
+            # body (no details), then re-raise so the server still logs the error.
+            error = PlainTextResponse("Internal Server Error", status_code=500)
+            await error(scope, receive, send_with_headers)
+            raise

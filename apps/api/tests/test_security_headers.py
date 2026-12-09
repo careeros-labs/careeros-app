@@ -103,3 +103,22 @@ def test_the_real_app_sends_the_headers() -> None:
 
 def test_dev_api_docs_page_keeps_working_without_the_csp() -> None:
     assert "content-security-policy" not in TestClient(main.app).get("/docs").headers
+
+
+def test_an_unhandled_error_still_gets_the_headers_and_no_details() -> None:
+    app = FastAPI()
+
+    @app.get("/api/v1/boom")
+    def boom() -> None:
+        raise RuntimeError("secret detail from Example Bank")
+
+    app.add_middleware(SecurityHeaders, env="production", web_dir=None)
+    response = TestClient(app, raise_server_exceptions=False).get("/api/v1/boom")
+    assert response.status_code == 500
+    assert response.text == "Internal Server Error"
+    assert "content-security-policy" in response.headers
+    assert response.headers["x-content-type-options"] == "nosniff"
+    assert response.headers["strict-transport-security"] == "max-age=31536000"
+    assert response.headers["cache-control"] == "no-store"
+    with pytest.raises(RuntimeError):  # still raised after the answer, so the server logs it
+        TestClient(app).get("/api/v1/boom")
