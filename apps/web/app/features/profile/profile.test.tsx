@@ -143,4 +143,52 @@ describe("Preferences", () => {
     expect(saved?.rate_floors).toHaveLength(1);
     expect(created).toEqual([{ name: "My profile" }]);
   });
+
+  it("makes the first profile only once, even when its first save fails and the user saves again", async () => {
+    let created = 0;
+    const puts: number[] = [];
+    server.use(
+      http.get("/api/v1/profiles", () => HttpResponse.json(created ? [PROFILE] : [])),
+      http.post("/api/v1/profiles", () => {
+        created += 1;
+        return HttpResponse.json(PROFILE, { status: 201 });
+      }),
+      http.put(`/api/v1/profiles/${PROFILE.id}/preferences`, async ({ request }) => {
+        const body = (await request.json()) as PreferencesInput;
+        puts.push(puts.length);
+        return puts.length === 1
+          ? HttpResponse.json(
+              {
+                error: {
+                  code: "validation_failed",
+                  message: "",
+                  details: { fields: [{ loc: ["body", "skills", 0], msg: "Too long" }] },
+                },
+              },
+              { status: 422 },
+            )
+          : HttpResponse.json(body);
+      }),
+      http.get(`/api/v1/profiles/${PROFILE.id}/preferences`, () =>
+        HttpResponse.json({ ...PREFERENCES, rate_floors: [] }),
+      ),
+    );
+    open();
+    const pay = await screen.findByRole<HTMLInputElement>("textbox", { name: "C2C lowest pay" });
+    fireEvent.change(pay, { target: { value: "65" } });
+
+    save();
+    expect(
+      await screen.findByText("Some answers need a fix. See the notes below each one."),
+    ).toBeTruthy();
+    // The form keeps what the user typed.
+    expect(screen.getByRole<HTMLInputElement>("textbox", { name: "C2C lowest pay" }).value).toBe(
+      "65",
+    );
+    save();
+
+    expect(await screen.findByText("Saved. Jobs now show how well they fit you.")).toBeTruthy();
+    expect(created).toBe(1);
+    expect(puts).toHaveLength(2);
+  });
 });

@@ -1,4 +1,5 @@
 import {
+  type ProfileOut,
   getGetPreferencesQueryKey,
   getListProfilesQueryKey,
   getSearchJobsQueryKey,
@@ -6,8 +7,9 @@ import {
   usePutPreferences,
 } from "@careeros/api-client";
 import { useQueryClient } from "@tanstack/react-query";
+import { useRef } from "react";
 
-import { type Draft, checkDraft, fieldErrors, toInput } from "./preferences";
+import { type Draft, EMPTY_PREFERENCES, checkDraft, fieldErrors, toInput } from "./preferences";
 
 export type SaveResult = { ok: boolean; errors: Record<string, string>; message: string };
 
@@ -16,6 +18,21 @@ export function useSavePreferences(profileId: string | undefined) {
   const queryClient = useQueryClient();
   const createProfile = useCreateProfile();
   const put = usePutPreferences();
+  // Kept across saves, so a first save that fails after making the profile never makes a second one.
+  const createdId = useRef<string>(undefined);
+
+  async function makeProfile(): Promise<string> {
+    const made = await createProfile.mutateAsync({ data: { name: "My profile" } });
+    createdId.current = made.id;
+    // A new profile has no preferences yet; cached first, so the open form is not swapped for a
+    // loading state and keeps what the user typed.
+    queryClient.setQueryData(getGetPreferencesQueryKey(made.id), EMPTY_PREFERENCES);
+    queryClient.setQueryData<ProfileOut[]>(getListProfilesQueryKey(), (old) => [
+      ...(old ?? []),
+      made,
+    ]);
+    return made.id;
+  }
 
   async function save(draft: Draft): Promise<SaveResult> {
     const found = checkDraft(draft);
@@ -28,8 +45,7 @@ export function useSavePreferences(profileId: string | undefined) {
     }
     const data = toInput(draft);
     try {
-      const id =
-        profileId ?? (await createProfile.mutateAsync({ data: { name: "My profile" } })).id;
+      const id = profileId ?? createdId.current ?? (await makeProfile());
       const saved = await put.mutateAsync({ profileId: id, data });
       // Cached first, so a new profile's form is not swapped for a loading state.
       queryClient.setQueryData(getGetPreferencesQueryKey(id), saved);
