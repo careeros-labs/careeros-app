@@ -20,8 +20,9 @@ api:              ## run the API on :8000
 web:              ## run the web app on :5173 (proxies /api to :8000)
 	pnpm --dir $(WEB) dev
 
-gen:              ## write the API contract from FastAPI
+gen:              ## write the API contract from FastAPI, then regenerate the typed web client
 	$(UV) run python -m careeros_api.export_openapi ../../packages/schema/openapi.json
+	pnpm --dir packages/api-client gen
 
 check: check-api check-web check-contract   ## the gate: must pass before every commit
 
@@ -32,11 +33,12 @@ check-api:
 	$(UV) run pytest
 
 check-web:
+	pnpm --dir packages/api-client test
 	pnpm --dir $(WEB) lint
 	pnpm --dir $(WEB) typecheck
 	pnpm --dir $(WEB) format:check
 	pnpm --dir $(WEB) build
 
-check-contract:   ## fails if packages/schema/openapi.json is out of date
+check-contract:   ## fails if the contract or the generated client is out of date (never edit them by hand)
 	$(MAKE) gen
-	git diff --exit-code packages/schema/openapi.json
+	git diff --exit-code packages/schema/openapi.json packages/api-client/src/generated

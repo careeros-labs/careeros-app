@@ -7,3 +7,4 @@ architecture book: careeros-labs/careeros-architecture, plan/decisions.md.
 - 2026-12-09 Owner: frontend = React 19 + React Router v8 in SPA mode, served by FastAPI on one origin (D15).
 - 2026-12-09 Local dev database = Homebrew PostgreSQL 18 on port 5433 (no Docker on the founders' Macs yet); CI uses a Postgres 18 + pgvector container.
 - 2026-12-09 Dependencies (why): fastapi + uvicorn (API, D15/stack), pydantic-settings (config from env), httpx (tests + outbound HTTP), pytest (tests), ruff (lint + format), mypy (types); react, react-router, vite, typescript (web, D15).
+- 2026-12-10 Dependencies (why): @tanstack/react-query (all server data in one cache, D-F client rules), orval (generates typed hooks from packages/schema/openapi.json so nobody hand-writes fetch), vitest in packages/api-client (tests the one shared fetcher). pnpm allowBuilds: esbuild only (it downloads its native binary).
