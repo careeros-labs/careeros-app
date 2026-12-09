@@ -14,6 +14,7 @@ import { Link, useParams } from "react-router";
 import { PrimaryButton, SecondaryButton } from "../../components/button";
 import { NoAccess, isForbidden } from "../../lib/no-access";
 import { PageHeader } from "../../shell/page-header";
+import { InsuranceSection } from "./insurance-section";
 import { TimesheetsSection } from "./timesheets-section";
 import {
   CONTRACT_STATUS_LABELS,
@@ -306,6 +307,7 @@ export function ContractPage() {
         </section>
         <TermsSection contractId={c.id} version={c.version} />
         <TimesheetsSection contractId={c.id} />
+        <InsuranceSection contractId={c.id} />
         {!over && <ExtendForm contract={c} />}
         {!over && <EndForm contract={c} />}
       </div>

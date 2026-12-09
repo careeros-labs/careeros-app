@@ -1085,6 +1085,33 @@ export interface DocumentOut {
   version: number;
 }
 
+export type DueItemKind = typeof DueItemKind[keyof typeof DueItemKind];
+
+
+export const DueItemKind = {
+  insurance_expiring: 'insurance_expiring',
+  contract_ending: 'contract_ending',
+  timesheet_waiting: 'timesheet_waiting',
+  invoice_overdue: 'invoice_overdue',
+} as const;
+
+export interface DueItem {
+  contract_id?: string | null;
+  /** The day it is about: expiry, end, submit or due date */
+  due_on: string;
+  invoice_id?: string | null;
+  kind: DueItemKind;
+  message: string;
+  policy_id?: string | null;
+  timesheet_id?: string | null;
+  title: string;
+}
+
+export interface DueListOut {
+  /** Soonest first; read only */
+  items: DueItem[];
+}
+
 export interface EmailStartIn {
   /**
      * @maxLength 254
@@ -13899,6 +13926,125 @@ export function useDownloadAccountExport<TData = Awaited<ReturnType<typeof downl
 
 
 
+export const getListMoneyDueUrl = () => {
+
+
+
+
+  return `/api/v1/money/due`
+}
+
+/**
+ * Insurance expiring within 30 days or expired, running contracts ending within 30 days,
+ * timesheets waiting too long, and invoices overdue or short paid; soonest first.
+ * @summary List Money Due
+ */
+export const listMoneyDue = async ( options?: Parameters<typeof apiFetch>[1]): Promise<DueListOut> => {
+
+  return apiFetch<DueListOut>(getListMoneyDueUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListMoneyDueQueryKey = () => {
+    return [
+    `/api/v1/money/due`
+    ] as const;
+    }
+
+
+export const getListMoneyDueQueryOptions = <TData = Awaited<ReturnType<typeof listMoneyDue>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMoneyDue>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListMoneyDueQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listMoneyDue>>> = ({ signal }) => listMoneyDue({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listMoneyDue>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListMoneyDueQueryResult = NonNullable<Awaited<ReturnType<typeof listMoneyDue>>>
+export type ListMoneyDueQueryError = ErrorOut
+
+
+/**
+ * Insurance expiring within 30 days or expired, running contracts ending within 30 days,
+ * timesheets waiting too long, and invoices overdue or short paid; soonest first.
+ * @summary List Money Due
+ */
+export function useListMoneyDue<TData = Awaited<ReturnType<typeof listMoneyDue>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMoneyDue>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listMoneyDue>>,
+          TError,
+          Awaited<ReturnType<typeof listMoneyDue>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Insurance expiring within 30 days or expired, running contracts ending within 30 days,
+ * timesheets waiting too long, and invoices overdue or short paid; soonest first.
+ * @summary List Money Due
+ */
+export function useListMoneyDue<TData = Awaited<ReturnType<typeof listMoneyDue>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMoneyDue>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listMoneyDue>>,
+          TError,
+          Awaited<ReturnType<typeof listMoneyDue>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Insurance expiring within 30 days or expired, running contracts ending within 30 days,
+ * timesheets waiting too long, and invoices overdue or short paid; soonest first.
+ * @summary List Money Due
+ */
+export function useListMoneyDue<TData = Awaited<ReturnType<typeof listMoneyDue>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMoneyDue>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Insurance expiring within 30 days or expired, running contracts ending within 30 days,
+ * timesheets waiting too long, and invoices overdue or short paid; soonest first.
+ * @summary List Money Due
+ */
+export function useListMoneyDue<TData = Awaited<ReturnType<typeof listMoneyDue>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMoneyDue>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListMoneyDueQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
 export const getListVendorsUrl = (params?: ListVendorsParams,) => {
   const normalizedParams = new URLSearchParams();
 
@@ -18832,6 +18978,7 @@ export const getDeleteTimesheetUrl = (timesheetId: string,) => {
 }
 
 /**
+ * If-Match (optional for now): an older version gives 409 conflict and deletes nothing.
  * @summary Delete Timesheet
  */
 export const deleteTimesheet = async (timesheetId: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
@@ -18883,7 +19030,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type DeleteTimesheetMutationError = ErrorOut
     export type DeleteTimesheetMutationVariables = {timesheetId: string}
 
-    /** @summary Delete Timesheet */
+    /**
+ * If-Match (optional for now): an older version gives 409 conflict and deletes nothing.
+ * @summary Delete Timesheet
+ */
 export const useDeleteTimesheet = <TError = ErrorOut,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteTimesheet>>, TError,DeleteTimesheetMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient): UseMutationResult<

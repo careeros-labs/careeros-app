@@ -29,6 +29,7 @@ from careeros_api.jobs.saved.router import router as saved_searches_router
 from careeros_api.journal.router import router as journal_router
 from careeros_api.mail.router import router as mail_router
 from careeros_api.network.router import router as vendors_router
+from careeros_api.offers.due_router import router as money_due_router
 from careeros_api.offers.insurance_router import policies_router, requirements_router
 from careeros_api.offers.invoice_router import router as invoices_router
 from careeros_api.offers.router import contracts_router, offers_router, reminders_router
@@ -173,6 +174,7 @@ def create_app(
     app.include_router(watches_router, responses=errors.COUNTED)
     app.include_router(policies_router, responses=errors.COUNTED)
     app.include_router(requirements_router, responses=errors.COUNTED)
+    app.include_router(money_due_router, responses=errors.COUNTED)
     app.add_middleware(SecurityHeaders, env=settings.env, web_dir=settings.web_dir)
     if settings.web_dir is not None:
         mount_web(app, settings.web_dir)

@@ -218,7 +218,8 @@ async def list_contracts(
 
 
 # Statuses after which a contract is over: no extensions, no reminders.
-_OVER = ("ended", "cut_early", "converted")
+OVER_STATUSES = ("ended", "cut_early", "converted")
+_OVER = OVER_STATUSES
 Days = Literal[60, 45, 30, 0]
 REMINDER_DAYS: tuple[Days, ...] = (60, 45, 30, 0)
 DEFAULT_WINDOW_DAYS = 60

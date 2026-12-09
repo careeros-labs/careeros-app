@@ -66,6 +66,14 @@ test("Ravi accepts an offer, then checks the contract's terms and extends it", a
   await expect(timesheets.getByText("Submitted", { exact: true })).toBeVisible();
   await expectNoSeriousAccessibilityProblems(page);
 
+  const insurance = page.getByRole("region", { name: "Insurance" });
+  const need = insurance.getByRole("form", { name: "Add required cover" });
+  await need.getByLabel("Kind of insurance").selectOption("general_liability");
+  await need.getByLabel("Minimum cover ($)").fill("1000000");
+  await need.getByRole("button", { name: "Add requirement" }).click();
+  await expect(insurance.getByText("Missing", { exact: true })).toBeVisible();
+  await expectNoSeriousAccessibilityProblems(page);
+
   const extend = page.getByRole("form", { name: "Extend the contract" });
   await extend.getByLabel("New end date").fill("2027-12-31");
   await extend.getByRole("button", { name: "Save extension" }).click();
