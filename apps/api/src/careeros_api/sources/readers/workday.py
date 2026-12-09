@@ -25,6 +25,7 @@ from careeros_api.sources.readers.common import (
     checked,
     iso_time,
     load_json,
+    positive_int,
     rows_under,
     text_list,
 )
@@ -106,7 +107,7 @@ async def _list(fetch: Fetch, slug: str, now: datetime) -> tuple[list[RawJob], b
             page = rows_under(data, "jobPostings")
             count = len(data["jobPostings"])  # every row moves the offset, also a skipped one
             if done == 0:
-                total = _count(data.get("total"))  # Workday sends it on the first page only
+                total = positive_int(data.get("total"))  # Workday sends it on the first page only
             if not count:
                 if done == 0 and total:
                     raise BadExtractionError("empty first page")
@@ -156,10 +157,6 @@ def _with_detail(job: RawJob, data: Any) -> RawJob:
         posted_at=iso_time(info.get("startDate")) or job.posted_at,
         raw=job.raw | {"detail": info},
     )
-
-
-def _count(value: Any) -> int:
-    return value if isinstance(value, int) and not isinstance(value, bool) and value > 0 else 0
 
 
 def _one_answer_is_not_enough(body: bytes) -> list[RawJob]:

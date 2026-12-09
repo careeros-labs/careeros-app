@@ -1,0 +1,8 @@
+{"offers": [
+ {"id": 1201, "slug": "python-developer", "title": "Python Developer", "status": "published", "city": "Austin", "state_code": "TX",
+  "country": "United States", "remote": true, "careers_url": "https://kestrel.recruitee.com/o/python-developer",
+  "description": "<p>Build APIs in <b>Python</b>.</p>", "requirements": "<ul><li>3 years Python</li></ul>",
+  "published_at": "2026-12-01 10:00:00 UTC", "employment_type_code": "fulltime"},
+ {"id": 1202, "slug": "internal", "title": "Internal Transfer", "status": "internal", "city": "", "country": "", "remote": false,
+  "careers_url": "https://kestrel.recruitee.com/o/internal", "description": "", "requirements": "", "published_at": ""}
+]}

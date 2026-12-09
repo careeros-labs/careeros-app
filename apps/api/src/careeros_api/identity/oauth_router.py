@@ -15,7 +15,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Resp
 from psycopg_pool import AsyncConnectionPool
 from pydantic import BaseModel
 
-from careeros_api.identity import oauth, service
+from careeros_api.identity import dpop, oauth, service
 from careeros_api.identity.router import SESSION_COOKIE
 from careeros_api.identity.service import Principal
 from careeros_api.identity.tokens import csrf_token, csrf_valid
@@ -27,6 +27,7 @@ router = APIRouter(tags=["oauth"])
 FORM = "application/x-www-form-urlencoded"
 MAX_FORM = 4096
 BEARER = "Bearer"
+DPOP = "DPoP"
 NO_STORE = {"Cache-Control": "no-store", "Pragma": "no-cache"}
 _ORIGIN = re.compile(r"https://[A-Za-z0-9.-]+(:[0-9]+)?")
 _STYLE = (
@@ -47,6 +48,7 @@ class AuthServerMetadata(BaseModel):
     token_endpoint_auth_methods_supported: list[str]
     scopes_supported: list[str]
     authorization_response_iss_parameter_supported: bool
+    dpop_signing_alg_values_supported: list[str]
 
 
 class TokenIn(BaseModel):
@@ -120,6 +122,7 @@ async def server_metadata(request: Request) -> AuthServerMetadata:
         token_endpoint_auth_methods_supported=["none"],
         scopes_supported=list(oauth.SCOPES),
         authorization_response_iss_parameter_supported=True,
+        dpop_signing_alg_values_supported=dpop.ALGS,
     )
 
 
@@ -207,6 +210,9 @@ async def _authorize(request: Request, params: dict[str, str], *, answered: bool
 async def get_token(request: Request) -> Response:
     """RFC 6749 token endpoint: grant_type authorization_code (with code_verifier) or
     refresh_token (each use gives a new refresh token; an old one used again ends the sign-in).
+    DPoP (RFC 9449): a `DPoP` proof header (ES256) on the code swap binds the sign-in to that key
+    and the answer's token_type is DPoP; each refresh then needs a fresh proof by the same key.
+    400 invalid_dpop_proof for a bad or reused proof, or none when the server requires DPoP.
     429 with error slow_down and Retry-After when this IP address asked too often. There is no
     limit shared by all callers: the extension is one public client for everyone, so a shared
     count would let one attacker block every person's token refresh."""
@@ -220,13 +226,14 @@ async def get_token(request: Request) -> Response:
         params = oauth.single(await _form(request))
         if params.get("client_id") != oauth.CLIENT_ID:
             raise oauth.OAuthError("invalid_client", "Unknown client_id.")
-        tokens = await _grant(_pool(request), params)
+        proof = _token_proof(request)
+        tokens = await _grant(_pool(request), params, proof)
     except oauth.OAuthError as exc:
         body = OAuthErrorOut(error=exc.error, error_description=exc.description)
         return JSONResponse(body.model_dump(), status_code=400, headers=NO_STORE)
     out = TokenOut(
         access_token=tokens.access,
-        token_type=BEARER,
+        token_type=DPOP if tokens.jkt else BEARER,
         expires_in=int(oauth.ACCESS_TTL.total_seconds()),
         refresh_token=tokens.refresh,
         scope=" ".join(tokens.scopes),
@@ -243,14 +250,30 @@ def _slow_down(wait: int) -> Response:
     return JSONResponse(body.model_dump(), status_code=429, headers=headers)
 
 
-async def _grant(pool: AsyncConnectionPool, params: dict[str, str]) -> oauth.Tokens:
+def _token_proof(request: Request) -> dpop.Proof | None:
+    proofs = request.headers.getlist("dpop")
+    if len(proofs) > 1:
+        raise oauth.OAuthError("invalid_dpop_proof", "Send one DPoP header.")
+    if not proofs:
+        if request.app.state.settings.oauth_require_dpop:
+            raise oauth.OAuthError("invalid_dpop_proof", "Send a DPoP proof (ES256).")
+        return None
+    try:
+        return dpop.check(proofs[0], "POST", f"{_issuer(request)}/oauth/token")
+    except dpop.ProofError as exc:
+        raise oauth.OAuthError("invalid_dpop_proof", str(exc)) from exc
+
+
+async def _grant(
+    pool: AsyncConnectionPool, params: dict[str, str], proof: dpop.Proof | None
+) -> oauth.Tokens:
     grant_type = params.get("grant_type")
     if grant_type == "authorization_code":
         code, verifier = params.get("code"), params.get("code_verifier")
         redirect_uri = params.get("redirect_uri")
         if not (code and verifier and redirect_uri):
             raise oauth.OAuthError("invalid_request", "Send code, code_verifier and redirect_uri.")
-        return await oauth.exchange_code(pool, code, verifier, redirect_uri)
+        return await oauth.exchange_code(pool, code, verifier, redirect_uri, proof)
     if grant_type == "refresh_token":
         refresh_token = params.get("refresh_token")
         if not refresh_token:
@@ -259,7 +282,7 @@ async def _grant(pool: AsyncConnectionPool, params: dict[str, str]) -> oauth.Tok
         # refused until a client needs it.
         if "scope" in params:
             raise oauth.OAuthError("invalid_scope", "The scope cannot change on refresh.")
-        return await oauth.refresh(pool, refresh_token)
+        return await oauth.refresh(pool, refresh_token, proof)
     if grant_type is None:
         raise oauth.OAuthError("invalid_request", "Send grant_type.")
     raise oauth.OAuthError("unsupported_grant_type", "Use authorization_code or refresh_token.")

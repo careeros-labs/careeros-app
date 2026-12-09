@@ -1,3 +1,4 @@
+import { NextInterview } from "../features/applications/next-interview";
 import {
   WaitingApplications,
   useWaitingStatus,
@@ -19,6 +20,7 @@ export default function Today() {
       <PageHeader title={today.label} purpose={today.purpose} />
       <div className="flex max-w-3xl flex-col gap-8">
         <SetupBlock />
+        <NextInterview />
         <WaitingApplications />
         <TodayJobs />
         {done && (

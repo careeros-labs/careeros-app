@@ -125,7 +125,10 @@ def main() -> None:
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("worker", help="read boards from the queue")
     commands.add_parser("scheduler", help="queue due boards")
-    add = commands.add_parser("add-board", help="add a Greenhouse, Lever, Ashby or Workday board")
+    add = commands.add_parser(
+        "add-board",
+        help="add a Greenhouse, Lever, Ashby, Workday, Workable, Recruitee or SmartRecruiters link",
+    )
     add.add_argument("url")
     add.add_argument("--company", required=True)
     add.add_argument("--tier", default="normal", choices=sorted(service.READ_EVERY))

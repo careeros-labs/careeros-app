@@ -1,0 +1,15 @@
+{
+ "name": "Fictional Robotics",
+ "description": "<p>We build fictional robots.</p>",
+ "jobs": [
+  {"title": "Python Developer", "shortcode": "A1B2C3D4E5", "code": "PY-7", "employment_type": "Full-time", "telecommuting": true,
+   "department": "Engineering", "url": "https://apply.workable.com/j/A1B2C3D4E5", "shortlink": "https://apply.workable.com/j/A1B2C3D4E5",
+   "application_url": "https://apply.workable.com/j/A1B2C3D4E5/apply", "published_on": "2026-12-01", "created_at": "2026-11-30",
+   "country": "United States", "city": "Denver", "state": "Colorado",
+   "description": "<p>Write <b>Python</b> and SQL. Salary $120,000 - $140,000 per year.</p>"},
+  {"title": "Field Technician", "shortcode": "F9G8H7J6K5", "code": "", "employment_type": "Contract", "telecommuting": false,
+   "url": "javascript:alert(1)", "shortlink": "https://apply.workable.com/j/F9G8H7J6K5",
+   "published_on": "", "created_at": "2026-11-28", "country": "United States", "city": "Austin", "state": "Texas",
+   "description": "<p>Install robots on site.</p>"}
+ ]
+}

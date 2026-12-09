@@ -16,6 +16,7 @@ import { STAGE_LABELS } from "../../lib/stages";
 import { PageHeader } from "../../shell/page-header";
 import { placeById } from "../../shell/places";
 import { ApplicationsBoard, ApplicationsTable } from "./application-views";
+import { InterviewsTab } from "./interviews-tab";
 import { cacheApplication } from "./stage-select";
 import { type Tab, stagesIn } from "./stage-groups";
 
@@ -23,7 +24,7 @@ const applications = placeById("applications");
 const UNDO_MS = 10_000;
 
 // orval makes no infinite-query hook, so the generated listApplications and its key are used here.
-function useApplicationPages(tab: Tab, view: "table" | "board") {
+function useApplicationPages(tab: Tab, view: "table" | "board", enabled: boolean) {
   // The board asks once for up to 100 and groups them here.
   const params = { stage: stagesIn(tab), limit: view === "board" ? 100 : 25 };
   return useInfiniteQuery({
@@ -33,6 +34,7 @@ function useApplicationPages(tab: Tab, view: "table" | "board") {
     initialPageParam: "",
     getNextPageParam: (last) => last.next_cursor ?? undefined,
     placeholderData: keepPreviousData,
+    enabled,
   });
 }
 
@@ -46,9 +48,10 @@ type Moved = {
 export function ApplicationsPage() {
   const me = useGetMe();
   const [url, setUrl] = useSearchParams();
+  const interviews = url.get("tab") === "interviews";
   const tab: Tab = url.get("tab") === "closed" ? "closed" : "active";
   const view = url.get("view") === "board" ? "board" : "table";
-  const pages = useApplicationPages(tab, view);
+  const pages = useApplicationPages(tab, view, !interviews);
   const queryClient = useQueryClient();
 
   const [moved, setMoved] = useState<Moved | null>(null);
@@ -105,14 +108,23 @@ export function ApplicationsPage() {
       <div className="mb-4 flex flex-wrap items-center gap-4">
         <fieldset className="flex gap-1.5">
           <legend className="sr-only">Show</legend>
-          <Chip selected={tab === "active"} onClick={() => choose("tab", "active", "active")}>
+          <Chip
+            selected={!interviews && tab === "active"}
+            onClick={() => choose("tab", "active", "active")}
+          >
             Active
           </Chip>
-          <Chip selected={tab === "closed"} onClick={() => choose("tab", "closed", "active")}>
+          <Chip selected={interviews} onClick={() => choose("tab", "interviews", "active")}>
+            Interviews
+          </Chip>
+          <Chip
+            selected={!interviews && tab === "closed"}
+            onClick={() => choose("tab", "closed", "active")}
+          >
             Closed
           </Chip>
         </fieldset>
-        <fieldset className="ml-auto flex gap-1.5">
+        <fieldset hidden={interviews} className="ml-auto flex gap-1.5">
           <legend className="sr-only">View</legend>
           <Chip selected={view === "table"} onClick={() => choose("view", "table", "table")}>
             Table
@@ -137,7 +149,9 @@ export function ApplicationsPage() {
           </span>
         )}
       </output>
-      {pages.isPending ? (
+      {interviews ? (
+        <InterviewsTab />
+      ) : pages.isPending ? (
         <div
           aria-hidden="true"
           className="h-40 rounded-card bg-soft opacity-100 transition-opacity delay-300 starting:opacity-0"
@@ -165,7 +179,7 @@ export function ApplicationsPage() {
       ) : (
         <ApplicationsTable {...views} />
       )}
-      {pages.hasNextPage && (
+      {!interviews && pages.hasNextPage && (
         <div className="mt-4">
           <SecondaryButton
             disabled={pages.isFetchingNextPage}

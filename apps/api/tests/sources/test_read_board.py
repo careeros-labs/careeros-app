@@ -125,7 +125,7 @@ async def test_co_src_04_a_board_list_is_added_once_and_unknown_sites_are_skippe
     rows = [
         {"company": "List Co", "url": f"https://boards.greenhouse.io/{slug}"},
         {"company": "List Co", "url": f"https://boards.greenhouse.io/{slug}/"},
-        {"company": "Other Co", "url": "https://apply.workable.com/otherco"},
+        {"company": "Other Co", "url": "https://careers.example.com/otherco"},
         {"company": "", "url": f"https://jobs.lever.co/{slug}"},
     ]
     added, skipped = await service.add_boards(ingest_pool, rows, "normal")
@@ -137,7 +137,7 @@ async def test_co_src_04_a_board_list_is_added_once_and_unknown_sites_are_skippe
             "SELECT count(*), min(status) FROM boards WHERE url LIKE %s", (f"%{slug}%",)
         ).fetchone()
     assert (added, again) == (1, 0)
-    assert skipped == ["https://apply.workable.com/otherco", f"https://jobs.lever.co/{slug}"]
+    assert skipped == ["https://careers.example.com/otherco", f"https://jobs.lever.co/{slug}"]
     assert stored == (1, "paused")  # one board, and a re-run does not wake a paused board
 
 

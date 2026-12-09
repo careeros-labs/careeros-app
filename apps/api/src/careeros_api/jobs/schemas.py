@@ -163,6 +163,16 @@ class FitOut(BaseModel):
     reasons: list[FitReason]
 
 
+class RequisitionOut(BaseModel):
+    """The real opening this posting is a copy of. Copies join only on proof: the same
+    requisition id for the same employer, the same link, or the same ATS posting."""
+
+    id: UUID
+    copies: int  # open postings of this opening, this one included
+    first_seen_at: datetime  # when we first saw any copy
+    repost_count: int  # times it came back after every copy had closed
+
+
 class JobCard(BaseModel):
     id: UUID
     title: str
@@ -183,6 +193,7 @@ class JobCard(BaseModel):
     my_application: MyApplication | None
     apply_url: str | None
     quality_flags: list[QualityFlagOut]  # high first; empty when there are none
+    requisition: RequisitionOut | None = None  # None for a private job
 
 
 class SourceOut(BaseModel):

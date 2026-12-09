@@ -11,7 +11,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Request, Response
 from psycopg_pool import AsyncConnectionPool
 
-from careeros_api.identity import oauth, service
+from careeros_api.identity import dpop, oauth, service
 from careeros_api.identity.schemas import AcceptanceIn, EmailStartIn, EmailVerifyIn, MeOut
 from careeros_api.identity.service import Principal
 from careeros_api.identity.tokens import csrf_token, csrf_valid
@@ -76,23 +76,48 @@ async def signed_in_write(request: Request) -> Principal:
 
 
 def with_token(scope: str) -> Callable[[Request], Awaitable[Principal]]:
-    """Bearer sign-in (the browser extension): a live access token that carries `scope`."""
+    """Token sign-in (the browser extension): a live access token that carries `scope`.
+
+    A key-bound token comes as `Authorization: DPoP <token>` with a `DPoP` proof by its key for
+    this method and address (RFC 9449); a plain one as `Authorization: Bearer <token>`, unless the
+    server requires DPoP. A bound token sent as Bearer is refused like an unknown one.
+    """
 
     async def token_principal(request: Request) -> Principal:
         scheme, _, token = request.headers.get("authorization", "").partition(" ")
+        scheme, token = scheme.lower(), token.strip()
         # A request never carries both a token and the session cookie.
-        if scheme.lower() != "bearer" or not token.strip() or SESSION_COOKIE in request.cookies:
+        if scheme not in ("bearer", "dpop") or not token or SESSION_COOKIE in request.cookies:
             raise UnauthenticatedError(headers={"WWW-Authenticate": "Bearer"})
-        found = await oauth.principal_from_token(_pool(request), token.strip())
+        name = "DPoP" if scheme == "dpop" else "Bearer"
+        algs = f'algs="{" ".join(dpop.ALGS)}"'
+        if scheme == "bearer" and request.app.state.settings.oauth_require_dpop:
+            raise UnauthenticatedError(headers={"WWW-Authenticate": f"DPoP {algs}"})
+        bad_proof = {"WWW-Authenticate": f'DPoP error="invalid_dpop_proof", {algs}'}
+        try:
+            proof = _resource_proof(request, token) if scheme == "dpop" else None
+            found = await oauth.principal_from_token(_pool(request), token, proof)
+        except dpop.ProofError as exc:
+            raise UnauthenticatedError(headers=bad_proof) from exc
         if found is None:
-            raise UnauthenticatedError(headers={"WWW-Authenticate": 'Bearer error="invalid_token"'})
+            challenge = f'{name} error="invalid_token"' + (f", {algs}" if name == "DPoP" else "")
+            raise UnauthenticatedError(headers={"WWW-Authenticate": challenge})
         principal, scopes = found
         if scope not in scopes:
-            challenge = f'Bearer error="insufficient_scope", scope="{scope}"'
+            challenge = f'{name} error="insufficient_scope", scope="{scope}"'
             raise InsufficientScopeError(headers={"WWW-Authenticate": challenge})
         return await _accepted(request, principal)
 
     return token_principal
+
+
+def _resource_proof(request: Request, token: str) -> dpop.Proof:
+    proofs = request.headers.getlist("dpop")
+    if len(proofs) != 1:
+        raise dpop.ProofError("Send exactly one DPoP header.")
+    # The public address, not the one the proxy used to reach us: it is what the extension signed.
+    url = request.app.state.settings.api_url.rstrip("/") + request.url.path
+    return dpop.check(proofs[0], request.method, url, access_token=token)
 
 
 def signed_in_or_token(scope: str) -> Callable[[Request], Awaitable[Principal]]:

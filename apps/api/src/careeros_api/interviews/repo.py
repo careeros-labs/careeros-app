@@ -1,0 +1,104 @@
+"""SQL for interview rounds. Runs as careeros_app inside the user's workspace.
+
+Every query also filters on workspace_id; row-level security is the backstop, not the only wall.
+"""
+
+from typing import Any
+from uuid import UUID
+
+from psycopg import AsyncConnection, sql
+from psycopg.rows import dict_row
+
+_SELECT = sql.SQL(
+    "SELECT id, user_id, application_id, round_type, format, starts_at, ends_at, other_tz,"
+    " outcome, private_enc, created_at, updated_at, version FROM interview_rounds"
+    " WHERE workspace_id = %s"
+)
+# shortcut: a round without an end counts as one hour long; ask for ends_at if that misleads.
+_UPCOMING = sql.SQL(
+    "{} AND coalesce(ends_at, starts_at + interval '1 hour') > now()"
+    " ORDER BY starts_at, id LIMIT %s"
+).format(_SELECT)
+_PAST = sql.SQL(
+    "{} AND coalesce(ends_at, starts_at + interval '1 hour') <= now()"
+    " ORDER BY starts_at DESC, id DESC LIMIT %s"
+).format(_SELECT)
+
+
+async def insert(conn: AsyncConnection, values: dict[str, Any]) -> bool:
+    """False when the application already has this type of round at this moment (a double click)."""
+    cur = await conn.execute(
+        "INSERT INTO interview_rounds (id, workspace_id, user_id, application_id, round_type,"
+        " format, starts_at, ends_at, other_tz, outcome, private_enc)"
+        " VALUES (%(id)s, %(workspace_id)s, %(user_id)s, %(application_id)s, %(round_type)s,"
+        " %(format)s, %(starts_at)s, %(ends_at)s, %(other_tz)s, %(outcome)s, %(private_enc)s)"
+        " ON CONFLICT (application_id, round_type, starts_at) DO NOTHING RETURNING id",
+        values,
+    )
+    return await cur.fetchone() is not None
+
+
+async def find_same(
+    conn: AsyncConnection, workspace_id: UUID, values: dict[str, Any]
+) -> dict[str, Any] | None:
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(
+            sql.SQL("{} AND application_id = %s AND round_type = %s AND starts_at = %s").format(
+                _SELECT
+            ),
+            (workspace_id, values["application_id"], values["round_type"], values["starts_at"]),
+        )
+        return await cur.fetchone()
+
+
+async def get(
+    conn: AsyncConnection, workspace_id: UUID, round_id: UUID, *, for_update: bool = False
+) -> dict[str, Any] | None:
+    lock = sql.SQL(" FOR UPDATE" if for_update else "")
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(
+            sql.SQL("{} AND id = %s{}").format(_SELECT, lock),
+            (workspace_id, round_id),
+        )
+        return await cur.fetchone()
+
+
+async def for_application(
+    conn: AsyncConnection, workspace_id: UUID, application_id: UUID
+) -> list[dict[str, Any]]:
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(
+            sql.SQL("{} AND application_id = %s ORDER BY starts_at, id").format(_SELECT),
+            (workspace_id, application_id),
+        )
+        return await cur.fetchall()
+
+
+async def by_time(
+    conn: AsyncConnection, workspace_id: UUID, upcoming: bool, limit: int
+) -> list[dict[str, Any]]:
+    """Not ended yet, soonest first; or ended, latest first."""
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(_UPCOMING if upcoming else _PAST, (workspace_id, limit))
+        return await cur.fetchall()
+
+
+async def update(conn: AsyncConnection, workspace_id: UUID, values: dict[str, Any]) -> None:
+    await conn.execute(
+        "UPDATE interview_rounds SET round_type = %(round_type)s, format = %(format)s,"
+        " starts_at = %(starts_at)s, ends_at = %(ends_at)s, other_tz = %(other_tz)s,"
+        " outcome = %(outcome)s, private_enc = %(private_enc)s, version = version + 1,"
+        " updated_at = now() WHERE workspace_id = %(workspace_id)s AND id = %(id)s",
+        {**values, "workspace_id": workspace_id},
+    )
+
+
+async def delete(conn: AsyncConnection, workspace_id: UUID, round_id: UUID, version: int) -> str:
+    """Returns "deleted", "stale" (version is old) or "missing"."""
+    cur = await conn.execute(
+        "DELETE FROM interview_rounds WHERE workspace_id = %s AND id = %s AND version = %s",
+        (workspace_id, round_id, version),
+    )
+    if cur.rowcount == 1:
+        return "deleted"
+    return "stale" if await get(conn, workspace_id, round_id) else "missing"
