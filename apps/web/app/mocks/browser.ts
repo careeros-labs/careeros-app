@@ -3,22 +3,58 @@ import type {
   ApplicationOut,
   ApplicationUpdateIn,
   Health,
+  FitOut,
   JobDetail,
   MeOut,
+  PreferencesInput,
+  PreferencesOutput,
+  ProfileOut,
 } from "@careeros/api-client";
 import { HttpResponse, http } from "msw";
 import { setupWorker } from "msw/browser";
 
 import { applicationPage, makeApplication } from "./applications";
+import { PROFILE } from "./profile";
 import { JOBS, searchPage } from "./jobs";
 
 // Saved jobs live only in this page's memory, so a reload starts empty.
 const saved = new Map<string, ApplicationOut>();
 
+let profiles: ProfileOut[] = [];
+let preferences: PreferencesOutput | null = null;
+
+// shortcut: a tiny stand-in for the backend's fit, only the C2C pay floor; enough to show the screens.
+function fitFor(job: JobDetail): FitOut | null {
+  const floor = preferences?.rate_floors?.find((f) => f.tax_term === "c2c");
+  if (!floor) return null;
+  const pay = job.pay?.min;
+  if (!pay || pay.period !== floor.period) {
+    return {
+      score: 60,
+      label: "fair",
+      reasons: [{ fact: "pay", status: "check", text: "The posting didn't say the pay." }],
+    };
+  }
+  const meets = Number(pay.amount) >= Number(floor.amount);
+  const words = meets ? "meets" : "is below";
+  return {
+    score: meets ? 86 : 40,
+    label: meets ? "excellent" : "low",
+    reasons: [
+      {
+        fact: "pay",
+        status: meets ? "match" : "miss",
+        text: `Pay from $${pay.amount}/${pay.period} ${words} your C2C floor of $${floor.amount}/${floor.period}.`,
+      },
+    ],
+  };
+}
+
 function withApplication(job: JobDetail): JobDetail {
   const application = saved.get(job.id);
   return {
     ...job,
+    fit: fitFor(job),
     my_application: application ? { id: application.id, stage: application.stage } : null,
   };
 }
@@ -33,7 +69,7 @@ export const worker = setupWorker(
       name: "Ravi",
       role: "member",
       workspace_id: "0193b0a0-0000-7000-8000-000000000002",
-      flags: { jobs: true, tracker: true },
+      flags: { jobs: true, tracker: true, profile: true },
     }),
   ),
   // shortcut: only the text and tax-term filters work here; the real API does the rest.
@@ -89,4 +125,31 @@ export const worker = setupWorker(
     saved.set(current.job.id, next);
     return HttpResponse.json(next);
   }),
+  http.get("/api/v1/profiles", () => HttpResponse.json(profiles)),
+  http.post("/api/v1/profiles", () => {
+    profiles = [PROFILE];
+    return HttpResponse.json(PROFILE, { status: 201 });
+  }),
+  http.get("/api/v1/profiles/:id/preferences", () =>
+    HttpResponse.json(
+      preferences ?? {
+        titles: [],
+        places: [],
+        workplace: null,
+        employment_types: [],
+        tax_terms: [],
+        rate_floors: [],
+        skills: [],
+      },
+    ),
+  ),
+  http.put("/api/v1/profiles/:id/preferences", async ({ request }) => {
+    const body = (await request.json()) as PreferencesInput;
+    preferences = {
+      ...body,
+      rate_floors: body.rate_floors?.map((f) => ({ ...f, amount: String(f.amount) })),
+    };
+    return HttpResponse.json(preferences);
+  }),
+  http.get("/api/v1/resumes", () => HttpResponse.json([])),
 );

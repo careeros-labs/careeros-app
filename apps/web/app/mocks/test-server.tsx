@@ -14,7 +14,7 @@ const ravi: MeOut = {
   name: "Ravi",
   role: "member",
   workspace_id: "0193b0a0-0000-7000-8000-000000000002",
-  flags: { jobs: true, tracker: true },
+  flags: { jobs: true, tracker: true, profile: true },
 };
 export const server = setupServer(http.get("/api/v1/me", () => HttpResponse.json(ravi)));
 beforeAll(() => server.listen({ onUnhandledFrame: "error" }));

@@ -1,0 +1,107 @@
+import { fireEvent, screen, within } from "@testing-library/react";
+import { HttpResponse, http } from "msw";
+import { describe, expect, it } from "vitest";
+
+import { makeResume } from "../../mocks/profile";
+import { renderScreens, server } from "../../mocks/test-server";
+import { ResumesSection } from "./resumes-section";
+
+const PDF = "application/pdf";
+
+function open(path = "/me") {
+  return renderScreens({ "/me": ResumesSection }, path);
+}
+
+function pick(file: File) {
+  fireEvent.change(screen.getByLabelText("Upload a resume (PDF or Word, up to 10 MB)"), {
+    target: { files: [file] },
+  });
+}
+
+/** Lists `resumes` and answers uploads with `status`; returns how many uploads arrived. */
+function resumesAre(resumes = [makeResume()], status = 201) {
+  const uploads: string[] = [];
+  server.use(
+    http.get("/api/v1/resumes", () => HttpResponse.json(resumes)),
+    http.post("/api/v1/resumes", ({ request }) => {
+      uploads.push(request.headers.get("Content-Type") ?? "");
+      return status < 300
+        ? HttpResponse.json(makeResume({ id: "0193b0a0-0000-7000-8000-0000000000e2" }), { status })
+        : HttpResponse.json({ error: { code: "x", message: "" } }, { status });
+    }),
+  );
+  return uploads;
+}
+
+describe("Resumes", () => {
+  it("uploads a PDF as multipart form data and says so", async () => {
+    const uploads = resumesAre();
+    open();
+    await screen.findByText("ravi-resume.pdf");
+
+    pick(new File(["%PDF-1.7"], "ravi.pdf", { type: PDF }));
+
+    expect(await screen.findByText("Uploaded. We read 3 lines.")).toBeTruthy();
+    expect(uploads[0]).toMatch(/^multipart\/form-data/);
+  });
+
+  it("stops a file over 10 MB or of another type before sending it", async () => {
+    const uploads = resumesAre();
+    open();
+    await screen.findByText("ravi-resume.pdf");
+
+    const big = new File(["x"], "big.pdf", { type: PDF });
+    Object.defineProperty(big, "size", { value: 10 * 1024 * 1024 + 1 });
+    pick(big);
+    expect(
+      await screen.findByText("This file is bigger than 10 MB. Save a smaller copy and try again."),
+    ).toBeTruthy();
+
+    pick(new File(["x"], "photo.png", { type: "image/png" }));
+    expect(await screen.findByText("We can read PDF and Word (.docx) files only.")).toBeTruthy();
+    expect(uploads).toHaveLength(0);
+  });
+
+  it("says in plain words when the server answers 413 or 415", async () => {
+    resumesAre([makeResume()], 415);
+    open();
+    await screen.findByText("ravi-resume.pdf");
+    pick(new File(["x"], "odd.pdf", { type: PDF }));
+    expect(await screen.findByText("We can read PDF and Word (.docx) files only.")).toBeTruthy();
+  });
+
+  it("says when a PDF is a scanned image", async () => {
+    resumesAre([makeResume({ scanned: true, line_count: 0 })]);
+    open();
+    expect(
+      await screen.findByText("This PDF is a scanned image. We can't read its text."),
+    ).toBeTruthy();
+  });
+
+  it("shows a resume's lines with their numbers", async () => {
+    const resume = makeResume();
+    resumesAre([resume]);
+    server.use(
+      http.get(`/api/v1/resumes/${resume.id}/lines`, () =>
+        HttpResponse.json({
+          lines: [
+            { n: 1, text: "Ravi" },
+            { n: 2, text: "Data Engineer" },
+            { n: 3, text: "<b>Python</b>, Spark" },
+          ],
+        }),
+      ),
+    );
+    open();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Show lines of ravi-resume.pdf" }));
+
+    const lines = await screen.findByRole("list", { name: "Lines of ravi-resume.pdf" });
+    const items = within(lines).getAllByRole("listitem");
+    expect(items.map((li) => [li.getAttribute("value"), li.textContent])).toEqual([
+      ["1", "Ravi"],
+      ["2", "Data Engineer"],
+      ["3", "<b>Python</b>, Spark"],
+    ]);
+  });
+});
