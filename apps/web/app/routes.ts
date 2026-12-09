@@ -28,6 +28,7 @@ export default [
       route("saved-searches", "routes/saved-searches.tsx"),
       route("applications", "routes/applications.tsx"),
       route("me", "routes/me.tsx"),
+      route("me/journal", "routes/journal.tsx"),
       route("settings", "routes/settings.tsx"),
       route("autopilot", "routes/autopilot.tsx"),
       // The other places share one placeholder page; the route id tells it which place to show.

@@ -1,4 +1,5 @@
 import { useGetContact, useGetMe } from "@careeros/api-client";
+import { Link } from "react-router";
 
 import { SecondaryButton } from "../../components/button";
 import { PageHeader } from "../../shell/page-header";
@@ -78,6 +79,12 @@ export function ProfilePage() {
       <div className="mt-10">
         <ResumesSection />
       </div>
+      <p className="mt-10">
+        <Link to="/me/journal" className="font-medium text-primary underline">
+          Private journal
+        </Link>
+        <span className="text-muted"> · a place to write how the search feels, only for you</span>
+      </p>
     </>
   );
 }

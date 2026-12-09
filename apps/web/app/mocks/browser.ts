@@ -9,6 +9,8 @@ import type {
   FollowUpOut,
   FollowUpWaits,
   Health,
+  JournalEntryIn,
+  JournalEntryOut,
   FitOut,
   JobDetail,
   MeOut,
@@ -80,6 +82,8 @@ function followUps(): FollowUpOut[] {
 }
 let preferences: PreferencesOutput | null = null;
 let contact: ContactDetails = { phone_consent: false };
+// Journal entries, newest first; only in this page's memory.
+let journal: JournalEntryOut[] = [];
 
 // shortcut: a tiny stand-in for the backend's fit, only the C2C pay floor; enough to show the screens.
 function fitFor(job: JobDetail): FitOut | null {
@@ -338,6 +342,29 @@ export const worker = setupWorker(
     return HttpResponse.json(contact);
   }),
   http.get("/api/v1/resumes", () => HttpResponse.json([])),
+  http.get("/api/v1/journal", () => HttpResponse.json({ items: journal, next_cursor: null })),
+  http.post("/api/v1/journal", async ({ request }) => {
+    const { text } = (await request.json()) as JournalEntryIn;
+    const now = new Date().toISOString();
+    const entry = { id: crypto.randomUUID(), text: text.trim(), created_at: now, updated_at: now };
+    journal = [entry, ...journal];
+    return HttpResponse.json(entry, { status: 201 });
+  }),
+  http.patch("/api/v1/journal/:id", async ({ request, params }) => {
+    const { text } = (await request.json()) as JournalEntryIn;
+    const now = new Date().toISOString();
+    journal = journal.map((e) =>
+      e.id === params.id ? { ...e, text: text.trim(), updated_at: now } : e,
+    );
+    const changed = journal.find((e) => e.id === params.id);
+    return changed
+      ? HttpResponse.json(changed)
+      : HttpResponse.json({ error: { code: "not_found", message: "" } }, { status: 404 });
+  }),
+  http.delete("/api/v1/journal/:id", ({ params }) => {
+    journal = journal.filter((e) => e.id !== params.id);
+    return new HttpResponse(null, { status: 204 });
+  }),
   http.get("/api/v1/sources/health", () => HttpResponse.json(SOURCES)),
   ...rounds.handlers,
   http.get("/api/v1/saved-searches", () => HttpResponse.json(searches)),
