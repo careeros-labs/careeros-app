@@ -108,6 +108,14 @@ async def test_co_tax_01_job_detail_has_text_source_and_days_open(
     assert detail["description"] == "Spring Boot. C2C or W2."
     assert detail["source"]["url"].endswith("/1")
     assert detail["activity"]["days_open"] == 10
+    # The posting says nothing about who may be hired: all four are null; the note is always sent.
+    assert detail["work_authorization"] == {
+        "citizenship": {"value": None, "quote": None, "source": None, "confidence": None},
+        "sponsorship": {"value": None, "quote": None, "source": None, "confidence": None},
+        "clearance": {"value": None, "quote": None, "source": None, "confidence": None},
+        "export_control": {"value": None, "quote": None, "source": None, "confidence": None},
+        "note": "General information from the posting text, not legal advice.",
+    }
     assert missing.status_code == 404
     assert missing.json()["error"]["code"] == "not_found"
 

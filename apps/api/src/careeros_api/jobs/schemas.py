@@ -51,6 +51,11 @@ CompanyKind = Literal[
     "employer", "staffing_agency", "prime_vendor", "implementation_partner", "consulting", "unknown"
 ]
 FactSource = Literal["source_field", "rules", "ai", "user"]
+Citizenship = Literal[
+    "usc", "usc_gc", "us_person"
+]  # us_person: citizen, green card, refugee, asylee
+Sponsorship = Literal["offered", "not_offered", "unclear"]  # unclear: the posting says both
+Clearance = Literal["required", "preferred"]
 
 
 class PostedWithin(IntEnum):
@@ -78,6 +83,32 @@ class EmploymentFact(Fact):
 
 class TaxTermsFact(Fact):
     value: list[TaxTerm] | None = None
+
+
+class CitizenshipFact(Fact):
+    value: Citizenship | None = None
+
+
+class SponsorshipFact(Fact):
+    value: Sponsorship | None = None
+
+
+class ClearanceFact(Fact):
+    value: Clearance | None = None
+
+
+class ExportControlFact(Fact):
+    value: Literal["mentioned"] | None = None
+
+
+class WorkAuthorizationOut(BaseModel):
+    """What the posting says about who may be hired. null = the posting does not say."""
+
+    citizenship: CitizenshipFact
+    sponsorship: SponsorshipFact
+    clearance: ClearanceFact
+    export_control: ExportControlFact
+    note: str = "General information from the posting text, not legal advice."
 
 
 class Money(BaseModel):
@@ -143,6 +174,7 @@ class JobDetail(JobCard):
     description: str
     source: SourceOut
     activity: ActivityOut
+    work_authorization: WorkAuthorizationOut
 
 
 class JobSearchOut(BaseModel):

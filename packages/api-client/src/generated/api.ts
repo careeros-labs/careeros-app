@@ -107,6 +107,57 @@ export interface BodyUploadResume {
   file: Blob | File;
 }
 
+export type CitizenshipFactSource = typeof CitizenshipFactSource[keyof typeof CitizenshipFactSource] | null;
+
+
+export const CitizenshipFactSource = {
+  source_field: 'source_field',
+  rules: 'rules',
+  ai: 'ai',
+  user: 'user',
+} as const;
+
+export type CitizenshipFactValue = typeof CitizenshipFactValue[keyof typeof CitizenshipFactValue] | null;
+
+
+export const CitizenshipFactValue = {
+  usc: 'usc',
+  usc_gc: 'usc_gc',
+  us_person: 'us_person',
+} as const;
+
+export interface CitizenshipFact {
+  confidence?: number | null;
+  quote?: string | null;
+  source?: CitizenshipFactSource;
+  value?: CitizenshipFactValue;
+}
+
+export type ClearanceFactSource = typeof ClearanceFactSource[keyof typeof ClearanceFactSource] | null;
+
+
+export const ClearanceFactSource = {
+  source_field: 'source_field',
+  rules: 'rules',
+  ai: 'ai',
+  user: 'user',
+} as const;
+
+export type ClearanceFactValue = typeof ClearanceFactValue[keyof typeof ClearanceFactValue] | null;
+
+
+export const ClearanceFactValue = {
+  required: 'required',
+  preferred: 'preferred',
+} as const;
+
+export interface ClearanceFact {
+  confidence?: number | null;
+  quote?: string | null;
+  source?: ClearanceFactSource;
+  value?: ClearanceFactValue;
+}
+
 export type CompanyOutKind = typeof CompanyOutKind[keyof typeof CompanyOutKind];
 
 
@@ -170,6 +221,23 @@ export interface ErrorBody {
 
 export interface ErrorOut {
   error: ErrorBody;
+}
+
+export type ExportControlFactSource = typeof ExportControlFactSource[keyof typeof ExportControlFactSource] | null;
+
+
+export const ExportControlFactSource = {
+  source_field: 'source_field',
+  rules: 'rules',
+  ai: 'ai',
+  user: 'user',
+} as const;
+
+export interface ExportControlFact {
+  confidence?: number | null;
+  quote?: string | null;
+  source?: ExportControlFactSource;
+  value?: 'mentioned' | null;
 }
 
 export type FitOutLabel = typeof FitOutLabel[keyof typeof FitOutLabel];
@@ -348,6 +416,43 @@ export interface SourceOut {
   url: string;
 }
 
+export type SponsorshipFactSource = typeof SponsorshipFactSource[keyof typeof SponsorshipFactSource] | null;
+
+
+export const SponsorshipFactSource = {
+  source_field: 'source_field',
+  rules: 'rules',
+  ai: 'ai',
+  user: 'user',
+} as const;
+
+export type SponsorshipFactValue = typeof SponsorshipFactValue[keyof typeof SponsorshipFactValue] | null;
+
+
+export const SponsorshipFactValue = {
+  offered: 'offered',
+  not_offered: 'not_offered',
+  unclear: 'unclear',
+} as const;
+
+export interface SponsorshipFact {
+  confidence?: number | null;
+  quote?: string | null;
+  source?: SponsorshipFactSource;
+  value?: SponsorshipFactValue;
+}
+
+/**
+ * What the posting says about who may be hired. null = the posting does not say.
+ */
+export interface WorkAuthorizationOut {
+  citizenship: CitizenshipFact;
+  clearance: ClearanceFact;
+  export_control: ExportControlFact;
+  note?: string;
+  sponsorship: SponsorshipFact;
+}
+
 export interface JobDetail {
   activity: ActivityOut;
   apply_url: string | null;
@@ -366,6 +471,7 @@ export interface JobDetail {
   source: SourceOut;
   tax_terms: TaxTermsFact;
   title: string;
+  work_authorization: WorkAuthorizationOut;
   workplace: JobDetailWorkplace;
   workplace_quote: string | null;
 }

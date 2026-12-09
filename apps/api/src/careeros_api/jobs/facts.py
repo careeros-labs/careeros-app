@@ -8,6 +8,7 @@ from typing import Any
 from careeros_api.jobs.poster import poster_kind
 from careeros_api.jobs.schemas import Pay, RawJob
 from careeros_api.jobs.text import SENTENCES, clip
+from careeros_api.jobs.work_authorization import work_authorization
 
 SCHEMA_VERSION = 1
 RULES_VERSION = "source-1"
@@ -69,6 +70,7 @@ def to_facts(job: RawJob, company: str | None = None) -> dict[str, Any]:
         "tax_terms": _tax_terms("\n".join([*_title_terms(job.title), job.text])),
         "pay": _pay(job.pay),
         "poster_kind": poster_kind(company, job.text, own_board=company is not None),
+        **work_authorization(job.text),
     }
 
 

@@ -1,7 +1,7 @@
 """Job search and job detail for a signed-in user."""
 
 from datetime import UTC, datetime
-from typing import Any, get_args
+from typing import Any, Literal, get_args
 from uuid import UUID
 
 from psycopg_pool import AsyncConnectionPool
@@ -12,10 +12,15 @@ from careeros_api.jobs import repo
 from careeros_api.jobs.repo import JobFilters
 from careeros_api.jobs.schemas import (
     ActivityOut,
+    Citizenship,
+    CitizenshipFact,
+    Clearance,
+    ClearanceFact,
     CompanyKind,
     CompanyOut,
     EmploymentFact,
     EmploymentType,
+    ExportControlFact,
     FitOut,
     FitReason,
     JobCard,
@@ -25,8 +30,11 @@ from careeros_api.jobs.schemas import (
     PayOut,
     PayPeriod,
     SourceOut,
+    Sponsorship,
+    SponsorshipFact,
     TaxTermsFact,
     TextFact,
+    WorkAuthorizationOut,
     Workplace,
 )
 from careeros_api.matching import score
@@ -71,6 +79,18 @@ async def get(pool: AsyncConnectionPool, who: Principal, job_id: UUID) -> JobDet
         description=row["raw_text"],
         source=SourceOut(name=row["source"], url=row["url"]),
         activity=ActivityOut(days_open=max(0, (datetime.now(UTC) - opened).days)),
+        work_authorization=_work_authorization(row["facts"]),
+    )
+
+
+def _work_authorization(facts: dict[str, Any]) -> WorkAuthorizationOut:
+    return WorkAuthorizationOut(
+        citizenship=CitizenshipFact(**_one_of(facts.get("citizenship"), Citizenship)),
+        sponsorship=SponsorshipFact(**_one_of(facts.get("sponsorship"), Sponsorship)),
+        clearance=ClearanceFact(**_one_of(facts.get("clearance"), Clearance)),
+        export_control=ExportControlFact(
+            **_one_of(facts.get("export_control"), Literal["mentioned"])
+        ),
     )
 
 
@@ -145,6 +165,12 @@ def _list_fact(stored: Any, allowed: Any) -> dict[str, Any]:
     values = fact["value"] if isinstance(fact["value"], list) else [fact["value"]]
     known = [v for v in values if allowed is None or v in get_args(allowed)]
     return {**fact, "value": known} if known else {}
+
+
+def _one_of(stored: Any, allowed: Any) -> dict[str, Any]:
+    """A stored value this API version does not know reads as null, never as an error."""
+    fact = _fact(stored)
+    return fact if fact.get("value") in get_args(allowed) else {}
 
 
 def _allowed(value: Any, choices: Any) -> Any:

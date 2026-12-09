@@ -8,7 +8,7 @@ from functools import cache
 from pathlib import Path
 from typing import Any
 
-from careeros_api.jobs.text import SENTENCES, clip
+from careeros_api.jobs.text import SENTENCES, any_phrase, clip
 
 RULES_FILE = Path(__file__).resolve().parents[3] / "rules" / "org_signals.json"
 _NAME_ENDINGS = {"inc", "llc", "ltd", "corp", "corporation", "co", "company", "plc", "lp"}
@@ -66,9 +66,7 @@ def _rules() -> dict[str, Any]:
     data = json.loads(RULES_FILE.read_text())
 
     def phrases(key: str) -> re.Pattern[str]:
-        words = sorted(data[key], key=len, reverse=True)
-        alternatives = "|".join(re.escape(w).replace(r"\ ", r"\s+") for w in words)
-        return re.compile(rf"(?<![\w-])(?:{alternatives})(?![\w-])", re.IGNORECASE)
+        return any_phrase(data[key])
 
     return {
         "staffing": frozenset(map(_norm, data["staffing_names"])),

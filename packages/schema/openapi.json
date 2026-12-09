@@ -215,6 +215,127 @@
         "title": "Body_uploadResume",
         "type": "object"
       },
+      "CitizenshipFact": {
+        "properties": {
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
+          "quote": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quote"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "enum": [
+                  "source_field",
+                  "rules",
+                  "ai",
+                  "user"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "enum": [
+                  "usc",
+                  "usc_gc",
+                  "us_person"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "title": "CitizenshipFact",
+        "type": "object"
+      },
+      "ClearanceFact": {
+        "properties": {
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
+          "quote": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quote"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "enum": [
+                  "source_field",
+                  "rules",
+                  "ai",
+                  "user"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "enum": [
+                  "required",
+                  "preferred"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "title": "ClearanceFact",
+        "type": "object"
+      },
       "CompanyOut": {
         "properties": {
           "id": {
@@ -397,6 +518,63 @@
           "error"
         ],
         "title": "ErrorOut",
+        "type": "object"
+      },
+      "ExportControlFact": {
+        "properties": {
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
+          "quote": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quote"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "enum": [
+                  "source_field",
+                  "rules",
+                  "ai",
+                  "user"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "const": "mentioned",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "title": "ExportControlFact",
         "type": "object"
       },
       "FitOut": {
@@ -747,6 +925,9 @@
             "title": "Title",
             "type": "string"
           },
+          "work_authorization": {
+            "$ref": "#/components/schemas/WorkAuthorizationOut"
+          },
           "workplace": {
             "anyOf": [
               {
@@ -794,7 +975,8 @@
           "apply_url",
           "description",
           "source",
-          "activity"
+          "activity",
+          "work_authorization"
         ],
         "title": "JobDetail",
         "type": "object"
@@ -1690,6 +1872,67 @@
         "title": "SourceOut",
         "type": "object"
       },
+      "SponsorshipFact": {
+        "properties": {
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
+          "quote": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quote"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "enum": [
+                  "source_field",
+                  "rules",
+                  "ai",
+                  "user"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "enum": [
+                  "offered",
+                  "not_offered",
+                  "unclear"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "title": "SponsorshipFact",
+        "type": "object"
+      },
       "TaxTermsFact": {
         "properties": {
           "confidence": {
@@ -1851,6 +2094,36 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "WorkAuthorizationOut": {
+        "description": "What the posting says about who may be hired. null = the posting does not say.",
+        "properties": {
+          "citizenship": {
+            "$ref": "#/components/schemas/CitizenshipFact"
+          },
+          "clearance": {
+            "$ref": "#/components/schemas/ClearanceFact"
+          },
+          "export_control": {
+            "$ref": "#/components/schemas/ExportControlFact"
+          },
+          "note": {
+            "default": "General information from the posting text, not legal advice.",
+            "title": "Note",
+            "type": "string"
+          },
+          "sponsorship": {
+            "$ref": "#/components/schemas/SponsorshipFact"
+          }
+        },
+        "required": [
+          "citizenship",
+          "sponsorship",
+          "clearance",
+          "export_control"
+        ],
+        "title": "WorkAuthorizationOut",
         "type": "object"
       }
     }

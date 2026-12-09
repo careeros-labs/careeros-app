@@ -29,6 +29,14 @@ def clip(sentence: str, m: re.Match[str] | None) -> str:
     return sentence[start : start + QUOTE_MAX].strip()
 
 
+def any_phrase(words: list[str]) -> re.Pattern[str]:
+    """One case-blind pattern that finds any of these words or phrases as whole words."""
+    alternatives = "|".join(
+        re.escape(w).replace(r"\ ", r"\s+") for w in sorted(words, key=len, reverse=True)
+    )
+    return re.compile(rf"(?<![\w-])(?:{alternatives})(?![\w-])", re.IGNORECASE)
+
+
 def sentence_with(pattern: re.Pattern[str], text: str) -> str | None:
     """The first sentence of text that matches pattern, as a quote."""
     for sentence in SENTENCES.split(text):

@@ -16,6 +16,7 @@ Read this first. Updated at the end of every slice. Last update: 2026-12-09 (aft
 | `feature/fit` | Fit score 0–100 + label + reasons on job cards from the default profile's preferences (`matching/fit.py`, pure rules, `rules/weights.json`; skills < 20%; excluded employment type caps at 40; unknown = check, half points; pay compared only with the floor for the same tax term, within 10% = check) | OK (1 should-fix: short skills) |
 | `feature/job-card-details` | `apply_url` and `workplace_quote` on job cards, the job's workplace on applications (frontend gaps) | not yet reviewed |
 | `feature/poster-kind` | Who posted each job (employer / staffing agency / consulting / unknown) with proof, from Achyuth's old rules and tests | not yet reviewed |
+| `feature/work-authorization` | Job detail `work_authorization`: citizenship, sponsorship, clearance and export control read from the posting text with quotes, ported from the old rules and tests (145-posting gold set: same answers as the old app) | not yet reviewed |
 | `feature/saved-searches` | Saved searches (`/api/v1/saved-searches`: filters as in search, daily/weekly, `notify` capped at 20 per workspace with an advisory lock, one `fast_lane` per workspace by a partial unique index), migration 0007 | not yet reviewed |
 
 Branch SHAs move when a lower branch is fixed; `git branch -v` shows them. Rebase the stack with
