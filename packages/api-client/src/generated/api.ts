@@ -1996,7 +1996,7 @@ export interface TodayApplication {
   /** One suggested next step, in plain words */
   next_step: string;
   stage: TodayApplicationStage;
-  /** When the stage last changed */
+  /** Last sign of life: the stage change, or for a follow-up the latest timeline row or interview round */
   waiting_since: string;
 }
 
@@ -2013,7 +2013,7 @@ export interface TodayCounts {
 
 export interface TodayOut {
   counts: TodayCounts;
-  /** Applied, submitted by a vendor or screening, no change for 7 days; oldest first; at most 7 */
+  /** The follow-ups due that GET /follow-ups lists with reason follow_up (one rule for both); oldest first; at most 7 */
   follow_ups_due: TodayApplication[];
   /** Interview rounds not ended yet that start within 7 days; soonest first; at most 7 */
   interviews_soon: InterviewOut[];

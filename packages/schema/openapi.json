@@ -5102,7 +5102,7 @@
             "type": "string"
           },
           "waiting_since": {
-            "description": "When the stage last changed",
+            "description": "Last sign of life: the stage change, or for a follow-up the latest timeline row or interview round",
             "format": "date-time",
             "title": "Waiting Since",
             "type": "string"
@@ -5156,7 +5156,7 @@
             "$ref": "#/components/schemas/TodayCounts"
           },
           "follow_ups_due": {
-            "description": "Applied, submitted by a vendor or screening, no change for 7 days; oldest first; at most 7",
+            "description": "The follow-ups due that GET /follow-ups lists with reason follow_up (one rule for both); oldest first; at most 7",
             "items": {
               "$ref": "#/components/schemas/TodayApplication"
             },
