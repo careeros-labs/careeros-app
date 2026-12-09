@@ -60,7 +60,26 @@ for `careeros-labs/careeros-app`, then `git clone git@github.com:careeros-labs/c
 3. Public hostname: subdomain `app`, your domain, service type **HTTP**, URL **`api:8000`**.
 4. Login check: Zero Trust → Access → Applications → add a **self-hosted** app for `app.<your-domain>` with a rule that
    lets in only the two founders' emails ([guide](https://developers.cloudflare.com/cloudflare-one/applications/configure-apps/self-hosted-apps/)).
-5. SSL/TLS → Edge Certificates: turn on **Always Use HTTPS** and
+5. Let machines reach the few paths they need. Some callers cannot log in to Cloudflare: a mail program that
+   unsubscribes in one click, and the browser extension swapping its sign-in code for a token. For each path below,
+   add one more **self-hosted** app on `app.<your-domain>` with that path, and give it one policy: action **Bypass**,
+   include **Everyone** ([policy actions](https://developers.cloudflare.com/cloudflare-one/access-controls/policies/)).
+   The more specific path wins ([app paths](https://developers.cloudflare.com/cloudflare-one/access-controls/policies/app-paths/)),
+   so the rest of the app still asks for the login. Each of these paths checks
+   its own secret in the app, so the bypass does not open anything else:
+
+   | Path | Who calls it | What the app checks |
+   |---|---|---|
+   | `/api/v1/notifications/unsubscribe` | mail programs (one-click unsubscribe) | the secret token in the link |
+   | `/oauth/token` | the browser extension | the sign-in code, PKCE and DPoP proof |
+   | `/oauth/revoke` | the browser extension | the token being revoked |
+   | `/.well-known/oauth-authorization-server` | the browser extension | nothing: public sign-in settings |
+
+   Do **not** bypass `/oauth/authorize`: a person signs in there and clicks Allow, so the login check stays.
+   When the Claude (MCP) link lands, also bypass `/mcp` and `/.well-known/oauth-protected-resource/mcp` (they accept
+   only an MCP token). After go-live, try the extension end to end; if Access blocks its other calls, write down what
+   you saw and decide with Phanindra.
+6. SSL/TLS → Edge Certificates: turn on **Always Use HTTPS** and
    [HSTS](https://developers.cloudflare.com/ssl/edge-certificates/additional-options/http-strict-transport-security/).
 
 ## 5. Make the backup key (on your Mac)
