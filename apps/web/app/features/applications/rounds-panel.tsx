@@ -1,39 +1,21 @@
 import {
-  ApiError,
   type ApplicationOut,
   type RoundOut,
-  getListInterviewRoundsQueryKey,
-  getListInterviewsQueryKey,
   useCreateInterviewRound,
   useDeleteInterviewRound,
   useListInterviewRounds,
   useUpdateInterviewRound,
 } from "@careeros/api-client";
-import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { SecondaryButton } from "../../components/button";
 import { NoAccess, isForbidden } from "../../lib/no-access";
+import { AfterRound } from "./after-round";
 import { blankFields, fieldsOf } from "./round-form";
 import { RoundForm } from "./round-form-fields";
+import { failureText, useReloadRounds } from "./round-reload";
 import { RoundSummary } from "./round-summary";
 import { ROUND_TYPE_LABELS, myZone, whenText } from "./round-words";
-import { CHANGED_ELSEWHERE } from "./stage-select";
-
-/** After any change: this application's rounds and the Interviews lists load again. */
-function useReloadRounds(applicationId: string) {
-  const queryClient = useQueryClient();
-  return () =>
-    Promise.all([
-      queryClient.invalidateQueries({ queryKey: getListInterviewRoundsQueryKey(applicationId) }),
-      queryClient.invalidateQueries({ queryKey: getListInterviewsQueryKey() }),
-    ]);
-}
-
-function failureText(error: unknown, otherwise = "Could not save the round. Try again.") {
-  if (!error) return null;
-  return error instanceof ApiError && error.code === "conflict" ? CHANGED_ELSEWHERE : otherwise;
-}
 
 function AddRound({ applicationId, onDone }: { applicationId: string; onDone: () => void }) {
   const reload = useReloadRounds(applicationId);
@@ -130,6 +112,7 @@ export function RoundsPanel({ application }: { application: ApplicationOut }) {
               <>
                 <RoundSummary round={round} job={application.job} />
                 <RoundActions round={round} onEdit={() => setEditing(round.id)} />
+                <AfterRound round={round} job={application.job} />
               </>
             )}
           </li>
