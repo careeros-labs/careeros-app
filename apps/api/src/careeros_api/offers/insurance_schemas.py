@@ -47,7 +47,9 @@ class PolicyOut(BaseModel):
     id: UUID
     kind: InsuranceKind
     insurer: str
-    policy_number: str | None = Field(description="Stored sealed; shown only to its owner")
+    policy_number: str | None = Field(
+        description='Sealed at rest. Only getPolicy shows it whole; elsewhere "•••• 4821"'
+    )
     limit_amount: Decimal
     currency: Literal["USD"] = "USD"
     expires_on: date

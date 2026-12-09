@@ -41,6 +41,12 @@ async def create_policy(body: PolicyIn, request: Request, who: Writer) -> Policy
     return await insurance.create_policy(request.app.state.pool, request.app.state.kek, who, body)
 
 
+@policies_router.get("/{policy_id}", operation_id="getPolicy")
+async def get_policy(policy_id: UUID, request: Request, who: Reader) -> PolicyOut:
+    """The one answer with the whole policy number; lists show only the last 4."""
+    return await insurance.get_policy(request.app.state.pool, request.app.state.kek, who, policy_id)
+
+
 @policies_router.patch("/{policy_id}", operation_id="updatePolicy")
 async def update_policy(
     policy_id: UUID, body: PolicyPatch, request: Request, who: Writer

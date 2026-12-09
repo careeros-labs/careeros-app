@@ -82,13 +82,25 @@ async def _policies(
         return await cur.fetchall()
 
 
+def mask(number: str) -> str:
+    """'PL-12345' -> '•••• 2345': enough to tell policies apart, not enough to use."""
+    return f"•••• {number[-4:]}" if len(number) > 4 else "••••"
+
+
 async def _out(
-    conn: AsyncConnection, kek: Kek, workspace_id: UUID, row: dict[str, Any]
+    conn: AsyncConnection,
+    kek: Kek,
+    workspace_id: UUID,
+    row: dict[str, Any],
+    *,
+    full: bool = False,
 ) -> PolicyOut:
+    """The number is masked unless `full` (only the single-policy read asks for it)."""
     number = None
     if row["policy_number_enc"] is not None:
         dek = await crypto.data_key(conn, kek, row["user_id"])
         number = crypto.unseal(dek, row["policy_number_enc"], _ad(workspace_id, row)).decode()
+        number = number if full else mask(number)
     days_left = (row["expires_on"] - _today()).days
     status = "expired" if days_left < 0 else "expiring" if days_left <= EXPIRING_DAYS else "ok"
     return PolicyOut.model_validate(
@@ -109,6 +121,16 @@ async def list_policies(pool: AsyncConnectionPool, kek: Kek, who: Principal) -> 
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         rows = await _policies(conn, who.workspace_id)
         return PolicyListOut(items=[await _out(conn, kek, who.workspace_id, r) for r in rows])
+
+
+async def get_policy(
+    pool: AsyncConnectionPool, kek: Kek, who: Principal, policy_id: UUID
+) -> PolicyOut:
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        found = await _policies(conn, who.workspace_id, "AND id = %s", (policy_id,))
+        if not found:
+            raise NotFoundError
+        return await _out(conn, kek, who.workspace_id, found[0], full=True)
 
 
 async def create_policy(
