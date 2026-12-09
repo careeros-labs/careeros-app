@@ -2261,11 +2261,14 @@ export interface RtrOut {
 }
 
 export interface RtrCheckOut {
+  avoid_reason?: string | null;
   /** A holder has the same job or opening: logging another vendor is refused */
   blocked: boolean;
   client_unknown: boolean;
   /** Other vendors' active RTRs for the same opening */
   conflicts: RtrOut[];
+  /** The user marked this vendor avoid; a warning, never a block */
+  vendor_avoided?: boolean;
 }
 
 export type RtrInTaxTerm = typeof RtrInTaxTerm[keyof typeof RtrInTaxTerm] | null;
@@ -11671,6 +11674,130 @@ export const useCheckRtr = <TError = ErrorOut,
       > => {
       return useMutation(getCheckRtrMutationOptions(options), queryClient);
     }
+
+export const getExportRtrsUrl = () => {
+
+
+
+
+  return `/api/v1/rtr/export.csv`
+}
+
+/**
+ * Every RTR of the workspace with its text and notes, for the user's own records. Times are
+ * UTC. A cell that starts with = + - @, a tab or a line break gets a leading ' so Excel never
+ * runs it.
+ * @summary Export Rtrs
+ */
+export const exportRtrs = async ( options?: Parameters<typeof apiFetch>[1]): Promise<string> => {
+
+  return apiFetch<string>(getExportRtrsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getExportRtrsQueryKey = () => {
+    return [
+    `/api/v1/rtr/export.csv`
+    ] as const;
+    }
+
+
+export const getExportRtrsQueryOptions = <TData = Awaited<ReturnType<typeof exportRtrs>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportRtrs>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getExportRtrsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof exportRtrs>>> = ({ signal }) => exportRtrs({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof exportRtrs>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ExportRtrsQueryResult = NonNullable<Awaited<ReturnType<typeof exportRtrs>>>
+export type ExportRtrsQueryError = ErrorOut
+
+
+/**
+ * Every RTR of the workspace with its text and notes, for the user's own records. Times are
+ * UTC. A cell that starts with = + - @, a tab or a line break gets a leading ' so Excel never
+ * runs it.
+ * @summary Export Rtrs
+ */
+export function useExportRtrs<TData = Awaited<ReturnType<typeof exportRtrs>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportRtrs>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof exportRtrs>>,
+          TError,
+          Awaited<ReturnType<typeof exportRtrs>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Every RTR of the workspace with its text and notes, for the user's own records. Times are
+ * UTC. A cell that starts with = + - @, a tab or a line break gets a leading ' so Excel never
+ * runs it.
+ * @summary Export Rtrs
+ */
+export function useExportRtrs<TData = Awaited<ReturnType<typeof exportRtrs>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportRtrs>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof exportRtrs>>,
+          TError,
+          Awaited<ReturnType<typeof exportRtrs>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Every RTR of the workspace with its text and notes, for the user's own records. Times are
+ * UTC. A cell that starts with = + - @, a tab or a line break gets a leading ' so Excel never
+ * runs it.
+ * @summary Export Rtrs
+ */
+export function useExportRtrs<TData = Awaited<ReturnType<typeof exportRtrs>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportRtrs>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Every RTR of the workspace with its text and notes, for the user's own records. Times are
+ * UTC. A cell that starts with = + - @, a tab or a line break gets a leading ' so Excel never
+ * runs it.
+ * @summary Export Rtrs
+ */
+export function useExportRtrs<TData = Awaited<ReturnType<typeof exportRtrs>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportRtrs>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getExportRtrsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getGetRtrUrl = (rtrId: string,) => {
 

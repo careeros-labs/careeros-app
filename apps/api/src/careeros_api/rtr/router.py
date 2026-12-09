@@ -1,9 +1,10 @@
 """The RTR ledger: log, list, check, read, withdraw. There is no delete: the ledger is the proof."""
 
+from datetime import UTC, datetime
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header, Query, Request
+from fastapi import APIRouter, Depends, Header, Query, Request, Response
 
 from careeros_api.identity import Principal, signed_in, signed_in_write
 from careeros_api.platform.errors import ErrorOut, IdempotencyKeyRequiredError
@@ -58,6 +59,33 @@ async def list_rtrs(
         end_client,
         cursor,
         limit,
+    )
+
+
+@router.get(
+    "/export.csv",
+    operation_id="exportRtrs",
+    response_class=Response,
+    responses={
+        200: {
+            "description": "Every RTR as CSV (UTF-8 with BOM, CRLF), newest signed first",
+            "content": {"text/csv": {"schema": {"type": "string"}}},
+        },
+    },
+)
+async def export_rtrs(request: Request, who: Reader) -> Response:
+    """Every RTR of the workspace with its text and notes, for the user's own records. Times are
+    UTC. A cell that starts with = + - @, a tab or a line break gets a leading ' so Excel never
+    runs it."""
+    text = await service.export_csv(request.app.state.pool, request.app.state.kek, who)
+    name = f"careeros-rtrs-{datetime.now(UTC).date().isoformat()}.csv"
+    return Response(
+        text.encode(),
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": f'attachment; filename="{name}"',
+            "Cache-Control": "no-store",
+        },
     )
 
 
