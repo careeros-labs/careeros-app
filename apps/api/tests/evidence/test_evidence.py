@@ -120,3 +120,11 @@ def test_h12_another_person_cannot_see_or_change_it(world: World) -> None:
         deleted = meera.delete(f"{URL}/{made['id']}")
     assert made["id"] not in listed
     assert (changed.status_code, deleted.status_code) == (404, 404)
+
+
+def test_h12_a_null_verified_never_turns_a_confirmed_item_back_into_a_draft(world: World) -> None:
+    with signed_in_client(fresh_email()) as client:
+        made = client.post(URL, json=STORY).json()
+        edited = client.patch(f"{URL}/{made['id']}", json={"verified": None, "result": "Faster."})
+    assert edited.status_code == 200, edited.text
+    assert edited.json()["verified"] is True

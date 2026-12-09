@@ -150,7 +150,8 @@ async def update(
         }
         if not (story.get("action") or story.get("built")):
             EvidenceIn.model_validate(story)  # raises the same 422 as a new item
-        verified = sent.get("verified", current.verified)
+        # A null "verified" keeps what is there; only true or false changes it.
+        verified = v if (v := sent.get("verified")) is not None else current.verified
         await conn.execute(
             "UPDATE evidence SET body_enc = %s, verified = %s, version = version + 1,"
             " updated_at = now() WHERE workspace_id = %s AND id = %s",
