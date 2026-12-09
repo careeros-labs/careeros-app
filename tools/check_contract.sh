@@ -19,11 +19,17 @@ fi
 old=$(mktemp)
 trap 'rm -f "$old"' EXIT
 git show "$base:$contract" > "$old"
-if oasdiff breaking "$old" "$contract" --fail-on ERR; then
+rc=0
+oasdiff breaking "$old" "$contract" --fail-on ERR || rc=$?
+if [ "$rc" -eq 0 ]; then
   exit 0
 fi
-# A breaking change is allowed only when the changelog says so out loud.
-if git diff "$base" HEAD -- "$changelog" | grep -q '^+.*BREAKING'; then
+if [ "$rc" -ne 1 ]; then # 1 means "breaking"; anything else means oasdiff could not compare
+  echo "oasdiff could not compare the contracts (exit $rc)." >&2
+  exit "$rc"
+fi
+# A breaking change is allowed only when a new changelog entry says so out loud.
+if git diff "$base" HEAD -- "$changelog" | grep -q '^+- [0-9-]* BREAKING'; then
   echo "Breaking change accepted: $changelog has a BREAKING line."
   exit 0
 fi
