@@ -53,7 +53,9 @@ def _today() -> date:
 
 
 def _dollars(amount: Decimal) -> str:
-    return f"${amount:,.0f}"
+    """Whole dollars when the amount is whole, else cents, so "asks $2,000,000; your policy covers
+    $1,999,999.50" never reads as the same number."""
+    return f"${amount:,.0f}" if amount == amount.to_integral_value() else f"${amount:,.2f}"
 
 
 def _ad(workspace_id: UUID, row: dict[str, Any]) -> bytes:

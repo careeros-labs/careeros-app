@@ -2,6 +2,7 @@
 contract's required cover checked against them. Private to the workspace."""
 
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from typing import Any
 from uuid import uuid7
 
@@ -115,3 +116,10 @@ def test_h7_another_workspace_cannot_see_or_use_insurance(world: World) -> None:
         )
     assert mine["id"] not in listed
     assert {change.status_code, gone.status_code, read.status_code, add.status_code} == {404}
+
+
+def test_co_ctr_07_cents_show_when_the_cover_is_not_whole_dollars() -> None:
+    from careeros_api.offers.insurance import _dollars
+
+    assert _dollars(Decimal("2000000")) == "$2,000,000"
+    assert _dollars(Decimal("1999999.50")) == "$1,999,999.50"
