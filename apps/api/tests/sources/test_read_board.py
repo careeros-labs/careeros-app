@@ -1,5 +1,6 @@
 """Reading a board from end to end: fetch, parse, save, schedule, and resting after failures."""
 
+import json
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from uuid import UUID, uuid7
@@ -156,3 +157,96 @@ def test_retry_after_reads_seconds_and_dates() -> None:
     assert retry_after("Thu, 10 Dec 2026 13:00:00 GMT", now) == timedelta(hours=1)
     assert retry_after("999999", now) == timedelta(hours=24)
     assert retry_after("soon", now) is None
+
+
+async def test_a_workday_board_is_read_page_by_page_through_the_safe_fetcher(
+    ingest_pool: AsyncConnectionPool, admin_db: str
+) -> None:
+    tenant = f"acme{uuid7().hex[-12:]}"
+    host = f"{tenant}.wd5.myworkdayjobs.com"
+    board_id = await service.add_board(
+        ingest_pool, f"https://{host}/en-US/External/job/x/Y_R-1", f"Acme {tenant}", "normal"
+    )
+    page = json.loads((FIXTURES / "workday_jobs_page1.json").read_text()) | {"total": 2}
+    detail = (FIXTURES / "workday_detail.json").read_bytes()
+    sent: list[tuple[str, str, str, object]] = []
+
+    def answer(request: httpx2.Request) -> httpx2.Response:
+        body = json.loads(request.content) if request.method == "POST" else None
+        sent.append((request.method, request.url.host, request.headers["host"], body))
+        content = json.dumps(page).encode() if request.method == "POST" else detail
+        return httpx2.Response(200, content=content, headers={"content-type": "application/json"})
+
+    client = httpx2.AsyncClient(transport=httpx2.MockTransport(answer))
+    read = service.make_read_board(ingest_pool, client, resolver, pause=0)
+    await read(task_for(board_id))
+    assert board_row(admin_db, board_id) == (0, None, None, True, 2)
+    assert [(method, ip, host_header) for method, ip, host_header, _ in sent] == [
+        ("POST", PUBLIC_IP, host),
+        ("GET", PUBLIC_IP, host),
+        ("GET", PUBLIC_IP, host),
+    ]
+    assert sent[0][3] == {"limit": 20, "offset": 0, "searchText": "", "appliedFacets": {}}
+    with psycopg.connect(admin_db) as conn:
+        stored = conn.execute(
+            "SELECT b.url, b.host, j.url FROM boards b JOIN jobs j ON j.board_id = b.id"
+            " WHERE b.id = %s ORDER BY j.title",
+            (board_id,),
+        ).fetchall()
+    assert stored[0][:2] == (f"https://{host}/External", host)
+    assert stored[0][2].startswith(f"https://{host}/External/job/")
+    sent.clear()
+    await read(task_for(board_id))  # both jobs are known now: the list only, no detail requests
+    assert [method for method, *_ in sent] == ["POST"]
+
+
+async def test_a_partial_workday_read_never_expires_jobs(
+    ingest_pool: AsyncConnectionPool, admin_db: str
+) -> None:
+    tenant = f"acme{uuid7().hex[-12:]}"
+    board_id = await service.add_board(
+        ingest_pool, f"https://{tenant}.wd1.myworkdayjobs.com/Careers", f"Acme {tenant}", "normal"
+    )
+    a, b = ({"title": t, "externalPath": f"/job/x/{t}_R-1"} for t in ("Kept", "Beyond"))
+    answers = [{"total": 2, "jobPostings": [a, b]}]
+    answers += [{"total": 3, "jobPostings": [a]}, {"jobPostings": []}] * 2  # list cut short twice
+
+    def answer(request: httpx2.Request) -> httpx2.Response:
+        content = json.dumps(answers.pop(0) if request.method == "POST" else {}).encode()
+        return httpx2.Response(200, content=content, headers={"content-type": "application/json"})
+
+    client = httpx2.AsyncClient(transport=httpx2.MockTransport(answer))
+    read = service.make_read_board(ingest_pool, client, resolver, pause=0)
+    for _ in range(3):
+        await read(task_for(board_id))
+    with psycopg.connect(admin_db) as conn:
+        rows = conn.execute(
+            "SELECT title, status FROM jobs WHERE board_id = %s ORDER BY title", (board_id,)
+        ).fetchall()
+    assert rows == [("Beyond", "active"), ("Kept", "active")]
+
+
+async def test_one_read_sends_at_most_sixty_requests_and_stops_in_time(
+    ingest_pool: AsyncConnectionPool, admin_db: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    tenant = f"acme{uuid7().hex[-12:]}"
+    board_id = await service.add_board(
+        ingest_pool, f"https://{tenant}.wd5.myworkdayjobs.com/Jobs", f"Acme {tenant}", "normal"
+    )
+    sent: list[str] = []
+
+    def answer(request: httpx2.Request) -> httpx2.Response:
+        sent.append(request.method)
+        n = len(sent)
+        rows = [{"title": f"E{n}-{i}", "externalPath": f"/job/x/E_R-{n}-{i}"} for i in range(20)]
+        content = {"total": 10**6, "jobPostings": rows} if request.method == "POST" else {}
+        return httpx2.Response(200, json=content)
+
+    client = httpx2.AsyncClient(transport=httpx2.MockTransport(answer))
+    await service.make_read_board(ingest_pool, client, resolver, pause=0)(task_for(board_id))
+    assert (len(sent), sent.count("POST")) == (service.MAX_REQUESTS, 10)
+    assert board_row(admin_db, board_id) == (0, None, None, True, 50)
+    sent.clear()
+    monkeypatch.setattr(service, "READ_SECONDS", 0.0)
+    await service.make_read_board(ingest_pool, client, resolver, pause=0)(task_for(board_id))
+    assert sent == []

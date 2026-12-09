@@ -184,6 +184,60 @@ async def test_a_slow_drip_of_bytes_is_cut_off_by_the_total_limit() -> None:
         )
 
 
+async def test_a_post_sends_its_json_to_the_checked_address() -> None:
+    sent: list[tuple[str, str, str, bytes]] = []
+
+    def handle(request: httpx2.Request) -> httpx2.Response:
+        sent.append((request.method, request.url.host, request.headers["host"], request.content))
+        return httpx2.Response(200, json={"jobPostings": []})
+
+    client = httpx2.AsyncClient(transport=httpx2.MockTransport(handle))
+    fetched = await safe_fetch(
+        client,
+        "https://acme.wd5.myworkdayjobs.com/wday/cxs/acme/External/jobs",
+        method="POST",
+        json_body={"limit": 20, "offset": 0},
+        resolver=FakeDns({"acme.wd5.myworkdayjobs.com": [PUBLIC_IP]}),
+    )
+    assert fetched.body == b'{"jobPostings":[]}'
+    assert sent == [("POST", PUBLIC_IP, "acme.wd5.myworkdayjobs.com", b'{"limit":20,"offset":0}')]
+
+
+async def test_a_post_is_never_redirected() -> None:
+    """A redirect would carry the body to a place we did not choose, so it is refused."""
+    web = FakeWeb(
+        {"/jobs": httpx2.Response(307, headers={"location": "https://jobs.example.com/b"})}
+    )
+    with pytest.raises(UrlNotAllowedError):
+        await safe_fetch(
+            web.client(),
+            "https://jobs.example.com/jobs",
+            method="POST",
+            json_body={},
+            resolver=FakeDns({"jobs.example.com": [PUBLIC_IP]}),
+        )
+    assert len(web.seen) == 1
+
+
+async def test_a_post_to_an_inside_address_is_refused_before_sending() -> None:
+    web = FakeWeb({})
+    with pytest.raises(UrlNotAllowedError):
+        await safe_fetch(
+            web.client(), "http://10.0.0.5/jobs", method="POST", json_body={}, resolver=resolve
+        )
+    assert web.seen == []
+
+
+async def test_only_get_and_post_are_allowed() -> None:
+    with pytest.raises(UrlNotAllowedError):
+        await safe_fetch(
+            FakeWeb({}).client(),
+            "https://jobs.example.com/",
+            method="DELETE",
+            resolver=FakeDns({"jobs.example.com": [PUBLIC_IP]}),
+        )
+
+
 @pytest.mark.skipif(not os.environ.get("CAREEROS_LIVE_TESTS"), reason="uses the network; opt in")
 async def test_live_greenhouse_answers_through_the_pinned_address() -> None:
     """Proves the pinned-IP + TLS name path against a real site. Run with CAREEROS_LIVE_TESTS=1."""

@@ -8,8 +8,10 @@ import logging
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
 from email.utils import parsedate_to_datetime
+from typing import Any
 from uuid import UUID
 
+import anyio
 import httpx2
 from psycopg_pool import AsyncConnectionPool
 
@@ -22,20 +24,19 @@ from careeros_api.platform.worker import queue
 from careeros_api.platform.worker.queue import NewTask, Task
 from careeros_api.sources import repo
 from careeros_api.sources.readers import BadExtractionError, board_url, parse_board_url
+from careeros_api.sources.readers.common import BoardRead, Fetch, ReadBudgetSpentError
+from careeros_api.sources.readers.common import BoardReadError as BoardReadError  # old home
 
 TASK_KIND = "ingest.board"
 READ_EVERY = {"hot": timedelta(minutes=15), "normal": timedelta(hours=8), "cold": timedelta(days=7)}
 PAUSE_AFTER_FAILURES = 6
 MAX_WAIT = timedelta(hours=24)
+# One read of one board (book backend.md section 9: Workday 1 request a second, at most 120 a read).
+MAX_REQUESTS = 60  # Workday: 10 list pages and 50 job texts
+READ_SECONDS = 90.0  # checked before each request; each request also stops after 15 s
+PAUSE_SECONDS = 1.0  # between the requests of one read
 
 logger = logging.getLogger(__name__)
-
-
-class BoardReadError(Exception):
-    def __init__(self, code: str, retry_after: timedelta | None = None) -> None:
-        super().__init__(code)
-        self.code = code
-        self.retry_after = retry_after
 
 
 async def add_board(ingest_pool: AsyncConnectionPool, url: str, company: str, tier: str) -> UUID:
@@ -46,7 +47,8 @@ async def add_board(ingest_pool: AsyncConnectionPool, url: str, company: str, ti
         company_id = await jobs_repo.ensure_company(conn, company)
         # One stored form per board, so ".../acme" and ".../acme/" are the same board.
         canonical = board_url(reader.name, slug)
-        return await repo.add_board(conn, company_id, reader.name, canonical, reader.host, tier)
+        host = httpx2.URL(reader.api_url(slug)).host  # Workday's host differs per company
+        return await repo.add_board(conn, company_id, reader.name, canonical, host, tier)
 
 
 async def read_all_now(ingest_pool: AsyncConnectionPool) -> int:
@@ -74,6 +76,7 @@ def make_read_board(
     ingest_pool: AsyncConnectionPool,
     client: httpx2.AsyncClient | None = None,
     resolver: Resolver = resolve,
+    pause: float = PAUSE_SECONDS,
 ) -> Callable[[Task], Awaitable[None]]:
     http = client or make_client()
 
@@ -85,12 +88,17 @@ def make_read_board(
         if board is None or board.status != "active" or (board.backoff_until or now) > now:
             return
         reader, slug = parse_board_url(board.url)
+        known: frozenset[str] = frozenset()
+        if reader.paged is not None:
+            async with scoped_tx(ingest_pool, user_id=None, workspace_id=None) as conn:
+                known = await jobs_repo.board_job_ids(conn, board.id)
+        fetch = _fetcher(http, resolver, reader.max_bytes, pause)
         try:
             # No transaction is open while we wait on the network.
-            fetched = await safe_fetch(
-                http, reader.api_url(slug), max_bytes=reader.max_bytes, resolver=resolver
-            )
-            postings = reader.parse(_body(fetched))
+            if reader.paged is not None:
+                got = await reader.paged(fetch, slug, known, now)
+            else:
+                got = BoardRead(reader.parse(await fetch("GET", reader.api_url(slug), None)))
         except (BoardReadError, BadExtractionError, AppError, httpx2.TransportError) as exc:
             await _record_failure(ingest_pool, board, exc)
             return
@@ -99,9 +107,15 @@ def make_read_board(
             return
         async with scoped_tx(ingest_pool, user_id=None, workspace_id=None) as conn:
             counts = await jobs_repo.upsert_postings(
-                conn, (board.id, board.company_id, reader.name), postings, now
+                conn, (board.id, board.company_id, reader.name), got.postings, now
             )
-            expired = await jobs_repo.expire_missing(conn, board.id, board.last_ok_at)
+            await jobs_repo.mark_seen(conn, reader.name, got.seen_ids, now)
+            # A cut list cannot show that a job is gone. shortcut: a cut read still moves
+            # last_ok_at, so a job it missed expires after one more full miss, not two; keep a
+            # separate last_full_read_at if that ever matters.
+            expired = 0
+            if got.complete:
+                expired = await jobs_repo.expire_missing(conn, board.id, board.last_ok_at)
             await repo.record_ok(conn, board.id, now, READ_EVERY[board.tier])
         logger.info(
             "board.read",
@@ -109,7 +123,8 @@ def make_read_board(
                 "board_id": str(board.id),
                 "new": counts.new,
                 "changed": counts.changed,
-                "seen": counts.seen,
+                "seen": counts.seen + len(got.seen_ids),
+                "complete": got.complete,
                 "expired": expired,
             },
         )
@@ -140,6 +155,26 @@ def retry_after(value: str | None, now: datetime) -> timedelta | None:
     except TypeError, ValueError:
         return None
     return min(max(when - now, timedelta(0)), MAX_WAIT)
+
+
+def _fetcher(http: httpx2.AsyncClient, resolver: Resolver, max_bytes: int, pause: float) -> Fetch:
+    """One read's requests: each through safe_fetch, at most MAX_REQUESTS within READ_SECONDS."""
+    sent = 0
+    deadline = anyio.current_time() + READ_SECONDS
+
+    async def fetch(method: str, url: str, body: dict[str, Any] | None) -> bytes:
+        nonlocal sent
+        if sent >= MAX_REQUESTS or anyio.current_time() >= deadline:
+            raise ReadBudgetSpentError
+        if sent:
+            await anyio.sleep(pause)
+        sent += 1
+        fetched = await safe_fetch(
+            http, url, max_bytes=max_bytes, resolver=resolver, method=method, json_body=body
+        )
+        return _body(fetched)
+
+    return fetch
 
 
 def _body(fetched: Fetched) -> bytes:

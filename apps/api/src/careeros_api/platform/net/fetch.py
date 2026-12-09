@@ -2,13 +2,15 @@
 
 We resolve the host ourselves, refuse it if any address is not public, and connect to the address we
 checked, so a DNS answer that changes between check and connect cannot sneak in. Redirects are
-followed by hand, and each hop is checked again.
+followed by hand, and each hop is checked again. A POST (Workday's job list) is never redirected:
+the body would go somewhere we did not choose.
 """
 
 import ipaddress
 import socket
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from typing import Any
 
 import anyio
 import httpx2
@@ -76,22 +78,33 @@ async def safe_fetch(
     max_bytes: int = MAX_BYTES,
     resolver: Resolver = resolve,
     total_seconds: float = TOTAL_SECONDS,
+    method: str = "GET",
+    json_body: Any = None,
 ) -> Fetched:
+    if method not in ("GET", "POST"):
+        raise UrlNotAllowedError(reason="only GET and POST")
     try:
         with anyio.fail_after(total_seconds):
-            return await _fetch(client, url, max_bytes, resolver)
+            return await _fetch(client, url, max_bytes, resolver, method, json_body)
     except TimeoutError as exc:
         raise UpstreamTimeoutError(limit_seconds=total_seconds) from exc
 
 
 async def _fetch(
-    client: httpx2.AsyncClient, url: str, max_bytes: int, resolver: Resolver
+    client: httpx2.AsyncClient,
+    url: str,
+    max_bytes: int,
+    resolver: Resolver,
+    method: str,
+    json_body: Any,
 ) -> Fetched:
     for _ in range(MAX_REDIRECTS + 1):
-        request = await _pinned_request(client, _parse(url), resolver)
+        request = await _pinned_request(client, _parse(url), resolver, method, json_body)
         response = await client.send(request, stream=True)
         try:
             if response.is_redirect:
+                if method != "GET":
+                    raise UrlNotAllowedError(reason="a POST is never redirected")
                 location = response.headers.get("location")
                 if not location:
                     raise UrlNotAllowedError(reason="redirect without a location")
@@ -126,7 +139,7 @@ def _parse(url: str) -> httpx2.URL:
 
 
 async def _pinned_request(
-    client: httpx2.AsyncClient, url: httpx2.URL, resolver: Resolver
+    client: httpx2.AsyncClient, url: httpx2.URL, resolver: Resolver, method: str, json_body: Any
 ) -> httpx2.Request:
     if url.scheme not in ("http", "https") or not url.host or url.userinfo:
         raise UrlNotAllowedError(reason="only plain http and https links")
@@ -138,8 +151,9 @@ async def _pinned_request(
         raise UrlNotAllowedError(reason="not a public address")
     host_header = url.host if url.port is None else f"{url.host}:{url.port}"
     return client.build_request(
-        "GET",
+        method,
         url.copy_with(host=addresses[0]),
+        json=json_body,
         headers={"Host": host_header},
         extensions={"sni_hostname": url.host},
     )

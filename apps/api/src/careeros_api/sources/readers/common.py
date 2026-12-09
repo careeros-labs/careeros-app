@@ -2,9 +2,9 @@
 
 import json
 import math
-from collections.abc import Callable, Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
@@ -19,6 +19,32 @@ class BadExtractionError(Exception):
     """The board answered, but not with what we expected. Nothing is saved from such a read."""
 
 
+class BoardReadError(Exception):
+    """The board answered with an error status, e.g. http_429."""
+
+    def __init__(self, code: str, retry_after: timedelta | None = None) -> None:
+        super().__init__(code)
+        self.code = code
+        self.retry_after = retry_after
+
+
+class ReadBudgetSpentError(Exception):
+    """This read used all its requests or its time; a paged reader stops with what it has."""
+
+
+@dataclass(frozen=True)
+class BoardRead:
+    postings: list[RawJob]
+    seen_ids: tuple[str, ...] = ()  # stored jobs listed again but not re-read
+    complete: bool = True  # False: part of the list was not read, so no job may be expired
+
+
+# (method, url, json body) -> the 200 answer's body; other answers raise BoardReadError.
+Fetch = Callable[[str, str, dict[str, Any] | None], Awaitable[bytes]]
+# (fetch, slug, ids already stored for this board, read time) -> what was read.
+PagedRead = Callable[[Fetch, str, frozenset[str], datetime], Awaitable[BoardRead]]
+
+
 @dataclass(frozen=True)
 class Reader:
     name: str
@@ -26,6 +52,7 @@ class Reader:
     api_url: Callable[[str], str]
     parse: Callable[[bytes], list[RawJob]]
     max_bytes: int = MAX_BYTES
+    paged: PagedRead | None = None  # set when one GET cannot hold the board (Workday)
 
 
 def load_json(body: bytes) -> Any:

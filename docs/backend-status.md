@@ -22,6 +22,7 @@ Read this first. Updated at the end of every slice. Last update: 2026-12-09 (aft
 | `feature/saved-searches` | Saved searches (`/api/v1/saved-searches`: filters as in search, daily/weekly, `notify` capped at 20 per workspace with an advisory lock, one `fast_lane` per workspace by a partial unique index), migration 0007 | not yet reviewed |
 | `feature/quality-flags` | `quality_flags` on job cards: scam signs (fee, fake cheque, chat app, text-only interview, SSN/bank before offer, high pay for simple work, crypto/gift cards) as high, early ID request and always-open wording as check, each with the posting's quote; ported from Achyuth's old `legit.py` rules and tests (145-posting gold set: no false high, 3 of 3 scams found) | not yet reviewed |
 | `feature/eligibility` | Fit part `eligibility`: the person's own work status (`Preferences.work_status`) against the posting's citizenship limit, job type (C2C/W2/1099/full-time/contract-to-hire), required clearance, export control and sponsorship, from Achyuth's old `workauth.py` table (`rules/work_status_us.json`, dated, "not legal advice") and tests; unknown = check, never match; a miss caps the score at 40 like an excluded employment type; weight 10 (fit-2) | not yet reviewed |
+| `feature/workday-reader` | Workday boards (`https://<tenant>.wd<N>.myworkdayjobs.com/<site>`): list pages by POST through `safe_fetch` (which now allows POST with a JSON body, never redirected), 10 pages of 20, then one text request per job not stored yet; at most 60 requests and 90 s per read, 1 s apart; a cut or shifting list expires nothing; "Posted N Days Ago" becomes a day, "30+" stays unknown | not yet reviewed |
 
 Branch SHAs move when a lower branch is fixed; `git branch -v` shows them. Rebase the stack with
 `git rebase --update-refs origin/main` from the top branch; fix a lower commit with
@@ -33,6 +34,7 @@ Branch SHAs move when a lower branch is fixed; `git branch -v` shows them. Rebas
 make setup && make db          # Homebrew Postgres 18 on :5433; creates roles + the dev database, migrates
 make api                       # API on :8000 (CAREEROS_ENV=dev; sign-in links land in apps/api/.outbox/)
 cd apps/api && uv run python -m careeros_api.worker_main add-board https://jobs.lever.co/<slug> --company "Name"
+cd apps/api && uv run python -m careeros_api.worker_main add-board https://<tenant>.wd5.myworkdayjobs.com/<site> --company "Name"   # Greenhouse, Lever, Ashby and Workday links work
 cd apps/api && uv run python -m careeros_api.worker_main scheduler   # queues due boards
 cd apps/api && uv run python -m careeros_api.worker_main worker      # reads them
 git add -u && make check       # the gate; stage first (the contract check diffs the index); add new files by name
@@ -43,7 +45,7 @@ Set `CAREEROS_ALLOWED_EMAILS` (founders only) in `.env`. Alert emails use `CAREE
 ## Hard gate before any non-founder account
 
 - **Encrypt resumes at rest** (file + text; AES-256-GCM, per-person key, crypto-shred on delete; book data.md §6 and the security page). Today they are stored unencrypted for the two founders only.
-- **Encrypt work status** (immigration status is sensitive data, security.md): today it is stored only with the person's explicit consent, but unencrypted, for the two founders only; it is never sent to an AI step.
+- **Encrypt work status** (immigration status is sensitive data, security.md): today it is stored only with the person's explicit consent, but unencrypted, for the two founders only; it is never sent to an AI step. Also: withdrawing consent must delete the earlier versions of `pref.work_status` and `pref.work_status_consent` (today a withdrawal only adds an empty newer version; the app role has no DELETE on `profile_facts` yet).
 - Per-IP sign-in rate limit, browser-bound magic links, Origin check when Sec-Fetch-Site is missing.
 
 ## Open blockers
@@ -73,7 +75,7 @@ storage code (Postgres, `%s`, `scoped_tx`, no module-level per-user settings). O
 4. Skill synonyms into fit.
 5. Quality flags (repost, old, evergreen) and scam flags.
 6. Dedupe via a `requisitions` table (proof only).
-7. Workday reader (POST paging through `safe_fetch`).
+7. Workday reader (POST paging through `safe_fetch`). Done on `feature/workday-reader`.
 8. Work-status verdict in fit (reads the profile and an injected clock, never global config).
 
 Also: re-enrich old jobs when the rules version changes; a new pay parser with its own test table; alert digest

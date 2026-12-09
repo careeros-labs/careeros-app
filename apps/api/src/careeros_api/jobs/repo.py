@@ -94,12 +94,27 @@ async def upsert_postings(
         await conn.execute(
             _FACTS, (row[0], SCHEMA_VERSION, RULES_VERSION, Jsonb(to_facts(job, company)), seen_at)
         )
+    await mark_seen(conn, source, [job.source_job_id for job in postings], seen_at)
+    return UpsertCounts(new=new, changed=changed, seen=len(postings))
+
+
+async def mark_seen(
+    conn: AsyncConnection, source: str, source_job_ids: Sequence[str], seen_at: datetime
+) -> None:
     await conn.execute(
         "UPDATE jobs SET last_seen_at = %s, status = 'active'"
         " WHERE source = %s AND source_job_id = ANY(%s) AND owner_workspace_id IS NULL",
-        (seen_at, source, [job.source_job_id for job in postings]),
+        (seen_at, source, list(source_job_ids)),
     )
-    return UpsertCounts(new=new, changed=changed, seen=len(postings))
+
+
+async def board_job_ids(conn: AsyncConnection, board_id: UUID) -> frozenset[str]:
+    """The jobs already stored for a board, so a paged reader re-reads only new ones."""
+    cur = await conn.execute(
+        "SELECT source_job_id FROM jobs WHERE board_id = %s AND owner_workspace_id IS NULL",
+        (board_id,),
+    )
+    return frozenset(row[0] for row in await cur.fetchall())
 
 
 async def expire_missing(
