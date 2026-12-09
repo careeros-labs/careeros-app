@@ -1,0 +1,75 @@
+from datetime import date, datetime
+from enum import IntEnum
+from typing import Literal
+
+from pydantic import BaseModel
+
+from careeros_api.applications import ApplicationStage
+
+
+class Period(IntEnum):
+    """Days. An enum (not Literal) so the query string "30" is read as the number 30."""
+
+    week = 7
+    month = 30
+    quarter = 90
+
+
+class Rate(BaseModel):
+    """numerator of denominator, shown by one small-number rule: under 5 only "x of n"; 5 to 29
+    "x of n" with the 95% Wilson range; 30 or more the percent with the range. rate is null below
+    30 (enough_data false); the range is null below 5. maturity is final once every counted
+    application is old enough for most answers to have come (30 days; offers 60)."""
+
+    numerator: int
+    denominator: int
+    rate: float | None
+    wilson_low: float | None
+    wilson_high: float | None
+    enough_data: bool
+    maturity: Literal["final", "still_open"]
+    text: str
+
+
+class StageCount(BaseModel):
+    stage: ApplicationStage
+    count: int
+
+
+class ReplyByDay(BaseModel):
+    """Of the applications sent at least `day` days ago, how many had a reply within `day` days."""
+
+    day: int
+    rate: Rate
+
+
+class Breakdown(BaseModel):
+    key: str
+    applied: int
+    applied_to_reply: Rate
+    applied_to_interview: Rate
+
+
+class WeekCount(BaseModel):
+    """Applications sent in the week (Monday to Sunday, UTC) that starts on week_start."""
+
+    week_start: date
+    applied: int
+
+
+class InsightsOut(BaseModel):
+    days: int
+    since: datetime
+    saved: int
+    applied: int
+    stages: list[StageCount]
+    applied_to_reply: Rate
+    applied_to_interview: Rate
+    interview_to_offer: Rate
+    replied_by_day: list[ReplyByDay]
+    median_days_to_first_reply: float | None
+    timed_replies: int
+    by_source: list[Breakdown]
+    by_tax_term: list[Breakdown]
+    by_poster_kind: list[Breakdown]
+    weekly: list[WeekCount]

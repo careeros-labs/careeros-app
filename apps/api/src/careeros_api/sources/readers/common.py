@@ -52,9 +52,10 @@ class Reader:
     name: str
     host: str
     api_url: Callable[[str], str]
-    parse: Callable[[bytes], list[RawJob]]
+    parse: Callable[[bytes, str], list[RawJob]]  # (the one answer, the board's slug)
     max_bytes: int = MAX_BYTES
     paged: PagedRead | None = None  # set when one GET cannot hold the board (Workday)
+    reread_textless: bool = False  # stored jobs with no text are not "known", so read again
 
 
 def load_json(body: bytes) -> Any:
@@ -100,23 +101,19 @@ def web_link(value: Any) -> str | None:
 
 
 def link_on(value: Any, *hosts: str) -> str | None:
-    """A plain https link on one of hosts (".example.com" means any one name under it), or None.
-    A job link that points away from the board's own site is not trusted."""
+    """A plain https link on exactly one of hosts, or None. A job link that points away from the
+    board's own site is not trusted."""
     link = web_link(value)
     if not link or len(link) > MAX_LINK or any(char <= " " or char == "\\" for char in link):
         return None
     try:
         parts = urlsplit(link)
-        port = parts.port
     except ValueError:
         return None
     host = (parts.hostname or "").lower()
-    named = any(
-        host == h or (h[0] == "." and host.endswith(h) and "." not in host[: -len(h)])
-        for h in hosts
-    )
-    plain = parts.scheme.lower() == "https" and port is None and parts.username is None
-    return link if named and plain else None
+    # The address is the bare host: no user, no port (not even an empty or default one).
+    plain = parts.scheme.lower() == "https" and parts.netloc.lower() == host
+    return link if host in hosts and plain else None
 
 
 def positive_int(value: Any) -> int:

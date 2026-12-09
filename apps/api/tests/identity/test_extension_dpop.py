@@ -269,6 +269,61 @@ def test_co_ai_01_dpop_a_replayed_proof_is_refused(world: World) -> None:
         assert fresh.status_code == 200, fresh.text
 
 
+def stored_jti(admin_db: str, key: Key, jti: str) -> bool:
+    jwk = key.jwk()
+    jti_hash = sha(f"{dpop.thumbprint(jwk['x'], jwk['y'])}\n{jti}")
+    with psycopg.connect(admin_db) as conn:
+        row = conn.execute("SELECT 1 FROM dpop_jtis WHERE jti_hash = %s", (jti_hash,)).fetchone()
+    return row is not None
+
+
+def test_co_ai_01_dpop_a_made_up_code_or_token_never_fills_the_replay_store(
+    world: World, admin_db: str
+) -> None:
+    key = Key()
+    jtis = [f"stranger-{uuid.uuid4()}" for _ in range(2)]
+    with ravi() as client:
+        as_extension(client)
+        code_proof = key.proof("POST", TOKEN_URL, claims={"jti": jtis[0]})
+        refresh_proof = key.proof("POST", TOKEN_URL, claims={"jti": jtis[1]})
+        made_up = [exchange_with(client, "c" * 43, code_proof)]
+        made_up.append(refresh_with(client, "r" * 43, refresh_proof))
+    assert [r.json()["error"] for r in made_up] == ["invalid_grant"] * 2
+    assert not any(stored_jti(admin_db, key, jti) for jti in jtis)
+
+
+def test_co_ai_01_dpop_a_real_refresh_keeps_its_proof_and_a_replay_ends_nothing(
+    world: World, admin_db: str
+) -> None:
+    key = Key()
+    jti = f"ravi-refresh-{uuid.uuid4()}"
+    with ravi() as client:
+        tokens = bound_sign_in(client, key)
+        proof = key.proof("POST", TOKEN_URL, claims={"jti": jti})
+        first = refresh_with(client, tokens["refresh_token"], proof)
+        assert first.status_code == 200, first.text
+        assert stored_jti(admin_db, key, jti)
+        # The same request again (old token, same proof) is a replay: refused, the sign-in kept.
+        again = refresh_with(client, tokens["refresh_token"], proof)
+        assert again.json()["error"] == "invalid_dpop_proof"
+        still = refresh_with(client, first.json()["refresh_token"], key.proof("POST", TOKEN_URL))
+        assert still.status_code == 200, still.text
+
+
+def test_co_ai_01_dpop_api_call_htu_is_the_path_as_sent(world: World) -> None:
+    key = Key()
+    with ravi() as client:
+        access = bound_sign_in(client, key)["access_token"]
+        url = "/api/v1/profiles/defaul%74/fill-snapshot"  # %74 is "t"; the extension signs it so
+        headers = {"Authorization": f"DPoP {access}"}
+        signed_as_sent = key.proof("GET", f"{API}{url}", access=access)
+        sent = client.get(url, headers={**headers, "DPoP": signed_as_sent})
+        decoded = key.proof("GET", f"{API}/api/v1/profiles/default/fill-snapshot", access=access)
+        other = client.get(url, headers={**headers, "DPoP": decoded})
+    assert sent.status_code == 200, sent.text
+    assert_dpop_refused(other)
+
+
 def test_co_ai_01_dpop_two_proof_headers_are_refused(world: World) -> None:
     key = Key()
     with ravi() as client:

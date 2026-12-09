@@ -9,12 +9,14 @@ import ipaddress
 import re
 from collections.abc import Iterator
 from contextlib import contextmanager
-from typing import Any
+from typing import Any, cast
+from uuid import uuid7
 
 import anyio
 import httpx2 as httpx
 import psycopg
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
@@ -24,7 +26,16 @@ from careeros_api.platform.db import make_pool
 from careeros_api.platform.mail import MemoryMailer
 from careeros_api.settings import Settings
 from tests.conftest import DATA_KEY, World, as_role
-from tests.identity.test_extension_sign_in import CLIENT, code_for, exchange, ravi
+from tests.identity.test_acceptance import EXEMPT
+from tests.identity.test_extension_sign_in import (
+    CLIENT,
+    REDIRECT,
+    as_extension,
+    code_for,
+    exchange,
+    ravi,
+)
+from tests.identity.test_routes import PUBLIC
 from tests.jobs.test_capture import CAPTURE, new_marker, posting
 from tests.support.client import signed_in_client
 
@@ -284,3 +295,91 @@ async def test_bm7_ended_windows_are_cleaned_on_a_later_call(admin_db: str, app_
     with psycopg.connect(admin_db) as conn:
         left = conn.execute("SELECT count(*) FROM rate_counters WHERE key = %s", (old,)).fetchone()
     assert left == (0,)
+
+
+READ = "/api/v1/profiles"
+
+
+def read(client: TestClient, **headers: str) -> httpx.Response:
+    return client.get(READ, headers=headers)
+
+
+def write(client: TestClient, **headers: str) -> httpx.Response:
+    """A change to a profile nobody has: counted, then 404, so nothing is stored."""
+    return client.patch(f"/api/v1/profiles/{uuid7()}", json={"name": "Data roles"}, headers=headers)
+
+
+def test_bm7_reads_per_person_answer_429_with_retry_after(world: World) -> None:
+    with signed_in_client(EMAIL, limit_reads_per_user=3) as ravi:
+        assert [read(ravi).status_code for _ in range(3)] == [200, 200, 200]
+        assert_rate_limited(read(ravi), DAY)
+
+
+def test_bm7_writes_are_counted_apart_from_reads(world: World) -> None:
+    with signed_in_client(EMAIL, limit_reads_per_user=1, limit_writes_per_user=2) as ravi:
+        assert read(ravi).status_code == 200
+        assert read(ravi).status_code == 429
+        assert [write(ravi).status_code for _ in range(2)] == [404, 404]
+        assert_rate_limited(write(ravi), DAY)
+
+
+def test_bm7_two_people_are_counted_apart(world: World) -> None:
+    with signed_in_client(EMAIL, limit_reads_per_user=1) as ravi:
+        assert read(ravi).status_code == 200
+        assert read(ravi).status_code == 429
+    with signed_in_client("meera@example.com", limit_reads_per_user=1) as meera:
+        assert read(meera).status_code == 200
+
+
+def test_bm7_extension_token_counts_against_the_same_person(world: World) -> None:
+    with signed_in_client(EMAIL, extension_redirects=REDIRECT, limit_reads_per_user=2) as ravi:
+        access = exchange(ravi, code_for(ravi, scope="fill:read")).json()["access_token"]
+        assert read(ravi).status_code == 200
+        as_extension(ravi)
+        bearer = {"Authorization": f"Bearer {access}"}
+        first = ravi.get("/api/v1/profiles/default/fill-snapshot", headers=bearer)
+        assert first.status_code != 429, first.text
+        assert_rate_limited(ravi.get("/api/v1/profiles/default/fill-snapshot", headers=bearer), DAY)
+
+
+def test_bm7_strangers_never_use_up_a_persons_count(world: World) -> None:
+    with client_from() as stranger:
+        assert [read(stranger).status_code for _ in range(3)] == [401] * 3
+        made_up = read(stranger, Authorization="Bearer made-up-token")
+        assert made_up.status_code == 401
+    with signed_in_client(EMAIL, limit_reads_per_user=1, limit_writes_per_user=1) as ravi:
+        # A forged change rides on Ravi's cookie but has no CSRF token: refused, not counted.
+        assert [write(ravi, **{"X-CSRF-Token": "forged"}).status_code for _ in range(3)] == [
+            403
+        ] * 3
+        assert write(ravi).status_code == 404
+        assert read(ravi).status_code == 200
+
+
+def test_bm7_not_accepted_yet_is_403_and_not_counted(world: World) -> None:
+    email = f"newcomer-{uuid7().hex[-10:]}@example.com"
+    with signed_in_client(email, accept=False, limit_reads_per_user=1) as newcomer:
+        for _ in range(3):
+            refused = read(newcomer)
+            assert refused.status_code == 403
+            assert refused.json()["error"]["code"] == "acceptance_required"
+        current = {"is_18_or_older": True, "terms_version": "draft-2026-12"}
+        current["privacy_version"] = "draft-2026-12"
+        assert newcomer.post("/api/v1/me/acceptance", json=current).status_code == 204
+        assert read(newcomer).status_code == 200
+        assert read(newcomer).status_code == 429
+
+
+def test_bm7_every_signed_in_route_is_counted(world: World) -> None:
+    """Walks the published contract, so a new route is covered the day it is added."""
+    with signed_in_client(EMAIL, limit_reads_per_user=1, limit_writes_per_user=1) as ravi:
+        assert read(ravi).status_code == 200
+        assert write(ravi).status_code == 404
+        app = cast(FastAPI, ravi.app)
+        for path, methods in app.openapi()["paths"].items():
+            for method, operation in methods.items():
+                if operation["operationId"] in PUBLIC | EXEMPT:
+                    continue
+                concrete = path.replace("{", "").replace("}", "")
+                answer = ravi.request(method.upper(), concrete)
+                assert answer.status_code == 429, (method, path, answer.text)

@@ -19,7 +19,7 @@ def read(name: str) -> bytes:
 
 
 def test_co_src_01_greenhouse_unescapes_text_and_uses_first_published() -> None:
-    first, second = READERS["greenhouse"].parse(read("greenhouse_board.json"))
+    first, second = READERS["greenhouse"].parse(read("greenhouse_board.json"), "fictional")
     assert first.source_job_id == "4012001"
     assert first.text == "Build pipelines on AWS.\nPython\nSpark"
     assert first.posted_at == datetime(2026, 12, 1, 20, 4, 5, tzinfo=UTC)
@@ -34,7 +34,7 @@ def test_co_src_01_greenhouse_unescapes_text_and_uses_first_published() -> None:
 
 
 def test_co_src_01_lever_keeps_lists_pay_and_workplace() -> None:
-    contract, office = READERS["lever"].parse(read("lever_postings.json"))
+    contract, office = READERS["lever"].parse(read("lever_postings.json"), "fictional")
     assert "Requirements" in contract.text
     assert "Spring Boot" in contract.text
     assert "W2 or C2C." in contract.text
@@ -54,7 +54,7 @@ def test_co_src_01_lever_keeps_lists_pay_and_workplace() -> None:
 
 
 def test_co_src_01_ashby_skips_unlisted_jobs_and_reads_salary() -> None:
-    jobs = READERS["ashby"].parse(read("ashby_board.json"))
+    jobs = READERS["ashby"].parse(read("ashby_board.json"), "fictional")
     assert [job.title for job in jobs] == ["React Engineer", "Platform Lead"]
     react, lead = jobs
     assert react.locations == ("Remote - United States", "Canada")
@@ -76,12 +76,12 @@ def test_co_src_01_ashby_skips_unlisted_jobs_and_reads_salary() -> None:
 )
 def test_co_src_05_unexpected_answers_are_refused(body: bytes, reader: str) -> None:
     with pytest.raises(BadExtractionError):
-        READERS[reader].parse(body)
+        READERS[reader].parse(body, "kestrel")
 
 
 def test_co_src_05_non_web_job_links_are_refused() -> None:
     with pytest.raises(BadExtractionError):
-        READERS["greenhouse"].parse(read("bad_link.json"))
+        READERS["greenhouse"].parse(read("bad_link.json"), "fictional")
 
 
 @pytest.mark.parametrize(
@@ -146,7 +146,7 @@ def test_co_tax_01_no_stated_terms_is_unknown(text: str) -> None:
 
 
 def test_co_tax_01_lever_posting_reads_w2_or_c2c() -> None:
-    contract, _ = READERS["lever"].parse(read("lever_postings.json"))
+    contract, _ = READERS["lever"].parse(read("lever_postings.json"), "fictional")
     assert to_facts(contract)["tax_terms"]["value"] == ["c2c", "w2"]
 
 

@@ -19,7 +19,7 @@ def api_url(slug: str) -> str:
     return f"https://boards-api.greenhouse.io/v1/boards/{quote(slug, safe='')}/jobs?content=true"
 
 
-def parse(body: bytes) -> list[RawJob]:
+def parse(body: bytes, slug: str) -> list[RawJob]:
     return checked([_job(row) for row in rows_under(load_json(body), "jobs")])
 
 

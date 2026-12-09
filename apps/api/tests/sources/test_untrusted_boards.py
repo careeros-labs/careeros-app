@@ -14,6 +14,7 @@ from careeros_api.jobs.schemas import RawJob
 from careeros_api.platform.worker.queue import Task
 from careeros_api.sources import service
 from careeros_api.sources.readers import READERS, Reader
+from careeros_api.sources.readers.common import link_on
 from careeros_api.sources.service import retry_after
 
 pytestmark = pytest.mark.anyio
@@ -29,6 +30,29 @@ def lever(**row: object) -> bytes:
 
 
 @pytest.mark.parametrize(
+    "link",
+    [
+        "https://apply.workable.com/j/A\tB",  # tab inside
+        "https://apply.workable.com/j/A\nB",  # newline inside
+        "https://@apply.workable.com/j/AB",  # an empty user name
+        "https://apply.workable.com:443/j/AB",  # the default port, written out
+        "https://apply.workable.com:/j/AB",  # an empty port
+        "https://apply.workable.com./j/AB",  # a trailing dot
+        "https://kestrel.recruitee.com./o/x",
+        "https://.recruitee.com/o/x",  # an empty first label
+        "https://a.kestrel.recruitee.com/o/x",
+    ],
+)
+def test_a_job_link_written_in_an_odd_way_is_refused(link: str) -> None:
+    assert link_on(link, "apply.workable.com", "kestrel.recruitee.com") is None
+
+
+def test_a_plain_job_link_is_kept() -> None:
+    for link in ("https://apply.workable.com/j/AB", "https://Kestrel.recruitee.com/o/x"):
+        assert link_on(link, "apply.workable.com", "kestrel.recruitee.com") == link
+
+
+@pytest.mark.parametrize(
     "row",
     [
         {"categories": "Eng"},
@@ -38,7 +62,7 @@ def lever(**row: object) -> bytes:
     ],
 )
 def test_odd_types_become_unknown_not_a_crash(row: dict[str, object]) -> None:
-    (job,) = READERS["lever"].parse(lever(**row))
+    (job,) = READERS["lever"].parse(lever(**row), "fictional")
     facts = to_facts(job)
     assert job.posted_at is None or job.posted_at.year < 2300
     assert facts["pay"] == {"value": "unknown"}
@@ -46,7 +70,7 @@ def test_odd_types_become_unknown_not_a_crash(row: dict[str, object]) -> None:
 
 def test_nul_bytes_and_broken_characters_are_removed() -> None:
     body = b'[{"id": "x1", "text": "A\\u0000B \\ud800", "hostedUrl": "https://jobs.lever.co/a/x1"}]'
-    (job,) = READERS["lever"].parse(body)
+    (job,) = READERS["lever"].parse(body, "fictional")
     assert job.title == "AB"
     assert "\x00" not in json.dumps(job.raw)
 
@@ -59,12 +83,12 @@ def test_greenhouse_location_as_plain_text_is_ignored_safely() -> None:
             ]
         }
     ).encode()
-    (job,) = READERS["greenhouse"].parse(body)
+    (job,) = READERS["greenhouse"].parse(body, "fictional")
     assert job.locations == ()
 
 
 def test_h6_a_script_apply_link_is_dropped() -> None:
-    (job,) = READERS["lever"].parse(lever(applyUrl="javascript:alert(1)"))
+    (job,) = READERS["lever"].parse(lever(applyUrl="javascript:alert(1)"), "fictional")
     assert job.apply_url is None
 
 
@@ -76,7 +100,7 @@ def test_jobs_without_an_id_are_skipped() -> None:
             {"id": "x3", "text": "Kept too", "hostedUrl": "https://jobs.lever.co/a/x3"},
         ]
     ).encode()
-    assert [job.title for job in READERS["lever"].parse(body)] == ["Kept", "Kept too"]
+    assert [job.title for job in READERS["lever"].parse(body, "fictional")] == ["Kept", "Kept too"]
 
 
 @pytest.mark.parametrize(
@@ -91,7 +115,7 @@ def test_jobs_without_an_id_are_skipped() -> None:
     ],
 )
 def test_h1_employment_type_uses_whole_words(commitment: str, expected: str) -> None:
-    (job,) = READERS["lever"].parse(lever(categories={"commitment": commitment}))
+    (job,) = READERS["lever"].parse(lever(categories={"commitment": commitment}), "fictional")
     assert to_facts(job)["employment_type"]["value"] == expected
 
 
@@ -104,7 +128,7 @@ def test_h1_employment_type_uses_whole_words(commitment: str, expected: str) -> 
     ],
 )
 def test_h1_a_negated_remote_is_not_remote(place: str, expected: str) -> None:
-    (job,) = READERS["lever"].parse(lever(categories={"location": place}))
+    (job,) = READERS["lever"].parse(lever(categories={"location": place}), "fictional")
     assert to_facts(job)["workplace"]["value"] == expected
 
 
@@ -121,7 +145,7 @@ def test_h1_ashby_remote_flag_gives_a_value_but_no_quote() -> None:
             ]
         }
     ).encode()
-    (job,) = READERS["ashby"].parse(body)
+    (job,) = READERS["ashby"].parse(body, "fictional")
     assert to_facts(job)["workplace"] == {
         "value": "remote",
         "quote": None,
@@ -173,7 +197,7 @@ async def test_the_same_board_under_two_links_is_one_board(
 async def test_a_parser_crash_is_a_recorded_bad_read_not_a_retry_loop(
     ingest_pool: AsyncConnectionPool, admin_db: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    def explode(body: bytes) -> list[RawJob]:
+    def explode(body: bytes, slug: str) -> list[RawJob]:
         raise KeyError("surprise")
 
     board_id = await new_board(ingest_pool)

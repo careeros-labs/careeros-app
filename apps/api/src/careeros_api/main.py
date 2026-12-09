@@ -13,6 +13,7 @@ from starlette.types import Scope
 from careeros_api.applications.router import router as applications_router
 from careeros_api.identity.oauth_router import router as oauth_router
 from careeros_api.identity.router import router as identity_router
+from careeros_api.insights.router import router as insights_router
 from careeros_api.interviews.router import router as interviews_router
 from careeros_api.jobs.router import router as jobs_router
 from careeros_api.jobs.saved.router import router as saved_searches_router
@@ -25,6 +26,7 @@ from careeros_api.security_headers import SecurityHeaders
 from careeros_api.settings import Settings, get_settings
 from careeros_api.sources.router import router as sources_router
 from careeros_api.tailor.router import router as tailor_router
+from careeros_api.today.router import router as today_router
 
 API_PREFIX = "/api/v1"
 VERSION = "0.1.0"
@@ -99,13 +101,15 @@ def create_app(settings: Settings | None = None, mailer: Mailer | None = None) -
     app.include_router(router)
     app.include_router(identity_router)
     app.include_router(oauth_router)
-    app.include_router(jobs_router)
-    app.include_router(saved_searches_router)
-    app.include_router(applications_router)
-    app.include_router(interviews_router)
-    app.include_router(profile_router)
-    app.include_router(tailor_router)
-    app.include_router(sources_router)
+    app.include_router(jobs_router, responses=errors.COUNTED)
+    app.include_router(saved_searches_router)  # 429 per route: it also has the public unsubscribe
+    app.include_router(applications_router, responses=errors.COUNTED)
+    app.include_router(interviews_router, responses=errors.COUNTED)
+    app.include_router(profile_router, responses=errors.COUNTED)
+    app.include_router(tailor_router, responses=errors.COUNTED)
+    app.include_router(sources_router, responses=errors.COUNTED)
+    app.include_router(insights_router, responses=errors.COUNTED)
+    app.include_router(today_router, responses=errors.COUNTED)
     app.add_middleware(SecurityHeaders, env=settings.env, web_dir=settings.web_dir)
     if settings.web_dir is not None:
         mount_web(app, settings.web_dir)

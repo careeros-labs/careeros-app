@@ -159,7 +159,7 @@ def _with_detail(job: RawJob, data: Any) -> RawJob:
     )
 
 
-def _one_answer_is_not_enough(body: bytes) -> list[RawJob]:
+def _one_answer_is_not_enough(body: bytes, slug: str) -> list[RawJob]:
     raise BadExtractionError("Workday is read page by page")
 
 
