@@ -53,7 +53,7 @@ async def add(
     pool: AsyncConnectionPool, kek: Kek, who: Principal, application_id: UUID, body: RoundIn
 ) -> tuple[RoundOut, bool]:
     """Returns the round and whether it is new: the same type at the same moment is one round."""
-    values = body.model_dump()
+    values = body.model_dump() | {"debrief": None, "checklist": []}
     _check(values)
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         owner = await application_owner(conn, who.workspace_id, application_id)
@@ -111,6 +111,8 @@ async def change(
     for name in REQUIRED:
         if name in wanted and wanted[name] is None:
             raise RoundNotValidError(name, "cannot be empty")
+    if "checklist" in wanted:
+        wanted["checklist"] = list(dict.fromkeys(wanted["checklist"] or []))
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         row = await repo.get(conn, who.workspace_id, round_id, for_update=True)
         if row is None:
@@ -165,6 +167,8 @@ def _check(values: dict[str, Any]) -> None:
     # A result only once the round has started (the old app's rule: no result before attending).
     if values["outcome"] != "pending" and values["starts_at"] > datetime.now(UTC):
         raise RoundNotValidError("outcome", "a result can be saved only after the round starts")
+    if values["debrief"] is not None and values["starts_at"] > datetime.now(UTC):
+        raise RoundNotValidError("debrief", "a debrief can be saved only after the round starts")
     if values["meeting_link"] is not None:
         try:
             check_link(values["meeting_link"])  # no DNS: the link is only stored and shown
@@ -173,7 +177,8 @@ def _check(values: dict[str, Any]) -> None:
 
 
 def _seal(dek: bytes, where: tuple[UUID, UUID, UUID], values: dict[str, Any]) -> bytes:
-    private = json.dumps({name: values[name] for name in PRIVATE}).encode()
+    # default=str writes the promise dates as 2027-01-08.
+    private = json.dumps({name: values[name] for name in PRIVATE}, default=str).encode()
     return crypto.seal(dek, private, _ad(*where))
 
 
