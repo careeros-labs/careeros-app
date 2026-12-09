@@ -12,7 +12,7 @@ row. request_mac is a keyed hash of the request body, to spot a reused Idempoten
 from alembic import op
 
 revision = "0024"
-down_revision = "0023"
+down_revision = "0032"
 
 SQL = """
 SET LOCAL lock_timeout = '5s';

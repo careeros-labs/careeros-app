@@ -14,7 +14,6 @@ from psycopg import AsyncConnection, errors, sql
 from psycopg.rows import dict_row
 from psycopg_pool import AsyncConnectionPool
 
-from careeros_api.applications.service import excel_cell
 from careeros_api.identity import Principal
 from careeros_api.offers import rates
 from careeros_api.offers import repo as offers
@@ -30,6 +29,7 @@ from careeros_api.offers.invoice_schemas import (
 from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.errors import AppError, NotFoundError
 from careeros_api.platform.pagination import read_cursor, write_cursor
+from careeros_api.platform.spreadsheet import safe_cell
 
 _CENT = Decimal("0.01")
 # The export has no row cap, like the other exports.
@@ -126,6 +126,12 @@ async def update(
         if v is not None or k not in _REQUIRED
     }
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        # Lock first: "Mark paid" copies the amount, so an amount edit at the same moment must
+        # wait, never leave paid_amount holding the old amount.
+        await conn.execute(
+            "SELECT 1 FROM invoices WHERE workspace_id = %s AND id = %s FOR UPDATE",
+            (who.workspace_id, invoice_id),
+        )
         current = await _one(conn, who.workspace_id, invoice_id)
         paid_on = values.get("paid_on", current["paid_on"])
         if "paid_on" in values and "paid_amount" not in values:
@@ -216,7 +222,7 @@ async def export_csv(pool: AsyncConnectionPool, who: Principal) -> str:
     writer.writerow(CSV_HEADER)
     for r in rows:
         writer.writerow(
-            excel_cell(None if r[k] is None else str(r[k]))
+            safe_cell(None if r[k] is None else str(r[k]))
             for k in (
                 "client",
                 "number",

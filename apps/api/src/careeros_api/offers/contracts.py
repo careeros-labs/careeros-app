@@ -250,6 +250,18 @@ async def extend(
             raise rates.FieldError(
                 ["body", "end_date"], "The new end date must be after the current one."
             )
+        start = row["start_date"]
+        if start is not None and wanted.end_date < start:
+            raise rates.FieldError(
+                ["body", "end_date"], "The new end date must be on or after the start date."
+            )
+        from_date = wanted.from_date
+        if from_date is not None and (
+            (start is not None and from_date < start) or from_date > wanted.end_date
+        ):
+            raise rates.FieldError(
+                ["body", "from_date"], "The new rate must start inside the contract's dates."
+            )
         history = row["rate_history"]
         if wanted.rate_amount is not None:
             history = [
