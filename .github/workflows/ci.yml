@@ -33,7 +33,19 @@ jobs:
           cache: pnpm
       - run: make setup
       - run: make check
-      - run: pnpm --dir apps/web exec playwright install --with-deps chromium
+      - name: Read the Playwright version
+        id: playwright
+        run: echo "version=$(pnpm --dir apps/web exec playwright --version | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
+      # The browser download is cached per Playwright version; the system libraries are installed every time.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: browser-cache
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+      - if: steps.browser-cache.outputs.cache-hit != 'true'
+        run: pnpm --dir apps/web exec playwright install --with-deps chromium
+      - if: steps.browser-cache.outputs.cache-hit == 'true'
+        run: pnpm --dir apps/web exec playwright install-deps chromium
       - run: make e2e
   audit:
     runs-on: ubuntu-latest
