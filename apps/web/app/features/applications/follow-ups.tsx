@@ -27,6 +27,8 @@ export function SilenceIsNormal() {
   );
 }
 
+const NO_REPLY_MS = 14 * 86_400_000;
+
 type OnMoved = (updated: ApplicationOut, from: ApplicationOut["stage"]) => void;
 
 /** Only a suggestion: the stage changes when the person clicks, and the Undo toast can take it back. */
@@ -86,6 +88,9 @@ export function FollowUps({ onMoved }: { onMoved: OnMoved }) {
   }
   const items = followUps.data.items;
   if (items.length === 0) return <p className="mb-4 text-muted">No follow-ups due.</p>;
+  // last_activity_at is the last timeline row, so 14 days past it means no reply in that time.
+  const noReply = (item: FollowUpOut) =>
+    now.getTime() - new Date(item.last_activity_at).getTime() >= NO_REPLY_MS;
 
   return (
     <section aria-labelledby="follow-ups-heading" className="mb-4 rounded-card bg-soft p-4">
@@ -101,6 +106,11 @@ export function FollowUps({ onMoved }: { onMoved: OnMoved }) {
               </Link>
               <bdi className="text-muted">{item.job.company_name ?? "Company not stated"}</bdi>
               <span className="text-muted">· {STAGE_LABELS[item.stage]}</span>
+              {noReply(item) && (
+                <span className="rounded-full border border-line px-2 text-small">
+                  No reply (normal)
+                </span>
+              )}
             </span>
             <span className="text-small">
               {item.reason === "maybe_ghosted"
@@ -112,7 +122,9 @@ export function FollowUps({ onMoved }: { onMoved: OnMoved }) {
           </li>
         ))}
       </ul>
-      {items.some((item) => item.reason === "maybe_ghosted") && <SilenceIsNormal />}
+      {items.some((item) => item.reason === "maybe_ghosted" || noReply(item)) && (
+        <SilenceIsNormal />
+      )}
     </section>
   );
 }
