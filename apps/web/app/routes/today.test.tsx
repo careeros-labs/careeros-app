@@ -132,6 +132,22 @@ describe("Today", () => {
     expect(screen.queryByText("You're done for today.")).toBeNull();
   });
 
+  it("says the real totals when a list shows only its first items", async () => {
+    const today = makeToday({ follow_ups_due: [makeTodayApplication()] });
+    api({
+      today: { ...today, counts: { ...today.counts, follow_ups_due: 9, saved_not_applied: 4 } },
+    });
+    open();
+
+    const block = await screen.findByRole("region", { name: "Waiting on you" });
+    expect(
+      await within(block).findByText("9 follow-ups due · 4 saved jobs not applied to"),
+    ).toBeTruthy();
+    expect(
+      within(block).getByText("Showing 1 of 13. All of them are in Applications."),
+    ).toBeTruthy();
+  });
+
   it("shows interviews coming up with the job, the round, the time, the link and a calendar file", async () => {
     api({ today: makeToday({ interviews_soon: [makeInterview()] }) });
     open();
