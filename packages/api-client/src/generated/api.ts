@@ -611,6 +611,108 @@ export interface ResumeOut {
   size_bytes: number;
 }
 
+export type SavedSearchInFrequency = typeof SavedSearchInFrequency[keyof typeof SavedSearchInFrequency];
+
+
+export const SavedSearchInFrequency = {
+  daily: 'daily',
+  weekly: 'weekly',
+} as const;
+
+export type SearchFiltersEmploymentTypeItem = typeof SearchFiltersEmploymentTypeItem[keyof typeof SearchFiltersEmploymentTypeItem];
+
+
+export const SearchFiltersEmploymentTypeItem = {
+  full_time: 'full_time',
+  part_time: 'part_time',
+  contract: 'contract',
+  contract_to_hire: 'contract_to_hire',
+  temporary: 'temporary',
+  internship: 'internship',
+} as const;
+
+export type SearchFiltersTaxTermsItem = typeof SearchFiltersTaxTermsItem[keyof typeof SearchFiltersTaxTermsItem];
+
+
+export const SearchFiltersTaxTermsItem = {
+  w2: 'w2',
+  c2c: 'c2c',
+  NUMBER_1099: '1099',
+  w2_only: 'w2_only',
+  no_c2c: 'no_c2c',
+  corp_to_corp_ok: 'corp_to_corp_ok',
+} as const;
+
+export type SearchFiltersWorkplaceItem = typeof SearchFiltersWorkplaceItem[keyof typeof SearchFiltersWorkplaceItem];
+
+
+export const SearchFiltersWorkplaceItem = {
+  remote: 'remote',
+  hybrid: 'hybrid',
+  onsite: 'onsite',
+} as const;
+
+/**
+ * The same filters as GET /jobs/search, so a saved search runs exactly like a typed one.
+ */
+export interface SearchFilters {
+  /** @maxItems 6 */
+  employment_type?: SearchFiltersEmploymentTypeItem[];
+  location?: string | null;
+  posted_within?: PostedWithin | null;
+  q?: string | null;
+  /** @maxItems 6 */
+  tax_terms?: SearchFiltersTaxTermsItem[];
+  /** @maxItems 3 */
+  workplace?: SearchFiltersWorkplaceItem[];
+}
+
+export interface SavedSearchIn {
+  fast_lane?: boolean;
+  filters: SearchFilters;
+  frequency?: SavedSearchInFrequency;
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  name: string;
+  notify?: boolean;
+}
+
+export type SavedSearchOutFrequency = typeof SavedSearchOutFrequency[keyof typeof SavedSearchOutFrequency];
+
+
+export const SavedSearchOutFrequency = {
+  daily: 'daily',
+  weekly: 'weekly',
+} as const;
+
+export interface SavedSearchOut {
+  created_at: string;
+  fast_lane: boolean;
+  filters: SearchFilters;
+  frequency: SavedSearchOutFrequency;
+  id: string;
+  name: string;
+  notify: boolean;
+}
+
+export type SavedSearchPatchFrequency = typeof SavedSearchPatchFrequency[keyof typeof SavedSearchPatchFrequency] | null;
+
+
+export const SavedSearchPatchFrequency = {
+  daily: 'daily',
+  weekly: 'weekly',
+} as const;
+
+export interface SavedSearchPatch {
+  fast_lane?: boolean | null;
+  filters?: SearchFilters | null;
+  frequency?: SavedSearchPatchFrequency;
+  name?: string | null;
+  notify?: boolean | null;
+}
+
 export type ListApplicationsParams = {
   stage?: ('saved' | 'applied' | 'submitted_by_vendor' | 'screening' | 'assessment' | 'interview' | 'offer' | 'negotiating' | 'accepted' | 'rejected' | 'withdrawn' | 'ghosted')[] | null;
   /**
@@ -2087,6 +2189,328 @@ export function useGetResumeLines<TData = Awaited<ReturnType<typeof getResumeLin
 
 
 
+
+export const getListSavedSearchesUrl = () => {
+
+
+
+
+  return `/api/v1/saved-searches`
+}
+
+/**
+ * @summary List Saved Searches
+ */
+export const listSavedSearches = async ( options?: Parameters<typeof apiFetch>[1]): Promise<SavedSearchOut[]> => {
+
+  return apiFetch<SavedSearchOut[]>(getListSavedSearchesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListSavedSearchesQueryKey = () => {
+    return [
+    `/api/v1/saved-searches`
+    ] as const;
+    }
+
+
+export const getListSavedSearchesQueryOptions = <TData = Awaited<ReturnType<typeof listSavedSearches>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSavedSearches>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListSavedSearchesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listSavedSearches>>> = ({ signal }) => listSavedSearches({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listSavedSearches>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListSavedSearchesQueryResult = NonNullable<Awaited<ReturnType<typeof listSavedSearches>>>
+export type ListSavedSearchesQueryError = ErrorOut
+
+
+/** @summary List Saved Searches */
+export function useListSavedSearches<TData = Awaited<ReturnType<typeof listSavedSearches>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSavedSearches>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSavedSearches>>,
+          TError,
+          Awaited<ReturnType<typeof listSavedSearches>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Saved Searches */
+export function useListSavedSearches<TData = Awaited<ReturnType<typeof listSavedSearches>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSavedSearches>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSavedSearches>>,
+          TError,
+          Awaited<ReturnType<typeof listSavedSearches>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Saved Searches */
+export function useListSavedSearches<TData = Awaited<ReturnType<typeof listSavedSearches>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSavedSearches>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Saved Searches */
+export function useListSavedSearches<TData = Awaited<ReturnType<typeof listSavedSearches>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSavedSearches>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListSavedSearchesQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateSavedSearchUrl = () => {
+
+
+
+
+  return `/api/v1/saved-searches`
+}
+
+/**
+ * 409 alert_cap_reached past 20 alerts; 409 fast_lane_taken when another search has it.
+ * @summary Create Saved Search
+ */
+export const createSavedSearch = async (savedSearchIn: SavedSearchIn, options?: Parameters<typeof apiFetch>[1]): Promise<SavedSearchOut> => {
+
+  return apiFetch<SavedSearchOut>(getCreateSavedSearchUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(savedSearchIn)
+  }
+);}
+
+
+
+
+
+export const getCreateSavedSearchMutationKey = () => ['createSavedSearch'] as const;
+
+export const getCreateSavedSearchMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createSavedSearch>>, TError,CreateSavedSearchMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createSavedSearch>>, TError,CreateSavedSearchMutationVariables, TContext> => {
+
+const mutationKey = getCreateSavedSearchMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createSavedSearch>>, CreateSavedSearchMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createSavedSearch(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateSavedSearchMutationResult = NonNullable<Awaited<ReturnType<typeof createSavedSearch>>>
+    export type CreateSavedSearchMutationBody = SavedSearchIn
+    export type CreateSavedSearchMutationError = ErrorOut
+    export type CreateSavedSearchMutationVariables = {data: SavedSearchIn}
+
+    /**
+ * 409 alert_cap_reached past 20 alerts; 409 fast_lane_taken when another search has it.
+ * @summary Create Saved Search
+ */
+export const useCreateSavedSearch = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createSavedSearch>>, TError,CreateSavedSearchMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createSavedSearch>>,
+        TError,
+        CreateSavedSearchMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateSavedSearchMutationOptions(options), queryClient);
+    }
+
+export const getDeleteSavedSearchUrl = (searchId: string,) => {
+
+
+
+
+  return `/api/v1/saved-searches/${searchId}`
+}
+
+/**
+ * @summary Delete Saved Search
+ */
+export const deleteSavedSearch = async (searchId: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getDeleteSavedSearchUrl(searchId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteSavedSearchMutationKey = () => ['deleteSavedSearch'] as const;
+
+export const getDeleteSavedSearchMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteSavedSearch>>, TError,DeleteSavedSearchMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteSavedSearch>>, TError,DeleteSavedSearchMutationVariables, TContext> => {
+
+const mutationKey = getDeleteSavedSearchMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteSavedSearch>>, DeleteSavedSearchMutationVariables> = (props) => {
+          const {searchId} = props ?? {};
+
+          return  deleteSavedSearch(searchId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteSavedSearchMutationResult = NonNullable<Awaited<ReturnType<typeof deleteSavedSearch>>>
+
+    export type DeleteSavedSearchMutationError = ErrorOut
+    export type DeleteSavedSearchMutationVariables = {searchId: string}
+
+    /** @summary Delete Saved Search */
+export const useDeleteSavedSearch = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteSavedSearch>>, TError,DeleteSavedSearchMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteSavedSearch>>,
+        TError,
+        DeleteSavedSearchMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteSavedSearchMutationOptions(options), queryClient);
+    }
+
+export const getUpdateSavedSearchUrl = (searchId: string,) => {
+
+
+
+
+  return `/api/v1/saved-searches/${searchId}`
+}
+
+/**
+ * @summary Update Saved Search
+ */
+export const updateSavedSearch = async (searchId: string,
+    savedSearchPatch: SavedSearchPatch, options?: Parameters<typeof apiFetch>[1]): Promise<SavedSearchOut> => {
+
+  return apiFetch<SavedSearchOut>(getUpdateSavedSearchUrl(searchId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(savedSearchPatch)
+  }
+);}
+
+
+
+
+
+export const getUpdateSavedSearchMutationKey = () => ['updateSavedSearch'] as const;
+
+export const getUpdateSavedSearchMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateSavedSearch>>, TError,UpdateSavedSearchMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateSavedSearch>>, TError,UpdateSavedSearchMutationVariables, TContext> => {
+
+const mutationKey = getUpdateSavedSearchMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateSavedSearch>>, UpdateSavedSearchMutationVariables> = (props) => {
+          const {searchId,data} = props ?? {};
+
+          return  updateSavedSearch(searchId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateSavedSearchMutationResult = NonNullable<Awaited<ReturnType<typeof updateSavedSearch>>>
+    export type UpdateSavedSearchMutationBody = SavedSearchPatch
+    export type UpdateSavedSearchMutationError = ErrorOut
+    export type UpdateSavedSearchMutationVariables = {searchId: string;data: SavedSearchPatch}
+
+    /** @summary Update Saved Search */
+export const useUpdateSavedSearch = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateSavedSearch>>, TError,UpdateSavedSearchMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateSavedSearch>>,
+        TError,
+        UpdateSavedSearchMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateSavedSearchMutationOptions(options), queryClient);
+    }
 
 export const getStartEmailSignInUrl = () => {
 

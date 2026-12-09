@@ -1,6 +1,6 @@
 # Backend status
 
-Read this first. Updated at the end of every slice. Last update: 2026-12-09 (night, after the profile slice).
+Read this first. Updated at the end of every slice. Last update: 2026-12-09 (after the saved-searches slice).
 
 ## Branches (local only; stacked; each one becomes one PR, in this order)
 
@@ -12,8 +12,9 @@ Read this first. Updated at the end of every slice. Last update: 2026-12-09 (nig
 | `feature/job-ingest` | `safe_fetch` (public addresses only, pinned IP, size/time caps); Greenhouse/Lever/Ashby readers (untrusted data cleaned; facts never invented), upsert + expiry, board failures + pause, scheduler, `worker_main` CLI, migration 0004 | OK |
 | `feature/jobs-api` | `GET /api/v1/jobs/search`, `GET /api/v1/jobs/{id}` (facts with quotes, unknown = null) | OK |
 | `feature/tracker` | Applications (one per job per workspace, 12 stages, timeline, ETag / If-Match versions), `my_application` on job cards, shared cursor, migration 0005 | OK |
-| `feature/profile` | Profiles (one default), preferences as versioned facts (`profile_facts`), resume upload (PDF/DOCX → numbered lines in a worker thread, same file stored once, type from magic bytes, lying zip sizes and size bombs refused, any parser failure = 415), migration 0006 | fixes sent |
-| `feature/fit` | Fit score 0–100 + label + reasons on job cards from the default profile's preferences (`matching/fit.py`, pure rules, `rules/weights.json`; skills < 20%; excluded employment type caps at 40; unknown = check, half points) | in review |
+| `feature/profile` | Profiles (one default), preferences as versioned facts (`profile_facts`), resume upload (PDF/DOCX → numbered lines in a worker thread, same file stored once, type from magic bytes, lying zip sizes and size bombs refused, any parser failure = 415), migration 0006 | OK |
+| `feature/fit` | Fit score 0–100 + label + reasons on job cards from the default profile's preferences (`matching/fit.py`, pure rules, `rules/weights.json`; skills < 20%; excluded employment type caps at 40; unknown = check, half points; pay compared only with the floor for the same tax term, within 10% = check) | OK (1 should-fix: short skills) |
+| `feature/saved-searches` | Saved searches (`/api/v1/saved-searches`: filters as in search, daily/weekly, `notify` capped at 20 per workspace with an advisory lock, one `fast_lane` per workspace by a partial unique index), migration 0007 | not yet reviewed |
 
 Branch SHAs move when a lower branch is fixed; `git branch -v` shows them. Rebase the stack with
 `git rebase --update-refs origin/main` from the top branch; fix a lower commit with
@@ -52,6 +53,6 @@ Set `CAREEROS_ALLOWED_EMAILS` (founders only) in `.env`. Outside dev the API nee
 
 ## Next (book order)
 
-1. Saved searches and alerts — CO-SRCH-06, CO-NTF.
+1. Alerts: daily/weekly digest emails from saved searches with one-click unsubscribe; feed new-count — CO-NTF, CO-SRCH-09.
 2. Resume parsing into facts (needs an AI key; CO-PARSE line method); answer bank (CO-ANS).
 3. Google sign-in; founders' Gmail (forwarding first) — CO-MAIL-17.

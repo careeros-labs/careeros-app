@@ -67,6 +67,18 @@ class ConflictError(AppError):
     message = "This changed in another tab or device. Reload to see the latest."
 
 
+class AlertCapReachedError(AppError):
+    status = 409
+    code = "alert_cap_reached"
+    message = "You have 20 alerts. Pause one first."
+
+
+class FastLaneTakenError(AppError):
+    status = 409
+    code = "fast_lane_taken"
+    message = "Another saved search is your Fast lane. Turn that one off first."
+
+
 class InvalidVersionError(AppError):
     status = 422
     code = "validation_failed"
