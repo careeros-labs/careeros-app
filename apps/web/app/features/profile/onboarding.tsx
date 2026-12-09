@@ -5,6 +5,11 @@ import { Link, useSearchParams } from "react-router";
 import { PrimaryButton, SecondaryButton } from "../../components/button";
 import { useDefaultProfile } from "../../lib/default-profile";
 import {
+  forgetWelcomeAnswers,
+  readWelcomeAnswers,
+  rememberWelcomeAnswers,
+} from "../../lib/welcome-memory";
+import {
   CONTRACT_JOB_TYPES,
   JobTypesField,
   PlacesField,
@@ -15,7 +20,7 @@ import {
   TitlesField,
   WorkplaceField,
 } from "./preference-fields";
-import { type Draft, EMPTY_PREFERENCES, checkDraft, toDraft } from "./preferences";
+import { type Draft, EMPTY_PREFERENCES, TERMS, checkDraft, toDraft } from "./preferences";
 import { ResumesSection } from "./resumes-section";
 import { useSavePreferences } from "./use-save-preferences";
 
@@ -31,6 +36,26 @@ const QUESTIONS: Record<number, string> = {
   6: "Your first matches",
 };
 
+type Answers = { draft: Draft; path: Path | null };
+const LISTS = ["titles", "places", "employment_types", "tax_terms", "skills"] as const;
+
+/** The answers this tab kept, or null when there are none or they are not in the expected shape. */
+function keptAnswers(): Answers | null {
+  const value = readWelcomeAnswers();
+  if (typeof value !== "object" || value === null || !("draft" in value)) return null;
+  const { draft, path = null } = value as { draft: unknown; path?: unknown };
+  if (typeof draft !== "object" || draft === null) return null;
+  const fields = draft as Record<string, unknown>;
+  const rates = fields.rates as Record<string, unknown> | undefined;
+  const ok =
+    LISTS.every((name) => Array.isArray(fields[name])) &&
+    typeof rates === "object" &&
+    TERMS.every((term) => typeof rates?.[term] === "object") &&
+    (path === null || path === "contractor" || path === "student");
+  // Checked just above, field by field.
+  return ok ? ({ draft, path } as Answers) : null;
+}
+
 function readStep(value: string | null): number {
   const step = Number(value);
   return Number.isInteger(step) && step >= 1 && step <= STEPS ? step : 1;
@@ -45,8 +70,9 @@ type StepsProps = {
 function Steps({ profileId, initial, matches }: StepsProps) {
   const [url, setUrl] = useSearchParams();
   const step = readStep(url.get("step"));
-  const [draft, setDraft] = useState(() => toDraft(initial));
-  const [path, setPath] = useState<Path | null>(null);
+  const [kept] = useState(keptAnswers);
+  const [draft, setDraft] = useState(() => kept?.draft ?? toDraft(initial));
+  const [path, setPath] = useState<Path | null>(kept?.path ?? null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [message, setMessage] = useState("");
   const { save, saving } = useSavePreferences(profileId);
@@ -54,7 +80,11 @@ function Steps({ profileId, initial, matches }: StepsProps) {
   const fields = {
     draft,
     errors,
-    onChange: (changed: Partial<Draft>) => setDraft((current) => ({ ...current, ...changed })),
+    onChange: (changed: Partial<Draft>) => {
+      const next = { ...draft, ...changed };
+      setDraft(next);
+      rememberWelcomeAnswers({ draft: next, path });
+    },
   };
 
   function goTo(next: number) {
@@ -68,8 +98,10 @@ function Steps({ profileId, initial, matches }: StepsProps) {
 
   async function finish() {
     const result = await save(draft);
-    if (result.ok) goTo(6);
-    else {
+    if (result.ok) {
+      forgetWelcomeAnswers();
+      goTo(6);
+    } else {
       setErrors(result.errors);
       setMessage(result.message);
     }
@@ -105,6 +137,7 @@ function Steps({ profileId, initial, matches }: StepsProps) {
               aria-pressed={path === value}
               onClick={() => {
                 setPath(value);
+                rememberWelcomeAnswers({ draft, path: value });
                 goTo(2);
               }}
               className={`min-h-14 rounded-card border px-5 text-left text-body-l font-medium ${
@@ -171,7 +204,11 @@ function Steps({ profileId, initial, matches }: StepsProps) {
               {saving ? "Saving…" : "Save and see my matches"}
             </PrimaryButton>
           )}
-          <Link to="/" className="ml-auto text-small text-muted underline">
+          <Link
+            to="/"
+            onClick={forgetWelcomeAnswers}
+            className="ml-auto text-small text-muted underline"
+          >
             Skip for now
           </Link>
           <output className="basis-full">{message}</output>

@@ -10,7 +10,10 @@ import Welcome from "./welcome";
 
 let saved: PreferencesInput | undefined;
 
+const ANSWERS = "careeros.welcome-answers";
+
 beforeEach(() => {
+  sessionStorage.clear();
   saved = undefined;
   let made = false;
   server.use(
@@ -96,6 +99,46 @@ describe("Welcome", () => {
     ]);
     const matches = await screen.findByRole("region", { name: "Your first matches" });
     expect(within(matches).getAllByRole("article")).toHaveLength(3);
+  });
+
+  it("keeps the answers after a reload of the tab", async () => {
+    const first = open();
+    fireEvent.click(await screen.findByRole("button", { name: /I look for contracts/ }));
+    const add = await screen.findByRole("textbox", { name: "Add a job title" });
+    fireEvent.change(add, { target: { value: "Data Engineer" } });
+    fireEvent.keyDown(add, { key: "Enter" });
+    first.unmount();
+
+    open("/welcome?step=2");
+
+    expect(await screen.findByRole("button", { name: "Remove Data Engineer" })).toBeTruthy();
+  });
+
+  it("forgets the answers on Skip", async () => {
+    sessionStorage.setItem(ANSWERS, "{}");
+    open("/welcome?step=3");
+    fireEvent.click(await screen.findByRole("link", { name: "Skip for now" }));
+    await screen.findByRole("heading", { name: "Today" });
+    expect(sessionStorage.getItem(ANSWERS)).toBeNull();
+  });
+
+  it("forgets the answers once they are saved", async () => {
+    open("/welcome?step=5");
+    const skills = await screen.findByRole("textbox", { name: "Add a skill" });
+    fireEvent.change(skills, { target: { value: "Python" } });
+    fireEvent.keyDown(skills, { key: "Enter" });
+    expect(sessionStorage.getItem(ANSWERS)).toContain("Python");
+
+    fireEvent.click(screen.getByRole("button", { name: "Save and see my matches" }));
+
+    expect(await screen.findByText("Step 6 of 6")).toBeTruthy();
+    expect(sessionStorage.getItem(ANSWERS)).toBeNull();
+  });
+
+  it("ignores stored answers it cannot read", async () => {
+    sessionStorage.setItem(ANSWERS, '{"draft":{"titles":"oops"}}');
+    open("/welcome?step=2");
+    expect(await screen.findByRole("textbox", { name: "Add a job title" })).toBeTruthy();
   });
 
   it("stops at step 4 when a pay floor is not a number", async () => {

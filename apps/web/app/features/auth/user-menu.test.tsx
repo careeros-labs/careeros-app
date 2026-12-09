@@ -15,6 +15,10 @@ function Where() {
 
 describe("UserMenu", () => {
   it("Sign out POSTs logout, clears the cache and shows /sign-in", async () => {
+    localStorage.setItem("careeros.recent-jobs", '[{"id":"1","title":"Data Engineer"}]');
+    localStorage.setItem("careeros.welcome-offered", "1");
+    sessionStorage.setItem("careeros.welcome-answers", '{"draft":{}}');
+    localStorage.setItem("careeros.theme", "dark");
     let loggedOut = 0;
     server.use(
       // Like the real API: after logout the session is gone, so /me answers 401.
@@ -43,5 +47,10 @@ describe("UserMenu", () => {
     expect(loggedOut).toBe(1);
     // The menu leaves the page first and empties the cache after, so wait for that last step.
     await waitFor(() => expect(queryClient.getQueryData(getGetMeQueryKey())).toBeUndefined());
+    // What this user did on the device goes too; device settings like the theme stay.
+    expect(localStorage.getItem("careeros.recent-jobs")).toBeNull();
+    expect(localStorage.getItem("careeros.welcome-offered")).toBeNull();
+    expect(sessionStorage.getItem("careeros.welcome-answers")).toBeNull();
+    expect(localStorage.getItem("careeros.theme")).toBe("dark");
   });
 });

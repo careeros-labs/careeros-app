@@ -17,6 +17,14 @@ export function recentJobs(): RecentJob[] {
   }
 }
 
+export function forgetRecentJobs() {
+  try {
+    localStorage.removeItem(KEY);
+  } catch {
+    // Nothing was stored.
+  }
+}
+
 export function rememberJob(job: RecentJob) {
   const jobs = [{ id: job.id, title: job.title }, ...recentJobs().filter((j) => j.id !== job.id)];
   try {
