@@ -19,13 +19,51 @@ _PROMISES = sql.SQL(
 )
 
 
-async def insert_call(conn: AsyncConnection, values: dict[str, Any]) -> None:
-    await conn.execute(
+async def insert_call(conn: AsyncConnection, values: dict[str, Any]) -> bool:
+    """False when its Idempotency-Key was used before; nothing is added then."""
+    cur = await conn.execute(
         "INSERT INTO calls (id, workspace_id, user_id, contact_id, called_at, rtr_given,"
-        " private_enc) VALUES (%(id)s, %(workspace_id)s, %(user_id)s, %(contact_id)s,"
-        " %(called_at)s, %(rtr_given)s, %(private_enc)s)",
+        " private_enc, idempotency_key) VALUES (%(id)s, %(workspace_id)s, %(user_id)s,"
+        " %(contact_id)s, %(called_at)s, %(rtr_given)s, %(private_enc)s, %(idempotency_key)s)"
+        " ON CONFLICT (workspace_id, idempotency_key) WHERE idempotency_key IS NOT NULL"
+        " DO NOTHING RETURNING id",
         values,
     )
+    return await cur.fetchone() is not None
+
+
+async def get_call(
+    conn: AsyncConnection, workspace_id: UUID, call_id: UUID
+) -> dict[str, Any] | None:
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(sql.SQL("{} AND id = %s").format(_CALLS), (workspace_id, call_id))
+        return await cur.fetchone()
+
+
+async def call_by_key(
+    conn: AsyncConnection, workspace_id: UUID, key: UUID
+) -> dict[str, Any] | None:
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(
+            sql.SQL("{} AND idempotency_key = %s").format(_CALLS), (workspace_id, key)
+        )
+        return await cur.fetchone()
+
+
+async def open_promises(
+    conn: AsyncConnection, workspace_id: UUID, contact_id: UUID
+) -> list[dict[str, Any]]:
+    """Every promise not done yet from any call with this contact, oldest first."""
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(
+            sql.SQL(
+                "{} AND done_at IS NULL AND call_id IN"
+                " (SELECT id FROM calls WHERE workspace_id = %s AND contact_id = %s)"
+                " ORDER BY created_at, id"
+            ).format(_PROMISES),
+            (workspace_id, workspace_id, contact_id),
+        )
+        return await cur.fetchall()
 
 
 async def insert_links(

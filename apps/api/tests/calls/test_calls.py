@@ -1,6 +1,7 @@
 """Call desk: calls with a contact, what the user told them, promises, and the briefing."""
 
 from typing import Any
+from uuid import uuid7
 
 import psycopg
 import pytest
@@ -201,3 +202,48 @@ def test_co_con_03_not_signed_in_is_401(world: World) -> None:
     with TestClient(create_app(settings, MemoryMailer()), base_url="https://testserver") as client:
         response = client.get("/api/v1/contacts/0193b0a0-0000-7000-8000-0000000000ff/briefing")
     assert response.status_code == 401
+
+
+def test_co_con_03_a_backdated_call_after_100_others_comes_back(world: World) -> None:
+    with signed_in_client(f"calls-{uuid7().hex[-10:]}@example.com") as client:
+        person = contact(client)
+        old = log(
+            client,
+            person["id"],
+            called_at="2025-01-01T10:00:00Z",
+            promises=[{"who_owes": "them", "text": "Old promise"}],
+        )
+        for day in range(1, 101):
+            log(
+                client,
+                person["id"],
+                called_at=f"2026-0{1 + day % 9}-1{day % 9}T10:{day % 60:02d}:00Z",
+                promises=[],
+            )
+        backdated = client.post(
+            f"/api/v1/contacts/{person['id']}/calls",
+            json={**CALL, "called_at": "2024-06-01T10:00:00Z", "promises": []},
+        )
+        brief = briefing(client, person["id"])
+    assert backdated.status_code == 201, backdated.text
+    assert backdated.json()["called_at"].startswith("2024-06-01")
+    # The open promise on a call older than the newest 100 still shows.
+    assert [p["text"] for p in brief["open_promises"]] == ["Old promise"]
+    assert old["promises"][0]["id"] == brief["open_promises"][0]["id"]
+
+
+def test_co_con_03_the_same_idempotency_key_logs_one_call(world: World) -> None:
+    with signed_in_client(f"calls-{uuid7().hex[-10:]}@example.com") as client:
+        person = contact(client)
+        path = f"/api/v1/contacts/{person['id']}/calls"
+        key = {"Idempotency-Key": str(uuid7())}
+        first = client.post(path, json=CALL, headers=key)
+        again = client.post(path, json=CALL, headers=key)
+        other = client.post(path, json={**CALL, "told_rate": "$80/hr C2C"}, headers=key)
+        listed = client.get(path).json()["items"]
+    assert (first.status_code, again.status_code) == (201, 200)
+    assert again.headers["idempotent-replayed"] == "true"
+    assert again.json()["id"] == first.json()["id"]
+    assert other.status_code == 422
+    assert other.json()["error"]["code"] == "idempotency_key_reused"
+    assert len(listed) == 1

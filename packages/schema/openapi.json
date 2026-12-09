@@ -7919,7 +7919,7 @@
         ]
       },
       "post": {
-        "description": "A call with this contact, after it happened: notes, what the user told them (rate,\navailability), whether an RTR was given, and promises (who owes what by when).",
+        "description": "A call with this contact, after it happened: notes, what the user told them (rate,\navailability), whether an RTR was given, and promises (who owes what by when).\nOptional Idempotency-Key (a UUID): the same key again gives the first call, 200 and\nIdempotent-Replayed: true; the same key with another request is 422 idempotency_key_reused.",
         "operationId": "logCall",
         "parameters": [
           {
@@ -7930,6 +7930,23 @@
               "format": "uuid",
               "title": "Contact Id",
               "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
             }
           }
         ],

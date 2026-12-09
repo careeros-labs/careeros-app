@@ -35,11 +35,24 @@ IfMatch = Annotated[
 
 
 @router.post("/contacts/{contact_id}/calls", operation_id="logCall", status_code=201)
-async def log_call(contact_id: UUID, body: CallIn, request: Request, who: Writer) -> CallOut:
+async def log_call(
+    contact_id: UUID,
+    body: CallIn,
+    request: Request,
+    response: Response,
+    who: Writer,
+    idempotency_key: Annotated[UUID | None, Header(alias="Idempotency-Key")] = None,
+) -> CallOut:
     """A call with this contact, after it happened: notes, what the user told them (rate,
-    availability), whether an RTR was given, and promises (who owes what by when)."""
+    availability), whether an RTR was given, and promises (who owes what by when).
+    Optional Idempotency-Key (a UUID): the same key again gives the first call, 200 and
+    Idempotent-Replayed: true; the same key with another request is 422 idempotency_key_reused."""
     state = request.app.state
-    return await service.log(state.pool, state.kek, who, contact_id, body)
+    made, created = await service.log(state.pool, state.kek, who, contact_id, body, idempotency_key)
+    if not created:
+        response.status_code = 200
+        response.headers["Idempotent-Replayed"] = "true"
+    return made
 
 
 @router.get("/contacts/{contact_id}/calls", operation_id="listCalls")

@@ -74,6 +74,7 @@ describe("Call desk on the contact page", () => {
     expect(await within(brief).findByText("$70/hr C2C")).toBeTruthy();
     expect(within(brief).getByText("Them: Send the RTR form")).toBeTruthy();
     expect(fake.sent).toHaveLength(1);
+    expect(fake.keys[0]).toMatch(/^[0-9a-f-]{36}$/);
     expect(fake.sent[0]).toMatchObject({
       called_at: new Date("2026-12-08T10:00").toISOString(),
       application_ids: [application.id],

@@ -206,7 +206,18 @@ export function CallsSection({ person }: { person: PersonOut }) {
   const calls = useListCalls(person.id);
   const reload = useReload(person.id);
   const [logging, setLogging] = useState(false);
-  const log = useLogCall({ mutation: { onSuccess: () => setLogging(false), onSettled: reload } });
+  // One key per Save: a retried request logs one call, not two.
+  const [key, setKey] = useState(() => crypto.randomUUID());
+  const log = useLogCall({
+    request: { headers: { "Idempotency-Key": key } },
+    mutation: {
+      onSuccess: () => setLogging(false),
+      onSettled: () => {
+        setKey(crypto.randomUUID());
+        return reload();
+      },
+    },
+  });
 
   let history;
   if (calls.isPending) history = <p className="text-muted">Loading calls…</p>;

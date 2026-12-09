@@ -29,7 +29,12 @@ from careeros_api.identity import Principal
 from careeros_api.platform import crypto
 from careeros_api.platform.crypto import Kek
 from careeros_api.platform.db import scoped_tx
-from careeros_api.platform.errors import AppError, ConflictError, NotFoundError
+from careeros_api.platform.errors import (
+    AppError,
+    ConflictError,
+    IdempotencyKeyReusedError,
+    NotFoundError,
+)
 
 # shortcut: the newest 100 calls per contact; page them when someone talks to one person more.
 CALLS_SHOWN = 100
@@ -47,8 +52,14 @@ class CallNotValidError(AppError):
 
 
 async def log(
-    pool: AsyncConnectionPool, kek: Kek, who: Principal, contact_id: UUID, body: CallIn
-) -> CallOut:
+    pool: AsyncConnectionPool,
+    kek: Kek,
+    who: Principal,
+    contact_id: UUID,
+    body: CallIn,
+    key: UUID | None,
+) -> tuple[CallOut, bool]:
+    """Returns the call and whether it is new: a repeated Idempotency-Key gives the first call."""
     values = body.model_dump()
     call_id = uuid7()
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
@@ -58,7 +69,7 @@ async def log(
             raise CallNotValidError("application_ids", "not an application of yours")
         dek = await crypto.data_key(conn, kek, owner)
         private = json.dumps({k: values[k] for k in PRIVATE}).encode()
-        await repo.insert_call(
+        added = await repo.insert_call(
             conn,
             values
             | {
@@ -67,28 +78,75 @@ async def log(
                 "user_id": owner,
                 "contact_id": contact_id,
                 "private_enc": crypto.seal(dek, private, _ad("calls", who, owner, call_id)),
+                "idempotency_key": key,
             },
         )
+        if not added:
+            return await _replayed(conn, kek, who, contact_id, body, key), False
         await repo.insert_links(conn, who.workspace_id, owner, call_id, values["application_ids"])
-        promises = []
-        for promise in values["promises"]:
-            promise_id = uuid7()
-            ad = _ad("promises", who, owner, promise_id)
-            text = json.dumps({"text": promise["text"]}).encode()
-            promises.append(
-                promise
-                | {
-                    "id": promise_id,
-                    "workspace_id": who.workspace_id,
-                    "user_id": owner,
-                    "call_id": call_id,
-                    "private_enc": crypto.seal(dek, text, ad),
-                }
-            )
-        await repo.insert_promises(conn, promises)
-        rows = await repo.calls_of(conn, who.workspace_id, contact_id, CALLS_SHOWN)
-        made = [c for c in await _opened(conn, kek, who, rows) if c.id == call_id]
-    return made[0]
+        await repo.insert_promises(conn, _sealed_promises(dek, who, owner, call_id, values))
+        row = await repo.get_call(conn, who.workspace_id, call_id)
+        if row is None:
+            raise RuntimeError("call vanished inside its transaction")
+        return (await _opened(conn, kek, who, [row]))[0], True
+
+
+def _sealed_promises(
+    dek: bytes, who: Principal, owner: UUID, call_id: UUID, values: dict[str, Any]
+) -> list[dict[str, Any]]:
+    out = []
+    for promise in values["promises"]:
+        promise_id = uuid7()
+        text = json.dumps({"text": promise["text"]}).encode()
+        out.append(
+            promise
+            | {
+                "id": promise_id,
+                "workspace_id": who.workspace_id,
+                "user_id": owner,
+                "call_id": call_id,
+                "private_enc": crypto.seal(dek, text, _ad("promises", who, owner, promise_id)),
+            }
+        )
+    return out
+
+
+async def _replayed(
+    conn: AsyncConnection,
+    kek: Kek,
+    who: Principal,
+    contact_id: UUID,
+    body: CallIn,
+    key: UUID | None,
+) -> CallOut:
+    """The call first logged with this key; 422 when this request is not the same one."""
+    row = await repo.call_by_key(conn, who.workspace_id, key) if key else None
+    if row is None:
+        raise RuntimeError("call with this key vanished")
+    first = (await _opened(conn, kek, who, [row]))[0]
+    asked = (
+        contact_id,
+        body.called_at,
+        body.notes,
+        body.told_rate,
+        body.told_availability,
+        body.rtr_given,
+        sorted(body.application_ids),
+        [(p.who_owes, p.text, p.due_on) for p in body.promises],
+    )
+    stored = (
+        first.contact_id,
+        first.called_at,
+        first.notes,
+        first.told_rate,
+        first.told_availability,
+        first.rtr_given,
+        sorted(a.application_id for a in first.applications),
+        [(p.who_owes, p.text, p.due_on) for p in first.promises],
+    )
+    if asked != stored:
+        raise IdempotencyKeyReusedError
+    return first
 
 
 async def calls(
@@ -119,7 +177,10 @@ async def briefing(
         talked = [a.application_id for call in opened for a in call.applications]
         ids = list(dict.fromkeys(linked + talked))
         found = await applications_of(conn, who.workspace_id, ids)
-    waiting = [p for call in opened for p in call.promises if p.done_at is None]
+        waiting = [
+            await _promise(conn, kek, who, row)
+            for row in await repo.open_promises(conn, who.workspace_id, contact_id)
+        ]
     waiting.sort(key=lambda p: (p.due_on or date.max, p.created_at))
     return BriefingOut(
         applications=[found[i] for i in ids if i in found],
