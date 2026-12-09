@@ -20,6 +20,7 @@ from psycopg_pool import AsyncConnectionPool
 from careeros_api.account import repo
 from careeros_api.account.schemas import DeletionOut, ExportOut, ExportStatus
 from careeros_api.applications import list_applications, timeline
+from careeros_api.calls import every_call
 from careeros_api.contacts import list_people
 from careeros_api.followups import get_waits
 from careeros_api.identity import Principal, account_of
@@ -137,6 +138,7 @@ async def build_export(pool: AsyncConnectionPool, kek: Kek, who: Principal, now:
         "consents": consents,
         "captured_jobs": captured,
         "contacts": await _contacts(pool, kek, who),
+        "calls": [c.model_dump(mode="json") for c in await every_call(pool, kek, who)],
     }
     return json.dumps(data, ensure_ascii=False, indent=2, default=_plain).encode()
 

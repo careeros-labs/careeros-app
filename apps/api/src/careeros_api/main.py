@@ -13,6 +13,7 @@ from starlette.types import Scope
 
 from careeros_api.account.router import router as account_router
 from careeros_api.applications.router import router as applications_router
+from careeros_api.calls.router import router as calls_router
 from careeros_api.contacts.router import router as contacts_router
 from careeros_api.followups.router import router as followups_router
 from careeros_api.identity.oauth_router import router as oauth_router
@@ -122,6 +123,7 @@ def create_app(settings: Settings | None = None, mailer: Mailer | None = None) -
     app.include_router(insights_router, responses=errors.COUNTED)
     app.include_router(today_router, responses=errors.COUNTED)
     app.include_router(contacts_router, responses=errors.COUNTED)
+    app.include_router(calls_router, responses=errors.COUNTED)
     app.include_router(account_router, responses=errors.COUNTED)
     app.add_middleware(SecurityHeaders, env=settings.env, web_dir=settings.web_dir)
     if settings.web_dir is not None:
