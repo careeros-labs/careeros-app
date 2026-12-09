@@ -1,7 +1,8 @@
 @import "tailwindcss";
 
 /* Colour tokens. light-dark(light, dark) follows the system; data-theme="light" | "dark" on <html> wins.
-   Contrast was checked with the WCAG formula: ink, muted and primary text pass 4.5:1 on every surface and tone. */
+   Contrast was checked with the WCAG formula: ink, muted and primary text pass 4.5:1 on every surface and tone;
+   line-strong passes 3:1 on the page, surface, sidebar and soft. */
 :root {
   color-scheme: light dark;
   --page: light-dark(#fafaf7, #121413);
@@ -13,7 +14,7 @@
   --ink: light-dark(#1c1f1d, #eceeec);
   --muted: light-dark(#555b57, #a9b0ab);
   --line: light-dark(#e6e6e1, #2b302d);
-  --line-strong: light-dark(#8a918c, #6b736e);
+  --line-strong: light-dark(#7f8681, #6b736e);
   --primary: light-dark(#1f3d2f, #8fd1ad);
   --primary-ink: light-dark(#ffffff, #10241a);
   --ok: light-dark(#1a6a3a, #7fd19b);

@@ -14,9 +14,9 @@ function PlaceLink({ to, className, children }: PlaceLinkProps) {
       to={to}
       end={to === "/"}
       className={({ isActive }) =>
-        `${className} rounded-full font-medium ${
+        `${className} relative rounded-full font-medium ${
           isActive
-            ? "bg-primary-soft font-semibold text-ink ring-1 ring-primary ring-inset"
+            ? "bg-primary-soft font-semibold text-ink before:absolute before:inset-y-2 before:left-0 before:w-0.75 before:rounded-full before:bg-primary"
             : "text-muted hover:bg-soft hover:text-ink"
         }`
       }
@@ -60,7 +60,7 @@ export function Sidebar() {
         <ul className="flex flex-1 flex-col gap-1">
           {PLACES.map(({ id, path, label, icon: Icon }) => (
             <li key={id} className={id === "settings" ? "mt-auto" : undefined}>
-              <PlaceLink to={path} className="group relative flex items-center gap-3 px-3 py-2.5">
+              <PlaceLink to={path} className="group flex items-center gap-3 px-3 py-2.5">
                 <Icon {...icon} />
                 <span className={collapsed ? collapsedLabel : undefined}>{label}</span>
               </PlaceLink>
