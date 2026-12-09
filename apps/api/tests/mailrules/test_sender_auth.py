@@ -5,7 +5,7 @@ import time
 from datetime import UTC, datetime
 
 from careeros_api.mail import signals
-from careeros_api.mailrules import may_draft, parse_eml, parse_gmail, sender_checks
+from careeros_api.mailrules import may_draft, parse_eml, parse_gmail, sender_checks, stops_draft
 
 GMAIL = "mx.google.com"
 OUTREACH = "Hi Ravi, I came across your profile. Are you open to a Java role?"
@@ -136,3 +136,13 @@ def test_e11_the_inbox_says_the_new_flags_in_plain_words() -> None:
         [words] = signals.warnings([code])
         assert words != signals.CHECK_SENDER
         assert "dmarc" not in words.lower()
+
+
+def test_e8_e11_a_stored_flag_stops_a_draft_as_the_fresh_check_would() -> None:
+    assert not stops_draft("auth_missing", "arjun@talentbridge.example")
+    assert not stops_draft("dmarc_fail", "arjun@talentbridge.example")
+    assert not stops_draft("spf_dkim_fail", "arjun@talentbridge.example")
+    assert stops_draft("dmarc_fail", "jobs@microsoft.com")
+    assert stops_draft("spf_dkim_fail", "no-reply@us.greenhouse-mail.io")
+    assert stops_draft("reply_to_differs", "arjun@talentbridge.example")
+    assert stops_draft("a_code_from_later", "arjun@talentbridge.example")

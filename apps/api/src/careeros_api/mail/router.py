@@ -17,6 +17,8 @@ from careeros_api.identity.google import FLOW_SECONDS, GoogleError, identity_in,
 from careeros_api.mail import gmail, inbox, service
 from careeros_api.mail.schemas import (
     MailConnectOut,
+    MailDraftIn,
+    MailDraftOut,
     MailMessageDetailOut,
     MailMessageListOut,
     MailMessageOut,
@@ -257,6 +259,28 @@ async def get_mail_message(
     state = request.app.state
     google = inbox.Google(state.settings, state.google_http)
     return await inbox.message(state.pool, state.kek, google, who, mail_id)
+
+
+@router.post(
+    "/messages/{mail_id}/draft",
+    operation_id="draftMailReply",
+    responses={**INBOX_ERRORS, 409: {"model": ErrorOut}, 502: {"model": ErrorOut}},
+)
+async def draft_mail_reply(
+    mail_id: UUID,
+    body: MailDraftIn,
+    request: Request,
+    who: Annotated[Principal, Depends(signed_in_write)],
+) -> MailDraftOut:
+    """A short reply to copy (cookie + CSRF), built by CareerOS from what you saved: a rate only
+    from your rate floor for the job's tax term, a work status only when you saved it with your
+    OK, and "[please fill: ...]" for anything else. Never sent and not kept. 409
+    draft_not_allowed with details.reason when the mail names an ID, tax or bank paper, comes from
+    a sender to check, shows a scam sign, or is not recruiter, vendor or interview mail; other
+    errors as for getMailMessage."""
+    state = request.app.state
+    google = inbox.Google(state.settings, state.google_http)
+    return await inbox.draft(state.pool, state.kek, google, who, mail_id, body.interested)
 
 
 @router.post(

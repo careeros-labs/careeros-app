@@ -3,6 +3,7 @@ import { Link } from "react-router";
 
 import { LoadError } from "../../lib/load-error";
 import { MailWarnings } from "./mail-card";
+import { ReplyDraft } from "./reply-draft";
 import { shownTime } from "./inbox-words";
 
 // Most mail is read again from Gmail when opened, so Gmail's answer decides what can be shown.
@@ -40,6 +41,7 @@ export function MailView({ mailId, closeHref }: { mailId: string; closeHref: str
         >
           {mail.data.body}
         </pre>
+        <ReplyDraft key={mail.data.id} mail={mail.data} />
       </>
     );
   }

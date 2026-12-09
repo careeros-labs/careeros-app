@@ -268,6 +268,46 @@ describe("Vendors", () => {
     expect(within(card).getByText("1 Mar 2027 – 2 Apr 2027")).toBeTruthy();
   });
 
+  it("shows how many of a vendor's submissions got an answer, with a percent only from 30", async () => {
+    const fake = api();
+    const card = makeVendor().scorecard;
+    const rate = (replies: number, of: number, text: string, share: number | null) => ({
+      numerator: replies,
+      denominator: of,
+      rate: share,
+      wilson_low: of >= 5 ? 0.2 : null,
+      wilson_high: of >= 5 ? 0.5 : null,
+      enough_data: share !== null,
+      maturity: "final" as const,
+      text,
+    });
+    fake.vendors.push(
+      makeVendor({
+        scorecard: { ...card, submissions: 2, replies: 1, reply_rate: rate(1, 2, "1 of 2", null) },
+      }),
+      makeVendor({
+        id: "0193b0a0-0000-7000-8000-0000000000b2",
+        name: "Lakeside Talent",
+        scorecard: {
+          ...card,
+          submissions: 36,
+          replies: 12,
+          reply_rate: rate(12, 36, "33% (20-50%)", 12 / 36),
+        },
+      }),
+    );
+    fake.rtrs.push(
+      held,
+      makeRtr({ id: "0193b0a0-0000-7000-8000-0000000000a3", vendor: "Lakeside Talent" }),
+    );
+    open("/network");
+
+    const arjun = await screen.findByRole("article", { name: "Arjun Staffing" });
+    expect(within(arjun).getByText("1 of 2 submissions answered")).toBeTruthy();
+    const lakeside = screen.getByRole("article", { name: "Lakeside Talent" });
+    expect(within(lakeside).getByText("12 of 36 submissions answered · 33% (20-50%)")).toBeTruthy();
+  });
+
   it("filters to avoided vendors through the URL", async () => {
     const fake = api();
     fake.vendors.push(

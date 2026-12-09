@@ -18,7 +18,7 @@ from careeros_api.mailrules.message import (
     unquoted,
     visible_text,
 )
-from careeros_api.mailrules.senders import SenderFlag, registrable, sender_checks
+from careeros_api.mailrules.senders import SenderFlag, registrable, sender_checks, stops_draft
 from careeros_api.mailrules.sorting import Category, Evidence, Sorted, classify, worth_reading
 
 __all__ = [
@@ -41,6 +41,7 @@ __all__ = [
     "propose_interview",
     "registrable",
     "sender_checks",
+    "stops_draft",
     "unquoted",
     "visible_text",
     "worth_reading",

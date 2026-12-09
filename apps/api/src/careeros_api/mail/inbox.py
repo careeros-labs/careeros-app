@@ -10,7 +10,7 @@ it is returned as plain text only.
 """
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID, uuid7
@@ -21,7 +21,7 @@ from psycopg_pool import AsyncConnectionPool
 
 from careeros_api import mailrules
 from careeros_api.applications import applications_by_id, change_stage
-from careeros_api.identity import Principal
+from careeros_api.identity import Principal, account_of
 from careeros_api.interviews import RoundIn, add_round
 from careeros_api.mail import repo, signals
 from careeros_api.mail.reader import (
@@ -32,9 +32,12 @@ from careeros_api.mail.reader import (
     ReconnectNeededError,
     access_token,
 )
+from careeros_api.mail.replies import ReplyFacts, reply_draft
 from careeros_api.mail.repo import Scope
 from careeros_api.mail.schemas import (
     InterviewProposalOut,
+    MailDraftHint,
+    MailDraftOut,
     MailMessageDetailOut,
     MailMessageListOut,
     MailMessageOut,
@@ -47,6 +50,7 @@ from careeros_api.platform.crypto import Kek
 from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.errors import (
     ConflictError,
+    DraftNotAllowedError,
     InvalidVersionError,
     MailGoneError,
     MailNotConnectedError,
@@ -57,6 +61,8 @@ from careeros_api.platform.errors import (
     UpstreamUnavailableError,
 )
 from careeros_api.platform.pagination import read_cursor, write_cursor
+from careeros_api.profile import default_preferences
+from careeros_api.profile.schemas import Preferences
 from careeros_api.settings import Settings
 
 MAX_LINK_QUESTIONS = 3
@@ -158,10 +164,74 @@ async def message(
     who: Principal,
     mail_id: UUID,
 ) -> MailMessageDetailOut:
-    """One mail as plain text: a vendor requirement from its sealed text, any other mail read
-    again from Gmail now and never stored. Raises MailNotConnectedError (no mailbox, or Google
-    refused it: then it is marked as needing a reconnect), MailPausedError, MailGoneError (no
-    longer in Gmail) or UpstreamUnavailableError (Gmail failed or is busy)."""
+    """One mail as plain text."""
+    out, _, mail = await _read(pool, kek, google, who, mail_id)
+    return MailMessageDetailOut(**out.model_dump(), body=mailrules.visible_text(mail))
+
+
+async def draft(
+    pool: AsyncConnectionPool,
+    kek: Kek,
+    google: Google,
+    who: Principal,
+    mail_id: UUID,
+    interested: bool,
+) -> MailDraftOut:
+    """A reply the person copies, built from the mail rules and what the person saved; nothing
+    is stored or sent. The mail is read again now and the rules decide on that text: raises
+    DraftNotAllowedError with the plain reason, and the errors of message()."""
+    _, row, mail = await _read(pool, kek, google, who, mail_id)
+    allowed, reason = mailrules.may_draft(mail)
+    # A vendor mail kept only its address: the flags read at sync saw its full sender.
+    flags = [f for f in row["sender_flags"] if mailrules.stops_draft(f, row["from_address"])]
+    if allowed and flags:
+        allowed, reason = False, f"Check the sender first: {signals.warnings(flags)[0]}"
+    if not allowed:
+        raise DraftNotAllowedError(reason=reason)
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        job = await repo.reply_job(conn, _scope(who), row["provider_id"], row["application_id"])
+        prefs = Preferences.model_validate(
+            await default_preferences(conn, kek, who.workspace_id) or {}
+        )
+        _, name = await account_of(conn, who.user_id)
+    found = reply_draft(replace(_reply_facts(row, mail, job, prefs, name), interested=interested))
+    hints = [MailDraftHint(field=h.field, text=h.text) for h in found.hints]
+    return MailDraftOut(text=found.text, used=found.used, hints=hints)
+
+
+def _reply_facts(
+    row: dict[str, Any],
+    mail: mailrules.Message,
+    job: dict[str, Any] | None,
+    prefs: Preferences,
+    name: str | None,
+) -> ReplyFacts:
+    facts: dict[str, Any] = (job or {}).get("facts") or {}
+    terms = facts.get("tax_terms", {}).get("value")
+    full_time = facts.get("employment_type", {}).get("value") == "full_time"
+    category = mailrules.classify(mail).category
+    vendor = row["kind"] == "vendor_requirement" or category == "vendor_requirement"
+    return ReplyFacts(
+        kind="vendor" if vendor else "interview" if category == "interview" else "outreach",
+        interested=True,
+        mail_text=mailrules.unquoted(mailrules.visible_text(mail)),
+        title=job["title"] if job else None,
+        end_client=job["company"] if job else None,
+        job_states_rate=facts.get("pay", {}).get("value", "unknown") != "unknown",
+        job_terms=(*(terms if isinstance(terms, list) else []), *(["full_time"] * full_time)),
+        floors=tuple(prefs.rate_floors),
+        work_status=prefs.work_status if prefs.work_status_consent else None,
+        name=name,
+    )
+
+
+async def _read(
+    pool: AsyncConnectionPool, kek: Kek, google: Google, who: Principal, mail_id: UUID
+) -> tuple[MailMessageOut, dict[str, Any], mailrules.Message]:
+    """A vendor requirement from its sealed text, any other mail read again from Gmail now and
+    never stored. Raises MailNotConnectedError (no mailbox, or Google refused it: then it is
+    marked as needing a reconnect), MailPausedError, MailGoneError (no longer in Gmail) or
+    UpstreamUnavailableError (Gmail failed or is busy)."""
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         out, row = await _one(conn, kek, who, mail_id)
         if row["body_enc"]:
@@ -169,12 +239,12 @@ async def message(
             body = repo.unseal(
                 dek, row["body_enc"], _scope(who), "mail_messages", "body_enc", mail_id
             )
-            return MailMessageDetailOut(**out.model_dump(), body=body)
+            mail = mailrules.Message(row["from_address"], row["subject"], body)
+            return out, row, mail
         mailbox = await repo.account(conn, kek, _scope(who))
         if mailbox is None:
             raise MailPausedError if await repo.paused(conn, _scope(who)) else MailNotConnectedError
-    body = await _from_gmail(pool, google, who, mailbox.refresh_token, row["provider_id"])
-    return MailMessageDetailOut(**out.model_dump(), body=body)
+    return out, row, await _from_gmail(pool, google, who, mailbox.refresh_token, row["provider_id"])
 
 
 @dataclass(frozen=True)
@@ -189,7 +259,7 @@ async def _no_wait(_: float) -> None:
 
 async def _from_gmail(
     pool: AsyncConnectionPool, google: Google, who: Principal, token: str, provider_id: str
-) -> str:
+) -> mailrules.Message:
     """No transaction is open during these calls."""
     try:
         gmail = Gmail(
@@ -205,7 +275,7 @@ async def _from_gmail(
         raise UpstreamUnavailableError from None
     if fetched is None:
         raise MailGoneError
-    return mailrules.visible_text(fetched.rules)
+    return fetched.rules
 
 
 async def confirm(

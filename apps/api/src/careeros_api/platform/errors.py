@@ -351,6 +351,14 @@ class MailGoneError(AppError):
     message = "This mail is no longer in your Gmail."
 
 
+class DraftNotAllowedError(AppError):
+    """details.reason says why in plain words (for example: it mentions the person's passport)."""
+
+    status = 409
+    code = "draft_not_allowed"
+    message = "CareerOS offers no reply draft for this mail; answer it yourself."
+
+
 class UpstreamUnavailableError(AppError):
     """The other service (for example Gmail) failed or asked us to slow down."""
 

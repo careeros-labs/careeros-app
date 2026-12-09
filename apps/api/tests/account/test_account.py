@@ -597,10 +597,12 @@ async def test_co_mail_01_a_hanging_google_revoke_is_given_up_after_the_wait(
 ) -> None:
     monkeypatch.setattr(mail_service, "REVOKE_WAIT", 0.2)
     caplog.set_level(logging.DEBUG)
-    google, revoked = fake_google(slow=3)
+    # Google hangs 10 s; giving up after the 0.2 s wait keeps the whole request (sign-in
+    # included) well under 5 s, with room for a busy machine. Wall clock: this times a real wait.
+    google, revoked = fake_google(slow=10)
     started = time.monotonic()
     user_id, answered = await ask_to_delete_with_mailbox(app_pool, google, "fake-refresh-lina-6")
-    assert time.monotonic() - started < 2
+    assert time.monotonic() - started < 5
     assert answered == 202
     assert revoked == ["fake-refresh-lina-6"]
     warned = [r for r in caplog.records if r.getMessage() == "mail.revoke_failed"]

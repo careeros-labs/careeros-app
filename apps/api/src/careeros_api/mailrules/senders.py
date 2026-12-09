@@ -101,6 +101,16 @@ def _known(domain: str) -> bool:
     return _within(domain, _KNOWN)
 
 
+def stops_draft(code: str, address: str) -> bool:
+    """Whether a stored flag alone stops a reply draft, as the weak rule of sender_checks says,
+    for mail kept only with its sender's address and the codes of its flags."""
+    if code == "auth_missing":
+        return False
+    if code in ("dmarc_fail", "spf_dkim_fail"):
+        return _known(address.rpartition("@")[2].strip(".").lower())
+    return True
+
+
 def _sends_for_others(domain: str) -> bool:
     """A job site or hiring system that sends mail for many employers."""
     return _label(domain) in SHARED_DOMAINS and domain not in FREE_MAIL and _known(domain)

@@ -424,6 +424,23 @@ async def one(conn: AsyncConnection, who: Scope, mail_id: UUID) -> dict[str, Any
         return await cur.fetchone()
 
 
+async def reply_job(
+    conn: AsyncConnection, who: Scope, provider_id: str, application_id: UUID | None
+) -> dict[str, Any] | None:
+    """The job a mail is about: its application's job, else the job its vendor mail sent."""
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(
+            "SELECT j.title, coalesce(c.name, f.facts->'company_as_given'->>'value') AS company,"
+            " f.facts FROM jobs j LEFT JOIN companies c ON c.id = j.company_id"
+            " LEFT JOIN job_facts f ON f.job_id = j.id WHERE j.id = coalesce("
+            " (SELECT job_id FROM applications WHERE workspace_id = %s AND id = %s),"
+            " (SELECT job_id FROM mail_job_sources WHERE workspace_id = %s AND user_id = %s"
+            "  AND provider_id = %s ORDER BY job_id LIMIT 1))",
+            (who.workspace_id, application_id, who.workspace_id, who.user_id, provider_id),
+        )
+        return await cur.fetchone()
+
+
 async def category_counts(conn: AsyncConnection, who: Scope) -> dict[str, int]:
     cur = await conn.execute(
         "SELECT coalesce(category, 'unknown'), count(*) FROM mail_messages"

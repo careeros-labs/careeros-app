@@ -69,3 +69,16 @@ test("a person under 18 is stopped and can sign out", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1, name: "Sign in" })).toBeVisible();
   expect(asked).not.toContain("/api/v1/me/acceptance");
 });
+
+test("the sign-in page offers Google when the server has it on", async ({ page }) => {
+  await asNewPerson(page);
+  await page.addInitScript(() => localStorage.setItem("careeros.mock.google", "1"));
+  await page.goto("/");
+  await page.getByRole("button", { name: "I am under 18" }).click();
+  await page.getByRole("button", { name: "Sign out" }).click();
+
+  const google = page.getByRole("link", { name: "Sign in with Google" });
+  await expect(google).toHaveAttribute("href", "/auth/google/start?next=%2F");
+  await expect(page.getByRole("button", { name: "Email me a sign-in link" })).toBeVisible();
+  await expectNoSeriousAccessibilityProblems(page);
+});
