@@ -1,4 +1,5 @@
 import { useGetContact, useGetMe } from "@careeros/api-client";
+import { Link } from "react-router";
 
 import { SecondaryButton } from "../../components/button";
 import { PageHeader } from "../../shell/page-header";
@@ -103,6 +104,14 @@ export function ProfilePage() {
       </section>
       <div className="mt-10">
         <ResumesSection />
+        <p className="mt-3">
+          <Link to="/me/versions" className="font-medium text-primary underline">
+            Resume versions
+          </Link>{" "}
+          <span className="text-muted">
+            Your approved tailored resumes: download, print or pin them.
+          </span>
+        </p>
       </div>
       <div className="mt-10">
         <LinkedInCheck />

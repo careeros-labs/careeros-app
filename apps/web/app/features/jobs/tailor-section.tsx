@@ -4,6 +4,7 @@ import {
   TaskOutState,
   tailorResume,
   useGetTask,
+  useListJobResumePins,
   useListResumes,
 } from "@careeros/api-client";
 import { useMutation } from "@tanstack/react-query";
@@ -78,6 +79,20 @@ function Progress({ task, onRetry }: { task?: TaskOut; onRetry?: () => void }) {
       />
     </div>
   );
+}
+
+/** "Pinned for Example Bank": the version the person chose for this company or end client. */
+function PinnedHint({ jobId }: { jobId: string }) {
+  const pins = useListJobResumePins(jobId);
+  return pins.data?.map((pin) => (
+    <p key={pin.on} className="mb-3 rounded-lg bg-primary-soft p-3">
+      Pinned for {pin.name}:{" "}
+      <Link to={`/me/versions/${pin.document_id}/print`} className="font-medium underline">
+        use it
+      </Link>{" "}
+      or tailor again.
+    </p>
+  ));
 }
 
 /** "Tailor my resume": starts a draft, shows its progress, then the draft itself. */
@@ -157,34 +172,37 @@ export function TailorSection({ jobId }: { jobId: string }) {
     );
   else
     body = (
-      <div className="flex flex-wrap items-end gap-3">
-        {newestFirst.length > 1 && (
-          <label className="flex flex-col gap-1 text-small">
-            Resume
-            <select
-              value={resumeId}
-              onChange={(e) => setPicked(e.target.value)}
-              className="min-h-11 rounded-lg border border-line-strong bg-surface px-2 md:min-h-9"
-            >
-              {newestFirst.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.filename}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-        {problem && !problem.retry ? null : (
-          <PrimaryButton onClick={begin} disabled={start.isPending}>
-            Tailor my resume
-          </PrimaryButton>
-        )}
-        {problem && (
-          <p role="alert" className="basis-full">
-            {problem.text}
-          </p>
-        )}
-      </div>
+      <>
+        <PinnedHint jobId={jobId} />
+        <div className="flex flex-wrap items-end gap-3">
+          {newestFirst.length > 1 && (
+            <label className="flex flex-col gap-1 text-small">
+              Resume
+              <select
+                value={resumeId}
+                onChange={(e) => setPicked(e.target.value)}
+                className="min-h-11 rounded-lg border border-line-strong bg-surface px-2 md:min-h-9"
+              >
+                {newestFirst.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.filename}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {problem && !problem.retry ? null : (
+            <PrimaryButton onClick={begin} disabled={start.isPending}>
+              Tailor my resume
+            </PrimaryButton>
+          )}
+          {problem && (
+            <p role="alert" className="basis-full">
+              {problem.text}
+            </p>
+          )}
+        </div>
+      </>
     );
 
   return <Box>{body}</Box>;
