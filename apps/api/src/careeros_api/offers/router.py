@@ -3,10 +3,10 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, Response
+from fastapi import APIRouter, Depends, Query, Request, Response
 
 from careeros_api.identity import Principal, signed_in, signed_in_write
-from careeros_api.offers import rates
+from careeros_api.offers import rates, service
 from careeros_api.offers.schemas import (
     OfferCompareOut,
     OfferIn,
@@ -16,7 +16,7 @@ from careeros_api.offers.schemas import (
     RateConvertIn,
     RateConvertOut,
 )
-from careeros_api.platform.errors import ErrorOut, NotBuiltError
+from careeros_api.platform.errors import ErrorOut
 from careeros_api.platform.pagination import DEFAULT_LIMIT, MAX_LIMIT
 
 router = APIRouter(
@@ -48,47 +48,52 @@ offers_router = APIRouter(
         403: {"model": ErrorOut},
         404: {"model": ErrorOut},
         422: {"model": ErrorOut},
-        501: {"model": ErrorOut},
     },
 )
 
 
 @offers_router.get("", operation_id="listOffers")
 async def list_offers(
+    request: Request,
     who: Reader,
     limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = DEFAULT_LIMIT,
     cursor: Annotated[str | None, Query(max_length=300)] = None,
 ) -> OfferListOut:
     """Newest first."""
-    raise NotBuiltError
+    return await service.list_offers(
+        request.app.state.pool, request.app.state.kek, who, cursor, limit
+    )
 
 
 @offers_router.post("", operation_id="createOffer", status_code=201)
-async def create_offer(body: OfferIn, who: Writer) -> OfferOut:
+async def create_offer(body: OfferIn, request: Request, who: Writer) -> OfferOut:
     """Keeps a copy of today's converter assumptions, so a later change to the defaults never
     changes this offer's comparison. 404 when application_id or rtr_id is not yours."""
-    raise NotBuiltError
+    return await service.create_offer(request.app.state.pool, request.app.state.kek, who, body)
 
 
 @offers_router.get("/compare", operation_id="compareOffers")
 async def compare_offers(
-    who: Reader, ids: Annotated[list[UUID], Query(min_length=1, max_length=4)]
+    request: Request, who: Reader, ids: Annotated[list[UUID], Query(min_length=1, max_length=4)]
 ) -> OfferCompareOut:
     """At most 4 offers side by side: yearly value at 0/4/8 bench weeks, value for the contract
     length, and flags. 422 for more than 4; 404 when one is not yours."""
-    raise NotBuiltError
+    return await service.compare(request.app.state.pool, request.app.state.kek, who, ids)
 
 
 @offers_router.get("/{offer_id}", operation_id="getOffer")
-async def get_offer(offer_id: UUID, who: Reader) -> OfferOut:
-    raise NotBuiltError
+async def get_offer(offer_id: UUID, request: Request, who: Reader) -> OfferOut:
+    return await service.get_offer(request.app.state.pool, request.app.state.kek, who, offer_id)
 
 
 @offers_router.patch("/{offer_id}", operation_id="updateOffer")
-async def update_offer(offer_id: UUID, body: OfferPatch, who: Writer) -> OfferOut:
-    raise NotBuiltError
+async def update_offer(offer_id: UUID, body: OfferPatch, request: Request, who: Writer) -> OfferOut:
+    return await service.update_offer(
+        request.app.state.pool, request.app.state.kek, who, offer_id, body
+    )
 
 
 @offers_router.delete("/{offer_id}", operation_id="deleteOffer", status_code=204)
-async def delete_offer(offer_id: UUID, who: Writer) -> Response:
-    raise NotBuiltError
+async def delete_offer(offer_id: UUID, request: Request, who: Writer) -> Response:
+    await service.delete_offer(request.app.state.pool, who, offer_id)
+    return Response(status_code=204)
