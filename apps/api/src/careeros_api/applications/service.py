@@ -152,6 +152,21 @@ async def my_applications(
     }
 
 
+async def application_owner(
+    conn: AsyncConnection, workspace_id: UUID, application_id: UUID
+) -> UUID | None:
+    """For modules that hang rows on an application: its owner, or None when it is not here."""
+    return await repo.owner(conn, workspace_id, application_id)
+
+
+async def jobs_of(
+    conn: AsyncConnection, workspace_id: UUID, application_ids: list[UUID]
+) -> dict[UUID, ApplicationJobOut]:
+    """application id → its job (title, company, workplace), for lists of things on applications."""
+    rows = await repo.get_many(conn, workspace_id, application_ids)
+    return {row["id"]: _out(row).job for row in rows}
+
+
 async def _load(conn: AsyncConnection, workspace_id: UUID, application_id: UUID) -> ApplicationOut:
     row = await repo.get(conn, workspace_id, application_id)
     if row is None:
