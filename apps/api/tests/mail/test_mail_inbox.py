@@ -18,8 +18,10 @@ from psycopg_pool import AsyncConnectionPool
 from careeros_api.jobs import repo as jobs_repo
 from careeros_api.jobs.schemas import RawJob
 from careeros_api.mail import service, signals
+from careeros_api.mail.router import _version
 from careeros_api.mailjobs import Message
 from careeros_api.platform.db import scoped_tx
+from careeros_api.platform.errors import InvalidVersionError
 from tests.conftest import Person, World
 from tests.mail.test_mail_sync import (
     KEK,
@@ -667,3 +669,10 @@ async def test_h7_the_database_refuses_another_workspaces_application_or_mail(
                 (connected.workspace_id, connected.user_id, meeras_mail[0]),
             )
         conn.execute("DELETE FROM mail_messages WHERE id = %s", (meeras_mail[0],))
+
+
+@pytest.mark.parametrize("tag", [chr(0xB2), f'"{chr(0xB3)}"', f'W/"{chr(0xFF11)}"'])
+def test_e3_a_non_ascii_digit_version_is_invalid_not_a_crash(tag: str) -> None:
+    """str.isdigit() says yes to "²", but int("²") fails: it must be a 422, never a 500."""
+    with pytest.raises(InvalidVersionError):
+        _version(tag)

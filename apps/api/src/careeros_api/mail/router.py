@@ -302,6 +302,6 @@ def _version(if_match: str) -> int:
     # shortcut: third copy (applications/router.py, interviews/router.py); move all three into
     # platform/ in a refactor PR of its own.
     tag = if_match.strip().removeprefix("W/").strip('"')
-    if not tag.isdigit():
+    if not (tag.isascii() and tag.isdigit()):
         raise InvalidVersionError
     return int(tag)
