@@ -9,9 +9,9 @@ import anyio
 from psycopg_pool import AsyncConnectionPool
 
 from careeros_api.evidence.schemas import (
-    EvidenceOut,
     EvidenceInterviewIn,
     EvidenceInterviewOut,
+    EvidenceOut,
     Question,
     SkillToProve,
 )
@@ -43,7 +43,9 @@ def _count(skills: list[str], texts: list[str]) -> dict[str, int]:
     return {skill: sum(_named(skill, text) for text in texts) for skill in skills}
 
 
-async def skills_to_prove(pool: AsyncConnectionPool, kek: Kek, who: Principal) -> EvidenceInterviewOut:
+async def skills_to_prove(
+    pool: AsyncConnectionPool, kek: Kek, who: Principal
+) -> EvidenceInterviewOut:
     """shortcut: the candidates are the person's own skills and the skills their stories name;
     add the shared "known" skills list once it is on main (#87)."""
     bank = await list_evidence(pool, kek, who)
