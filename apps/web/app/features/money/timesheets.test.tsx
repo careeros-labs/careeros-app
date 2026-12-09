@@ -52,7 +52,6 @@ describe("Timesheets", () => {
     const fake = api();
     fake.timesheets.push({
       id: "0193b0a0-0000-7000-8000-0000000000e1",
-      version: 1,
       contract_id: bank.id,
       week_start: "2027-03-08",
       hours: "40.00",
@@ -61,6 +60,7 @@ describe("Timesheets", () => {
       status: "waiting_too_long",
       working_days_waiting: 6,
       created_at: "2027-03-12T12:00:00Z",
+      version: 1,
     });
     open();
     const section = await screen.findByRole("region", { name: "Timesheets" });
@@ -109,5 +109,21 @@ describe("Timesheets", () => {
     server.use(http.get("/api/v1/timesheets", () => HttpResponse.json({}, { status: 500 })));
     open();
     expect(await screen.findByText("Timesheets could not be loaded.")).toBeTruthy();
+  });
+
+  it("sends the week's version and explains a change made elsewhere", async () => {
+    const fake = api();
+    open();
+    const section = await addWeek("2027-03-01");
+    const row = await within(section).findByRole("row", { name: /1 Mar 2027/ });
+    const sheet = fake.timesheets[0];
+    if (!sheet) throw new Error("no week");
+    sheet.version = 5; // someone changed it in another tab
+    fireEvent.click(within(row).getByRole("button", { name: "Mark submitted" }));
+    expect(await within(row).findByRole("alert")).toHaveProperty(
+      "textContent",
+      "This changed in another tab or device. The latest is shown now; check it and try again.",
+    );
+    expect(sheet.submitted_on).toBeNull();
   });
 });

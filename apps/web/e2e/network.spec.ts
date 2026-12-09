@@ -55,3 +55,29 @@ test("Ravi compares a C2C rate across bench weeks", async ({ page }) => {
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
 });
+
+test("Ravi checks his runway and whether to wait two months for $10/hour more", async ({
+  page,
+}) => {
+  await page.goto("/network");
+  await page.getByRole("button", { name: "Take now or wait?" }).click();
+  const dialog = page.getByRole("dialog", { name: "Take now or wait?" });
+  await dialog.getByLabel("Savings, in $").fill("30000");
+  await dialog.getByLabel("Costs a month, in $").fill("5000");
+  await dialog
+    .getByRole("group", { name: "Offer A" })
+    .getByLabel("Pay", { exact: true })
+    .fill("65");
+  await dialog
+    .getByRole("group", { name: "Offer B" })
+    .getByLabel("Pay", { exact: true })
+    .fill("75");
+  await dialog.getByRole("button", { name: "Compare", exact: true }).click();
+
+  await expect(dialog.getByText(/you have 6 months/)).toBeVisible();
+  await expect(dialog.getByRole("region", { name: "Offer B" })).toContainText("$20,000 left");
+  await expect(dialog.getByText(/Offer B draws level by month/)).toBeVisible();
+  await expectNoSeriousAccessibilityProblems(page);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+});

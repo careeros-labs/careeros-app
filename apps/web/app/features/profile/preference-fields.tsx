@@ -238,7 +238,7 @@ export function RateFloorsField({ draft, errors, onChange }: FieldProps) {
 }
 
 type WorkStatus = NonNullable<Draft["work_status"]>;
-const WORK_STATUSES: Record<WorkStatus, string> = {
+export const WORK_STATUSES: Record<WorkStatus, string> = {
   citizen: "US citizen",
   green_card: "Green card holder",
   h1b: "H-1B",

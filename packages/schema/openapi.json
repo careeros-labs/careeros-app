@@ -551,6 +551,176 @@
         "title": "AuthServerMetadata",
         "type": "object"
       },
+      "AutopilotSettingsIn": {
+        "additionalProperties": false,
+        "description": "The defaults here are the only copy: a person without saved settings gets these.",
+        "properties": {
+          "company_cap": {
+            "default": 2,
+            "description": "New runs at one company in 24 hours",
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Company Cap",
+            "type": "integer"
+          },
+          "daily_cap": {
+            "default": 5,
+            "description": "New runs in any 24 hours",
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Daily Cap",
+            "type": "integer"
+          },
+          "max_age_days": {
+            "default": 14,
+            "description": "Only jobs posted this recently",
+            "maximum": 60.0,
+            "minimum": 1.0,
+            "title": "Max Age Days",
+            "type": "integer"
+          },
+          "min_fit": {
+            "default": "good",
+            "enum": [
+              "good",
+              "excellent"
+            ],
+            "title": "Min Fit",
+            "type": "string"
+          },
+          "mode": {
+            "default": "off",
+            "enum": [
+              "off",
+              "careful"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "pause_until": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Nothing new is prepared up to this day",
+            "title": "Pause Until"
+          },
+          "tax_terms": {
+            "default": [],
+            "description": "Empty: any. Else the job must state one of these",
+            "items": {
+              "enum": [
+                "w2",
+                "c2c",
+                "1099"
+              ],
+              "type": "string"
+            },
+            "maxItems": 3,
+            "title": "Tax Terms",
+            "type": "array"
+          }
+        },
+        "title": "AutopilotSettingsIn",
+        "type": "object"
+      },
+      "AutopilotSettingsOut": {
+        "additionalProperties": false,
+        "properties": {
+          "company_cap": {
+            "default": 2,
+            "description": "New runs at one company in 24 hours",
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Company Cap",
+            "type": "integer"
+          },
+          "daily_cap": {
+            "default": 5,
+            "description": "New runs in any 24 hours",
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Daily Cap",
+            "type": "integer"
+          },
+          "max_age_days": {
+            "default": 14,
+            "description": "Only jobs posted this recently",
+            "maximum": 60.0,
+            "minimum": 1.0,
+            "title": "Max Age Days",
+            "type": "integer"
+          },
+          "min_fit": {
+            "default": "good",
+            "enum": [
+              "good",
+              "excellent"
+            ],
+            "title": "Min Fit",
+            "type": "string"
+          },
+          "mode": {
+            "default": "off",
+            "enum": [
+              "off",
+              "careful"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "pause_until": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Nothing new is prepared up to this day",
+            "title": "Pause Until"
+          },
+          "paused": {
+            "description": "pause_until is today or later (UTC)",
+            "title": "Paused",
+            "type": "boolean"
+          },
+          "tax_terms": {
+            "default": [],
+            "description": "Empty: any. Else the job must state one of these",
+            "items": {
+              "enum": [
+                "w2",
+                "c2c",
+                "1099"
+              ],
+              "type": "string"
+            },
+            "maxItems": 3,
+            "title": "Tax Terms",
+            "type": "array"
+          }
+        },
+        "required": [
+          "mode",
+          "daily_cap",
+          "company_cap",
+          "max_age_days",
+          "min_fit",
+          "tax_terms",
+          "pause_until",
+          "paused"
+        ],
+        "title": "AutopilotSettingsOut",
+        "type": "object"
+      },
       "BenchCase": {
         "properties": {
           "bench_weeks": {
@@ -3838,6 +4008,72 @@
         "title": "MailCountsOut",
         "type": "object"
       },
+      "MailDraftHint": {
+        "properties": {
+          "field": {
+            "const": "rate",
+            "title": "Field",
+            "type": "string"
+          },
+          "text": {
+            "description": "For the person only, e.g. their floor; never in the draft",
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "text"
+        ],
+        "title": "MailDraftHint",
+        "type": "object"
+      },
+      "MailDraftIn": {
+        "additionalProperties": false,
+        "properties": {
+          "interested": {
+            "default": true,
+            "description": "False: a polite no that shares nothing else",
+            "title": "Interested",
+            "type": "boolean"
+          }
+        },
+        "title": "MailDraftIn",
+        "type": "object"
+      },
+      "MailDraftOut": {
+        "description": "A reply to copy; CareerOS never sends it and does not keep it. Plain text.",
+        "properties": {
+          "hints": {
+            "description": "Shown next to the draft to help fill a gap, e.g. the rate floor for the job's tax term; the draft never states the floor",
+            "items": {
+              "$ref": "#/components/schemas/MailDraftHint"
+            },
+            "title": "Hints",
+            "type": "array"
+          },
+          "text": {
+            "description": "Gaps the person must fill read \"[please fill: ...]\"; nothing is guessed",
+            "title": "Text",
+            "type": "string"
+          },
+          "used": {
+            "description": "What was filled in from the person's data, in plain words",
+            "items": {
+              "type": "string"
+            },
+            "title": "Used",
+            "type": "array"
+          }
+        },
+        "required": [
+          "text",
+          "used",
+          "hints"
+        ],
+        "title": "MailDraftOut",
+        "type": "object"
+      },
       "MailMessageDetailOut": {
         "properties": {
           "application": {
@@ -5284,6 +5520,29 @@
         "title": "OfferValue",
         "type": "object"
       },
+      "PauseIn": {
+        "additionalProperties": false,
+        "properties": {
+          "until": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null ends the pause",
+            "title": "Until"
+          }
+        },
+        "required": [
+          "until"
+        ],
+        "title": "PauseIn",
+        "type": "object"
+      },
       "PayOut": {
         "properties": {
           "max": {
@@ -5675,6 +5934,47 @@
           }
         },
         "title": "Preferences",
+        "type": "object"
+      },
+      "PrepareOut": {
+        "properties": {
+          "items": {
+            "description": "The runs this request made (or made before)",
+            "items": {
+              "$ref": "#/components/schemas/RunOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "stopped": {
+            "anyOf": [
+              {
+                "enum": [
+                  "off",
+                  "paused",
+                  "interview_soon",
+                  "no_profile"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why nothing new was prepared, if so",
+            "title": "Stopped"
+          }
+        },
+        "required": [
+          "items",
+          "stopped",
+          "message"
+        ],
+        "title": "PrepareOut",
         "type": "object"
       },
       "ProfileIn": {
@@ -7432,6 +7732,204 @@
           }
         },
         "title": "RtrPatch",
+        "type": "object"
+      },
+      "RunCounts": {
+        "properties": {
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "needs_you": {
+            "title": "Needs You",
+            "type": "integer"
+          },
+          "queued": {
+            "title": "Queued",
+            "type": "integer"
+          },
+          "ready_for_you": {
+            "title": "Ready For You",
+            "type": "integer"
+          },
+          "skipped": {
+            "title": "Skipped",
+            "type": "integer"
+          },
+          "submitted": {
+            "title": "Submitted",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "queued",
+          "needs_you",
+          "ready_for_you",
+          "submitted",
+          "failed",
+          "skipped"
+        ],
+        "title": "RunCounts",
+        "type": "object"
+      },
+      "RunJobOut": {
+        "properties": {
+          "apply_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Apply Url"
+          },
+          "company_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company Name"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "company_name",
+          "apply_url"
+        ],
+        "title": "RunJobOut",
+        "type": "object"
+      },
+      "RunListOut": {
+        "properties": {
+          "counts": {
+            "$ref": "#/components/schemas/RunCounts",
+            "description": "Every run of the person, by state"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RunOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "counts",
+          "next_cursor"
+        ],
+        "title": "RunListOut",
+        "type": "object"
+      },
+      "RunOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "job": {
+            "$ref": "#/components/schemas/RunJobOut"
+          },
+          "reason": {
+            "description": "Why it is in this state, in plain words",
+            "title": "Reason",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "queued",
+              "needs_you",
+              "ready_for_you",
+              "submitted",
+              "failed",
+              "skipped"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "state",
+          "reason",
+          "job",
+          "version",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "RunOut",
+        "type": "object"
+      },
+      "RunUpdateIn": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "state": {
+            "enum": [
+              "submitted",
+              "skipped"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "title": "RunUpdateIn",
         "type": "object"
       },
       "SavedSearchIn": {
@@ -9275,8 +9773,22 @@
             ],
             "title": "Min Rate Per Hour"
           },
+          "replies": {
+            "description": "Of those, how many got an answer (a reply stage or a reply)",
+            "title": "Replies",
+            "type": "integer"
+          },
+          "reply_rate": {
+            "$ref": "#/components/schemas/Rate",
+            "description": "replies of submissions, by the insights small-number rule"
+          },
           "rtrs": {
             "title": "Rtrs",
+            "type": "integer"
+          },
+          "submissions": {
+            "description": "RTRs whose job you also have an application for",
+            "title": "Submissions",
             "type": "integer"
           }
         },
@@ -9287,7 +9799,10 @@
           "last_rtr_at",
           "end_clients",
           "min_rate_per_hour",
-          "max_rate_per_hour"
+          "max_rate_per_hour",
+          "submissions",
+          "replies",
+          "reply_rate"
         ],
         "title": "VendorScorecard",
         "type": "object"
@@ -9310,6 +9825,71 @@
           "applied"
         ],
         "title": "WeekCount",
+        "type": "object"
+      },
+      "WhatIfChange": {
+        "properties": {
+          "examples": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Examples",
+            "type": "array"
+          },
+          "key": {
+            "enum": [
+              "hybrid",
+              "any_job_type",
+              "any_tax_term",
+              "any_level",
+              "lower_pay"
+            ],
+            "title": "Key",
+            "type": "string"
+          },
+          "more": {
+            "title": "More",
+            "type": "integer"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "text",
+          "more",
+          "examples"
+        ],
+        "title": "WhatIfChange",
+        "type": "object"
+      },
+      "WhatIfOut": {
+        "description": "Strong matches (excellent or good fit) among the jobs first seen in the last `days`, and\nhow many more each change to the default profile's preferences would bring. Nothing is saved.\nA change shows only when it would loosen something the person set.",
+        "properties": {
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/WhatIfChange"
+            },
+            "title": "Changes",
+            "type": "array"
+          },
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "matches": {
+            "title": "Matches",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "days",
+          "matches",
+          "changes"
+        ],
+        "title": "WhatIfOut",
         "type": "object"
       },
       "WorkAuthorizationOut": {
@@ -10528,6 +11108,682 @@
         "summary": "Get Auth Options",
         "tags": [
           "identity"
+        ]
+      }
+    },
+    "/api/v1/autopilot/pause": {
+      "post": {
+        "description": "Prepare makes nothing new up to and including this day; null ends the pause.",
+        "operationId": "pauseAutopilot",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PauseIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutopilotSettingsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Pause",
+        "tags": [
+          "autopilot"
+        ]
+      }
+    },
+    "/api/v1/autopilot/runs": {
+      "get": {
+        "description": "Newest first, optionally one state; counts cover every run of the person.",
+        "operationId": "listAutopilotRuns",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "queued",
+                    "needs_you",
+                    "ready_for_you",
+                    "submitted",
+                    "failed",
+                    "skipped"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "State"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunListOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "List Runs",
+        "tags": [
+          "autopilot"
+        ]
+      }
+    },
+    "/api/v1/autopilot/runs/prepare": {
+      "post": {
+        "description": "Picks today's jobs: fit at or above the minimum, recent, allowed tax term, not applied,\nwithin the daily and per-company caps. Each becomes a run in ready_for_you (open the apply\nlink and submit yourself) or needs_you (a legal question, or no apply link). Possible scams\nand hidden companies become skipped runs with the reason. Nothing new when the mode is off,\nwhen paused, or with an interview in the next 48 hours: `stopped` says which. Nothing is\never submitted. The same Idempotency-Key again returns the first answer's runs.",
+        "operationId": "prepareAutopilotRuns",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrepareOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Prepare",
+        "tags": [
+          "autopilot"
+        ]
+      }
+    },
+    "/api/v1/autopilot/runs/{run_id}": {
+      "patch": {
+        "description": "The person's own click: submitted (they applied) or skipped (with an optional reason).\nSubmitted also moves the job's application to applied (made if missing; a saved one moves,\napplied or any later stage stays). 409 run_closed when it is already submitted or skipped.",
+        "operationId": "updateAutopilotRun",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The ETag you loaded, e.g. \"3\"; an older one gives 409",
+            "in": "header",
+            "name": "if-match",
+            "required": true,
+            "schema": {
+              "description": "The ETag you loaded, e.g. \"3\"; an older one gives 409",
+              "maxLength": 20,
+              "title": "If-Match",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunUpdateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Update Run",
+        "tags": [
+          "autopilot"
+        ]
+      }
+    },
+    "/api/v1/autopilot/settings": {
+      "get": {
+        "description": "The defaults (mode off) until the person saves their own.",
+        "operationId": "getAutopilotSettings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutopilotSettingsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Settings",
+        "tags": [
+          "autopilot"
+        ]
+      },
+      "put": {
+        "description": "Replaces every setting; a field left out gets its default.",
+        "operationId": "putAutopilotSettings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AutopilotSettingsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutopilotSettingsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Put Settings",
+        "tags": [
+          "autopilot"
         ]
       }
     },
@@ -11952,6 +13208,76 @@
           }
         },
         "summary": "Get Insights",
+        "tags": [
+          "insights"
+        ]
+      }
+    },
+    "/api/v1/insights/what-if": {
+      "get": {
+        "description": "How many more strong matches (excellent or good fit) the last 7 days of jobs would give if\none saved preference were looser: workplace, job type, tax term, level or 10% lower pay. Read\nonly: it scores a copy and saves nothing.",
+        "operationId": "getWhatIf",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhatIfOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get What If",
         "tags": [
           "insights"
         ]
@@ -14123,6 +15449,120 @@
           }
         },
         "summary": "Get Mail Message",
+        "tags": [
+          "mail"
+        ]
+      }
+    },
+    "/api/v1/mail/messages/{mail_id}/draft": {
+      "post": {
+        "description": "A short reply to copy (cookie + CSRF), built by CareerOS from what you saved: a rate only\nfrom your rate floor for the job's tax term, a work status only when you saved it with your\nOK, and \"[please fill: ...]\" for anything else. Never sent and not kept. 409\ndraft_not_allowed with details.reason when the mail names an ID, tax or bank paper, comes from\na sender to check, shows a scam sign, or is not recruiter, vendor or interview mail; other\nerrors as for getMailMessage.",
+        "operationId": "draftMailReply",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "mail_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Mail Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MailDraftIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailDraftOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Draft Mail Reply",
         "tags": [
           "mail"
         ]

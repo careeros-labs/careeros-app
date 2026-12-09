@@ -6,9 +6,10 @@ on:
 permissions:
   contents: read
 jobs:
-  check:
+  # Three jobs run at the same time, so a run takes about as long as the slowest one, not the sum.
+  check-api:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     services:
       postgres:
         image: pgvector/pgvector:pg18
@@ -43,7 +44,46 @@ jobs:
           tar xzf "$RUNNER_TEMP/age.tgz" -C "$RUNNER_TEMP/age" --strip-components=1 age/age age/age-keygen
           echo "$RUNNER_TEMP/age" >> "$GITHUB_PATH"
       - run: make setup
-      - run: make check
+      - run: make check-api
+  check-web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: make setup
+      - run: make check-web check-packages check-extension check-contract check-licenses
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: pgvector/pgvector:pg18
+        env:
+          POSTGRES_PASSWORD: postgres
+          # The CareerOS login roles have no passwords in CI; only this throwaway container trusts them.
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: careeros
+        ports: ["5433:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      CAREEROS_DATABASE_URL: postgresql://careeros_app@localhost:5433/careeros
+      CAREEROS_TEST_ADMIN_URL: postgresql://postgres:postgres@localhost:5433/postgres
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: make setup
       - name: Read the Playwright version
         id: playwright
         run: echo "version=$(pnpm --dir apps/web exec playwright --version | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
