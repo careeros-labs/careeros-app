@@ -39,8 +39,9 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
                 "requisitions",
             )
         },
-        # Private jobs only: row-level security limits inserts to the request's own workspace.
-        "jobs": frozenset({"SELECT", "INSERT"}),
+        # Private jobs only: row-level security limits inserts to the request's own workspace,
+        # and deletes to its mail jobs ("delete my mail data").
+        "jobs": frozenset({"SELECT", "INSERT", "DELETE"}),
         "job_facts": frozenset({"SELECT", "INSERT"}),
         "sessions": frozenset({"SELECT", "INSERT"}),
         "applications": frozenset({"SELECT", "INSERT"}),
@@ -64,7 +65,10 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
         # INSERT and UPDATE are column grants (not listed here): no dates, and only cancelling.
         "account_deletions": frozenset({"SELECT"}),
         # Connecting again deletes the old row and inserts a new one, so no UPDATE.
+        # UPDATE is a column grant (not listed here): the sync state only.
         "mail_accounts": frozenset({"SELECT", "INSERT", "DELETE"}),
+        "mail_messages": frozenset({"SELECT", "INSERT", "DELETE"}),
+        "mail_job_sources": frozenset({"SELECT", "INSERT", "DELETE"}),
     },
     "careeros_queue": {t: _CRUD for t in ("tasks", "leader_leases")},
     "careeros_ingest": {
@@ -106,4 +110,6 @@ APP_FUNCTIONS: dict[str, str] = {
 QUEUE_FUNCTIONS: dict[str, str] = {
     "account_work_due": AUTH_ROLE,
     "account_exports_expire": AUTH_ROLE,
+    "mail_syncs_due": NOTIFY_ROLE,
+    "mail_forget_old": NOTIFY_ROLE,
 }

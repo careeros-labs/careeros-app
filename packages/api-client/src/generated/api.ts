@@ -700,6 +700,20 @@ export interface FormQuestion {
   text: string;
 }
 
+/**
+ * A private job read from the person's own job mail (a vendor requirement or a board alert).
+ */
+export interface FromMailOut {
+  /** Only from board alert mail: title, company, place and link, nothing more */
+  alert_only: boolean;
+  /** When the first of these mails arrived */
+  first_arrived_at: string;
+  /** The vendors' names as their mail gave them */
+  vendor_names: string[];
+  /** How many vendors sent this requirement (0 for alert mail) */
+  vendors: number;
+}
+
 export type ValidationErrorCtx = { [key: string]: unknown };
 
 export interface ValidationError {
@@ -1027,6 +1041,7 @@ export interface JobCard {
   end_client: TextFact;
   first_seen_at: string;
   fit: FitOut | null;
+  from_mail?: FromMailOut | null;
   id: string;
   level: LevelFact;
   locations: string[];
@@ -1103,6 +1118,7 @@ export interface JobDetail {
   end_client: TextFact;
   first_seen_at: string;
   fit: FitOut | null;
+  from_mail?: FromMailOut | null;
   id: string;
   level: LevelFact;
   locations: string[];
@@ -1130,6 +1146,44 @@ export interface MailConnectOut {
   authorization_url: string;
 }
 
+export interface MailCountsOut {
+  /** Jobs read from this person's mail */
+  jobs: number;
+  /** Job mails kept (vendor requirements and job alerts) */
+  messages: number;
+}
+
+export interface MailPauseIn {
+  paused: boolean;
+}
+
+/**
+ * ok; skipped = some mails could not be read and were left out; busy = Gmail asked us to slow down, the rest is read later; error = stopped, tried again later; reconnect = Google refused the connection
+ */
+export type MailRunOutResult = typeof MailRunOutResult[keyof typeof MailRunOutResult];
+
+
+export const MailRunOutResult = {
+  ok: 'ok',
+  skipped: 'skipped',
+  busy: 'busy',
+  error: 'error',
+  reconnect: 'reconnect',
+} as const;
+
+/**
+ * How the last mail read went; never any mail content.
+ */
+export interface MailRunOut {
+  at?: string | null;
+  /** The kind of error that stopped the run, if any */
+  error?: string | null;
+  /** ok; skipped = some mails could not be read and were left out; busy = Gmail asked us to slow down, the rest is read later; error = stopped, tried again later; reconnect = Google refused the connection */
+  result: MailRunOutResult;
+  /** Mails left out in that run */
+  skipped?: number;
+}
+
 export interface MailStatusOut {
   /** The connected mailbox */
   address: string | null;
@@ -1137,8 +1191,14 @@ export interface MailStatusOut {
   can_connect: boolean;
   connected: boolean;
   connected_at: string | null;
+  counts: MailCountsOut;
+  last_run: MailRunOut | null;
   /** null until mail is read for the first time */
   last_sync_at: string | null;
+  /** Google no longer accepts the connection: connect again to keep syncing */
+  needs_reconnect: boolean;
+  /** The person paused mail reading; nothing is read until resumed */
+  paused: boolean;
   provider: 'google' | null;
   /** What Google allowed; gmail.readonly = read only */
   scopes: string[];
@@ -2064,7 +2124,7 @@ export type SearchJobsParams = {
 };
 
 export type DisconnectMailParams = {
-  /** Also delete the mail data CareerOS kept (none yet: mail is not read) */
+  /** Also delete the job mail CareerOS kept and the jobs that came only from it; a job with an application stays */
   delete_data?: boolean;
 };
 
@@ -4991,6 +5051,84 @@ export const useDisconnectMail = <TError = ErrorOut | HTTPValidationError,
       return useMutation(getDisconnectMailMutationOptions(options), queryClient);
     }
 
+export const getUpdateMailUrl = () => {
+
+
+
+
+  return `/api/v1/mail`
+}
+
+/**
+ * Pause or resume mail reading (cookie + CSRF). Paused: no syncs, and Sync now answers 409
+ * mail_paused. 409 mail_not_connected without a mailbox.
+ * @summary Update Mail
+ */
+export const updateMail = async (mailPauseIn: MailPauseIn, options?: Parameters<typeof apiFetch>[1]): Promise<MailStatusOut> => {
+
+  return apiFetch<MailStatusOut>(getUpdateMailUrl(),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(mailPauseIn)
+  }
+);}
+
+
+
+
+
+export const getUpdateMailMutationKey = () => ['updateMail'] as const;
+
+export const getUpdateMailMutationOptions = <TError = ErrorOut | HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateMail>>, TError,UpdateMailMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateMail>>, TError,UpdateMailMutationVariables, TContext> => {
+
+const mutationKey = getUpdateMailMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateMail>>, UpdateMailMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  updateMail(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateMailMutationResult = NonNullable<Awaited<ReturnType<typeof updateMail>>>
+    export type UpdateMailMutationBody = MailPauseIn
+    export type UpdateMailMutationError = ErrorOut | HTTPValidationError
+    export type UpdateMailMutationVariables = {data: MailPauseIn}
+
+    /**
+ * Pause or resume mail reading (cookie + CSRF). Paused: no syncs, and Sync now answers 409
+ * mail_paused. 409 mail_not_connected without a mailbox.
+ * @summary Update Mail
+ */
+export const useUpdateMail = <TError = ErrorOut | HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateMail>>, TError,UpdateMailMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateMail>>,
+        TError,
+        UpdateMailMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateMailMutationOptions(options), queryClient);
+    }
+
 export const getFinishGmailConnectUrl = (params?: FinishGmailConnectParams,) => {
   const normalizedParams = new URLSearchParams();
 
@@ -5327,6 +5465,86 @@ export function useGetMailStatus<TData = Awaited<ReturnType<typeof getMailStatus
 
 
 
+
+export const getSyncMailNowUrl = () => {
+
+
+
+
+  return `/api/v1/mail/sync`
+}
+
+/**
+ * Read new mail now instead of at the next regular sync; it starts within seconds. Once a
+ * minute per person (429 rate_limited with Retry-After); 409 mail_not_connected without a
+ * mailbox, or when it must be connected again; 409 mail_paused while reading is paused.
+ * @summary Sync Mail Now
+ */
+export const syncMailNow = async ( options?: Parameters<typeof apiFetch>[1]): Promise<unknown> => {
+
+  return apiFetch<unknown>(getSyncMailNowUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getSyncMailNowMutationKey = () => ['syncMailNow'] as const;
+
+export const getSyncMailNowMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof syncMailNow>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof syncMailNow>>, TError,void, TContext> => {
+
+const mutationKey = getSyncMailNowMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof syncMailNow>>, void> = () => {
+
+
+          return  syncMailNow(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SyncMailNowMutationResult = NonNullable<Awaited<ReturnType<typeof syncMailNow>>>
+
+    export type SyncMailNowMutationError = ErrorOut
+
+
+    /**
+ * Read new mail now instead of at the next regular sync; it starts within seconds. Once a
+ * minute per person (429 rate_limited with Retry-After); 409 mail_not_connected without a
+ * mailbox, or when it must be connected again; 409 mail_paused while reading is paused.
+ * @summary Sync Mail Now
+ */
+export const useSyncMailNow = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof syncMailNow>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof syncMailNow>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getSyncMailNowMutationOptions(options), queryClient);
+    }
 
 export const getDeleteAccountUrl = () => {
 
