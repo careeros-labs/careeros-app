@@ -6,6 +6,7 @@ import {
   useUpdateOffer,
 } from "@careeros/api-client";
 import { useEffect, useId, useRef, useState } from "react";
+import { Link } from "react-router";
 
 import { SecondaryButton } from "../../components/button";
 import { TAX_TYPE_LABELS, payText, useReloadMoney } from "./words";
@@ -103,6 +104,12 @@ export function OfferCard({ offer, comparing, compareFull, onCompare }: Props) {
       {contract ? (
         <div className="flex flex-wrap items-center gap-2">
           <output>Accepted. Contract made.</output>
+          <Link
+            to={`/money/contracts/${contract.id}`}
+            className="font-medium text-primary underline"
+          >
+            Open the contract
+          </Link>
           {canUndo && (
             <SecondaryButton
               ref={undoButton}
