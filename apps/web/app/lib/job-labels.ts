@@ -4,6 +4,7 @@ import type {
   EmploymentFact,
   ExportControlFact,
   JobCard,
+  SavedSearchOutFrequency,
   SponsorshipFact,
   TaxTermsFact,
 } from "@careeros/api-client";
@@ -61,4 +62,9 @@ export const CLEARANCE_LABELS: Record<Clearance, string> = {
 
 export const EXPORT_CONTROL_LABELS: Record<ExportControl, string> = {
   mentioned: "Mentioned",
+};
+
+export const FREQUENCY_LABELS: Record<SavedSearchOutFrequency, string> = {
+  daily: "Daily",
+  weekly: "Weekly",
 };

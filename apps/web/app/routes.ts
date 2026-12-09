@@ -2,13 +2,21 @@ import { type RouteConfig, index, layout, route } from "@react-router/dev/routes
 
 import { MORE, PLACES } from "./shell/places";
 
-const placesWithAScreen = new Set(["today", "jobs", "applications", "me", "settings"]);
+const placesWithAScreen = new Set([
+  "today",
+  "jobs",
+  "saved-searches",
+  "applications",
+  "me",
+  "settings",
+]);
 
 export default [
   route("sign-in", "routes/sign-in.tsx"),
   route("sign-in/link", "routes/sign-in-link.tsx"),
   route("terms", "routes/legal.tsx", { id: "terms" }),
   route("privacy", "routes/legal.tsx", { id: "privacy" }),
+  route("unsubscribe", "routes/unsubscribe.tsx"),
   // Every app page sits inside this layout, which only lets signed-in users through.
   layout("routes/app-layout.tsx", [
     route("welcome", "routes/welcome.tsx"),
@@ -16,6 +24,7 @@ export default [
       index("routes/today.tsx"),
       route("jobs", "routes/jobs.tsx"),
       route("jobs/:jobId", "routes/job.tsx"),
+      route("saved-searches", "routes/saved-searches.tsx"),
       route("applications", "routes/applications.tsx"),
       route("me", "routes/me.tsx"),
       route("settings", "routes/settings.tsx"),

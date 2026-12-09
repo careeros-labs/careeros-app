@@ -10,6 +10,7 @@ import { skipWelcome } from "./welcome";
 const screens = [
   { path: "/", heading: "Today" },
   { path: "/jobs", heading: "Jobs" },
+  { path: "/saved-searches", heading: "Saved searches" },
   { path: "/applications", heading: "Applications" },
   { path: "/me", heading: "Me" },
   { path: "/settings", heading: "Settings" },

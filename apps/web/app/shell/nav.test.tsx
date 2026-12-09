@@ -21,6 +21,7 @@ function mainLinks() {
 const expected = [
   ["Today", "/"],
   ["Jobs", "/jobs"],
+  ["Saved searches", "/saved-searches"],
   ["Applications", "/applications"],
   ["Inbox", "/inbox"],
   ["Network", "/network"],
@@ -30,7 +31,7 @@ const expected = [
 ];
 
 describe("Sidebar", () => {
-  it("shows the 7 places and Settings, in order, with their URLs", () => {
+  it("shows the 8 places and Settings, in order, with their URLs", () => {
     renderSidebarAt("/");
     expect(mainLinks().map((a) => [a.textContent, a.getAttribute("href")])).toEqual(expected);
   });
@@ -66,7 +67,15 @@ function renderTabsAt(path: string) {
 
 describe("PhoneTabBar", () => {
   it("marks More as current on the places that live on the More page", () => {
-    for (const path of ["/more", "/network", "/me", "/settings", "/autopilot", "/me?resume=1"]) {
+    for (const path of [
+      "/more",
+      "/saved-searches",
+      "/network",
+      "/me",
+      "/settings",
+      "/autopilot",
+      "/me?resume=1",
+    ]) {
       cleanup();
       expect(renderTabsAt(path)).toEqual(["More"]);
     }
