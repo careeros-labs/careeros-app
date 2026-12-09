@@ -9,6 +9,7 @@ import {
 import { FactItem } from "./job-facts";
 
 /** Who may be hired, in the posting's own words. Never guessed: a missing fact says "Not stated". */
+// A value newer than this screen shows as it came, so a stated fact never turns into "Not stated".
 export function WorkAuthorization({ facts }: { facts: WorkAuthorizationOut }) {
   const { citizenship, sponsorship, clearance, export_control: exportControl } = facts;
   return (
@@ -19,22 +20,25 @@ export function WorkAuthorization({ facts }: { facts: WorkAuthorizationOut }) {
       <dl>
         <FactItem
           label="Citizenship"
-          value={citizenship.value && CITIZENSHIP_LABELS[citizenship.value]}
+          value={citizenship.value && (CITIZENSHIP_LABELS[citizenship.value] ?? citizenship.value)}
           quote={citizenship.quote}
         />
         <FactItem
           label="Sponsorship"
-          value={sponsorship.value && SPONSORSHIP_LABELS[sponsorship.value]}
+          value={sponsorship.value && (SPONSORSHIP_LABELS[sponsorship.value] ?? sponsorship.value)}
           quote={sponsorship.quote}
         />
         <FactItem
           label="Clearance"
-          value={clearance.value && CLEARANCE_LABELS[clearance.value]}
+          value={clearance.value && (CLEARANCE_LABELS[clearance.value] ?? clearance.value)}
           quote={clearance.quote}
         />
         <FactItem
           label="Export control"
-          value={exportControl.value && EXPORT_CONTROL_LABELS[exportControl.value]}
+          value={
+            exportControl.value &&
+            (EXPORT_CONTROL_LABELS[exportControl.value] ?? exportControl.value)
+          }
           quote={exportControl.quote}
         />
       </dl>

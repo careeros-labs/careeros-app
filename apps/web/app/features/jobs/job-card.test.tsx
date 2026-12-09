@@ -2,7 +2,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router";
 import type { CompanyOutKind } from "@careeros/api-client";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 
 import { JOBS, makeJob, toCard } from "../../mocks/jobs";
 import { JobCard } from "./job-card";
@@ -118,4 +118,27 @@ it("links Apply to the employer's site in a new tab, and only for http(s) addres
 it("shows the posting's own workplace words and says where they came from", () => {
   const card = renderCard(toCard(makeJob({ workplace_quote: "Remote - United States" })));
   expect(card.textContent).toContain("Austin, TX · Remote - United States · from the posting");
+});
+
+it("shows two warnings with the same code, each once, without a React key clash", () => {
+  const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+  const fee = { code: "asks_fee", level: "high", quote: "" } as const;
+  const card = renderCard(
+    toCard(
+      makeJob({
+        quality_flags: [
+          { ...fee, reason: "Asks for a fee", quote: "Pay $200 to start." },
+          { ...fee, reason: "Asks for a training fee", quote: "Training costs $99." },
+        ],
+      }),
+    ),
+  );
+  const warnings = within(card).getByRole("list", { name: "Warnings" });
+  expect(
+    within(warnings)
+      .getAllByRole("listitem")
+      .map((li) => li.textContent),
+  ).toEqual(["Be careful: Asks for a fee", "Be careful: Asks for a training fee"]);
+  expect(errors.mock.calls.flat().join(" ")).not.toMatch(/same key/);
+  errors.mockRestore();
 });

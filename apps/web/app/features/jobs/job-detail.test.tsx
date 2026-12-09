@@ -215,4 +215,24 @@ describe("Company, warnings and work authorization", () => {
       "Not legal advice. General information from the posting text, not legal advice.",
     );
   });
+
+  it("shows a value this screen has no words for as it came, never as Not stated", async () => {
+    const newer = { quote: "Must hold a Public Trust.", source: "rules", confidence: 0.9 };
+    server.use(
+      http.get(`/api/v1/jobs/${staffing.id}`, () =>
+        HttpResponse.json({
+          ...staffing,
+          work_authorization: {
+            ...staffing.work_authorization,
+            clearance: { ...newer, value: "public_trust" },
+          },
+        }),
+      ),
+    );
+    openJobs(`/jobs/${staffing.id}`);
+    const panel = await screen.findByRole("region", { name: "Work authorization" });
+    expect(within(panel).getByText("Clearance").nextElementSibling?.textContent).toBe(
+      "public_trustFrom the posting: “Must hold a Public Trust.”",
+    );
+  });
 });

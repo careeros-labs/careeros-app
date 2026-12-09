@@ -17,11 +17,11 @@ export function WarningChips({ flags }: { flags: QualityFlagOut[] }) {
   if (!flags.length) return null;
   return (
     <ul aria-label="Warnings" className="inline-flex flex-wrap gap-1">
-      {flags.map((flag) => {
+      {flags.map((flag, index) => {
         const { Icon, word, chip } = LEVEL[flag.level];
         return (
           <li
-            key={flag.code}
+            key={`${flag.code}-${index}`}
             className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-caption font-medium ${chip}`}
           >
             <Icon size={14} aria-hidden="true" className="shrink-0" />
@@ -42,10 +42,10 @@ export function WarningList({ flags }: { flags: QualityFlagOut[] }) {
         Before you apply
       </h3>
       <ul className="mt-2 flex flex-col gap-2">
-        {flags.map((flag) => {
+        {flags.map((flag, index) => {
           const { Icon, word, icon } = LEVEL[flag.level];
           return (
-            <li key={flag.code} className="flex items-start gap-2">
+            <li key={`${flag.code}-${index}`} className="flex items-start gap-2">
               <Icon size={16} aria-hidden="true" className={`mt-0.5 shrink-0 ${icon}`} />
               <span>
                 <span className="font-medium">
