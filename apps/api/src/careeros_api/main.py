@@ -18,7 +18,10 @@ from careeros_api.interviews.router import router as interviews_router
 from careeros_api.jobs.router import router as jobs_router
 from careeros_api.jobs.saved.router import router as saved_searches_router
 from careeros_api.network.router import router as vendors_router
-from careeros_api.offers.router import router as offers_router
+from careeros_api.offers.invoice_router import router as invoices_router
+from careeros_api.offers.router import contracts_router, offers_router, reminders_router
+from careeros_api.offers.router import router as rates_router
+from careeros_api.offers.timesheet_router import router as timesheets_router
 from careeros_api.platform import crypto, errors
 from careeros_api.platform.db import make_pool
 from careeros_api.platform.logs import drop_query_strings
@@ -115,7 +118,12 @@ def create_app(settings: Settings | None = None, mailer: Mailer | None = None) -
     app.include_router(today_router, responses=errors.COUNTED)
     app.include_router(rtr_router, responses=errors.COUNTED)
     app.include_router(vendors_router, responses=errors.COUNTED)
+    app.include_router(rates_router, responses=errors.COUNTED)
     app.include_router(offers_router, responses=errors.COUNTED)
+    app.include_router(contracts_router, responses=errors.COUNTED)
+    app.include_router(reminders_router, responses=errors.COUNTED)
+    app.include_router(invoices_router, responses=errors.COUNTED)
+    app.include_router(timesheets_router, responses=errors.COUNTED)
     app.add_middleware(SecurityHeaders, env=settings.env, web_dir=settings.web_dir)
     if settings.web_dir is not None:
         mount_web(app, settings.web_dir)

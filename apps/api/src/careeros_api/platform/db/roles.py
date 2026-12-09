@@ -57,6 +57,13 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
         # No DELETE: the ledger is proof. UPDATE (column grant) only for notes and withdrawing.
         "rtr_records": frozenset({"SELECT", "INSERT"}),
         "vendor_records": frozenset({"SELECT", "INSERT"}),
+        "offers": frozenset({"SELECT", "INSERT", "DELETE"}),
+        # DELETE only for the 30-minute undo of an accept.
+        "contracts": frozenset({"SELECT", "INSERT", "DELETE"}),
+        # Append-only: an extension is history.
+        "contract_extensions": frozenset({"SELECT", "INSERT"}),
+        "invoices": frozenset({"SELECT", "INSERT", "DELETE"}),
+        "timesheets": frozenset({"SELECT", "INSERT", "DELETE"}),
     },
     "careeros_queue": {t: _CRUD for t in ("tasks", "leader_leases")},
     "careeros_ingest": {

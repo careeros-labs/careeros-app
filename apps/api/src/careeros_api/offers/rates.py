@@ -40,22 +40,24 @@ MIN_PAID_HOURS = 200
 _NO_RATE = "Worth less than nothing after costs, so no rate matches it."
 
 
-class TooFewHoursError(AppError):
-    """Same body as a request validation error: the days off leave almost no paid hours."""
+class FieldError(AppError):
+    """Same body as a request validation error, for rules that need more than one field."""
 
     status = 422
     code = "validation_failed"
     message = "Some fields are not valid."
 
-    def __init__(self) -> None:
-        super().__init__(
-            fields=[
-                {
-                    "loc": ["body", "assumptions", "hours_per_week"],
-                    "msg": f"Hours a year after days off and {max(BENCH_WEEKS)} bench weeks"
-                    f" must be at least {MIN_PAID_HOURS}.",
-                }
-            ]
+    def __init__(self, loc: list[str], msg: str) -> None:
+        super().__init__(fields=[{"loc": loc, "msg": msg}])
+
+
+def check_hours(a: dict[str, Decimal], loc: list[str]) -> None:
+    """With enough paid hours every value rises with the rate, so break_even's search is sound."""
+    if paid_hours(max(BENCH_WEEKS), a) < MIN_PAID_HOURS:
+        raise FieldError(
+            loc,
+            f"Hours a year after days off and {max(BENCH_WEEKS)} bench weeks"
+            f" must be at least {MIN_PAID_HOURS}.",
         )
 
 
@@ -137,9 +139,7 @@ def break_even(
 
 def convert(body: RateConvertIn) -> RateConvertOut:
     a = settle(body.assumptions)
-    # With enough paid hours every value rises with the rate, so break_even's search is sound.
-    if paid_hours(max(BENCH_WEEKS), a) < MIN_PAID_HOURS:
-        raise TooFewHoursError
+    check_hours(a, ["body", "assumptions", "hours_per_week"])
     cases = []
     for bench in BENCH_WEEKS:
         value = yearly_value(body.amount, body.from_tax_type, bench, a)

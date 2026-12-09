@@ -5,7 +5,11 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
-Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+from careeros_api.platform.sensitive import NoSensitive
+
+Name = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200), NoSensitive
+]
 # Expired is not stored: an active RTR past its expiry date reads as expired.
 RtrStatus = Literal["active", "expired", "withdrawn"]
 RtrTaxTerm = Literal["c2c", "w2", "1099"]
@@ -25,12 +29,13 @@ class RtrIn(RtrCheckIn):
     tax_term: RtrTaxTerm | None = None
     signed_at: datetime | None = Field(default=None, description="Default: now")
     expires_on: date | None = Field(default=None, description="Default: 90 days after signed_at")
-    rtr_text: Annotated[str | None, Field(max_length=20000)] = None
+    rtr_text: Annotated[str | None, Field(max_length=20000), NoSensitive] = None
     blanket: bool = Field(default=False, description="The vendor asked for every job at a client")
-    notes: Annotated[str | None, Field(max_length=2000)] = None
+    notes: Annotated[str | None, Field(max_length=2000), NoSensitive] = None
     override_reason: Annotated[
         str | None,
         StringConstraints(strip_whitespace=True, min_length=1, max_length=500),
+        NoSensitive,
         Field(description="Log it although another vendor holds this opening (skips the 409)"),
     ] = None
 
@@ -40,7 +45,7 @@ class RtrPatch(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
     status: Literal["withdrawn"] | None = None
-    notes: Annotated[str | None, Field(max_length=2000)] = None
+    notes: Annotated[str | None, Field(max_length=2000), NoSensitive] = None
 
 
 class RtrOut(BaseModel):

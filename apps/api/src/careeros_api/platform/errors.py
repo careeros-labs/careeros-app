@@ -144,6 +144,12 @@ class RtrConflictError(AppError):
     )
 
 
+class UndoWindowPassedError(AppError):
+    status = 409
+    code = "undo_window_passed"
+    message = "The time to undo this has passed."
+
+
 class InvalidVersionError(AppError):
     status = 422
     code = "validation_failed"

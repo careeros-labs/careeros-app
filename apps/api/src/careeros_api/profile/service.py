@@ -165,6 +165,17 @@ async def default_preferences(
     return _values(await _open_facts(conn, kek, workspace_id, profile_id, owner, PREFIX), PREFIX)
 
 
+async def default_rate_floors(conn: AsyncConnection, kek: Kek, workspace_id: UUID) -> list[Any]:
+    """Only the default profile's rate floors: the one key is opened, never the work status."""
+    found = await repo.default_profile(conn, workspace_id)
+    if found is None:
+        return []
+    profile_id, owner = found
+    facts = await _open_facts(conn, kek, workspace_id, profile_id, owner, "pref.rate_floors")
+    floors: list[Any] = _values(facts, "pref.").get("rate_floors") or []
+    return floors
+
+
 async def get_contact(
     pool: AsyncConnectionPool, kek: Kek, who: Principal, profile_id: UUID
 ) -> ContactDetails:

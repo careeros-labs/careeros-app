@@ -5,12 +5,15 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
+from careeros_api.platform.sensitive import NoSensitive
 from careeros_api.rtr.schemas import RtrOut
 
-Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+Name = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200), NoSensitive
+]
 VendorKind = Literal["prime_vendor", "staffing_agency", "implementation_partner", "consulting_firm"]
-Notes = Annotated[str | None, Field(max_length=4000)]
-Reason = Annotated[str | None, Field(max_length=500)]
+Notes = Annotated[str | None, Field(max_length=4000), NoSensitive]
+Reason = Annotated[str | None, Field(max_length=500), NoSensitive]
 
 
 class VendorIn(BaseModel):

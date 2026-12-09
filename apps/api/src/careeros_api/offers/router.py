@@ -1,11 +1,32 @@
-"""The rate converter. Pure maths: nothing is stored."""
+"""The rate converter (pure maths, nothing stored) and offer cards with a side-by-side compare."""
 
-from fastapi import APIRouter, Depends
+from datetime import date
+from typing import Annotated
+from uuid import UUID
 
-from careeros_api.identity import signed_in
-from careeros_api.offers import rates
-from careeros_api.offers.schemas import RateConvertIn, RateConvertOut
-from careeros_api.platform.errors import ErrorOut
+from fastapi import APIRouter, Depends, Header, Query, Request, Response
+
+from careeros_api.identity import Principal, signed_in, signed_in_write
+from careeros_api.offers import contracts, rates, service, terms
+from careeros_api.offers.schemas import (
+    AcceptIn,
+    ContractListOut,
+    ContractOut,
+    ContractPatch,
+    ExtensionIn,
+    OfferCompareOut,
+    OfferIn,
+    OfferListOut,
+    OfferOut,
+    OfferPatch,
+    RateConvertIn,
+    RateConvertOut,
+    ReminderListOut,
+    TermsOut,
+    TermsPatch,
+)
+from careeros_api.platform.errors import ErrorOut, IdempotencyKeyRequiredError
+from careeros_api.platform.pagination import DEFAULT_LIMIT, MAX_LIMIT
 
 router = APIRouter(
     prefix="/api/v1",
@@ -24,3 +45,179 @@ async def convert_rate(body: RateConvertIn) -> RateConvertOut:
     tax type, at 0, 4 and 8 bench weeks. Every assumption comes back with its label and source.
     Not tax advice: no income tax, state tax or S-corp split."""
     return rates.convert(body)
+
+
+Reader = Annotated[Principal, Depends(signed_in)]
+Writer = Annotated[Principal, Depends(signed_in_write)]
+offers_router = APIRouter(
+    prefix="/api/v1/offers",
+    tags=["offers"],
+    responses={
+        401: {"model": ErrorOut},
+        403: {"model": ErrorOut},
+        404: {"model": ErrorOut},
+        409: {"model": ErrorOut},
+        422: {"model": ErrorOut},
+    },
+)
+
+
+@offers_router.get("", operation_id="listOffers")
+async def list_offers(
+    request: Request,
+    who: Reader,
+    limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = DEFAULT_LIMIT,
+    cursor: Annotated[str | None, Query(max_length=300)] = None,
+) -> OfferListOut:
+    """Newest first."""
+    return await service.list_offers(
+        request.app.state.pool, request.app.state.kek, who, cursor, limit
+    )
+
+
+@offers_router.post("", operation_id="createOffer", status_code=201)
+async def create_offer(body: OfferIn, request: Request, who: Writer) -> OfferOut:
+    """Keeps a copy of today's converter assumptions, so a later change to the defaults never
+    changes this offer's comparison. 404 when application_id or rtr_id is not yours."""
+    return await service.create_offer(request.app.state.pool, request.app.state.kek, who, body)
+
+
+@offers_router.get("/compare", operation_id="compareOffers")
+async def compare_offers(
+    request: Request, who: Reader, ids: Annotated[list[UUID], Query(min_length=1, max_length=4)]
+) -> OfferCompareOut:
+    """At most 4 offers side by side: yearly value at 0/4/8 bench weeks, value for the contract
+    length, and flags. 422 for more than 4; 404 when one is not yours."""
+    return await service.compare(request.app.state.pool, request.app.state.kek, who, ids)
+
+
+@offers_router.get("/{offer_id}", operation_id="getOffer")
+async def get_offer(offer_id: UUID, request: Request, who: Reader) -> OfferOut:
+    return await service.get_offer(request.app.state.pool, request.app.state.kek, who, offer_id)
+
+
+@offers_router.patch("/{offer_id}", operation_id="updateOffer")
+async def update_offer(offer_id: UUID, body: OfferPatch, request: Request, who: Writer) -> OfferOut:
+    return await service.update_offer(
+        request.app.state.pool, request.app.state.kek, who, offer_id, body
+    )
+
+
+@offers_router.delete("/{offer_id}", operation_id="deleteOffer", status_code=204)
+async def delete_offer(offer_id: UUID, request: Request, who: Writer) -> Response:
+    await service.delete_offer(request.app.state.pool, who, offer_id)
+    return Response(status_code=204)
+
+
+# A repeated click with the same key accepts nothing new and gets the same contract.
+IdempotencyKey = Annotated[UUID | None, Header(alias="Idempotency-Key")]
+
+
+@offers_router.post("/{offer_id}/accept", operation_id="acceptOffer", status_code=201)
+async def accept_offer(
+    offer_id: UUID,
+    body: AcceptIn,
+    request: Request,
+    response: Response,
+    who: Writer,
+    idempotency_key: IdempotencyKey = None,
+) -> ContractOut:
+    """Makes the contract (dates and rate copied from the offer) and moves the offer's application
+    to accepted. 201 new; 200 with the same contract when this offer was accepted before. Can be
+    undone for 30 minutes."""
+    if idempotency_key is None:
+        raise IdempotencyKeyRequiredError
+    # One contract per offer makes a repeat safe whatever the key; the key is only required.
+    contract, created = await contracts.accept(request.app.state.pool, who, offer_id, body)
+    response.status_code = 201 if created else 200
+    return contract
+
+
+@offers_router.post("/{offer_id}/accept/undo", operation_id="undoAcceptOffer", status_code=204)
+async def undo_accept_offer(offer_id: UUID, request: Request, who: Writer) -> Response:
+    """Within 30 minutes of accepting: removes the contract and puts the application back to its
+    stage before. 409 undo_window_passed after that; 404 when the offer has no contract."""
+    await contracts.undo(request.app.state.pool, who, offer_id)
+    return Response(status_code=204)
+
+
+contracts_router = APIRouter(
+    prefix="/api/v1/contracts",
+    tags=["offers"],
+    responses={
+        422: {"model": ErrorOut},
+        401: {"model": ErrorOut},
+        403: {"model": ErrorOut},
+        404: {"model": ErrorOut},
+    },
+)
+
+
+@contracts_router.get("", operation_id="listContracts")
+async def list_contracts(
+    request: Request,
+    who: Reader,
+    limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = DEFAULT_LIMIT,
+    cursor: Annotated[str | None, Query(max_length=300)] = None,
+) -> ContractListOut:
+    """Newest first."""
+    return await contracts.list_contracts(request.app.state.pool, who, cursor, limit)
+
+
+@contracts_router.get("/{contract_id}", operation_id="getContract")
+async def get_contract(contract_id: UUID, request: Request, who: Reader) -> ContractOut:
+    return await contracts.get_contract(request.app.state.pool, who, contract_id)
+
+
+@contracts_router.patch("/{contract_id}", operation_id="updateContract")
+async def update_contract(
+    contract_id: UUID, body: ContractPatch, request: Request, who: Writer
+) -> ContractOut:
+    """Mark it ended, cut early or converted, with an optional reason."""
+    return await contracts.update(request.app.state.pool, who, contract_id, body)
+
+
+@contracts_router.post("/{contract_id}/extensions", operation_id="extendContract", status_code=201)
+async def extend_contract(
+    contract_id: UUID, body: ExtensionIn, request: Request, who: Writer
+) -> ContractOut:
+    """A new end date (later than the current one), and a new rate when it changes. Each extension
+    is kept as its own row. 422 when the contract has ended or the date is not later."""
+    return await contracts.extend(request.app.state.pool, who, contract_id, body)
+
+
+reminders_router = APIRouter(
+    prefix="/api/v1/reminders",
+    tags=["offers"],
+    responses={
+        401: {"model": ErrorOut},
+        403: {"model": ErrorOut},
+        422: {"model": ErrorOut},
+    },
+)
+
+
+@reminders_router.get("", operation_id="listReminders")
+async def list_reminders(
+    request: Request,
+    who: Reader,
+    before: Annotated[date | None, Query(description="Default: 60 days from today")] = None,
+) -> ReminderListOut:
+    """Contract-end reminders from today up to `before`: 60, 45 and 30 days before each running
+    contract's end date and on the last day, soonest first. "Today" is the UTC date until people
+    have a time zone, so for Chicago a day turns over at 6 pm local time."""
+    return await contracts.reminders(request.app.state.pool, who, before)
+
+
+@contracts_router.get("/{contract_id}/terms", operation_id="getContractTerms")
+async def get_contract_terms(contract_id: UUID, request: Request, who: Reader) -> TermsOut:
+    """The term checklist for this contract: 11 items, each with what to look for and its state."""
+    return await terms.get_terms(request.app.state.pool, who, contract_id)
+
+
+@contracts_router.patch("/{contract_id}/terms", operation_id="updateContractTerms")
+async def update_contract_terms(
+    contract_id: UUID, body: TermsPatch, request: Request, who: Writer
+) -> TermsOut:
+    """Set the state of one or more items; the others stay as they were."""
+    return await terms.update_terms(request.app.state.pool, who, contract_id, body)
