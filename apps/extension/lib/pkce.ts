@@ -1,6 +1,6 @@
 // PKCE (RFC 7636): the extension proves at the token step that it started the sign-in.
 
-function base64Url(bytes: Uint8Array): string {
+export function base64Url(bytes: Uint8Array): string {
   return btoa(String.fromCharCode(...bytes))
     .replace(/\+/g, "-")
     .replace(/\//g, "_")
