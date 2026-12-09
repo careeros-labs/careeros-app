@@ -41,6 +41,7 @@ def test_constraints_added_not_valid_are_validated_later(admin_db: str) -> None:
         "jobs_requisition_fkey",
         "jobs_private_never_grouped",
         "interview_rounds_application_workspace_fkey",
+        "jobs_page_state_check",
     )
     with psycopg.connect(admin_db) as conn:
         rows = conn.execute(
