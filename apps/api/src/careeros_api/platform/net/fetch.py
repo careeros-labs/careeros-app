@@ -80,6 +80,10 @@ def is_public(address: str) -> bool:
     return ip.is_global and not ip.is_multicast
 
 
+class OffSiteRedirectError(UrlNotAllowedError):
+    """A same-site fetch was sent to another site. The redirect was not followed."""
+
+
 async def safe_fetch(
     client: httpx2.AsyncClient,
     url: str,
@@ -89,12 +93,14 @@ async def safe_fetch(
     total_seconds: float = TOTAL_SECONDS,
     method: str = "GET",
     json_body: Any = None,
+    same_host: bool = False,
 ) -> Fetched:
+    """same_host: refuse a redirect to another host, so a site's robots.txt covers every request."""
     if method not in ("GET", "POST"):
         raise UrlNotAllowedError(reason="only GET and POST")
     try:
         with anyio.fail_after(total_seconds):
-            return await _fetch(client, url, max_bytes, resolver, method, json_body)
+            return await _fetch(client, url, max_bytes, resolver, method, json_body, same_host)
     except TimeoutError as exc:
         raise UpstreamTimeoutError(limit_seconds=total_seconds) from exc
 
@@ -106,7 +112,9 @@ async def _fetch(
     resolver: Resolver,
     method: str,
     json_body: Any,
+    same_host: bool,
 ) -> Fetched:
+    host = _parse(url).host
     for _ in range(MAX_REDIRECTS + 1):
         request = await _pinned_request(client, _parse(url), resolver, method, json_body)
         response = await client.send(request, stream=True)
@@ -118,6 +126,8 @@ async def _fetch(
                 if not location:
                     raise UrlNotAllowedError(reason="redirect without a location")
                 url = str(httpx2.URL(url).join(location))
+                if same_host and _parse(url).host != host:
+                    raise OffSiteRedirectError(reason="a redirect to another site")
                 continue
             content_type = response.headers.get("content-type", "").split(";")[0].strip().lower()
             if not response.is_success:

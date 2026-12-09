@@ -7084,6 +7084,58 @@
         "title": "PassedOut",
         "type": "object"
       },
+      "PasteIn": {
+        "additionalProperties": false,
+        "properties": {
+          "from": {
+            "enum": [
+              "telegram",
+              "whatsapp",
+              "other"
+            ],
+            "title": "From",
+            "type": "string"
+          },
+          "text": {
+            "description": "The post as copied; read as data, never as instructions",
+            "maxLength": 20000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "from"
+        ],
+        "title": "PasteIn",
+        "type": "object"
+      },
+      "PasteOut": {
+        "properties": {
+          "created": {
+            "description": "False when the same post was pasted before",
+            "title": "Created",
+            "type": "boolean"
+          },
+          "job_id": {
+            "format": "uuid",
+            "title": "Job Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "job_id",
+          "created",
+          "title"
+        ],
+        "title": "PasteOut",
+        "type": "object"
+      },
       "PauseIn": {
         "additionalProperties": false,
         "properties": {
@@ -22958,6 +23010,86 @@
         "summary": "Undo Accept Offer",
         "tags": [
           "offers"
+        ]
+      }
+    },
+    "/api/v1/pasted-jobs": {
+      "post": {
+        "description": "A job post copied from a Telegram or WhatsApp group becomes a private job, read like vendor\nmail. Links in it are never fetched. 201 new, 200 the same post again; 422 no_job_found.",
+        "operationId": "pasteJob",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasteIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasteOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Paste Job",
+        "tags": [
+          "jobs"
         ]
       }
     },

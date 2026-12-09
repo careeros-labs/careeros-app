@@ -2475,6 +2475,32 @@ export interface PassedJobsOut {
   next_cursor: string | null;
 }
 
+export type PasteInFrom = typeof PasteInFrom[keyof typeof PasteInFrom];
+
+
+export const PasteInFrom = {
+  telegram: 'telegram',
+  whatsapp: 'whatsapp',
+  other: 'other',
+} as const;
+
+export interface PasteIn {
+  from: PasteInFrom;
+  /**
+     * The post as copied; read as data, never as instructions
+     * @minLength 1
+     * @maxLength 20000
+     */
+  text: string;
+}
+
+export interface PasteOut {
+  /** False when the same post was pasted before */
+  created: boolean;
+  job_id: string;
+  title: string;
+}
+
 export interface PauseIn {
   /** null ends the pause */
   until: string | null;
@@ -14667,6 +14693,84 @@ export const useUndoAcceptOffer = <TError = ErrorOut,
         TContext
       > => {
       return useMutation(getUndoAcceptOfferMutationOptions(options), queryClient);
+    }
+
+export const getPasteJobUrl = () => {
+
+
+
+
+  return `/api/v1/pasted-jobs`
+}
+
+/**
+ * A job post copied from a Telegram or WhatsApp group becomes a private job, read like vendor
+ * mail. Links in it are never fetched. 201 new, 200 the same post again; 422 no_job_found.
+ * @summary Paste Job
+ */
+export const pasteJob = async (pasteIn: PasteIn, options?: Parameters<typeof apiFetch>[1]): Promise<PasteOut> => {
+
+  return apiFetch<PasteOut>(getPasteJobUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(pasteIn)
+  }
+);}
+
+
+
+
+
+export const getPasteJobMutationKey = () => ['pasteJob'] as const;
+
+export const getPasteJobMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof pasteJob>>, TError,PasteJobMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof pasteJob>>, TError,PasteJobMutationVariables, TContext> => {
+
+const mutationKey = getPasteJobMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof pasteJob>>, PasteJobMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  pasteJob(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PasteJobMutationResult = NonNullable<Awaited<ReturnType<typeof pasteJob>>>
+    export type PasteJobMutationBody = PasteIn
+    export type PasteJobMutationError = ErrorOut
+    export type PasteJobMutationVariables = {data: PasteIn}
+
+    /**
+ * A job post copied from a Telegram or WhatsApp group becomes a private job, read like vendor
+ * mail. Links in it are never fetched. 201 new, 200 the same post again; 422 no_job_found.
+ * @summary Paste Job
+ */
+export const usePasteJob = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof pasteJob>>, TError,PasteJobMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof pasteJob>>,
+        TError,
+        PasteJobMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPasteJobMutationOptions(options), queryClient);
     }
 
 export const getListProfilesUrl = () => {
