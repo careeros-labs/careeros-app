@@ -10,7 +10,7 @@ from careeros_api.identity.oauth_router import router as oauth_router
 from careeros_api.identity.router import router as identity_router
 from careeros_api.jobs.router import router as jobs_router
 from careeros_api.jobs.saved.router import router as saved_searches_router
-from careeros_api.platform import errors
+from careeros_api.platform import crypto, errors
 from careeros_api.platform.db import make_pool
 from careeros_api.platform.logs import drop_query_strings
 from careeros_api.platform.mail import Mailer, mailer_for
@@ -48,10 +48,12 @@ def create_app(settings: Settings | None = None, mailer: Mailer | None = None) -
             if settings.secret_key
             else secrets.token_bytes(32)
         )
+        app.state.kek = crypto.load_kek(settings)
         app.state.mailer = mailer or mailer_for(settings)
         app.state.pool = make_pool(settings.database_url)
         await app.state.pool.open()
         try:
+            await crypto.check_kek(app.state.pool, app.state.kek)
             yield
         finally:
             await app.state.pool.close()

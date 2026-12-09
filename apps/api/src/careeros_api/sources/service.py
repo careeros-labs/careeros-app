@@ -31,7 +31,7 @@ TASK_KIND = "ingest.board"
 READ_EVERY = {"hot": timedelta(minutes=15), "normal": timedelta(hours=8), "cold": timedelta(days=7)}
 PAUSE_AFTER_FAILURES = 6
 MAX_WAIT = timedelta(hours=24)
-# One read of one board (book backend.md section 9: Workday 1 request a second, at most 120 a read).
+# One read of one board (Workday: 1 request a second, at most 120 a read).
 MAX_REQUESTS = 60  # Workday: 10 list pages and 50 job texts
 READ_SECONDS = 90.0  # checked before each request; each request also stops after 15 s
 PAUSE_SECONDS = 1.0  # between the requests of one read

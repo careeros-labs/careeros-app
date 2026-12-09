@@ -5,6 +5,8 @@ python -m careeros_api.worker_main scheduler   # queue due boards and digests; o
 python -m careeros_api.worker_main add-board https://jobs.lever.co/example --company "Example"
 python -m careeros_api.worker_main add-boards infra/seed/boards.json   # a list of {company, url}
 python -m careeros_api.worker_main read-now    # every board due now (after fact rules change)
+python -m careeros_api.worker_main encrypt-existing   # seal resumes/work status stored before
+python -m careeros_api.worker_main shred-key <user-id> --yes   # that person's sealed data: gone
 """
 
 import argparse
@@ -14,14 +16,17 @@ import logging
 import sys
 from datetime import timedelta
 from pathlib import Path
+from uuid import UUID
 
 import psycopg
 
 from careeros_api.jobs.saved import alerts
-from careeros_api.platform.db import make_pool
+from careeros_api.platform import crypto
+from careeros_api.platform.db import make_pool, scoped_tx
 from careeros_api.platform.mail import mailer_for
 from careeros_api.platform.worker import queue
 from careeros_api.platform.worker.runner import new_worker_id, work
+from careeros_api.profile.service import encrypt_existing
 from careeros_api.settings import get_settings
 from careeros_api.sources import service
 
@@ -95,6 +100,25 @@ async def run_read_now() -> None:
     sys.stdout.write(f"Boards due now: {count}\n")
 
 
+async def run_encrypt_existing() -> None:
+    settings = get_settings()
+    kek = crypto.load_kek(settings)
+    async with make_pool(settings.database_url, max_size=1) as pool:
+        await crypto.check_kek(pool, kek)
+        resumes, facts = await encrypt_existing(pool, kek)
+    sys.stdout.write(f"Sealed now: {resumes} resumes, {facts} work-status values.\n")
+
+
+async def run_shred_key(user_id: UUID) -> None:
+    """Crypto-shredding: the person's data key is forgotten, so their sealed data is noise."""
+    async with (
+        make_pool(get_settings().database_url, max_size=1) as pool,
+        scoped_tx(pool, user_id=user_id, workspace_id=None) as conn,
+    ):
+        shredded = await crypto.shred(conn, user_id)
+    sys.stdout.write("Key shredded.\n" if shredded else "No live key for that person.\n")
+
+
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     parser = argparse.ArgumentParser(prog="careeros-worker")
@@ -109,6 +133,10 @@ def main() -> None:
     many.add_argument("path")
     many.add_argument("--tier", default="normal", choices=sorted(service.READ_EVERY))
     commands.add_parser("read-now", help="make every active board due now")
+    commands.add_parser("encrypt-existing", help="seal resumes and work status stored in plain")
+    shred = commands.add_parser("shred-key", help="forget one person's data key (cannot be undone)")
+    shred.add_argument("user_id", type=UUID)
+    shred.add_argument("--yes", action="store_true", required=True, help="I know it is final")
     args = parser.parse_args()
     if args.command == "worker":
         asyncio.run(run_worker())
@@ -118,6 +146,10 @@ def main() -> None:
         asyncio.run(run_add_boards(args.path, args.tier))
     elif args.command == "read-now":
         asyncio.run(run_read_now())
+    elif args.command == "encrypt-existing":
+        asyncio.run(run_encrypt_existing())
+    elif args.command == "shred-key":
+        asyncio.run(run_shred_key(args.user_id))
     else:
         asyncio.run(run_add_board(args.url, args.company, args.tier))
 

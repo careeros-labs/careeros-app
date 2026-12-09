@@ -59,7 +59,7 @@ def with_token(scope: str) -> Callable[[Request], Awaitable[Principal]]:
 
     async def token_principal(request: Request) -> Principal:
         scheme, _, token = request.headers.get("authorization", "").partition(" ")
-        # A request never carries both a token and the session cookie (book api.md 3.4).
+        # A request never carries both a token and the session cookie.
         if scheme.lower() != "bearer" or not token.strip() or SESSION_COOKIE in request.cookies:
             raise UnauthenticatedError(headers={"WWW-Authenticate": "Bearer"})
         found = await oauth.principal_from_token(_pool(request), token.strip())

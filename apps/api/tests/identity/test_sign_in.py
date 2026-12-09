@@ -13,7 +13,7 @@ from pydantic import SecretStr
 from careeros_api.main import create_app
 from careeros_api.platform.mail import Email, MemoryMailer, SmtpMailer
 from careeros_api.settings import Settings
-from tests.conftest import World, as_role
+from tests.conftest import DATA_KEY, World, as_role
 
 ALLOWED = "ravi@example.com,meera@example.com,lina@example.com,sam@example.com"
 
@@ -32,6 +32,7 @@ def client(world: World, mailer: MemoryMailer, admin_db: str) -> Iterator[TestCl
         env="dev",
         database_url=as_role("careeros_app"),
         secret_key=SecretStr("test-only-secret"),
+        data_key=DATA_KEY,
         allowed_emails=ALLOWED,
         public_url="https://careeros.example",
     )
@@ -188,6 +189,7 @@ def test_server_refuses_to_start_without_secret_or_mailer(
         "env": "production",
         "database_url": as_role("careeros_app"),
         "secret_key": SecretStr("s"),
+        "data_key": DATA_KEY,
         "smtp_host": "smtp.example.com",
         "smtp_user": "u",
         "smtp_password": SecretStr("p"),
@@ -206,6 +208,7 @@ def test_co_adm_01_mail_outage_gives_the_same_answer(world: World) -> None:
         env="dev",
         database_url=as_role("careeros_app"),
         secret_key=SecretStr("test-only-secret"),
+        data_key=DATA_KEY,
         allowed_emails=ALLOWED,
     )
     with TestClient(create_app(settings, BrokenMailer()), base_url="https://testserver") as c:

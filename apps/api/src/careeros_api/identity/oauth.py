@@ -1,4 +1,4 @@
-"""OAuth 2.1 for our own browser extension (book: frontend/extension.md section 4, api.md 11).
+"""OAuth 2.1 for our own browser extension.
 
 One public client, `careeros-extension`: authorization code with PKCE S256 only, access tokens of
 15 minutes, refresh tokens of 7 days that rotate on every use. Only SHA-256 hashes are stored.

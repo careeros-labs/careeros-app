@@ -18,6 +18,9 @@ class Settings(BaseSettings):
     ingest_database_url: str = "postgresql://careeros_ingest@localhost:5433/careeros"
     # Signs CSRF tokens. Required outside dev; dev falls back to a random key per process.
     secret_key: SecretStr | None = None
+    # The master key (KEK) that locks each person's data key: 32 random bytes, base64. Required,
+    # dev too; changing it makes stored resumes and work status unreadable (platform/crypto.py).
+    data_key: SecretStr | None = None
     # Public address of the web app, used in emailed links.
     public_url: str = "http://localhost:5173"
     # Public address of this API, used where a mail program calls it (one-click unsubscribe).

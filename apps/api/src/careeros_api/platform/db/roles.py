@@ -15,8 +15,9 @@ OWNER_ROLE = "careeros_owner"
 AUTH_ROLE = "careeros_auth"
 FENCE_ROLE = "careeros_fence"
 NOTIFY_ROLE = "careeros_notify"
+KEYS_ROLE = "careeros_keys"
 # Roles nobody can log in as. Extra ones made by other branches on a shared server do no harm.
-NOLOGIN_ROLES = frozenset({OWNER_ROLE, AUTH_ROLE, FENCE_ROLE, NOTIFY_ROLE})
+NOLOGIN_ROLES = frozenset({OWNER_ROLE, AUTH_ROLE, FENCE_ROLE, NOTIFY_ROLE, KEYS_ROLE})
 _CRUD = frozenset({"SELECT", "INSERT", "UPDATE", "DELETE"})
 # Table privileges per role, added slice by slice.
 TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
@@ -39,11 +40,14 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
         "applications": frozenset({"SELECT", "INSERT"}),
         "application_events": frozenset({"SELECT", "INSERT"}),
         "profiles": frozenset({"SELECT", "INSERT"}),
-        "profile_facts": frozenset({"SELECT", "INSERT"}),
+        # DELETE only for the two work-status facts (a restrictive policy), on withdrawn consent.
+        "profile_facts": frozenset({"SELECT", "INSERT", "DELETE"}),
         "resumes": frozenset({"SELECT", "INSERT", "DELETE"}),
         "saved_searches": frozenset({"SELECT", "INSERT", "DELETE"}),
         "unsubscribe_tokens": frozenset({"INSERT"}),
         "oauth_codes": frozenset({"INSERT"}),
+        # Own key only; UPDATE (column grant, not listed here) may only shred it.
+        "user_keys": frozenset({"SELECT", "INSERT"}),
     },
     "careeros_queue": {t: _CRUD for t in ("tasks", "leader_leases")},
     "careeros_ingest": {
@@ -68,4 +72,6 @@ APP_FUNCTIONS: dict[str, str] = {
     "task_lease_is_current": FENCE_ROLE,
     "digests_due": NOTIFY_ROLE,
     "unsubscribe_owner": NOTIFY_ROLE,
+    "data_key_kek_ids": KEYS_ROLE,
+    "plaintext_owners": KEYS_ROLE,
 }

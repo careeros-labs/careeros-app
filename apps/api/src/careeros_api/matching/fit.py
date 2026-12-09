@@ -151,9 +151,7 @@ def _workplace(wanted: str | None, stated: str | None) -> FitPart:
 
 # A job's tax terms map to the floor the user set for that way of being paid.
 _FLOOR_FOR = {"c2c": "c2c", "corp_to_corp_ok": "c2c", "w2": "w2", "w2_only": "w2", "1099": "1099"}
-NEAR_MISS = Decimal(
-    "0.9"
-)  # up to 10% under the floor is "check", not "miss" (book: matching.md §1)
+NEAR_MISS = Decimal("0.9")  # up to 10% under the floor is "check", not "miss"
 
 
 def _pay(floors: Any, facts: dict[str, Any]) -> FitPart:

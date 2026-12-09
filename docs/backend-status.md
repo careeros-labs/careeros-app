@@ -1,6 +1,6 @@
 # Backend status
 
-Read this first. Updated at the end of every slice. Last update: 2026-12-09 (after the saved-searches slice).
+Read this first. Updated at the end of every slice. Last update: 2026-12-09 (after the encryption slice).
 
 ## Branches (local only; stacked; each one becomes one PR, in this order)
 
@@ -27,6 +27,8 @@ Read this first. Updated at the end of every slice. Last update: 2026-12-09 (aft
 | `feature/board-list` | `worker_main add-boards <file>` adds a JSON list of {company, url} boards (unknown sites skipped and listed); `infra/seed/boards.json` = 263 public company boards from the old CareerOS list (262 readable today) | not yet reviewed |
 | `feature/job-capture` | `POST /api/v1/jobs/capture` (captureJob): a job from any page becomes a private job of the workspace (`owner_workspace_id`, source `capture`, key = SHA-256 of workspace + canonical link); public job with that link or an earlier capture is returned instead (200); page fields cleaned (no tags, no NUL, length caps; apply link only plain public http(s); dates only real, never in the future); facts from the same rules; company name kept as `company_as_given`, never a shared company row; cookie + CSRF or bearer jobs:save; migration 0010 (app may INSERT private jobs and their facts for its own workspace only). Not yet: reading the page itself (url only = 501), the 30/hour rate limit, 202 + task | not yet reviewed |
 
+| `feature/encrypt-personal-data` | Encryption at rest (book data.md §6): master key `CAREEROS_DATA_KEY` (required, dev too; the app refuses to start without it or with a key other than the one that locked the stored keys), one data key per person in `user_keys` (wrapped by the master key with AES-GCM, `kek_id` names the master-key version), resume file + text and the `pref.work_status` value sealed with AES-256-GCM (fresh nonce, associated data = table.column + workspace + person + row), same-file check by an HMAC keyed from the person's data key instead of plain SHA-256; `worker_main encrypt-existing` seals rows from before (old rows stay readable until then), `worker_main shred-key <user-id> --yes` forgets a person's key (tombstone, never a fresh key); withdrawing the work status deletes every earlier status and consent version (restrictive DELETE policy on those two keys only); new no-login role `careeros_keys` owns `data_key_kek_ids()` and `plaintext_owners()` (IDs only); `cryptography` dependency; migration 0011 | not yet reviewed |
+
 Branch SHAs move when a lower branch is fixed; `git branch -v` shows them. Rebase the stack with
 `git rebase --update-refs origin/main` from the top branch; fix a lower commit with
 `git commit --fixup=<sha>` then `GIT_SEQUENCE_EDITOR=true git rebase -i --autosquash --update-refs feature/db-layer`.
@@ -41,15 +43,23 @@ cd apps/api && uv run python -m careeros_api.worker_main add-board https://<tena
 cd apps/api && uv run python -m careeros_api.worker_main add-boards ../../infra/seed/boards.json   # 262 public boards at once
 cd apps/api && uv run python -m careeros_api.worker_main scheduler   # queues due boards
 cd apps/api && uv run python -m careeros_api.worker_main worker      # reads them
+cd apps/api && uv run python -m careeros_api.worker_main encrypt-existing   # once after migration 0011: seals old plain rows
+cd apps/api && uv run python -m careeros_api.worker_main shred-key <user-id> --yes   # crypto-shredding: cannot be undone
 git add -u && make check       # the gate; stage first (the contract check diffs the index); add new files by name
 ```
 
+Every process (API and worker, dev too) needs `CAREEROS_DATA_KEY`: 32 random bytes in base64, made once with
+`python -c 'import base64,os; print(base64.b64encode(os.urandom(32)).decode())'` and kept in `.env` (never in git).
+Losing it, or changing it, makes every stored resume and work status unreadable; keep a copy in a password manager.
+Migration 0011 needs the role `careeros_keys`: run `infra/db/roles.sql` again (`make db` does) before `make migrate`.
+
 Set `CAREEROS_ALLOWED_EMAILS` (founders only) in `.env`. Browser extension: set `CAREEROS_EXTENSION_REDIRECTS` to the extension's exact redirect address, e.g. `https://<extension-id>.chromiumapp.org/cb` (comma-separated for several; empty = the extension cannot sign in), and `CAREEROS_API_URL` to the public address (it is the OAuth issuer). The consent page needs the web app's session cookie, so `/oauth/*` must be served on the same origin as the web app (one origin, as in production). Alert emails use `CAREEROS_PUBLIC_URL` (web app) and `CAREEROS_API_URL` (this API, for one-click unsubscribe). Before real sending: SPF, DKIM (signing both List-Unsubscribe headers) and DMARC on the sending domain, and a postal address in the footer (CAN-SPAM) before any non-founder gets digests. Outside dev the API needs `CAREEROS_SECRET_KEY` and SMTP settings.
+
+**Owner keeps `CAREEROS_DATA_KEY` in a password manager; losing it loses resumes and work status** (they are sealed with it).
 
 ## Hard gate before any non-founder account
 
-- **Encrypt resumes at rest** (file + text; AES-256-GCM, per-person key, crypto-shred on delete; book data.md §6 and the security page). Today they are stored unencrypted for the two founders only.
-- **Encrypt work status** (immigration status is sensitive data, security.md): today it is stored only with the person's explicit consent, but unencrypted, for the two founders only; it is never sent to an AI step. Also: withdrawing consent must delete the earlier versions of `pref.work_status` and `pref.work_status_consent` (today a withdrawal only adds an empty newer version; the app role has no DELETE on `profile_facts` yet).
+- Done on `feature/encrypt-personal-data`: resumes and work status encrypted at rest, crypto-shred step, withdrawal deletes the status history. Still open for crypto-shredding to reach backups: keep `user_keys` outside the main database backups, or keep the master key in a KMS and destroy old versions after the backup window (book data.md §6, "Backups hold the key too"); today `user_keys` is in the main database. Account deletion must call the shred step (no account deletion yet).
 - Extension sign-in: an absolute lifetime for each OAuth grant (refresh tokens restart their 7 days at every rotation), "Sign out everywhere" revokes extension grants too, and DPoP binding (part 2).
 - Rate limits on `POST /oauth/token` and `POST /jobs/capture` (book: 30 per hour per user).
 - Per-IP sign-in rate limit, browser-bound magic links, Origin check when Sec-Fetch-Site is missing.

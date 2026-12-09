@@ -14,7 +14,7 @@ from pydantic import SecretStr
 from careeros_api.main import create_app
 from careeros_api.platform.mail import MemoryMailer
 from careeros_api.settings import Settings
-from tests.conftest import World, as_role
+from tests.conftest import DATA_KEY, World, as_role
 
 # unsubscribeFromAlerts: a mail program calls it with a token and no cookies (RFC 8058).
 # getOAuthServerMetadata: RFC 8414 discovery, read before anyone signs in.
@@ -37,7 +37,10 @@ PUBLIC = {
 @pytest.fixture
 def app(world: World) -> FastAPI:
     settings = Settings(
-        env="dev", database_url=as_role("careeros_app"), secret_key=SecretStr("test-only-secret")
+        env="dev",
+        database_url=as_role("careeros_app"),
+        secret_key=SecretStr("test-only-secret"),
+        data_key=DATA_KEY,
     )
     return create_app(settings, MemoryMailer())
 

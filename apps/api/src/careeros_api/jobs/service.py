@@ -41,6 +41,7 @@ from careeros_api.jobs.schemas import (
     Workplace,
 )
 from careeros_api.matching import score
+from careeros_api.platform.crypto import Kek
 from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.errors import NotBuiltError, NotFoundError, NothingToCaptureError
 from careeros_api.platform.pagination import read_cursor, write_cursor
@@ -49,6 +50,7 @@ from careeros_api.profile import default_preferences
 
 async def search(
     pool: AsyncConnectionPool,
+    kek: Kek,
     who: Principal,
     filters: JobFilters,
     cursor: str | None,
@@ -59,7 +61,7 @@ async def search(
         rows, total = await repo.search_jobs(conn, filters, after, limit + 1)
         page = rows[:limit]
         mine = await my_applications(conn, who.workspace_id, [row["id"] for row in page])
-        prefs = await default_preferences(conn, who.workspace_id)
+        prefs = await default_preferences(conn, kek, who.workspace_id)
     more = len(rows) > limit
     return JobSearchOut(
         items=[_card(row, mine.get(row["id"]), prefs) for row in page],
@@ -68,11 +70,11 @@ async def search(
     )
 
 
-async def get(pool: AsyncConnectionPool, who: Principal, job_id: UUID) -> JobDetail:
+async def get(pool: AsyncConnectionPool, kek: Kek, who: Principal, job_id: UUID) -> JobDetail:
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         row = await repo.get_job(conn, job_id)
         mine = await my_applications(conn, who.workspace_id, [job_id]) if row else {}
-        prefs = await default_preferences(conn, who.workspace_id)
+        prefs = await default_preferences(conn, kek, who.workspace_id)
     if row is None:
         raise NotFoundError
     card = _card(row, mine.get(job_id), prefs)
@@ -87,7 +89,7 @@ async def get(pool: AsyncConnectionPool, who: Principal, job_id: UUID) -> JobDet
 
 
 async def capture_job(
-    pool: AsyncConnectionPool, who: Principal, body: JobCaptureIn
+    pool: AsyncConnectionPool, kek: Kek, who: Principal, body: JobCaptureIn
 ) -> tuple[JobCard, bool]:
     """The job for a page the person found: a public job with that link, this workspace's earlier
     capture, or a new private job. Returns the card and whether it is new. Nothing is fetched."""
@@ -108,7 +110,7 @@ async def capture_job(
             )
         row = await repo.get_job(conn, job_id)
         mine = await my_applications(conn, who.workspace_id, [job_id])
-        prefs = await default_preferences(conn, who.workspace_id)
+        prefs = await default_preferences(conn, kek, who.workspace_id)
     if row is None:
         raise NotFoundError
     return _card(row, mine.get(job_id), prefs), created

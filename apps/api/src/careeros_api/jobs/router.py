@@ -56,7 +56,7 @@ async def search_jobs(
         tax_terms=tuple(tax_terms or ()),
         posted_within_days=int(posted_within) if posted_within else None,
     )
-    return await service.search(_pool(request), who, filters, cursor, limit)
+    return await service.search(_pool(request), request.app.state.kek, who, filters, cursor, limit)
 
 
 @router.post(
@@ -81,11 +81,11 @@ async def capture_job(
     url_not_allowed for links that are not plain public http(s). Also takes `Authorization:
     Bearer` with scope jobs:save (the browser extension), then no cookie and no X-CSRF-Token.
     Then call createApplication with the returned id to save it."""
-    card, created = await service.capture_job(_pool(request), who, body)
+    card, created = await service.capture_job(_pool(request), request.app.state.kek, who, body)
     response.status_code = 201 if created else 200
     return card
 
 
 @router.get("/{job_id}", operation_id="getJob")
 async def get_job(request: Request, who: SignedIn, job_id: UUID) -> JobDetail:
-    return await service.get(_pool(request), who, job_id)
+    return await service.get(_pool(request), request.app.state.kek, who, job_id)

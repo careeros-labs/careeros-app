@@ -4,7 +4,9 @@ Tests log in as careeros_app, never as the owner or a superuser, so row-level se
 really in play. Only seeding uses the admin login.
 """
 
+import base64
 import os
+import secrets
 from collections.abc import AsyncIterator, Iterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -17,6 +19,7 @@ from alembic.config import Config
 from psycopg import sql
 from psycopg.conninfo import make_conninfo
 from psycopg_pool import AsyncConnectionPool
+from pydantic import SecretStr
 
 from careeros_api.platform.db import make_pool
 from careeros_api.settings import get_settings
@@ -26,6 +29,8 @@ ROLES_SQL = API_DIR.parents[1] / "infra" / "db" / "roles.sql"
 # One database per run: several chats share this Postgres; a fixed name let runs wipe each other.
 TEST_DB = f"careeros_test_{uuid7().hex[-12:]}"
 ADMIN_URL = os.environ.get("CAREEROS_TEST_ADMIN_URL", "postgresql://localhost:5433/postgres")
+# The master key (KEK) for this run only: made here, so no real key is ever in code or logs.
+DATA_KEY = SecretStr(base64.b64encode(secrets.token_bytes(32)).decode())
 
 
 def as_role(role: str) -> str:

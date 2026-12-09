@@ -51,14 +51,18 @@ async def update_profile(
 
 @router.get("/profiles/{profile_id}/preferences", operation_id="getPreferences")
 async def get_preferences(request: Request, who: Reader, profile_id: UUID) -> Preferences:
-    return await service.get_preferences(request.app.state.pool, who, profile_id)
+    return await service.get_preferences(
+        request.app.state.pool, request.app.state.kek, who, profile_id
+    )
 
 
 @router.put("/profiles/{profile_id}/preferences", operation_id="putPreferences")
 async def put_preferences(
     profile_id: UUID, body: Preferences, request: Request, who: Writer
 ) -> Preferences:
-    return await service.put_preferences(request.app.state.pool, who, profile_id, body)
+    return await service.put_preferences(
+        request.app.state.pool, request.app.state.kek, who, profile_id, body
+    )
 
 
 @router.post("/resumes", operation_id="uploadResume", status_code=201)
@@ -70,7 +74,7 @@ async def upload_resume(
     if len(body) > MAX_UPLOAD:
         raise PayloadTooLargeError(limit=MAX_UPLOAD)
     resume, created = await service.upload_resume(
-        request.app.state.pool, who, file.filename or "resume", body
+        request.app.state.pool, request.app.state.kek, who, file.filename or "resume", body
     )
     response.status_code = 201 if created else 200
     return resume
@@ -83,4 +87,4 @@ async def list_resumes(request: Request, who: Reader) -> list[ResumeOut]:
 
 @router.get("/resumes/{resume_id}/lines", operation_id="getResumeLines")
 async def get_resume_lines(request: Request, who: Reader, resume_id: UUID) -> ResumeLinesOut:
-    return await service.resume_lines(request.app.state.pool, who, resume_id)
+    return await service.resume_lines(request.app.state.pool, request.app.state.kek, who, resume_id)

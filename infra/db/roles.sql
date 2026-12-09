@@ -17,6 +17,9 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'careeros_notify') THEN
     CREATE ROLE careeros_notify NOLOGIN;
   END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'careeros_keys') THEN
+    CREATE ROLE careeros_keys NOLOGIN;
+  END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'careeros_migrator') THEN
     CREATE ROLE careeros_migrator LOGIN;
   END IF;
@@ -25,6 +28,7 @@ BEGIN
   GRANT careeros_auth TO careeros_owner WITH INHERIT FALSE, SET TRUE;
   GRANT careeros_fence TO careeros_owner WITH INHERIT FALSE, SET TRUE;
   GRANT careeros_notify TO careeros_owner WITH INHERIT FALSE, SET TRUE;
+  GRANT careeros_keys TO careeros_owner WITH INHERIT FALSE, SET TRUE;
   FOREACH r IN ARRAY ARRAY['careeros_app', 'careeros_queue', 'careeros_ingest',
                            'careeros_relay', 'careeros_matcher'] LOOP
     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
@@ -38,6 +42,7 @@ BEGIN
   ALTER ROLE careeros_auth NOSUPERUSER NOBYPASSRLS;
   ALTER ROLE careeros_fence NOSUPERUSER NOBYPASSRLS;
   ALTER ROLE careeros_notify NOSUPERUSER NOBYPASSRLS;
+  ALTER ROLE careeros_keys NOSUPERUSER NOBYPASSRLS;
   ALTER ROLE careeros_migrator NOSUPERUSER NOBYPASSRLS;
 END
 $$;

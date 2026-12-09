@@ -12,7 +12,7 @@ from pydantic import SecretStr
 from careeros_api.main import create_app
 from careeros_api.platform.mail import MemoryMailer
 from careeros_api.settings import Settings
-from tests.conftest import ADMIN_URL, TEST_DB, as_role
+from tests.conftest import ADMIN_URL, DATA_KEY, TEST_DB, as_role
 
 
 @contextmanager
@@ -22,6 +22,7 @@ def signed_in_client(email: str, extension_redirects: str = "") -> Iterator[Test
         env="dev",
         database_url=as_role("careeros_app"),
         secret_key=SecretStr("test-only-secret"),
+        data_key=DATA_KEY,
         allowed_emails=email,
         extension_redirects=extension_redirects,
     )

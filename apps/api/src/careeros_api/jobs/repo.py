@@ -221,7 +221,7 @@ async def search_jobs(
         await cur.execute(query, [*page_params, limit])
         rows = await cur.fetchall()
         # shortcut: an exact count is fine for thousands of jobs; switch to job_search estimates
-        # (data.md §9) before the index reaches about 100,000 jobs.
+        # before the index reaches about 100,000 jobs.
         await cur.execute(
             sql.SQL("SELECT count(*) AS n {frm} WHERE {where}").format(
                 frm=sql.SQL(_FROM), where=where
