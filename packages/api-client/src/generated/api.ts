@@ -670,6 +670,7 @@ export interface InvoiceIn {
   /**
      * @minLength 1
      * @maxLength 50
+     * @pattern ^[^\x00-\x1f\x7f]+$
      */
   number: string;
   period_end: string;

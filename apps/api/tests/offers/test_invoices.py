@@ -184,3 +184,22 @@ async def test_h7_the_database_refuses_an_invoice_on_another_workspace_contract(
                 " period_end, amount) VALUES (%s, %s, %s, 'X', '2027-02-01', '2027-02-28', 1)",
                 (meera.workspace_id, meera.user_id, c["id"]),
             )
+
+
+def test_co_ctr_06_an_invoice_number_has_no_control_characters(world: World) -> None:
+    with signed_in_client("ravi@example.com") as client:
+        c = contract(client)
+        line_break = client.post(
+            URL,
+            json={
+                "contract_id": c["id"],
+                "number": "INV-1\r\nBcc: someone@example.com",
+                "period_start": "2027-02-01",
+                "period_end": "2027-02-28",
+                "amount": "1.00",
+            },
+        )
+        ok = add(client, c["id"], number="INV 2027/02-#7")
+        renamed = client.patch(f"{URL}/{ok['id']}", json={"number": "A\tB"})
+    assert line_break.status_code == 422
+    assert renamed.status_code == 422

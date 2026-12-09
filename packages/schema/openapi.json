@@ -2033,6 +2033,7 @@
           "number": {
             "maxLength": 50,
             "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f\\x7f]+$",
             "title": "Number",
             "type": "string"
           },
@@ -2312,6 +2313,7 @@
               {
                 "maxLength": 50,
                 "minLength": 1,
+                "pattern": "^[^\\x00-\\x1f\\x7f]+$",
                 "type": "string"
               },
               {
