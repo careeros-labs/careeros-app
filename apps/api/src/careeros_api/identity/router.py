@@ -229,7 +229,17 @@ async def sign_out(
 
 
 @router.get("/api/v1/me", operation_id="getMe")
-async def get_me(request: Request, principal: Annotated[Principal, Depends(_session)]) -> MeOut:
+async def get_me(
+    request: Request, response: Response, principal: Annotated[Principal, Depends(_session)]
+) -> MeOut:
+    """Also gives a fresh CSRF cookie when the one sent is missing or no longer valid (for
+    example after the server key changed), so writes work again without a new sign-in."""
+    secret = request.app.state.secret
+    sent = request.cookies.get(CSRF_COOKIE, "")
+    if not csrf_valid(secret, principal.session_hash, sent):
+        _set_cookie(
+            response, CSRF_COOKIE, csrf_token(secret, principal.session_hash), http_only=False
+        )
     return await service.get_me(_pool(request), request.app.state.settings, principal)
 
 

@@ -1,3 +1,4 @@
+import logging
 import secrets
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -22,6 +23,7 @@ from careeros_api.sources.router import router as sources_router
 from careeros_api.tailor.router import router as tailor_router
 from careeros_api.today.router import router as today_router
 
+log = logging.getLogger(__name__)
 API_PREFIX = "/api/v1"
 VERSION = "0.1.0"
 
@@ -47,6 +49,11 @@ def create_app(settings: Settings | None = None, mailer: Mailer | None = None) -
         app.state.settings = settings
         if settings.secret_key is None and settings.env != "dev":
             raise RuntimeError("CAREEROS_SECRET_KEY must be set outside dev.")
+        if settings.secret_key is None:
+            log.warning(
+                "CAREEROS_SECRET_KEY is not set: a random key is used, so sign-in cookies stop"
+                " working at every restart. Set it in apps/api/.env."
+            )
         app.state.secret = (
             settings.secret_key.get_secret_value().encode()
             if settings.secret_key
