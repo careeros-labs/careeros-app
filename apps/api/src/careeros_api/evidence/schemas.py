@@ -128,6 +128,10 @@ class CaseStudyOut(CaseStudyText):
     id: UUID
     title: str
     evidence_ids: list[UUID]
+    sources_missing: int = Field(
+        default=0,
+        description="Stories it was built from that are now deleted or no longer confirmed",
+    )
     version: int
     created_at: datetime
     updated_at: datetime

@@ -1145,6 +1145,12 @@
             "title": "Skills",
             "type": "array"
           },
+          "sources_missing": {
+            "default": 0,
+            "description": "Stories it was built from that are now deleted or no longer confirmed",
+            "title": "Sources Missing",
+            "type": "integer"
+          },
           "title": {
             "title": "Title",
             "type": "string"

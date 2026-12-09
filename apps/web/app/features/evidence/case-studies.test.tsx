@@ -103,4 +103,13 @@ describe("Case studies", () => {
     ).toBeTruthy();
     expect(sent).toEqual([]);
   });
+
+  it("says when a story it was built from is gone", async () => {
+    fake([{ ...study, sources_missing: 1 }]);
+    open();
+    const card = await screen.findByRole("article", { name: "Faster nightly loads" });
+    expect(card.textContent).toContain(
+      "1 story it was built from was deleted or is no longer confirmed. Check this case study.",
+    );
+  });
 });

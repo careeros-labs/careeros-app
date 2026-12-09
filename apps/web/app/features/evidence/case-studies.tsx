@@ -45,6 +45,14 @@ function Study({ study }: { study: CaseStudyOut }) {
           </p>
         ) : null,
       )}
+      {study.sources_missing ? (
+        <p className="text-small font-medium text-danger">
+          {study.sources_missing === 1
+            ? "1 story it was built from was deleted or is no longer confirmed."
+            : `${study.sources_missing} stories it was built from were deleted or are no longer confirmed.`}{" "}
+          Check this case study.
+        </p>
+      ) : null}
       {study.skills?.length ? (
         <p className="text-small text-muted">{study.skills.join(", ")}</p>
       ) : null}

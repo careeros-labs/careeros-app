@@ -450,6 +450,8 @@ export interface CaseStudyOut {
      * @items.maxLength 200
      */
   skills?: string[];
+  /** Stories it was built from that are now deleted or no longer confirmed */
+  sources_missing?: number;
   title: string;
   updated_at: string;
   /** A public link to the work: http or https only */

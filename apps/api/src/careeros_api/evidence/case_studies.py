@@ -102,7 +102,16 @@ async def list_case_studies(
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         rows = await _rows(conn, who)
         dek = await crypto.data_key(conn, kek, who.user_id) if rows else b""
-    return CaseStudyListOut(items=[_out(dek, who, row) for row in rows])
+        stories = await items_by_id(conn, dek, who) if rows else {}
+    items = []
+    for row in rows:
+        study = _out(dek, who, row)
+        # Built from confirmed stories only: say when one was deleted or unconfirmed since.
+        study.sources_missing = sum(
+            1 for i in study.evidence_ids if i not in stories or not stories[i].verified
+        )
+        items.append(study)
+    return CaseStudyListOut(items=items)
 
 
 async def create(
