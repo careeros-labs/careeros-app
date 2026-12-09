@@ -16,7 +16,13 @@ from fastapi.responses import RedirectResponse
 from psycopg_pool import AsyncConnectionPool
 
 from careeros_api.identity import dpop, google, oauth, service
-from careeros_api.identity.schemas import AcceptanceIn, EmailStartIn, EmailVerifyIn, MeOut
+from careeros_api.identity.schemas import (
+    AcceptanceIn,
+    AuthOptionsOut,
+    EmailStartIn,
+    EmailVerifyIn,
+    MeOut,
+)
 from careeros_api.identity.service import Principal
 from careeros_api.identity.tokens import csrf_token, csrf_valid
 from careeros_api.platform import limits
@@ -226,6 +232,14 @@ async def verify_email_sign_in(body: EmailVerifyIn, request: Request, response: 
     signed = csrf_token(request.app.state.secret, new.principal.session_hash)
     _set_cookie(response, CSRF_COOKIE, signed, http_only=False)
     return await service.get_me(pool, settings, new.principal)
+
+
+@router.get("/api/v1/auth/options", operation_id="getAuthOptions")
+async def get_auth_options(request: Request, response: Response) -> AuthOptionsOut:
+    """No sign-in needed. google = true when this server has a Google client id and secret, so
+    the sign-in page can show the Google button."""
+    response.headers["Cache-Control"] = "no-store"
+    return AuthOptionsOut(google=request.app.state.settings.google_sign_in)
 
 
 @router.get(

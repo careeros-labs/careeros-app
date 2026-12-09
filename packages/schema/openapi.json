@@ -230,6 +230,20 @@
         "title": "ApplicationUpdateIn",
         "type": "object"
       },
+      "AuthOptionsOut": {
+        "description": "Which sign-in ways this server offers, for the sign-in page (no sign-in needed).",
+        "properties": {
+          "google": {
+            "title": "Google",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "google"
+        ],
+        "title": "AuthOptionsOut",
+        "type": "object"
+      },
       "AuthServerMetadata": {
         "properties": {
           "authorization_endpoint": {
@@ -5354,6 +5368,48 @@
         "summary": "Create Round",
         "tags": [
           "interviews"
+        ]
+      }
+    },
+    "/api/v1/auth/options": {
+      "get": {
+        "description": "No sign-in needed. google = true when this server has a Google client id and secret, so\nthe sign-in page can show the Google button.",
+        "operationId": "getAuthOptions",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthOptionsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          }
+        },
+        "summary": "Get Auth Options",
+        "tags": [
+          "identity"
         ]
       }
     },

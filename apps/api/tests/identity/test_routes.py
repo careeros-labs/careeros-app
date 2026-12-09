@@ -22,6 +22,7 @@ from tests.conftest import DATA_KEY, World, as_role
 #   sign-in link instead of a 401 (a person sees them, not a script).
 # getOAuthToken, revokeOAuthToken: the extension calls them with a code or token, no cookie.
 # startGoogleSignIn, finishGoogleSignIn: the browser goes through them to sign in.
+# getAuthOptions: the sign-in page asks which ways to sign in exist.
 PUBLIC = {
     "getHealth",
     "startEmailSignIn",
@@ -34,6 +35,7 @@ PUBLIC = {
     "revokeOAuthToken",
     "startGoogleSignIn",
     "finishGoogleSignIn",
+    "getAuthOptions",
 }
 
 

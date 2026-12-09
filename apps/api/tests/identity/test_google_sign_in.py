@@ -350,3 +350,21 @@ def test_co_adm_01_google_deleted_account_is_refused_by_subject(
     response = finish(client, google, start(client), sub=subject, email="arjun@example.com")
     assert response.headers["location"] == "/sign-in?error=account_conflict"
     assert "__Host-session" not in client.cookies
+
+
+@pytest.mark.parametrize("configured", [True, False])
+def test_co_adm_01_auth_options_say_whether_google_is_on_without_sign_in(
+    world: World, google: FakeGoogle, configured: bool
+) -> None:
+    unset = {} if configured else {"google_client_id": None, "google_client_secret": None}
+    with make_client(google, **unset) as client:
+        response = client.get("/api/v1/auth/options")
+    assert response.status_code == 200
+    assert response.json() == {"google": configured}
+    assert response.headers["cache-control"] == "no-store"
+    assert "set-cookie" not in response.headers
+
+
+def test_co_adm_01_auth_options_need_both_google_settings(world: World, google: FakeGoogle) -> None:
+    with make_client(google, google_client_secret=None) as client:
+        assert client.get("/api/v1/auth/options").json() == {"google": False}

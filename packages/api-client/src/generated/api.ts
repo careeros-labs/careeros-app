@@ -120,6 +120,13 @@ export interface ApplicationUpdateIn {
   stage: ApplicationUpdateInStage;
 }
 
+/**
+ * Which sign-in ways this server offers, for the sign-in page (no sign-in needed).
+ */
+export interface AuthOptionsOut {
+  google: boolean;
+}
+
 export interface AuthServerMetadata {
   authorization_endpoint: string;
   authorization_response_iss_parameter_supported: boolean;
@@ -2522,6 +2529,125 @@ export const useCreateInterviewRound = <TError = ErrorOut,
       > => {
       return useMutation(getCreateInterviewRoundMutationOptions(options), queryClient);
     }
+
+export const getGetAuthOptionsUrl = () => {
+
+
+
+
+  return `/api/v1/auth/options`
+}
+
+/**
+ * No sign-in needed. google = true when this server has a Google client id and secret, so
+ * the sign-in page can show the Google button.
+ * @summary Get Auth Options
+ */
+export const getAuthOptions = async ( options?: Parameters<typeof apiFetch>[1]): Promise<AuthOptionsOut> => {
+
+  return apiFetch<AuthOptionsOut>(getGetAuthOptionsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAuthOptionsQueryKey = () => {
+    return [
+    `/api/v1/auth/options`
+    ] as const;
+    }
+
+
+export const getGetAuthOptionsQueryOptions = <TData = Awaited<ReturnType<typeof getAuthOptions>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAuthOptions>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAuthOptionsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAuthOptions>>> = ({ signal }) => getAuthOptions({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAuthOptions>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAuthOptionsQueryResult = NonNullable<Awaited<ReturnType<typeof getAuthOptions>>>
+export type GetAuthOptionsQueryError = ErrorOut
+
+
+/**
+ * No sign-in needed. google = true when this server has a Google client id and secret, so
+ * the sign-in page can show the Google button.
+ * @summary Get Auth Options
+ */
+export function useGetAuthOptions<TData = Awaited<ReturnType<typeof getAuthOptions>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAuthOptions>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAuthOptions>>,
+          TError,
+          Awaited<ReturnType<typeof getAuthOptions>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * No sign-in needed. google = true when this server has a Google client id and secret, so
+ * the sign-in page can show the Google button.
+ * @summary Get Auth Options
+ */
+export function useGetAuthOptions<TData = Awaited<ReturnType<typeof getAuthOptions>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAuthOptions>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAuthOptions>>,
+          TError,
+          Awaited<ReturnType<typeof getAuthOptions>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * No sign-in needed. google = true when this server has a Google client id and secret, so
+ * the sign-in page can show the Google button.
+ * @summary Get Auth Options
+ */
+export function useGetAuthOptions<TData = Awaited<ReturnType<typeof getAuthOptions>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAuthOptions>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * No sign-in needed. google = true when this server has a Google client id and secret, so
+ * the sign-in page can show the Google button.
+ * @summary Get Auth Options
+ */
+export function useGetAuthOptions<TData = Awaited<ReturnType<typeof getAuthOptions>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAuthOptions>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAuthOptionsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getGetDocumentUrl = (documentId: string,) => {
 
