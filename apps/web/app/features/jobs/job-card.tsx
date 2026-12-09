@@ -4,8 +4,10 @@ import { Link } from "react-router";
 
 import { Card, CardFooter, type Tone } from "../../components/card";
 import { rememberJob } from "../../lib/recent-jobs";
+import { SafeLink, safeHref } from "../../lib/safe-link";
 import { FIT_LABELS, payLine, seenText } from "./format";
 import { CompanyLine, PreferencesHint, StatusPills, TaxTags, placeLine } from "./job-facts";
+import { WarningChips } from "./job-warnings";
 import { RateEstimate } from "./rate-estimate";
 import { SaveButton } from "./save-button";
 
@@ -81,6 +83,7 @@ export function JobCard({ job, detailsHref }: { job: Job; detailsHref: string })
           <bdi>{job.title}</bdi>
         </h2>
         <TaxTags terms={job.tax_terms} />
+        <WarningChips flags={job.quality_flags} />
         <p className="font-medium">
           {payLine(job.pay)}
           <RateEstimate job={job} />
@@ -95,10 +98,15 @@ export function JobCard({ job, detailsHref }: { job: Job; detailsHref: string })
           >
             Details
           </Link>
+          {safeHref(job.apply_url) && (
+            <SafeLink href={job.apply_url}>
+              Apply<span className="sr-only"> to {job.title}</span>
+            </SafeLink>
+          )}
         </div>
       </div>
       <CardFooter>
-        <CompanyLine company={job.company} />
+        <CompanyLine job={job} />
       </CardFooter>
     </Card>
   );

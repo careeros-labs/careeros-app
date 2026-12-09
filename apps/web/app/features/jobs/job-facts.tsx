@@ -35,8 +35,16 @@ export function StatusPills({ job }: { job: Pick<JobCard, "closed" | "my_applica
   );
 }
 
-/** "Acme Analytics · Direct employer"; the kind is left out when unknown. Outside text sits in <bdi>. */
-export function CompanyLine({ company }: { company: JobCard["company"] }) {
+/** "Acme Analytics · Employer"; the kind is left out when unknown. Outside text sits in <bdi>. */
+export function CompanyLine({ job }: { job: Pick<JobCard, "company" | "company_as_given"> }) {
+  const { company, company_as_given: asGiven } = job;
+  if (!company && asGiven.value) {
+    return (
+      <span>
+        <bdi>{asGiven.value}</bdi> · Company (as the page says)
+      </span>
+    );
+  }
   if (!company) return <span>Company not stated</span>;
   const kind = kindLabel(company.kind);
   return (
@@ -47,9 +55,29 @@ export function CompanyLine({ company }: { company: JobCard["company"] }) {
   );
 }
 
-export function placeLine(job: Pick<JobCard, "locations" | "workplace">): string {
-  const workplace = job.workplace ? [WORKPLACE_LABELS[job.workplace]] : [];
-  return [...job.locations, ...workplace].join(" · ");
+/** Why the company has its kind: the posting's own words, or our list of staffing firms. */
+export function CompanyKindProof({ company }: { company: JobCard["company"] }) {
+  const proof = "text-small text-muted";
+  if (company?.kind_quote) {
+    return (
+      <p className={proof}>
+        From the posting: “<bdi>{company.kind_quote}</bdi>”
+      </p>
+    );
+  }
+  if (company?.kind === "staffing_agency")
+    return <p className={proof}>Listed as a staffing firm</p>;
+  return null;
+}
+
+/** "Austin, TX · Remote", or the posting's own workplace words when it gave them. */
+export function placeLine(
+  job: Pick<JobCard, "locations" | "workplace" | "workplace_quote">,
+): string {
+  const workplace = job.workplace_quote
+    ? `${job.workplace_quote} · from the posting`
+    : job.workplace && WORKPLACE_LABELS[job.workplace];
+  return [...job.locations, workplace].filter(Boolean).join(" · ");
 }
 
 /** One fact: its value or "Not stated" (never guessed), then the posting's own words as proof. */

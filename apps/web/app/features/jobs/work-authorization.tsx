@@ -1,0 +1,46 @@
+import type { WorkAuthorizationOut } from "@careeros/api-client";
+
+import {
+  CITIZENSHIP_LABELS,
+  CLEARANCE_LABELS,
+  EXPORT_CONTROL_LABELS,
+  SPONSORSHIP_LABELS,
+} from "../../lib/job-labels";
+import { FactItem } from "./job-facts";
+
+/** Who may be hired, in the posting's own words. Never guessed: a missing fact says "Not stated". */
+export function WorkAuthorization({ facts }: { facts: WorkAuthorizationOut }) {
+  const { citizenship, sponsorship, clearance, export_control: exportControl } = facts;
+  return (
+    <section aria-labelledby="work-authorization" className="rounded-card border border-line p-4">
+      <h3 id="work-authorization" className="font-semibold">
+        Work authorization
+      </h3>
+      <dl>
+        <FactItem
+          label="Citizenship"
+          value={citizenship.value && CITIZENSHIP_LABELS[citizenship.value]}
+          quote={citizenship.quote}
+        />
+        <FactItem
+          label="Sponsorship"
+          value={sponsorship.value && SPONSORSHIP_LABELS[sponsorship.value]}
+          quote={sponsorship.quote}
+        />
+        <FactItem
+          label="Clearance"
+          value={clearance.value && CLEARANCE_LABELS[clearance.value]}
+          quote={clearance.quote}
+        />
+        <FactItem
+          label="Export control"
+          value={exportControl.value && EXPORT_CONTROL_LABELS[exportControl.value]}
+          quote={exportControl.quote}
+        />
+      </dl>
+      <p className="pt-2 text-small text-muted">
+        <span className="font-medium">Not legal advice.</span> {facts.note}
+      </p>
+    </section>
+  );
+}
