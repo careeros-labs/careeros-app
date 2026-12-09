@@ -27,7 +27,7 @@ const RIGHTS: [title: string, words: string, source: string, sourceName: string]
 export function KnowYourRights() {
   return (
     <div className="flex flex-col gap-1 pt-2 text-small">
-      <p>Many US states require a pay range in job posts; you can ask for it.</p>
+      <p>Some US states and cities require a pay range in job posts; you can ask for it.</p>
       <details>
         <summary className="min-h-6 cursor-pointer font-medium text-primary underline">
           Know your rights

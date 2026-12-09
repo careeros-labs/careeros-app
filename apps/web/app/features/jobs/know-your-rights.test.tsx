@@ -17,7 +17,7 @@ describe("Know your rights", () => {
 
     expect(
       within(facts).getByText(
-        "Many US states require a pay range in job posts; you can ask for it.",
+        "Some US states and cities require a pay range in job posts; you can ask for it.",
       ),
     ).toBeTruthy();
     const box = within(facts).getByText("Know your rights").closest("details");
