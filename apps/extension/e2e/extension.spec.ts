@@ -3,7 +3,9 @@ import path from "node:path";
 import { ATS_CASES, COPY_ONLY, JOB_PAGE } from "./ats-pages";
 import { clickInPanel, panelButtons, panelText } from "./panel";
 
-const EXTENSION = path.resolve(import.meta.dirname, "../.output/chrome-mv3");
+// The test build: filling uses a sample person, so production builds leave it out
+// (see production.spec.ts).
+const EXTENSION = path.resolve(import.meta.dirname, "../.output/chrome-mv3-e2e");
 
 const GREENHOUSE_FORM = ATS_CASES[0]?.html ?? "";
 const PAGES: Record<string, string> = {
@@ -52,8 +54,14 @@ async function openInFront(context: BrowserContext, url: string) {
 for (const ats of ATS_CASES) {
   test(`${ats.name} form: fills only Sure fields and never submits`, async ({ context, popup }) => {
     const page = await openInFront(context, ats.url);
+    await expect(
+      popup.getByText("Sample data (Ravi Kumar), not your profile. Don't submit."),
+    ).toBeVisible();
     await popup.getByRole("button", { name: "Fill this page" }).click();
     await expect.poll(() => panelText(page)).toContain("Sure");
+    expect(await panelText(page)).toContain(
+      "Sample data (Ravi Kumar), not your profile. Don't submit.",
+    );
     expect(await panelText(page)).toContain("Always ask me");
     await clickInPanel(page, "Fill");
     for (const [id, value] of Object.entries(ats.filled)) {

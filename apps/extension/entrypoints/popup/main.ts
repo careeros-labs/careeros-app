@@ -1,18 +1,17 @@
 import { browser } from "wxt/browser";
 import type { AuthReply } from "../../lib/auth";
 import type { SaveReply } from "../../lib/save-job";
-import { copyList } from "../../lib/copy-list";
-import { loadSwitches, saveSwitches, showSettings } from "../../lib/fill-settings";
 import {
   captureFromBlocks,
   previewFromBlocks,
   readJsonLdBlocks,
   showPreview,
 } from "../../lib/job-preview";
-import { SAMPLE_PROFILE } from "../../lib/sample-profile";
+import { activeTab } from "./active-tab";
+import { showFillTools } from "./fill-tools";
 
 const status = document.querySelector<HTMLDivElement>("#status");
-const settings = document.querySelector<HTMLDivElement>("#settings");
+const fillTools = document.querySelector<HTMLDivElement>("#fill-tools");
 const account = document.querySelector<HTMLParagraphElement>("#account");
 const authButton = document.querySelector<HTMLButtonElement>("#auth");
 
@@ -21,38 +20,16 @@ authButton?.addEventListener("click", () => {
   void askAuth(authButton.dataset.action === "sign-out" ? "sign-out" : "sign-in");
 });
 
-if (settings) {
-  loadSwitches(browser.storage.local).then(
-    (switches) =>
-      showSettings(settings, switches, (next) => void saveSwitches(browser.storage.local, next)),
-    () => (settings.textContent = "Fill settings could not be loaded."),
-  );
+// MODE is fixed at build time: filling still uses a sample person, so production leaves it out.
+if (fillTools && status) {
+  if (import.meta.env.MODE === "production")
+    fillTools.textContent = "Filling forms comes soon. Saving jobs works now.";
+  else showFillTools(fillTools, status);
 }
 
-document.querySelector("#fill")?.addEventListener("click", () => {
-  void askToFill();
-});
 document.querySelector("#save")?.addEventListener("click", () => {
   void previewJob();
 });
-
-async function activeTab(): Promise<{ id: number; url?: string }> {
-  const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
-  if (tab?.id === undefined) throw new Error("no tab");
-  return { id: tab.id, url: tab.url };
-}
-
-async function askToFill() {
-  if (!status) return;
-  try {
-    await browser.tabs.sendMessage((await activeTab()).id, { type: "fill-page" });
-    status.textContent = "Check the panel on the page, then click Fill.";
-  } catch {
-    status.textContent =
-      "Open a job application on Greenhouse, Lever, Ashby, Workable or Workday, then try again. Or copy your answers and paste them yourself:";
-    status.append(copyList(document, SAMPLE_PROFILE));
-  }
-}
 
 // Runs only on this click, in the tab the user is looking at (activeTab), and reads only JSON-LD.
 // The click is the user's choice to save: the worker then sends the job to CareerOS.
