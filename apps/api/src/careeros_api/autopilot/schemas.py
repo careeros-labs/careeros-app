@@ -1,0 +1,86 @@
+from datetime import date, datetime
+from typing import Annotated, Literal
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+
+# Careful only at launch: nothing leaves CareerOS without the user's click.
+AutopilotMode = Literal["off", "careful"]
+MinFit = Literal["good", "excellent"]
+AllowedTaxTerm = Literal["w2", "c2c", "1099"]
+RunState = Literal["queued", "needs_you", "ready_for_you", "submitted", "failed", "skipped"]
+StopCode = Literal["off", "paused", "interview_soon", "no_profile"]
+
+
+class AutopilotSettingsIn(BaseModel):
+    """The defaults here are the only copy: a person without saved settings gets these."""
+
+    model_config = ConfigDict(extra="forbid")
+    mode: AutopilotMode = "off"
+    daily_cap: int = Field(default=5, ge=1, le=20, description="New runs in any 24 hours")
+    company_cap: int = Field(
+        default=2, ge=1, le=20, description="New runs at one company in 24 hours"
+    )
+    max_age_days: int = Field(default=14, ge=1, le=60, description="Only jobs posted this recently")
+    min_fit: MinFit = "good"
+    tax_terms: list[AllowedTaxTerm] = Field(
+        default=[], max_length=3, description="Empty: any. Else the job must state one of these"
+    )
+    pause_until: date | None = Field(
+        default=None, description="Nothing new is prepared up to this day"
+    )
+
+
+class AutopilotSettingsOut(AutopilotSettingsIn):
+    # Every field is always sent, so the contract marks them required.
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+    paused: bool = Field(description="pause_until is today or later (UTC)")
+
+
+class PauseIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    until: date | None = Field(description="null ends the pause")
+
+
+class RunJobOut(BaseModel):
+    id: UUID
+    title: str
+    company_name: str | None
+    apply_url: str | None
+
+
+class RunOut(BaseModel):
+    id: UUID
+    state: RunState
+    reason: str = Field(description="Why it is in this state, in plain words")
+    job: RunJobOut
+    version: int
+    created_at: datetime
+    updated_at: datetime
+
+
+class RunCounts(BaseModel):
+    queued: int
+    needs_you: int
+    ready_for_you: int
+    submitted: int
+    failed: int
+    skipped: int
+
+
+class RunListOut(BaseModel):
+    items: list[RunOut]
+    counts: RunCounts = Field(description="Every run of the person, by state")
+    next_cursor: str | None
+
+
+class PrepareOut(BaseModel):
+    items: list[RunOut] = Field(description="The runs this request made (or made before)")
+    stopped: StopCode | None = Field(description="Why nothing new was prepared, if so")
+    message: str
+
+
+class RunUpdateIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    state: Literal["submitted", "skipped"]
+    reason: Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)] | None = None

@@ -17,7 +17,7 @@ from careeros_api.mailrules.message import (
     unquoted,
     visible_text,
 )
-from careeros_api.mailrules.senders import is_alert_site
+from careeros_api.mailrules.senders import is_alert_site, is_hiring_system
 
 Category = Literal[
     "confirmation",
@@ -157,6 +157,18 @@ def classify(message: Message) -> Sorted:
         if evidence := _find(pattern, subject, body):
             return Sorted(category, reason, evidence)
     return _fallback(message, subject, body, address)
+
+
+def worth_reading(sender: str, subject: str) -> bool:
+    """A first look from the From and Subject lines only, so other mail is never read in full:
+    a hiring system or job site wrote, or the subject alone already looks like job mail."""
+    address = address_of(sender[:MAX_HEADER])[1]
+    if is_hiring_system(address) or is_alert_site(address):
+        return True
+    header_only = Message(sender=sender[:MAX_HEADER], subject=subject[:MAX_HEADER])
+    return (
+        bool(_JOB_WORDS.search(subject[:MAX_HEADER])) or classify(header_only).category != "unknown"
+    )
 
 
 def _not_for_a_person(message: Message, subject: str, body: str, address: str) -> Sorted | None:

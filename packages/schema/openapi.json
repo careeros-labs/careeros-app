@@ -551,6 +551,176 @@
         "title": "AuthServerMetadata",
         "type": "object"
       },
+      "AutopilotSettingsIn": {
+        "additionalProperties": false,
+        "description": "The defaults here are the only copy: a person without saved settings gets these.",
+        "properties": {
+          "company_cap": {
+            "default": 2,
+            "description": "New runs at one company in 24 hours",
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Company Cap",
+            "type": "integer"
+          },
+          "daily_cap": {
+            "default": 5,
+            "description": "New runs in any 24 hours",
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Daily Cap",
+            "type": "integer"
+          },
+          "max_age_days": {
+            "default": 14,
+            "description": "Only jobs posted this recently",
+            "maximum": 60.0,
+            "minimum": 1.0,
+            "title": "Max Age Days",
+            "type": "integer"
+          },
+          "min_fit": {
+            "default": "good",
+            "enum": [
+              "good",
+              "excellent"
+            ],
+            "title": "Min Fit",
+            "type": "string"
+          },
+          "mode": {
+            "default": "off",
+            "enum": [
+              "off",
+              "careful"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "pause_until": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Nothing new is prepared up to this day",
+            "title": "Pause Until"
+          },
+          "tax_terms": {
+            "default": [],
+            "description": "Empty: any. Else the job must state one of these",
+            "items": {
+              "enum": [
+                "w2",
+                "c2c",
+                "1099"
+              ],
+              "type": "string"
+            },
+            "maxItems": 3,
+            "title": "Tax Terms",
+            "type": "array"
+          }
+        },
+        "title": "AutopilotSettingsIn",
+        "type": "object"
+      },
+      "AutopilotSettingsOut": {
+        "additionalProperties": false,
+        "properties": {
+          "company_cap": {
+            "default": 2,
+            "description": "New runs at one company in 24 hours",
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Company Cap",
+            "type": "integer"
+          },
+          "daily_cap": {
+            "default": 5,
+            "description": "New runs in any 24 hours",
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Daily Cap",
+            "type": "integer"
+          },
+          "max_age_days": {
+            "default": 14,
+            "description": "Only jobs posted this recently",
+            "maximum": 60.0,
+            "minimum": 1.0,
+            "title": "Max Age Days",
+            "type": "integer"
+          },
+          "min_fit": {
+            "default": "good",
+            "enum": [
+              "good",
+              "excellent"
+            ],
+            "title": "Min Fit",
+            "type": "string"
+          },
+          "mode": {
+            "default": "off",
+            "enum": [
+              "off",
+              "careful"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "pause_until": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Nothing new is prepared up to this day",
+            "title": "Pause Until"
+          },
+          "paused": {
+            "description": "pause_until is today or later (UTC)",
+            "title": "Paused",
+            "type": "boolean"
+          },
+          "tax_terms": {
+            "default": [],
+            "description": "Empty: any. Else the job must state one of these",
+            "items": {
+              "enum": [
+                "w2",
+                "c2c",
+                "1099"
+              ],
+              "type": "string"
+            },
+            "maxItems": 3,
+            "title": "Tax Terms",
+            "type": "array"
+          }
+        },
+        "required": [
+          "mode",
+          "daily_cap",
+          "company_cap",
+          "max_age_days",
+          "min_fit",
+          "tax_terms",
+          "pause_until",
+          "paused"
+        ],
+        "title": "AutopilotSettingsOut",
+        "type": "object"
+      },
       "BenchCase": {
         "properties": {
           "bench_weeks": {
@@ -2869,6 +3039,88 @@
         "title": "InterviewOut",
         "type": "object"
       },
+      "InterviewProposalOut": {
+        "description": "An interview time read from the mail. Every text here is the mail's own words: show it as\nplain text; the meeting link is never a clickable link.",
+        "properties": {
+          "ends_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends At"
+          },
+          "meeting_link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meeting Link"
+          },
+          "organizer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organizer"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Place"
+          },
+          "starts_at": {
+            "format": "date-time",
+            "title": "Starts At",
+            "type": "string"
+          },
+          "time_zone": {
+            "description": "The IANA zone the invite was written in",
+            "title": "Time Zone",
+            "type": "string"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "starts_at",
+          "ends_at",
+          "time_zone",
+          "title",
+          "place",
+          "meeting_link",
+          "organizer"
+        ],
+        "title": "InterviewProposalOut",
+        "type": "object"
+      },
       "InvoiceIn": {
         "additionalProperties": false,
         "properties": {
@@ -3806,6 +4058,36 @@
         "title": "LevelFact",
         "type": "object"
       },
+      "MailCategoryCount": {
+        "properties": {
+          "category": {
+            "enum": [
+              "confirmation",
+              "recruiter_outreach",
+              "interview",
+              "assessment",
+              "info_request",
+              "rejection",
+              "offer",
+              "otp",
+              "follow_up",
+              "unknown"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "messages": {
+            "title": "Messages",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "category",
+          "messages"
+        ],
+        "title": "MailCategoryCount",
+        "type": "object"
+      },
       "MailConnectOut": {
         "properties": {
           "authorization_url": {
@@ -3822,22 +4104,308 @@
       },
       "MailCountsOut": {
         "properties": {
+          "by_category": {
+            "description": "Kept job mails per category; categories with none are left out",
+            "items": {
+              "$ref": "#/components/schemas/MailCategoryCount"
+            },
+            "title": "By Category",
+            "type": "array"
+          },
           "jobs": {
             "description": "Jobs read from this person's mail",
             "title": "Jobs",
             "type": "integer"
           },
           "messages": {
-            "description": "Job mails kept (vendor requirements and job alerts)",
+            "description": "Job mails kept",
             "title": "Messages",
             "type": "integer"
           }
         },
         "required": [
           "messages",
-          "jobs"
+          "jobs",
+          "by_category"
         ],
         "title": "MailCountsOut",
+        "type": "object"
+      },
+      "MailMessageDetailOut": {
+        "properties": {
+          "application": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ApplicationOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The application this mail is about"
+          },
+          "body": {
+            "description": "The mail as plain text (a job alert: its short preview). Untrusted: show it as text, never as HTML, and never turn its addresses into links",
+            "title": "Body",
+            "type": "string"
+          },
+          "category": {
+            "enum": [
+              "confirmation",
+              "recruiter_outreach",
+              "interview",
+              "assessment",
+              "info_request",
+              "rejection",
+              "offer",
+              "otp",
+              "follow_up",
+              "unknown"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "document_mention": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An ID, tax or bank paper the mail names (e.g. passport). CareerOS never drafts a reply to such mail: the person answers it",
+            "title": "Document Mention"
+          },
+          "from_address": {
+            "title": "From Address",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "vendor_requirement",
+                  "job_alert"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set when the mail held jobs: a vendor's requirement or a job site's alert",
+            "title": "Kind"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the rules sorted it so, written by CareerOS",
+            "title": "Reason"
+          },
+          "received_at": {
+            "description": "When Gmail got it",
+            "format": "date-time",
+            "title": "Received At",
+            "type": "string"
+          },
+          "sender_warnings": {
+            "description": "Signs to check the sender, in plain words",
+            "items": {
+              "type": "string"
+            },
+            "title": "Sender Warnings",
+            "type": "array"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          },
+          "suggestions": {
+            "description": "Open suggestions, oldest first",
+            "items": {
+              "$ref": "#/components/schemas/MailSuggestionOut"
+            },
+            "title": "Suggestions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "received_at",
+          "from_address",
+          "subject",
+          "category",
+          "reason",
+          "kind",
+          "sender_warnings",
+          "document_mention",
+          "application",
+          "suggestions",
+          "body"
+        ],
+        "title": "MailMessageDetailOut",
+        "type": "object"
+      },
+      "MailMessageListOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MailMessageOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "MailMessageListOut",
+        "type": "object"
+      },
+      "MailMessageOut": {
+        "description": "One kept job mail. Subject and sender are the mail's own words: plain text.",
+        "properties": {
+          "application": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ApplicationOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The application this mail is about"
+          },
+          "category": {
+            "enum": [
+              "confirmation",
+              "recruiter_outreach",
+              "interview",
+              "assessment",
+              "info_request",
+              "rejection",
+              "offer",
+              "otp",
+              "follow_up",
+              "unknown"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "document_mention": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An ID, tax or bank paper the mail names (e.g. passport). CareerOS never drafts a reply to such mail: the person answers it",
+            "title": "Document Mention"
+          },
+          "from_address": {
+            "title": "From Address",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "vendor_requirement",
+                  "job_alert"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set when the mail held jobs: a vendor's requirement or a job site's alert",
+            "title": "Kind"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the rules sorted it so, written by CareerOS",
+            "title": "Reason"
+          },
+          "received_at": {
+            "description": "When Gmail got it",
+            "format": "date-time",
+            "title": "Received At",
+            "type": "string"
+          },
+          "sender_warnings": {
+            "description": "Signs to check the sender, in plain words",
+            "items": {
+              "type": "string"
+            },
+            "title": "Sender Warnings",
+            "type": "array"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          },
+          "suggestions": {
+            "description": "Open suggestions, oldest first",
+            "items": {
+              "$ref": "#/components/schemas/MailSuggestionOut"
+            },
+            "title": "Suggestions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "received_at",
+          "from_address",
+          "subject",
+          "category",
+          "reason",
+          "kind",
+          "sender_warnings",
+          "document_mention",
+          "application",
+          "suggestions"
+        ],
+        "title": "MailMessageOut",
         "type": "object"
       },
       "MailPauseIn": {
@@ -4012,6 +4580,79 @@
           "counts"
         ],
         "title": "MailStatusOut",
+        "type": "object"
+      },
+      "MailSuggestionOut": {
+        "description": "What a mail suggests; nothing happens until the person confirms it.\nstage: move `application` to proposed_stage. round: add `interview` to the mail's\napplication. link: this mail may be about `application` (two or more matched).",
+        "properties": {
+          "application": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ApplicationOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "interview": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InterviewProposalOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kind": {
+            "enum": [
+              "stage",
+              "round",
+              "link"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "proposed_stage": {
+            "anyOf": [
+              {
+                "enum": [
+                  "saved",
+                  "applied",
+                  "submitted_by_vendor",
+                  "screening",
+                  "assessment",
+                  "interview",
+                  "offer",
+                  "negotiating",
+                  "accepted",
+                  "rejected",
+                  "withdrawn",
+                  "ghosted"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proposed Stage"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "application",
+          "proposed_stage",
+          "interview"
+        ],
+        "title": "MailSuggestionOut",
         "type": "object"
       },
       "MatchIn": {
@@ -4936,6 +5577,29 @@
         "title": "OfferValue",
         "type": "object"
       },
+      "PauseIn": {
+        "additionalProperties": false,
+        "properties": {
+          "until": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null ends the pause",
+            "title": "Until"
+          }
+        },
+        "required": [
+          "until"
+        ],
+        "title": "PauseIn",
+        "type": "object"
+      },
       "PayOut": {
         "properties": {
           "max": {
@@ -5553,6 +6217,47 @@
           }
         },
         "title": "Preferences",
+        "type": "object"
+      },
+      "PrepareOut": {
+        "properties": {
+          "items": {
+            "description": "The runs this request made (or made before)",
+            "items": {
+              "$ref": "#/components/schemas/RunOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "stopped": {
+            "anyOf": [
+              {
+                "enum": [
+                  "off",
+                  "paused",
+                  "interview_soon",
+                  "no_profile"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why nothing new was prepared, if so",
+            "title": "Stopped"
+          }
+        },
+        "required": [
+          "items",
+          "stopped",
+          "message"
+        ],
+        "title": "PrepareOut",
         "type": "object"
       },
       "ProfileIn": {
@@ -7406,6 +8111,204 @@
           }
         },
         "title": "RtrPatch",
+        "type": "object"
+      },
+      "RunCounts": {
+        "properties": {
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "needs_you": {
+            "title": "Needs You",
+            "type": "integer"
+          },
+          "queued": {
+            "title": "Queued",
+            "type": "integer"
+          },
+          "ready_for_you": {
+            "title": "Ready For You",
+            "type": "integer"
+          },
+          "skipped": {
+            "title": "Skipped",
+            "type": "integer"
+          },
+          "submitted": {
+            "title": "Submitted",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "queued",
+          "needs_you",
+          "ready_for_you",
+          "submitted",
+          "failed",
+          "skipped"
+        ],
+        "title": "RunCounts",
+        "type": "object"
+      },
+      "RunJobOut": {
+        "properties": {
+          "apply_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Apply Url"
+          },
+          "company_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company Name"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "company_name",
+          "apply_url"
+        ],
+        "title": "RunJobOut",
+        "type": "object"
+      },
+      "RunListOut": {
+        "properties": {
+          "counts": {
+            "$ref": "#/components/schemas/RunCounts",
+            "description": "Every run of the person, by state"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RunOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "counts",
+          "next_cursor"
+        ],
+        "title": "RunListOut",
+        "type": "object"
+      },
+      "RunOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "job": {
+            "$ref": "#/components/schemas/RunJobOut"
+          },
+          "reason": {
+            "description": "Why it is in this state, in plain words",
+            "title": "Reason",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "queued",
+              "needs_you",
+              "ready_for_you",
+              "submitted",
+              "failed",
+              "skipped"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "state",
+          "reason",
+          "job",
+          "version",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "RunOut",
+        "type": "object"
+      },
+      "RunUpdateIn": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "state": {
+            "enum": [
+              "submitted",
+              "skipped"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "title": "RunUpdateIn",
         "type": "object"
       },
       "SavedSearchIn": {
@@ -10502,6 +11405,682 @@
         "summary": "Get Auth Options",
         "tags": [
           "identity"
+        ]
+      }
+    },
+    "/api/v1/autopilot/pause": {
+      "post": {
+        "description": "Prepare makes nothing new up to and including this day; null ends the pause.",
+        "operationId": "pauseAutopilot",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PauseIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutopilotSettingsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Pause",
+        "tags": [
+          "autopilot"
+        ]
+      }
+    },
+    "/api/v1/autopilot/runs": {
+      "get": {
+        "description": "Newest first, optionally one state; counts cover every run of the person.",
+        "operationId": "listAutopilotRuns",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "queued",
+                    "needs_you",
+                    "ready_for_you",
+                    "submitted",
+                    "failed",
+                    "skipped"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "State"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunListOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "List Runs",
+        "tags": [
+          "autopilot"
+        ]
+      }
+    },
+    "/api/v1/autopilot/runs/prepare": {
+      "post": {
+        "description": "Picks today's jobs: fit at or above the minimum, recent, allowed tax term, not applied,\nwithin the daily and per-company caps. Each becomes a run in ready_for_you (open the apply\nlink and submit yourself) or needs_you (a legal question, or no apply link). Possible scams\nand hidden companies become skipped runs with the reason. Nothing new when the mode is off,\nwhen paused, or with an interview in the next 48 hours: `stopped` says which. Nothing is\never submitted. The same Idempotency-Key again returns the first answer's runs.",
+        "operationId": "prepareAutopilotRuns",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrepareOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Prepare",
+        "tags": [
+          "autopilot"
+        ]
+      }
+    },
+    "/api/v1/autopilot/runs/{run_id}": {
+      "patch": {
+        "description": "The person's own click: submitted (they applied) or skipped (with an optional reason).\nSubmitted also moves the job's application to applied (made if missing; a saved one moves,\napplied or any later stage stays). 409 run_closed when it is already submitted or skipped.",
+        "operationId": "updateAutopilotRun",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The ETag you loaded, e.g. \"3\"; an older one gives 409",
+            "in": "header",
+            "name": "if-match",
+            "required": true,
+            "schema": {
+              "description": "The ETag you loaded, e.g. \"3\"; an older one gives 409",
+              "maxLength": 20,
+              "title": "If-Match",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunUpdateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Update Run",
+        "tags": [
+          "autopilot"
+        ]
+      }
+    },
+    "/api/v1/autopilot/settings": {
+      "get": {
+        "description": "The defaults (mode off) until the person saves their own.",
+        "operationId": "getAutopilotSettings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutopilotSettingsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Settings",
+        "tags": [
+          "autopilot"
+        ]
+      },
+      "put": {
+        "description": "Replaces every setting; a field left out gets its default.",
+        "operationId": "putAutopilotSettings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AutopilotSettingsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutopilotSettingsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Put Settings",
+        "tags": [
+          "autopilot"
         ]
       }
     },
@@ -14673,6 +16252,241 @@
         ]
       }
     },
+    "/api/v1/mail/messages": {
+      "get": {
+        "description": "The person's kept job mail, newest first, with each mail's open suggestions; never a\nbody. 429 rate_limited with Retry-After when over the per-minute reads.",
+        "operationId": "listMailMessages",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "category",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "confirmation",
+                    "recruiter_outreach",
+                    "interview",
+                    "assessment",
+                    "info_request",
+                    "rejection",
+                    "offer",
+                    "otp",
+                    "follow_up",
+                    "unknown"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Category"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailMessageListOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "List Mail Messages",
+        "tags": [
+          "mail"
+        ]
+      }
+    },
+    "/api/v1/mail/messages/{mail_id}": {
+      "get": {
+        "description": "One kept job mail with its text, as plain text. A vendor requirement opens from its\nstored text; any other mail is read again from Gmail now and not stored. 404 not_found when\nit is not this person's, 404 mail_gone when Gmail no longer has it; 409 mail_not_connected\n(no mailbox, or Google refused it) or mail_paused; 502 upstream_unavailable when Gmail\nfailed or is busy.",
+        "operationId": "getMailMessage",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "mail_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Mail Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailMessageDetailOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Get Mail Message",
+        "tags": [
+          "mail"
+        ]
+      }
+    },
     "/api/v1/mail/status": {
       "get": {
         "description": "Whether a mailbox is connected, which one, what Google allowed, and whether this person\nmay connect one.",
@@ -14718,6 +16532,213 @@
           }
         },
         "summary": "Get Mail Status",
+        "tags": [
+          "mail"
+        ]
+      }
+    },
+    "/api/v1/mail/suggestions/{suggestion_id}/confirm": {
+      "post": {
+        "description": "Do what the suggestion says (cookie + CSRF). stage: moves the application through the\ntracker; needs If-Match (422 without, 409 conflict when the application changed). round: adds\nthe interview round to the mail's application (409 mail_not_linked without one). link: links\nthe mail to that application. 409 suggestion_decided when it was confirmed or dismissed\nalready. Returns the mail as it is now.",
+        "operationId": "confirmMailSuggestion",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "suggestion_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Suggestion Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "For a stage move: the application's ETag you loaded, e.g. \"3\"",
+            "in": "header",
+            "name": "if-match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 20,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "For a stage move: the application's ETag you loaded, e.g. \"3\"",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailMessageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Confirm Mail Suggestion",
+        "tags": [
+          "mail"
+        ]
+      }
+    },
+    "/api/v1/mail/suggestions/{suggestion_id}/dismiss": {
+      "post": {
+        "description": "Say no to the suggestion (cookie + CSRF); nothing else changes.",
+        "operationId": "dismissMailSuggestion",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "suggestion_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Suggestion Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailMessageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Dismiss Mail Suggestion",
         "tags": [
           "mail"
         ]

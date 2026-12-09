@@ -1,6 +1,8 @@
 """Reading one email file into plain data, and staying fast on hostile mail."""
 
+import base64
 import time
+from datetime import UTC, datetime
 from email.message import EmailMessage
 
 import pytest
@@ -12,6 +14,7 @@ from careeros_api.mailrules import (
     find_document_requests,
     may_draft,
     parse_eml,
+    parse_gmail,
     propose_interview,
     sender_checks,
     unquoted,
@@ -206,3 +209,62 @@ def test_e4_mail_cut_by_a_size_cap_gets_no_draft() -> None:
 def test_e4_a_short_normal_mail_is_not_too_large() -> None:
     m = parse_eml(_eml("I came across your profile. Are you open to a Java role?"))
     assert may_draft(m)[0] is True
+
+
+def _gmail_part(mime: str, text: str, filename: str = "") -> dict[str, object]:
+    data = base64.urlsafe_b64encode(text.encode()).decode().rstrip("=")
+    return {"mimeType": mime, "filename": filename, "body": {"data": data}}
+
+
+def test_e2_e12_gmail_payload_reads_every_text_part_headers_and_an_inline_invite() -> None:
+    received = datetime(2027, 3, 1, 15, 0, tzinfo=UTC)
+    payload = {
+        "mimeType": "multipart/mixed",
+        "headers": [
+            {"name": "From", "value": "Lee <lee@juniper.example>"},
+            {"name": "Subject", "value": "Interview invitation"},
+            {"name": "Reply-To", "value": "hr@elsewhere.example"},
+            {"name": "List-Unsubscribe", "value": "<mailto:stop@juniper.example>"},
+        ],
+        "parts": [
+            {
+                "mimeType": "multipart/alternative",
+                "parts": [
+                    _gmail_part("text/plain", "We would like to invite you to an interview."),
+                    _gmail_part("text/html", "<p>Hello</p>"),
+                ],
+            },
+            _gmail_part("text/plain", "PS: send your SSN."),
+            _gmail_part("text/calendar", "BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n"),
+            {"mimeType": "application/pdf", "filename": "x.pdf", "body": {"attachmentId": "a"}},
+        ],
+    }
+
+    message = parse_gmail(payload, received)
+
+    assert message.text == "We would like to invite you to an interview.\nPS: send your SSN."
+    assert message.html == "<p>Hello</p>"
+    assert (message.reply_to, message.date, message.automatic) == (
+        "hr@elsewhere.example",
+        received,
+        True,
+    )
+    assert [a.content_type for a in message.attachments] == ["text/calendar"]
+    assert message.attachments[0].data.startswith(b"BEGIN:VCALENDAR")
+    assert find_document_requests(message)  # the second text part is read too
+    assert not message.truncated
+
+
+def test_e2_gmail_payload_too_big_or_too_deep_is_cut_and_fast() -> None:
+    deep: dict[str, object] = {"mimeType": "text/plain", "body": {"data": "aGk"}}
+    for _ in range(5_000):
+        deep = {"mimeType": "multipart/mixed", "parts": [deep]}
+    huge = _gmail_part("text/plain", "x" * 3_000_000)
+    started = time.process_time()
+
+    nested = parse_gmail(deep, datetime.now(UTC))
+    big = parse_gmail({"mimeType": "multipart/mixed", "parts": [huge]}, datetime.now(UTC))
+
+    assert time.process_time() - started < LIMIT_SECONDS
+    assert nested.truncated
+    assert (big.text, big.truncated) == ("", True)

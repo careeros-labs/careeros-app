@@ -3,7 +3,9 @@
 from collections import Counter
 from typing import Any, get_args
 
-from careeros_api.mailrules import Category, Message, classify, visible_text
+import pytest
+
+from careeros_api.mailrules import Category, Message, classify, visible_text, worth_reading
 from tests.mailrules.cases import CASES, message, named
 
 SORTING = CASES["sorting"]
@@ -63,3 +65,34 @@ def test_e2_long_numbers_never_appear_in_a_quote() -> None:
     assert found.category == "vendor_requirement"
     assert found.evidence is not None
     assert "123456789012" not in found.evidence.quote
+
+
+@pytest.mark.parametrize(
+    ("sender", "subject"),
+    [
+        ("Juniper Transit <no-reply@us.greenhouse-mail.io>", "Thank you for applying"),
+        ("Prairie Systems <careers@prairie.icims.com>", "Prairie Systems"),
+        ("Lee <lee@juniper.example>", "Interview invitation"),
+        ("Priya <priya@quickhire.example>", "Data Engineer opportunity"),
+        ("Bank <no-reply@examplebank.example>", "Update on your application"),
+    ],
+)
+def test_e2_first_look_reads_mail_whose_header_looks_like_job_mail(
+    sender: str, subject: str
+) -> None:
+    assert worth_reading(sender, subject)
+
+
+@pytest.mark.parametrize(
+    ("sender", "subject"),
+    [
+        ("Mom <mom@family.example>", "Dinner on Sunday?"),
+        ("Mail Delivery Subsystem <mailer-daemon@googlemail.com>", "Undeliverable"),
+        ("Lee <lee@juniper.example>", "Automatic reply: out of office"),
+        ("Example Bank <alerts@examplebank.example>", "Your statement is ready"),
+    ],
+)
+def test_e2_first_look_skips_mail_whose_header_says_nothing_of_a_job(
+    sender: str, subject: str
+) -> None:
+    assert not worth_reading(sender, subject)

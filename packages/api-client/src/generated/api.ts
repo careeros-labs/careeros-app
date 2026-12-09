@@ -202,6 +202,121 @@ export interface AuthServerMetadata {
   token_endpoint_auth_methods_supported: string[];
 }
 
+export type AutopilotSettingsInMinFit = typeof AutopilotSettingsInMinFit[keyof typeof AutopilotSettingsInMinFit];
+
+
+export const AutopilotSettingsInMinFit = {
+  good: 'good',
+  excellent: 'excellent',
+} as const;
+
+export type AutopilotSettingsInMode = typeof AutopilotSettingsInMode[keyof typeof AutopilotSettingsInMode];
+
+
+export const AutopilotSettingsInMode = {
+  off: 'off',
+  careful: 'careful',
+} as const;
+
+export type AutopilotSettingsInTaxTermsItem = typeof AutopilotSettingsInTaxTermsItem[keyof typeof AutopilotSettingsInTaxTermsItem];
+
+
+export const AutopilotSettingsInTaxTermsItem = {
+  w2: 'w2',
+  c2c: 'c2c',
+  NUMBER_1099: '1099',
+} as const;
+
+/**
+ * The defaults here are the only copy: a person without saved settings gets these.
+ */
+export interface AutopilotSettingsIn {
+  /**
+     * New runs at one company in 24 hours
+     * @minimum 1
+     * @maximum 20
+     */
+  company_cap?: number;
+  /**
+     * New runs in any 24 hours
+     * @minimum 1
+     * @maximum 20
+     */
+  daily_cap?: number;
+  /**
+     * Only jobs posted this recently
+     * @minimum 1
+     * @maximum 60
+     */
+  max_age_days?: number;
+  min_fit?: AutopilotSettingsInMinFit;
+  mode?: AutopilotSettingsInMode;
+  /** Nothing new is prepared up to this day */
+  pause_until?: string | null;
+  /**
+     * Empty: any. Else the job must state one of these
+     * @maxItems 3
+     */
+  tax_terms?: AutopilotSettingsInTaxTermsItem[];
+}
+
+export type AutopilotSettingsOutMinFit = typeof AutopilotSettingsOutMinFit[keyof typeof AutopilotSettingsOutMinFit];
+
+
+export const AutopilotSettingsOutMinFit = {
+  good: 'good',
+  excellent: 'excellent',
+} as const;
+
+export type AutopilotSettingsOutMode = typeof AutopilotSettingsOutMode[keyof typeof AutopilotSettingsOutMode];
+
+
+export const AutopilotSettingsOutMode = {
+  off: 'off',
+  careful: 'careful',
+} as const;
+
+export type AutopilotSettingsOutTaxTermsItem = typeof AutopilotSettingsOutTaxTermsItem[keyof typeof AutopilotSettingsOutTaxTermsItem];
+
+
+export const AutopilotSettingsOutTaxTermsItem = {
+  w2: 'w2',
+  c2c: 'c2c',
+  NUMBER_1099: '1099',
+} as const;
+
+export interface AutopilotSettingsOut {
+  /**
+     * New runs at one company in 24 hours
+     * @minimum 1
+     * @maximum 20
+     */
+  company_cap: number;
+  /**
+     * New runs in any 24 hours
+     * @minimum 1
+     * @maximum 20
+     */
+  daily_cap: number;
+  /**
+     * Only jobs posted this recently
+     * @minimum 1
+     * @maximum 60
+     */
+  max_age_days: number;
+  min_fit: AutopilotSettingsOutMinFit;
+  mode: AutopilotSettingsOutMode;
+  /** Nothing new is prepared up to this day */
+  pause_until: string | null;
+  /** pause_until is today or later (UTC) */
+  paused: boolean;
+  /**
+     * Empty: any. Else the job must state one of these
+     * @maxItems 3
+     */
+  tax_terms: AutopilotSettingsOutTaxTermsItem[];
+}
+
 export type EquivalentPeriod = typeof EquivalentPeriod[keyof typeof EquivalentPeriod];
 
 
@@ -1110,6 +1225,21 @@ export interface InterviewListOut {
   items: InterviewOut[];
 }
 
+/**
+ * An interview time read from the mail. Every text here is the mail's own words: show it as
+ * plain text; the meeting link is never a clickable link.
+ */
+export interface InterviewProposalOut {
+  ends_at: string | null;
+  meeting_link: string | null;
+  organizer: string | null;
+  place: string | null;
+  starts_at: string;
+  /** The IANA zone the invite was written in */
+  time_zone: string;
+  title: string | null;
+}
+
 export interface InvoiceIn {
   amount: number | string;
   contract_id: string;
@@ -1487,16 +1617,185 @@ export interface JobSearchOut {
   next_cursor: string | null;
 }
 
+export type MailCategoryCountCategory = typeof MailCategoryCountCategory[keyof typeof MailCategoryCountCategory];
+
+
+export const MailCategoryCountCategory = {
+  confirmation: 'confirmation',
+  recruiter_outreach: 'recruiter_outreach',
+  interview: 'interview',
+  assessment: 'assessment',
+  info_request: 'info_request',
+  rejection: 'rejection',
+  offer: 'offer',
+  otp: 'otp',
+  follow_up: 'follow_up',
+  unknown: 'unknown',
+} as const;
+
+export interface MailCategoryCount {
+  category: MailCategoryCountCategory;
+  messages: number;
+}
+
 export interface MailConnectOut {
   /** Open this page (a full-page visit) to ask Google */
   authorization_url: string;
 }
 
 export interface MailCountsOut {
+  /** Kept job mails per category; categories with none are left out */
+  by_category: MailCategoryCount[];
   /** Jobs read from this person's mail */
   jobs: number;
-  /** Job mails kept (vendor requirements and job alerts) */
+  /** Job mails kept */
   messages: number;
+}
+
+export type MailMessageDetailOutCategory = typeof MailMessageDetailOutCategory[keyof typeof MailMessageDetailOutCategory];
+
+
+export const MailMessageDetailOutCategory = {
+  confirmation: 'confirmation',
+  recruiter_outreach: 'recruiter_outreach',
+  interview: 'interview',
+  assessment: 'assessment',
+  info_request: 'info_request',
+  rejection: 'rejection',
+  offer: 'offer',
+  otp: 'otp',
+  follow_up: 'follow_up',
+  unknown: 'unknown',
+} as const;
+
+/**
+ * Set when the mail held jobs: a vendor's requirement or a job site's alert
+ */
+export type MailMessageDetailOutKind = typeof MailMessageDetailOutKind[keyof typeof MailMessageDetailOutKind] | null;
+
+
+export const MailMessageDetailOutKind = {
+  vendor_requirement: 'vendor_requirement',
+  job_alert: 'job_alert',
+} as const;
+
+export type MailSuggestionOutKind = typeof MailSuggestionOutKind[keyof typeof MailSuggestionOutKind];
+
+
+export const MailSuggestionOutKind = {
+  stage: 'stage',
+  round: 'round',
+  link: 'link',
+} as const;
+
+export type MailSuggestionOutProposedStage = typeof MailSuggestionOutProposedStage[keyof typeof MailSuggestionOutProposedStage] | null;
+
+
+export const MailSuggestionOutProposedStage = {
+  saved: 'saved',
+  applied: 'applied',
+  submitted_by_vendor: 'submitted_by_vendor',
+  screening: 'screening',
+  assessment: 'assessment',
+  interview: 'interview',
+  offer: 'offer',
+  negotiating: 'negotiating',
+  accepted: 'accepted',
+  rejected: 'rejected',
+  withdrawn: 'withdrawn',
+  ghosted: 'ghosted',
+} as const;
+
+/**
+ * What a mail suggests; nothing happens until the person confirms it.
+ * stage: move `application` to proposed_stage. round: add `interview` to the mail's
+ * application. link: this mail may be about `application` (two or more matched).
+ */
+export interface MailSuggestionOut {
+  application: ApplicationOut | null;
+  id: string;
+  interview: InterviewProposalOut | null;
+  kind: MailSuggestionOutKind;
+  proposed_stage: MailSuggestionOutProposedStage;
+}
+
+export interface MailMessageDetailOut {
+  /** The application this mail is about */
+  application: ApplicationOut | null;
+  /** The mail as plain text (a job alert: its short preview). Untrusted: show it as text, never as HTML, and never turn its addresses into links */
+  body: string;
+  category: MailMessageDetailOutCategory;
+  /** An ID, tax or bank paper the mail names (e.g. passport). CareerOS never drafts a reply to such mail: the person answers it */
+  document_mention: string | null;
+  from_address: string;
+  id: string;
+  /** Set when the mail held jobs: a vendor's requirement or a job site's alert */
+  kind: MailMessageDetailOutKind;
+  /** Why the rules sorted it so, written by CareerOS */
+  reason: string | null;
+  /** When Gmail got it */
+  received_at: string;
+  /** Signs to check the sender, in plain words */
+  sender_warnings: string[];
+  subject: string;
+  /** Open suggestions, oldest first */
+  suggestions: MailSuggestionOut[];
+}
+
+export type MailMessageOutCategory = typeof MailMessageOutCategory[keyof typeof MailMessageOutCategory];
+
+
+export const MailMessageOutCategory = {
+  confirmation: 'confirmation',
+  recruiter_outreach: 'recruiter_outreach',
+  interview: 'interview',
+  assessment: 'assessment',
+  info_request: 'info_request',
+  rejection: 'rejection',
+  offer: 'offer',
+  otp: 'otp',
+  follow_up: 'follow_up',
+  unknown: 'unknown',
+} as const;
+
+/**
+ * Set when the mail held jobs: a vendor's requirement or a job site's alert
+ */
+export type MailMessageOutKind = typeof MailMessageOutKind[keyof typeof MailMessageOutKind] | null;
+
+
+export const MailMessageOutKind = {
+  vendor_requirement: 'vendor_requirement',
+  job_alert: 'job_alert',
+} as const;
+
+/**
+ * One kept job mail. Subject and sender are the mail's own words: plain text.
+ */
+export interface MailMessageOut {
+  /** The application this mail is about */
+  application: ApplicationOut | null;
+  category: MailMessageOutCategory;
+  /** An ID, tax or bank paper the mail names (e.g. passport). CareerOS never drafts a reply to such mail: the person answers it */
+  document_mention: string | null;
+  from_address: string;
+  id: string;
+  /** Set when the mail held jobs: a vendor's requirement or a job site's alert */
+  kind: MailMessageOutKind;
+  /** Why the rules sorted it so, written by CareerOS */
+  reason: string | null;
+  /** When Gmail got it */
+  received_at: string;
+  /** Signs to check the sender, in plain words */
+  sender_warnings: string[];
+  subject: string;
+  /** Open suggestions, oldest first */
+  suggestions: MailSuggestionOut[];
+}
+
+export interface MailMessageListOut {
+  items: MailMessageOut[];
+  next_cursor: string | null;
 }
 
 export interface MailPauseIn {
@@ -1769,6 +2068,11 @@ export interface OfferPatch {
   status?: OfferPatchStatus;
   tax_term?: OfferPatchTaxTerm;
   vendor_chain?: string[] | null;
+}
+
+export interface PauseIn {
+  /** null ends the pause */
+  until: string | null;
 }
 
 /**
@@ -2076,6 +2380,57 @@ export interface PreferencesOutput {
   work_status?: PreferencesOutputWorkStatus;
   work_status_consent?: boolean;
   workplace?: PreferencesOutputWorkplace;
+}
+
+/**
+ * Why nothing new was prepared, if so
+ */
+export type PrepareOutStopped = typeof PrepareOutStopped[keyof typeof PrepareOutStopped] | null;
+
+
+export const PrepareOutStopped = {
+  off: 'off',
+  paused: 'paused',
+  interview_soon: 'interview_soon',
+  no_profile: 'no_profile',
+} as const;
+
+export interface RunJobOut {
+  apply_url: string | null;
+  company_name: string | null;
+  id: string;
+  title: string;
+}
+
+export type RunOutState = typeof RunOutState[keyof typeof RunOutState];
+
+
+export const RunOutState = {
+  queued: 'queued',
+  needs_you: 'needs_you',
+  ready_for_you: 'ready_for_you',
+  submitted: 'submitted',
+  failed: 'failed',
+  skipped: 'skipped',
+} as const;
+
+export interface RunOut {
+  created_at: string;
+  id: string;
+  job: RunJobOut;
+  /** Why it is in this state, in plain words */
+  reason: string;
+  state: RunOutState;
+  updated_at: string;
+  version: number;
+}
+
+export interface PrepareOut {
+  /** The runs this request made (or made before) */
+  items: RunOut[];
+  message: string;
+  /** Why nothing new was prepared, if so */
+  stopped: PrepareOutStopped;
 }
 
 export interface ProfileIn {
@@ -2479,6 +2834,35 @@ export interface RtrListOut {
 export interface RtrPatch {
   notes?: string | null;
   status?: 'withdrawn' | null;
+}
+
+export interface RunCounts {
+  failed: number;
+  needs_you: number;
+  queued: number;
+  ready_for_you: number;
+  skipped: number;
+  submitted: number;
+}
+
+export interface RunListOut {
+  /** Every run of the person, by state */
+  counts: RunCounts;
+  items: RunOut[];
+  next_cursor: string | null;
+}
+
+export type RunUpdateInState = typeof RunUpdateInState[keyof typeof RunUpdateInState];
+
+
+export const RunUpdateInState = {
+  submitted: 'submitted',
+  skipped: 'skipped',
+} as const;
+
+export interface RunUpdateIn {
+  reason?: string | null;
+  state: RunUpdateInState;
 }
 
 export type SavedSearchInFrequency = typeof SavedSearchInFrequency[keyof typeof SavedSearchInFrequency];
@@ -3057,6 +3441,28 @@ export type ListApplicationsParams = {
   cursor?: string | null;
 };
 
+export type ListAutopilotRunsParams = {
+  state?: ListAutopilotRunsState;
+  cursor?: string | null;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number;
+};
+
+export type ListAutopilotRunsState = typeof ListAutopilotRunsState[keyof typeof ListAutopilotRunsState] | null;
+
+
+export const ListAutopilotRunsState = {
+  queued: 'queued',
+  needs_you: 'needs_you',
+  ready_for_you: 'ready_for_you',
+  submitted: 'submitted',
+  failed: 'failed',
+  skipped: 'skipped',
+} as const;
+
 export type ListContractsParams = {
   /**
    * @minimum 1
@@ -3129,6 +3535,32 @@ export type FinishGmailConnectParams = {
   state?: string | null;
   error?: string | null;
 };
+
+export type ListMailMessagesParams = {
+  category?: ListMailMessagesCategory;
+  cursor?: string | null;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number;
+};
+
+export type ListMailMessagesCategory = typeof ListMailMessagesCategory[keyof typeof ListMailMessagesCategory] | null;
+
+
+export const ListMailMessagesCategory = {
+  confirmation: 'confirmation',
+  recruiter_outreach: 'recruiter_outreach',
+  interview: 'interview',
+  assessment: 'assessment',
+  info_request: 'info_request',
+  rejection: 'rejection',
+  offer: 'offer',
+  otp: 'otp',
+  follow_up: 'follow_up',
+  unknown: 'unknown',
+} as const;
 
 export type DownloadAccountExport200 = { [key: string]: unknown };
 
@@ -4472,6 +4904,560 @@ export function useGetAuthOptions<TData = Awaited<ReturnType<typeof getAuthOptio
 
 
 
+
+export const getPauseAutopilotUrl = () => {
+
+
+
+
+  return `/api/v1/autopilot/pause`
+}
+
+/**
+ * Prepare makes nothing new up to and including this day; null ends the pause.
+ * @summary Pause
+ */
+export const pauseAutopilot = async (pauseIn: PauseIn, options?: Parameters<typeof apiFetch>[1]): Promise<AutopilotSettingsOut> => {
+
+  return apiFetch<AutopilotSettingsOut>(getPauseAutopilotUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(pauseIn)
+  }
+);}
+
+
+
+
+
+export const getPauseAutopilotMutationKey = () => ['pauseAutopilot'] as const;
+
+export const getPauseAutopilotMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof pauseAutopilot>>, TError,PauseAutopilotMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof pauseAutopilot>>, TError,PauseAutopilotMutationVariables, TContext> => {
+
+const mutationKey = getPauseAutopilotMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof pauseAutopilot>>, PauseAutopilotMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  pauseAutopilot(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PauseAutopilotMutationResult = NonNullable<Awaited<ReturnType<typeof pauseAutopilot>>>
+    export type PauseAutopilotMutationBody = PauseIn
+    export type PauseAutopilotMutationError = ErrorOut
+    export type PauseAutopilotMutationVariables = {data: PauseIn}
+
+    /**
+ * Prepare makes nothing new up to and including this day; null ends the pause.
+ * @summary Pause
+ */
+export const usePauseAutopilot = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof pauseAutopilot>>, TError,PauseAutopilotMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof pauseAutopilot>>,
+        TError,
+        PauseAutopilotMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPauseAutopilotMutationOptions(options), queryClient);
+    }
+
+export const getListAutopilotRunsUrl = (params?: ListAutopilotRunsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/autopilot/runs?${stringifiedParams}` : `/api/v1/autopilot/runs`
+}
+
+/**
+ * Newest first, optionally one state; counts cover every run of the person.
+ * @summary List Runs
+ */
+export const listAutopilotRuns = async (params?: ListAutopilotRunsParams, options?: Parameters<typeof apiFetch>[1]): Promise<RunListOut> => {
+
+  return apiFetch<RunListOut>(getListAutopilotRunsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListAutopilotRunsQueryKey = (params?: ListAutopilotRunsParams,) => {
+    return [
+    `/api/v1/autopilot/runs`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListAutopilotRunsQueryOptions = <TData = Awaited<ReturnType<typeof listAutopilotRuns>>, TError = ErrorOut>(params?: ListAutopilotRunsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAutopilotRuns>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListAutopilotRunsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listAutopilotRuns>>> = ({ signal }) => listAutopilotRuns(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAutopilotRuns>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListAutopilotRunsQueryResult = NonNullable<Awaited<ReturnType<typeof listAutopilotRuns>>>
+export type ListAutopilotRunsQueryError = ErrorOut
+
+
+/**
+ * Newest first, optionally one state; counts cover every run of the person.
+ * @summary List Runs
+ */
+export function useListAutopilotRuns<TData = Awaited<ReturnType<typeof listAutopilotRuns>>, TError = ErrorOut>(
+ params: undefined |  ListAutopilotRunsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAutopilotRuns>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAutopilotRuns>>,
+          TError,
+          Awaited<ReturnType<typeof listAutopilotRuns>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Newest first, optionally one state; counts cover every run of the person.
+ * @summary List Runs
+ */
+export function useListAutopilotRuns<TData = Awaited<ReturnType<typeof listAutopilotRuns>>, TError = ErrorOut>(
+ params?: ListAutopilotRunsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAutopilotRuns>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAutopilotRuns>>,
+          TError,
+          Awaited<ReturnType<typeof listAutopilotRuns>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Newest first, optionally one state; counts cover every run of the person.
+ * @summary List Runs
+ */
+export function useListAutopilotRuns<TData = Awaited<ReturnType<typeof listAutopilotRuns>>, TError = ErrorOut>(
+ params?: ListAutopilotRunsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAutopilotRuns>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Newest first, optionally one state; counts cover every run of the person.
+ * @summary List Runs
+ */
+export function useListAutopilotRuns<TData = Awaited<ReturnType<typeof listAutopilotRuns>>, TError = ErrorOut>(
+ params?: ListAutopilotRunsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAutopilotRuns>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListAutopilotRunsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getPrepareAutopilotRunsUrl = () => {
+
+
+
+
+  return `/api/v1/autopilot/runs/prepare`
+}
+
+/**
+ * Picks today's jobs: fit at or above the minimum, recent, allowed tax term, not applied,
+ * within the daily and per-company caps. Each becomes a run in ready_for_you (open the apply
+ * link and submit yourself) or needs_you (a legal question, or no apply link). Possible scams
+ * and hidden companies become skipped runs with the reason. Nothing new when the mode is off,
+ * when paused, or with an interview in the next 48 hours: `stopped` says which. Nothing is
+ * ever submitted. The same Idempotency-Key again returns the first answer's runs.
+ * @summary Prepare
+ */
+export const prepareAutopilotRuns = async ( options?: Parameters<typeof apiFetch>[1]): Promise<PrepareOut> => {
+
+  return apiFetch<PrepareOut>(getPrepareAutopilotRunsUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getPrepareAutopilotRunsMutationKey = () => ['prepareAutopilotRuns'] as const;
+
+export const getPrepareAutopilotRunsMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof prepareAutopilotRuns>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof prepareAutopilotRuns>>, TError,void, TContext> => {
+
+const mutationKey = getPrepareAutopilotRunsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof prepareAutopilotRuns>>, void> = () => {
+
+
+          return  prepareAutopilotRuns(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PrepareAutopilotRunsMutationResult = NonNullable<Awaited<ReturnType<typeof prepareAutopilotRuns>>>
+
+    export type PrepareAutopilotRunsMutationError = ErrorOut
+
+
+    /**
+ * Picks today's jobs: fit at or above the minimum, recent, allowed tax term, not applied,
+ * within the daily and per-company caps. Each becomes a run in ready_for_you (open the apply
+ * link and submit yourself) or needs_you (a legal question, or no apply link). Possible scams
+ * and hidden companies become skipped runs with the reason. Nothing new when the mode is off,
+ * when paused, or with an interview in the next 48 hours: `stopped` says which. Nothing is
+ * ever submitted. The same Idempotency-Key again returns the first answer's runs.
+ * @summary Prepare
+ */
+export const usePrepareAutopilotRuns = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof prepareAutopilotRuns>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof prepareAutopilotRuns>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getPrepareAutopilotRunsMutationOptions(options), queryClient);
+    }
+
+export const getUpdateAutopilotRunUrl = (runId: string,) => {
+
+
+
+
+  return `/api/v1/autopilot/runs/${runId}`
+}
+
+/**
+ * The person's own click: submitted (they applied) or skipped (with an optional reason).
+ * Submitted also moves the job's application to applied (made if missing; a saved one moves,
+ * applied or any later stage stays). 409 run_closed when it is already submitted or skipped.
+ * @summary Update Run
+ */
+export const updateAutopilotRun = async (runId: string,
+    runUpdateIn: RunUpdateIn, options?: Parameters<typeof apiFetch>[1]): Promise<RunOut> => {
+
+  return apiFetch<RunOut>(getUpdateAutopilotRunUrl(runId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(runUpdateIn)
+  }
+);}
+
+
+
+
+
+export const getUpdateAutopilotRunMutationKey = () => ['updateAutopilotRun'] as const;
+
+export const getUpdateAutopilotRunMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAutopilotRun>>, TError,UpdateAutopilotRunMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateAutopilotRun>>, TError,UpdateAutopilotRunMutationVariables, TContext> => {
+
+const mutationKey = getUpdateAutopilotRunMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateAutopilotRun>>, UpdateAutopilotRunMutationVariables> = (props) => {
+          const {runId,data} = props ?? {};
+
+          return  updateAutopilotRun(runId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateAutopilotRunMutationResult = NonNullable<Awaited<ReturnType<typeof updateAutopilotRun>>>
+    export type UpdateAutopilotRunMutationBody = RunUpdateIn
+    export type UpdateAutopilotRunMutationError = ErrorOut
+    export type UpdateAutopilotRunMutationVariables = {runId: string;data: RunUpdateIn}
+
+    /**
+ * The person's own click: submitted (they applied) or skipped (with an optional reason).
+ * Submitted also moves the job's application to applied (made if missing; a saved one moves,
+ * applied or any later stage stays). 409 run_closed when it is already submitted or skipped.
+ * @summary Update Run
+ */
+export const useUpdateAutopilotRun = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAutopilotRun>>, TError,UpdateAutopilotRunMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateAutopilotRun>>,
+        TError,
+        UpdateAutopilotRunMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateAutopilotRunMutationOptions(options), queryClient);
+    }
+
+export const getGetAutopilotSettingsUrl = () => {
+
+
+
+
+  return `/api/v1/autopilot/settings`
+}
+
+/**
+ * The defaults (mode off) until the person saves their own.
+ * @summary Get Settings
+ */
+export const getAutopilotSettings = async ( options?: Parameters<typeof apiFetch>[1]): Promise<AutopilotSettingsOut> => {
+
+  return apiFetch<AutopilotSettingsOut>(getGetAutopilotSettingsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAutopilotSettingsQueryKey = () => {
+    return [
+    `/api/v1/autopilot/settings`
+    ] as const;
+    }
+
+
+export const getGetAutopilotSettingsQueryOptions = <TData = Awaited<ReturnType<typeof getAutopilotSettings>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAutopilotSettings>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAutopilotSettingsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAutopilotSettings>>> = ({ signal }) => getAutopilotSettings({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAutopilotSettings>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAutopilotSettingsQueryResult = NonNullable<Awaited<ReturnType<typeof getAutopilotSettings>>>
+export type GetAutopilotSettingsQueryError = ErrorOut
+
+
+/**
+ * The defaults (mode off) until the person saves their own.
+ * @summary Get Settings
+ */
+export function useGetAutopilotSettings<TData = Awaited<ReturnType<typeof getAutopilotSettings>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAutopilotSettings>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAutopilotSettings>>,
+          TError,
+          Awaited<ReturnType<typeof getAutopilotSettings>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The defaults (mode off) until the person saves their own.
+ * @summary Get Settings
+ */
+export function useGetAutopilotSettings<TData = Awaited<ReturnType<typeof getAutopilotSettings>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAutopilotSettings>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAutopilotSettings>>,
+          TError,
+          Awaited<ReturnType<typeof getAutopilotSettings>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The defaults (mode off) until the person saves their own.
+ * @summary Get Settings
+ */
+export function useGetAutopilotSettings<TData = Awaited<ReturnType<typeof getAutopilotSettings>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAutopilotSettings>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The defaults (mode off) until the person saves their own.
+ * @summary Get Settings
+ */
+export function useGetAutopilotSettings<TData = Awaited<ReturnType<typeof getAutopilotSettings>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAutopilotSettings>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAutopilotSettingsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getPutAutopilotSettingsUrl = () => {
+
+
+
+
+  return `/api/v1/autopilot/settings`
+}
+
+/**
+ * Replaces every setting; a field left out gets its default.
+ * @summary Put Settings
+ */
+export const putAutopilotSettings = async (autopilotSettingsIn: AutopilotSettingsIn, options?: Parameters<typeof apiFetch>[1]): Promise<AutopilotSettingsOut> => {
+
+  return apiFetch<AutopilotSettingsOut>(getPutAutopilotSettingsUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(autopilotSettingsIn)
+  }
+);}
+
+
+
+
+
+export const getPutAutopilotSettingsMutationKey = () => ['putAutopilotSettings'] as const;
+
+export const getPutAutopilotSettingsMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putAutopilotSettings>>, TError,PutAutopilotSettingsMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof putAutopilotSettings>>, TError,PutAutopilotSettingsMutationVariables, TContext> => {
+
+const mutationKey = getPutAutopilotSettingsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof putAutopilotSettings>>, PutAutopilotSettingsMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  putAutopilotSettings(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PutAutopilotSettingsMutationResult = NonNullable<Awaited<ReturnType<typeof putAutopilotSettings>>>
+    export type PutAutopilotSettingsMutationBody = AutopilotSettingsIn
+    export type PutAutopilotSettingsMutationError = ErrorOut
+    export type PutAutopilotSettingsMutationVariables = {data: AutopilotSettingsIn}
+
+    /**
+ * Replaces every setting; a field left out gets its default.
+ * @summary Put Settings
+ */
+export const usePutAutopilotSettings = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putAutopilotSettings>>, TError,PutAutopilotSettingsMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof putAutopilotSettings>>,
+        TError,
+        PutAutopilotSettingsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPutAutopilotSettingsMutationOptions(options), queryClient);
+    }
 
 export const getListContractsUrl = (params?: ListContractsParams,) => {
   const normalizedParams = new URLSearchParams();
@@ -8371,6 +9357,266 @@ export const useConnectGmail = <TError = ErrorOut,
       return useMutation(getConnectGmailMutationOptions(options), queryClient);
     }
 
+export const getListMailMessagesUrl = (params?: ListMailMessagesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/mail/messages?${stringifiedParams}` : `/api/v1/mail/messages`
+}
+
+/**
+ * The person's kept job mail, newest first, with each mail's open suggestions; never a
+ * body. 429 rate_limited with Retry-After when over the per-minute reads.
+ * @summary List Mail Messages
+ */
+export const listMailMessages = async (params?: ListMailMessagesParams, options?: Parameters<typeof apiFetch>[1]): Promise<MailMessageListOut> => {
+
+  return apiFetch<MailMessageListOut>(getListMailMessagesUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListMailMessagesQueryKey = (params?: ListMailMessagesParams,) => {
+    return [
+    `/api/v1/mail/messages`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListMailMessagesQueryOptions = <TData = Awaited<ReturnType<typeof listMailMessages>>, TError = ErrorOut | HTTPValidationError>(params?: ListMailMessagesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMailMessages>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListMailMessagesQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listMailMessages>>> = ({ signal }) => listMailMessages(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listMailMessages>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListMailMessagesQueryResult = NonNullable<Awaited<ReturnType<typeof listMailMessages>>>
+export type ListMailMessagesQueryError = ErrorOut | HTTPValidationError
+
+
+/**
+ * The person's kept job mail, newest first, with each mail's open suggestions; never a
+ * body. 429 rate_limited with Retry-After when over the per-minute reads.
+ * @summary List Mail Messages
+ */
+export function useListMailMessages<TData = Awaited<ReturnType<typeof listMailMessages>>, TError = ErrorOut | HTTPValidationError>(
+ params: undefined |  ListMailMessagesParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMailMessages>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listMailMessages>>,
+          TError,
+          Awaited<ReturnType<typeof listMailMessages>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The person's kept job mail, newest first, with each mail's open suggestions; never a
+ * body. 429 rate_limited with Retry-After when over the per-minute reads.
+ * @summary List Mail Messages
+ */
+export function useListMailMessages<TData = Awaited<ReturnType<typeof listMailMessages>>, TError = ErrorOut | HTTPValidationError>(
+ params?: ListMailMessagesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMailMessages>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listMailMessages>>,
+          TError,
+          Awaited<ReturnType<typeof listMailMessages>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The person's kept job mail, newest first, with each mail's open suggestions; never a
+ * body. 429 rate_limited with Retry-After when over the per-minute reads.
+ * @summary List Mail Messages
+ */
+export function useListMailMessages<TData = Awaited<ReturnType<typeof listMailMessages>>, TError = ErrorOut | HTTPValidationError>(
+ params?: ListMailMessagesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMailMessages>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The person's kept job mail, newest first, with each mail's open suggestions; never a
+ * body. 429 rate_limited with Retry-After when over the per-minute reads.
+ * @summary List Mail Messages
+ */
+export function useListMailMessages<TData = Awaited<ReturnType<typeof listMailMessages>>, TError = ErrorOut | HTTPValidationError>(
+ params?: ListMailMessagesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMailMessages>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListMailMessagesQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetMailMessageUrl = (mailId: string,) => {
+
+
+
+
+  return `/api/v1/mail/messages/${mailId}`
+}
+
+/**
+ * One kept job mail with its text, as plain text. A vendor requirement opens from its
+ * stored text; any other mail is read again from Gmail now and not stored. 404 not_found when
+ * it is not this person's, 404 mail_gone when Gmail no longer has it; 409 mail_not_connected
+ * (no mailbox, or Google refused it) or mail_paused; 502 upstream_unavailable when Gmail
+ * failed or is busy.
+ * @summary Get Mail Message
+ */
+export const getMailMessage = async (mailId: string, options?: Parameters<typeof apiFetch>[1]): Promise<MailMessageDetailOut> => {
+
+  return apiFetch<MailMessageDetailOut>(getGetMailMessageUrl(mailId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetMailMessageQueryKey = (mailId: string,) => {
+    return [
+    `/api/v1/mail/messages/${mailId}`
+    ] as const;
+    }
+
+
+export const getGetMailMessageQueryOptions = <TData = Awaited<ReturnType<typeof getMailMessage>>, TError = ErrorOut | HTTPValidationError>(mailId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMailMessage>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMailMessageQueryKey(mailId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMailMessage>>> = ({ signal }) => getMailMessage(mailId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: mailId !== null && mailId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMailMessage>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetMailMessageQueryResult = NonNullable<Awaited<ReturnType<typeof getMailMessage>>>
+export type GetMailMessageQueryError = ErrorOut | HTTPValidationError
+
+
+/**
+ * One kept job mail with its text, as plain text. A vendor requirement opens from its
+ * stored text; any other mail is read again from Gmail now and not stored. 404 not_found when
+ * it is not this person's, 404 mail_gone when Gmail no longer has it; 409 mail_not_connected
+ * (no mailbox, or Google refused it) or mail_paused; 502 upstream_unavailable when Gmail
+ * failed or is busy.
+ * @summary Get Mail Message
+ */
+export function useGetMailMessage<TData = Awaited<ReturnType<typeof getMailMessage>>, TError = ErrorOut | HTTPValidationError>(
+ mailId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMailMessage>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMailMessage>>,
+          TError,
+          Awaited<ReturnType<typeof getMailMessage>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * One kept job mail with its text, as plain text. A vendor requirement opens from its
+ * stored text; any other mail is read again from Gmail now and not stored. 404 not_found when
+ * it is not this person's, 404 mail_gone when Gmail no longer has it; 409 mail_not_connected
+ * (no mailbox, or Google refused it) or mail_paused; 502 upstream_unavailable when Gmail
+ * failed or is busy.
+ * @summary Get Mail Message
+ */
+export function useGetMailMessage<TData = Awaited<ReturnType<typeof getMailMessage>>, TError = ErrorOut | HTTPValidationError>(
+ mailId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMailMessage>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMailMessage>>,
+          TError,
+          Awaited<ReturnType<typeof getMailMessage>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * One kept job mail with its text, as plain text. A vendor requirement opens from its
+ * stored text; any other mail is read again from Gmail now and not stored. 404 not_found when
+ * it is not this person's, 404 mail_gone when Gmail no longer has it; 409 mail_not_connected
+ * (no mailbox, or Google refused it) or mail_paused; 502 upstream_unavailable when Gmail
+ * failed or is busy.
+ * @summary Get Mail Message
+ */
+export function useGetMailMessage<TData = Awaited<ReturnType<typeof getMailMessage>>, TError = ErrorOut | HTTPValidationError>(
+ mailId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMailMessage>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * One kept job mail with its text, as plain text. A vendor requirement opens from its
+ * stored text; any other mail is read again from Gmail now and not stored. 404 not_found when
+ * it is not this person's, 404 mail_gone when Gmail no longer has it; 409 mail_not_connected
+ * (no mailbox, or Google refused it) or mail_paused; 502 upstream_unavailable when Gmail
+ * failed or is busy.
+ * @summary Get Mail Message
+ */
+export function useGetMailMessage<TData = Awaited<ReturnType<typeof getMailMessage>>, TError = ErrorOut | HTTPValidationError>(
+ mailId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMailMessage>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetMailMessageQueryOptions(mailId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
 export const getGetMailStatusUrl = () => {
 
 
@@ -8489,6 +9735,166 @@ export function useGetMailStatus<TData = Awaited<ReturnType<typeof getMailStatus
 
 
 
+
+export const getConfirmMailSuggestionUrl = (suggestionId: string,) => {
+
+
+
+
+  return `/api/v1/mail/suggestions/${suggestionId}/confirm`
+}
+
+/**
+ * Do what the suggestion says (cookie + CSRF). stage: moves the application through the
+ * tracker; needs If-Match (422 without, 409 conflict when the application changed). round: adds
+ * the interview round to the mail's application (409 mail_not_linked without one). link: links
+ * the mail to that application. 409 suggestion_decided when it was confirmed or dismissed
+ * already. Returns the mail as it is now.
+ * @summary Confirm Mail Suggestion
+ */
+export const confirmMailSuggestion = async (suggestionId: string, options?: Parameters<typeof apiFetch>[1]): Promise<MailMessageOut> => {
+
+  return apiFetch<MailMessageOut>(getConfirmMailSuggestionUrl(suggestionId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getConfirmMailSuggestionMutationKey = () => ['confirmMailSuggestion'] as const;
+
+export const getConfirmMailSuggestionMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmMailSuggestion>>, TError,ConfirmMailSuggestionMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof confirmMailSuggestion>>, TError,ConfirmMailSuggestionMutationVariables, TContext> => {
+
+const mutationKey = getConfirmMailSuggestionMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof confirmMailSuggestion>>, ConfirmMailSuggestionMutationVariables> = (props) => {
+          const {suggestionId} = props ?? {};
+
+          return  confirmMailSuggestion(suggestionId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ConfirmMailSuggestionMutationResult = NonNullable<Awaited<ReturnType<typeof confirmMailSuggestion>>>
+
+    export type ConfirmMailSuggestionMutationError = ErrorOut
+    export type ConfirmMailSuggestionMutationVariables = {suggestionId: string}
+
+    /**
+ * Do what the suggestion says (cookie + CSRF). stage: moves the application through the
+ * tracker; needs If-Match (422 without, 409 conflict when the application changed). round: adds
+ * the interview round to the mail's application (409 mail_not_linked without one). link: links
+ * the mail to that application. 409 suggestion_decided when it was confirmed or dismissed
+ * already. Returns the mail as it is now.
+ * @summary Confirm Mail Suggestion
+ */
+export const useConfirmMailSuggestion = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmMailSuggestion>>, TError,ConfirmMailSuggestionMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof confirmMailSuggestion>>,
+        TError,
+        ConfirmMailSuggestionMutationVariables,
+        TContext
+      > => {
+      return useMutation(getConfirmMailSuggestionMutationOptions(options), queryClient);
+    }
+
+export const getDismissMailSuggestionUrl = (suggestionId: string,) => {
+
+
+
+
+  return `/api/v1/mail/suggestions/${suggestionId}/dismiss`
+}
+
+/**
+ * Say no to the suggestion (cookie + CSRF); nothing else changes.
+ * @summary Dismiss Mail Suggestion
+ */
+export const dismissMailSuggestion = async (suggestionId: string, options?: Parameters<typeof apiFetch>[1]): Promise<MailMessageOut> => {
+
+  return apiFetch<MailMessageOut>(getDismissMailSuggestionUrl(suggestionId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getDismissMailSuggestionMutationKey = () => ['dismissMailSuggestion'] as const;
+
+export const getDismissMailSuggestionMutationOptions = <TError = ErrorOut | HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof dismissMailSuggestion>>, TError,DismissMailSuggestionMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof dismissMailSuggestion>>, TError,DismissMailSuggestionMutationVariables, TContext> => {
+
+const mutationKey = getDismissMailSuggestionMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof dismissMailSuggestion>>, DismissMailSuggestionMutationVariables> = (props) => {
+          const {suggestionId} = props ?? {};
+
+          return  dismissMailSuggestion(suggestionId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DismissMailSuggestionMutationResult = NonNullable<Awaited<ReturnType<typeof dismissMailSuggestion>>>
+
+    export type DismissMailSuggestionMutationError = ErrorOut | HTTPValidationError
+    export type DismissMailSuggestionMutationVariables = {suggestionId: string}
+
+    /**
+ * Say no to the suggestion (cookie + CSRF); nothing else changes.
+ * @summary Dismiss Mail Suggestion
+ */
+export const useDismissMailSuggestion = <TError = ErrorOut | HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof dismissMailSuggestion>>, TError,DismissMailSuggestionMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof dismissMailSuggestion>>,
+        TError,
+        DismissMailSuggestionMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDismissMailSuggestionMutationOptions(options), queryClient);
+    }
 
 export const getSyncMailNowUrl = () => {
 
