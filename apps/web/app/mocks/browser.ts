@@ -26,6 +26,7 @@ import { setupWorker } from "msw/browser";
 
 import { ANSWER_KEYS } from "../features/profile/answers";
 import { applicationPage, makeApplication } from "./applications";
+import { autopilotApi } from "./autopilot";
 import { INSIGHTS } from "./insights";
 import { moneyApi } from "./money";
 import { networkApi } from "./network";
@@ -394,6 +395,7 @@ export const worker = setupWorker(
   ...rounds.handlers,
   ...networkApi().handlers,
   ...moneyApi().handlers,
+  ...autopilotApi().handlers,
   http.get("/api/v1/saved-searches", () => HttpResponse.json(searches)),
   http.post("/api/v1/saved-searches", async ({ request }) => {
     const body = (await request.json()) as SavedSearchIn;
