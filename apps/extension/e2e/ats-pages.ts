@@ -161,3 +161,18 @@ export const COPY_ONLY = {
   <button type="submit">Submit</button>
 </form>${GUARD}`,
 };
+
+/** A job page with a schema.org JobPosting, for the preview and for saving. */
+export const JOB_PAGE = {
+  url: "https://boards.greenhouse.io/examplebank/jobs/4242",
+  html: `<!doctype html><title>Data Engineer</title>
+<script type="application/ld+json">${JSON.stringify({
+    "@type": "JobPosting",
+    title: "Data Engineer",
+    hiringOrganization: { name: "Example Bank" },
+    jobLocation: { address: { addressLocality: "Austin", addressRegion: "TX" } },
+    employmentType: "CONTRACTOR",
+    datePosted: "2026-12-01",
+    url: "https://boards.greenhouse.io/examplebank/jobs/4242",
+  })}</script><h1>Data Engineer</h1>`,
+};

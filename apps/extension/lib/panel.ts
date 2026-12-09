@@ -1,6 +1,6 @@
 import { copyList } from "./copy-list";
 import { fillSure, type PlannedField } from "./fill-page";
-import { SAMPLE_PROFILE } from "./sample-profile";
+import { SAMPLE_LABEL, SAMPLE_PROFILE } from "./sample-profile";
 
 const TAG = "careeros-fill-panel";
 const STYLE = `
@@ -37,7 +37,7 @@ export function showPanel(doc: Document, plan: PlannedField[]): ShadowRoot {
     row.append(el(doc, "b", step.confidence), ` ${question.slice(0, 80)}: ${step.reason}`);
     list.append(row);
   }
-  const status = el(doc, "p", "Uses a sample profile (Ravi Kumar) until sign-in is ready.");
+  const status = el(doc, "p");
   status.setAttribute("role", "status");
   const fill = el(doc, "button", "Fill");
   fill.addEventListener("click", () => {
@@ -47,7 +47,7 @@ export function showPanel(doc: Document, plan: PlannedField[]): ShadowRoot {
   });
   const close = el(doc, "button", "Close");
   close.addEventListener("click", () => host.remove());
-  box.append(el(doc, "h2", "Fill this page"), list, status);
+  box.append(el(doc, "h2", "Fill this page"), el(doc, "p", SAMPLE_LABEL), list, status);
   if (plan.some(({ step }) => step.confidence === "Sure")) box.append(fill);
   else
     box.append(

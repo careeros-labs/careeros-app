@@ -1,25 +1,16 @@
 import { expect, test as base, type BrowserContext, type Page } from "@playwright/test";
 import path from "node:path";
-import { ATS_CASES, COPY_ONLY } from "./ats-pages";
+import { ATS_CASES, COPY_ONLY, JOB_PAGE } from "./ats-pages";
 import { clickInPanel, panelButtons, panelText } from "./panel";
 
-const EXTENSION = path.resolve(import.meta.dirname, "../.output/chrome-mv3");
-
-const JOB = `<!doctype html><title>Data Engineer</title>
-<script type="application/ld+json">${JSON.stringify({
-  "@type": "JobPosting",
-  title: "Data Engineer",
-  hiringOrganization: { name: "Example Bank" },
-  jobLocation: { address: { addressLocality: "Austin", addressRegion: "TX" } },
-  employmentType: "CONTRACTOR",
-  datePosted: "2026-12-01",
-  url: "https://boards.greenhouse.io/examplebank/jobs/4242",
-})}</script><h1>Data Engineer</h1>`;
+// The test build: filling uses a sample person, so production builds leave it out
+// (see production.spec.ts).
+const EXTENSION = path.resolve(import.meta.dirname, "../.output/chrome-mv3-e2e");
 
 const GREENHOUSE_FORM = ATS_CASES[0]?.html ?? "";
 const PAGES: Record<string, string> = {
   ...Object.fromEntries(ATS_CASES.map((c) => [c.url, c.html])),
-  "https://boards.greenhouse.io/examplebank/jobs/4242": JOB,
+  [JOB_PAGE.url]: JOB_PAGE.html,
   "https://careers.example.com/apply": GREENHOUSE_FORM,
   [COPY_ONLY.url]: COPY_ONLY.html,
 };
@@ -63,8 +54,14 @@ async function openInFront(context: BrowserContext, url: string) {
 for (const ats of ATS_CASES) {
   test(`${ats.name} form: fills only Sure fields and never submits`, async ({ context, popup }) => {
     const page = await openInFront(context, ats.url);
+    await expect(
+      popup.getByText("Sample data (Ravi Kumar), not your profile. Don't submit."),
+    ).toBeVisible();
     await popup.getByRole("button", { name: "Fill this page" }).click();
     await expect.poll(() => panelText(page)).toContain("Sure");
+    expect(await panelText(page)).toContain(
+      "Sample data (Ravi Kumar), not your profile. Don't submit.",
+    );
     expect(await panelText(page)).toContain("Always ask me");
     await clickInPanel(page, "Fill");
     for (const [id, value] of Object.entries(ats.filled)) {
@@ -92,12 +89,14 @@ for (const ats of ATS_CASES) {
 }
 
 test("shows a preview of the job on the page", async ({ context, popup }) => {
-  await openInFront(context, "https://boards.greenhouse.io/examplebank/jobs/4242");
+  await openInFront(context, JOB_PAGE.url);
   await popup.getByRole("button", { name: "Save this job" }).click();
   const status = popup.getByRole("status");
   await expect(status).toContainText("Example Bank");
   await expect(status).toContainText("boards.greenhouse.io");
-  await expect(status).toContainText("Saving to CareerOS comes with sign-in");
+  await expect(status).toContainText("Company (as the page says)");
+  // Signed out: nothing is sent, and the popup says how to save.
+  await expect(status).toContainText("Sign in to save jobs to CareerOS.");
 });
 
 test("Fill settings: a field set to never fill stays empty", async ({ context, popup }) => {

@@ -22,7 +22,7 @@ export const MESSAGES = {
 };
 
 /** A problem whose message the popup can show as it is. */
-class SignInError extends Error {}
+export class SignInError extends Error {}
 
 type Store = {
   get(key: string): Promise<Record<string, unknown>>;
@@ -42,7 +42,7 @@ export type AuthReply = { signedIn: boolean; email?: string; error?: string };
 export type Auth = ReturnType<typeof createAuth>;
 
 /** Reads a JSON object's fields without trusting its shape. */
-function fieldsOf(body: unknown): Map<string, unknown> {
+export function fieldsOf(body: unknown): Map<string, unknown> {
   return new Map(typeof body === "object" && body !== null ? Object.entries(body) : []);
 }
 
@@ -160,26 +160,40 @@ export function createAuth(deps: AuthDeps) {
   const validAccess = () =>
     access && Date.now() < access.expiresAt - EARLY_MS ? Promise.resolve(access) : refreshOnce();
 
-  const withToken = (path: string, used: Access) =>
-    send(path, { headers: { Authorization: `${used.type} ${used.token}` } });
+  const withToken = (path: string, used: Access, json: unknown) =>
+    send(
+      path,
+      json === undefined
+        ? { headers: { Authorization: `${used.type} ${used.token}` } }
+        : {
+            method: "POST",
+            headers: {
+              Authorization: `${used.type} ${used.token}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify(json),
+          },
+    );
 
-  /** A GET to the API with the access token; on a 401 it refreshes and tries once more. */
-  async function apiGet(path: string): Promise<Response> {
+  /**
+   * A request to the API with the access token: a GET, or a JSON POST when `json` is given.
+   * On a 401 it refreshes and tries once more; a second 401 ends the sign-in.
+   */
+  async function apiFetch(path: string, json?: unknown): Promise<Response> {
     const used = await validAccess();
-    const first = await withToken(path, used);
+    const first = await withToken(path, used, json);
     if (first.status !== 401) return first;
     // Another request may have refreshed already; only throw away the token that failed.
     if (access === used) access = null;
-    return withToken(path, await validAccess());
+    const second = await withToken(path, await validAccess(), json);
+    if (second.status !== 401) return second;
+    await forget();
+    throw new SignInError(MESSAGES.ended);
   }
 
   async function account(): Promise<AuthReply> {
     if (!access && !(await storedRefresh())) return { signedIn: false };
-    const response = await apiGet("/api/v1/me");
-    if (response.status === 401) {
-      await forget();
-      throw new SignInError(MESSAGES.ended);
-    }
+    const response = await apiFetch("/api/v1/me");
     const email = response.ok
       ? fieldsOf(await response.json().catch(() => null)).get("email")
       : null;
@@ -202,10 +216,17 @@ export function createAuth(deps: AuthDeps) {
 
   const isSignedIn = async () => access !== null || (await storedRefresh()) !== null;
 
-  return { signIn, signOut, account, apiGet, isSignedIn };
+  return { signIn, signOut, account, apiFetch, isSignedIn };
 }
 
-type Sender = { id?: string; url?: string };
+export type Sender = { id?: string; url?: string };
+
+/**
+ * True for our own extension pages only (`extensionUrl` is runtime.getURL("/")). A content script
+ * shares our id but its url is the web page's, so it is refused.
+ */
+export const isOwnPage = (sender: Sender, extensionUrl: string): boolean =>
+  sender.id === new URL(extensionUrl).host && sender.url?.startsWith(extensionUrl) === true;
 const ACTIONS: Record<string, (auth: Auth) => Promise<AuthReply>> = {
   "sign-in": async (auth) => {
     await auth.signIn();
@@ -218,18 +239,14 @@ const ACTIONS: Record<string, (auth: Auth) => Promise<AuthReply>> = {
   "auth-status": (auth) => auth.account(),
 };
 
-/**
- * Answers our own extension pages only (`extensionUrl` is runtime.getURL("/")). A content script
- * shares our id but its url is the web page's, so it is refused. The reply never holds a token.
- */
+/** Answers our own extension pages only. The reply says who is signed in, never a token. */
 export async function authReply(
   message: unknown,
   sender: Sender,
   extensionUrl: string,
   auth: Auth,
 ): Promise<AuthReply | undefined> {
-  if (sender.id !== new URL(extensionUrl).host || !sender.url?.startsWith(extensionUrl))
-    return undefined;
+  if (!isOwnPage(sender, extensionUrl)) return undefined;
   const type = fieldsOf(message).get("type");
   const action =
     typeof type === "string" && Object.hasOwn(ACTIONS, type) ? ACTIONS[type] : undefined;

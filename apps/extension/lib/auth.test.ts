@@ -1,117 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { authReply, createAuth, MESSAGES } from "./auth";
-import { codeChallengeS256 } from "./pkce";
-
-const API = "http://localhost:8000";
-const REDIRECT = "https://careeros-test-id.chromiumapp.org/";
-const EXTENSION_ID = "careeros-test-id";
-const EXTENSION_URL = `chrome-extension://${EXTENSION_ID}/`;
-const popup = { id: EXTENSION_ID, url: `${EXTENSION_URL}popup.html` };
-const popupInTab = { ...popup, tab: { id: 3 } };
-const contentScript = {
-  id: EXTENSION_ID,
-  url: "https://boards.greenhouse.io/examplebank/jobs/4242",
-  tab: { id: 7 },
-};
-const otherExtension = { id: "other", url: "chrome-extension://other/popup.html" };
-
-type Call = { url: string; method: string; form: URLSearchParams; headers: Headers };
-
-/** A pretend CareerOS API that follows the same OAuth rules as the real one. */
-function fakeApi() {
-  const api = {
-    calls: [] as Call[],
-    authorizeUrl: new URL("about:blank"),
-    tokenType: "Bearer",
-    meAnswers: [] as number[],
-    // What the sign-in window hands back.
-    answer: (state: string): Record<string, string> => ({ code: "code-1", state, iss: API }),
-  };
-  let issued = 0;
-  let challenge = "";
-  const liveRefresh = new Set<string>();
-  let liveAccess = "";
-
-  const tokens = () => {
-    issued += 1;
-    liveAccess = `access-${issued}`;
-    liveRefresh.add(`refresh-${issued}`);
-    return Response.json({
-      access_token: liveAccess,
-      token_type: api.tokenType,
-      expires_in: 900,
-      refresh_token: `refresh-${issued}`,
-      scope: "jobs:save fill:read",
-    });
-  };
-  const endEverything = () => {
-    liveRefresh.clear();
-    liveAccess = "";
-  };
-
-  const fetch = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(
-    async (url, init = {}) => {
-      const form = new URLSearchParams(init.body instanceof URLSearchParams ? init.body : "");
-      const headers = new Headers(init.headers);
-      api.calls.push({ url, method: init.method ?? "GET", form, headers });
-      const path = url.slice(API.length);
-      if (path === "/oauth/token") {
-        if (form.get("client_id") !== "careeros-extension")
-          return Response.json({ error: "invalid_client" }, { status: 400 });
-        if (form.get("grant_type") === "authorization_code") {
-          const good =
-            form.get("code") === "code-1" &&
-            form.get("redirect_uri") === REDIRECT &&
-            (await codeChallengeS256(form.get("code_verifier") ?? "")) === challenge;
-          return good ? tokens() : Response.json({ error: "invalid_grant" }, { status: 400 });
-        }
-        const old = form.get("refresh_token") ?? "";
-        if (!liveRefresh.delete(old)) {
-          // An old refresh token used again ends the whole sign-in, as on the real server.
-          endEverything();
-          return Response.json({ error: "invalid_grant" }, { status: 400 });
-        }
-        return tokens();
-      }
-      if (path === "/oauth/revoke") {
-        endEverything();
-        return new Response(null, { status: 200 });
-      }
-      if (path === "/api/v1/me") {
-        const forced = api.meAnswers.shift();
-        const good =
-          liveAccess && headers.get("authorization") === `${api.tokenType} ${liveAccess}`;
-        if (forced === 401 || !good) return new Response(null, { status: 401 });
-        return Response.json({ email: "ravi@example.com", name: "Ravi" });
-      }
-      return new Response(null, { status: 404 });
-    },
-  );
-
-  const session = new Map<string, unknown>();
-  const store = {
-    get: async (key: string) => (session.has(key) ? { [key]: session.get(key) } : {}),
-    set: async (items: Record<string, unknown>) => {
-      for (const [key, value] of Object.entries(items)) session.set(key, value);
-    },
-    remove: async (key: string) => void session.delete(key),
-  };
-
-  type Launch = (details: { url: string; interactive: boolean }) => Promise<string | undefined>;
-  const launchWebAuthFlow = vi.fn<Launch>(async ({ url }) => {
-    api.authorizeUrl = new URL(url);
-    challenge = api.authorizeUrl.searchParams.get("code_challenge") ?? "";
-    const state = api.authorizeUrl.searchParams.get("state") ?? "";
-    return `${REDIRECT}?${new URLSearchParams(api.answer(state))}`;
-  });
-
-  const auth = createAuth({ api: API, redirectUrl: REDIRECT, launchWebAuthFlow, session: store });
-  const ask = (type: string, sender: object = popup) =>
-    authReply({ type }, sender, EXTENSION_URL, auth);
-  const grants = (type: string) => api.calls.filter((c) => c.form.get("grant_type") === type);
-  const meCalls = () => api.calls.filter((c) => c.url === `${API}/api/v1/me`);
-  return { api, ask, fetch, session, launchWebAuthFlow, grants, meCalls };
-}
+import { MESSAGES } from "./auth";
+import {
+  API,
+  contentScript,
+  EXTENSION_ID,
+  fakeApi,
+  otherExtension,
+  popupInTab,
+  REDIRECT,
+} from "./fake-api";
 
 let server: ReturnType<typeof fakeApi>;
 beforeEach(() => {

@@ -1,7 +1,9 @@
 import type { ProfileSnapshot } from "@careeros/fill-core";
 
-// A made-up person so the shell can be tried. The real profile arrives once extension sign-in
-// exists on the backend; until then nothing about the user is read or stored.
+// A made-up person so filling can be tried in development and test builds only; production builds
+// leave filling out until the real profile can be read from CareerOS.
+export const SAMPLE_LABEL = "Sample data (Ravi Kumar), not your profile. Don't submit.";
+
 export const SAMPLE_PROFILE: ProfileSnapshot = {
   firstName: "Ravi",
   lastName: "Kumar",

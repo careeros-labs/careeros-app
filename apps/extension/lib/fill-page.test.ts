@@ -105,11 +105,13 @@ describe("showPanel", () => {
     expect(text).toMatch(/Sure/);
     expect(text).toMatch(/Check/);
     expect(text).toMatch(/Unknown/);
-    expect(text).toMatch(/sample profile/i);
+    expect(text).toContain("Sample data (Ravi Kumar), not your profile. Don't submit.");
     const fill = [...root.querySelectorAll("button")].find((b) => b.textContent === "Fill");
     fill?.click();
     expect(byId<HTMLInputElement>("fn").value).toBe("Ravi");
     expect(root.textContent).toMatch(/Filled 3 fields/);
+    // The warning stays after filling.
+    expect(root.textContent).toContain("not your profile. Don't submit.");
   });
 
   it("shows page text as text, never as HTML", () => {
