@@ -1143,6 +1143,51 @@
         "title": "ErrorOut",
         "type": "object"
       },
+      "EventIn": {
+        "additionalProperties": false,
+        "description": "A note, a follow-up you sent, a reply you got, or \"remind me on\" a later day.",
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "remind_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remind On"
+          },
+          "type": {
+            "enum": [
+              "note",
+              "follow_up_sent",
+              "reply_received",
+              "follow_up_snoozed"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "EventIn",
+        "type": "object"
+      },
       "ExportControlFact": {
         "properties": {
           "confidence": {
@@ -1446,6 +1491,102 @@
           "text"
         ],
         "title": "FitReason",
+        "type": "object"
+      },
+      "FollowUpListOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/FollowUpOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "FollowUpListOut",
+        "type": "object"
+      },
+      "FollowUpOut": {
+        "properties": {
+          "application_id": {
+            "format": "uuid",
+            "title": "Application Id",
+            "type": "string"
+          },
+          "due_on": {
+            "format": "date",
+            "title": "Due On",
+            "type": "string"
+          },
+          "job": {
+            "$ref": "#/components/schemas/ApplicationJobOut"
+          },
+          "last_activity_at": {
+            "format": "date-time",
+            "title": "Last Activity At",
+            "type": "string"
+          },
+          "reason": {
+            "enum": [
+              "follow_up",
+              "maybe_ghosted"
+            ],
+            "title": "Reason",
+            "type": "string"
+          },
+          "stage": {
+            "enum": [
+              "saved",
+              "applied",
+              "submitted_by_vendor",
+              "screening",
+              "assessment",
+              "interview",
+              "offer",
+              "negotiating",
+              "accepted",
+              "rejected",
+              "withdrawn",
+              "ghosted"
+            ],
+            "title": "Stage",
+            "type": "string"
+          }
+        },
+        "required": [
+          "application_id",
+          "stage",
+          "job",
+          "reason",
+          "due_on",
+          "last_activity_at"
+        ],
+        "title": "FollowUpOut",
+        "type": "object"
+      },
+      "FollowUpWaits": {
+        "additionalProperties": false,
+        "description": "Days of silence before a follow-up is due, and before \"maybe ghosted\" is suggested.",
+        "properties": {
+          "follow_up_days": {
+            "default": 7,
+            "maximum": 60.0,
+            "minimum": 1.0,
+            "title": "Follow Up Days",
+            "type": "integer"
+          },
+          "ghost_days": {
+            "default": 21,
+            "maximum": 90.0,
+            "minimum": 7.0,
+            "title": "Ghost Days",
+            "type": "integer"
+          }
+        },
+        "title": "FollowUpWaits",
         "type": "object"
       },
       "HTTPValidationError": {
@@ -4009,6 +4150,150 @@
         "title": "TextFact",
         "type": "object"
       },
+      "TimelineEventOut": {
+        "properties": {
+          "actor": {
+            "title": "Actor",
+            "type": "string"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "from_stage": {
+            "anyOf": [
+              {
+                "enum": [
+                  "saved",
+                  "applied",
+                  "submitted_by_vendor",
+                  "screening",
+                  "assessment",
+                  "interview",
+                  "offer",
+                  "negotiating",
+                  "accepted",
+                  "rejected",
+                  "withdrawn",
+                  "ghosted"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Stage"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "remind_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remind On"
+          },
+          "round_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Round Id"
+          },
+          "to_stage": {
+            "anyOf": [
+              {
+                "enum": [
+                  "saved",
+                  "applied",
+                  "submitted_by_vendor",
+                  "screening",
+                  "assessment",
+                  "interview",
+                  "offer",
+                  "negotiating",
+                  "accepted",
+                  "rejected",
+                  "withdrawn",
+                  "ghosted"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To Stage"
+          },
+          "type": {
+            "enum": [
+              "stage_changed",
+              "round_added",
+              "note",
+              "follow_up_sent",
+              "reply_received",
+              "follow_up_snoozed"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "at",
+          "actor",
+          "from_stage",
+          "to_stage",
+          "note",
+          "remind_on",
+          "round_id"
+        ],
+        "title": "TimelineEventOut",
+        "type": "object"
+      },
+      "TimelineOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TimelineEventOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "TimelineOut",
+        "type": "object"
+      },
       "TokenOut": {
         "properties": {
           "access_token": {
@@ -4616,6 +4901,117 @@
         ]
       }
     },
+    "/api/v1/applications/{application_id}/events": {
+      "post": {
+        "description": "Add a note, \"I sent a follow-up\", \"they replied\", or \"remind me on\" a day (follow_up_snoozed\nwith remind_on, at most 60 days ahead). Never changes the stage: that is updateApplication.\nOptional Idempotency-Key (a UUID): the same key again gives the first row, 200 and\nIdempotent-Replayed: true; the same key with another request is 422 idempotency_key_reused.",
+        "operationId": "addApplicationEvent",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Application Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EventIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimelineEventOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Add Event",
+        "tags": [
+          "applications"
+        ]
+      }
+    },
     "/api/v1/applications/{application_id}/rounds": {
       "get": {
         "description": "All rounds of one application, soonest first.",
@@ -4789,6 +5185,90 @@
         "summary": "Create Round",
         "tags": [
           "interviews"
+        ]
+      }
+    },
+    "/api/v1/applications/{application_id}/timeline": {
+      "get": {
+        "description": "Every row of the application's history, newest first: stage changes, notes, follow-ups\nsent, replies, snoozes and interview rounds added. Rows are never changed or removed.",
+        "operationId": "getApplicationTimeline",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Application Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimelineOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Get Timeline",
+        "tags": [
+          "applications"
         ]
       }
     },
@@ -5128,6 +5608,169 @@
         "summary": "Update Document Change",
         "tags": [
           "tailor"
+        ]
+      }
+    },
+    "/api/v1/follow-ups": {
+      "get": {
+        "description": "Applications to follow up on today, oldest due first. reason follow_up: applied, submitted\nby vendor or screening, quiet for follow_up_days, and no follow-up sent or reply since the\nstage began. reason maybe_ghosted: applied through interview, quiet for ghost_days; only a\nsuggestion, the stage changes only when the person moves it (updateApplication). Mark one done\nor snooze it with addApplicationEvent (follow_up_sent, follow_up_snoozed).",
+        "operationId": "listFollowUps",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowUpListOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "List Follow Ups",
+        "tags": [
+          "follow-ups"
+        ]
+      }
+    },
+    "/api/v1/follow-ups/settings": {
+      "get": {
+        "description": "The person's own waits; 7 and 21 days until changed.",
+        "operationId": "getFollowUpSettings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowUpWaits"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Get Settings",
+        "tags": [
+          "follow-ups"
+        ]
+      },
+      "put": {
+        "operationId": "putFollowUpSettings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FollowUpWaits"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowUpWaits"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Put Settings",
+        "tags": [
+          "follow-ups"
         ]
       }
     },
