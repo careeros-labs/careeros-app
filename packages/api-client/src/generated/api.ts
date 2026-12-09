@@ -409,6 +409,77 @@ export interface CapturedPostingIn {
   title?: string | null;
 }
 
+/**
+ * Empty parts are filled from the confirmed stories it is built from.
+ */
+export interface CaseStudyIn {
+  approach?: string | null;
+  built?: string | null;
+  /** @maxItems 20 */
+  evidence_ids: string[];
+  learned?: string | null;
+  problem?: string | null;
+  result?: string | null;
+  /**
+     * @maxItems 30
+     * @items.minLength 1
+     * @items.maxLength 200
+     */
+  skills?: string[];
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  title: string;
+  /** A public link to the work: http or https only */
+  url?: string | null;
+}
+
+export interface CaseStudyOut {
+  approach?: string | null;
+  built?: string | null;
+  created_at: string;
+  evidence_ids: string[];
+  id: string;
+  learned?: string | null;
+  problem?: string | null;
+  result?: string | null;
+  /**
+     * @maxItems 30
+     * @items.minLength 1
+     * @items.maxLength 200
+     */
+  skills?: string[];
+  title: string;
+  updated_at: string;
+  /** A public link to the work: http or https only */
+  url?: string | null;
+  version: number;
+}
+
+export interface CaseStudyListOut {
+  /** Oldest first */
+  items: CaseStudyOut[];
+}
+
+export interface CaseStudyPatch {
+  approach?: string | null;
+  built?: string | null;
+  evidence_ids?: string[] | null;
+  learned?: string | null;
+  problem?: string | null;
+  result?: string | null;
+  /**
+     * @maxItems 30
+     * @items.minLength 1
+     * @items.maxLength 200
+     */
+  skills?: string[];
+  title?: string | null;
+  /** A public link to the work: http or https only */
+  url?: string | null;
+}
+
 export type ChangeOutStatus = typeof ChangeOutStatus[keyof typeof ChangeOutStatus];
 
 
@@ -6383,6 +6454,334 @@ export const usePutAutopilotSettings = <TError = ErrorOut,
         TContext
       > => {
       return useMutation(getPutAutopilotSettingsMutationOptions(options), queryClient);
+    }
+
+export const getListCaseStudiesUrl = () => {
+
+
+
+
+  return `/api/v1/case-studies`
+}
+
+/**
+ * @summary List Case Studies
+ */
+export const listCaseStudies = async ( options?: Parameters<typeof apiFetch>[1]): Promise<CaseStudyListOut> => {
+
+  return apiFetch<CaseStudyListOut>(getListCaseStudiesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListCaseStudiesQueryKey = () => {
+    return [
+    `/api/v1/case-studies`
+    ] as const;
+    }
+
+
+export const getListCaseStudiesQueryOptions = <TData = Awaited<ReturnType<typeof listCaseStudies>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCaseStudies>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListCaseStudiesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listCaseStudies>>> = ({ signal }) => listCaseStudies({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listCaseStudies>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListCaseStudiesQueryResult = NonNullable<Awaited<ReturnType<typeof listCaseStudies>>>
+export type ListCaseStudiesQueryError = ErrorOut
+
+
+/** @summary List Case Studies */
+export function useListCaseStudies<TData = Awaited<ReturnType<typeof listCaseStudies>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCaseStudies>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listCaseStudies>>,
+          TError,
+          Awaited<ReturnType<typeof listCaseStudies>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Case Studies */
+export function useListCaseStudies<TData = Awaited<ReturnType<typeof listCaseStudies>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCaseStudies>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listCaseStudies>>,
+          TError,
+          Awaited<ReturnType<typeof listCaseStudies>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Case Studies */
+export function useListCaseStudies<TData = Awaited<ReturnType<typeof listCaseStudies>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCaseStudies>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Case Studies */
+export function useListCaseStudies<TData = Awaited<ReturnType<typeof listCaseStudies>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCaseStudies>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListCaseStudiesQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateCaseStudyUrl = () => {
+
+
+
+
+  return `/api/v1/case-studies`
+}
+
+/**
+ * Built from your own confirmed stories (422 evidence_not_confirmed otherwise); empty parts
+ * are filled from them.
+ * @summary Create Case Study
+ */
+export const createCaseStudy = async (caseStudyIn: CaseStudyIn, options?: Parameters<typeof apiFetch>[1]): Promise<CaseStudyOut> => {
+
+  return apiFetch<CaseStudyOut>(getCreateCaseStudyUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(caseStudyIn)
+  }
+);}
+
+
+
+
+
+export const getCreateCaseStudyMutationKey = () => ['createCaseStudy'] as const;
+
+export const getCreateCaseStudyMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCaseStudy>>, TError,CreateCaseStudyMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createCaseStudy>>, TError,CreateCaseStudyMutationVariables, TContext> => {
+
+const mutationKey = getCreateCaseStudyMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createCaseStudy>>, CreateCaseStudyMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createCaseStudy(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateCaseStudyMutationResult = NonNullable<Awaited<ReturnType<typeof createCaseStudy>>>
+    export type CreateCaseStudyMutationBody = CaseStudyIn
+    export type CreateCaseStudyMutationError = ErrorOut
+    export type CreateCaseStudyMutationVariables = {data: CaseStudyIn}
+
+    /**
+ * Built from your own confirmed stories (422 evidence_not_confirmed otherwise); empty parts
+ * are filled from them.
+ * @summary Create Case Study
+ */
+export const useCreateCaseStudy = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCaseStudy>>, TError,CreateCaseStudyMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createCaseStudy>>,
+        TError,
+        CreateCaseStudyMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateCaseStudyMutationOptions(options), queryClient);
+    }
+
+export const getDeleteCaseStudyUrl = (caseStudyId: string,) => {
+
+
+
+
+  return `/api/v1/case-studies/${caseStudyId}`
+}
+
+/**
+ * @summary Delete Case Study
+ */
+export const deleteCaseStudy = async (caseStudyId: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getDeleteCaseStudyUrl(caseStudyId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteCaseStudyMutationKey = () => ['deleteCaseStudy'] as const;
+
+export const getDeleteCaseStudyMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteCaseStudy>>, TError,DeleteCaseStudyMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteCaseStudy>>, TError,DeleteCaseStudyMutationVariables, TContext> => {
+
+const mutationKey = getDeleteCaseStudyMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteCaseStudy>>, DeleteCaseStudyMutationVariables> = (props) => {
+          const {caseStudyId} = props ?? {};
+
+          return  deleteCaseStudy(caseStudyId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteCaseStudyMutationResult = NonNullable<Awaited<ReturnType<typeof deleteCaseStudy>>>
+
+    export type DeleteCaseStudyMutationError = ErrorOut
+    export type DeleteCaseStudyMutationVariables = {caseStudyId: string}
+
+    /** @summary Delete Case Study */
+export const useDeleteCaseStudy = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteCaseStudy>>, TError,DeleteCaseStudyMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteCaseStudy>>,
+        TError,
+        DeleteCaseStudyMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteCaseStudyMutationOptions(options), queryClient);
+    }
+
+export const getUpdateCaseStudyUrl = (caseStudyId: string,) => {
+
+
+
+
+  return `/api/v1/case-studies/${caseStudyId}`
+}
+
+/**
+ * Edit any part. An older If-Match gives 409.
+ * @summary Update Case Study
+ */
+export const updateCaseStudy = async (caseStudyId: string,
+    caseStudyPatch: CaseStudyPatch, options?: Parameters<typeof apiFetch>[1]): Promise<CaseStudyOut> => {
+
+  return apiFetch<CaseStudyOut>(getUpdateCaseStudyUrl(caseStudyId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(caseStudyPatch)
+  }
+);}
+
+
+
+
+
+export const getUpdateCaseStudyMutationKey = () => ['updateCaseStudy'] as const;
+
+export const getUpdateCaseStudyMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCaseStudy>>, TError,UpdateCaseStudyMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateCaseStudy>>, TError,UpdateCaseStudyMutationVariables, TContext> => {
+
+const mutationKey = getUpdateCaseStudyMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateCaseStudy>>, UpdateCaseStudyMutationVariables> = (props) => {
+          const {caseStudyId,data} = props ?? {};
+
+          return  updateCaseStudy(caseStudyId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateCaseStudyMutationResult = NonNullable<Awaited<ReturnType<typeof updateCaseStudy>>>
+    export type UpdateCaseStudyMutationBody = CaseStudyPatch
+    export type UpdateCaseStudyMutationError = ErrorOut
+    export type UpdateCaseStudyMutationVariables = {caseStudyId: string;data: CaseStudyPatch}
+
+    /**
+ * Edit any part. An older If-Match gives 409.
+ * @summary Update Case Study
+ */
+export const useUpdateCaseStudy = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCaseStudy>>, TError,UpdateCaseStudyMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateCaseStudy>>,
+        TError,
+        UpdateCaseStudyMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateCaseStudyMutationOptions(options), queryClient);
     }
 
 export const getListContractsUrl = (params?: ListContractsParams,) => {

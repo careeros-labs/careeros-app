@@ -93,3 +93,45 @@ class EvidenceListOut(BaseModel):
 class ImportOut(BaseModel):
     made: int = Field(description="New drafts; each needs the person's confirmation")
     message: str
+
+
+class CaseStudyText(BaseModel):
+    """CO-PORT-01: problem -> approach -> what I built -> result -> what I learned."""
+
+    model_config = ConfigDict(extra="forbid")
+    title: Name | None = None
+    problem: Text | None = None
+    approach: Text | None = None
+    built: Text | None = None
+    result: Text | None = None
+    learned: Text | None = None
+    skills: Annotated[list[Name], Field(max_length=30)] = []
+    url: (
+        Annotated[str, StringConstraints(strip_whitespace=True, pattern=r"^https?://\S{1,290}$")]
+        | None
+    ) = Field(default=None, description="A public link to the work: http or https only")
+
+
+class CaseStudyIn(CaseStudyText):
+    """Empty parts are filled from the confirmed stories it is built from."""
+
+    title: Name
+    evidence_ids: Annotated[list[UUID], Field(max_length=20)]
+
+
+class CaseStudyPatch(CaseStudyText):
+    evidence_ids: Annotated[list[UUID], Field(max_length=20)] | None = None
+
+
+class CaseStudyOut(CaseStudyText):
+    model_config = ConfigDict(extra="ignore")
+    id: UUID
+    title: str
+    evidence_ids: list[UUID]
+    version: int
+    created_at: datetime
+    updated_at: datetime
+
+
+class CaseStudyListOut(BaseModel):
+    items: list[CaseStudyOut] = Field(description="Oldest first")

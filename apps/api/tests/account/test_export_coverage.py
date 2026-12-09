@@ -198,3 +198,19 @@ async def test_h12_export_holds_the_evidence_opened(
     who = Principal(world.ravi.user_id, world.ravi.workspace_id, b"")
     data = json.loads(await build_export(app_pool, KEK, who, datetime.now(UTC)))
     assert action in [item["action"] for item in data["evidence"]]
+
+
+@pytest.mark.anyio
+async def test_h12_export_holds_the_case_studies_opened(
+    app_pool: AsyncConnectionPool, world: World
+) -> None:
+    title = f"Faster loads {uuid7().hex[-8:]}"
+    with signed_in_client("ravi@example.com") as client:
+        story = client.post("/api/v1/evidence", json={"action": "Rewrote the joins."}).json()
+        made = client.post(
+            "/api/v1/case-studies", json={"title": title, "evidence_ids": [story["id"]]}
+        )
+        assert made.status_code == 201, made.text
+    who = Principal(world.ravi.user_id, world.ravi.workspace_id, b"")
+    data = json.loads(await build_export(app_pool, KEK, who, datetime.now(UTC)))
+    assert title in [study["title"] for study in data["case_studies"]]

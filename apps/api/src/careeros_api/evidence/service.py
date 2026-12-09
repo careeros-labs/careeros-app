@@ -44,6 +44,11 @@ def seal_story(dek: bytes, who: Principal, row_id: UUID, story: dict[str, Any]) 
     return _seal(dek, who, row_id, story)
 
 
+async def items_by_id(conn: AsyncConnection, dek: bytes, who: Principal) -> dict[UUID, EvidenceOut]:
+    """Every item of the person, opened, inside the caller's transaction."""
+    return {row["id"]: _out(dek, who, row) for row in await _rows(conn, who)}
+
+
 async def actions_in(conn: AsyncConnection, dek: bytes, who: Principal) -> list[str]:
     """The "what you did" text of every item the person has, opened, inside the caller's
     transaction (the importer holds its lock around this read and its inserts)."""
