@@ -11,7 +11,7 @@ deleting the application deletes its proof.
 from alembic import op
 
 revision = "0092"
-down_revision = "0045"
+down_revision = "0091"
 
 SQL = """
 SET LOCAL lock_timeout = '5s';

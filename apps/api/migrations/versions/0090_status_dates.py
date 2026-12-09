@@ -8,7 +8,7 @@ No document numbers are stored. Days left and warnings are worked out on read, n
 from alembic import op
 
 revision = "0090"
-down_revision = "0046"
+down_revision = "0033"
 
 SQL = """
 SET LOCAL lock_timeout = '5s';

@@ -96,3 +96,17 @@ async def approve(pool: AsyncConnectionPool, who: Principal, body: PlanIn) -> Pl
     if row is None:
         raise RuntimeError("the new plan row was not returned")
     return PlanOut(shares=shares, approved_at=row[0])
+
+
+async def export_plans(pool: AsyncConnectionPool, who: Principal) -> list[dict[str, Any]]:
+    """Every approved split, oldest first, for "Download everything"."""
+    async with (
+        scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn,
+        conn.cursor(row_factory=dict_row) as cur,
+    ):
+        await cur.execute(
+            "SELECT shares, approved_at FROM channel_plans"
+            " WHERE workspace_id = %s AND user_id = %s ORDER BY approved_at, id",
+            (who.workspace_id, who.user_id),
+        )
+        return [PlanOut(**row).model_dump(mode="json") for row in await cur.fetchall()]

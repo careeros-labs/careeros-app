@@ -166,3 +166,22 @@ async def test_d7_export_holds_the_receipts_opened(
     assert marker in by_kind["posting"]["body"]["title"]
     assert by_kind["confirmation_text"]["body"] == words
     assert base64.b64decode(by_kind["file"]["body_base64"]) == png
+
+
+@pytest.mark.anyio
+async def test_j4b_export_holds_every_approved_split(
+    app_pool: AsyncConnectionPool, world: World
+) -> None:
+    split = {
+        "direct_employer": 30,
+        "staffing_vendor": 40,
+        "vendor_mail": 20,
+        "referral": 5,
+        "other": 5,
+    }
+    with signed_in_client("ravi@example.com") as client:
+        made = client.post("/api/v1/insights/channels/plan", json={"shares": split})
+        assert made.status_code == 201, made.text
+    who = Principal(world.ravi.user_id, world.ravi.workspace_id, b"")
+    data = json.loads(await build_export(app_pool, KEK, who, datetime.now(UTC)))
+    assert split in [plan["shares"] for plan in data["channel_plans"]]

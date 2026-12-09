@@ -5,7 +5,7 @@ changed. The newest row is the plan in force; with none, the default split appli
 from alembic import op
 
 revision = "0093"
-down_revision = "0046"
+down_revision = "0092"
 
 SQL = """
 SET LOCAL lock_timeout = '5s';
