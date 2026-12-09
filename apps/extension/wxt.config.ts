@@ -8,8 +8,8 @@ export default defineConfig({
   manifest: {
     name: "CareerOS",
     description:
-      "Fill job application forms with your CareerOS profile. You check every answer and click Submit yourself.",
-    permissions: ["activeTab"],
+      "Fill job application forms with your CareerOS profile and preview job pages to save. You check every answer and click Submit yourself.",
+    permissions: ["activeTab", "scripting"],
     host_permissions: ATS_HOSTS,
   },
 });

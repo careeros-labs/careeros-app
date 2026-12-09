@@ -15,12 +15,20 @@
         font: inherit;
         min-height: 32px;
         width: 100%;
+        margin-bottom: 8px;
+      }
+      dt {
+        font-weight: 600;
+      }
+      dd {
+        margin: 0 0 6px;
       }
     </style>
   </head>
   <body>
     <button id="fill" type="button">Fill this page</button>
-    <p id="status" role="status"></p>
+    <button id="save" type="button">Save this job</button>
+    <div id="status" role="status"></div>
     <script type="module" src="./main.ts"></script>
   </body>
 </html>
