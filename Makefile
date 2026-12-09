@@ -34,7 +34,10 @@ gen:              ## write the API contract from FastAPI, then regenerate the ty
 	$(UV) run python -m careeros_api.export_openapi ../../packages/schema/openapi.json
 	pnpm --dir packages/api-client gen
 
-check: check-api check-web check-packages check-extension check-contract check-licenses   ## the gate: must pass before every commit
+check: check-markers check-api check-web check-packages check-extension check-contract check-licenses   ## the gate: must pass before every commit
+
+check-markers:    ## fails when a merge left a conflict marker in any tracked file
+	! git grep -nE '^(<<<<<<<|>>>>>>>) ' -- .
 
 check-api:
 	$(UV) run ruff check .
