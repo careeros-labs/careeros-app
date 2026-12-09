@@ -24,6 +24,8 @@ export const server = setupServer(
   // No interviews and no job boards, unless a test says otherwise.
   http.get("/api/v1/interviews", () => HttpResponse.json({ items: [] })),
   http.get("/api/v1/sources/health", () => HttpResponse.json([])),
+  // No saved Applications views, unless a test says otherwise.
+  http.get("/api/v1/applications/views", () => HttpResponse.json([])),
 );
 beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 afterEach(() => {

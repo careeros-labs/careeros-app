@@ -3,6 +3,8 @@ import type {
   ApplicationCreateIn,
   ApplicationOut,
   ApplicationUpdateIn,
+  ApplicationViewIn,
+  ApplicationViewOut,
   BulkResult,
   BulkUpdateIn,
   ContactDetails,
@@ -33,6 +35,7 @@ const JOBS = [...TEST_JOBS, CONTRACT_JOB];
 
 // Saved jobs live only in this page's memory, so a reload starts empty.
 const saved = new Map<string, ApplicationOut>();
+const views = new Map<string, ApplicationViewOut>();
 
 // shortcut: the mock does not check the stage rules; the real API does.
 function bulkChange(body: BulkUpdateIn, item: BulkUpdateIn["items"][number]): BulkResult {
@@ -209,6 +212,26 @@ export const worker = setupWorker(
     const body = (await request.json()) as BulkUpdateIn;
     return HttpResponse.json({ results: body.items.map((item) => bulkChange(body, item)) });
   }),
+  http.get("/api/v1/applications/views", () =>
+    HttpResponse.json([...views.values()].sort((a, b) => a.name.localeCompare(b.name))),
+  ),
+  http.post("/api/v1/applications/views", async ({ request }) => {
+    const body = (await request.json()) as ApplicationViewIn;
+    const before = [...views.values()].find((v) => v.name === body.name);
+    const view = {
+      id: before?.id ?? crypto.randomUUID(),
+      name: body.name,
+      settings: body.settings,
+      updated_at: new Date().toISOString(),
+    };
+    views.set(view.id, view);
+    return HttpResponse.json(view, { status: before ? 200 : 201 });
+  }),
+  http.delete("/api/v1/applications/views/:id", ({ params }) =>
+    views.delete(String(params.id))
+      ? new HttpResponse(null, { status: 204 })
+      : HttpResponse.json({ error: { code: "not_found", message: "" } }, { status: 404 }),
+  ),
   http.patch("/api/v1/applications/:id", async ({ request, params }) => {
     const current = [...saved.values()].find((a) => a.id === params.id);
     if (!current)

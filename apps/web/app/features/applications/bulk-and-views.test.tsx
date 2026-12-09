@@ -1,5 +1,10 @@
-import type { ApplicationListOut, BulkResult, BulkUpdateIn } from "@careeros/api-client";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import type {
+  ApplicationListOut,
+  ApplicationViewOut,
+  BulkResult,
+  BulkUpdateIn,
+} from "@careeros/api-client";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse, delay, http } from "msw";
 import { describe, expect, it } from "vitest";
 
@@ -180,6 +185,102 @@ describe("Applications bulk edit", () => {
     expect(asked.at(-1)?.get("archived")).toBe("true");
     expect(screen.queryByRole("columnheader", { name: "Company" })).toBeNull();
     expect(screen.getByRole("cell", { name: "referral" })).toBeTruthy();
+  });
+});
+
+const waitingView: ApplicationViewOut = {
+  id: "0193b0a0-0000-7000-8000-0000000000v1",
+  name: "Waiting longest",
+  settings: {
+    tab: "active",
+    layout: "board",
+    tag: null,
+    archived: false,
+    sort: "changed_asc",
+    columns: ["company", "stage", "changed", "interviews", "tags"],
+  },
+  updated_at: "2026-12-09T10:00:00Z",
+};
+
+function viewsReturn(views: ApplicationViewOut[] | number) {
+  server.use(
+    http.get("/api/v1/applications/views", async () => {
+      await delay(50);
+      return typeof views === "number"
+        ? HttpResponse.json({ error: { code: "internal", message: "" } }, { status: views })
+        : HttpResponse.json(views);
+    }),
+  );
+}
+
+describe("Applications saved views", () => {
+  it("shows loading, then the empty line", async () => {
+    listReturns(applicationPage([ravisJob]));
+    viewsReturn([]);
+    open();
+    expect(screen.getByText("Loading saved views…")).toBeTruthy();
+    expect(await screen.findByText("No saved views yet. Save the one you see.")).toBeTruthy();
+  });
+
+  it("shows an error with a retry", async () => {
+    listReturns(applicationPage([ravisJob]));
+    viewsReturn(500);
+    open();
+    const region = screen.getByRole("region", { name: "Saved views" });
+    expect((await within(region).findByRole("alert")).textContent).toContain(
+      "Saved views could not be loaded.",
+    );
+    viewsReturn([waitingView]);
+    fireEvent.click(within(region).getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("option", { name: "Waiting longest" })).toBeTruthy();
+  });
+
+  it("opens a saved view by putting its settings in the address, and deletes it", async () => {
+    listReturns(applicationPage([ravisJob]));
+    viewsReturn([waitingView]);
+    let deleted = "";
+    server.use(
+      http.delete("/api/v1/applications/views/:id", ({ params }) => {
+        deleted = String(params.id);
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    open();
+    fireEvent.change(await screen.findByRole("combobox", { name: "Saved view" }), {
+      target: { value: waitingView.id },
+    });
+    await waitFor(() => expect(address()).toBe("/applications?view=board&sort=changed_asc"));
+    fireEvent.click(screen.getByRole("button", { name: "Delete “Waiting longest”" }));
+    await waitFor(() => expect(deleted).toBe(waitingView.id));
+  });
+
+  it("saves what the page shows under a name", async () => {
+    listReturns(applicationPage([ravisJob]));
+    let body: unknown;
+    server.use(
+      http.post("/api/v1/applications/views", async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json({ ...waitingView, name: "Closed" }, { status: 201 });
+      }),
+    );
+    open("/applications?tab=closed&tag=referral");
+    fireEvent.change(await screen.findByRole("textbox", { name: "Name for this view" }), {
+      target: { value: "Closed" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save view" }));
+    await waitFor(() =>
+      expect(body).toEqual({
+        name: "Closed",
+        settings: {
+          tab: "closed",
+          layout: "table",
+          tag: "referral",
+          archived: false,
+          sort: "changed_desc",
+          columns: ["company", "stage", "changed", "interviews", "tags"],
+        },
+      }),
+    );
   });
 });
 

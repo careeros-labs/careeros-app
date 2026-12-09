@@ -20,6 +20,7 @@ import { BulkBar } from "./bulk-bar";
 import { InterviewsTab } from "./interviews-tab";
 import { type ListSettings, readSettings } from "./list-settings";
 import { ListFilters } from "./list-filters";
+import { SavedViews } from "./saved-views";
 import { cacheApplication } from "./stage-select";
 import { type Tab, stagesIn } from "./stage-groups";
 
@@ -117,6 +118,7 @@ export function ApplicationsPage() {
   return (
     <>
       <PageHeader title={applications.label} purpose={applications.purpose} />
+      <SavedViews />
       <div className="mb-4 flex flex-wrap items-center gap-4">
         <fieldset className="flex gap-1.5">
           <legend className="sr-only">Show</legend>
