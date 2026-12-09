@@ -1,0 +1,84 @@
+"""Background processes.
+
+python -m careeros_api.worker_main worker      # read boards from the queue
+python -m careeros_api.worker_main scheduler   # queue due boards; one leader at a time
+python -m careeros_api.worker_main add-board https://jobs.lever.co/example --company "Example"
+"""
+
+import argparse
+import asyncio
+import logging
+import sys
+from datetime import timedelta
+
+import psycopg
+
+from careeros_api.platform.db import make_pool
+from careeros_api.platform.worker import queue
+from careeros_api.platform.worker.runner import new_worker_id, work
+from careeros_api.settings import get_settings
+from careeros_api.sources import service
+
+SCHEDULER_EVERY = timedelta(seconds=10)
+LEADER_LEASE = timedelta(seconds=30)
+
+logger = logging.getLogger(__name__)
+
+
+async def run_worker() -> None:
+    settings = get_settings()
+    async with (
+        make_pool(settings.queue_database_url) as queue_pool,
+        make_pool(settings.ingest_database_url) as ingest_pool,
+    ):
+        await work(queue_pool, {service.TASK_KIND: service.make_read_board(ingest_pool)})
+
+
+async def run_scheduler() -> None:
+    """Every 10 s: whoever holds the leader lease queues due boards and sweeps dead leases."""
+    settings = get_settings()
+    me = new_worker_id()
+    async with (
+        make_pool(settings.queue_database_url) as queue_pool,
+        make_pool(settings.ingest_database_url) as ingest_pool,
+    ):
+        while True:
+            try:
+                async with queue_pool.connection() as conn:
+                    leading = await queue.lead(conn, "scheduler", me, LEADER_LEASE) is not None
+                if leading:
+                    await service.enqueue_due_boards(ingest_pool, queue_pool)
+                    async with queue_pool.connection() as conn:
+                        await queue.sweep(conn)
+            except (psycopg.Error, OSError) as exc:  # e.g. the database restarts; keep going
+                logger.warning("scheduler.loop_error", extra={"error": type(exc).__name__})
+            await asyncio.sleep(SCHEDULER_EVERY.total_seconds())
+
+
+async def run_add_board(url: str, company: str, tier: str) -> None:
+    async with make_pool(get_settings().ingest_database_url, max_size=1) as pool:
+        board_id = await service.add_board(pool, url, company, tier)
+    sys.stdout.write(f"Board added: {board_id}\n")
+
+
+def main() -> None:
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+    parser = argparse.ArgumentParser(prog="careeros-worker")
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("worker", help="read boards from the queue")
+    commands.add_parser("scheduler", help="queue due boards")
+    add = commands.add_parser("add-board", help="add a Greenhouse, Lever or Ashby board")
+    add.add_argument("url")
+    add.add_argument("--company", required=True)
+    add.add_argument("--tier", default="normal", choices=sorted(service.READ_EVERY))
+    args = parser.parse_args()
+    if args.command == "worker":
+        asyncio.run(run_worker())
+    elif args.command == "scheduler":
+        asyncio.run(run_scheduler())
+    else:
+        asyncio.run(run_add_board(args.url, args.company, args.tier))
+
+
+if __name__ == "__main__":
+    main()

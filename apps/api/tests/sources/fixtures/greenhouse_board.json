@@ -1,0 +1,9 @@
+{"jobs": [
+  {"id": 4012001, "title": "Senior Data Engineer", "absolute_url": "https://boards.greenhouse.io/examplebank/jobs/4012001",
+   "location": {"name": "Remote - United States"}, "first_published": "2026-12-01T15:04:05-05:00",
+   "updated_at": "2026-12-08T09:00:00-05:00", "internal_job_id": 77,
+   "content": "&lt;p&gt;Build &lt;strong&gt;pipelines&lt;/strong&gt; on AWS.&lt;/p&gt;&lt;ul&gt;&lt;li&gt;Python&lt;/li&gt;&lt;li&gt;Spark&lt;/li&gt;&lt;/ul&gt;"},
+  {"id": 4012002, "title": "Business Analyst", "absolute_url": "https://boards.greenhouse.io/examplebank/jobs/4012002",
+   "location": {"name": "New York, NY"}, "updated_at": "2026-12-08T09:00:00-05:00",
+   "content": "&lt;p&gt;Work with the risk team.&lt;/p&gt;"}
+], "meta": {"total": 2}}

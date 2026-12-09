@@ -1,0 +1,210 @@
+"""Turn what a source said into facts with proof. No proof means "unknown", never a guess."""
+
+import hashlib
+import json
+import re
+from typing import Any
+
+from careeros_api.jobs.schemas import Pay, RawJob
+
+SCHEMA_VERSION = 1
+RULES_VERSION = "source-1"
+UNKNOWN: dict[str, Any] = {"value": "unknown"}
+
+_WORKPLACE = {"remote": "remote", "hybrid": "hybrid", "onsite": "onsite", "on-site": "onsite"}
+# Whole words only: "International" must never read as "intern". First match wins.
+_EMPLOYMENT = tuple(
+    (re.compile(pattern, re.IGNORECASE), value)
+    for pattern, value in (
+        (r"\bcontract[- ]to[- ]hire\b", "contract_to_hire"),
+        (r"\bcontract(or)?\b", "contract"),
+        (r"\bintern(ship)?\b", "internship"),
+        (r"\btemporary\b|\btemp\b", "temporary"),
+        (r"\bpart[- ]?time\b", "part_time"),
+        (r"\bfull[- ]?time\b", "full_time"),
+    )
+)
+# C2C, W2 and 1099 as whole words ("W2Q" and "Suite 10990" are not terms).
+_TAX = re.compile(
+    r"(?<!\w)(?:(?P<c2c>c2c|corp[- ]?(?:to|2)[- ]?corp)|(?P<w2>w-?2)|(?P<t1099>1099))(?![\w-])",
+    re.IGNORECASE,
+)
+_WORDS = re.compile(r"[\w']+")
+# Inside one clause: a refusing word up to 5 words before a term ("not able to work with C2C"), a
+# "not" up to 5 words after it ("C2C is not an option"), or a bare "no" right after it ("C2C: No").
+_NEAR = 5
+_REFUSING = {
+    "no",
+    "none",
+    "not",
+    "non",
+    "nor",
+    "cannot",
+    "unable",
+    "never",
+    "without",
+    "except",
+    "excluding",
+}
+_REFUSE_AFTER = {"not", "cannot", "never"}
+_LIST_WORDS = {"or", "and", "nor", "no", "c2c", "corp", "to", "2", "w", "w2", "1099"}
+# Commas and colons do not end a clause: "Sorry, C2C, 1099 not accepted" is one refusal.
+_CLAUSES = re.compile(r"[;()\[\]]")
+# Title parts split at dashes, bars, commas and brackets; "/" stays inside "C2C/W2".
+_TITLE_PARTS = re.compile(r"[\u2013\u2014|,()\[\]]|\s-\s")
+_TERM_ONLY_WORDS = {"c2c", "corp", "to", "w", "2", "w2", "1099", "only", "or", "and", "ok", "no"}
+_SENTENCES = re.compile(r"(?<=[.!?])\s+|\n")
+_QUOTE_MAX = 240
+_REMOTE = re.compile(r"\bremote\b", re.IGNORECASE)
+# "No remote", "Remote not available", "Non-remote": any of these words anywhere means no proof.
+_NEGATED = re.compile(r"\b(no|not|non)\b", re.IGNORECASE)
+
+
+def to_facts(job: RawJob) -> dict[str, Any]:
+    return {
+        "location": _given(list(job.locations)) if job.locations else UNKNOWN,
+        "workplace": _workplace(job),
+        "employment_type": _employment(job.employment),
+        "tax_terms": _tax_terms("\n".join([*_title_terms(job.title), job.text])),
+        "pay": _pay(job.pay),
+    }
+
+
+def content_hash(job: RawJob) -> bytes:
+    """Changes whenever anything we show about the job changes."""
+    parts = [
+        job.title,
+        job.url,
+        job.apply_url or "",
+        job.text,
+        json.dumps(to_facts(job), sort_keys=True),
+    ]
+    return hashlib.sha256("\x1f".join(parts).encode()).digest()
+
+
+def _given(value: Any, quote: str | None = None) -> dict[str, Any]:
+    return {"value": value, "quote": quote, "source": "source_field", "confidence": 1.0}
+
+
+def _workplace(job: RawJob) -> dict[str, Any]:
+    given = _WORKPLACE.get((job.workplace or "").strip().lower())
+    if given:
+        return _given(given, job.workplace_quote)
+    remote_place = next(
+        (loc for loc in job.locations if _REMOTE.search(loc) and not _NEGATED.search(loc)), None
+    )
+    if remote_place:
+        return {"value": "remote", "quote": remote_place, "source": "rules", "confidence": 0.9}
+    return UNKNOWN
+
+
+def _employment(text: str | None) -> dict[str, Any]:
+    for pattern, value in _EMPLOYMENT:
+        if text and pattern.search(text):
+            return _given(value, text)
+    return UNKNOWN
+
+
+def _tax_terms(text: str) -> dict[str, Any]:
+    """Only terms a sentence plainly allows or refuses. A clause with a refusal that does not
+    clearly point at the term says nothing about it, and a term both allowed and refused is
+    unclear: no proof means unknown, never a guess."""
+    allowed: set[str] = set()
+    refused: set[str] = set()
+    quote = None
+    for sentence in _SENTENCES.split(text):
+        found = False
+        for clause in _CLAUSES.split(sentence):
+            for m in _TAX.finditer(clause):
+                said = _read_term(clause, m)
+                if said is not None:
+                    (refused if said[0] == "refused" else allowed).add(said[1])
+                    found = True
+        if found and quote is None:
+            quote = _quote(sentence.strip(), _TAX.search(sentence))
+    terms = {t for t in allowed if t.removesuffix("_only") not in refused}
+    if "w2_only" in terms:
+        terms.discard("w2")
+    if "c2c" in refused and "c2c" not in allowed:
+        terms.add("no_c2c")
+    if not terms:
+        return UNKNOWN
+    return {"value": sorted(terms), "quote": quote, "source": "rules", "confidence": 0.9}
+
+
+def _title_terms(title: str) -> list[str]:
+    """Title parts that hold nothing but tax terms ("(C2C/W2)", "Only W2"). In "W2 Payroll
+    Specialist" or "C2C Sales Recruiter" the term names the work, not how it is paid."""
+    return [
+        part.strip()
+        for part in _TITLE_PARTS.split(title)
+        if _TAX.search(part) and {w.lower() for w in _WORDS.findall(part)} <= _TERM_ONLY_WORDS
+    ]
+
+
+def _read_term(clause: str, m: re.Match[str]) -> tuple[str, str] | None:
+    """("allowed" or "refused", term) for one mention, or None when the clause is unclear:
+    in a clause with any refusing word, only the terms it plainly points at count."""
+    term = "c2c" if m["c2c"] else "w2" if m["w2"] else "1099"
+    before = list(_WORDS.finditer(clause, 0, m.start()))
+    after = list(_WORDS.finditer(clause, m.end()))
+    next_to = [w[0].lower() for w in before[-1:] + after[:1]]
+    # "Form W-2" is a tax form; "No C2C restrictions" is a double negative we do not guess at.
+    if "form" in next_to or {"restriction", "restrictions"} & set(next_to):
+        return None
+    near = [w for w in before[-_NEAR:] if _is(clause, w, _REFUSING)]
+    near += [w for w in after[:_NEAR] if _is(clause, w, _REFUSE_AFTER)]
+    # A bare "no" right after a term refuses it only when it ends the phrase ("C2C: No"), not in
+    # "C2C, no third-party vendors".
+    near += [w for w in after[:1] if w[0].lower() in ("no", "none") and _ends_phrase(clause, w)]
+    if any(_points_at(clause, w, m) for w in near):
+        return ("refused", term)
+    if any(_is(clause, w, _REFUSING) for w in before + after):
+        return None
+    # "C2C or W2 only" lists two terms; only a lone W2 with "only" next to it is W2 only.
+    alone = len(_TAX.findall(clause)) == 1
+    return ("allowed", "w2_only" if term == "w2" and alone and "only" in next_to else term)
+
+
+def _is(clause: str, word: re.Match[str], refusals: set[str]) -> bool:
+    text = word[0].lower()
+    if text == "not" and clause[word.end() :].lstrip().lower().startswith("only"):
+        return False  # "Not only W2 but also C2C" refuses nothing
+    return text in refusals or text.endswith("n't")
+
+
+def _ends_phrase(clause: str, word: re.Match[str]) -> bool:
+    rest = clause[word.end() :].lstrip()
+    return not rest or rest[0] in ".,;!)"
+
+
+def _points_at(clause: str, word: re.Match[str], term: re.Match[str]) -> bool:
+    """A refusal reaches past a comma only across other terms: "No C2C, 1099 or W2" refuses all
+    three, but in "We do not sponsor, W2 or C2C" the "not" is about sponsoring."""
+    gap = (
+        clause[word.end() : term.start()]
+        if word.start() < term.start()
+        else clause[term.end() : word.start()]
+    )
+    return "," not in gap or all(w.lower() in _LIST_WORDS for w in _WORDS.findall(gap))
+
+
+def _quote(sentence: str, m: re.Match[str] | None) -> str:
+    """The whole sentence, or a window around the term when the sentence is very long."""
+    if len(sentence) <= _QUOTE_MAX or m is None:
+        return sentence
+    start = max(0, m.start() - _QUOTE_MAX // 2)
+    return sentence[start : start + _QUOTE_MAX].strip()
+
+
+def _pay(pay: Pay | None) -> dict[str, Any]:
+    if pay is None or (pay.min is None and pay.max is None):
+        return UNKNOWN
+    value = {
+        "min": None if pay.min is None else str(pay.min),
+        "max": None if pay.max is None else str(pay.max),
+        "currency": pay.currency or "unknown",
+        "period": pay.period,
+        "raw_text": pay.raw_text,
+    }
+    return _given(value, pay.raw_text or None)
