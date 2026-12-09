@@ -6,6 +6,7 @@ import { Chip } from "../../components/chip";
 import { SearchBar } from "../../components/search-bar";
 import { PageHeader } from "../../shell/page-header";
 import { placeById } from "../../shell/places";
+import { AddJob } from "./add-job";
 import { FilterBar } from "./filter-bar";
 import { type JobFilters, hasFilters, readFilters, writeFilters } from "./filters";
 import { JobDetail } from "./job-detail";
@@ -60,6 +61,7 @@ export function JobsPage() {
         />
         <FilterBar filters={filters} onChange={change} />
         <div className="flex flex-wrap items-center gap-2">
+          <AddJob />
           {hasFilters(filters) && (
             <button
               type="button"
