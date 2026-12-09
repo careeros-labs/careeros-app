@@ -5,6 +5,8 @@ Ported from careeros jobs/briefing.py (friction) and rules/effort.json: a take-h
 hours or more that is not said to be paid.
 """
 
+import time
+
 import pytest
 
 from careeros_api.jobs.quality import quality_flags
@@ -100,3 +102,41 @@ def test_a_long_application_is_a_check(text: str) -> None:
 
 def test_a_short_application_is_calm() -> None:
     assert friction("The application takes about 10 minutes.") == {}
+
+
+# One hostile 400,000-character text per new pattern (MAX_TEXT): each repeats what that pattern
+# looks for, with no full stop, so the whole text is one sentence.
+HOSTILE = [
+    "no exercise " * 33_000,  # the task words after "no"
+    "take-home " * 40_000,
+    "paid " * 80_000,
+    "4-6 hours " * 40_000,
+    "you will pay for your own " * 15_000,
+    "deducted from your " * 21_000,
+    "assessment " * 36_000,
+    "online coding tests " * 20_000,
+    "multiple tests " * 26_000,
+    "application takes " * 22_000,
+    "set aside 45 minutes " * 19_000,
+    "application " * 33_000 + "takes 90 minutes",
+    "Requirements: Python SQL Server Spark is a plus " * 8_000,
+    "Nice to have:\n" * 28_000,
+    "a" * 400_000,
+]
+
+
+@pytest.mark.parametrize("text", HOSTILE, ids=lambda t: repr(t[:16]))
+def test_long_hostile_text_is_read_in_well_under_half_a_second(text: str) -> None:
+    from careeros_api.jobs.text import MAX_TEXT
+    from careeros_api.matching.coverage import job_skills
+
+    text = (text * 2)[:MAX_TEXT]
+    # CPU time, not wall time: a busy machine must not fail this; slow backtracking still does.
+    started = time.process_time()
+    quality_flags(text)
+    flags_cpu = time.process_time() - started
+    started = time.process_time()
+    job_skills(text, ["Fivetran", "R"])
+    skills_cpu = time.process_time() - started
+    assert flags_cpu < 0.5, flags_cpu
+    assert skills_cpu < 0.5, skills_cpu

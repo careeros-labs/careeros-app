@@ -20,6 +20,7 @@ _TASK = re.compile(
 )
 _PAID = re.compile(r"\b(?:paid|we pay|compensated|stipend|honorarium)\b", re.I)
 _NO = re.compile(r"\bno\s+$", re.I)
+_NO_REACH = 20  # "no" is looked for only this far back, so long text stays linear
 # "4-6 hours", "about 8 hrs"; a range counts by its top. Not "8 hours a day": that is the job.
 _HOURS = re.compile(
     r"(\d{1,2})(?:\s*(?:-|\u2013|to)\s*(\d{1,2}))?\s*(?:hours?|hrs?)\b(?!\s*(?:a|per)\s+(?:day|week))",
@@ -86,11 +87,15 @@ def _first(sentences: list[str], code: str, rule: Rule) -> Found | None:
 
 
 def _long_task(s: str) -> re.Match[str] | None:
-    task = next((m for m in _TASK.finditer(s) if not _NO.search(s[: m.start()])), None)
+    task = next((m for m in _TASK.finditer(s) if not _NO.search(s[_tail(m) : m.start()])), None)
     if task is None or _PAID.search(s):
         return None
     hours = [int(m[2] or m[1]) for m in _HOURS.finditer(s)]
     return task if hours and max(hours) >= LONG_TASK_HOURS else None
+
+
+def _tail(m: re.Match[str]) -> int:
+    return max(0, m.start() - _NO_REACH)
 
 
 def _many_assessments(sentences: list[str]) -> Found | None:
