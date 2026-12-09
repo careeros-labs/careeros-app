@@ -26,8 +26,9 @@ export function ExportData() {
   const job = useGetAccountExport(exportId ?? "", {
     query: {
       enabled: exportId !== null,
+      // A failed check keeps the old "preparing" data, so stop on an error instead of polling forever.
       refetchInterval: (query) =>
-        query.state.data?.status === "preparing" ? CHECK_EVERY_MS : false,
+        query.state.data?.status === "preparing" && !query.state.error ? CHECK_EVERY_MS : false,
     },
   });
   const current = job.data ?? start.data;
