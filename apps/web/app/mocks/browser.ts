@@ -754,6 +754,18 @@ export const worker = setupWorker(
     evidence = evidence.filter((e) => e.id !== params.id);
     return new HttpResponse(null, { status: 204 });
   }),
+  // Pasted job posts: a fixed demo answer; the API reads the post like vendor mail.
+  http.post("/api/v1/pasted-jobs", async ({ request }) => {
+    const body = (await request.json()) as { text: string };
+    const title = /Role:\s*(.+)/i.exec(body.text)?.[1]?.trim();
+    if (!title) {
+      return HttpResponse.json({ error: { code: "no_job_found", message: "" } }, { status: 422 });
+    }
+    return HttpResponse.json(
+      { job_id: "0193b0a0-0000-7000-8000-00000000a001", created: true, title },
+      { status: 201 },
+    );
+  }),
   http.get("/api/v1/insights", ({ request }) => {
     const days = new URL(request.url).searchParams.get("days");
     return HttpResponse.json(
