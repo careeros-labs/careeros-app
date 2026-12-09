@@ -5,8 +5,12 @@ from datetime import date, timedelta
 from typing import Any
 from uuid import uuid7
 
+import psycopg
+import pytest
 from fastapi.testclient import TestClient
+from psycopg_pool import AsyncConnectionPool
 
+from careeros_api.platform.db import scoped_tx
 from tests.conftest import World
 from tests.support.client import signed_in_client
 
@@ -126,3 +130,21 @@ def test_h7_another_workspace_cannot_extend_change_or_see_reminders(world: World
         seen = mine(meera, made["id"])
     assert (extended.status_code, changed.status_code) == (404, 404)
     assert seen == []
+
+
+@pytest.mark.anyio
+async def test_h7_the_database_refuses_an_extension_on_another_workspace_contract(
+    app_pool: AsyncConnectionPool, world: World
+) -> None:
+    with signed_in_client("ravi@example.com") as ravi:
+        made = contract(ravi)
+    meera = world.meera
+    with pytest.raises(psycopg.errors.ForeignKeyViolation):
+        async with scoped_tx(
+            app_pool, user_id=meera.user_id, workspace_id=meera.workspace_id
+        ) as conn:
+            await conn.execute(
+                "INSERT INTO contract_extensions (workspace_id, user_id, contract_id, end_date)"
+                " VALUES (%s, %s, %s, '2030-01-01')",
+                (meera.workspace_id, meera.user_id, made["id"]),
+            )

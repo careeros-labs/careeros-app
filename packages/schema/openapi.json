@@ -9727,7 +9727,7 @@
     },
     "/api/v1/reminders": {
       "get": {
-        "description": "Contract-end reminders from today up to `before`: 60, 45 and 30 days before each running\ncontract's end date and on the last day, soonest first.",
+        "description": "Contract-end reminders from today up to `before`: 60, 45 and 30 days before each running\ncontract's end date and on the last day, soonest first. \"Today\" is the UTC date until people\nhave a time zone, so for Chicago a day turns over at 6 pm local time.",
         "operationId": "listReminders",
         "parameters": [
           {

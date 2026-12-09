@@ -202,5 +202,6 @@ async def list_reminders(
     before: Annotated[date | None, Query(description="Default: 60 days from today")] = None,
 ) -> ReminderListOut:
     """Contract-end reminders from today up to `before`: 60, 45 and 30 days before each running
-    contract's end date and on the last day, soonest first."""
+    contract's end date and on the last day, soonest first. "Today" is the UTC date until people
+    have a time zone, so for Chicago a day turns over at 6 pm local time."""
     return await contracts.reminders(request.app.state.pool, who, before)

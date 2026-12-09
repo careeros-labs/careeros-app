@@ -5983,7 +5983,8 @@ export const getListRemindersUrl = (params?: ListRemindersParams,) => {
 
 /**
  * Contract-end reminders from today up to `before`: 60, 45 and 30 days before each running
- * contract's end date and on the last day, soonest first.
+ * contract's end date and on the last day, soonest first. "Today" is the UTC date until people
+ * have a time zone, so for Chicago a day turns over at 6 pm local time.
  * @summary List Reminders
  */
 export const listReminders = async (params?: ListRemindersParams, options?: Parameters<typeof apiFetch>[1]): Promise<ReminderListOut> => {
@@ -6032,7 +6033,8 @@ export type ListRemindersQueryError = ErrorOut
 
 /**
  * Contract-end reminders from today up to `before`: 60, 45 and 30 days before each running
- * contract's end date and on the last day, soonest first.
+ * contract's end date and on the last day, soonest first. "Today" is the UTC date until people
+ * have a time zone, so for Chicago a day turns over at 6 pm local time.
  * @summary List Reminders
  */
 export function useListReminders<TData = Awaited<ReturnType<typeof listReminders>>, TError = ErrorOut>(
@@ -6047,7 +6049,8 @@ export function useListReminders<TData = Awaited<ReturnType<typeof listReminders
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
  * Contract-end reminders from today up to `before`: 60, 45 and 30 days before each running
- * contract's end date and on the last day, soonest first.
+ * contract's end date and on the last day, soonest first. "Today" is the UTC date until people
+ * have a time zone, so for Chicago a day turns over at 6 pm local time.
  * @summary List Reminders
  */
 export function useListReminders<TData = Awaited<ReturnType<typeof listReminders>>, TError = ErrorOut>(
@@ -6062,7 +6065,8 @@ export function useListReminders<TData = Awaited<ReturnType<typeof listReminders
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
  * Contract-end reminders from today up to `before`: 60, 45 and 30 days before each running
- * contract's end date and on the last day, soonest first.
+ * contract's end date and on the last day, soonest first. "Today" is the UTC date until people
+ * have a time zone, so for Chicago a day turns over at 6 pm local time.
  * @summary List Reminders
  */
 export function useListReminders<TData = Awaited<ReturnType<typeof listReminders>>, TError = ErrorOut>(
@@ -6071,7 +6075,8 @@ export function useListReminders<TData = Awaited<ReturnType<typeof listReminders
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
  * Contract-end reminders from today up to `before`: 60, 45 and 30 days before each running
- * contract's end date and on the last day, soonest first.
+ * contract's end date and on the last day, soonest first. "Today" is the UTC date until people
+ * have a time zone, so for Chicago a day turns over at 6 pm local time.
  * @summary List Reminders
  */
 export function useListReminders<TData = Awaited<ReturnType<typeof listReminders>>, TError = ErrorOut>(
