@@ -7,6 +7,7 @@ import { rememberJob } from "../../lib/recent-jobs";
 import { fitText, payLine, seenText } from "./format";
 import { RateEstimate } from "./rate-estimate";
 import { CompanyLine, StatusPills, TaxTags, placeLine } from "./job-facts";
+import { WarningChips } from "./job-warnings";
 
 type JobRowProps = { job: JobCard; href: string; selected: boolean; onPick: () => void };
 
@@ -29,7 +30,7 @@ export function JobRow({ job, href, selected, onPick }: JobRowProps) {
         {job.fit && <span className="shrink-0 text-small font-medium">{fitText(job.fit)}</span>}
       </span>
       <span className="flex flex-wrap items-center gap-2 text-small text-muted">
-        <CompanyLine company={job.company} />
+        <CompanyLine job={job} />
         <TaxTags terms={job.tax_terms} />
       </span>
       <span className="text-small">
@@ -40,6 +41,7 @@ export function JobRow({ job, href, selected, onPick }: JobRowProps) {
         {seenText(job, now)}
         <StatusPills job={job} />
       </span>
+      <WarningChips flags={job.quality_flags} />
     </Link>
   );
 }

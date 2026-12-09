@@ -8,7 +8,8 @@ here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../../.." && pwd)
 pg_port=${PG_PORT:-5433}
 db="careeros_e2e_$$_$(date +%s)"
-admin="postgresql://localhost:$pg_port/postgres"
+# CI names its superuser login here; a local Homebrew Postgres needs none.
+admin=${CAREEROS_TEST_ADMIN_URL:-postgresql://localhost:$pg_port/postgres}
 as_role() { echo "postgresql://$1@localhost:$pg_port/$db"; }
 uv="env -u VIRTUAL_ENV uv --directory $root/apps/api"
 

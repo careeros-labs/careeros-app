@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MESSAGES, retryAfterSeconds } from "./auth";
+import { checkProof } from "./dpop-check";
 import {
   API,
   contentScript,
@@ -266,6 +267,110 @@ describe("sign-out", () => {
     const before = server.api.calls.length;
     await expect(server.ask("auth-status")).resolves.toEqual({ signedIn: false });
     expect(server.api.calls).toHaveLength(before);
+  });
+});
+
+describe("DPoP: tokens bound to the extension's own key", () => {
+  const TOKEN = `${API}/oauth/token`;
+  const proofOf = (
+    call: { headers: Headers } | undefined,
+    method: string,
+    url: string,
+    token?: string,
+  ) => checkProof(call?.headers.get("dpop") ?? null, method, url, token);
+  beforeEach(() => {
+    server.api.tokenType = "DPoP";
+  });
+
+  it("sends a proof with the code exchange, then DPoP and a fresh proof on every API call", async () => {
+    await expect(server.ask("sign-in")).resolves.toEqual({
+      signedIn: true,
+      email: "ravi@example.com",
+    });
+    const exchange = await proofOf(server.grants("authorization_code")[0], "POST", TOKEN);
+    expect(exchange?.claims).not.toHaveProperty("ath");
+    const [me] = server.meCalls();
+    expect(me?.headers.get("authorization")).toBe("DPoP access-1");
+    const call = await proofOf(me, "GET", `${API}/api/v1/me`, "access-1");
+    expect(call?.key).toBe(exchange?.key);
+  });
+
+  it("signs every refresh with the same key and never sends the same proof twice", async () => {
+    await server.ask("sign-in");
+    server.api.meAnswers.push(401);
+    vi.advanceTimersByTime(900_000);
+    await expect(server.ask("auth-status")).resolves.toMatchObject({ signedIn: true });
+    const refreshes = server.grants("refresh_token");
+    expect(refreshes.length).toBe(2);
+    for (const refresh of refreshes)
+      expect((await proofOf(refresh, "POST", TOKEN))?.claims).not.toHaveProperty("ath");
+    const proofs = server.api.calls.map((call) => call.headers.get("dpop"));
+    expect(proofs.every(Boolean)).toBe(true);
+    expect(new Set(proofs).size).toBe(proofs.length);
+  });
+
+  it("keeps the refresh token in storage.local, so a Chrome restart keeps the sign-in", async () => {
+    await server.ask("sign-in");
+    expect(server.local.get("refreshToken")).toBe("refresh-1");
+    expect(server.session.has("refreshToken")).toBe(false);
+    // Chrome closed: the worker's memory and storage.session are gone; the key and local are not.
+    server.session.clear();
+    server.restartWorker();
+    await expect(server.ask("auth-status")).resolves.toEqual({
+      signedIn: true,
+      email: "ravi@example.com",
+    });
+    expect(server.local.get("refreshToken")).toBe("refresh-2");
+    // The same key as before the restart, still not extractable.
+    const exchange = await proofOf(server.grants("authorization_code")[0], "POST", TOKEN);
+    const refresh = await proofOf(server.grants("refresh_token")[0], "POST", TOKEN);
+    expect(refresh?.key).toBe(exchange?.key);
+    expect(server.savedKeys.get("dpop")?.privateKey.extractable).toBe(false);
+  });
+
+  it("is signed out when the key is lost, since the server refuses another key", async () => {
+    await server.ask("sign-in");
+    server.savedKeys.clear();
+    server.restartWorker();
+    await expect(server.ask("auth-status")).resolves.toEqual({
+      signedIn: false,
+      error: MESSAGES.ended,
+    });
+    expect(server.local.size).toBe(0);
+  });
+
+  it("deletes the key and the stored refresh token on sign-out; the next sign-in makes a new key", async () => {
+    await server.ask("sign-in");
+    const first = await proofOf(server.grants("authorization_code")[0], "POST", TOKEN);
+    await server.ask("sign-out");
+    expect(server.api.calls.at(-1)?.form.get("token")).toBe("refresh-1");
+    expect(server.savedKeys.size).toBe(0);
+    expect(server.local.size + server.session.size).toBe(0);
+    await server.ask("sign-in");
+    const second = await proofOf(server.grants("authorization_code")[1], "POST", TOKEN);
+    expect(second?.key).toBeTruthy();
+    expect(second?.key).not.toBe(first?.key);
+  });
+
+  it("behaves as before when the server still answers Bearer: no proof on API calls", async () => {
+    server.api.tokenType = "Bearer";
+    await server.ask("sign-in");
+    const [me] = server.meCalls();
+    expect(me?.headers.get("authorization")).toBe("Bearer access-1");
+    expect(me?.headers.has("dpop")).toBe(false);
+    expect(server.session.get("refreshToken")).toBe("refresh-1");
+    expect(server.local.size).toBe(0);
+  });
+
+  it("keeps the refresh token where it was after a 429", async () => {
+    await server.ask("sign-in");
+    vi.advanceTimersByTime(900_000);
+    server.api.refreshAnswers.push(
+      new Response(null, { status: 429, headers: { "Retry-After": "5" } }),
+    );
+    await expect(server.ask("auth-status")).resolves.toMatchObject({ signedIn: true });
+    expect(server.local.get("refreshToken")).toBe("refresh-1");
+    expect(server.session.size).toBe(0);
   });
 });
 

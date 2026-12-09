@@ -10,6 +10,7 @@ import { FilterBar } from "./filter-bar";
 import { type JobFilters, hasFilters, readFilters, writeFilters } from "./filters";
 import { JobDetail } from "./job-detail";
 import { JobResults } from "./job-results";
+import { SaveSearch } from "./save-search";
 import { useWideScreen } from "./use-wide-screen";
 
 const jobs = placeById("jobs");
@@ -78,6 +79,7 @@ export function JobsPage() {
             </Chip>
           </fieldset>
         </div>
+        <SaveSearch filters={filters} />
       </div>
       <div className={`mt-4 grid gap-6 ${split ? "grid-cols-[420px_minmax(0,1fr)]" : ""}`}>
         <JobResults

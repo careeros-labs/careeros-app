@@ -3,6 +3,7 @@ import type {
   ApplicationCreateIn,
   ApplicationOut,
   ApplicationUpdateIn,
+  ContactDetails,
   Health,
   FitOut,
   JobDetail,
@@ -10,6 +11,9 @@ import type {
   PreferencesInput,
   PreferencesOutput,
   ProfileOut,
+  SavedSearchIn,
+  SavedSearchOut,
+  SavedSearchPatch,
 } from "@careeros/api-client";
 import { HttpResponse, http } from "msw";
 import { setupWorker } from "msw/browser";
@@ -18,6 +22,7 @@ import { applicationPage, makeApplication } from "./applications";
 import { PROFILE } from "./profile";
 import { roundsApi } from "./rounds";
 import { SOURCES } from "./sources";
+import { makeSavedSearch } from "./saved-searches";
 import { CONTRACT_JOB, JOBS as TEST_JOBS, searchPage } from "./jobs";
 
 const JOBS = [...TEST_JOBS, CONTRACT_JOB];
@@ -36,7 +41,10 @@ const OPEN_ROUTES = ["/api/v1/health", "/api/v1/me", "/api/v1/me/acceptance"];
 
 let profiles: ProfileOut[] = [];
 const rounds = roundsApi((id) => [...saved.values()].find((a) => a.id === id)?.job);
+// Like saved jobs: only in this page's memory.
+let searches: SavedSearchOut[] = [];
 let preferences: PreferencesOutput | null = null;
+let contact: ContactDetails = { phone_consent: false };
 
 // shortcut: a tiny stand-in for the backend's fit, only the C2C pay floor; enough to show the screens.
 function fitFor(job: JobDetail): FitOut | null {
@@ -194,7 +202,38 @@ export const worker = setupWorker(
     };
     return HttpResponse.json(preferences);
   }),
+  http.get("/api/v1/profiles/:id/contact", () => HttpResponse.json(contact)),
+  http.put("/api/v1/profiles/:id/contact", async ({ request }) => {
+    contact = (await request.json()) as ContactDetails;
+    return HttpResponse.json(contact);
+  }),
   http.get("/api/v1/resumes", () => HttpResponse.json([])),
   http.get("/api/v1/sources/health", () => HttpResponse.json(SOURCES)),
   ...rounds.handlers,
+  http.get("/api/v1/saved-searches", () => HttpResponse.json(searches)),
+  http.post("/api/v1/saved-searches", async ({ request }) => {
+    const body = (await request.json()) as SavedSearchIn;
+    const search = makeSavedSearch({ ...body, id: crypto.randomUUID(), fast_lane: false });
+    searches = [...searches, search];
+    return HttpResponse.json(search, { status: 201 });
+  }),
+  http.patch("/api/v1/saved-searches/:id", async ({ request, params }) => {
+    const patch = (await request.json()) as SavedSearchPatch;
+    const current = searches.find((s) => s.id === params.id);
+    if (!current)
+      return HttpResponse.json({ error: { code: "not_found", message: "" } }, { status: 404 });
+    // The screens never send null, so the patch fits a saved search as it is.
+    const next = { ...current, ...(patch as Partial<SavedSearchOut>) };
+    searches = searches.map((s) => (s.id === current.id ? next : s));
+    return HttpResponse.json(next);
+  }),
+  http.delete("/api/v1/saved-searches/:id", ({ params }) => {
+    searches = searches.filter((s) => s.id !== params.id);
+    return new HttpResponse(null, { status: 204 });
+  }),
+  // Like the API: 204 for any token; here every alert stops.
+  http.post("/api/v1/notifications/unsubscribe", () => {
+    searches = searches.map((s) => ({ ...s, notify: false }));
+    return new HttpResponse(null, { status: 204 });
+  }),
 );

@@ -58,3 +58,29 @@ export function toggleValue<T>(list: T[] | null | undefined, value: T): T[] {
 export function hasFilters(filters: JobFilters): boolean {
   return Object.values(filters).some((v) => (Array.isArray(v) ? v.length > 0 : v != null));
 }
+
+/** The filters in a few words, such as "python · C2C · Remote · Last 7 days". */
+export function describeFilters(filters: JobFilters): string {
+  const { q, tax_terms, employment_type, workplace, location, posted_within } = filters;
+  const days = posted_within === 1 ? "Last 1 day" : `Last ${posted_within} days`;
+  const words = [
+    q,
+    ...(tax_terms ?? []).map((t) => TAX_TERM_LABELS[t]),
+    ...(employment_type ?? []).map((t) => EMPLOYMENT_LABELS[t]),
+    ...(workplace ?? []).map((w) => WORKPLACE_LABELS[w]),
+    location,
+    posted_within ? days : null,
+  ];
+  return words.filter(Boolean).join(" · ") || "All jobs";
+}
+
+// The API takes names up to 100 characters; a longer summary is cut at a word.
+const MAX_NAME = 100;
+
+export function defaultSearchName(filters: JobFilters): string {
+  const summary = describeFilters(filters);
+  if (summary.length <= MAX_NAME) return summary;
+  const cut = summary.slice(0, MAX_NAME - 1);
+  const space = cut.lastIndexOf(" ");
+  return `${space > 0 ? cut.slice(0, space) : cut}…`;
+}

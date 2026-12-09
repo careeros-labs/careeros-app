@@ -1,9 +1,12 @@
 /*
- * Sign-in for the background worker (OAuth 2.1 authorization code + PKCE). Only the worker imports
- * this. The access token lives in this module's memory only; the refresh token lives in
- * chrome.storage.session, which content scripts cannot read. Neither ever leaves the worker
- * except in a request to the API.
+ * Sign-in for the background worker (OAuth 2.1 authorization code + PKCE, with DPoP when the
+ * server offers it). Only the worker imports this. The access token lives in this module's memory
+ * only. A DPoP-bound refresh token lives in chrome.storage.local, on disk, so the sign-in survives
+ * a Chrome restart: content scripts could read it there, but it is useless without the private key,
+ * which only this worker can use. A plain Bearer one lives in chrome.storage.session (memory only,
+ * closed to content scripts). No token ever leaves the worker except in a request to the API.
  */
+import { createKeyPair, dpopProof, type KeyStore } from "./dpop";
 import { codeChallengeS256, createCodeVerifier } from "./pkce";
 
 const CLIENT_ID = "careeros-extension";
@@ -48,6 +51,8 @@ export type AuthDeps = {
   redirectUrl: string;
   launchWebAuthFlow(details: { url: string; interactive: boolean }): Promise<string | undefined>;
   session: Store;
+  local: Store;
+  keys: KeyStore;
 };
 
 type Access = { token: string; type: string; expiresAt: number };
@@ -64,11 +69,37 @@ export function createAuth(deps: AuthDeps) {
   let refreshing: Promise<Access> | null = null;
   // After a 429, no refresh is sent before this time (ms); there is no automatic retry.
   let busyUntil = 0;
+  let keys: Promise<CryptoKeyPair> | null = null;
 
-  const storedRefresh = async () => {
-    const value = (await deps.session.get(REFRESH_KEY))[REFRESH_KEY];
-    return typeof value === "string" ? value : null;
+  /** The refresh token and the store that holds it. */
+  async function stored(): Promise<{ token: string; store: Store } | null> {
+    for (const store of [deps.local, deps.session]) {
+      const token = (await store.get(REFRESH_KEY))[REFRESH_KEY];
+      if (typeof token === "string") return { token, store };
+    }
+    return null;
+  }
+  const storedRefresh = async () => (await stored())?.token ?? null;
+  const dropRefresh = async () => {
+    await deps.session.remove(REFRESH_KEY);
+    await deps.local.remove(REFRESH_KEY);
   };
+  const isDpop = (type: string) => type.toLowerCase() === "dpop";
+
+  /** This sign-in's key pair: the one kept from before a worker restart, or a new one. */
+  function keyPair(): Promise<CryptoKeyPair> {
+    keys ??= (async () => {
+      const kept = await deps.keys.get();
+      if (kept) return kept;
+      const made = await createKeyPair();
+      await deps.keys.set(made);
+      return made;
+    })().catch((error: unknown) => {
+      keys = null;
+      throw error;
+    });
+    return keys;
+  }
 
   async function send(path: string, init: RequestInit): Promise<Response> {
     try {
@@ -78,11 +109,18 @@ export function createAuth(deps: AuthDeps) {
     }
   }
 
-  const postForm = (path: string, form: Record<string, string>) =>
+  const postForm = (path: string, form: Record<string, string>, headers = {}) =>
     send(path, {
       method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      headers: { "Content-Type": "application/x-www-form-urlencoded", ...headers },
       body: new URLSearchParams(form),
+    });
+
+  // Always with a proof: it asks the server to bind the sign-in to our key (an older server
+  // ignores it and answers Bearer).
+  const postToken = async (form: Record<string, string>) =>
+    postForm("/oauth/token", form, {
+      DPoP: await dpopProof(await keyPair(), "POST", `${deps.api}/oauth/token`),
     });
 
   async function takeTokens(response: Response, failure: string): Promise<Access> {
@@ -104,7 +142,8 @@ export function createAuth(deps: AuthDeps) {
       !nextRefresh
     )
       throw new SignInError(failure);
-    await deps.session.set({ [REFRESH_KEY]: nextRefresh });
+    await dropRefresh();
+    await (isDpop(type) ? deps.local : deps.session).set({ [REFRESH_KEY]: nextRefresh });
     access = { token, type, expiresAt: Date.now() + life * 1000 };
     return access;
   }
@@ -139,7 +178,7 @@ export function createAuth(deps: AuthDeps) {
     if (answer.get("error") === "access_denied") throw new SignInError(MESSAGES.declined);
     const code = answer.get("code");
     if (!code) throw new SignInError(MESSAGES.retry);
-    const response = await postForm("/oauth/token", {
+    const response = await postToken({
       grant_type: "authorization_code",
       code,
       code_verifier: verifier,
@@ -151,22 +190,23 @@ export function createAuth(deps: AuthDeps) {
 
   async function refresh(): Promise<Access> {
     access = null;
-    const old = await storedRefresh();
+    const old = await stored();
     if (!old) throw new SignInError(MESSAGES.ended);
     if (Date.now() < busyUntil)
       throw new SignInError(busy(Math.ceil((busyUntil - Date.now()) / 1000)));
     // A refresh token is good for one use, and the server ends the sign-in if it sees one twice.
     // So it is forgotten before it is sent: a lost answer means signing in again, never a resend.
     // The one exception is a 429 (below).
-    await deps.session.remove(REFRESH_KEY);
-    const response = await postForm("/oauth/token", {
+    await keyPair(); // first, so a key-store error cannot cost the stored token
+    await dropRefresh();
+    const response = await postToken({
       grant_type: "refresh_token",
-      refresh_token: old,
+      refresh_token: old.token,
       client_id: CLIENT_ID,
     });
     if (response.status === 429) {
       // The server answers 429 before it looks at the token, so the old one is still good.
-      await deps.session.set({ [REFRESH_KEY]: old });
+      await old.store.set({ [REFRESH_KEY]: old.token });
       const seconds = retryAfterSeconds(response.headers.get("Retry-After"), Date.now());
       busyUntil = Date.now() + seconds * 1000;
       throw new SignInError(busy(seconds));
@@ -185,20 +225,25 @@ export function createAuth(deps: AuthDeps) {
   const validAccess = () =>
     access && Date.now() < access.expiresAt - EARLY_MS ? Promise.resolve(access) : refreshOnce();
 
-  const withToken = (path: string, used: Access, json: unknown) =>
-    send(
+  async function withToken(path: string, used: Access, json: unknown): Promise<Response> {
+    const headers: Record<string, string> = { Authorization: `${used.type} ${used.token}` };
+    // A new proof for every request, a retry included: the server refuses one it has seen.
+    if (isDpop(used.type)) {
+      const method = json === undefined ? "GET" : "POST";
+      const url = `${deps.api}${path}`;
+      headers["DPoP"] = await dpopProof(await keyPair(), method, url, used.token);
+    }
+    return send(
       path,
       json === undefined
-        ? { headers: { Authorization: `${used.type} ${used.token}` } }
+        ? { headers }
         : {
             method: "POST",
-            headers: {
-              Authorization: `${used.type} ${used.token}`,
-              "Content-Type": "application/json",
-            },
+            headers: { ...headers, "Content-Type": "application/json" },
             body: JSON.stringify(json),
           },
     );
+  }
 
   /**
    * A request to the API with the access token: a GET, or a JSON POST when `json` is given.
@@ -228,7 +273,9 @@ export function createAuth(deps: AuthDeps) {
 
   async function forget(): Promise<void> {
     access = null;
-    await deps.session.remove(REFRESH_KEY);
+    keys = null;
+    await dropRefresh();
+    await deps.keys.remove();
   }
 
   async function signOut(): Promise<void> {
