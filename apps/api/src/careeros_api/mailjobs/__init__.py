@@ -3,9 +3,9 @@ no network; mail text is untrusted data and is never obeyed."""
 
 from careeros_api.mailjobs.alerts import alert_jobs, board_of
 from careeros_api.mailjobs.message import MailJob, Message
-from careeros_api.mailjobs.vendor import is_hotlist, vendor_job
+from careeros_api.mailjobs.vendor import is_hotlist, job_subject, vendor_job
 
-__all__ = ["MailJob", "Message", "jobs_from_mail"]
+__all__ = ["MailJob", "Message", "jobs_from_mail", "might_hold_jobs"]
 
 
 def jobs_from_mail(msg: Message) -> list[MailJob]:
@@ -17,3 +17,9 @@ def jobs_from_mail(msg: Message) -> list[MailJob]:
         return []
     job = vendor_job(msg)
     return [job] if job else []
+
+
+def might_hold_jobs(sender: str, subject: str) -> bool:
+    """A first look from the From and Subject lines only, so other mail is never read in full:
+    a board's alert sender, or a subject that names a role or a contract word."""
+    return board_of(sender) is not None or job_subject(subject)

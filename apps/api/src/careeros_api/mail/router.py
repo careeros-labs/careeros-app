@@ -1,4 +1,4 @@
-"""Mail endpoints: connect Gmail read-only, its status, and disconnect."""
+"""Mail endpoints: connect Gmail read-only, its status, sync now, and disconnect."""
 
 import hmac
 import logging
@@ -13,7 +13,8 @@ from psycopg_pool import AsyncConnectionPool
 from careeros_api.identity import Principal, signed_in, signed_in_write
 from careeros_api.identity.google import FLOW_SECONDS, GoogleError, identity_in, swap_code
 from careeros_api.mail import gmail, service
-from careeros_api.mail.schemas import MailConnectOut, MailStatusOut
+from careeros_api.mail.schemas import MailConnectOut, MailPauseIn, MailStatusOut
+from careeros_api.platform import limits
 from careeros_api.platform.crypto import UnreadableError
 from careeros_api.platform.errors import (
     AppError,
@@ -164,12 +165,42 @@ async def disconnect_mail(
     who: Annotated[Principal, Depends(signed_in_write)],
     delete_data: Annotated[
         bool,
-        Query(description="Also delete the mail data CareerOS kept (none yet: mail is not read)"),
+        Query(
+            description="Also delete the job mail CareerOS kept and the jobs that came only from"
+            " it; a job with an application stays"
+        ),
     ] = False,
 ) -> Response:
     """Forgets the connection here and asks Google to revoke it; done here even when Google cannot
     be reached. Already disconnected: 204 too."""
-    del delete_data  # Nothing from the mailbox is stored yet; mail sync will delete it here.
     app = request.app
-    await service.disconnect(_pool(request), app.state.kek, app.state.google_http, who)
+    await service.disconnect(_pool(request), app.state.kek, app.state.google_http, who, delete_data)
     return Response(status_code=204)
+
+
+@router.post(
+    "/sync",
+    operation_id="syncMailNow",
+    status_code=202,
+    responses={409: {"model": ErrorOut}},
+)
+async def sync_mail_now(
+    request: Request, who: Annotated[Principal, Depends(signed_in_write)]
+) -> Response:
+    """Read new mail now instead of at the next regular sync; it starts within seconds. Once a
+    minute per person (429 rate_limited with Retry-After); 409 mail_not_connected without a
+    mailbox, or when it must be connected again; 409 mail_paused while reading is paused."""
+    limit = request.app.state.settings.limit_mail_sync_per_user
+    await limits.enforce(request, "mail_sync:user", str(who.user_id), limit, limits.MINUTE)
+    await service.request_sync(_pool(request), who)
+    return Response(status_code=202)
+
+
+@router.patch("", operation_id="updateMail", responses={409: {"model": ErrorOut}})
+async def update_mail(
+    body: MailPauseIn, request: Request, who: Annotated[Principal, Depends(signed_in_write)]
+) -> MailStatusOut:
+    """Pause or resume mail reading (cookie + CSRF). Paused: no syncs, and Sync now answers 409
+    mail_paused. 409 mail_not_connected without a mailbox."""
+    await service.set_paused(_pool(request), who, body.paused)
+    return await service.status(_pool(request), request.app.state.settings, who)

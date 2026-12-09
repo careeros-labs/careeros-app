@@ -1,6 +1,6 @@
 """Background processes.
 
-python -m careeros_api.worker_main worker      # boards, digests, account exports and deletions
+python -m careeros_api.worker_main worker      # boards, mail, digests, account exports, deletions
 python -m careeros_api.worker_main scheduler   # queue all of that when due; one leader at a time
 python -m careeros_api.worker_main add-board https://jobs.lever.co/example --company "Example"
 python -m careeros_api.worker_main add-boards infra/seed/boards.json   # a list of {company, url}
@@ -21,11 +21,13 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from uuid import UUID
 
+import httpx2
 import psycopg
 
 from careeros_api.account import tasks as account_tasks
 from careeros_api.jobs import re_enrich
 from careeros_api.jobs.saved import alerts
+from careeros_api.mail import sync as mail_sync
 from careeros_api.platform import crypto, legal_log
 from careeros_api.platform.db import make_pool, scoped_tx
 from careeros_api.platform.mail import mailer_for
@@ -51,13 +53,21 @@ async def run_worker() -> None:
         send_digest = alerts.make_send_digest(
             app_pool, mailer_for(settings), settings.public_url, settings.api_url
         )
+        google_http = httpx2.AsyncClient(timeout=httpx2.Timeout(20.0), follow_redirects=False)
+        sync_mail = mail_sync.make_sync_mail(
+            app_pool, crypto.load_kek(settings), settings, google_http
+        )
         handlers = {
             service.TASK_KIND: service.make_read_board(ingest_pool),
             alerts.TASK_KIND: send_digest,
             **account_tasks.handlers(app_pool, crypto.load_kek(settings)),
             re_enrich.TASK_KIND: re_enrich.make_handler(ingest_pool, queue_pool),
+            mail_sync.TASK_KIND: sync_mail,
         }
-        await work(queue_pool, handlers)
+        try:
+            await work(queue_pool, handlers)
+        finally:
+            await google_http.aclose()
 
 
 async def run_scheduler() -> None:
@@ -82,6 +92,8 @@ async def run_scheduler() -> None:
                     await service.enqueue_due_boards(ingest_pool, queue_pool)
                     await alerts.enqueue_due_digests(app_pool, queue_pool)
                     await account_tasks.enqueue_due(queue_pool)
+                    await mail_sync.forget_old(queue_pool)
+                    await mail_sync.enqueue_due_syncs(queue_pool, settings.mail_sync_minutes)
                     async with queue_pool.connection() as conn:
                         await queue.sweep(conn)
                     # Its own transaction, so a problem here never undoes the queue sweep.

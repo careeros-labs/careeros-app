@@ -5,6 +5,7 @@ import { Link } from "react-router";
 import { rememberJob } from "../../lib/recent-jobs";
 
 import { fitText, payLine, seenText } from "./format";
+import { FromMailLine } from "./from-mail";
 import { RateEstimate } from "./rate-estimate";
 import { CompanyLine, StatusPills, TaxTags, placeLine } from "./job-facts";
 import { WarningChips } from "./job-warnings";
@@ -41,6 +42,7 @@ export function JobRow({ job, href, selected, onPick }: JobRowProps) {
         {seenText(job, now)}
         <StatusPills job={job} />
       </span>
+      <FromMailLine fromMail={job.from_mail} />
       <WarningChips flags={job.quality_flags} />
     </Link>
   );
