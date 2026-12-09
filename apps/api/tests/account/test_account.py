@@ -1,6 +1,7 @@
-"""Export all my data (book api.md §12 row `POST /me/export`; security.md §5.3).
+"""Export all my data, and delete my account after a grace period (book api.md §12 rows
+`POST /me/export`, `DELETE /me`; data.md §7 "Deleted account"; security.md §4.1).
 
-People are made fresh for each test, so their exports and rate limits never mix with others'.
+People are made fresh for each test (never Ravi), because the deletion really erases them.
 """
 
 import json
@@ -11,6 +12,7 @@ from uuid import UUID, uuid7
 import psycopg
 import pytest
 from fastapi.testclient import TestClient
+from psycopg import sql
 from psycopg_pool import AsyncConnectionPool
 
 from careeros_api.account import tasks
@@ -26,6 +28,27 @@ pytestmark = pytest.mark.anyio
 
 KEK = crypto.load_kek(Settings(data_key=DATA_KEY))
 LEASE = timedelta(seconds=30)
+# Every table that holds a person's rows, and the column naming the person or the workspace.
+PERSONAL = {
+    "users": "id",
+    "memberships": "user_id",
+    "sessions": "user_id",
+    "auth_identities": "user_id",
+    "user_keys": "user_id",
+    "consents": "user_id",
+    "profiles": "user_id",
+    "resumes": "user_id",
+    "applications": "user_id",
+    "interview_rounds": "user_id",
+    "saved_searches": "user_id",
+    "account_exports": "user_id",
+}
+PER_WORKSPACE = {
+    "workspaces": "id",
+    "profile_facts": "workspace_id",
+    "application_events": "workspace_id",
+    "jobs": "owner_workspace_id",
+}
 
 
 def fresh_email() -> str:
@@ -81,6 +104,22 @@ async def work_all(app_pool: AsyncConnectionPool, queue_pool: AsyncConnectionPoo
     handlers = tasks.handlers(app_pool, KEK)
     while await run_once(queue_pool, handlers, "test-worker", LEASE):
         pass
+
+
+def counts(admin_db: str, user_id: UUID, workspace_id: UUID) -> dict[str, int]:
+    found = {}
+    with psycopg.connect(admin_db) as conn:
+        for tables, value in ((PERSONAL, user_id), (PER_WORKSPACE, workspace_id)):
+            for table, column in tables.items():
+                row = conn.execute(
+                    sql.SQL("SELECT count(*) FROM {} WHERE {} = %s").format(
+                        sql.Identifier(table), sql.Identifier(column)
+                    ),
+                    (value,),
+                ).fetchone()
+                assert row is not None
+                found[table] = row[0]
+    return found
 
 
 async def test_co_adm_01_export_holds_everything_the_person_owns_opened(
@@ -163,7 +202,7 @@ def test_co_adm_01_export_requests_are_rate_limited(world: World) -> None:
     assert int(second.headers["retry-after"]) > 0
 
 
-def test_co_adm_01_export_needs_a_recent_sign_in(admin_db: str, world: World) -> None:
+def test_co_adm_01_export_and_delete_need_a_recent_sign_in(admin_db: str, world: World) -> None:
     with signed_in_client(fresh_email()) as client:
         user_id, _ = me(client)
         with psycopg.connect(admin_db) as conn:
@@ -172,5 +211,92 @@ def test_co_adm_01_export_needs_a_recent_sign_in(admin_db: str, world: World) ->
                 (user_id,),
             )
         export = client.post("/api/v1/me/export")
-    assert export.status_code == 403
+        deletion = client.delete("/api/v1/me")
+        still = client.get("/api/v1/me/deletion")
+    assert (export.status_code, deletion.status_code) == (403, 403)
     assert export.json()["error"]["code"] == "reauth_required"
+    assert deletion.json()["error"]["code"] == "reauth_required"
+    assert still.json() is None
+
+
+async def test_co_adm_01_delete_waits_30_days_and_can_be_cancelled(
+    admin_db: str, app_pool: AsyncConnectionPool, queue_pool: AsyncConnectionPool, world: World
+) -> None:
+    with signed_in_client(fresh_email()) as client:
+        user_id, workspace_id = me(client)
+        asked = client.delete("/api/v1/me")
+        again = client.delete("/api/v1/me")
+        shown = client.get("/api/v1/me/deletion").json()
+        with signed_in_client("meera@example.com") as meera:
+            others = meera.get("/api/v1/me/deletion").json()
+            not_hers = meera.delete("/api/v1/me/deletion")
+        await work_all(app_pool, queue_pool)  # not due yet: nothing happens
+        alive = client.get("/api/v1/me").status_code
+        cancelled = client.delete("/api/v1/me/deletion")
+        after_cancel = client.get("/api/v1/me/deletion").json()
+        twice = client.delete("/api/v1/me/deletion")
+    assert asked.status_code == 202, asked.text
+    assert again.status_code == 202
+    assert again.json() == asked.json()  # a double click is one request
+    wait = _at(shown["due_at"]) - _at(shown["requested_at"])
+    assert wait == timedelta(days=30)
+    assert others is None
+    assert not_hers.status_code == 404
+    assert alive == 200
+    assert cancelled.status_code == 204
+    assert after_cancel is None
+    assert twice.status_code == 404
+    # A cancelled request never runs, even once its date has passed.
+    with psycopg.connect(admin_db) as conn:
+        conn.execute(
+            "UPDATE account_deletions SET due_at = now() - interval '1 second' WHERE user_id = %s",
+            (user_id,),
+        )
+    await work_all(app_pool, queue_pool)
+    assert counts(admin_db, user_id, workspace_id)["users"] == 1
+
+
+async def test_co_adm_01_after_the_grace_every_row_goes_and_the_key_is_shredded(
+    admin_db: str,
+    ingest_pool: AsyncConnectionPool,
+    app_pool: AsyncConnectionPool,
+    queue_pool: AsyncConnectionPool,
+    world: World,
+) -> None:
+    marker = await seed(ingest_pool)
+    email = fresh_email()
+    with signed_in_client(email) as client:
+        user_id, workspace_id = me(client)
+        fill_account(client, marker)
+        client.post("/api/v1/me/export")
+        assert client.delete("/api/v1/me").status_code == 202
+        # Someone else with the same kinds of data, and a deletion of their own not due yet.
+        with signed_in_client(fresh_email()) as other:
+            other_ids = me(other)
+            fill_account(other, marker)
+            assert other.delete("/api/v1/me").status_code == 202
+        before = counts(admin_db, user_id, workspace_id)
+        other_before = counts(admin_db, *other_ids)
+        with psycopg.connect(admin_db) as conn:
+            conn.execute(
+                "UPDATE account_deletions SET due_at = now() - interval '1 second'"
+                " WHERE user_id = %s",
+                (user_id,),
+            )
+        await work_all(app_pool, queue_pool)
+        signed_out = client.get("/api/v1/me")
+    assert all(before[table] > 0 for table in ("user_keys", "resumes", "interview_rounds", "jobs"))
+    assert counts(admin_db, user_id, workspace_id) == {
+        table: 0 for table in PERSONAL | PER_WORKSPACE
+    }
+    assert counts(admin_db, *other_ids) == other_before
+    assert signed_out.status_code == 401
+    with psycopg.connect(admin_db) as conn:
+        links = conn.execute("SELECT count(*) FROM magic_link_tokens WHERE email = %s", (email,))
+        assert links.fetchone() == (0,)
+        # What stays is a tombstone with IDs and times only, so a restore can be replayed.
+        kept = conn.execute(
+            "SELECT workspace_id, done_at IS NOT NULL FROM account_deletions WHERE user_id = %s",
+            (user_id,),
+        ).fetchall()
+    assert kept == [(workspace_id, True)]

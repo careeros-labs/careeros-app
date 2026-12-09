@@ -1,5 +1,9 @@
-"""Worker side of account exports: the scheduler queues one task per waiting export
-(account_work_due(), IDs only)."""
+"""Worker side of account exports and deletions.
+
+The scheduler queues one task per waiting export and per due deletion (account_work_due(), IDs
+only). A deletion task carries no person or workspace of its own: erasing the person would
+otherwise cascade-delete the very task row that is running.
+"""
 
 from datetime import UTC, datetime
 from uuid import UUID
@@ -14,6 +18,7 @@ from careeros_api.platform.worker.queue import NewTask, Task
 from careeros_api.platform.worker.runner import Handler
 
 EXPORT_KIND = "account.export"
+DELETE_KIND = "account.delete"
 
 
 async def enqueue_due(app_pool: AsyncConnectionPool, queue_pool: AsyncConnectionPool) -> int:
@@ -22,9 +27,11 @@ async def enqueue_due(app_pool: AsyncConnectionPool, queue_pool: AsyncConnection
     queued = 0
     async with queue_pool.connection() as conn:
         for kind, row_id, workspace_id, user_id in due:
-            if kind != "export":
-                continue
-            task = NewTask(EXPORT_KIND, f"export:{row_id}", {}, workspace_id, user_id)
+            if kind == "export":
+                task = NewTask(EXPORT_KIND, f"export:{row_id}", {}, workspace_id, user_id)
+            else:
+                ids = {"deletion_id": str(row_id), "user_id": str(user_id)}
+                task = NewTask(DELETE_KIND, f"delete:{row_id}", ids)
             queued += await queue.enqueue(conn, task) is not None
     return queued
 
@@ -39,4 +46,8 @@ def handlers(app_pool: AsyncConnectionPool, kek: Kek) -> dict[str, Handler]:
         body = await service.build_export(app_pool, kek, who, datetime.now(UTC))
         await service.store_export(app_pool, kek, who, export_id, body)
 
-    return {EXPORT_KIND: export}
+    async def delete(task: Task) -> None:
+        ids = task.payload
+        await service.erase_account(app_pool, UUID(ids["deletion_id"]), UUID(ids["user_id"]))
+
+    return {EXPORT_KIND: export, DELETE_KIND: delete}

@@ -5,7 +5,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Request, Response
 
 from careeros_api.account import service
-from careeros_api.account.schemas import ExportOut
+from careeros_api.account.schemas import DeletionOut, ExportOut
 from careeros_api.identity import Principal, signed_in, signed_in_write
 from careeros_api.platform import limits
 from careeros_api.platform.errors import ErrorOut
@@ -64,3 +64,25 @@ async def download_export(export_id: UUID, request: Request, who: Reader) -> Res
             "Cache-Control": "no-store",
         },
     )
+
+
+@router.delete("", operation_id="deleteAccount", status_code=202)
+async def delete_account(request: Request, who: Writer) -> DeletionOut:
+    """Everything you own is erased at due_at (30 days from now) unless you cancel first. Asking
+    again returns the same request. Needs a sign-in from the last 10 minutes (403
+    reauth_required)."""
+    pool = request.app.state.pool
+    await service.require_recent_sign_in(pool, who, datetime.now(UTC))
+    return await service.request_deletion(pool, who)
+
+
+@router.get("/deletion", operation_id="getAccountDeletion")
+async def get_deletion(request: Request, who: Reader) -> DeletionOut | None:
+    """The open deletion request, or null when there is none."""
+    return await service.get_deletion(request.app.state.pool, who)
+
+
+@router.delete("/deletion", operation_id="cancelAccountDeletion", status_code=204)
+async def cancel_deletion(request: Request, who: Writer) -> None:
+    """Keeps the account; 404 when no deletion is waiting."""
+    await service.cancel_deletion(request.app.state.pool, who)

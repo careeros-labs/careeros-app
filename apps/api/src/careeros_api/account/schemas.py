@@ -15,3 +15,10 @@ class ExportOut(BaseModel):
     requested_at: datetime
     ready_at: datetime | None
     expires_at: datetime | None
+
+
+class DeletionOut(BaseModel):
+    """A pending account deletion: everything is erased at due_at unless it is cancelled first."""
+
+    requested_at: datetime
+    due_at: datetime

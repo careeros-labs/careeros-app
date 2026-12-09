@@ -1,4 +1,4 @@
-"""SQL for account exports. Runs as careeros_app; row-level security limits every
+"""SQL for account exports and deletions. Runs as careeros_app; row-level security limits every
 query to the scope's own person."""
 
 from datetime import datetime, timedelta
@@ -76,6 +76,50 @@ async def captured_jobs(conn: AsyncConnection, workspace_id: UUID) -> list[dict[
             (workspace_id,),
         )
         return await cur.fetchall()
+
+
+async def add_deletion(conn: AsyncConnection, workspace_id: UUID, user_id: UUID) -> None:
+    """A second request while one is open changes nothing (a double click)."""
+    await conn.execute(
+        "INSERT INTO account_deletions (workspace_id, user_id) VALUES (%s, %s)"
+        " ON CONFLICT (user_id) WHERE cancelled_at IS NULL AND done_at IS NULL DO NOTHING",
+        (workspace_id, user_id),
+    )
+
+
+async def open_deletion(conn: AsyncConnection, user_id: UUID) -> dict[str, Any] | None:
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(
+            "SELECT requested_at, due_at FROM account_deletions"
+            " WHERE user_id = %s AND cancelled_at IS NULL AND done_at IS NULL",
+            (user_id,),
+        )
+        return await cur.fetchone()
+
+
+async def cancel_deletion(conn: AsyncConnection, user_id: UUID) -> bool:
+    cur = await conn.execute(
+        "UPDATE account_deletions SET cancelled_at = now()"
+        " WHERE user_id = %s AND cancelled_at IS NULL AND done_at IS NULL",
+        (user_id,),
+    )
+    return cur.rowcount == 1
+
+
+async def lock_due_deletion(conn: AsyncConnection, deletion_id: UUID) -> bool:
+    """Locks the request, so a cancel at the same moment waits for the erase (or wins first)."""
+    cur = await conn.execute(
+        "SELECT 1 FROM account_deletions WHERE id = %s AND cancelled_at IS NULL"
+        " AND done_at IS NULL AND due_at <= now() FOR UPDATE",
+        (deletion_id,),
+    )
+    return await cur.fetchone() is not None
+
+
+async def erase(conn: AsyncConnection, deletion_id: UUID) -> bool:
+    cur = await conn.execute("SELECT account_erase(%s)", (deletion_id,))
+    row = await cur.fetchone()
+    return bool(row and row[0])
 
 
 async def work_due(

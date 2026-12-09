@@ -289,6 +289,14 @@ export interface CoverLetterIn {
   resume_id: string;
 }
 
+/**
+ * A pending account deletion: everything is erased at due_at unless it is cancelled first.
+ */
+export interface DeletionOut {
+  due_at: string;
+  requested_at: string;
+}
+
 export interface DocumentLine {
   n: number;
   text: string;
@@ -3312,6 +3320,86 @@ export const useTailorResume = <TError = ErrorOut,
       return useMutation(getTailorResumeMutationOptions(options), queryClient);
     }
 
+export const getDeleteAccountUrl = () => {
+
+
+
+
+  return `/api/v1/me`
+}
+
+/**
+ * Everything you own is erased at due_at (30 days from now) unless you cancel first. Asking
+ * again returns the same request. Needs a sign-in from the last 10 minutes (403
+ * reauth_required).
+ * @summary Delete Account
+ */
+export const deleteAccount = async ( options?: Parameters<typeof apiFetch>[1]): Promise<DeletionOut> => {
+
+  return apiFetch<DeletionOut>(getDeleteAccountUrl(),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteAccountMutationKey = () => ['deleteAccount'] as const;
+
+export const getDeleteAccountMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteAccount>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteAccount>>, TError,void, TContext> => {
+
+const mutationKey = getDeleteAccountMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteAccount>>, void> = () => {
+
+
+          return  deleteAccount(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteAccountMutationResult = NonNullable<Awaited<ReturnType<typeof deleteAccount>>>
+
+    export type DeleteAccountMutationError = ErrorOut
+
+
+    /**
+ * Everything you own is erased at due_at (30 days from now) unless you cancel first. Asking
+ * again returns the same request. Needs a sign-in from the last 10 minutes (403
+ * reauth_required).
+ * @summary Delete Account
+ */
+export const useDeleteAccount = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteAccount>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteAccount>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getDeleteAccountMutationOptions(options), queryClient);
+    }
+
 export const getGetMeUrl = () => {
 
 
@@ -3494,6 +3582,196 @@ export const useAcceptTerms = <TError = ErrorOut | HTTPValidationError,
       > => {
       return useMutation(getAcceptTermsMutationOptions(options), queryClient);
     }
+
+export const getCancelAccountDeletionUrl = () => {
+
+
+
+
+  return `/api/v1/me/deletion`
+}
+
+/**
+ * Keeps the account; 404 when no deletion is waiting.
+ * @summary Cancel Deletion
+ */
+export const cancelAccountDeletion = async ( options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getCancelAccountDeletionUrl(),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getCancelAccountDeletionMutationKey = () => ['cancelAccountDeletion'] as const;
+
+export const getCancelAccountDeletionMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelAccountDeletion>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof cancelAccountDeletion>>, TError,void, TContext> => {
+
+const mutationKey = getCancelAccountDeletionMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof cancelAccountDeletion>>, void> = () => {
+
+
+          return  cancelAccountDeletion(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CancelAccountDeletionMutationResult = NonNullable<Awaited<ReturnType<typeof cancelAccountDeletion>>>
+
+    export type CancelAccountDeletionMutationError = ErrorOut
+
+
+    /**
+ * Keeps the account; 404 when no deletion is waiting.
+ * @summary Cancel Deletion
+ */
+export const useCancelAccountDeletion = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelAccountDeletion>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof cancelAccountDeletion>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getCancelAccountDeletionMutationOptions(options), queryClient);
+    }
+
+export const getGetAccountDeletionUrl = () => {
+
+
+
+
+  return `/api/v1/me/deletion`
+}
+
+/**
+ * The open deletion request, or null when there is none.
+ * @summary Get Deletion
+ */
+export const getAccountDeletion = async ( options?: Parameters<typeof apiFetch>[1]): Promise<DeletionOut | null> => {
+
+  return apiFetch<DeletionOut | null>(getGetAccountDeletionUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAccountDeletionQueryKey = () => {
+    return [
+    `/api/v1/me/deletion`
+    ] as const;
+    }
+
+
+export const getGetAccountDeletionQueryOptions = <TData = Awaited<ReturnType<typeof getAccountDeletion>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountDeletion>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAccountDeletionQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAccountDeletion>>> = ({ signal }) => getAccountDeletion({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAccountDeletion>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAccountDeletionQueryResult = NonNullable<Awaited<ReturnType<typeof getAccountDeletion>>>
+export type GetAccountDeletionQueryError = ErrorOut
+
+
+/**
+ * The open deletion request, or null when there is none.
+ * @summary Get Deletion
+ */
+export function useGetAccountDeletion<TData = Awaited<ReturnType<typeof getAccountDeletion>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountDeletion>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAccountDeletion>>,
+          TError,
+          Awaited<ReturnType<typeof getAccountDeletion>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The open deletion request, or null when there is none.
+ * @summary Get Deletion
+ */
+export function useGetAccountDeletion<TData = Awaited<ReturnType<typeof getAccountDeletion>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountDeletion>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAccountDeletion>>,
+          TError,
+          Awaited<ReturnType<typeof getAccountDeletion>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The open deletion request, or null when there is none.
+ * @summary Get Deletion
+ */
+export function useGetAccountDeletion<TData = Awaited<ReturnType<typeof getAccountDeletion>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountDeletion>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The open deletion request, or null when there is none.
+ * @summary Get Deletion
+ */
+export function useGetAccountDeletion<TData = Awaited<ReturnType<typeof getAccountDeletion>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountDeletion>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAccountDeletionQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getRequestAccountExportUrl = () => {
 

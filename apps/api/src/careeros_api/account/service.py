@@ -1,8 +1,12 @@
-"""Export all my data (book api.md §12 `POST /me/export`; security.md §5.3).
+"""Export all my data, and delete my account (book api.md §12 `POST /me/export`, `DELETE /me`;
+data.md §7 "Deleted account"; security.md §4.1 and §5.3).
 
 The export is one JSON file of everything the person owns. Sealed values (work status, contact
 details, resume text, interview notes) are opened only by the owning modules' own functions, and
 the finished file is sealed again with the person's data key until it is fetched or expires.
+
+Deleting waits 30 days (the date is set by the database, so it cannot be cut short), then the
+worker shreds the person's data key and erases every row of theirs in one transaction.
 """
 
 import json
@@ -13,7 +17,7 @@ from uuid import UUID
 from psycopg_pool import AsyncConnectionPool
 
 from careeros_api.account import repo
-from careeros_api.account.schemas import ExportOut, ExportStatus
+from careeros_api.account.schemas import DeletionOut, ExportOut, ExportStatus
 from careeros_api.applications import list_applications
 from careeros_api.identity import Principal, account_of
 from careeros_api.interviews import rounds_of_application
@@ -157,3 +161,39 @@ def _plain(value: object) -> str:
 
 def _export_ad(who: Principal, export_id: UUID) -> bytes:
     return crypto.bound_to("account_exports", "body_enc", who.workspace_id, who.user_id, export_id)
+
+
+async def request_deletion(pool: AsyncConnectionPool, who: Principal) -> DeletionOut:
+    """Asking again while a request is open returns the same request."""
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        await repo.add_deletion(conn, who.workspace_id, who.user_id)
+        row = await repo.open_deletion(conn, who.user_id)
+    if row is None:
+        raise RuntimeError("deletion request vanished after insert")
+    return DeletionOut(**row)
+
+
+async def get_deletion(pool: AsyncConnectionPool, who: Principal) -> DeletionOut | None:
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        row = await repo.open_deletion(conn, who.user_id)
+    return DeletionOut(**row) if row else None
+
+
+async def cancel_deletion(pool: AsyncConnectionPool, who: Principal) -> None:
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        if not await repo.cancel_deletion(conn, who.user_id):
+            raise NotFoundError
+
+
+async def erase_account(pool: AsyncConnectionPool, deletion_id: UUID, user_id: UUID) -> bool:
+    """Shreds the key and erases the person, together or not at all. False = not due, cancelled
+    or already done."""
+    async with scoped_tx(pool, user_id=user_id, workspace_id=None) as conn:
+        if not await repo.lock_due_deletion(conn, deletion_id):
+            return False
+        # Today the key row also goes with the person; the shred is what still works once keys
+        # live in their own key store, out of reach of the cascade (book data.md §6).
+        await crypto.shred(conn, user_id)
+        if not await repo.erase(conn, deletion_id):
+            raise RuntimeError("account_erase refused a request that was due")
+    return True
