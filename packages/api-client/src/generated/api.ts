@@ -3264,7 +3264,13 @@ export interface VendorScorecard {
   last_rtr_at: string | null;
   max_rate_per_hour: string | null;
   min_rate_per_hour: string | null;
+  /** Of those, how many got an answer (a reply stage or a reply) */
+  replies: number;
+  /** replies of submissions, by the insights small-number rule */
+  reply_rate: Rate;
   rtrs: number;
+  /** RTRs whose job you also have an application for */
+  submissions: number;
 }
 
 export interface VendorDetail {

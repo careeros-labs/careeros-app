@@ -1,11 +1,13 @@
 """Vendor records with a scorecard counted from the user's own RTR ledger."""
 
+from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
 from psycopg_pool import AsyncConnectionPool
 
 from careeros_api.identity import Principal
+from careeros_api.insights.service import MATURE, rate_of
 from careeros_api.jobs.requisitions import norm_company
 from careeros_api.network import repo
 from careeros_api.network.schemas import (
@@ -27,7 +29,11 @@ _MAX_VENDORS = 500
 
 
 def _out(row: dict[str, Any]) -> VendorOut:
-    return VendorOut(**row, scorecard=VendorScorecard(**row))
+    # Final once the newest RTR is 30 days old, like insights: most answers have come by then.
+    last = row["last_rtr_at"]
+    mature = last is not None and last <= datetime.now(UTC) - MATURE
+    rate = rate_of(row["replies"], row["submissions"], mature=mature)
+    return VendorOut(**row, scorecard=VendorScorecard(**row, reply_rate=rate))
 
 
 async def list_vendors(
