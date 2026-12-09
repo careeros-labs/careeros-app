@@ -40,8 +40,10 @@ export function MailCard({ mail, openHref }: { mail: MailMessageOut; openHref: s
         <bdi>{mail.subject || "(no subject)"}</bdi>
       </Link>
       <p className="text-small text-muted">
-        From <bdi>{mail.from_address}</bdi>
+        {mail.direction === "sent" ? "To" : "From"} <bdi>{mail.from_address}</bdi>
         {mail.reason && ` · ${mail.reason}`}
+        {mail.last_contact_at !== mail.received_at &&
+          ` · Last contact ${shownTime(mail.last_contact_at)}`}
       </p>
       {app && (
         <p className="text-small">

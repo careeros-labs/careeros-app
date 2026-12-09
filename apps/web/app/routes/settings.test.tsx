@@ -1,5 +1,5 @@
 import type { MailStatusOut } from "@careeros/api-client";
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -345,6 +345,50 @@ describe("Mail", () => {
     fireEvent.click(within(section).getByRole("checkbox", { name: "Pause mail reading" }));
     expect(await within(section).findByRole("button", { name: "Sync now" })).toBeTruthy();
     expect(sent).toEqual([{ paused: true }, { paused: false }]);
+  });
+
+  it("shows how far reading older mail has got, and nothing once it is done", async () => {
+    server.use(
+      http.get("/api/v1/mail/status", () =>
+        HttpResponse.json({ ...CONNECTED, older_mail: { read: 1200, total: 4800 } }),
+      ),
+    );
+    const { unmount } = open();
+    const section = await screen.findByRole("region", { name: "Mail" });
+    expect(
+      await within(section).findByText(
+        /Reading older mail \(the last 12 months\): 1,200 of 4,800 mails looked at\./,
+      ),
+    ).toBeTruthy();
+    unmount();
+    server.use(http.get("/api/v1/mail/status", () => HttpResponse.json(CONNECTED)));
+    open();
+    const done = await screen.findByRole("region", { name: "Mail" });
+    await within(done).findByRole("checkbox", { name: "Pause mail reading" });
+    expect(done.textContent).not.toMatch(/Reading older mail/);
+  });
+
+  it("keeps job mail until the person deletes it, unless they choose a time", async () => {
+    let status: MailStatusOut = CONNECTED;
+    const sent: unknown[] = [];
+    server.use(
+      http.get("/api/v1/mail/status", () => HttpResponse.json(status)),
+      http.patch("/api/v1/mail", async ({ request }) => {
+        const body = (await request.json()) as { keep_mail: MailStatusOut["keep_mail"] };
+        sent.push(body);
+        status = { ...status, keep_mail: body.keep_mail };
+        return HttpResponse.json(status);
+      }),
+    );
+    open();
+    const section = await screen.findByRole("region", { name: "Mail" });
+    const keep = await within(section).findByRole("combobox", { name: "Keep job mail" });
+    expect((keep as HTMLSelectElement).value).toBe("until_deleted");
+
+    fireEvent.change(keep, { target: { value: "90_days" } });
+
+    await waitFor(() => expect(sent).toEqual([{ keep_mail: "90_days" }]));
+    await waitFor(() => expect((keep as HTMLSelectElement).value).toBe("90_days"));
   });
 
   it("says so when Google sends the person back connected", async () => {
