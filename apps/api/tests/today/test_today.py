@@ -301,3 +301,22 @@ def test_g40_not_signed_in_is_401(world: World) -> None:
         response = client.get(TODAY)
     assert response.status_code == 401
     assert response.json()["error"]["code"] == "unauthenticated"
+
+
+async def test_co_trk_04_an_archived_application_is_never_due(
+    ingest_pool: AsyncConnectionPool, world: World, admin_db: str
+) -> None:
+    marker = f"zq{uuid7().hex[-10:]}"
+    await post_jobs(ingest_pool, marker, {"kept": ({}, 30), "shelved": ({}, 30)})
+    with signed_in_client(fresh_email()) as client:
+        ids = job_ids(client, marker)
+        kept = track(client, admin_db, ids["kept"], "applied", days(10))
+        shelved = track(client, admin_db, ids["shelved"], "applied", days(10))
+        version = client.get(f"/api/v1/applications/{shelved}").json()["version"]
+        client.post(
+            "/api/v1/applications/bulk",
+            json={"action": "archive", "items": [{"id": shelved, "version": version}]},
+        )
+        body = client.get(TODAY).json()
+    assert [item["id"] for item in body["follow_ups_due"]] == [kept]
+    assert body["counts"]["follow_ups_due"] == 1

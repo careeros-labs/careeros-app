@@ -85,11 +85,13 @@ export const ApplicationOutStage = {
 
 export interface ApplicationOut {
   applied_at: string | null;
+  archived_at: string | null;
   created_at: string;
   id: string;
   job: ApplicationJobOut;
   stage: ApplicationOutStage;
   stage_changed_at: string;
+  tags: string[];
   version: number;
 }
 
@@ -168,6 +170,85 @@ export interface Breakdown {
   applied_to_interview: Rate;
   applied_to_reply: Rate;
   key: string;
+}
+
+export interface BulkItem {
+  id: string;
+  /**
+     * The version you loaded; an older one gives conflict
+     * @minimum 1
+     */
+  version: number;
+}
+
+export type BulkResultOutcome = typeof BulkResultOutcome[keyof typeof BulkResultOutcome];
+
+
+export const BulkResultOutcome = {
+  changed: 'changed',
+  unchanged: 'unchanged',
+  conflict: 'conflict',
+  not_found: 'not_found',
+  too_many_tags: 'too_many_tags',
+} as const;
+
+/**
+ * changed; unchanged (it already was so); conflict (your version is old: reload);
+ * not_found; too_many_tags (it has 20 tags already). `application` is the row after a change
+ * or when unchanged, else null.
+ */
+export interface BulkResult {
+  application: ApplicationOut | null;
+  id: string;
+  outcome: BulkResultOutcome;
+}
+
+export type BulkUpdateInAction = typeof BulkUpdateInAction[keyof typeof BulkUpdateInAction];
+
+
+export const BulkUpdateInAction = {
+  set_stage: 'set_stage',
+  add_tag: 'add_tag',
+  remove_tag: 'remove_tag',
+  archive: 'archive',
+  unarchive: 'unarchive',
+} as const;
+
+export type BulkUpdateInStage = typeof BulkUpdateInStage[keyof typeof BulkUpdateInStage] | null;
+
+
+export const BulkUpdateInStage = {
+  saved: 'saved',
+  applied: 'applied',
+  submitted_by_vendor: 'submitted_by_vendor',
+  screening: 'screening',
+  assessment: 'assessment',
+  interview: 'interview',
+  offer: 'offer',
+  negotiating: 'negotiating',
+  accepted: 'accepted',
+  rejected: 'rejected',
+  withdrawn: 'withdrawn',
+  ghosted: 'ghosted',
+} as const;
+
+/**
+ * One action on up to 100 applications. set_stage needs `stage`; add_tag and remove_tag
+ * need `tag`; archive and unarchive need neither.
+ */
+export interface BulkUpdateIn {
+  action: BulkUpdateInAction;
+  /**
+     * @minItems 1
+     * @maxItems 100
+     */
+  items: BulkItem[];
+  stage?: BulkUpdateInStage;
+  tag?: string | null;
+}
+
+export interface BulkUpdateOut {
+  results: BulkResult[];
 }
 
 /**
@@ -1599,6 +1680,10 @@ export interface TokenOut {
 
 export type ListApplicationsParams = {
   stage?: ('saved' | 'applied' | 'submitted_by_vendor' | 'screening' | 'assessment' | 'interview' | 'offer' | 'negotiating' | 'accepted' | 'rejected' | 'withdrawn' | 'ghosted')[] | null;
+  tag?: string | null;
+  /** true lists only archived ones */
+  archived?: boolean;
+  sort?: ListApplicationsSort;
   /**
    * @minimum 1
    * @maximum 100
@@ -1606,6 +1691,14 @@ export type ListApplicationsParams = {
   limit?: number;
   cursor?: string | null;
 };
+
+export type ListApplicationsSort = typeof ListApplicationsSort[keyof typeof ListApplicationsSort];
+
+
+export const ListApplicationsSort = {
+  changed_desc: 'changed_desc',
+  changed_asc: 'changed_asc',
+} as const;
 
 export type GetInsightsParams = {
   days?: Period;
@@ -1850,6 +1943,8 @@ export const getListApplicationsUrl = (params?: ListApplicationsParams,) => {
 }
 
 /**
+ * Newest stage change first (sort=changed_asc: oldest first). Archived ones are left out
+ * unless archived=true, which lists only them. A cursor belongs to the sort it came from.
  * @summary List Applications
  */
 export const listApplications = async (params?: ListApplicationsParams, options?: Parameters<typeof apiFetch>[1]): Promise<ApplicationListOut> => {
@@ -1896,7 +1991,11 @@ export type ListApplicationsQueryResult = NonNullable<Awaited<ReturnType<typeof 
 export type ListApplicationsQueryError = ErrorOut
 
 
-/** @summary List Applications */
+/**
+ * Newest stage change first (sort=changed_asc: oldest first). Archived ones are left out
+ * unless archived=true, which lists only them. A cursor belongs to the sort it came from.
+ * @summary List Applications
+ */
 export function useListApplications<TData = Awaited<ReturnType<typeof listApplications>>, TError = ErrorOut>(
  params: undefined |  ListApplicationsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listApplications>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -1907,7 +2006,11 @@ export function useListApplications<TData = Awaited<ReturnType<typeof listApplic
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary List Applications */
+/**
+ * Newest stage change first (sort=changed_asc: oldest first). Archived ones are left out
+ * unless archived=true, which lists only them. A cursor belongs to the sort it came from.
+ * @summary List Applications
+ */
 export function useListApplications<TData = Awaited<ReturnType<typeof listApplications>>, TError = ErrorOut>(
  params?: ListApplicationsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listApplications>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -1918,12 +2021,20 @@ export function useListApplications<TData = Awaited<ReturnType<typeof listApplic
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary List Applications */
+/**
+ * Newest stage change first (sort=changed_asc: oldest first). Archived ones are left out
+ * unless archived=true, which lists only them. A cursor belongs to the sort it came from.
+ * @summary List Applications
+ */
 export function useListApplications<TData = Awaited<ReturnType<typeof listApplications>>, TError = ErrorOut>(
  params?: ListApplicationsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listApplications>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary List Applications */
+/**
+ * Newest stage change first (sort=changed_asc: oldest first). Archived ones are left out
+ * unless archived=true, which lists only them. A cursor belongs to the sort it came from.
+ * @summary List Applications
+ */
 export function useListApplications<TData = Awaited<ReturnType<typeof listApplications>>, TError = ErrorOut>(
  params?: ListApplicationsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listApplications>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
@@ -2020,6 +2131,86 @@ export const useCreateApplication = <TError = ErrorOut,
         TContext
       > => {
       return useMutation(getCreateApplicationMutationOptions(options), queryClient);
+    }
+
+export const getBulkUpdateApplicationsUrl = () => {
+
+
+
+
+  return `/api/v1/applications/bulk`
+}
+
+/**
+ * One action on up to 100 applications, each with the version you loaded. Always 200: every
+ * row has its own outcome, so a conflict on one row never stops the others. Undo = send the
+ * opposite action with the versions this answer gave.
+ * @summary Bulk Update Applications
+ */
+export const bulkUpdateApplications = async (bulkUpdateIn: BulkUpdateIn, options?: Parameters<typeof apiFetch>[1]): Promise<BulkUpdateOut> => {
+
+  return apiFetch<BulkUpdateOut>(getBulkUpdateApplicationsUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(bulkUpdateIn)
+  }
+);}
+
+
+
+
+
+export const getBulkUpdateApplicationsMutationKey = () => ['bulkUpdateApplications'] as const;
+
+export const getBulkUpdateApplicationsMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof bulkUpdateApplications>>, TError,BulkUpdateApplicationsMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof bulkUpdateApplications>>, TError,BulkUpdateApplicationsMutationVariables, TContext> => {
+
+const mutationKey = getBulkUpdateApplicationsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof bulkUpdateApplications>>, BulkUpdateApplicationsMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  bulkUpdateApplications(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type BulkUpdateApplicationsMutationResult = NonNullable<Awaited<ReturnType<typeof bulkUpdateApplications>>>
+    export type BulkUpdateApplicationsMutationBody = BulkUpdateIn
+    export type BulkUpdateApplicationsMutationError = ErrorOut
+    export type BulkUpdateApplicationsMutationVariables = {data: BulkUpdateIn}
+
+    /**
+ * One action on up to 100 applications, each with the version you loaded. Always 200: every
+ * row has its own outcome, so a conflict on one row never stops the others. Undo = send the
+ * opposite action with the versions this answer gave.
+ * @summary Bulk Update Applications
+ */
+export const useBulkUpdateApplications = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof bulkUpdateApplications>>, TError,BulkUpdateApplicationsMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof bulkUpdateApplications>>,
+        TError,
+        BulkUpdateApplicationsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getBulkUpdateApplicationsMutationOptions(options), queryClient);
     }
 
 export const getExportApplicationsUrl = () => {

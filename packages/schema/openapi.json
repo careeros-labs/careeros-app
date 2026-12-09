@@ -149,6 +149,18 @@
             ],
             "title": "Applied At"
           },
+          "archived_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Archived At"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -185,6 +197,13 @@
             "title": "Stage Changed At",
             "type": "string"
           },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Tags",
+            "type": "array"
+          },
           "version": {
             "title": "Version",
             "type": "integer"
@@ -197,6 +216,8 @@
           "applied_at",
           "created_at",
           "version",
+          "tags",
+          "archived_at",
           "job"
         ],
         "title": "ApplicationOut",
@@ -350,6 +371,152 @@
           "applied_to_interview"
         ],
         "title": "Breakdown",
+        "type": "object"
+      },
+      "BulkItem": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "version": {
+            "description": "The version you loaded; an older one gives conflict",
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "version"
+        ],
+        "title": "BulkItem",
+        "type": "object"
+      },
+      "BulkResult": {
+        "description": "changed; unchanged (it already was so); conflict (your version is old: reload);\nnot_found; too_many_tags (it has 20 tags already). `application` is the row after a change\nor when unchanged, else null.",
+        "properties": {
+          "application": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ApplicationOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "outcome": {
+            "enum": [
+              "changed",
+              "unchanged",
+              "conflict",
+              "not_found",
+              "too_many_tags"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "outcome",
+          "application"
+        ],
+        "title": "BulkResult",
+        "type": "object"
+      },
+      "BulkUpdateIn": {
+        "additionalProperties": false,
+        "description": "One action on up to 100 applications. set_stage needs `stage`; add_tag and remove_tag\nneed `tag`; archive and unarchive need neither.",
+        "properties": {
+          "action": {
+            "enum": [
+              "set_stage",
+              "add_tag",
+              "remove_tag",
+              "archive",
+              "unarchive"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/BulkItem"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Items",
+            "type": "array"
+          },
+          "stage": {
+            "anyOf": [
+              {
+                "enum": [
+                  "saved",
+                  "applied",
+                  "submitted_by_vendor",
+                  "screening",
+                  "assessment",
+                  "interview",
+                  "offer",
+                  "negotiating",
+                  "accepted",
+                  "rejected",
+                  "withdrawn",
+                  "ghosted"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stage"
+          },
+          "tag": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tag"
+          }
+        },
+        "required": [
+          "action",
+          "items"
+        ],
+        "title": "BulkUpdateIn",
+        "type": "object"
+      },
+      "BulkUpdateOut": {
+        "properties": {
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/BulkResult"
+            },
+            "title": "Results",
+            "type": "array"
+          }
+        },
+        "required": [
+          "results"
+        ],
+        "title": "BulkUpdateOut",
         "type": "object"
       },
       "CapturedPostingIn": {
@@ -4583,6 +4750,7 @@
     },
     "/api/v1/applications": {
       "get": {
+        "description": "Newest stage change first (sort=changed_asc: oldest first). Archived ones are left out\nunless archived=true, which lists only them. A cursor belongs to the sort it came from.",
         "operationId": "listApplications",
         "parameters": [
           {
@@ -4617,6 +4785,50 @@
                 }
               ],
               "title": "Stage"
+            }
+          },
+          {
+            "in": "query",
+            "name": "tag",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 40,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tag"
+            }
+          },
+          {
+            "description": "true lists only archived ones",
+            "in": "query",
+            "name": "archived",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "true lists only archived ones",
+              "title": "Archived",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "changed_desc",
+              "enum": [
+                "changed_desc",
+                "changed_asc"
+              ],
+              "title": "Sort",
+              "type": "string"
             }
           },
           {
@@ -4828,6 +5040,106 @@
           }
         },
         "summary": "Create Application",
+        "tags": [
+          "applications"
+        ]
+      }
+    },
+    "/api/v1/applications/bulk": {
+      "post": {
+        "description": "One action on up to 100 applications, each with the version you loaded. Always 200: every\nrow has its own outcome, so a conflict on one row never stops the others. Undo = send the\nopposite action with the versions this answer gave.",
+        "operationId": "bulkUpdateApplications",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkUpdateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BulkUpdateOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Bulk Update Applications",
         "tags": [
           "applications"
         ]

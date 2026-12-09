@@ -11,6 +11,11 @@ from careeros_api.applications.schemas import (
     ApplicationOut,
     ApplicationStage,
     ApplicationUpdateIn,
+    BulkUpdateIn,
+    BulkUpdateOut,
+    ListFilters,
+    ListSort,
+    Tag,
 )
 from careeros_api.identity import Principal, signed_in, signed_in_write, signed_in_write_or_token
 from careeros_api.platform.errors import ErrorOut, InvalidVersionError
@@ -51,12 +56,26 @@ async def list_applications(
     request: Request,
     who: Reader,
     stage: Annotated[list[ApplicationStage] | None, Query(max_length=12)] = None,
+    tag: Annotated[Tag | None, Query()] = None,
+    archived: Annotated[bool, Query(description="true lists only archived ones")] = False,
+    sort: ListSort = "changed_desc",
     limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = DEFAULT_LIMIT,
     cursor: Annotated[str | None, Query(max_length=300)] = None,
 ) -> ApplicationListOut:
-    return await service.list_applications(
-        request.app.state.pool, who, tuple(stage or ()), cursor, limit
-    )
+    """Newest stage change first (sort=changed_asc: oldest first). Archived ones are left out
+    unless archived=true, which lists only them. A cursor belongs to the sort it came from."""
+    filters = ListFilters(stages=tuple(stage or ()), tag=tag, archived=archived, sort=sort)
+    return await service.list_applications(request.app.state.pool, who, filters, cursor, limit)
+
+
+@router.post("/bulk", operation_id="bulkUpdateApplications")
+async def bulk_update_applications(
+    body: BulkUpdateIn, request: Request, who: Writer
+) -> BulkUpdateOut:
+    """One action on up to 100 applications, each with the version you loaded. Always 200: every
+    row has its own outcome, so a conflict on one row never stops the others. Undo = send the
+    opposite action with the versions this answer gave."""
+    return BulkUpdateOut(results=await service.bulk_update(request.app.state.pool, who, body))
 
 
 @router.get(

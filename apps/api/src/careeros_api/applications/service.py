@@ -11,10 +11,14 @@ from psycopg_pool import AsyncConnectionPool
 
 from careeros_api.applications import repo
 from careeros_api.applications.schemas import (
+    MAX_TAGS,
     ApplicationJobOut,
     ApplicationListOut,
     ApplicationOut,
+    BulkResult,
+    BulkUpdateIn,
     JobWorkplace,
+    ListFilters,
     MyApplication,
 )
 from careeros_api.identity import Principal
@@ -42,13 +46,13 @@ async def get(pool: AsyncConnectionPool, who: Principal, application_id: UUID) -
 async def list_applications(
     pool: AsyncConnectionPool,
     who: Principal,
-    stages: tuple[str, ...],
+    filters: ListFilters,
     cursor: str | None,
     limit: int,
 ) -> ApplicationListOut:
     after = read_cursor(cursor) if cursor else None
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
-        rows = await repo.list_page(conn, who.workspace_id, stages, after, limit + 1)
+        rows = await repo.list_page(conn, who.workspace_id, filters, after, limit + 1)
     page = rows[:limit]
     last = page[-1] if page and len(rows) > limit else None
     return ApplicationListOut(
@@ -67,6 +71,80 @@ async def move(
         if result == "stale":
             raise ConflictError
         return await _load(conn, who.workspace_id, application_id)
+
+
+async def bulk_update(
+    pool: AsyncConnectionPool, who: Principal, body: BulkUpdateIn
+) -> list[BulkResult]:
+    """Each row on its own terms: its version is checked, and one row's conflict never stops the
+    others. The rows that changed are saved together."""
+    results: dict[int, BulkResult] = {}
+    # Rows are locked in id order, so two bulk changes at once never wait on each other in a loop.
+    order = sorted(range(len(body.items)), key=lambda i: body.items[i].id)
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        for index in order:
+            item = body.items[index]
+            if body.stage is not None:
+                result = await repo.change_stage(
+                    conn, who.workspace_id, item.id, item.version, body.stage
+                )
+            else:
+                result = await _change_marks(conn, who.workspace_id, item.id, item.version, body)
+            outcome = _OUTCOMES[result]
+            row = None
+            if outcome in ("changed", "unchanged"):
+                row = await repo.get(conn, who.workspace_id, item.id)
+            results[index] = BulkResult(
+                id=item.id, outcome=outcome, application=_out(row) if row else None
+            )
+    return [results[i] for i in range(len(body.items))]
+
+
+_OUTCOMES: dict[str, Any] = {
+    "changed": "changed",
+    "same": "unchanged",
+    "stale": "conflict",
+    "missing": "not_found",
+    "full": "too_many_tags",
+}
+
+
+async def _change_marks(
+    conn: AsyncConnection,
+    workspace_id: UUID,
+    application_id: UUID,
+    version: int,
+    body: BulkUpdateIn,
+) -> str:
+    found = await repo.lock_marks(conn, workspace_id, application_id)
+    if found is None:
+        return "missing"
+    tags, archived_at, current = found
+    if current != version:
+        return "stale"
+    new_tags, new_archived = marks_after(body, tags, archived_at, datetime.now(UTC))
+    if len(new_tags) > MAX_TAGS:
+        return "full"
+    if new_tags == tags and new_archived == archived_at:
+        return "same"
+    await repo.set_marks(conn, workspace_id, application_id, new_tags, new_archived)
+    return "changed"
+
+
+def marks_after(
+    body: BulkUpdateIn, tags: list[str], archived_at: datetime | None, now: datetime
+) -> tuple[list[str], datetime | None]:
+    """Tags and archive time after the action. Archiving keeps the first archive time."""
+    match body.action:
+        case "add_tag" if body.tag is not None and body.tag not in tags:
+            return [*tags, body.tag], archived_at
+        case "remove_tag":
+            return [t for t in tags if t != body.tag], archived_at
+        case "archive":
+            return tags, archived_at or now
+        case "unarchive":
+            return tags, None
+    return tags, archived_at
 
 
 CSV_HEADER = (
@@ -182,6 +260,8 @@ def _out(row: dict[str, Any]) -> ApplicationOut:
         applied_at=row["applied_at"],
         created_at=row["created_at"],
         version=row["version"],
+        tags=row["tags"],
+        archived_at=row["archived_at"],
         job=ApplicationJobOut(
             id=row["job_id"],
             title=row["job_title"],
