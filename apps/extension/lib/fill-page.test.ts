@@ -127,6 +127,15 @@ describe("showPanel", () => {
     expect(root?.querySelector("button[aria-label='Copy Email']")).not.toBeNull();
   });
 
+  it("says 'field' for one and 'fields' for more", () => {
+    const root = showPanel(
+      document,
+      planPage(document, SAMPLE_PROFILE, { email: "never", state: "never" }),
+    ).shadowRoot;
+    [...(root?.querySelectorAll("button") ?? [])].find((b) => b.textContent === "Fill")?.click();
+    expect(root?.textContent).toMatch(/Filled 1 field\. /);
+  });
+
   it("replaces an open panel instead of adding a second one", () => {
     showPanel(document, planPage(document, SAMPLE_PROFILE));
     showPanel(document, planPage(document, SAMPLE_PROFILE));

@@ -71,7 +71,9 @@ for (const ats of ATS_CASES) {
       await expect(page.locator(`[id="${id}"]`)).toHaveValue(value);
     }
     const count = Object.keys(ats.filled).length;
-    await expect(panel.getByRole("status")).toContainText(`Filled ${count} fields`);
+    await expect(panel.getByRole("status")).toContainText(
+      `Filled ${count} ${count === 1 ? "field" : "fields"}.`,
+    );
     for (const selector of ats.untouched) {
       const untouched = await page
         .locator(selector)
@@ -110,7 +112,7 @@ test("Fill settings: a field set to never fill stays empty", async ({ context, p
   const panel = page.getByRole("region", { name: "CareerOS fill plan" });
   await expect(panel).toContainText("Never fill: your setting");
   await panel.getByRole("button", { name: "Fill", exact: true }).click();
-  await expect(panel.getByRole("status")).toContainText("Filled 1 fields");
+  await expect(panel.getByRole("status")).toContainText("Filled 1 field.");
   await expect(page.locator("#fn")).toHaveValue("Ravi");
   await expect(page.locator("#em")).toHaveValue("");
 });

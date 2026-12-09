@@ -38,7 +38,9 @@ export function showPanel(doc: Document, plan: PlannedField[]): HTMLElement {
   status.setAttribute("role", "status");
   const fill = el(doc, "button", "Fill");
   fill.addEventListener("click", () => {
-    status.textContent = `Filled ${fillSure(plan)} fields. Check the page, then submit it yourself.`;
+    const filled = fillSure(plan);
+    const fields = filled === 1 ? "field" : "fields";
+    status.textContent = `Filled ${filled} ${fields}. Check the page, then submit it yourself.`;
   });
   const close = el(doc, "button", "Close");
   close.addEventListener("click", () => host.remove());
