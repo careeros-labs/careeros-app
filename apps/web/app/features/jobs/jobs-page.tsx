@@ -14,6 +14,7 @@ import { JobDetail } from "./job-detail";
 import { JobResults } from "./job-results";
 import { useSaveJob } from "./save-button";
 import { SaveSearch } from "./save-search";
+import { SearchTips } from "./search-tips";
 import { useWideScreen } from "./use-wide-screen";
 
 const jobs = placeById("jobs");
@@ -63,6 +64,7 @@ export function JobsPage() {
           value={filters.q ?? ""}
           onSearch={(q) => change({ q })}
         />
+        <SearchTips />
         <FilterBar filters={filters} onChange={change} />
         <div className="flex flex-wrap items-center gap-2">
           <AddJob />

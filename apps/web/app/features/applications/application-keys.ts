@@ -1,12 +1,8 @@
-import {
-  type ApplicationOut,
-  getListApplicationsQueryKey,
-  updateApplication,
-} from "@careeros/api-client";
+import { type ApplicationOut, updateApplication } from "@careeros/api-client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { useListKeys } from "../../shell/list-keys";
-import { cacheApplication } from "./stage-select";
+import { cacheApplication, reloadTracker } from "./stage-select";
 
 /**
  * J / K move through the rows or cards; A marks a saved job Applied (with the usual Undo), E moves to the
@@ -29,7 +25,7 @@ export function useApplicationKeys(
       cacheApplication(queryClient, updated);
       onMoved(updated, application.stage);
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: getListApplicationsQueryKey() }),
+    onSettled: (_data, _error, application) => reloadTracker(queryClient, application.id),
   });
   useListKeys({
     a: (id) => {
