@@ -574,6 +574,7 @@ export const worker = setupWorker(
       skip_streak: 0,
       reading_broken: false,
       counts: { messages: 0, jobs: 0, by_category: [] },
+      auto_replies: { allowed: false, send_granted: false, types: [], hold_minutes: 10 },
     }),
   ),
   http.get("/api/v1/sources/health", () => HttpResponse.json(boards)),

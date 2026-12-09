@@ -14,6 +14,7 @@ import { PrimaryButton, SecondaryButton } from "../../components/button";
 import { Checkbox } from "../../components/checkbox";
 import { errorCode } from "../auth/query-client";
 import { arrivedAgo, useNow } from "../jobs/from-mail";
+import { AutoReplies } from "./auto-replies";
 import { GmailDraftsSwitch } from "./gmail-drafts";
 
 // Why Google sent the person back without a connection (?mail_error=<code>), in plain words.
@@ -29,6 +30,8 @@ const BACK_FROM_GOOGLE: Record<string, string> = {
   rate_limited: "Too many tries. Wait a minute and try again.",
   drafts_not_granted:
     "Google did not allow CareerOS to make drafts, so Save reply drafts to Gmail stays off. Reading your mail still works.",
+  send_not_granted:
+    "Google did not allow CareerOS to send mail, so no automatic reply can be turned on. Reading your mail still works.",
 };
 const TRY_AGAIN = "Gmail could not be connected. Try again.";
 
@@ -120,7 +123,7 @@ export function MailSection() {
       reading_broken,
       skip_streak,
     } = status.data;
-    const { older_mail, keep_mail, drafts_enabled } = status.data;
+    const { older_mail, keep_mail, drafts_enabled, auto_replies } = status.data;
     body = (
       <>
         <p>
@@ -182,6 +185,9 @@ export function MailSection() {
               onChange={(value) => pause.mutate({ data: { paused: value } })}
             />
             <GmailDraftsSwitch on={drafts_enabled} onChange={() => void status.refetch()} />
+            {auto_replies.allowed && (
+              <AutoReplies settings={auto_replies} onChange={() => void status.refetch()} />
+            )}
             {pause.isError && (
               <p role="alert" className="text-danger">
                 Could not change this. Try again.
@@ -258,14 +264,18 @@ export function MailSection() {
       </h2>
       <p className="text-muted">
         Connect Gmail so vendor requirements and job alerts from your mail show up as jobs. CareerOS
-        asks to read your mail, and to make drafts only if you turn that on below. It never sends,
-        changes or deletes anything. Only job mail is kept, locked with your own key, until you
-        delete it or for the time you choose below. What it reads from Google is used as the Google
-        API Services User Data Policy says, including its Limited Use rules.
+        asks to read your mail, and to make drafts only if you turn that on below. It never changes
+        or deletes anything, and sends nothing unless a founder turns on automatic simple replies.
+        Only job mail is kept, locked with your own key, until you delete it or for the time you
+        choose below. What it reads from Google is used as the Google API Services User Data Policy
+        says, including its Limited Use rules.
       </p>
       {params.get("mail") === "connected" && <output>Gmail is connected.</output>}
       {params.get("mail") === "drafts_on" && (
         <output>CareerOS can now put replies in your Gmail Drafts. It never sends; you do.</output>
+      )}
+      {params.get("mail") === "auto_replies_ready" && (
+        <output>Google allowed CareerOS to send. Now turn on the replies you want below.</output>
       )}
       {backError && (
         <p role="alert" className="text-danger">

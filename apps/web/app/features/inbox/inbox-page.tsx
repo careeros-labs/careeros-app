@@ -12,6 +12,7 @@ import { placeById } from "../../shell/places";
 import { CATEGORIES, CATEGORY_LABELS, isCategory } from "./inbox-words";
 import { MailCard } from "./mail-card";
 import { MailView } from "./mail-view";
+import { OutboxList } from "./outbox-list";
 
 const inbox = placeById("inbox");
 // shortcut: shows the newest 100 job mails only; add "Show older" with next_cursor when people
@@ -92,6 +93,7 @@ export function InboxPage() {
     const counts = new Map(status.data.counts.by_category.map((c) => [c.category, c.messages]));
     body = (
       <>
+        {status.data.auto_replies.allowed && <OutboxList />}
         <fieldset className="mb-4 flex flex-wrap gap-2">
           <legend className="sr-only">Show</legend>
           <Chip selected={category === null} onClick={() => setUrl(withParams({ category: null }))}>
