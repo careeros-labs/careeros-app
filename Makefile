@@ -65,6 +65,7 @@ e2e:              ## browser smoke test on mocks (first time: pnpm --dir apps/we
 
 e2e-extension:    ## the built extension in headless Chromium on local fixture pages (same browser as e2e)
 	pnpm --dir $(EXT) build
+	pnpm --dir $(EXT) build:e2e
 	pnpm --dir $(EXT) e2e
 
 audit:            ## known security holes in locked packages (needs the internet, so not part of check)

@@ -1,4 +1,5 @@
 import { browser } from "wxt/browser";
+import type { AuthReply } from "../../lib/auth";
 import { copyList } from "../../lib/copy-list";
 import { loadSwitches, saveSwitches, showSettings } from "../../lib/fill-settings";
 import { previewFromBlocks, readJsonLdBlocks, showPreview } from "../../lib/job-preview";
@@ -6,6 +7,13 @@ import { SAMPLE_PROFILE } from "../../lib/sample-profile";
 
 const status = document.querySelector<HTMLDivElement>("#status");
 const settings = document.querySelector<HTMLDivElement>("#settings");
+const account = document.querySelector<HTMLParagraphElement>("#account");
+const authButton = document.querySelector<HTMLButtonElement>("#auth");
+
+void askAuth("auth-status");
+authButton?.addEventListener("click", () => {
+  void askAuth(authButton.dataset.action === "sign-out" ? "sign-out" : "sign-in");
+});
 
 if (settings) {
   loadSwitches(browser.storage.local).then(
@@ -51,5 +59,22 @@ async function previewJob() {
     showPreview(status, previewFromBlocks(result?.result));
   } catch {
     status.textContent = "This page can't be read. Open a job page and try again.";
+  }
+}
+
+// Only the background worker holds tokens; it answers with who is signed in, never a token.
+async function askAuth(type: string) {
+  if (!account || !authButton) return;
+  authButton.disabled = true;
+  try {
+    const reply: AuthReply = await browser.runtime.sendMessage({ type });
+    const who = reply.signedIn ? (reply.email ? `Signed in as ${reply.email}` : "Signed in") : "";
+    account.textContent = [who, reply.error ?? ""].filter(Boolean).join(". ");
+    authButton.textContent = reply.signedIn ? "Sign out" : "Sign in";
+    authButton.dataset.action = reply.signedIn ? "sign-out" : "sign-in";
+  } catch {
+    account.textContent = "CareerOS could not be reached. Check your connection and try again.";
+  } finally {
+    authButton.disabled = false;
   }
 }
