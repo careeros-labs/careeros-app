@@ -12,17 +12,20 @@ from fastapi.testclient import TestClient
 from psycopg_pool import AsyncConnectionPool
 
 from careeros_api.identity import Principal
+from careeros_api.platform import crypto
 from careeros_api.platform.db import make_pool
 from careeros_api.platform.errors import RtrConflictError
 from careeros_api.rtr import service
 from careeros_api.rtr.schemas import RtrIn
-from tests.conftest import World, as_role
+from careeros_api.settings import Settings
+from tests.conftest import DATA_KEY, World, as_role
 from tests.support.client import signed_in_client
 from tests.support.jobs import seed
 
 pytestmark = pytest.mark.anyio
 
 URL = "/api/v1/rtr"
+KEK = crypto.load_kek(Settings(data_key=DATA_KEY))
 
 
 def client_name() -> str:
@@ -65,9 +68,11 @@ def test_co_rtr_01_same_key_logs_once(world: World) -> None:
     with signed_in_client("ravi@example.com") as client:
         first = log(client, key, vendor="Apex Staffing", end_client=bank, title="Data Engineer")
         again = log(client, key, vendor="Apex Staffing", end_client=bank, title="Data Engineer")
+        changed = log(client, key, vendor="Blue Vendor", end_client=bank, title="Data Engineer")
         listed = client.get(URL, params={"end_client": bank}).json()["items"]
     assert (first.status_code, again.status_code) == (201, 201)
     assert first.json()["id"] == again.json()["id"]
+    assert changed.json()["error"]["code"] == "idempotency_key_reused"
     assert len(listed) == 1
 
 
@@ -94,6 +99,7 @@ def test_co_rtr_02_second_vendor_for_a_similar_title_is_warned(world: World) -> 
     assert error["code"] == "rtr_conflict"
     assert error["details"]["rtr_id"] == first.json()["id"]
     assert error["details"]["vendor"] == "Apex Staffing"
+    assert error["details"]["can_override"] is True
     assert checked.json()["conflicts"] == []  # "dev" is not "developer": only clear matches warn
     assert anyway.status_code == 201
     assert anyway.json()["override_reason"] == "Apex told me the client closed their req."
@@ -109,7 +115,7 @@ def test_co_rtr_02_check_lists_the_holder_and_changes_nothing(world: World) -> N
         ).json()
         listed = client.get(URL, params={"end_client": bank}).json()["items"]
     assert [c["id"] for c in checked["conflicts"]] == [held["id"]]
-    assert checked["client_unknown"] is False
+    assert (checked["client_unknown"], checked["blocked"]) == (False, False)
     assert len(listed) == 1
 
 
@@ -154,7 +160,7 @@ def test_co_rtr_02_withdrawn_or_expired_rtrs_do_not_block(world: World) -> None:
     assert [r["id"] for r in expired["items"]] == [old["id"]]
 
 
-async def test_co_rtr_02_same_opening_on_two_boards_is_warned_without_a_client(
+async def test_co_rtr_02_same_opening_on_two_boards_is_blocked_without_a_client(
     ingest_pool: AsyncConnectionPool, admin_db: str, world: World
 ) -> None:
     marker = await seed(ingest_pool)
@@ -176,18 +182,26 @@ async def test_co_rtr_02_same_opening_on_two_boards_is_warned_without_a_client(
         same_job = client.post(
             f"{URL}/check", json={"vendor": "Blue", "title": "X", "job_id": str(jobs[0])}
         )
-        twin = log(client, vendor="Blue Vendor", title="React Engineer", job_id=str(jobs[1]))
+        twin = log(
+            client,
+            vendor="Blue Vendor",
+            title="React Engineer",
+            job_id=str(jobs[1]),
+            override_reason="I am sure it is another opening.",
+        )
         other = log(client, vendor="Blue Vendor", title="Data Analyst", job_id=str(jobs[2]))
     assert first.json()["client_unknown"] is True
     assert [c["id"] for c in same_job.json()["conflicts"]] == [first.json()["id"]]
+    assert same_job.json()["blocked"] is True
     assert twin.json()["error"]["code"] == "rtr_conflict"
+    assert twin.json()["error"]["details"]["can_override"] is False  # a reason never skips it
     assert other.status_code == 201
 
 
 def test_co_rtr_03_check_flags_an_unknown_client(world: World) -> None:
     with signed_in_client("ravi@example.com") as client:
         checked = client.post(f"{URL}/check", json={"vendor": "Apex", "title": "Python Developer"})
-    assert checked.json() == {"conflicts": [], "client_unknown": True}
+    assert checked.json() == {"conflicts": [], "client_unknown": True, "blocked": False}
 
 
 def test_co_rtr_04_the_signed_record_cannot_change_or_be_deleted(world: World) -> None:
@@ -262,7 +276,11 @@ async def test_co_rtr_02_two_vendors_at_once_cannot_both_pass(world: World) -> N
     async def take(pool: AsyncConnectionPool, vendor: str) -> None:
         try:
             await service.create_rtr(
-                pool, who, RtrIn(vendor=vendor, end_client=bank, title="Data Engineer"), uuid7()
+                pool,
+                KEK,
+                who,
+                RtrIn(vendor=vendor, end_client=bank, title="Data Engineer"),
+                uuid7(),
             )
             outcomes.append("ok")
         except RtrConflictError:
@@ -277,3 +295,27 @@ async def test_co_rtr_02_two_vendors_at_once_cannot_both_pass(world: World) -> N
     finally:
         await pool.close()
     assert sorted(outcomes) == ["conflict"] * 4 + ["ok"]
+
+
+def test_co_rtr_04_signed_text_notes_and_reason_are_stored_sealed(
+    admin_db: str, world: World
+) -> None:
+    secret = f"Ravi Kumar at 71 USD per hour {uuid7().hex}"
+    with signed_in_client("ravi@example.com") as client:
+        held = log(
+            client,
+            vendor="Apex",
+            end_client=client_name(),
+            title="SRE",
+            rtr_text=secret,
+            notes=secret,
+            override_reason=secret,
+        ).json()
+        read = client.get(f"{URL}/{held['id']}").json()
+    with psycopg.connect(admin_db) as conn:
+        row = conn.execute(
+            "SELECT t::text FROM rtr_records t WHERE id = %s", (held["id"],)
+        ).fetchone()
+    assert row is not None
+    assert secret[-32:] not in row[0]
+    assert (read["rtr_text"], read["notes"], read["override_reason"]) == (secret, secret, secret)

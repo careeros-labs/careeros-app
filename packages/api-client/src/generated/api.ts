@@ -1063,6 +1063,8 @@ export interface RtrOut {
 }
 
 export interface RtrCheckOut {
+  /** A holder has the same job or opening: logging another vendor is refused */
+  blocked: boolean;
   client_unknown: boolean;
   /** Other vendors' active RTRs for the same opening */
   conflicts: RtrOut[];
@@ -4282,9 +4284,11 @@ export const getCreateRtrUrl = () => {
 }
 
 /**
- * 409 rtr_conflict (details: rtr_id, vendor, end_client, signed_at) when another vendor holds
- * an active RTR for the same job, the same opening, or the same end client with a similar title;
- * send override_reason to log it anyway. The same Idempotency-Key again returns the first RTR.
+ * 409 rtr_conflict (details: rtr_id, vendor, end_client, signed_at, can_override) when another
+ * vendor holds an active RTR for the same job or opening (can_override false: always refused) or
+ * the same end client with a similar title (send override_reason to log it anyway). The same
+ * Idempotency-Key and body again returns the first RTR; another body gives 422
+ * idempotency_key_reused.
  * @summary Create Rtr
  */
 export const createRtr = async (rtrIn: RtrIn, options?: Parameters<typeof apiFetch>[1]): Promise<RtrOut> => {
@@ -4337,9 +4341,11 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type CreateRtrMutationVariables = {data: RtrIn}
 
     /**
- * 409 rtr_conflict (details: rtr_id, vendor, end_client, signed_at) when another vendor holds
- * an active RTR for the same job, the same opening, or the same end client with a similar title;
- * send override_reason to log it anyway. The same Idempotency-Key again returns the first RTR.
+ * 409 rtr_conflict (details: rtr_id, vendor, end_client, signed_at, can_override) when another
+ * vendor holds an active RTR for the same job or opening (can_override false: always refused) or
+ * the same end client with a similar title (send override_reason to log it anyway). The same
+ * Idempotency-Key and body again returns the first RTR; another body gives 422
+ * idempotency_key_reused.
  * @summary Create Rtr
  */
 export const useCreateRtr = <TError = ErrorOut,

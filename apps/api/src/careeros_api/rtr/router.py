@@ -50,7 +50,14 @@ async def list_rtrs(
 ) -> RtrListOut:
     """Newest signed first. vendor and end_client match whole names, ignoring case and Inc/LLC."""
     return await service.list_rtrs(
-        request.app.state.pool, who, status, vendor, end_client, cursor, limit
+        request.app.state.pool,
+        request.app.state.kek,
+        who,
+        status,
+        vendor,
+        end_client,
+        cursor,
+        limit,
     )
 
 
@@ -58,27 +65,33 @@ async def list_rtrs(
 async def create_rtr(
     body: RtrIn, request: Request, who: Writer, idempotency_key: IdempotencyKey = None
 ) -> RtrOut:
-    """409 rtr_conflict (details: rtr_id, vendor, end_client, signed_at) when another vendor holds
-    an active RTR for the same job, the same opening, or the same end client with a similar title;
-    send override_reason to log it anyway. The same Idempotency-Key again returns the first RTR."""
+    """409 rtr_conflict (details: rtr_id, vendor, end_client, signed_at, can_override) when another
+    vendor holds an active RTR for the same job or opening (can_override false: always refused) or
+    the same end client with a similar title (send override_reason to log it anyway). The same
+    Idempotency-Key and body again returns the first RTR; another body gives 422
+    idempotency_key_reused."""
     if idempotency_key is None:
         raise IdempotencyKeyRequiredError
-    return await service.create_rtr(request.app.state.pool, who, body, idempotency_key)
+    return await service.create_rtr(
+        request.app.state.pool, request.app.state.kek, who, body, idempotency_key
+    )
 
 
 @router.post("/check", operation_id="checkRtr")
 async def check_rtr(body: RtrCheckIn, request: Request, who: Reader) -> RtrCheckOut:
     """Before signing: which other vendors already hold this opening, and is the end client
     unknown. Changes nothing."""
-    return await service.check(request.app.state.pool, who, body)
+    return await service.check(request.app.state.pool, request.app.state.kek, who, body)
 
 
 @router.get("/{rtr_id}", operation_id="getRtr")
 async def get_rtr(rtr_id: UUID, request: Request, who: Reader) -> RtrOut:
-    return await service.get_rtr(request.app.state.pool, who, rtr_id)
+    return await service.get_rtr(request.app.state.pool, request.app.state.kek, who, rtr_id)
 
 
 @router.patch("/{rtr_id}", operation_id="updateRtr")
 async def update_rtr(rtr_id: UUID, body: RtrPatch, request: Request, who: Writer) -> RtrOut:
     """Withdraw it or change the notes. There is no delete: the ledger is the user's proof."""
-    return await service.update_rtr(request.app.state.pool, who, rtr_id, body)
+    return await service.update_rtr(
+        request.app.state.pool, request.app.state.kek, who, rtr_id, body
+    )

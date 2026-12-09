@@ -71,3 +71,6 @@ class RtrListOut(BaseModel):
 class RtrCheckOut(BaseModel):
     conflicts: list[RtrOut] = Field(description="Other vendors' active RTRs for the same opening")
     client_unknown: bool
+    blocked: bool = Field(
+        description="A holder has the same job or opening: logging another vendor is refused"
+    )

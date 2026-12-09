@@ -2728,6 +2728,11 @@
       },
       "RtrCheckOut": {
         "properties": {
+          "blocked": {
+            "description": "A holder has the same job or opening: logging another vendor is refused",
+            "title": "Blocked",
+            "type": "boolean"
+          },
           "client_unknown": {
             "title": "Client Unknown",
             "type": "boolean"
@@ -2743,7 +2748,8 @@
         },
         "required": [
           "conflicts",
-          "client_unknown"
+          "client_unknown",
+          "blocked"
         ],
         "title": "RtrCheckOut",
         "type": "object"
@@ -6860,7 +6866,7 @@
         ]
       },
       "post": {
-        "description": "409 rtr_conflict (details: rtr_id, vendor, end_client, signed_at) when another vendor holds\nan active RTR for the same job, the same opening, or the same end client with a similar title;\nsend override_reason to log it anyway. The same Idempotency-Key again returns the first RTR.",
+        "description": "409 rtr_conflict (details: rtr_id, vendor, end_client, signed_at, can_override) when another\nvendor holds an active RTR for the same job or opening (can_override false: always refused) or\nthe same end client with a similar title (send override_reason to log it anyway). The same\nIdempotency-Key and body again returns the first RTR; another body gives 422\nidempotency_key_reused.",
         "operationId": "createRtr",
         "parameters": [
           {

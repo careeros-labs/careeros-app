@@ -3,6 +3,10 @@
 The signed part never changes: the app role may only set notes and withdraw it, and may not delete,
 so the ledger stays the user's proof of who represented them first. Expired is not stored; an RTR
 past expires_on reads as expired. vendor_key and end_client_key are the names folded for matching.
+
+The RTR text, the notes and the override reason name the person, the rate and the client, so they
+are stored only sealed with the owner's data key (platform/crypto.py), each bound to its column and
+row. request_mac is a keyed hash of the request body, to spot a reused Idempotency-Key.
 """
 
 from alembic import op
@@ -19,6 +23,7 @@ CREATE TABLE rtr_records (
   workspace_id uuid NOT NULL REFERENCES workspaces ON DELETE CASCADE,
   user_id uuid NOT NULL REFERENCES users ON DELETE CASCADE,
   idempotency_key uuid NOT NULL,
+  request_mac bytea NOT NULL,
   job_id uuid REFERENCES jobs ON DELETE SET NULL,
   vendor text NOT NULL CHECK (length(vendor) BETWEEN 1 AND 200),
   vendor_key text NOT NULL,
@@ -30,10 +35,10 @@ CREATE TABLE rtr_records (
   tax_term text CHECK (tax_term IN ('c2c', 'w2', '1099')),
   signed_at timestamptz NOT NULL,
   expires_on date NOT NULL,
-  rtr_text text CHECK (length(rtr_text) <= 20000),
+  rtr_text_enc bytea,
   blanket boolean NOT NULL DEFAULT false,
-  notes text CHECK (length(notes) <= 2000),
-  override_reason text CHECK (length(override_reason) <= 500),
+  notes_enc bytea,
+  override_reason_enc bytea,
   withdrawn_at timestamptz,
   created_at timestamptz NOT NULL DEFAULT now()
 );
@@ -48,7 +53,7 @@ CREATE POLICY rtr_records_ws ON rtr_records
   WITH CHECK (workspace_id = (SELECT app_workspace_id()));
 
 GRANT SELECT, INSERT ON rtr_records TO careeros_app;
-GRANT UPDATE (notes, withdrawn_at) ON rtr_records TO careeros_app;
+GRANT UPDATE (notes_enc, withdrawn_at) ON rtr_records TO careeros_app;
 """
 
 
