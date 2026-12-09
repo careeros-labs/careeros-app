@@ -1,30 +1,14 @@
-import { useGetMe, useSignOut } from "@careeros/api-client";
+import { useGetMe } from "@careeros/api-client";
 import { useState } from "react";
-import { useNavigate } from "react-router";
 
-import { errorCode, queryClient } from "./query-client";
+import { useSignOutAndLeave } from "./use-sign-out-and-leave";
 
 export function UserMenu() {
   const me = useGetMe();
-  const navigate = useNavigate();
   const [open, setOpen] = useState(false);
-  const signOut = useSignOut({
-    mutation: {
-      onSuccess: leave,
-      onError: (error) => {
-        if (errorCode(error) === "unauthenticated") return leave();
-      },
-    },
-  });
-
-  async function leave() {
-    // Leave the signed-in pages first, so nothing there asks the API again while the cache empties.
-    await navigate("/sign-in?signed-out", { replace: true });
-    queryClient.clear();
-  }
+  const { signOut, pending, failed } = useSignOutAndLeave();
 
   if (!me.data) return null;
-  const failed = signOut.isError && errorCode(signOut.error) !== "unauthenticated";
 
   return (
     <div className="relative">
@@ -44,11 +28,11 @@ export function UserMenu() {
       >
         <button
           type="button"
-          disabled={signOut.isPending}
-          onClick={() => signOut.mutate()}
+          disabled={pending}
+          onClick={signOut}
           className="min-h-11 w-full rounded-xl px-4 text-left hover:bg-primary-soft"
         >
-          {signOut.isPending ? "Signing out…" : "Sign out"}
+          {pending ? "Signing out…" : "Sign out"}
         </button>
         {failed && (
           <p role="alert" className="px-4 py-2 text-danger">

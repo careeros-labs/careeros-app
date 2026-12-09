@@ -6,7 +6,8 @@ import { queryClient } from "./features/auth/query-client";
 
 export function Layout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    // data-theme is set before hydration (entry.client.tsx), so React must not warn about it.
+    <html lang="en" suppressHydrationWarning>
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
