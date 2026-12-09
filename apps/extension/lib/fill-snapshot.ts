@@ -5,6 +5,7 @@
  */
 import type { ProfileSnapshot } from "@careeros/fill-core";
 import { fieldsOf, isOwnPage, MESSAGES, SignInError, type Auth, type Sender } from "./auth";
+import type { FrameTarget } from "./fill-frames";
 
 export const FILL_MESSAGES = {
   signIn: "Sign in to fill forms",
@@ -13,6 +14,9 @@ export const FILL_MESSAGES = {
   notAts:
     "Open a job application on Greenhouse, Lever, Ashby, Workable or Workday, then try again. Or copy your answers and paste them yourself:",
   failed: "Your profile could not be loaded. Please try again.",
+  hidden: "The form on this page is hidden, so CareerOS won't fill it.",
+  chooseForm:
+    "This page has more than one application form. Click into the one to fill, then click Fill again.",
 };
 
 // The snapshot's text fields and the filler's names for them.
@@ -69,7 +73,11 @@ export function profileFromSnapshot(raw: unknown): ProfileSnapshot {
 export type FillMessage = { type: "fill-page"; profile: ProfileSnapshot; label?: string };
 export type FillReply = { ok: boolean; error?: string; profile?: ProfileSnapshot };
 export type FillDeps = {
-  sendToTab(tabId: number, message: FillMessage): Promise<unknown>;
+  /** The one ATS frame of the tab to fill; "ask" when the user must pick; null when none. */
+  findFrame(tabId: number): Promise<FrameTarget | "ask" | null>;
+  /** Asks the frame whether the user can see it (an embedding page may hide or cover it). */
+  checkVisible(tabId: number, frame: FrameTarget): Promise<boolean>;
+  sendToFrame(tabId: number, frame: FrameTarget, message: FillMessage): Promise<unknown>;
   /** Development builds only: a made-up profile instead of the API's answer. */
   sample?: { profile: ProfileSnapshot; label: string };
 };
@@ -97,6 +105,11 @@ export async function fillReply(
   const tabId = fields.get("tabId");
   if (!isOwnPage(sender, extensionUrl) || fields.get("type") !== "fill-page") return undefined;
   if (typeof tabId !== "number" || !Number.isInteger(tabId)) return undefined;
+  const frame = await deps.findFrame(tabId);
+  if (frame === "ask") return { ok: false, error: FILL_MESSAGES.chooseForm };
+  // Before the profile is even read: a hidden form gets nothing.
+  if (frame && !(await deps.checkVisible(tabId, frame)))
+    return { ok: false, error: FILL_MESSAGES.hidden };
   let profile: ProfileSnapshot | string;
   try {
     profile = deps.sample ? deps.sample.profile : await loadProfile(auth);
@@ -105,11 +118,18 @@ export async function fillReply(
   }
   if (typeof profile === "string") return { ok: false, error: profile };
   const label = deps.sample?.label;
+  // No fill script in this tab: the popup (our own page) shows the values to copy instead.
+  if (!frame) return { ok: false, error: FILL_MESSAGES.notAts, profile };
   try {
-    await deps.sendToTab(tabId, { type: "fill-page", profile, ...(label ? { label } : {}) });
+    const answer = await deps.sendToFrame(tabId, frame, {
+      type: "fill-page",
+      profile,
+      ...(label ? { label } : {}),
+    });
+    // The frame checks again as the profile arrives, and drops it when it is hidden.
+    if (fieldsOf(answer).get("hidden") === true) return { ok: false, error: FILL_MESSAGES.hidden };
     return { ok: true };
   } catch {
-    // No fill script on this tab: the popup (our own page) shows the values to copy instead.
     return { ok: false, error: FILL_MESSAGES.notAts, profile };
   }
 }

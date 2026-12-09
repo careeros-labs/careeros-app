@@ -1,5 +1,5 @@
-import { ATS_CASES, COPY_ONLY, JOB_PAGE } from "./ats-pages";
-import { expect, openInFront, signIn, test } from "./fixtures";
+import { ATS_CASES, COPY_ONLY, EMBEDDED, HIDDEN_EMBEDS, JOB_PAGE } from "./ats-pages";
+import { expect, openInFront, signIn, test, waitForFormFrames } from "./fixtures";
 import { clickInPanel, panelButtons, panelText } from "./panel";
 
 for (const ats of ATS_CASES) {
@@ -10,6 +10,7 @@ for (const ats of ATS_CASES) {
   }) => {
     await signIn(popup);
     const page = await openInFront(context, ats.url);
+    await waitForFormFrames(context);
     // The profile is read only on the Fill click.
     expect(api.seen.snapshots).toBe(0);
     await popup.getByRole("button", { name: "Fill this page" }).click();
@@ -63,6 +64,7 @@ test("Fill settings: a field set to never fill stays empty", async ({ context, p
   await expect(popup.getByLabel("Email", { exact: true })).toHaveValue("never");
 
   const page = await openInFront(context, ATS_CASES[0]?.url ?? "");
+  await waitForFormFrames(context);
   await popup.getByRole("button", { name: "Fill this page" }).click();
   await expect.poll(() => panelText(page)).toContain("Never fill: your setting");
   await clickInPanel(page, "Fill");
@@ -77,6 +79,7 @@ test("copy panel: copies a value on click when nothing is Sure", async ({ contex
   });
   await signIn(popup);
   const page = await openInFront(context, COPY_ONLY.url);
+  await waitForFormFrames(context);
   await popup.getByRole("button", { name: "Fill this page" }).click();
   await expect.poll(() => panelButtons(page)).toContain("Copy Email");
   expect(await panelButtons(page)).not.toContain("Fill");
@@ -131,3 +134,59 @@ test("no contact details yet: says where to add them and fills nothing", async (
   await expect(page.locator("careeros-fill-panel")).toHaveCount(0);
   await expect(page.locator("#fn")).toHaveValue("");
 });
+
+test("embedded form: fills only the ATS iframe; the company page and other frames get nothing", async ({
+  api,
+  context,
+  popup,
+}) => {
+  await signIn(popup);
+  const page = await openInFront(context, EMBEDDED.url);
+  await waitForFormFrames(context);
+  const form = page.frame({ url: EMBEDDED.formUrl });
+  const widget = page.frame({ url: EMBEDDED.widgetUrl });
+  if (!form || !widget) throw new Error("the fixture frames did not load");
+
+  await popup.getByRole("button", { name: "Fill this page" }).click();
+  await expect(popup.getByRole("status")).toContainText("Check the panel on the page");
+  await expect.poll(() => panelText(form)).toContain("Sure");
+  await clickInPanel(form, "Fill");
+  for (const [id, value] of Object.entries(EMBEDDED.filled)) {
+    await expect(form.locator(`[id="${id}"]`)).toHaveValue(value);
+  }
+  expect(api.seen.snapshots).toBe(1);
+
+  // The company page and the chat widget: no panel, no values.
+  await expect(page.locator("careeros-fill-panel")).toHaveCount(0);
+  await expect(page.locator("#alerts")).toHaveValue("");
+  expect(await page.content()).not.toContain("ravi@example.com");
+  await expect(widget.locator("careeros-fill-panel")).toHaveCount(0);
+  await expect(widget.locator("#em")).toHaveValue("");
+  expect(await widget.content()).not.toContain("ravi@example.com");
+  await expect(form.locator("body")).not.toHaveAttribute("data-submitted");
+});
+
+for (const hidden of HIDDEN_EMBEDS) {
+  test(`${hidden.name}: no panel, no fill and no profile request`, async ({
+    api,
+    context,
+    popup,
+  }) => {
+    await signIn(popup);
+    const page = await openInFront(context, hidden.url);
+    await waitForFormFrames(context);
+    const form = page.frame({ url: hidden.formUrl });
+    if (!form) throw new Error("the fixture frame did not load");
+
+    await popup.getByRole("button", { name: "Fill this page" }).click();
+    await expect(popup.getByRole("status")).toContainText(
+      "The form on this page is hidden, so CareerOS won't fill it.",
+    );
+    expect(api.seen.snapshots).toBe(0);
+    await page.waitForTimeout(500);
+    await expect(form.locator("careeros-fill-panel")).toHaveCount(0);
+    for (const id of Object.keys(EMBEDDED.filled)) {
+      await expect(form.locator(`[id="${id}"]`)).toHaveValue("");
+    }
+  });
+}

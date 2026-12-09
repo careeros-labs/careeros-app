@@ -1,6 +1,7 @@
 import type { ProfileSnapshot } from "@careeros/fill-core";
 import { copyList } from "./copy-list";
 import { fillSure, type PlannedField } from "./fill-page";
+import { seenByUser } from "./visibility";
 
 const TAG = "careeros-fill-panel";
 const STYLE = `
@@ -47,9 +48,17 @@ export function showPanel(
   status.setAttribute("role", "status");
   const fill = el(doc, "button", "Fill");
   fill.addEventListener("click", () => {
-    const filled = fillSure(plan);
-    const fields = filled === 1 ? "field" : "fields";
-    status.textContent = `Filled ${filled} ${fields}. Check the page, then submit it yourself.`;
+    // In an embedded form, the button must be fully visible and not covered at the moment of the
+    // click, so a hidden or covered frame cannot trick the user into filling it.
+    void seenByUser(doc.defaultView, fill).then((seen) => {
+      if (!seen) {
+        status.textContent = "This form is hidden or covered, so CareerOS won't fill it.";
+        return;
+      }
+      const filled = fillSure(plan);
+      const fields = filled === 1 ? "field" : "fields";
+      status.textContent = `Filled ${filled} ${fields}. Check the page, then submit it yourself.`;
+    });
   });
   const close = el(doc, "button", "Close");
   close.addEventListener("click", () => host.remove());

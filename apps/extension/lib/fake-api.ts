@@ -2,6 +2,7 @@
 import { vi } from "vitest";
 import { authReply, createAuth } from "./auth";
 import { codeChallengeS256 } from "./pkce";
+import type { seenByUser } from "./visibility";
 
 export const API = "http://localhost:8000";
 export const REDIRECT = "https://careeros-test-id.chromiumapp.org/";
@@ -179,4 +180,19 @@ export function problem(status: number, code: string): Response {
 
 function fieldsOf(body: unknown): Map<string, unknown> {
   return new Map(typeof body === "object" && body !== null ? Object.entries(body) : []);
+}
+
+/** An embedded frame whose browser supports isVisible but whose observer never answers. */
+export function silentFrame() {
+  const disconnect = vi.fn<() => void>();
+  class SilentObserver {
+    observe() {}
+    disconnect = disconnect;
+  }
+  const win = {
+    top: {},
+    IntersectionObserver: SilentObserver,
+    IntersectionObserverEntry: { prototype: { isVisible: false } },
+  } as unknown as Parameters<typeof seenByUser>[0];
+  return { win, disconnect };
 }

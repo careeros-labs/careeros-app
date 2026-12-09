@@ -21,7 +21,9 @@ describe("the built extension", () => {
       manifest_version: 3,
       permissions: ["activeTab", "identity", "scripting", "storage"],
       host_permissions: [...ATS_HOSTS, `${API_BASE}/*`],
-      content_scripts: [{ matches: [...ATS_HOSTS].sort(), js: ["content-scripts/ats.js"] }],
+      content_scripts: [
+        { matches: [...ATS_HOSTS].sort(), js: ["content-scripts/ats.js"], all_frames: true },
+      ],
     });
     expect(manifest).not.toHaveProperty("optional_permissions");
     expect(manifest).not.toHaveProperty("optional_host_permissions");
@@ -41,8 +43,9 @@ describe("the built extension", () => {
   it("lets the background worker reach only the API, with fetch alone", () => {
     const worker = built[WORKER] ?? "";
     expect(worker).not.toMatch(/XMLHttpRequest|WebSocket|sendBeacon|EventSource/);
+    // The ATS patterns are only compared with frame addresses, never requested.
     expect(new Set(worker.match(/\b[a-z][a-z0-9+.-]*:\/\/[^\s"'`)]*/gi))).toEqual(
-      new Set([API_BASE]),
+      new Set([API_BASE, ...ATS_HOSTS]),
     );
   });
 

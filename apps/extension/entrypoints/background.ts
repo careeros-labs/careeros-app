@@ -1,6 +1,7 @@
 import { browser } from "wxt/browser";
 import { defineBackground } from "wxt/utils/define-background";
 import { authReply, createAuth } from "../lib/auth";
+import { findFrame, frameKey, frameReply } from "../lib/fill-frames";
 import { fillReply } from "../lib/fill-snapshot";
 import { launchWithoutWindow } from "../lib/launch-without-window";
 import { saveReply } from "../lib/save-job";
@@ -17,10 +18,26 @@ export default defineBackground(() => {
         : (details) => browser.identity.launchWebAuthFlow(details),
     session: browser.storage.session,
   });
+  // Frame ids of the ATS frames in each tab (no page or profile data).
+  const frames = browser.storage.session;
   const fill = {
-    // One message to one tab's top frame: never broadcast.
-    sendToTab: (tabId: number, message: unknown) =>
-      browser.tabs.sendMessage(tabId, message, { frameId: 0 }),
+    findFrame: (tabId: number) =>
+      findFrame(tabId, frames, (tab, documentId) =>
+        browser.tabs.sendMessage(tab, { type: "fill-ping" }, { documentId }).then(
+          (answer) => answer === true,
+          () => false,
+        ),
+      ),
+    checkVisible: (tabId: number, frame: { documentId: string }) =>
+      browser.tabs
+        .sendMessage(tabId, { type: "fill-visible" }, { documentId: frame.documentId })
+        .then(
+          (answer) => answer === true,
+          () => false,
+        ),
+    // One message to one exact document, an ATS frame: never broadcast.
+    sendToFrame: (tabId: number, frame: { documentId: string }, message: unknown) =>
+      browser.tabs.sendMessage(tabId, message, { documentId: frame.documentId }),
     // MODE is fixed at build time, so only development builds contain the sample person.
     sample:
       import.meta.env.MODE === "development"
@@ -32,6 +49,8 @@ export default defineBackground(() => {
     async (message: unknown, sender) =>
       (await authReply(message, sender, ownPages, auth)) ??
       (await saveReply(message, sender, ownPages, auth)) ??
-      fillReply(message, sender, ownPages, auth, fill),
+      (await fillReply(message, sender, ownPages, auth, fill)) ??
+      frameReply(message, sender, browser.runtime.id, frames),
   );
+  browser.tabs.onRemoved.addListener((tabId) => void frames.remove(frameKey(tabId)));
 });
