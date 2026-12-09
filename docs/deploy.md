@@ -31,7 +31,7 @@ Nobody else can do these steps for you. Everything after them is commands on the
    - Add your SSH public key. Boot disk: 100 GB.
 3. Do **not** add any inbound rule. Only SSH (port 22) is open by default; if you can, allow it from your home IP only.
 4. Note: Oracle may take back a free VM that stays almost idle for 7 days. Your real protection is the off-server backup
-   copy in step 9.
+   copy in step 10.
 
 ## 2. Install Docker
 
@@ -41,6 +41,7 @@ SSH in (`ssh ubuntu@<vm-ip>`) and follow Docker's
 ```sh
 sudo usermod -aG docker "$USER"   # log out and in again after this
 docker compose version            # must print a version
+sudo apt install age              # encrypts the backups (step 9)
 ```
 
 ## 3. Get the code (your GitHub account)
@@ -60,16 +61,30 @@ for `careeros-labs/careeros-app`, then `git clone git@github.com:careeros-labs/c
 5. SSL/TLS → Edge Certificates: turn on **Always Use HTTPS** and
    [HSTS](https://developers.cloudflare.com/ssl/edge-certificates/additional-options/http-strict-transport-security/).
 
-## 5. Fill in the settings
+## 5. Make the backup key (on your Mac)
+
+Backups are encrypted with [age](https://github.com/FiloSottile/age). The server gets only the **public** key, so a
+stolen server or backup file shows nothing. The **private** key stays on your Mac.
+
+```sh
+brew install age
+age-keygen -o ~/careeros-backup-key.txt   # prints "Public key: age1..."; copy that line's age1... value
+chmod 600 ~/careeros-backup-key.txt
+```
+
+Save `careeros-backup-key.txt` in your password manager and give Achyuth a copy. **If every copy of this key is lost,
+every backup is lost too**: nobody can open them.
+
+## 6. Fill in the settings
 
 ```sh
 cd ~/careeros-app/infra
 cp .env.example .env && chmod 600 .env
 openssl rand -hex 32              # run once per password, paste each into .env
-nano .env                         # fill every value; never commit this file
+nano .env                         # fill every value (the public age1... key too); never commit it
 ```
 
-## 6. Start
+## 7. Start
 
 ```sh
 cd ~/careeros-app/infra
@@ -78,7 +93,7 @@ API_TAG=$(git rev-parse --short HEAD) docker compose up -d --build
 
 The first build takes several minutes on the ARM VM. Each image gets the git commit as its tag, so you can go back.
 
-## 7. Check health
+## 8. Check health
 
 ```sh
 docker compose ps                  # api, postgres, cloudflared: all "healthy"
@@ -88,36 +103,44 @@ docker compose logs --tail 50 api  # look for errors
 In your browser open `https://app.<your-domain>/api/v1/health`. After the Cloudflare login you see `{"status":"ok",...}`.
 The Cloudflare tunnel page should say **Healthy**.
 
-## 8. Run migrations (when they land)
+## 9. Run migrations (when they land)
 
 Today the API has no database tables yet. When the database layer is merged, its PR adds the exact commands. The shape:
-take a backup (step 9), create the database roles from that PR's roles file, give `careeros_app` the password from
+take a backup (step 10), create the database roles from that PR's roles file, give `careeros_app` the password from
 `APP_DB_PASSWORD`, then uncomment the `migrate` service in `compose.yaml` and run
 `docker compose run --rm migrate`. Migrations run as their own `careeros_migrator` role, never as the API.
 Uncomment `worker` and `scheduler` the same way when the worker lands.
 
-## 9. Back up and restore
+## 10. Back up and restore
 
-Back up now: `~/careeros-app/infra/backup.sh`. Files go to `~/careeros-backups/daily` (newest 7) and
-`~/careeros-backups/weekly` (newest 4). Every night: `crontab -e` and paste the cron line from the top of `backup.sh`.
+Back up now: `~/careeros-app/infra/backup.sh`. Each backup is one encrypted file (`careeros-<date>.dump.age`) in
+`~/careeros-backups/daily` (newest 7) and `~/careeros-backups/weekly` (newest 4). The plain dump never touches the disk.
+Every night: `crontab -e` and paste the cron line from the top of `backup.sh`.
 
-A backup on the VM is lost with the VM. Copy it to a Mac with FileVault on (the dumps hold personal data):
-`scp -r ubuntu@<vm-ip>:careeros-backups ~/careeros-backups`.
+A backup on the VM is lost with the VM, so copy the files to your Mac: `scp -r ubuntu@<vm-ip>:careeros-backups ~/`.
+A second copy in Cloudflare R2 is planned but not built yet.
 
-Restore (this **replaces** everything in the database with the backup; take a fresh backup first):
+Restore. The key stays on your Mac: the Mac opens the file and sends the plain dump straight into the server's database
+through SSH, so the plain dump is never saved anywhere. This **replaces** everything in the database with the backup,
+so take a fresh backup first.
 
 ```sh
-cd ~/careeros-app/infra
-docker compose stop api cloudflared
-docker compose exec -T postgres sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists --single-transaction' \
-  < ~/careeros-backups/daily/careeros-2026-12-09.dump
-docker compose start api cloudflared
+ssh ubuntu@<vm-ip> 'cd careeros-app/infra && docker compose stop api cloudflared'
+age -d -i ~/careeros-backup-key.txt ~/careeros-backups/daily/careeros-2026-12-09.dump.age |
+  ssh ubuntu@<vm-ip> 'cd careeros-app/infra && docker compose exec -T postgres sh -c \
+    "pg_restore -U \$POSTGRES_USER -d \$POSTGRES_DB --clean --if-exists --single-transaction"'
+ssh ubuntu@<vm-ip> 'cd careeros-app/infra && docker compose start api cloudflared'
 ```
 
-Once a month, test a backup without touching real data: `docker compose exec postgres createdb -U postgres restore_test`,
-run the same `pg_restore` with `-d restore_test`, look at a few rows, then `docker compose exec postgres dropdb -U postgres restore_test`.
+Once a month, check on your Mac that the newest backup really opens (needs Postgres tools: `brew install postgresql@18`):
 
-## 10. Update and roll back
+```sh
+age -d -i ~/careeros-backup-key.txt ~/careeros-backups/daily/<newest>.dump.age | pg_restore --list | head
+```
+
+It prints a list of tables. An error means the backups are broken: fix that before anything else.
+
+## 11. Update and roll back
 
 Update:
 
@@ -133,4 +156,4 @@ Roll back to an earlier image (`docker image ls careeros-api` lists the tags):
 cd ~/careeros-app/infra && API_TAG=<old-tag> docker compose up -d --no-build
 ```
 
-If the bad update also changed the database, restore the backup you took before it (step 9).
+If the bad update also changed the database, restore the backup you took before it (step 10).

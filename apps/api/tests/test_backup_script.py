@@ -5,31 +5,46 @@ from pathlib import Path
 import pytest
 
 SCRIPT = Path(__file__).parents[3] / "infra" / "backup.sh"
+PLAIN = b"dump-bytes from Example Bank"
 
-# Stands in for `docker compose exec`: pg_dump prints bytes (or fails); pg_restore reads them.
-FAKE_DOCKER = """#!/bin/sh
+# Stands in for `docker compose exec`: pg_dump prints the fake dump, or fails.
+FAKE_DOCKER = f"""#!/bin/sh
 case "$*" in
-  *pg_dump*) [ -z "$FAKE_DUMP_FAILS" ] && echo dump-bytes || exit 1 ;;
-  *pg_restore*) cat >/dev/null ;;
+  *pg_dump*) [ -z "$FAKE_DUMP_FAILS" ] && printf '{PLAIN.decode()}' || exit 1 ;;
 esac
 """
 
 
-def run_backup(tmp_path: Path, **env: str) -> subprocess.CompletedProcess[str]:
+def sh(*args: str | Path, env: dict[str, str] | None = None) -> subprocess.CompletedProcess[bytes]:
+    # Runs age, age-keygen or our own backup script with fixed arguments; no outside input.
+    return subprocess.run(args, env=env, capture_output=True, check=False)  # noqa: S603
+
+
+@pytest.fixture
+def key(tmp_path: Path) -> Path:
+    key_file = tmp_path / "key.txt"
+    assert sh("age-keygen", "-o", key_file).returncode == 0
+    return key_file
+
+
+def recipient(key_file: Path) -> str:
+    return sh("age-keygen", "-y", key_file).stdout.decode().strip()
+
+
+def run_backup(tmp_path: Path, env: dict[str, str]) -> subprocess.CompletedProcess[bytes]:
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir(exist_ok=True)
     (bin_dir / "docker").write_text(FAKE_DOCKER)
     (bin_dir / "docker").chmod(0o755)
-    full_env = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}", **env}
-    full_env["BACKUP_DIR"] = str(tmp_path / "backups")
-    # Runs our own script with a fake docker; no outside input reaches the command.
-    return subprocess.run([SCRIPT], env=full_env, capture_output=True, text=True, check=False)  # noqa: S603
+    path = f"{bin_dir}:{os.environ['PATH']}"
+    backup_dir = str(tmp_path / "backups")
+    return sh(SCRIPT, env={**os.environ, **env, "PATH": path, "BACKUP_DIR": backup_dir})
 
 
 def old_dumps(folder: Path, names: list[str]) -> None:
     folder.mkdir(parents=True, exist_ok=True)
     for name in names:
-        (folder / f"careeros-{name}.dump").write_text("old")
+        (folder / f"careeros-{name}.dump.age").write_text("old")
 
 
 def names(folder: Path) -> list[str]:
@@ -43,24 +58,37 @@ def backups(tmp_path: Path) -> Path:
     return tmp_path / "backups"
 
 
-def test_backup_keeps_seven_daily_and_four_weekly_dumps(tmp_path: Path, backups: Path) -> None:
-    result = run_backup(tmp_path)
+def test_backup_is_encrypted_and_keeps_seven_daily_and_four_weekly(
+    tmp_path: Path, backups: Path, key: Path
+) -> None:
+    result = run_backup(tmp_path, {"CAREEROS_BACKUP_AGE_RECIPIENT": recipient(key)})
     assert result.returncode == 0, result.stderr
 
     daily = names(backups / "daily")
+    assert daily[:6] == [f"careeros-2020-01-0{d}.dump.age" for d in range(4, 10)]
     assert len(daily) == 7
-    assert daily[:6] == [f"careeros-2020-01-0{d}.dump" for d in range(4, 10)]
-    new_dump = backups / "daily" / daily[6]
-    assert new_dump.read_text() == "dump-bytes\n"
-    assert new_dump.stat().st_mode & 0o077 == 0  # personal data: only the owner may read it
-
     weekly = names(backups / "weekly")
+    assert weekly[:3] == [f"careeros-2020-W0{w}.dump.age" for w in range(4, 7)]
     assert len(weekly) == 4
-    assert weekly[:3] == [f"careeros-2020-W0{w}.dump" for w in range(4, 7)]
+
+    new_dump = backups / "daily" / daily[6]
+    assert new_dump.stat().st_mode & 0o077 == 0  # personal data: only the owner may read it
+    assert sh("age", "-d", "-i", key, new_dump).stdout == PLAIN
+    for file in backups.rglob("*"):
+        assert not file.is_file() or PLAIN not in file.read_bytes(), f"plain text in {file}"
 
 
-def test_failed_dump_keeps_every_old_backup(tmp_path: Path, backups: Path) -> None:
+@pytest.mark.parametrize(
+    "case", ["pg_dump fails", "age refuses the key", "no key is set"], ids=lambda case: case
+)
+def test_a_failed_backup_keeps_every_old_backup(
+    tmp_path: Path, backups: Path, key: Path, case: str
+) -> None:
+    env = {
+        "pg_dump fails": {"FAKE_DUMP_FAILS": "1", "CAREEROS_BACKUP_AGE_RECIPIENT": recipient(key)},
+        "age refuses the key": {"CAREEROS_BACKUP_AGE_RECIPIENT": "age1notakey"},
+        "no key is set": {"CAREEROS_BACKUP_AGE_RECIPIENT": ""},
+    }[case]
     before = names(backups / "daily"), names(backups / "weekly")
-    result = run_backup(tmp_path, FAKE_DUMP_FAILS="1")
-    assert result.returncode != 0
+    assert run_backup(tmp_path, env).returncode != 0
     assert (names(backups / "daily"), names(backups / "weekly")) == before

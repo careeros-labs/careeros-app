@@ -40,13 +40,19 @@ class WebApp(StaticFiles):
             return await super().get_response("index.html", scope)
 
 
-def create_app(web_dir: Path | None) -> FastAPI:
-    app = FastAPI(title="CareerOS API", version="0.1.0", openapi_url=f"{API_PREFIX}/openapi.json")
-    app.include_router(router)
-    if web_dir is not None:
-        # Mounted last, so every API route above wins.
-        app.mount("/", WebApp(directory=web_dir, html=True), name="web")
-    return app
+def mount_web(app: FastAPI, web_dir: Path) -> None:
+    # Mount after every API route, so the routes always win.
+    app.mount("/", WebApp(directory=web_dir, html=True), name="web")
 
 
-app = create_app(get_settings().web_dir)
+settings = get_settings()
+# Outside dev there is no public contract or docs page (/docs and /redoc need openapi_url).
+# `make gen` still works: app.openapi() builds the contract either way.
+app = FastAPI(
+    title="CareerOS API",
+    version="0.1.0",
+    openapi_url=f"{API_PREFIX}/openapi.json" if settings.env == "dev" else None,
+)
+app.include_router(router)
+if settings.web_dir is not None:
+    mount_web(app, settings.web_dir)

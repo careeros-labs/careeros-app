@@ -28,6 +28,17 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
+      - name: Install age (the backup script test encrypts with it)
+        env:
+          AGE_VERSION: 1.4.0
+          AGE_SHA256: 63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/age.tgz" \
+            "https://github.com/FiloSottile/age/releases/download/v${AGE_VERSION}/age-v${AGE_VERSION}-linux-amd64.tar.gz"
+          echo "$AGE_SHA256  $RUNNER_TEMP/age.tgz" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/age"
+          tar xzf "$RUNNER_TEMP/age.tgz" -C "$RUNNER_TEMP/age" --strip-components=1 age/age age/age-keygen
+          echo "$RUNNER_TEMP/age" >> "$GITHUB_PATH"
       - run: make setup
       - run: make check
       - name: Read the Playwright version
