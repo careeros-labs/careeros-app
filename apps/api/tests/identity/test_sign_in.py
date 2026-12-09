@@ -170,6 +170,24 @@ def test_co_adm_01_verify_from_another_site_is_refused(client: TestClient) -> No
     assert response.json()["error"]["code"] == "csrf_failed"
 
 
+@pytest.mark.parametrize(
+    ("origin", "refused"),
+    [
+        ("https://evil.example", True),
+        ("null", True),
+        ("https://careeros.example.evil.example", True),
+        ("https://careeros.example", False),  # the web app's own origin (settings.public_url)
+        (None, False),  # no browser headers at all: the token or CSRF check still applies
+    ],
+)
+def test_co_adm_01_without_sec_fetch_site_the_origin_must_be_ours(
+    client: TestClient, origin: str | None, refused: bool
+) -> None:
+    headers = {"Origin": origin} if origin else {}
+    response = client.post("/auth/email/verify", json={"token": "x" * 43}, headers=headers)
+    assert (response.json()["error"]["code"] == "csrf_failed") is refused
+
+
 def test_co_adm_01_user_without_a_personal_workspace_gets_one(
     client: TestClient, mailer: MemoryMailer, admin_db: str
 ) -> None:

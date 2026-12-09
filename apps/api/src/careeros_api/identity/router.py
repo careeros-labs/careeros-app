@@ -8,6 +8,7 @@ built on them is covered. Only /me, the acceptance itself and sign-out skip both
 
 from collections.abc import Awaitable, Callable
 from typing import Annotated
+from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, Request, Response
 from psycopg_pool import AsyncConnectionPool
@@ -39,10 +40,18 @@ def _pool(request: Request) -> AsyncConnectionPool:
 
 
 def _refuse_cross_site(request: Request) -> None:
-    # shortcut: browsers that send no Sec-Fetch-Site are not checked against an Origin allow-list
-    # yet; add that before outside users join.
-    if request.headers.get("sec-fetch-site") == "cross-site":
+    site = request.headers.get("sec-fetch-site")
+    if site == "cross-site":
         raise CsrfFailedError
+    # An older browser sends no Sec-Fetch-Site; its Origin, when sent, must be the web app's own.
+    origin = request.headers.get("origin")
+    if site is None and origin is not None and origin != _web_origin(request):
+        raise CsrfFailedError
+
+
+def _web_origin(request: Request) -> str:
+    url = urlsplit(request.app.state.settings.public_url)
+    return f"{url.scheme}://{url.netloc}"
 
 
 async def _session(request: Request) -> Principal:
