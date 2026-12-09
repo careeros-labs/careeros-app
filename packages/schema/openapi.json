@@ -373,8 +373,21 @@
       "FitOut": {
         "properties": {
           "label": {
+            "enum": [
+              "excellent",
+              "good",
+              "fair",
+              "low"
+            ],
             "title": "Label",
             "type": "string"
+          },
+          "reasons": {
+            "items": {
+              "$ref": "#/components/schemas/FitReason"
+            },
+            "title": "Reasons",
+            "type": "array"
           },
           "score": {
             "title": "Score",
@@ -383,9 +396,38 @@
         },
         "required": [
           "score",
-          "label"
+          "label",
+          "reasons"
         ],
         "title": "FitOut",
+        "type": "object"
+      },
+      "FitReason": {
+        "properties": {
+          "fact": {
+            "title": "Fact",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "match",
+              "miss",
+              "check"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "fact",
+          "status",
+          "text"
+        ],
+        "title": "FitReason",
         "type": "object"
       },
       "HTTPValidationError": {

@@ -117,7 +117,7 @@ async def expire_missing(
 
 _CARD_COLUMNS = """
 j.id, j.title, j.status, j.url, j.apply_url, j.source, j.posted_at, j.first_seen_at,
-c.id AS company_id, c.name AS company_name, coalesce(f.facts, '{}'::jsonb) AS facts
+c.id AS company_id, c.name AS company_name, coalesce(f.facts, '{}'::jsonb) AS facts, j.raw_text
 """
 _FROM = """
 FROM jobs j
@@ -213,7 +213,7 @@ async def search_jobs(
 async def get_job(conn: AsyncConnection, job_id: UUID) -> dict[str, Any] | None:
     async with conn.cursor(row_factory=dict_row) as cur:
         await cur.execute(
-            sql.SQL("SELECT {cols}, j.raw_text {frm} WHERE j.id = %s").format(
+            sql.SQL("SELECT {cols} {frm} WHERE j.id = %s").format(
                 cols=sql.SQL(_CARD_COLUMNS), frm=sql.SQL(_FROM)
             ),
             (job_id,),

@@ -98,9 +98,16 @@ class CompanyOut(BaseModel):
     kind: CompanyKind
 
 
+class FitReason(BaseModel):
+    fact: str  # which part: title, skills, employment_type, tax_terms, workplace, pay
+    status: Literal["match", "miss", "check"]
+    text: str
+
+
 class FitOut(BaseModel):
     score: int
-    label: str
+    label: Literal["excellent", "good", "fair", "low"]
+    reasons: list[FitReason]
 
 
 class JobCard(BaseModel):
