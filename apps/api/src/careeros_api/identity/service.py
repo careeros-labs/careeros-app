@@ -147,13 +147,27 @@ async def get_me(pool: AsyncConnectionPool, settings: Settings, principal: Princ
     async with scoped_tx(
         pool, user_id=principal.user_id, workspace_id=principal.workspace_id
     ) as conn:
-        user = await repo.get_user(conn, principal.user_id)
-        accepted = await repo.has_accepted(
-            conn, principal.user_id, settings.terms_version, settings.privacy_version
-        )
+        return await _me(conn, settings, principal)
+
+
+async def set_time_zone(
+    pool: AsyncConnectionPool, settings: Settings, principal: Principal, zone: str | None
+) -> MeOut:
+    async with scoped_tx(
+        pool, user_id=principal.user_id, workspace_id=principal.workspace_id
+    ) as conn:
+        await repo.set_time_zone(conn, principal.user_id, zone)
+        return await _me(conn, settings, principal)
+
+
+async def _me(conn: AsyncConnection, settings: Settings, principal: Principal) -> MeOut:
+    user = await repo.get_user(conn, principal.user_id)
     if user is None:
         raise UnauthenticatedError
-    user_id, email, name, role = user
+    accepted = await repo.has_accepted(
+        conn, principal.user_id, settings.terms_version, settings.privacy_version
+    )
+    user_id, email, name, role, zone = user
     return MeOut(
         id=user_id,
         email=email,
@@ -162,6 +176,7 @@ async def get_me(pool: AsyncConnectionPool, settings: Settings, principal: Princ
         workspace_id=principal.workspace_id,
         flags=FEATURE_FLAGS | {"google_sign_in": settings.google_sign_in},
         needs_acceptance=not accepted,
+        timezone=zone,
     )
 
 

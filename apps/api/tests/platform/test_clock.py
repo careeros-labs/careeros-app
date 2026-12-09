@@ -1,0 +1,69 @@
+"""A person's "today" is the date on their own clock, not in London. Everyone is fictional."""
+
+from datetime import UTC, date, datetime
+from zoneinfo import ZoneInfo
+
+import psycopg
+import pytest
+from psycopg_pool import AsyncConnectionPool
+
+from careeros_api.platform.clock import local_today, person_zone
+from careeros_api.platform.db import scoped_tx
+from tests.conftest import World
+
+LATE_ON_DEC_9 = datetime(2026, 12, 9, 23, 30, tzinfo=UTC)
+
+
+def test_co_adm_01_local_today_across_the_date_line() -> None:
+    assert local_today(ZoneInfo("Asia/Kolkata"), LATE_ON_DEC_9) == date(2026, 12, 10)
+    assert local_today(ZoneInfo("America/Chicago"), LATE_ON_DEC_9) == date(2026, 12, 9)
+    assert local_today(ZoneInfo("UTC"), LATE_ON_DEC_9) == date(2026, 12, 9)
+    assert local_today(ZoneInfo("Pacific/Kiritimati"), datetime(2026, 12, 9, 10, tzinfo=UTC)) == (
+        date(2026, 12, 10)
+    )
+
+
+def test_co_adm_01_local_today_on_daylight_saving_change_days() -> None:
+    chicago = ZoneInfo("America/Chicago")
+    # 8 Mar 2026: clocks go forward at 2 am, so Chicago is UTC-5 from then on.
+    assert local_today(chicago, datetime(2026, 3, 9, 4, 59, tzinfo=UTC)) == date(2026, 3, 8)
+    assert local_today(chicago, datetime(2026, 3, 9, 5, 0, tzinfo=UTC)) == date(2026, 3, 9)
+    # 1 Nov 2026: clocks go back at 2 am, so Chicago is UTC-6 again.
+    assert local_today(chicago, datetime(2026, 11, 2, 5, 59, tzinfo=UTC)) == date(2026, 11, 1)
+    assert local_today(chicago, datetime(2026, 11, 2, 6, 0, tzinfo=UTC)) == date(2026, 11, 2)
+
+
+def test_co_adm_01_local_today_needs_a_time_with_its_offset() -> None:
+    with pytest.raises(ValueError, match="offset"):
+        local_today(ZoneInfo("Asia/Kolkata"), datetime(2026, 12, 9, 23, 30))
+
+
+@pytest.mark.anyio
+async def test_co_adm_01_person_zone_falls_back_to_utc_then_reads_the_saved_zone(
+    app_pool: AsyncConnectionPool, world: World, admin_db: str
+) -> None:
+    meera = world.meera
+    with psycopg.connect(admin_db, autocommit=True) as conn:
+        conn.execute("UPDATE users SET time_zone = NULL WHERE id = %s", (meera.user_id,))
+    async with scoped_tx(app_pool, user_id=meera.user_id, workspace_id=meera.workspace_id) as c:
+        assert await person_zone(c, meera.user_id) == ZoneInfo("UTC")
+    with psycopg.connect(admin_db, autocommit=True) as conn:
+        conn.execute("UPDATE users SET time_zone = 'Asia/Kolkata' WHERE id = %s", (meera.user_id,))
+    try:
+        async with scoped_tx(app_pool, user_id=meera.user_id, workspace_id=meera.workspace_id) as c:
+            assert await person_zone(c, meera.user_id) == ZoneInfo("Asia/Kolkata")
+    finally:
+        with psycopg.connect(admin_db, autocommit=True) as conn:
+            conn.execute("UPDATE users SET time_zone = NULL WHERE id = %s", (meera.user_id,))
+
+
+@pytest.mark.anyio
+async def test_co_adm_01_sql_today_matches_python_today(
+    app_pool: AsyncConnectionPool, world: World
+) -> None:
+    ravi = world.ravi
+    async with scoped_tx(app_pool, user_id=ravi.user_id, workspace_id=ravi.workspace_id) as c:
+        cur = await c.execute(
+            "SELECT (%s::timestamptz AT TIME ZONE %s)::date", (LATE_ON_DEC_9, "Asia/Kolkata")
+        )
+        assert await cur.fetchone() == (date(2026, 12, 10),)

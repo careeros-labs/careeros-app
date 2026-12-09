@@ -1686,7 +1686,15 @@ export interface MeOut {
   name: string | null;
   needs_acceptance: boolean;
   role: string;
+  timezone: string | null;
   workspace_id: string;
+}
+
+/**
+ * Only the time zone for now; null clears it.
+ */
+export interface MeUpdateIn {
+  timezone: string | null;
 }
 
 export interface OAuthErrorOut {
@@ -8534,6 +8542,84 @@ export function useGetMe<TData = Awaited<ReturnType<typeof getMe>>, TError = Err
 
 
 
+
+export const getUpdateMeUrl = () => {
+
+
+
+
+  return `/api/v1/me`
+}
+
+/**
+ * Saves the person's time zone (an IANA name such as "America/Chicago"; null clears it).
+ * 422 validation_failed for anything else, such as "UTC+5" or "CST".
+ * @summary Update Me
+ */
+export const updateMe = async (meUpdateIn: MeUpdateIn, options?: Parameters<typeof apiFetch>[1]): Promise<MeOut> => {
+
+  return apiFetch<MeOut>(getUpdateMeUrl(),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(meUpdateIn)
+  }
+);}
+
+
+
+
+
+export const getUpdateMeMutationKey = () => ['updateMe'] as const;
+
+export const getUpdateMeMutationOptions = <TError = ErrorOut | HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateMe>>, TError,UpdateMeMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateMe>>, TError,UpdateMeMutationVariables, TContext> => {
+
+const mutationKey = getUpdateMeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateMe>>, UpdateMeMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  updateMe(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateMeMutationResult = NonNullable<Awaited<ReturnType<typeof updateMe>>>
+    export type UpdateMeMutationBody = MeUpdateIn
+    export type UpdateMeMutationError = ErrorOut | HTTPValidationError
+    export type UpdateMeMutationVariables = {data: MeUpdateIn}
+
+    /**
+ * Saves the person's time zone (an IANA name such as "America/Chicago"; null clears it).
+ * 422 validation_failed for anything else, such as "UTC+5" or "CST".
+ * @summary Update Me
+ */
+export const useUpdateMe = <TError = ErrorOut | HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateMe>>, TError,UpdateMeMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateMe>>,
+        TError,
+        UpdateMeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateMeMutationOptions(options), queryClient);
+    }
 
 export const getAcceptTermsUrl = () => {
 
