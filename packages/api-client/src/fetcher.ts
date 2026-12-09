@@ -26,5 +26,7 @@ export async function apiFetch<T>(url: string, init: RequestInit = {}): Promise<
     const body = (await response.json().catch(() => null)) as Partial<ApiErrorBody> | null;
     throw new ApiError(response.status, body?.error?.code ?? "unknown_error", body?.error?.details);
   }
-  return (response.status === 204 ? undefined : await response.json()) as T;
+  // 202 and 204 answers may carry no body at all.
+  const text = await response.text();
+  return (text ? JSON.parse(text) : undefined) as T;
 }
