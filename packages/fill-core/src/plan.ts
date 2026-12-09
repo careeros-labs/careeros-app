@@ -58,3 +58,21 @@ function planField(field: FormField, profile: ProfileSnapshot): FillStep {
 function skip(field: FormField, key: ProfileKey | null, reason: string): FillStep {
   return { field, key, value: null, confidence: "Unknown", reason };
 }
+
+/** The user's choice per profile field: fill it, always ask me, or never fill. */
+export type FieldSwitch = "fill" | "ask" | "never";
+export type FieldSwitches = Partial<Record<ProfileKey, FieldSwitch>>;
+
+const SWITCH_REASONS = { ask: "Always ask me: your setting", never: "Never fill: your setting" };
+
+/**
+ * Applies the user's switches. A switch can only take an answer away, never add one, so a field
+ * the safety rules blocked (it has no profile key) stays blocked.
+ */
+export function applySwitches(steps: FillStep[], switches: FieldSwitches): FillStep[] {
+  return steps.map((step) => {
+    const choice = step.key ? switches[step.key] : undefined;
+    if (!choice || choice === "fill") return step;
+    return { ...step, value: null, confidence: "Unknown", reason: SWITCH_REASONS[choice] };
+  });
+}

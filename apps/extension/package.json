@@ -9,12 +9,14 @@
     "test": "vitest run",
     "typecheck": "wxt prepare && tsc --noEmit",
     "lint": "oxlint --deny-warnings .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "e2e": "playwright test"
   },
   "dependencies": {
     "@careeros/fill-core": "workspace:*"
   },
   "devDependencies": {
+    "@playwright/test": "1.65.2",
     "happy-dom": "21.0.4",
     "oxlint": "1.97.0",
     "prettier": "3.10.2",

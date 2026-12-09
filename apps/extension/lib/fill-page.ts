@@ -1,4 +1,11 @@
-import { planFill, readForm, type FillStep, type ProfileSnapshot } from "@careeros/fill-core";
+import {
+  applySwitches,
+  planFill,
+  readForm,
+  type FieldSwitches,
+  type FillStep,
+  type ProfileSnapshot,
+} from "@careeros/fill-core";
 
 export type PlannedField = { step: FillStep; elements: HTMLElement[] };
 
@@ -16,11 +23,18 @@ export function isVisible(el: HTMLElement): boolean {
   return box.width > 0 && box.height > 0 && box.right + scrollX > 0 && box.bottom + scrollY > 0;
 }
 
-export function planPage(doc: Document, profile: ProfileSnapshot): PlannedField[] {
+export function planPage(
+  doc: Document,
+  profile: ProfileSnapshot,
+  switches: FieldSwitches = {},
+): PlannedField[] {
   const found = readForm(doc).filter((item) => item.elements.some(isVisible));
-  const steps = planFill(
-    found.map((item) => item.field),
-    profile,
+  const steps = applySwitches(
+    planFill(
+      found.map((item) => item.field),
+      profile,
+    ),
+    switches,
   );
   return steps.map((step, i) => ({ step, elements: found[i]?.elements ?? [] }));
 }

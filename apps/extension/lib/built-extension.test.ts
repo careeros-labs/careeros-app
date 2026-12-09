@@ -10,12 +10,12 @@ const built: Record<string, string> = import.meta.glob("../.output/chrome-mv3/**
 const manifestText = built["../.output/chrome-mv3/manifest.json"];
 
 describe("the built extension", () => {
-  it("asks only for activeTab, scripting and the fixed company application sites", () => {
+  it("asks only for activeTab, scripting, storage and the fixed company application sites", () => {
     expect(manifestText).toBeDefined();
     const manifest: unknown = JSON.parse(manifestText ?? "{}");
     expect(manifest).toMatchObject({
       manifest_version: 3,
-      permissions: ["activeTab", "scripting"],
+      permissions: ["activeTab", "scripting", "storage"],
       host_permissions: ATS_HOSTS,
     });
     expect(manifest).not.toHaveProperty("optional_permissions");

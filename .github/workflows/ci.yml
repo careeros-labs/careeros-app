@@ -55,6 +55,7 @@ jobs:
       - if: steps.browser-cache.outputs.cache-hit == 'true'
         run: pnpm --dir apps/web exec playwright install-deps chromium
       - run: make e2e
+      - run: make e2e-extension
   audit:
     runs-on: ubuntu-latest
     timeout-minutes: 5
