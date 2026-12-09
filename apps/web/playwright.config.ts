@@ -1,7 +1,8 @@
 import { defineConfig, devices } from "@playwright/test";
 
 // Most tests run against the dev server on mocks (no API needed). Own ports, so a running `make web` is
-// not reused. The CSP test runs against FastAPI serving a fresh production build, with the real headers.
+// not reused. The CSP test runs against FastAPI serving a fresh production build, with the real headers,
+// a real sign-in and a throwaway database.
 const devPort = 5199;
 const builtPort = 5198;
 const smallScreens = "small-screens.spec.ts";
@@ -51,10 +52,11 @@ export default defineConfig({
       url: dev,
     },
     {
-      command:
-        `react-router build && CAREEROS_WEB_DIR="$PWD/build/client" env -u VIRTUAL_ENV ` +
-        `uv --directory ../api run uvicorn careeros_api.main:app --port ${builtPort}`,
+      // Needs the local Postgres (make db); the script makes and later drops its own test database.
+      command: `react-router build && sh e2e/served-api.sh ${builtPort}`,
       url: `http://localhost:${builtPort}/api/v1/health`,
+      // SIGTERM, not the default SIGKILL, so the script can drop its database.
+      gracefulShutdown: { signal: "SIGTERM", timeout: 10_000 },
     },
   ],
 });
