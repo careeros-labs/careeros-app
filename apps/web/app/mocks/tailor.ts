@@ -74,8 +74,8 @@ const error = (status: number, code: string) =>
 
 /**
  * Tailoring endpoints that keep their state in memory and behave like the API: one task per
- * Idempotency-Key, a few polls of progress, then a draft; a change needs the version that was loaded
- * (else 409).
+ * Idempotency-Key, a few polls of progress, then a draft; a change or an approval needs the version that
+ * was loaded (else 409).
  */
 export function tailorApi() {
   const keys = new Map<string, string>();
@@ -130,11 +130,13 @@ export function tailorApi() {
       documents.set(document.id, next);
       return HttpResponse.json(next);
     }),
-    // Like the API: approving reads no If-Match; only a sent copy answers 409.
-    http.post("/api/v1/documents/:id/approve", ({ params }) => {
+    http.post("/api/v1/documents/:id/approve", ({ request, params }) => {
       const document = documents.get(String(params.id));
       if (!document) return error(404, "not_found");
-      if (document.status === "sent") return error(409, "conflict");
+      const tag = request.headers.get("If-Match");
+      if (!tag) return error(422, "validation_failed");
+      if (tag !== `"${document.version}"` || document.status === "sent")
+        return error(409, "conflict");
       const next = { ...document, status: "approved" as const, version: document.version + 1 };
       documents.set(document.id, next);
       return HttpResponse.json(next);

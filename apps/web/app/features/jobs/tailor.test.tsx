@@ -4,8 +4,8 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { JOBS } from "../../mocks/jobs";
 import { makeResume } from "../../mocks/profile";
-import { tailorApi } from "../../mocks/tailor";
-import { openJobs, server } from "../jobs/test-setup";
+import { makeDocument, tailorApi } from "../../mocks/tailor";
+import { openJobs, server } from "./test-setup";
 
 const job = JOBS[0]!;
 const POLLING = { timeout: 4000 };
@@ -54,8 +54,9 @@ describe("Tailoring a resume", () => {
     const started = record("post", "/api/v1/jobs/:jobId/tailor");
     await startTailoring();
 
-    await screen.findByText("Reading the job");
+    const step = await screen.findByText("Reading the job");
     expect(screen.getAllByRole("status").map((s) => s.textContent)).toContain("Reading the job");
+    expect(document.activeElement).toBe(step);
     const heading = await screen.findByRole("heading", { name: "Tailored resume draft" }, POLLING);
     expect(document.activeElement).toBe(heading);
     expect(started).toHaveLength(1);
@@ -158,8 +159,15 @@ describe("Tailoring a resume", () => {
     const approvals = record("post", "/api/v1/documents/:id/approve");
     await openDraft();
 
-    fireEvent.click(screen.getByRole("button", { name: "Approve this draft" }));
+    expect(screen.getByText("2 not decided will be left out.")).toBeTruthy();
+    // A real click focuses the button, which then goes away.
+    const approveButton = screen.getByRole("button", { name: "Approve this draft" });
+    approveButton.focus();
+    fireEvent.click(approveButton);
     expect(await screen.findByText(/Approved\. Nothing is sent anywhere/)).toBeTruthy();
+    expect(document.activeElement).toBe(
+      screen.getByRole("heading", { name: "Tailored resume draft" }),
+    );
     expect(approvals[0]!.headers.get("If-Match")).toBe('"1"');
     expect(screen.queryByRole("button", { name: "Accept" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Reject" })).toBeNull();
@@ -206,6 +214,110 @@ describe("Tailoring a resume", () => {
     await startTailoring();
 
     expect((await screen.findByRole("alert")).textContent).toBe("Not found.");
+  });
+
+  it("h6_approve_says_how_many_undecided_changes_will_be_left_out", async () => {
+    await openDraft();
+
+    fireEvent.click(within(change(0)).getByRole("button", { name: "Accept" }));
+    expect(await screen.findByText("1 not decided will be left out.")).toBeTruthy();
+    fireEvent.click(within(change(1)).getByRole("button", { name: "Reject" }));
+    await waitFor(() => expect(screen.queryByText(/not decided will be left out/)).toBeNull());
+  });
+
+  it("h6_a_draft_already_approved_opens_read_only", async () => {
+    server.use(
+      http.get("/api/v1/documents/:id", () =>
+        HttpResponse.json(makeDocument({ status: "approved", version: 3 })),
+      ),
+    );
+    await openDraft();
+
+    expect(screen.getByText(/Approved\. Nothing is sent anywhere/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Accept" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Approve this draft" })).toBeNull();
+  });
+
+  it("h4_a_missing_draft_says_not_found", async () => {
+    server.use(
+      http.get("/api/v1/documents/:id", () =>
+        HttpResponse.json({ error: { code: "not_found", message: "" } }, { status: 404 }),
+      ),
+    );
+    await startTailoring();
+
+    expect((await screen.findByRole("alert", {}, POLLING)).textContent).toBe("Not found.");
+  });
+
+  it("h4_a_draft_that_cannot_load_offers_try_again", async () => {
+    let fail = true;
+    server.use(
+      http.get("/api/v1/documents/:id", () => {
+        if (!fail) return;
+        fail = false;
+        return HttpResponse.json({ error: { code: "internal", message: "" } }, { status: 500 });
+      }),
+    );
+    await startTailoring();
+
+    expect(await screen.findByText(/The draft could not be loaded/, {}, POLLING)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("heading", { name: "Tailored resume draft" })).toBeTruthy();
+  });
+
+  it("h3_without_a_resume_links_to_adding_one", async () => {
+    server.use(http.get("/api/v1/resumes", () => HttpResponse.json([])));
+    openJobs(`/jobs/${job.id}`);
+
+    const link = await screen.findByRole("link", { name: "Add a resume" });
+    expect(link.getAttribute("href")).toBe("/me");
+    expect(screen.queryByRole("button", { name: "Tailor my resume" })).toBeNull();
+  });
+
+  it("h3_resumes_that_cannot_load_offer_try_again", async () => {
+    let fail = true;
+    server.use(
+      http.get("/api/v1/resumes", () => {
+        if (!fail) return;
+        fail = false;
+        return HttpResponse.json({ error: { code: "internal", message: "" } }, { status: 500 });
+      }),
+    );
+    openJobs(`/jobs/${job.id}`);
+
+    expect(await screen.findByText(/Your resumes could not be loaded/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("button", { name: "Tailor my resume" })).toBeTruthy();
+  });
+
+  it("h3_a_part_that_is_not_built_says_so_with_no_retry", async () => {
+    failWith(501, { error: { code: "not_built", message: "" } });
+    await startTailoring();
+
+    expect((await screen.findByRole("alert")).textContent).toBe("Not built yet.");
+    expect(screen.queryByRole("button", { name: /Try again|Tailor my resume/ })).toBeNull();
+  });
+
+  it("h3_try_again_after_a_failed_task_gets_focus", async () => {
+    server.use(
+      http.get("/api/v1/tasks/:id", ({ params }) =>
+        HttpResponse.json({
+          id: params.id,
+          kind: "tailor",
+          state: "failed",
+          progress: 40,
+          step: null,
+          result: null,
+          error: { code: "upstream_unavailable", message: "" },
+          created_at: "2026-12-09T10:00:00Z",
+          updated_at: "2026-12-09T10:00:00Z",
+        }),
+      ),
+    );
+    await startTailoring();
+
+    expect(await screen.findByText(/The AI service did not answer/)).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Try again" }));
   });
 
   it("h3_a_failed_task_explains_and_try_again_starts_a_new_one", async () => {

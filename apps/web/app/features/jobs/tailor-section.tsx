@@ -1,29 +1,37 @@
 import {
   ApiError,
   type TaskOut,
+  TaskOutState,
   tailorResume,
   useGetTask,
   useListResumes,
 } from "@careeros/api-client";
 import { useMutation } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { Link } from "react-router";
 
 import { PrimaryButton, SecondaryButton } from "../../components/button";
-import { DocumentView } from "./document-view";
+import { LoadError } from "../../lib/load-error";
+import { DocumentView, focusOnArrival } from "./tailor-document";
 
 const TASK_FAILED: Record<string, string> = {
   ai_output_invalid: "The AI answer could not be used, so nothing was changed.",
   upstream_unavailable: "The AI service did not answer. Try again in a few minutes.",
 };
 
+function resetsAt(details: unknown): string | undefined {
+  if (typeof details !== "object" || details === null || !("resets_at" in details)) return;
+  return typeof details.resets_at === "string" ? details.resets_at : undefined;
+}
+
 function startProblem(error: unknown): { text: string; retry: boolean } {
   if (!(error instanceof ApiError)) return { text: "Could not start. Try again.", retry: true };
   if (error.code === "not_configured")
     return { text: "Add the AI key to turn this on.", retry: false };
   if (error.status === 404) return { text: "Not found.", retry: false };
+  if (error.code === "not_built") return { text: "Not built yet.", retry: false };
   if (error.code === "usage_limit_reached") {
-    const resets = (error.details as { resets_at?: string } | undefined)?.resets_at;
+    const resets = resetsAt(error.details);
     const when =
       resets &&
       new Date(resets).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" });
@@ -33,7 +41,12 @@ function startProblem(error: unknown): { text: string; retry: boolean } {
   return { text: "Could not start. Try again.", retry: true };
 }
 
-const done = (task?: TaskOut) => task && ["succeeded", "failed", "cancelled"].includes(task.state);
+const ENDED: TaskOut["state"][] = [
+  TaskOutState.succeeded,
+  TaskOutState.failed,
+  TaskOutState.cancelled,
+];
+const done = (task?: TaskOut) => task && ENDED.includes(task.state);
 
 // Ask often at first, then less: 0.5 s, 0.75 s, 1.1 s … up to 5 s between asks.
 const pollDelay = (asked: number) => Math.min(500 * 1.5 ** asked, 5000);
@@ -46,13 +59,17 @@ function Progress({ task, onRetry }: { task?: TaskOut; onRetry?: () => void }) {
     return (
       <p role="alert" className="flex flex-wrap items-center gap-2">
         {text}
-        <SecondaryButton onClick={onRetry}>Try again</SecondaryButton>
+        <SecondaryButton ref={focusOnArrival} onClick={onRetry}>
+          Try again
+        </SecondaryButton>
       </p>
     );
   }
   return (
     <div className="flex flex-col gap-2">
-      <output className="block">{task?.step ?? "Starting…"}</output>
+      <output tabIndex={-1} ref={focusOnArrival} className="block">
+        {task?.step ?? "Starting…"}
+      </output>
       <progress
         aria-label="Tailoring progress"
         max={100}
@@ -92,7 +109,17 @@ export function TailorSection({ jobId }: { jobId: string }) {
     },
   });
 
-  if (!resumes.data) return null;
+  if (resumes.isPending) return <Box>Loading your resumes…</Box>;
+  if (!resumes.data)
+    return (
+      <Box>
+        <LoadError
+          what="Your resumes"
+          error={resumes.error}
+          onRetry={() => void resumes.refetch()}
+        />
+      </Box>
+    );
   const newestFirst = resumes.data.toSorted((a, b) => b.created_at.localeCompare(a.created_at));
   const resumeId = picked ?? newestFirst[0]?.id;
   const begin = () => {
@@ -100,7 +127,7 @@ export function TailorSection({ jobId }: { jobId: string }) {
   };
   const problem = start.isError ? startProblem(start.error) : null;
   const documentId =
-    task.data?.state === "succeeded" ? task.data.result?.split("/").pop() : undefined;
+    task.data?.state === TaskOutState.succeeded ? task.data.result?.split("/").pop() : undefined;
   const failed = task.isError || (done(task.data) && !documentId);
 
   let body;
@@ -160,12 +187,16 @@ export function TailorSection({ jobId }: { jobId: string }) {
       </div>
     );
 
+  return <Box>{body}</Box>;
+}
+
+function Box({ children }: { children: ReactNode }) {
   return (
     <section aria-labelledby="tailor-heading" className="rounded-card border border-line p-4">
       <h3 id="tailor-heading" className="mb-2 font-semibold">
         Tailored resume
       </h3>
-      {body}
+      {children}
     </section>
   );
 }

@@ -19,7 +19,7 @@ import { WarningList } from "./job-warnings";
 import { HowWeEstimate, RateEstimate } from "./rate-estimate";
 import { SaveButton } from "./save-button";
 import { Skeleton } from "./skeleton";
-import { TailorSection } from "../tailor/tailor-section";
+import { TailorSection } from "./tailor-section";
 import { WorkAuthorization } from "./work-authorization";
 
 function ContractFacts({ job }: { job: Job }) {

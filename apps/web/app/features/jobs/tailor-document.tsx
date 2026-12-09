@@ -9,7 +9,7 @@ import {
   useGetDocument,
 } from "@careeros/api-client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useCallback, useRef, useState } from "react";
 
 import { PrimaryButton, SecondaryButton } from "../../components/button";
 import { LoadError } from "../../lib/load-error";
@@ -96,8 +96,8 @@ function ChangeCard({
   );
 }
 
-// Defined once, so React calls it only when the heading first appears, not on every update.
-const focusOnArrival = (heading: HTMLElement | null) => heading?.focus();
+// Defined once, so React calls it only when the element first appears, not on every update.
+export const focusOnArrival = (element: HTMLElement | null) => element?.focus();
 
 /** The draft: each change before and after, why, and the resume lines that prove it. */
 export function DocumentView({ documentId }: { documentId: string }) {
@@ -105,6 +105,12 @@ export function DocumentView({ documentId }: { documentId: string }) {
   const queryKey = getGetDocumentQueryKey(documentId);
   const document = useGetDocument(documentId);
   const [message, setMessage] = useState("");
+  // Focus goes to the heading when the draft appears, and again after Approve (the button goes away).
+  const heading = useRef<HTMLHeadingElement | null>(null);
+  const headingArrives = useCallback((element: HTMLHeadingElement | null) => {
+    heading.current = element;
+    element?.focus();
+  }, []);
   const settle = {
     onSuccess: (next: DocumentOut) => {
       setMessage("");
@@ -131,6 +137,10 @@ export function DocumentView({ documentId }: { documentId: string }) {
   const approve = useMutation({
     mutationFn: (draft: DocumentOut) => approveDocument(draft.id, ifMatch(draft)),
     ...settle,
+    onSuccess: (next: DocumentOut) => {
+      settle.onSuccess(next);
+      heading.current?.focus();
+    },
   });
 
   if (document.isPending) return <output className="block">Loading the draft…</output>;
@@ -144,9 +154,10 @@ export function DocumentView({ documentId }: { documentId: string }) {
   const draft = document.data;
   const editable = draft.status === "draft" && !draft.frozen;
   const busy = update.isPending || approve.isPending;
+  const undecided = draft.changes.filter((c) => c.status === "proposed").length;
   return (
     <div className="flex flex-col gap-3">
-      <h4 tabIndex={-1} ref={focusOnArrival} className="text-h2 font-semibold">
+      <h4 tabIndex={-1} ref={headingArrives} className="text-h2 font-semibold">
         Tailored resume draft
       </h4>
       <p>
@@ -171,14 +182,17 @@ export function DocumentView({ documentId }: { documentId: string }) {
             of={draft.changes.length}
             draft={editable}
             busy={busy}
-            onStatus={(status) => update.mutate({ draft, change: change.id, status })}
+            onStatus={(next) => update.mutate({ draft, change: change.id, status: next })}
           />
         ))}
       </ol>
       {editable && (
-        <PrimaryButton disabled={busy} onClick={() => approve.mutate(draft)}>
-          Approve this draft
-        </PrimaryButton>
+        <div className="flex flex-wrap items-center gap-3">
+          <PrimaryButton disabled={busy} onClick={() => approve.mutate(draft)}>
+            Approve this draft
+          </PrimaryButton>
+          {undecided > 0 && <p>{undecided} not decided will be left out.</p>}
+        </div>
       )}
       <details>
         <summary className="cursor-pointer font-medium">
