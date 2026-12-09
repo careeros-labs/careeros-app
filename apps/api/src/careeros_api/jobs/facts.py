@@ -5,6 +5,7 @@ import json
 import re
 from typing import Any
 
+from careeros_api.jobs.pay_text import pay_in_text
 from careeros_api.jobs.poster import poster_kind
 from careeros_api.jobs.schemas import Pay, RawJob
 from careeros_api.jobs.text import SENTENCES, clip
@@ -68,7 +69,7 @@ def to_facts(job: RawJob, company: str | None = None) -> dict[str, Any]:
         "workplace": _workplace(job),
         "employment_type": _employment(job.employment),
         "tax_terms": _tax_terms("\n".join([*_title_terms(job.title), job.text])),
-        "pay": _pay(job.pay),
+        "pay": _pay(job.pay) if job.pay else _pay_from_text(job.text),
         "poster_kind": poster_kind(company, job.text, own_board=company is not None),
         **work_authorization(job.text),
     }
@@ -191,6 +192,14 @@ def _points_at(clause: str, word: re.Match[str], term: re.Match[str]) -> bool:
         else clause[term.end() : word.start()]
     )
     return "," not in gap or all(w.lower() in _LIST_WORDS for w in _WORDS.findall(gap))
+
+
+def _pay_from_text(text: str) -> dict[str, Any]:
+    pay = pay_in_text(text)
+    if pay is None:
+        return UNKNOWN
+    fact = _pay(pay)
+    return fact | {"source": "rules", "confidence": 0.9}
 
 
 def _pay(pay: Pay | None) -> dict[str, Any]:

@@ -17,6 +17,7 @@ Read this first. Updated at the end of every slice. Last update: 2026-12-09 (aft
 | `feature/job-card-details` | `apply_url` and `workplace_quote` on job cards, the job's workplace on applications (frontend gaps) | not yet reviewed |
 | `feature/poster-kind` | Who posted each job (employer / staffing agency / consulting / unknown) with proof, from Achyuth's old rules and tests | not yet reviewed |
 | `feature/work-authorization` | Job detail `work_authorization`: citizenship, sponsorship, clearance and export control read from the posting text with quotes, ported from the old rules and tests (145-posting gold set: same answers as the old app) | not yet reviewed |
+| `feature/pay-from-text` | Pay read from the posting text when the board has none (54 test strings; gold set 140/140 right) | not yet reviewed |
 | `feature/alert-emails` | Daily/weekly alert digests by email (worker task per person, plain text, lease checked before sending), one-click unsubscribe (hashed random tokens, 90 days, no GET), `careeros_notify` role for `digests_due()` and `unsubscribe_owner()`, access log drops query strings, migration 0008 (also lets the app rename profiles) | not yet reviewed |
 | `feature/saved-searches` | Saved searches (`/api/v1/saved-searches`: filters as in search, daily/weekly, `notify` capped at 20 per workspace with an advisory lock, one `fast_lane` per workspace by a partial unique index), migration 0007 | not yet reviewed |
 

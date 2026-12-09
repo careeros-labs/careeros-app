@@ -211,3 +211,21 @@ def test_co_tax_01_the_title_counts_only_when_it_states_terms(
 ) -> None:
     job = RawJob(source_job_id="1", title=title, url="https://example.com/1", text="Spark jobs.")
     assert to_facts(job)["tax_terms"]["value"] == (terms or "unknown")
+
+
+def test_co_ing_11_pay_comes_from_the_text_when_the_board_has_none() -> None:
+    job = RawJob(
+        source_job_id="1", title="Java Developer", url="https://e.x/1", text="Rate: $70/hr C2C."
+    )
+    assert to_facts(job)["pay"] == {
+        "value": {
+            "min": "70",
+            "max": None,
+            "currency": "USD",
+            "period": "hour",
+            "raw_text": "$70/hr",
+        },
+        "quote": "$70/hr",
+        "source": "rules",
+        "confidence": 0.9,
+    }
