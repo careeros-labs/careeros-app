@@ -1,7 +1,11 @@
 from dataclasses import dataclass, field
 from datetime import datetime
 from decimal import Decimal
-from typing import Any
+from enum import IntEnum
+from typing import Any, Literal
+from uuid import UUID
+
+from pydantic import BaseModel
 
 
 @dataclass(frozen=True)
@@ -31,3 +35,105 @@ class RawJob:
     pay: Pay | None = None
     posted_at: datetime | None = None
     raw: dict[str, Any] = field(default_factory=dict)
+
+
+# What the API sends. An unknown fact has value null: never a guess.
+
+Workplace = Literal["remote", "hybrid", "onsite"]
+EmploymentType = Literal[
+    "full_time", "part_time", "contract", "contract_to_hire", "temporary", "internship"
+]
+TaxTerm = Literal["w2", "c2c", "1099", "w2_only", "no_c2c", "corp_to_corp_ok"]
+PayPeriod = Literal["hour", "day", "week", "month", "year", "unknown"]
+CompanyKind = Literal[
+    "employer", "staffing_agency", "prime_vendor", "implementation_partner", "consulting", "unknown"
+]
+FactSource = Literal["source_field", "rules", "ai", "user"]
+
+
+class PostedWithin(IntEnum):
+    """Days. An enum (not Literal) so the query string "3" is read as the number 3."""
+
+    day = 1
+    three_days = 3
+    week = 7
+    two_weeks = 14
+
+
+class Fact(BaseModel):
+    quote: str | None = None
+    source: FactSource | None = None
+    confidence: float | None = None
+
+
+class TextFact(Fact):
+    value: str | None = None
+
+
+class EmploymentFact(Fact):
+    value: list[EmploymentType] | None = None
+
+
+class TaxTermsFact(Fact):
+    value: list[TaxTerm] | None = None
+
+
+class Money(BaseModel):
+    amount: str
+    currency: str
+    period: PayPeriod
+
+
+class PayOut(BaseModel):
+    min: Money | None
+    max: Money | None
+    quote: str | None
+
+
+class CompanyOut(BaseModel):
+    id: UUID
+    name: str
+    kind: CompanyKind
+
+
+class FitOut(BaseModel):
+    score: int
+    label: str
+
+
+class JobCard(BaseModel):
+    id: UUID
+    title: str
+    company: CompanyOut | None
+    locations: list[str]
+    workplace: Workplace | None
+    employment_type: EmploymentFact
+    tax_terms: TaxTermsFact
+    pay: PayOut | None
+    end_client: TextFact
+    posted_at: datetime | None
+    first_seen_at: datetime
+    fit: FitOut | None
+    closed: bool
+
+
+class SourceOut(BaseModel):
+    name: str
+    url: str
+
+
+class ActivityOut(BaseModel):
+    days_open: int
+
+
+class JobDetail(JobCard):
+    description: str
+    apply_url: str | None
+    source: SourceOut
+    activity: ActivityOut
+
+
+class JobSearchOut(BaseModel):
+    items: list[JobCard]
+    next_cursor: str | None
+    approx_total: int

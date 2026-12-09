@@ -24,6 +24,28 @@ import type {
 } from '@tanstack/react-query';
 
 import { apiFetch } from '../fetcher';
+export interface ActivityOut {
+  days_open: number;
+}
+
+export type CompanyOutKind = typeof CompanyOutKind[keyof typeof CompanyOutKind];
+
+
+export const CompanyOutKind = {
+  employer: 'employer',
+  staffing_agency: 'staffing_agency',
+  prime_vendor: 'prime_vendor',
+  implementation_partner: 'implementation_partner',
+  consulting: 'consulting',
+  unknown: 'unknown',
+} as const;
+
+export interface CompanyOut {
+  id: string;
+  kind: CompanyOutKind;
+  name: string;
+}
+
 export interface EmailStartIn {
   /**
      * @maxLength 254
@@ -40,6 +62,23 @@ export interface EmailVerifyIn {
   token: string;
 }
 
+export type EmploymentFactSource = typeof EmploymentFactSource[keyof typeof EmploymentFactSource] | null;
+
+
+export const EmploymentFactSource = {
+  source_field: 'source_field',
+  rules: 'rules',
+  ai: 'ai',
+  user: 'user',
+} as const;
+
+export interface EmploymentFact {
+  confidence?: number | null;
+  quote?: string | null;
+  source?: EmploymentFactSource;
+  value?: ('full_time' | 'part_time' | 'contract' | 'contract_to_hire' | 'temporary' | 'internship')[] | null;
+}
+
 export type ErrorBodyDetails = { [key: string]: unknown };
 
 export interface ErrorBody {
@@ -51,6 +90,11 @@ export interface ErrorBody {
 
 export interface ErrorOut {
   error: ErrorBody;
+}
+
+export interface FitOut {
+  label: string;
+  score: number;
 }
 
 export type ValidationErrorCtx = { [key: string]: unknown };
@@ -72,6 +116,129 @@ export interface Health {
   version: string;
 }
 
+export type JobCardWorkplace = typeof JobCardWorkplace[keyof typeof JobCardWorkplace] | null;
+
+
+export const JobCardWorkplace = {
+  remote: 'remote',
+  hybrid: 'hybrid',
+  onsite: 'onsite',
+} as const;
+
+export type TextFactSource = typeof TextFactSource[keyof typeof TextFactSource] | null;
+
+
+export const TextFactSource = {
+  source_field: 'source_field',
+  rules: 'rules',
+  ai: 'ai',
+  user: 'user',
+} as const;
+
+export interface TextFact {
+  confidence?: number | null;
+  quote?: string | null;
+  source?: TextFactSource;
+  value?: string | null;
+}
+
+export type MoneyPeriod = typeof MoneyPeriod[keyof typeof MoneyPeriod];
+
+
+export const MoneyPeriod = {
+  hour: 'hour',
+  day: 'day',
+  week: 'week',
+  month: 'month',
+  year: 'year',
+  unknown: 'unknown',
+} as const;
+
+export interface Money {
+  amount: string;
+  currency: string;
+  period: MoneyPeriod;
+}
+
+export interface PayOut {
+  max: Money | null;
+  min: Money | null;
+  quote: string | null;
+}
+
+export type TaxTermsFactSource = typeof TaxTermsFactSource[keyof typeof TaxTermsFactSource] | null;
+
+
+export const TaxTermsFactSource = {
+  source_field: 'source_field',
+  rules: 'rules',
+  ai: 'ai',
+  user: 'user',
+} as const;
+
+export interface TaxTermsFact {
+  confidence?: number | null;
+  quote?: string | null;
+  source?: TaxTermsFactSource;
+  value?: ('w2' | 'c2c' | '1099' | 'w2_only' | 'no_c2c' | 'corp_to_corp_ok')[] | null;
+}
+
+export interface JobCard {
+  closed: boolean;
+  company: CompanyOut | null;
+  employment_type: EmploymentFact;
+  end_client: TextFact;
+  first_seen_at: string;
+  fit: FitOut | null;
+  id: string;
+  locations: string[];
+  pay: PayOut | null;
+  posted_at: string | null;
+  tax_terms: TaxTermsFact;
+  title: string;
+  workplace: JobCardWorkplace;
+}
+
+export type JobDetailWorkplace = typeof JobDetailWorkplace[keyof typeof JobDetailWorkplace] | null;
+
+
+export const JobDetailWorkplace = {
+  remote: 'remote',
+  hybrid: 'hybrid',
+  onsite: 'onsite',
+} as const;
+
+export interface SourceOut {
+  name: string;
+  url: string;
+}
+
+export interface JobDetail {
+  activity: ActivityOut;
+  apply_url: string | null;
+  closed: boolean;
+  company: CompanyOut | null;
+  description: string;
+  employment_type: EmploymentFact;
+  end_client: TextFact;
+  first_seen_at: string;
+  fit: FitOut | null;
+  id: string;
+  locations: string[];
+  pay: PayOut | null;
+  posted_at: string | null;
+  source: SourceOut;
+  tax_terms: TaxTermsFact;
+  title: string;
+  workplace: JobDetailWorkplace;
+}
+
+export interface JobSearchOut {
+  approx_total: number;
+  items: JobCard[];
+  next_cursor: string | null;
+}
+
 export type MeOutFlags = {[key: string]: boolean};
 
 export interface MeOut {
@@ -82,6 +249,35 @@ export interface MeOut {
   role: string;
   workspace_id: string;
 }
+
+/**
+ * Days. An enum (not Literal) so the query string "3" is read as the number 3.
+ */
+export type PostedWithin = typeof PostedWithin[keyof typeof PostedWithin];
+
+
+export const PostedWithin = {
+  NUMBER_1: 1,
+  NUMBER_3: 3,
+  NUMBER_7: 7,
+  NUMBER_14: 14,
+} as const;
+
+export type SearchJobsParams = {
+  q?: string | null;
+  location?: string | null;
+  workplace?: ('remote' | 'hybrid' | 'onsite')[] | null;
+  employment_type?: ('full_time' | 'part_time' | 'contract' | 'contract_to_hire' | 'temporary' | 'internship')[] | null;
+  tax_terms?: ('w2' | 'c2c' | '1099' | 'w2_only' | 'no_c2c' | 'corp_to_corp_ok')[] | null;
+  /** days */
+  posted_within?: PostedWithin | null;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number;
+  cursor?: string | null;
+};
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
@@ -211,6 +407,223 @@ export function useGetHealth<TData = Awaited<ReturnType<typeof getHealth>>, TErr
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetHealthQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getSearchJobsUrl = (params?: SearchJobsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    const explodeParameters = ["workplace","employment_type","tax_terms"];
+
+    if (Array.isArray(value) && explodeParameters.includes(key)) {
+      value.forEach((v) => {
+        normalizedParams.append(key, v === null ? 'null' : String(v));
+      });
+      return;
+    }
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/jobs/search?${stringifiedParams}` : `/api/v1/jobs/search`
+}
+
+/**
+ * @summary Search Jobs
+ */
+export const searchJobs = async (params?: SearchJobsParams, options?: Parameters<typeof apiFetch>[1]): Promise<JobSearchOut> => {
+
+  return apiFetch<JobSearchOut>(getSearchJobsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getSearchJobsQueryKey = (params?: SearchJobsParams,) => {
+    return [
+    `/api/v1/jobs/search`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getSearchJobsQueryOptions = <TData = Awaited<ReturnType<typeof searchJobs>>, TError = ErrorOut>(params?: SearchJobsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof searchJobs>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getSearchJobsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof searchJobs>>> = ({ signal }) => searchJobs(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof searchJobs>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type SearchJobsQueryResult = NonNullable<Awaited<ReturnType<typeof searchJobs>>>
+export type SearchJobsQueryError = ErrorOut
+
+
+/** @summary Search Jobs */
+export function useSearchJobs<TData = Awaited<ReturnType<typeof searchJobs>>, TError = ErrorOut>(
+ params: undefined |  SearchJobsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof searchJobs>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof searchJobs>>,
+          TError,
+          Awaited<ReturnType<typeof searchJobs>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Search Jobs */
+export function useSearchJobs<TData = Awaited<ReturnType<typeof searchJobs>>, TError = ErrorOut>(
+ params?: SearchJobsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof searchJobs>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof searchJobs>>,
+          TError,
+          Awaited<ReturnType<typeof searchJobs>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Search Jobs */
+export function useSearchJobs<TData = Awaited<ReturnType<typeof searchJobs>>, TError = ErrorOut>(
+ params?: SearchJobsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof searchJobs>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Search Jobs */
+export function useSearchJobs<TData = Awaited<ReturnType<typeof searchJobs>>, TError = ErrorOut>(
+ params?: SearchJobsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof searchJobs>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getSearchJobsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetJobUrl = (jobId: string,) => {
+
+
+
+
+  return `/api/v1/jobs/${jobId}`
+}
+
+/**
+ * @summary Get Job
+ */
+export const getJob = async (jobId: string, options?: Parameters<typeof apiFetch>[1]): Promise<JobDetail> => {
+
+  return apiFetch<JobDetail>(getGetJobUrl(jobId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetJobQueryKey = (jobId: string,) => {
+    return [
+    `/api/v1/jobs/${jobId}`
+    ] as const;
+    }
+
+
+export const getGetJobQueryOptions = <TData = Awaited<ReturnType<typeof getJob>>, TError = ErrorOut>(jobId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getJob>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetJobQueryKey(jobId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getJob>>> = ({ signal }) => getJob(jobId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: jobId !== null && jobId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getJob>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetJobQueryResult = NonNullable<Awaited<ReturnType<typeof getJob>>>
+export type GetJobQueryError = ErrorOut
+
+
+/** @summary Get Job */
+export function useGetJob<TData = Awaited<ReturnType<typeof getJob>>, TError = ErrorOut>(
+ jobId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getJob>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getJob>>,
+          TError,
+          Awaited<ReturnType<typeof getJob>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Job */
+export function useGetJob<TData = Awaited<ReturnType<typeof getJob>>, TError = ErrorOut>(
+ jobId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getJob>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getJob>>,
+          TError,
+          Awaited<ReturnType<typeof getJob>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Job */
+export function useGetJob<TData = Awaited<ReturnType<typeof getJob>>, TError = ErrorOut>(
+ jobId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getJob>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Job */
+export function useGetJob<TData = Awaited<ReturnType<typeof getJob>>, TError = ErrorOut>(
+ jobId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getJob>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetJobQueryOptions(jobId,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

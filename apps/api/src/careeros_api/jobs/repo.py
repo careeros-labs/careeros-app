@@ -1,11 +1,13 @@
-"""SQL for shared jobs. Runs as careeros_ingest, which may write public jobs only."""
+"""SQL for jobs. Writing runs as careeros_ingest (public jobs only); reading as careeros_app."""
 
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
+from typing import Any
 from uuid import UUID
 
-from psycopg import AsyncConnection
+from psycopg import AsyncConnection, sql
+from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
 from careeros_api.jobs.facts import RULES_VERSION, SCHEMA_VERSION, content_hash, to_facts
@@ -109,3 +111,111 @@ async def expire_missing(
         (board_id, previous_ok_at),
     )
     return cur.rowcount
+
+
+# Reading jobs runs as careeros_app: row-level security shows public jobs plus the workspace's own.
+
+_CARD_COLUMNS = """
+j.id, j.title, j.status, j.url, j.apply_url, j.source, j.posted_at, j.first_seen_at,
+c.id AS company_id, c.name AS company_name, coalesce(f.facts, '{}'::jsonb) AS facts
+"""
+_FROM = """
+FROM jobs j
+LEFT JOIN companies c ON c.id = j.company_id
+LEFT JOIN job_facts f ON f.job_id = j.id
+"""
+
+
+@dataclass(frozen=True)
+class JobFilters:
+    q: str | None = None
+    location: str | None = None
+    workplace: tuple[str, ...] = ()
+    employment_type: tuple[str, ...] = ()
+    tax_terms: tuple[str, ...] = ()
+    posted_within_days: int | None = None
+
+
+def _contains(text: str) -> str:
+    """A LIKE pattern for "contains text": % and _ typed by the user are plain characters."""
+    escaped = text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    return f"%{escaped}%"
+
+
+def _where(filters: JobFilters) -> tuple[sql.Composable, list[object]]:
+    parts: list[sql.Composable] = [sql.SQL("j.status = 'active'")]
+    params: list[object] = []
+    if filters.q:
+        parts.append(sql.SQL("(j.title ILIKE %s OR j.raw_text ILIKE %s)"))
+        params += [_contains(filters.q)] * 2
+    if filters.location:
+        parts.append(
+            sql.SQL(
+                "EXISTS (SELECT 1 FROM jsonb_array_elements_text(CASE WHEN jsonb_typeof("
+                "f.facts->'location'->'value') = 'array' THEN f.facts->'location'->'value'"
+                " ELSE '[]'::jsonb END) AS place WHERE place ILIKE %s)"
+            )
+        )
+        params.append(_contains(filters.location))
+    if filters.workplace:
+        parts.append(sql.SQL("f.facts->'workplace'->>'value' = ANY(%s)"))
+        params.append(list(filters.workplace))
+    if filters.employment_type:
+        parts.append(sql.SQL("f.facts->'employment_type'->>'value' = ANY(%s)"))
+        params.append(list(filters.employment_type))
+    if filters.tax_terms:
+        parts.append(
+            sql.SQL(
+                "jsonb_typeof(f.facts->'tax_terms'->'value') = 'array'"
+                " AND f.facts->'tax_terms'->'value' ?| %s"
+            )
+        )
+        params.append(list(filters.tax_terms))
+    if filters.posted_within_days:
+        parts.append(
+            sql.SQL("coalesce(j.posted_at, j.first_seen_at) >= now() - make_interval(days => %s)")
+        )
+        params.append(filters.posted_within_days)
+    return sql.SQL(" AND ").join(parts), params
+
+
+async def search_jobs(
+    conn: AsyncConnection, filters: JobFilters, after: tuple[datetime, UUID] | None, limit: int
+) -> tuple[list[dict[str, Any]], int]:
+    """One page of jobs, newest first, and the total that match (approximate at scale)."""
+    where, params = _where(filters)
+    page_where = where
+    page_params = list(params)
+    if after is not None:
+        page_where = sql.SQL(
+            "{} AND (coalesce(j.posted_at, j.first_seen_at), j.id) < (%s, %s)"
+        ).format(where)
+        page_params += [after[0], after[1]]
+    query = sql.SQL(
+        "SELECT {cols} {frm} WHERE {where}"
+        " ORDER BY coalesce(j.posted_at, j.first_seen_at) DESC, j.id DESC LIMIT %s"
+    ).format(cols=sql.SQL(_CARD_COLUMNS), frm=sql.SQL(_FROM), where=page_where)
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(query, [*page_params, limit])
+        rows = await cur.fetchall()
+        # shortcut: an exact count is fine for thousands of jobs; switch to job_search estimates
+        # (data.md §9) before the index reaches about 100,000 jobs.
+        await cur.execute(
+            sql.SQL("SELECT count(*) AS n {frm} WHERE {where}").format(
+                frm=sql.SQL(_FROM), where=where
+            ),
+            params,
+        )
+        total = await cur.fetchone()
+    return rows, int(total["n"]) if total else 0
+
+
+async def get_job(conn: AsyncConnection, job_id: UUID) -> dict[str, Any] | None:
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(
+            sql.SQL("SELECT {cols}, j.raw_text {frm} WHERE j.id = %s").format(
+                cols=sql.SQL(_CARD_COLUMNS), frm=sql.SQL(_FROM)
+            ),
+            (job_id,),
+        )
+        return await cur.fetchone()
