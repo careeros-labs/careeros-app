@@ -7,8 +7,8 @@ application goes back to stage_before through the tracker, as a new event.
 
 from alembic import op
 
-revision = "0033"
-down_revision = "0032"
+revision = "0028"
+down_revision = "0026"
 
 SQL = """
 SET LOCAL lock_timeout = '5s';

@@ -14,6 +14,7 @@ const screens = [
   { path: "/applications", heading: "Applications" },
   { path: "/me", heading: "Me" },
   { path: "/settings", heading: "Settings" },
+  { path: "/autopilot", heading: "Autopilot" },
   { path: "/more", heading: "More" },
   { path: "/no-such-page", heading: "Page not found" },
   { path: "/terms", heading: "Terms" },

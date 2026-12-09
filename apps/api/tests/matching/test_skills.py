@@ -61,6 +61,7 @@ def test_co_ing_12_rules_file_shape() -> None:
     "text", ["postgres " * 22_000, "a" * 200_000, "Go. " * 50_000, " " * 199_999 + "Go"]
 )
 def test_co_ing_12_hostile_long_text_is_fast(skill: str, text: str) -> None:
-    started = time.perf_counter()
+    # CPU time, not wall time: a busy machine must not fail this; slow backtracking still does.
+    started = time.process_time()
     mentions(skill, text)
-    assert time.perf_counter() - started < 0.5
+    assert time.process_time() - started < 0.5

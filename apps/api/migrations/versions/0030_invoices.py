@@ -6,8 +6,8 @@ worked out when read, never stored, so they are always right for today. Dollars 
 
 from alembic import op
 
-revision = "0035"
-down_revision = "0034"
+revision = "0030"
+down_revision = "0029"
 
 SQL = """
 SET LOCAL lock_timeout = '5s';

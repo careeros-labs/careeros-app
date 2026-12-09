@@ -4,8 +4,8 @@ person marked (in the contract, not in it, or ask). Only states are stored, neve
 
 from alembic import op
 
-revision = "0036"
-down_revision = "0035"
+revision = "0050"
+down_revision = "0030"
 
 SQL = """
 SET LOCAL lock_timeout = '5s';

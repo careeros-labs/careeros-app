@@ -10,10 +10,11 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
+from careeros_api.identity.router import web_origin
 from careeros_api.main import create_app
 from careeros_api.platform.mail import Email, MemoryMailer, SmtpMailer
 from careeros_api.settings import Settings
-from tests.conftest import DATA_KEY, World, as_role
+from tests.conftest import DATA_KEY, LEGAL_LOG_KEY, World, as_role
 
 ALLOWED = "ravi@example.com,meera@example.com,lina@example.com,sam@example.com"
 
@@ -170,6 +171,24 @@ def test_co_adm_01_verify_from_another_site_is_refused(client: TestClient) -> No
     assert response.json()["error"]["code"] == "csrf_failed"
 
 
+@pytest.mark.parametrize(
+    ("origin", "refused"),
+    [
+        ("https://evil.example", True),
+        ("null", True),
+        ("https://careeros.example.evil.example", True),
+        ("https://careeros.example", False),  # the web app's own origin (settings.public_url)
+        (None, False),  # no browser headers at all: the token or CSRF check still applies
+    ],
+)
+def test_co_adm_01_without_sec_fetch_site_the_origin_must_be_ours(
+    client: TestClient, origin: str | None, refused: bool
+) -> None:
+    headers = {"Origin": origin} if origin else {}
+    response = client.post("/auth/email/verify", json={"token": "x" * 43}, headers=headers)
+    assert (response.json()["error"]["code"] == "csrf_failed") is refused
+
+
 def test_co_adm_01_user_without_a_personal_workspace_gets_one(
     client: TestClient, mailer: MemoryMailer, admin_db: str
 ) -> None:
@@ -180,7 +199,9 @@ def test_co_adm_01_user_without_a_personal_workspace_gets_one(
 
 
 @pytest.mark.parametrize(
-    "missing", [{"secret_key": None}, {"smtp_host": None}], ids=["no-secret", "no-smtp"]
+    "missing",
+    [{"secret_key": None}, {"smtp_host": None}, {"legal_log_key": None}],
+    ids=["no-secret", "no-smtp", "no-legal-log-key"],
 )
 def test_server_refuses_to_start_without_secret_or_mailer(
     world: World, missing: dict[str, object]
@@ -190,6 +211,7 @@ def test_server_refuses_to_start_without_secret_or_mailer(
         "database_url": as_role("careeros_app"),
         "secret_key": SecretStr("s"),
         "data_key": DATA_KEY,
+        "legal_log_key": LEGAL_LOG_KEY,
         "smtp_host": "smtp.example.com",
         "smtp_user": "u",
         "smtp_password": SecretStr("p"),
@@ -243,3 +265,19 @@ def test_smtp_mailer_checks_the_server_certificate(monkeypatch: pytest.MonkeyPat
     )
     assert contexts[0].verify_mode == ssl.CERT_REQUIRED
     assert contexts[0].check_hostname
+
+
+@pytest.mark.parametrize(
+    ("public_url", "origin"),
+    [
+        ("https://careeros.example", "https://careeros.example"),
+        ("https://CareerOS.Example:443/app/", "https://careeros.example"),
+        ("http://localhost:80", "http://localhost"),
+        ("http://localhost:5173", "http://localhost:5173"),
+        ("https://[::1]:8443", "https://[::1]:8443"),
+    ],
+)
+def test_co_adm_01_web_origin_is_written_as_a_browser_sends_it(
+    public_url: str, origin: str
+) -> None:
+    assert web_origin(public_url) == origin

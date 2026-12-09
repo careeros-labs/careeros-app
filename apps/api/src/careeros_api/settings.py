@@ -25,6 +25,9 @@ class Settings(BaseSettings):
     # The master key (KEK) that locks each person's data key: 32 random bytes, base64. Required,
     # dev too; changing it makes stored resumes and work status unreadable (platform/crypto.py).
     data_key: SecretStr | None = None
+    # The legal log's own key (32 random bytes, base64), never the same as data_key: it seals the
+    # caller's IP address in each legal-log row. Required outside dev (platform/legal_log.py).
+    legal_log_key: SecretStr | None = None
     # Public address of the web app, used in emailed links.
     public_url: str = "http://localhost:5173"
     # Public address of this API, used where a mail program calls it (one-click unsubscribe).
@@ -49,14 +52,16 @@ class Settings(BaseSettings):
     # Proxies in front of the API whose X-Forwarded-For we believe: comma-separated addresses or
     # networks, e.g. 10.0.0.0/8. Empty = the header is ignored; the connection's address counts.
     trusted_proxies: str = ""
-    # Rate limits: calls allowed per window (one minute, or one hour for job capture).
-    # Reads are GET and HEAD; writes are every other method. Both per signed-in person.
+    # Rate limits: calls allowed per window (one minute; one hour for job capture; one day for
+    # account exports). Reads are GET and HEAD; writes are every other method. Both per signed-in
+    # person.
     limit_reads_per_user: PositiveInt = 120
     limit_writes_per_user: PositiveInt = 30
     limit_email_start_per_ip: PositiveInt = 10
     limit_email_verify_per_ip: PositiveInt = 10
     limit_oauth_token_per_ip: PositiveInt = 30
     limit_job_capture_per_user: PositiveInt = 30
+    limit_account_export_per_user: PositiveInt = 3
 
     @field_validator("trusted_proxies")
     @classmethod

@@ -1,6 +1,8 @@
 import { ApiError, getGetMeQueryKey } from "@careeros/api-client";
 import { MutationCache, type Query, QueryCache, QueryClient } from "@tanstack/react-query";
 
+import { markSignInOutdated } from "./sign-in-outdated";
+
 /** The API error code, or undefined when the request never got an answer (offline, CORS, ...). */
 export function errorCode(error: unknown): string | undefined {
   return error instanceof ApiError ? error.code : undefined;
@@ -24,7 +26,13 @@ function onSessionEnded(error: unknown, query?: Query<unknown, unknown>) {
 // Shared cache for server data, also used by route loaders outside React.
 export const queryClient = new QueryClient({
   queryCache: new QueryCache({ onError: (error, query) => onSessionEnded(error, query) }),
-  mutationCache: new MutationCache({ onError: (error) => onSessionEnded(error) }),
+  mutationCache: new MutationCache({
+    onError: (error) => {
+      // The fetcher already asked /me for a fresh cookie and tried once more.
+      if (errorCode(error) === "csrf_failed") markSignInOutdated();
+      onSessionEnded(error);
+    },
+  }),
   defaultOptions: {
     queries: {
       staleTime: 30_000,

@@ -11,6 +11,7 @@ from psycopg_pool import AsyncConnectionPool
 from careeros_api.identity import repo
 from careeros_api.identity.schemas import MeOut
 from careeros_api.identity.tokens import digest, new_secret
+from careeros_api.platform import legal_log
 from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.errors import (
     AcceptanceRequiredError,
@@ -68,18 +69,23 @@ async def send_magic_link(
 async def sign_in_with_link(
     pool: AsyncConnectionPool, settings: Settings, token: str, user_agent: str | None
 ) -> NewSession:
-    async with scoped_tx(pool, user_id=None, workspace_id=None) as conn:
-        email = await repo.consume_magic_link(conn, digest(token))
-        # Re-check the invite list: someone may have been removed since the link was sent.
-        if email is None or email not in settings.allowed_email_set:
-            raise LinkExpiredError
-        user_id, workspace_id = await repo.sign_in(conn, "email", email, email)
+    try:
+        async with scoped_tx(pool, user_id=None, workspace_id=None) as conn:
+            email = await repo.consume_magic_link(conn, digest(token))
+            # Re-check the invite list: someone may have been removed since the link was sent.
+            if email is None or email not in settings.allowed_email_set:
+                raise LinkExpiredError
+            user_id, workspace_id = await repo.sign_in(conn, "email", email, email)
+    except LinkExpiredError:
+        await legal_log.record("auth.failed", "denied")
+        raise
     cookie_value = new_secret()
     principal = Principal(user_id, workspace_id, digest(cookie_value))
     async with scoped_tx(pool, user_id=user_id, workspace_id=workspace_id) as conn:
         await repo.create_session(
             conn, principal.session_hash, user_id, workspace_id, (IDLE, ABSOLUTE), user_agent
         )
+    await legal_log.record("auth.sign_in", "ok", actor_id=user_id, workspace_id=workspace_id)
     return NewSession(cookie_value, principal)
 
 
@@ -99,6 +105,9 @@ async def sign_out(pool: AsyncConnectionPool, principal: Principal) -> None:
         pool, user_id=principal.user_id, workspace_id=principal.workspace_id
     ) as conn:
         await repo.revoke_session(conn, principal.session_hash)
+    await legal_log.record(
+        "auth.sign_out", "ok", actor_id=principal.user_id, workspace_id=principal.workspace_id
+    )
 
 
 async def get_me(pool: AsyncConnectionPool, settings: Settings, principal: Principal) -> MeOut:
@@ -150,6 +159,13 @@ async def accept_terms(
         await repo.record_acceptance(
             conn, principal.user_id, principal.workspace_id, terms, privacy
         )
+    await legal_log.record(
+        "consent.given",
+        "ok",
+        actor_id=principal.user_id,
+        workspace_id=principal.workspace_id,
+        object_type="terms",
+    )
 
 
 def _link_text(link: str) -> str:
