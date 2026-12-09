@@ -60,6 +60,7 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
         "contracts": frozenset({"SELECT", "INSERT", "DELETE"}),
         # Append-only: an extension is history.
         "contract_extensions": frozenset({"SELECT", "INSERT"}),
+        "invoices": frozenset({"SELECT", "INSERT", "DELETE"}),
     },
     "careeros_queue": {t: _CRUD for t in ("tasks", "leader_leases")},
     "careeros_ingest": {
