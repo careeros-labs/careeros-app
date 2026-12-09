@@ -36,6 +36,7 @@ from careeros_api.profile import (
     list_resumes,
     resume_lines,
 )
+from careeros_api.watches import list_watches
 
 EXPORT_LIFETIME = timedelta(hours=24)
 # An export not ready by then counts as failed; the person may ask again.
@@ -133,6 +134,7 @@ async def build_export(pool: AsyncConnectionPool, kek: Kek, who: Principal, now:
         "applications": await _applications(pool, kek, who),
         "follow_up_settings": (await get_waits(pool, who)).model_dump(mode="json"),
         "saved_searches": [s.model_dump(mode="json") for s in await list_searches(pool, who)],
+        "watches": (await list_watches(pool, who)).model_dump(mode="json")["items"],
         "consents": consents,
         "captured_jobs": captured,
     }
