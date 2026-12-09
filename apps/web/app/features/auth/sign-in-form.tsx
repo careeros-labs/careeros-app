@@ -7,9 +7,15 @@ import { errorCode } from "./query-client";
 
 const badEmail = "Enter an email address like ravi@example.com.";
 
+// Browsers read a backslash like "/" and drop tabs and newlines, so "/" + backslash + "evil.example"
+// would leave the site. Control characters (below 32, and 127) are refused too.
+const unsafeChar = (c: string) => c === "\\" || c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127;
+
 /** Only paths inside this app, so the next= value cannot send the user to another site. */
-function safeNext(next: string | null) {
-  return next?.startsWith("/") && !next.startsWith("//") ? next : "/";
+export function safeNext(next: string | null) {
+  return next?.startsWith("/") && !next.startsWith("//") && ![...next].some(unsafeChar)
+    ? next
+    : "/";
 }
 
 export function SignInForm() {

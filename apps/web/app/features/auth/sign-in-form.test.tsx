@@ -2,7 +2,7 @@ import { fireEvent, screen } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
 
-import { SignInForm } from "./sign-in-form";
+import { SignInForm, safeNext } from "./sign-in-form";
 import { renderRoutes, server } from "./test-setup";
 
 const signedOut = http.get("/api/v1/me", () =>
@@ -70,5 +70,25 @@ describe("SignInForm", () => {
     expect((await screen.findByRole("alert")).textContent).toBe(
       "Too many tries. Wait a minute, then try again.",
     );
+  });
+
+  it("sends the user on only to a path inside this app", () => {
+    expect(safeNext("/jobs?x=1")).toBe("/jobs?x=1");
+    expect(safeNext("/")).toBe("/");
+    for (const unsafe of [
+      null,
+      "",
+      "jobs",
+      "https://evil.example",
+      "//evil.example",
+      "/\\x",
+      "/\\evil.example",
+      "/\tx",
+      "/\nx",
+      "/x\u0000",
+      "/x\u007f",
+    ]) {
+      expect([unsafe, safeNext(unsafe)]).toEqual([unsafe, "/"]);
+    }
   });
 });
