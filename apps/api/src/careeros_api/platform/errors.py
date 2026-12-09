@@ -40,6 +40,12 @@ class IdempotencyKeyRequiredError(AppError):
     message = "Send an Idempotency-Key header (a UUID) so a repeated click does nothing twice."
 
 
+class IdempotencyKeyReusedError(AppError):
+    status = 422
+    code = "idempotency_key_reused"
+    message = "This Idempotency-Key was already used for a different request. Send a new key."
+
+
 class ConsentRequiredError(AppError):
     """details.field names the consent to send as true (work_status_consent, phone_consent)."""
 
@@ -124,6 +130,18 @@ class FastLaneTakenError(AppError):
     status = 409
     code = "fast_lane_taken"
     message = "Another saved search is your Fast lane. Turn that one off first."
+
+
+class RtrConflictError(AppError):
+    """details: rtr_id, vendor, end_client, signed_at of the RTR that already holds the opening, and
+    can_override: false when it is the same job or opening (a reason never skips that)."""
+
+    status = 409
+    code = "rtr_conflict"
+    message = (
+        "Another vendor already holds your RTR for this opening. "
+        "A second submission can get you rejected."
+    )
 
 
 class InvalidVersionError(AppError):

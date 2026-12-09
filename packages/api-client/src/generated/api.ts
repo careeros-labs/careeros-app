@@ -120,6 +120,24 @@ export interface ApplicationUpdateIn {
   stage: ApplicationUpdateInStage;
 }
 
+export type AssumptionOutLabel = typeof AssumptionOutLabel[keyof typeof AssumptionOutLabel];
+
+
+export const AssumptionOutLabel = {
+  fact: 'fact',
+  guess: 'guess',
+  company_claim: 'company_claim',
+} as const;
+
+export interface AssumptionOut {
+  checked_on: string | null;
+  editable: boolean;
+  label: AssumptionOutLabel;
+  name: string;
+  source_url: string | null;
+  value: string;
+}
+
 export interface AuthServerMetadata {
   authorization_endpoint: string;
   authorization_response_iss_parameter_supported: boolean;
@@ -132,6 +150,43 @@ export interface AuthServerMetadata {
   scopes_supported: string[];
   token_endpoint: string;
   token_endpoint_auth_methods_supported: string[];
+}
+
+export type EquivalentPeriod = typeof EquivalentPeriod[keyof typeof EquivalentPeriod];
+
+
+export const EquivalentPeriod = {
+  hour: 'hour',
+  year: 'year',
+} as const;
+
+export type EquivalentTaxType = typeof EquivalentTaxType[keyof typeof EquivalentTaxType];
+
+
+export const EquivalentTaxType = {
+  c2c: 'c2c',
+  NUMBER_1099: '1099',
+  w2: 'w2',
+  salary: 'salary',
+} as const;
+
+export interface Equivalent {
+  /** null when no rate of this type is worth as much */
+  amount: string | null;
+  currency?: 'USD';
+  note?: string | null;
+  period: EquivalentPeriod;
+  tax_type: EquivalentTaxType;
+}
+
+export interface BenchCase {
+  /** Unpaid weeks between contracts a year (contract types) */
+  bench_weeks: number;
+  equivalents: Equivalent[];
+  /** Hours a contractor is paid for in a year */
+  paid_hours: string;
+  /** The salary that would leave you in the same place */
+  yearly_value: string;
 }
 
 export interface BodyUploadResume {
@@ -1148,6 +1203,59 @@ export interface ProfileOut {
   name: string;
 }
 
+/**
+ * Leave a field out to use the default; GET-free: the defaults come back in every answer.
+ */
+export interface RateAssumptions {
+  business_costs?: number | string | null;
+  employer_health?: number | string | null;
+  holidays?: number | string | null;
+  hours_per_week?: number | string | null;
+  interest_rate?: number | string | null;
+  match_pct?: number | string | null;
+  net_days?: number | string | null;
+  sick_used?: number | string | null;
+  vacation?: number | string | null;
+  w2_health_value?: number | string | null;
+  w2_match_pct?: number | string | null;
+}
+
+export type RateConvertInFromTaxType = typeof RateConvertInFromTaxType[keyof typeof RateConvertInFromTaxType];
+
+
+export const RateConvertInFromTaxType = {
+  c2c: 'c2c',
+  NUMBER_1099: '1099',
+  w2: 'w2',
+  salary: 'salary',
+} as const;
+
+export interface RateConvertIn {
+  /** Per hour; per year for salary */
+  amount: number | string;
+  assumptions?: RateAssumptions;
+  from_tax_type: RateConvertInFromTaxType;
+}
+
+export type RateConvertOutFromTaxType = typeof RateConvertOutFromTaxType[keyof typeof RateConvertOutFromTaxType];
+
+
+export const RateConvertOutFromTaxType = {
+  c2c: 'c2c',
+  NUMBER_1099: '1099',
+  w2: 'w2',
+  salary: 'salary',
+} as const;
+
+export interface RateConvertOut {
+  amount: string;
+  assumptions: AssumptionOut[];
+  /** 0, 4 and 8 bench weeks: a range, never one number */
+  cases: BenchCase[];
+  from_tax_type: RateConvertOutFromTaxType;
+  note: string;
+}
+
 export interface ResumeLine {
   n: number;
   text: string;
@@ -1319,6 +1427,117 @@ export interface RoundUpdateIn {
   round_type?: RoundUpdateInRoundType;
   starts_at?: string | null;
   with_whom?: string | null;
+}
+
+export interface RtrCheckIn {
+  end_client?: string | null;
+  job_id?: string | null;
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  title: string;
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  vendor: string;
+}
+
+export type RtrOutStatus = typeof RtrOutStatus[keyof typeof RtrOutStatus];
+
+
+export const RtrOutStatus = {
+  active: 'active',
+  expired: 'expired',
+  withdrawn: 'withdrawn',
+} as const;
+
+export type RtrOutTaxTerm = typeof RtrOutTaxTerm[keyof typeof RtrOutTaxTerm] | null;
+
+
+export const RtrOutTaxTerm = {
+  c2c: 'c2c',
+  w2: 'w2',
+  NUMBER_1099: '1099',
+} as const;
+
+export interface RtrOut {
+  blanket: boolean;
+  client_unknown: boolean;
+  created_at: string;
+  end_client: string | null;
+  expires_on: string;
+  id: string;
+  job_id: string | null;
+  notes: string | null;
+  override_reason: string | null;
+  prime_vendor: string | null;
+  rate_per_hour: string | null;
+  rtr_text: string | null;
+  signed_at: string;
+  status: RtrOutStatus;
+  tax_term: RtrOutTaxTerm;
+  title: string;
+  vendor: string;
+}
+
+export interface RtrCheckOut {
+  /** A holder has the same job or opening: logging another vendor is refused */
+  blocked: boolean;
+  client_unknown: boolean;
+  /** Other vendors' active RTRs for the same opening */
+  conflicts: RtrOut[];
+}
+
+export type RtrInTaxTerm = typeof RtrInTaxTerm[keyof typeof RtrInTaxTerm] | null;
+
+
+export const RtrInTaxTerm = {
+  c2c: 'c2c',
+  w2: 'w2',
+  NUMBER_1099: '1099',
+} as const;
+
+export interface RtrIn {
+  /** The vendor asked for every job at a client */
+  blanket?: boolean;
+  end_client?: string | null;
+  /** Default: 90 days after signed_at */
+  expires_on?: string | null;
+  job_id?: string | null;
+  notes?: string | null;
+  /** Log it although another vendor holds this opening (skips the 409) */
+  override_reason?: string | null;
+  prime_vendor?: string | null;
+  rate_per_hour?: number | string | null;
+  rtr_text?: string | null;
+  /** Default: now */
+  signed_at?: string | null;
+  tax_term?: RtrInTaxTerm;
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  title: string;
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  vendor: string;
+}
+
+export interface RtrListOut {
+  items: RtrOut[];
+  next_cursor: string | null;
+}
+
+/**
+ * The signed record never changes; only its status and the user's notes do.
+ */
+export interface RtrPatch {
+  notes?: string | null;
+  status?: 'withdrawn' | null;
 }
 
 export type SavedSearchInFrequency = typeof SavedSearchInFrequency[keyof typeof SavedSearchInFrequency];
@@ -1597,6 +1816,110 @@ export interface TokenOut {
   token_type: string;
 }
 
+export type VendorDetailKind = typeof VendorDetailKind[keyof typeof VendorDetailKind] | null;
+
+
+export const VendorDetailKind = {
+  prime_vendor: 'prime_vendor',
+  staffing_agency: 'staffing_agency',
+  implementation_partner: 'implementation_partner',
+  consulting_firm: 'consulting_firm',
+} as const;
+
+/**
+ * Counted from the user's own RTR ledger; facts, never a verdict.
+ */
+export interface VendorScorecard {
+  active_rtrs: number;
+  /** Distinct end clients named, newest first, max 10 */
+  end_clients: string[];
+  first_rtr_at: string | null;
+  last_rtr_at: string | null;
+  max_rate_per_hour: string | null;
+  min_rate_per_hour: string | null;
+  rtrs: number;
+}
+
+export interface VendorDetail {
+  avoid: boolean;
+  avoid_reason: string | null;
+  created_at: string;
+  id: string;
+  kind: VendorDetailKind;
+  name: string;
+  notes: string | null;
+  /** Every RTR with this vendor, newest signed first */
+  rtrs: RtrOut[];
+  scorecard: VendorScorecard;
+}
+
+export type VendorInKind = typeof VendorInKind[keyof typeof VendorInKind] | null;
+
+
+export const VendorInKind = {
+  prime_vendor: 'prime_vendor',
+  staffing_agency: 'staffing_agency',
+  implementation_partner: 'implementation_partner',
+  consulting_firm: 'consulting_firm',
+} as const;
+
+export interface VendorIn {
+  avoid?: boolean;
+  avoid_reason?: string | null;
+  kind?: VendorInKind;
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  name: string;
+  notes?: string | null;
+}
+
+export type VendorOutKind = typeof VendorOutKind[keyof typeof VendorOutKind] | null;
+
+
+export const VendorOutKind = {
+  prime_vendor: 'prime_vendor',
+  staffing_agency: 'staffing_agency',
+  implementation_partner: 'implementation_partner',
+  consulting_firm: 'consulting_firm',
+} as const;
+
+export interface VendorOut {
+  avoid: boolean;
+  avoid_reason: string | null;
+  created_at: string;
+  id: string;
+  kind: VendorOutKind;
+  name: string;
+  notes: string | null;
+  scorecard: VendorScorecard;
+}
+
+export interface VendorListOut {
+  items: VendorOut[];
+}
+
+export type VendorPatchKind = typeof VendorPatchKind[keyof typeof VendorPatchKind] | null;
+
+
+export const VendorPatchKind = {
+  prime_vendor: 'prime_vendor',
+  staffing_agency: 'staffing_agency',
+  implementation_partner: 'implementation_partner',
+  consulting_firm: 'consulting_firm',
+} as const;
+
+/**
+ * Send only what changes; send null to clear kind, notes or avoid_reason.
+ */
+export interface VendorPatch {
+  avoid?: boolean | null;
+  avoid_reason?: string | null;
+  kind?: VendorPatchKind;
+  notes?: string | null;
+}
+
 export type ListApplicationsParams = {
   stage?: ('saved' | 'applied' | 'submitted_by_vendor' | 'screening' | 'assessment' | 'interview' | 'offer' | 'negotiating' | 'accepted' | 'rejected' | 'withdrawn' | 'ghosted')[] | null;
   /**
@@ -1636,6 +1959,10 @@ export type SearchJobsParams = {
   cursor?: string | null;
 };
 
+export type ListVendorsParams = {
+  avoid?: boolean | null;
+};
+
 export type UnsubscribeFromAlertsParams = {
   token?: string | null;
 };
@@ -1643,6 +1970,27 @@ export type UnsubscribeFromAlertsParams = {
 export type UnsubscribeFromAlertsBody = {
   token: string;
 };
+
+export type ListRtrsParams = {
+  status?: ListRtrsStatus;
+  vendor?: string | null;
+  end_client?: string | null;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number;
+  cursor?: string | null;
+};
+
+export type ListRtrsStatus = typeof ListRtrsStatus[keyof typeof ListRtrsStatus] | null;
+
+
+export const ListRtrsStatus = {
+  active: 'active',
+  expired: 'expired',
+  withdrawn: 'withdrawn',
+} as const;
 
 export type AnswerOAuthConsentBody = {
   client_id: string;
@@ -3786,6 +4134,379 @@ export const useAcceptTerms = <TError = ErrorOut | HTTPValidationError,
       return useMutation(getAcceptTermsMutationOptions(options), queryClient);
     }
 
+export const getListVendorsUrl = (params?: ListVendorsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/network/vendors?${stringifiedParams}` : `/api/v1/network/vendors`
+}
+
+/**
+ * Every vendor the user added or gave an RTR to, the newest RTR first, then by name.
+ * @summary List Vendors
+ */
+export const listVendors = async (params?: ListVendorsParams, options?: Parameters<typeof apiFetch>[1]): Promise<VendorListOut> => {
+
+  return apiFetch<VendorListOut>(getListVendorsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListVendorsQueryKey = (params?: ListVendorsParams,) => {
+    return [
+    `/api/v1/network/vendors`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListVendorsQueryOptions = <TData = Awaited<ReturnType<typeof listVendors>>, TError = ErrorOut>(params?: ListVendorsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listVendors>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListVendorsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listVendors>>> = ({ signal }) => listVendors(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listVendors>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListVendorsQueryResult = NonNullable<Awaited<ReturnType<typeof listVendors>>>
+export type ListVendorsQueryError = ErrorOut
+
+
+/**
+ * Every vendor the user added or gave an RTR to, the newest RTR first, then by name.
+ * @summary List Vendors
+ */
+export function useListVendors<TData = Awaited<ReturnType<typeof listVendors>>, TError = ErrorOut>(
+ params: undefined |  ListVendorsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listVendors>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listVendors>>,
+          TError,
+          Awaited<ReturnType<typeof listVendors>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Every vendor the user added or gave an RTR to, the newest RTR first, then by name.
+ * @summary List Vendors
+ */
+export function useListVendors<TData = Awaited<ReturnType<typeof listVendors>>, TError = ErrorOut>(
+ params?: ListVendorsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listVendors>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listVendors>>,
+          TError,
+          Awaited<ReturnType<typeof listVendors>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Every vendor the user added or gave an RTR to, the newest RTR first, then by name.
+ * @summary List Vendors
+ */
+export function useListVendors<TData = Awaited<ReturnType<typeof listVendors>>, TError = ErrorOut>(
+ params?: ListVendorsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listVendors>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Every vendor the user added or gave an RTR to, the newest RTR first, then by name.
+ * @summary List Vendors
+ */
+export function useListVendors<TData = Awaited<ReturnType<typeof listVendors>>, TError = ErrorOut>(
+ params?: ListVendorsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listVendors>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListVendorsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateVendorUrl = () => {
+
+
+
+
+  return `/api/v1/network/vendors`
+}
+
+/**
+ * 201 new; 200 with the existing record when the name matches one (ignoring case and Inc/LLC).
+ * Logging an RTR adds its vendor here by itself.
+ * @summary Create Vendor
+ */
+export const createVendor = async (vendorIn: VendorIn, options?: Parameters<typeof apiFetch>[1]): Promise<VendorOut> => {
+
+  return apiFetch<VendorOut>(getCreateVendorUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(vendorIn)
+  }
+);}
+
+
+
+
+
+export const getCreateVendorMutationKey = () => ['createVendor'] as const;
+
+export const getCreateVendorMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createVendor>>, TError,CreateVendorMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createVendor>>, TError,CreateVendorMutationVariables, TContext> => {
+
+const mutationKey = getCreateVendorMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createVendor>>, CreateVendorMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createVendor(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateVendorMutationResult = NonNullable<Awaited<ReturnType<typeof createVendor>>>
+    export type CreateVendorMutationBody = VendorIn
+    export type CreateVendorMutationError = ErrorOut
+    export type CreateVendorMutationVariables = {data: VendorIn}
+
+    /**
+ * 201 new; 200 with the existing record when the name matches one (ignoring case and Inc/LLC).
+ * Logging an RTR adds its vendor here by itself.
+ * @summary Create Vendor
+ */
+export const useCreateVendor = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createVendor>>, TError,CreateVendorMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createVendor>>,
+        TError,
+        CreateVendorMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateVendorMutationOptions(options), queryClient);
+    }
+
+export const getGetVendorUrl = (vendorId: string,) => {
+
+
+
+
+  return `/api/v1/network/vendors/${vendorId}`
+}
+
+/**
+ * @summary Get Vendor
+ */
+export const getVendor = async (vendorId: string, options?: Parameters<typeof apiFetch>[1]): Promise<VendorDetail> => {
+
+  return apiFetch<VendorDetail>(getGetVendorUrl(vendorId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetVendorQueryKey = (vendorId: string,) => {
+    return [
+    `/api/v1/network/vendors/${vendorId}`
+    ] as const;
+    }
+
+
+export const getGetVendorQueryOptions = <TData = Awaited<ReturnType<typeof getVendor>>, TError = ErrorOut>(vendorId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVendor>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetVendorQueryKey(vendorId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getVendor>>> = ({ signal }) => getVendor(vendorId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: vendorId !== null && vendorId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getVendor>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetVendorQueryResult = NonNullable<Awaited<ReturnType<typeof getVendor>>>
+export type GetVendorQueryError = ErrorOut
+
+
+/** @summary Get Vendor */
+export function useGetVendor<TData = Awaited<ReturnType<typeof getVendor>>, TError = ErrorOut>(
+ vendorId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVendor>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getVendor>>,
+          TError,
+          Awaited<ReturnType<typeof getVendor>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Vendor */
+export function useGetVendor<TData = Awaited<ReturnType<typeof getVendor>>, TError = ErrorOut>(
+ vendorId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVendor>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getVendor>>,
+          TError,
+          Awaited<ReturnType<typeof getVendor>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Vendor */
+export function useGetVendor<TData = Awaited<ReturnType<typeof getVendor>>, TError = ErrorOut>(
+ vendorId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVendor>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Vendor */
+export function useGetVendor<TData = Awaited<ReturnType<typeof getVendor>>, TError = ErrorOut>(
+ vendorId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVendor>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetVendorQueryOptions(vendorId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUpdateVendorUrl = (vendorId: string,) => {
+
+
+
+
+  return `/api/v1/network/vendors/${vendorId}`
+}
+
+/**
+ * @summary Update Vendor
+ */
+export const updateVendor = async (vendorId: string,
+    vendorPatch: VendorPatch, options?: Parameters<typeof apiFetch>[1]): Promise<VendorOut> => {
+
+  return apiFetch<VendorOut>(getUpdateVendorUrl(vendorId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(vendorPatch)
+  }
+);}
+
+
+
+
+
+export const getUpdateVendorMutationKey = () => ['updateVendor'] as const;
+
+export const getUpdateVendorMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateVendor>>, TError,UpdateVendorMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateVendor>>, TError,UpdateVendorMutationVariables, TContext> => {
+
+const mutationKey = getUpdateVendorMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateVendor>>, UpdateVendorMutationVariables> = (props) => {
+          const {vendorId,data} = props ?? {};
+
+          return  updateVendor(vendorId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateVendorMutationResult = NonNullable<Awaited<ReturnType<typeof updateVendor>>>
+    export type UpdateVendorMutationBody = VendorPatch
+    export type UpdateVendorMutationError = ErrorOut
+    export type UpdateVendorMutationVariables = {vendorId: string;data: VendorPatch}
+
+    /** @summary Update Vendor */
+export const useUpdateVendor = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateVendor>>, TError,UpdateVendorMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateVendor>>,
+        TError,
+        UpdateVendorMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateVendorMutationOptions(options), queryClient);
+    }
+
 export const getUnsubscribeFromAlertsUrl = (params?: UnsubscribeFromAlertsParams,) => {
   const normalizedParams = new URLSearchParams();
 
@@ -4597,6 +5318,86 @@ export const usePutPreferences = <TError = ErrorOut,
       return useMutation(getPutPreferencesMutationOptions(options), queryClient);
     }
 
+export const getConvertRateUrl = () => {
+
+
+
+
+  return `/api/v1/rates/convert`
+}
+
+/**
+ * A rate or salary as a yearly value in salary dollars, and the matching rate for each other
+ * tax type, at 0, 4 and 8 bench weeks. Every assumption comes back with its label and source.
+ * Not tax advice: no income tax, state tax or S-corp split.
+ * @summary Convert Rate
+ */
+export const convertRate = async (rateConvertIn: RateConvertIn, options?: Parameters<typeof apiFetch>[1]): Promise<RateConvertOut> => {
+
+  return apiFetch<RateConvertOut>(getConvertRateUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(rateConvertIn)
+  }
+);}
+
+
+
+
+
+export const getConvertRateMutationKey = () => ['convertRate'] as const;
+
+export const getConvertRateMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof convertRate>>, TError,ConvertRateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof convertRate>>, TError,ConvertRateMutationVariables, TContext> => {
+
+const mutationKey = getConvertRateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof convertRate>>, ConvertRateMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  convertRate(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ConvertRateMutationResult = NonNullable<Awaited<ReturnType<typeof convertRate>>>
+    export type ConvertRateMutationBody = RateConvertIn
+    export type ConvertRateMutationError = ErrorOut
+    export type ConvertRateMutationVariables = {data: RateConvertIn}
+
+    /**
+ * A rate or salary as a yearly value in salary dollars, and the matching rate for each other
+ * tax type, at 0, 4 and 8 bench weeks. Every assumption comes back with its label and source.
+ * Not tax advice: no income tax, state tax or S-corp split.
+ * @summary Convert Rate
+ */
+export const useConvertRate = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof convertRate>>, TError,ConvertRateMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof convertRate>>,
+        TError,
+        ConvertRateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getConvertRateMutationOptions(options), queryClient);
+    }
+
 export const getListResumesUrl = () => {
 
 
@@ -5125,6 +5926,467 @@ export const useUpdateInterviewRound = <TError = ErrorOut,
         TContext
       > => {
       return useMutation(getUpdateInterviewRoundMutationOptions(options), queryClient);
+    }
+
+export const getListRtrsUrl = (params?: ListRtrsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/rtr?${stringifiedParams}` : `/api/v1/rtr`
+}
+
+/**
+ * Newest signed first. vendor and end_client match whole names, ignoring case and Inc/LLC.
+ * @summary List Rtrs
+ */
+export const listRtrs = async (params?: ListRtrsParams, options?: Parameters<typeof apiFetch>[1]): Promise<RtrListOut> => {
+
+  return apiFetch<RtrListOut>(getListRtrsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListRtrsQueryKey = (params?: ListRtrsParams,) => {
+    return [
+    `/api/v1/rtr`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListRtrsQueryOptions = <TData = Awaited<ReturnType<typeof listRtrs>>, TError = ErrorOut>(params?: ListRtrsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listRtrs>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListRtrsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listRtrs>>> = ({ signal }) => listRtrs(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listRtrs>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListRtrsQueryResult = NonNullable<Awaited<ReturnType<typeof listRtrs>>>
+export type ListRtrsQueryError = ErrorOut
+
+
+/**
+ * Newest signed first. vendor and end_client match whole names, ignoring case and Inc/LLC.
+ * @summary List Rtrs
+ */
+export function useListRtrs<TData = Awaited<ReturnType<typeof listRtrs>>, TError = ErrorOut>(
+ params: undefined |  ListRtrsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listRtrs>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listRtrs>>,
+          TError,
+          Awaited<ReturnType<typeof listRtrs>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Newest signed first. vendor and end_client match whole names, ignoring case and Inc/LLC.
+ * @summary List Rtrs
+ */
+export function useListRtrs<TData = Awaited<ReturnType<typeof listRtrs>>, TError = ErrorOut>(
+ params?: ListRtrsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listRtrs>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listRtrs>>,
+          TError,
+          Awaited<ReturnType<typeof listRtrs>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Newest signed first. vendor and end_client match whole names, ignoring case and Inc/LLC.
+ * @summary List Rtrs
+ */
+export function useListRtrs<TData = Awaited<ReturnType<typeof listRtrs>>, TError = ErrorOut>(
+ params?: ListRtrsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listRtrs>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Newest signed first. vendor and end_client match whole names, ignoring case and Inc/LLC.
+ * @summary List Rtrs
+ */
+export function useListRtrs<TData = Awaited<ReturnType<typeof listRtrs>>, TError = ErrorOut>(
+ params?: ListRtrsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listRtrs>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListRtrsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateRtrUrl = () => {
+
+
+
+
+  return `/api/v1/rtr`
+}
+
+/**
+ * 409 rtr_conflict (details: rtr_id, vendor, end_client, signed_at, can_override) when another
+ * vendor holds an active RTR for the same job or opening (can_override false: always refused) or
+ * the same end client with a similar title (send override_reason to log it anyway). The same
+ * Idempotency-Key and body again returns the first RTR; another body gives 422
+ * idempotency_key_reused.
+ * @summary Create Rtr
+ */
+export const createRtr = async (rtrIn: RtrIn, options?: Parameters<typeof apiFetch>[1]): Promise<RtrOut> => {
+
+  return apiFetch<RtrOut>(getCreateRtrUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(rtrIn)
+  }
+);}
+
+
+
+
+
+export const getCreateRtrMutationKey = () => ['createRtr'] as const;
+
+export const getCreateRtrMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createRtr>>, TError,CreateRtrMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createRtr>>, TError,CreateRtrMutationVariables, TContext> => {
+
+const mutationKey = getCreateRtrMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createRtr>>, CreateRtrMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createRtr(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateRtrMutationResult = NonNullable<Awaited<ReturnType<typeof createRtr>>>
+    export type CreateRtrMutationBody = RtrIn
+    export type CreateRtrMutationError = ErrorOut
+    export type CreateRtrMutationVariables = {data: RtrIn}
+
+    /**
+ * 409 rtr_conflict (details: rtr_id, vendor, end_client, signed_at, can_override) when another
+ * vendor holds an active RTR for the same job or opening (can_override false: always refused) or
+ * the same end client with a similar title (send override_reason to log it anyway). The same
+ * Idempotency-Key and body again returns the first RTR; another body gives 422
+ * idempotency_key_reused.
+ * @summary Create Rtr
+ */
+export const useCreateRtr = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createRtr>>, TError,CreateRtrMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createRtr>>,
+        TError,
+        CreateRtrMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateRtrMutationOptions(options), queryClient);
+    }
+
+export const getCheckRtrUrl = () => {
+
+
+
+
+  return `/api/v1/rtr/check`
+}
+
+/**
+ * Before signing: which other vendors already hold this opening, and is the end client
+ * unknown. Changes nothing.
+ * @summary Check Rtr
+ */
+export const checkRtr = async (rtrCheckIn: RtrCheckIn, options?: Parameters<typeof apiFetch>[1]): Promise<RtrCheckOut> => {
+
+  return apiFetch<RtrCheckOut>(getCheckRtrUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(rtrCheckIn)
+  }
+);}
+
+
+
+
+
+export const getCheckRtrMutationKey = () => ['checkRtr'] as const;
+
+export const getCheckRtrMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkRtr>>, TError,CheckRtrMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof checkRtr>>, TError,CheckRtrMutationVariables, TContext> => {
+
+const mutationKey = getCheckRtrMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof checkRtr>>, CheckRtrMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  checkRtr(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CheckRtrMutationResult = NonNullable<Awaited<ReturnType<typeof checkRtr>>>
+    export type CheckRtrMutationBody = RtrCheckIn
+    export type CheckRtrMutationError = ErrorOut
+    export type CheckRtrMutationVariables = {data: RtrCheckIn}
+
+    /**
+ * Before signing: which other vendors already hold this opening, and is the end client
+ * unknown. Changes nothing.
+ * @summary Check Rtr
+ */
+export const useCheckRtr = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkRtr>>, TError,CheckRtrMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof checkRtr>>,
+        TError,
+        CheckRtrMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCheckRtrMutationOptions(options), queryClient);
+    }
+
+export const getGetRtrUrl = (rtrId: string,) => {
+
+
+
+
+  return `/api/v1/rtr/${rtrId}`
+}
+
+/**
+ * @summary Get Rtr
+ */
+export const getRtr = async (rtrId: string, options?: Parameters<typeof apiFetch>[1]): Promise<RtrOut> => {
+
+  return apiFetch<RtrOut>(getGetRtrUrl(rtrId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetRtrQueryKey = (rtrId: string,) => {
+    return [
+    `/api/v1/rtr/${rtrId}`
+    ] as const;
+    }
+
+
+export const getGetRtrQueryOptions = <TData = Awaited<ReturnType<typeof getRtr>>, TError = ErrorOut>(rtrId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRtr>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetRtrQueryKey(rtrId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getRtr>>> = ({ signal }) => getRtr(rtrId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: rtrId !== null && rtrId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getRtr>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetRtrQueryResult = NonNullable<Awaited<ReturnType<typeof getRtr>>>
+export type GetRtrQueryError = ErrorOut
+
+
+/** @summary Get Rtr */
+export function useGetRtr<TData = Awaited<ReturnType<typeof getRtr>>, TError = ErrorOut>(
+ rtrId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRtr>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getRtr>>,
+          TError,
+          Awaited<ReturnType<typeof getRtr>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Rtr */
+export function useGetRtr<TData = Awaited<ReturnType<typeof getRtr>>, TError = ErrorOut>(
+ rtrId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRtr>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getRtr>>,
+          TError,
+          Awaited<ReturnType<typeof getRtr>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Rtr */
+export function useGetRtr<TData = Awaited<ReturnType<typeof getRtr>>, TError = ErrorOut>(
+ rtrId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRtr>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Rtr */
+export function useGetRtr<TData = Awaited<ReturnType<typeof getRtr>>, TError = ErrorOut>(
+ rtrId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRtr>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetRtrQueryOptions(rtrId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUpdateRtrUrl = (rtrId: string,) => {
+
+
+
+
+  return `/api/v1/rtr/${rtrId}`
+}
+
+/**
+ * Withdraw it or change the notes. There is no delete: the ledger is the user's proof.
+ * @summary Update Rtr
+ */
+export const updateRtr = async (rtrId: string,
+    rtrPatch: RtrPatch, options?: Parameters<typeof apiFetch>[1]): Promise<RtrOut> => {
+
+  return apiFetch<RtrOut>(getUpdateRtrUrl(rtrId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(rtrPatch)
+  }
+);}
+
+
+
+
+
+export const getUpdateRtrMutationKey = () => ['updateRtr'] as const;
+
+export const getUpdateRtrMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateRtr>>, TError,UpdateRtrMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateRtr>>, TError,UpdateRtrMutationVariables, TContext> => {
+
+const mutationKey = getUpdateRtrMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateRtr>>, UpdateRtrMutationVariables> = (props) => {
+          const {rtrId,data} = props ?? {};
+
+          return  updateRtr(rtrId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateRtrMutationResult = NonNullable<Awaited<ReturnType<typeof updateRtr>>>
+    export type UpdateRtrMutationBody = RtrPatch
+    export type UpdateRtrMutationError = ErrorOut
+    export type UpdateRtrMutationVariables = {rtrId: string;data: RtrPatch}
+
+    /**
+ * Withdraw it or change the notes. There is no delete: the ledger is the user's proof.
+ * @summary Update Rtr
+ */
+export const useUpdateRtr = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateRtr>>, TError,UpdateRtrMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateRtr>>,
+        TError,
+        UpdateRtrMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateRtrMutationOptions(options), queryClient);
     }
 
 export const getListSavedSearchesUrl = () => {
