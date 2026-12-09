@@ -11,10 +11,12 @@ LOGIN_ROLES = frozenset(
     }
 )
 OWNER_ROLE = "careeros_owner"
-# Owns the sign-in functions; nobody logs in as it and no role inherits its rights.
+# Own the SECURITY DEFINER functions; nobody logs in as them and no role inherits their rights.
 AUTH_ROLE = "careeros_auth"
+FENCE_ROLE = "careeros_fence"
 # Roles nobody can log in as. Extra ones made by other branches on a shared server do no harm.
-NOLOGIN_ROLES = frozenset({OWNER_ROLE, AUTH_ROLE})
+NOLOGIN_ROLES = frozenset({OWNER_ROLE, AUTH_ROLE, FENCE_ROLE})
+_CRUD = frozenset({"SELECT", "INSERT", "UPDATE", "DELETE"})
 # Table privileges per role, added slice by slice.
 TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
     "careeros_app": {
@@ -24,10 +26,16 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
         },
         "sessions": frozenset({"SELECT", "INSERT"}),
     },
+    "careeros_queue": {t: _CRUD for t in ("tasks", "leader_leases")},
 }
 # The only users columns the app may UPDATE (never role, email, id or age_confirmed_18).
 APP_UPDATABLE_USER_COLUMNS = frozenset({"name", "country", "settings", "last_feed_visit_at"})
-# Owner-run functions the app may call; nobody else (not PUBLIC) may run them.
-APP_FUNCTIONS = frozenset(
-    {"identity_sign_in", "session_resolve", "magic_link_issue", "magic_link_consume"}
-)
+# Functions the app may call, each run as a narrow role nobody can log in as. Nobody else may run
+# them.
+APP_FUNCTIONS: dict[str, str] = {
+    "identity_sign_in": AUTH_ROLE,
+    "session_resolve": AUTH_ROLE,
+    "magic_link_issue": AUTH_ROLE,
+    "magic_link_consume": AUTH_ROLE,
+    "task_lease_is_current": FENCE_ROLE,
+}

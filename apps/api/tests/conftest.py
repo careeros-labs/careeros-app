@@ -90,6 +90,14 @@ def anyio_backend() -> str:
 
 
 @pytest.fixture
+async def queue_pool(admin_db: str) -> AsyncIterator[AsyncConnectionPool]:
+    pool = make_pool(as_role("careeros_queue"), max_size=2)
+    await pool.open()
+    yield pool
+    await pool.close()
+
+
+@pytest.fixture
 async def app_pool(admin_db: str) -> AsyncIterator[AsyncConnectionPool]:
     """Pool size 1, so a second transaction always reuses the first one's connection."""
     pool = make_pool(as_role("careeros_app"), max_size=1)
