@@ -2,6 +2,7 @@
 workspace.
 """
 
+from datetime import datetime
 from typing import Any
 from uuid import UUID
 
@@ -79,15 +80,15 @@ async def profile_owner(conn: AsyncConnection, workspace_id: UUID, profile_id: U
 
 async def current_facts(
     conn: AsyncConnection, workspace_id: UUID, profile_id: UUID, prefix: str
-) -> dict[str, tuple[UUID, int, Any, bytes | None]]:
-    """key → (fact id, version, value, sealed value) for the newest version of each key."""
+) -> dict[str, tuple[UUID, int, Any, bytes | None, datetime]]:
+    """key → (fact id, version, value, sealed value, saved at), newest version of each key."""
     cur = await conn.execute(
-        "SELECT DISTINCT ON (key) key, id, version, value, value_enc FROM profile_facts"
+        "SELECT DISTINCT ON (key) key, id, version, value, value_enc, created_at FROM profile_facts"
         " WHERE workspace_id = %s AND profile_id = %s AND key LIKE %s"
         " ORDER BY key, version DESC",
         (workspace_id, profile_id, prefix.replace("_", "\\_") + "%"),
     )
-    return {row[0]: (row[1], row[2], row[3], row[4]) for row in await cur.fetchall()}
+    return {row[0]: (row[1], row[2], row[3], row[4], row[5]) for row in await cur.fetchall()}
 
 
 async def add_fact_version(
@@ -131,6 +132,15 @@ async def forget(
         " AND f.profile_id = %s AND f.key = %s"
         " AND (f.value_enc IS NOT NULL OR f.value <> 'null'::jsonb))",
         (workspace_id, profile_id, value_key, consent_key, workspace_id, profile_id, value_key),
+    )
+    return cur.rowcount
+
+
+async def forget_key(conn: AsyncConnection, workspace_id: UUID, profile_id: UUID, key: str) -> int:
+    """Deletes every version of one key; the restrictive policy allows only some keys."""
+    cur = await conn.execute(
+        "DELETE FROM profile_facts WHERE workspace_id = %s AND profile_id = %s AND key = %s",
+        (workspace_id, profile_id, key),
     )
     return cur.rowcount
 

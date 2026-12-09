@@ -173,3 +173,72 @@ class FillSnapshot(BaseModel):
     current_title: str | None
     current_company: str | None
     rate_expectation: RateFloor | None
+
+
+AnswerKind = Literal["text", "yes_no", "number"]
+AnswerValue = bool | int | float | Annotated[str, StringConstraints(strip_whitespace=True)]
+FieldType = Literal["text", "textarea", "number", "date", "select", "radio", "checkbox", "multi"]
+# Choice fields are filled only with one of their own options.
+CHOICE_FIELDS = frozenset({"select", "radio", "checkbox", "multi"})
+
+
+class AnswerIn(BaseModel):
+    """The person's own answer. The key decides its kind: yes_no takes true/false, number a
+    number from 0 to 60, text 1 to 2,000 characters. A legal or work-status answer (`legal` on
+    AnswerOut) needs consent: true in the same request."""
+
+    model_config = ConfigDict(extra="forbid")
+    answer: AnswerValue
+    question_text_example: Annotated[str, StringConstraints(max_length=500)] | None = None
+    consent: bool = False
+
+
+class AnswerOut(BaseModel):
+    key: str
+    kind: AnswerKind
+    legal: bool  # work status, citizenship, age, clearance or EEO: only ever typed by the person
+    answer: bool | int | float | str
+    question_text_example: str | None
+    source: Literal["user"]
+    version: int
+    updated_at: datetime
+
+
+class AnswerListOut(BaseModel):
+    items: list[AnswerOut]
+
+
+class FormQuestion(BaseModel):
+    """One question as the form shows it: untrusted text from the page."""
+
+    model_config = ConfigDict(extra="forbid")
+    text: Annotated[str, StringConstraints(max_length=1000)]
+    field_type: FieldType = "text"
+    options: Annotated[
+        list[Annotated[str, StringConstraints(max_length=300)]], Field(max_length=200)
+    ] = []
+
+
+class MatchIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    questions: Annotated[list[FormQuestion], Field(min_length=1, max_length=200)]
+
+
+class MatchItem(BaseModel):
+    """One per question, in the same order. `value` is what to type, or the option to choose; it
+    is null unless status is filled. reason (null when filled): unknown_question = no rule is
+    sure what it asks; never_filled = the person always answers it (IDs, criminal history, pay
+    history, certify and consent boxes, how you heard, worked here before); no_saved_answer;
+    no_matching_option = no option is exactly the saved answer."""
+
+    key: str | None
+    status: Literal["filled", "needs_answer"]
+    value: str | None
+    legal: bool
+    reason: (
+        Literal["unknown_question", "never_filled", "no_saved_answer", "no_matching_option"] | None
+    )
+
+
+class MatchOut(BaseModel):
+    items: list[MatchItem]
