@@ -123,6 +123,14 @@ async def update_offer(
         rows = await repo.select(conn, who.workspace_id, [offer_id])
         if not rows:
             raise NotFoundError
+        # A salary is per year, the rest per hour: a new unit needs a new amount.
+        unit_changes = (values.get("tax_term", rows[0]["tax_term"]) == "salary") != (
+            rows[0]["tax_term"] == "salary"
+        )
+        if unit_changes and "rate_amount" not in values:
+            raise rates.FieldError(
+                ["body", "rate_amount"], "Send the new amount when switching salary and hourly."
+            )
         if "notes" in values:
             values["notes_enc"] = await _seal_notes(
                 conn, kek, who.workspace_id, rows[0], values.pop("notes")
@@ -166,6 +174,7 @@ async def compare(
             a = {k: Decimal(v) for k, v in row["assumptions_snapshot"].items()}
             if row["net_days"] is not None:
                 a["net_days"] = Decimal(row["net_days"])
+            rates.check_hours(a, ["query", "ids"])
             values = [
                 OfferValue(
                     bench_weeks=bench,

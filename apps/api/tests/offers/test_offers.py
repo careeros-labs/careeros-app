@@ -157,3 +157,33 @@ def test_co_ofr_03_writes_need_sign_in_and_the_csrf_token(world: World) -> None:
         signed_out = client.get(URL)
     assert no_csrf.json()["error"]["code"] == "csrf_failed"
     assert signed_out.status_code == 401
+
+
+def test_co_ofr_03_switching_salary_and_hourly_needs_a_new_rate(world: World) -> None:
+    with signed_in_client("ravi@example.com") as client:
+        salary = add(client, tax_term="salary", rate_amount="130000")
+        unit_only = client.patch(f"{URL}/{salary['id']}", json={"tax_term": "c2c"})
+        with_rate = client.patch(
+            f"{URL}/{salary['id']}", json={"tax_term": "c2c", "rate_amount": "90"}
+        )
+        same_unit = client.patch(f"{URL}/{salary['id']}", json={"tax_term": "w2"})
+    assert unit_only.status_code == 422
+    assert unit_only.json()["error"]["details"]["fields"][0]["loc"] == ["body", "rate_amount"]
+    assert (with_rate.json()["tax_term"], with_rate.json()["rate_period"]) == ("c2c", "hour")
+    assert same_unit.json()["rate_amount"] == "90.00"
+
+
+def test_co_ofr_04_compare_refuses_a_snapshot_with_too_few_hours(
+    admin_db: str, world: World
+) -> None:
+    with signed_in_client("ravi@example.com") as client:
+        offer = add(client, rate_amount="75")
+        with psycopg.connect(admin_db, autocommit=True) as conn:
+            conn.execute(
+                "UPDATE offers SET assumptions_snapshot = assumptions_snapshot"
+                ' || \'{"hours_per_week": "5"}\' WHERE id = %s',
+                (offer["id"],),
+            )
+        answer = compare(client, offer)
+    assert answer.status_code == 422
+    assert answer.json()["error"]["code"] == "validation_failed"
