@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 export function AuthPage({ children }: { children: ReactNode }) {
   return (
     <main className="grid min-h-screen place-items-center bg-page p-6 text-ink">
+      <title>Sign in · CareerOS</title>
       <div className="w-full max-w-md rounded-3xl border border-line bg-surface p-8">
         <p className="mb-6 text-lg font-semibold">CareerOS</p>
         {children}

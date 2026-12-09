@@ -27,3 +27,5 @@ backups/
 .idea/
 # Local dev email outbox (sign-in links)
 .outbox/
+test-results/
+playwright-report/

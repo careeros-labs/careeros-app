@@ -4,7 +4,7 @@ WEB := apps/web
 UV := env -u VIRTUAL_ENV uv --directory $(API)
 PG_PORT ?= 5433
 
-.PHONY: setup db api web gen check check-api check-web check-contract check-licenses audit migrate
+.PHONY: setup db api web gen check check-api check-web check-contract check-licenses audit migrate report e2e
 
 setup:            ## install everything and turn on the git hooks in .githooks
 	$(UV) sync
@@ -50,6 +50,9 @@ check-contract:   ## fails if the contract or the generated client is out of dat
 	$(MAKE) gen
 	git diff --exit-code packages/schema/openapi.json packages/api-client/src/generated
 
+e2e:              ## browser smoke test on mocks (first time: pnpm --dir apps/web exec playwright install chromium)
+	pnpm --dir $(WEB) e2e
+
 audit:            ## known security holes in locked packages (needs the internet, so not part of check)
 	@req=$$(mktemp) && $(UV) export --frozen --no-emit-project --quiet -o $$req \
 	  && env -u VIRTUAL_ENV uvx --from pip-audit==2.10.1 pip-audit -r $$req --require-hashes --disable-pip; \
@@ -58,3 +61,12 @@ audit:            ## known security holes in locked packages (needs the internet
 
 check-licenses:   ## no GPL/AGPL or unreadable licences in installed packages (LGPL and MPL are fine)
 	$(UV) run python ../../tools/check_licenses.py
+
+# Report only for now: findings are printed, never fail. API shapes (schemas.py), routes and the names
+# pytest and Alembic use by convention are not dead code.
+report:           ## possible dead Python code (vulture) and copy-pasted code (jscpd)
+	-env -u VIRTUAL_ENV uvx vulture==2.16 $(wildcard apps/api/src apps/api/tests apps/api/migrations) \
+	  tools/vulture_allow.py --exclude "*/schemas.py" --ignore-decorators "@router.*" \
+	  --ignore-names "model_config,pytestmark,anyio_backend,upgrade,downgrade,revision,down_revision"
+	-pnpm dlx jscpd@5.4.3 apps/api/src apps/web/app packages/api-client/src \
+	  --ignore "**/generated/**" --min-lines 5 --reporters console --silent

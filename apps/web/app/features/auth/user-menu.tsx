@@ -32,7 +32,7 @@ export function UserMenu() {
         type="button"
         popoverTarget="user-menu"
         aria-expanded={open}
-        className="min-h-11 rounded-full px-4 hover:bg-primary-soft"
+        className="min-h-11 max-w-full truncate rounded-full px-4 hover:bg-primary-soft"
       >
         {me.data.name ?? me.data.email}
       </button>
@@ -40,7 +40,7 @@ export function UserMenu() {
         id="user-menu"
         popover="auto"
         onToggle={(event) => setOpen(event.newState === "open")}
-        className="mt-2 rounded-2xl border border-line bg-surface p-2 text-ink shadow-lg [position-area:bottom_span-left]"
+        className="mb-2 rounded-2xl border border-line bg-surface p-2 text-ink shadow-lg [position-area:top_span-right]"
       >
         <button
           type="button"
