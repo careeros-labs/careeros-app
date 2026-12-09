@@ -13,6 +13,7 @@ import { type FormEvent, useId, useState } from "react";
 import { PrimaryButton, SecondaryButton } from "../../components/button";
 import { LoadError } from "../../lib/load-error";
 import { PageHeader } from "../../shell/page-header";
+import { serverReason } from "../money/words";
 
 const box = "rounded-2xl border border-line-strong bg-surface p-2";
 
@@ -69,6 +70,11 @@ function Story({ item }: { item: EvidenceOut }) {
           <SecondaryButton onClick={() => setAsking(true)}>Delete</SecondaryButton>
         )}
       </div>
+      {(confirm.isError || remove.isError) && (
+        <p role="alert" className="text-small text-danger">
+          {serverReason(confirm.error ?? remove.error, "That did not work. Try again.")}
+        </p>
+      )}
     </li>
   );
 }
@@ -155,7 +161,10 @@ function AddStory() {
         </PrimaryButton>
       </div>
       <p role="alert" className="text-danger">
-        {problem || (create.isError ? "The story could not be saved. Try again." : "")}
+        {problem ||
+          (create.isError
+            ? serverReason(create.error, "The story could not be saved. Try again.")
+            : "")}
       </p>
     </form>
   );

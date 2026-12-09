@@ -151,4 +151,46 @@ describe("Evidence bank", () => {
     expect(await within(form).findByText("Say what you did.")).toBeTruthy();
     expect(sent).toEqual([]);
   });
+
+  it("says when a Confirm fails because the story changed elsewhere", async () => {
+    fake([draft], []);
+    server.use(
+      http.patch("/api/v1/evidence/:id", () =>
+        HttpResponse.json({ error: { code: "conflict", message: "" } }, { status: 409 }),
+      ),
+    );
+    open();
+    const drafts = await screen.findByRole("region", { name: "1 draft waits for your OK" });
+    fireEvent.click(within(drafts).getByRole("button", { name: "Confirm" }));
+    expect((await within(drafts).findByRole("alert")).textContent).toContain(
+      "This changed in another tab or device.",
+    );
+  });
+
+  it("shows the server's reason when a story is refused", async () => {
+    fake([], []);
+    server.use(
+      http.post("/api/v1/evidence", () =>
+        HttpResponse.json(
+          {
+            error: {
+              code: "validation_failed",
+              message: "",
+              details: {
+                fields: [{ loc: ["body", "action"], msg: "Remove the Social Security number." }],
+              },
+            },
+          },
+          { status: 422 },
+        ),
+      ),
+    );
+    open();
+    const form = await screen.findByRole("form", { name: "Add a story" });
+    fireEvent.change(within(form).getByLabelText("What you did"), {
+      target: { value: "x 123-45-6789" },
+    });
+    fireEvent.click(within(form).getByRole("button", { name: "Save story" }));
+    expect(await within(form).findByText("Remove the Social Security number.")).toBeTruthy();
+  });
 });
