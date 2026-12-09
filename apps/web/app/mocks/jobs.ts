@@ -47,6 +47,14 @@ export function makeJob(overrides: Partial<JobDetail> = {}): JobDetail {
     apply_url: "https://jobs.example.com/acme/apply/1",
     source: { name: "Greenhouse", url: "https://boards.example.com/acme/jobs/1" },
     activity: { days_open: 3 },
+    skills: {
+      required: [
+        { name: "Python", quote: "Build data pipelines in Python and Spark.", have: true },
+        { name: "Spark", quote: "Build data pipelines in Python and Spark.", have: false },
+      ],
+      nice_to_have: [],
+      summary: "You match 1 of 2 required skills.",
+    },
     ...overrides,
   };
 }
@@ -174,6 +182,7 @@ export function toCard({
   activity: _activity,
   work_authorization: _workAuthorization,
   apply_at_source: _applyAtSource,
+  skills: _skills,
   ...card
 }: JobDetail): JobCard {
   return card;

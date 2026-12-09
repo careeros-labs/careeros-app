@@ -1622,6 +1622,10 @@ export const QualityFlagOutCode = {
   early_id_request: 'early_id_request',
   sender_mismatch: 'sender_mismatch',
   ghost_evergreen: 'ghost_evergreen',
+  long_unpaid_task: 'long_unpaid_task',
+  you_pay_costs: 'you_pay_costs',
+  many_assessments: 'many_assessments',
+  long_application: 'long_application',
 } as const;
 
 export type QualityFlagOutLevel = typeof QualityFlagOutLevel[keyof typeof QualityFlagOutLevel];
@@ -1705,6 +1709,22 @@ export const JobDetailWorkplace = {
   onsite: 'onsite',
 } as const;
 
+export interface SkillAsked {
+  have: boolean;
+  name: string;
+  quote: string;
+}
+
+/**
+ * Skills from the skills dictionary and your own skills that the posting names. Required
+ * unless the posting puts them under a nice-to-have heading or says "is a plus".
+ */
+export interface JobSkillsOut {
+  nice_to_have: SkillAsked[];
+  required: SkillAsked[];
+  summary: string;
+}
+
 export interface SourceOut {
   name: string;
   url: string;
@@ -1769,6 +1789,7 @@ export interface JobDetail {
   posted_at: string | null;
   quality_flags: QualityFlagOut[];
   requisition?: RequisitionOut | null;
+  skills: JobSkillsOut;
   source: SourceOut;
   tax_terms: TaxTermsFact;
   title: string;
@@ -3079,6 +3100,18 @@ export interface SavedSearchPatch {
   frequency?: SavedSearchPatchFrequency;
   name?: string | null;
   notify?: boolean | null;
+}
+
+export interface SkillIn {
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  skill: string;
+}
+
+export interface SkillsOut {
+  skills: string[];
 }
 
 export type SourceHealthStatus = typeof SourceHealthStatus[keyof typeof SourceHealthStatus];
@@ -13032,6 +13065,84 @@ export function useGetFillSnapshot<TData = Awaited<ReturnType<typeof getFillSnap
 
 
 
+
+export const getAddSkillUrl = () => {
+
+
+
+
+  return `/api/v1/profiles/default/skills`
+}
+
+/**
+ * Adds one skill to your default profile ("I have this" on a job). A skill already there,
+ * in any letter case, changes nothing. 404 when you have no profile yet; 422 at 100 skills.
+ * @summary Add Skill
+ */
+export const addSkill = async (skillIn: SkillIn, options?: Parameters<typeof apiFetch>[1]): Promise<SkillsOut> => {
+
+  return apiFetch<SkillsOut>(getAddSkillUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(skillIn)
+  }
+);}
+
+
+
+
+
+export const getAddSkillMutationKey = () => ['addSkill'] as const;
+
+export const getAddSkillMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addSkill>>, TError,AddSkillMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof addSkill>>, TError,AddSkillMutationVariables, TContext> => {
+
+const mutationKey = getAddSkillMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addSkill>>, AddSkillMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  addSkill(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AddSkillMutationResult = NonNullable<Awaited<ReturnType<typeof addSkill>>>
+    export type AddSkillMutationBody = SkillIn
+    export type AddSkillMutationError = ErrorOut
+    export type AddSkillMutationVariables = {data: SkillIn}
+
+    /**
+ * Adds one skill to your default profile ("I have this" on a job). A skill already there,
+ * in any letter case, changes nothing. 404 when you have no profile yet; 422 at 100 skills.
+ * @summary Add Skill
+ */
+export const useAddSkill = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addSkill>>, TError,AddSkillMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof addSkill>>,
+        TError,
+        AddSkillMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAddSkillMutationOptions(options), queryClient);
+    }
 
 export const getUpdateProfileUrl = (profileId: string,) => {
 

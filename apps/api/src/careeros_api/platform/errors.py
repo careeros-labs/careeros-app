@@ -198,6 +198,12 @@ class WatchCapReachedError(AppError):
     message = "You watch 50 names. Remove one first."
 
 
+class TooManySkillsError(AppError):
+    status = 422
+    code = "validation_failed"
+    message = "Your profile has 100 skills. Remove one first."
+
+
 class InvalidVersionError(AppError):
     status = 422
     code = "validation_failed"

@@ -20,6 +20,7 @@ import {
 } from "./job-facts";
 import { ApplyAtSource } from "./apply-at-source";
 import { WarningList } from "./job-warnings";
+import { SkillCoverage } from "./skill-coverage";
 import { HowWeEstimate, RateEstimate } from "./rate-estimate";
 import { SaveButton } from "./save-button";
 import { Skeleton } from "./skeleton";
@@ -158,6 +159,7 @@ export function JobDetail({ jobId, listHref, focusRef }: JobDetailProps) {
       <ApplyAtSource source={job.apply_at_source} />
       <WarningList flags={job.quality_flags} />
       {job.fit ? <WhyThisJob fit={job.fit} /> : <PreferencesHint />}
+      <SkillCoverage job={job} />
       <ContractFacts job={job} />
       <WorkAuthorization facts={job.work_authorization} />
       <section aria-labelledby="job-description">

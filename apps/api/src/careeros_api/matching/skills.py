@@ -19,6 +19,20 @@ def synonyms() -> dict[str, Any]:
     return data
 
 
+def known_skills() -> list[str]:
+    """The skills dictionary a posting is read for, written the way people write them."""
+    known: list[str] = synonyms()["known"]
+    return known
+
+
+def has_skill(skill: str, text: str) -> bool:
+    """Short skills (Go, R, C) need their own capitals and a whole word (exact_word). Longer
+    skills match as whole words in any case, also by their other names (Postgres = PostgreSQL)."""
+    if len(skill.strip()) <= 2:
+        return exact_word(skill.strip(), text)
+    return mentions(skill, text)
+
+
 def mentions(skill: str, text: str) -> bool:
     exact, other = _patterns(skill)
     return other.search(text) is not None or any(exact_word(word, text) for word in exact)
@@ -40,13 +54,27 @@ def _starts_sentence(text: str, at: int) -> bool:
     return at == 0 or text[at - 1] in ".!?"
 
 
+def same_skill(skill: str, mine: str) -> bool:
+    """One way only: `mine` is the skill, another name of it, or a tool that implies it (Terraform
+    counts for infrastructure as code). React Native is not React, and SQL is not SQL Server."""
+    return " ".join(mine.casefold().split()) in _names(skill)
+
+
+@lru_cache(maxsize=1024)  # skills are the user's own words, so this cache stays bounded
+def _names(skill: str) -> frozenset[str]:
+    data = synonyms()
+    name = " ".join(skill.casefold().split())
+    names: set[str] = {name}.union(*(group for group in data["same"] if name in group))
+    names |= {tool for n in list(names) for tool in data["implied_by"].get(n, ())}
+    return frozenset(names)
+
+
 @lru_cache(maxsize=1024)  # skills are the user's own words, so this cache stays bounded
 def _patterns(skill: str) -> tuple[tuple[str, ...], re.Pattern[str]]:
     """-> (names that need their exact capitals, one case-blind pattern for every other name)."""
     data = synonyms()
     name = " ".join(skill.casefold().split())
-    names: set[str] = {name}.union(*(group for group in data["same"] if name in group))
-    names |= {tool for n in list(names) for tool in data["implied_by"].get(n, ())}
+    names = set(_names(skill))
     cased = {w.casefold(): w for w in data["exact_case"]}
     if len(name) <= 2 and name not in cased:
         cased[name] = skill.strip()

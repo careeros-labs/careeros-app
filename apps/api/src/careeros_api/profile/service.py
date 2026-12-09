@@ -23,12 +23,14 @@ from careeros_api.platform.errors import (
     AppError,
     ConsentRequiredError,
     NotFoundError,
+    TooManySkillsError,
 )
 from careeros_api.platform.net import site_link
 from careeros_api.profile import answers, repo
 from careeros_api.profile.resume_text import file_type, text_lines
 from careeros_api.profile.schemas import (
     CHOICE_FIELDS,
+    MAX_SKILLS,
     AnswerIn,
     AnswerListOut,
     AnswerOut,
@@ -123,6 +125,26 @@ async def put_preferences(
         await _write_facts(conn, kek, who, (profile_id, owner), PREFIX, new_values, SEALED_KEYS)
     await _log_consent(who, profile_id, "work_status", had, wanted.work_status_consent)
     return Preferences.model_validate(new_values)
+
+
+async def add_skill(pool: AsyncConnectionPool, kek: Kek, who: Principal, skill: str) -> list[str]:
+    """Adds one skill to the default profile's skills ("I have this" on a job); a skill already
+    there, in any case, changes nothing. 404 without a profile."""
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        found = await repo.default_profile(conn, who.workspace_id)
+        if found is None:
+            raise NotFoundError
+        # Two quick clicks: the second waits here, then reads the first one's skills.
+        await repo.lock_profile(conn, who.workspace_id, found[0])
+        facts = await _open_facts(conn, kek, who.workspace_id, *found, PREFIX + "skills")
+        skills: list[str] = _values(facts, PREFIX).get("skills") or []
+        if skill.casefold() in {s.casefold() for s in skills}:
+            return skills
+        if len(skills) >= MAX_SKILLS:
+            raise TooManySkillsError
+        wanted = [*skills, skill]
+        await _write_facts(conn, kek, who, found, PREFIX, {"skills": wanted}, SEALED_KEYS)
+    return wanted
 
 
 async def upload_resume(
