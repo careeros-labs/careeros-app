@@ -54,6 +54,9 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
         "user_keys": frozenset({"SELECT", "INSERT"}),
         # Append-only: a consent is never changed or deleted by the app.
         "consents": frozenset({"SELECT", "INSERT"}),
+        # UPDATE is a column grant (not listed here): the contact's fields, never its owner.
+        "contacts": frozenset({"SELECT", "INSERT", "DELETE"}),
+        "contact_applications": frozenset({"SELECT", "INSERT", "DELETE"}),
     },
     "careeros_queue": {t: _CRUD for t in ("tasks", "leader_leases")},
     "careeros_ingest": {
