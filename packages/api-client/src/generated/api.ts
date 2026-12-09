@@ -1450,6 +1450,8 @@ export interface SourceHealth {
   jobs: number;
   /** Of those, first seen in the last 24 hours */
   jobs_today: number;
+  /** Last read, good or bad */
+  last_checked_at: string | null;
   /** Why the last read failed, in plain words */
   last_error: string | null;
   /** Last good read */
@@ -1461,6 +1463,72 @@ export interface SourceHealth {
   status: SourceHealthStatus;
   tier: SourceHealthTier;
   url: string;
+}
+
+/**
+ * How often: hot 15 min, normal 8 h, cold 7 days
+ */
+export type SourceInTier = typeof SourceInTier[keyof typeof SourceInTier];
+
+
+export const SourceInTier = {
+  hot: 'hot',
+  normal: 'normal',
+  cold: 'cold',
+} as const;
+
+export interface SourceIn {
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  company: string;
+  /** How often: hot 15 min, normal 8 h, cold 7 days */
+  tier?: SourceInTier;
+  /**
+     * The board's public link
+     * @minLength 1
+     * @maxLength 500
+     */
+  url: string;
+}
+
+export type SourceUpdateInStatus = typeof SourceUpdateInStatus[keyof typeof SourceUpdateInStatus] | null;
+
+
+export const SourceUpdateInStatus = {
+  active: 'active',
+  paused: 'paused',
+} as const;
+
+export type SourceUpdateInTier = typeof SourceUpdateInTier[keyof typeof SourceUpdateInTier] | null;
+
+
+export const SourceUpdateInTier = {
+  hot: 'hot',
+  normal: 'normal',
+  cold: 'cold',
+} as const;
+
+/**
+ * Leave a field out to keep it. Resuming (active) wakes the board now.
+ */
+export interface SourceUpdateIn {
+  status?: SourceUpdateInStatus;
+  tier?: SourceUpdateInTier;
+}
+
+export interface SystemHealth {
+  /** Due time of the oldest waiting task */
+  oldest_waiting_at: string | null;
+  /** Last scheduler run */
+  scheduler_seen_at: string | null;
+  /** Tasks that gave up after their last try */
+  tasks_failed: number;
+  /** Tasks due and not yet picked up */
+  tasks_waiting: number;
+  /** Last sign of life from a worker */
+  worker_seen_at: string | null;
 }
 
 export type TailorInStrength = typeof TailorInStrength[keyof typeof TailorInStrength];
@@ -1825,6 +1893,355 @@ export function useGetOAuthServerMetadata<TData = Awaited<ReturnType<typeof getO
 
 
 
+
+export const getGetSystemHealthUrl = () => {
+
+
+
+
+  return `/api/v1/admin/health`
+}
+
+/**
+ * Is the background work alive: worker and scheduler heartbeats, waiting and failed tasks.
+ * @summary System Health
+ */
+export const getSystemHealth = async ( options?: Parameters<typeof apiFetch>[1]): Promise<SystemHealth> => {
+
+  return apiFetch<SystemHealth>(getGetSystemHealthUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetSystemHealthQueryKey = () => {
+    return [
+    `/api/v1/admin/health`
+    ] as const;
+    }
+
+
+export const getGetSystemHealthQueryOptions = <TData = Awaited<ReturnType<typeof getSystemHealth>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSystemHealth>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetSystemHealthQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSystemHealth>>> = ({ signal }) => getSystemHealth({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSystemHealth>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetSystemHealthQueryResult = NonNullable<Awaited<ReturnType<typeof getSystemHealth>>>
+export type GetSystemHealthQueryError = ErrorOut
+
+
+/**
+ * Is the background work alive: worker and scheduler heartbeats, waiting and failed tasks.
+ * @summary System Health
+ */
+export function useGetSystemHealth<TData = Awaited<ReturnType<typeof getSystemHealth>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSystemHealth>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSystemHealth>>,
+          TError,
+          Awaited<ReturnType<typeof getSystemHealth>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Is the background work alive: worker and scheduler heartbeats, waiting and failed tasks.
+ * @summary System Health
+ */
+export function useGetSystemHealth<TData = Awaited<ReturnType<typeof getSystemHealth>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSystemHealth>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSystemHealth>>,
+          TError,
+          Awaited<ReturnType<typeof getSystemHealth>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Is the background work alive: worker and scheduler heartbeats, waiting and failed tasks.
+ * @summary System Health
+ */
+export function useGetSystemHealth<TData = Awaited<ReturnType<typeof getSystemHealth>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSystemHealth>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Is the background work alive: worker and scheduler heartbeats, waiting and failed tasks.
+ * @summary System Health
+ */
+export function useGetSystemHealth<TData = Awaited<ReturnType<typeof getSystemHealth>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSystemHealth>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetSystemHealthQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getAddSourceUrl = () => {
+
+
+
+
+  return `/api/v1/admin/sources`
+}
+
+/**
+ * Adds a job board by its link; the reader (Greenhouse, Lever, ...) comes from the link.
+ * 201 new, 200 when we already have it (left as it is). 422 for a site we cannot read.
+ * @summary Add Source
+ */
+export const addSource = async (sourceIn: SourceIn, options?: Parameters<typeof apiFetch>[1]): Promise<SourceHealth> => {
+
+  return apiFetch<SourceHealth>(getAddSourceUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(sourceIn)
+  }
+);}
+
+
+
+
+
+export const getAddSourceMutationKey = () => ['addSource'] as const;
+
+export const getAddSourceMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addSource>>, TError,AddSourceMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof addSource>>, TError,AddSourceMutationVariables, TContext> => {
+
+const mutationKey = getAddSourceMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addSource>>, AddSourceMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  addSource(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AddSourceMutationResult = NonNullable<Awaited<ReturnType<typeof addSource>>>
+    export type AddSourceMutationBody = SourceIn
+    export type AddSourceMutationError = ErrorOut
+    export type AddSourceMutationVariables = {data: SourceIn}
+
+    /**
+ * Adds a job board by its link; the reader (Greenhouse, Lever, ...) comes from the link.
+ * 201 new, 200 when we already have it (left as it is). 422 for a site we cannot read.
+ * @summary Add Source
+ */
+export const useAddSource = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addSource>>, TError,AddSourceMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof addSource>>,
+        TError,
+        AddSourceMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAddSourceMutationOptions(options), queryClient);
+    }
+
+export const getUpdateSourceUrl = (sourceId: string,) => {
+
+
+
+
+  return `/api/v1/admin/sources/${sourceId}`
+}
+
+/**
+ * Pause, resume (read again now) or change how often (tier) a board is read.
+ * @summary Update Source
+ */
+export const updateSource = async (sourceId: string,
+    sourceUpdateIn: SourceUpdateIn, options?: Parameters<typeof apiFetch>[1]): Promise<SourceHealth> => {
+
+  return apiFetch<SourceHealth>(getUpdateSourceUrl(sourceId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(sourceUpdateIn)
+  }
+);}
+
+
+
+
+
+export const getUpdateSourceMutationKey = () => ['updateSource'] as const;
+
+export const getUpdateSourceMutationOptions = <TError = ErrorOut | HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateSource>>, TError,UpdateSourceMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateSource>>, TError,UpdateSourceMutationVariables, TContext> => {
+
+const mutationKey = getUpdateSourceMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateSource>>, UpdateSourceMutationVariables> = (props) => {
+          const {sourceId,data} = props ?? {};
+
+          return  updateSource(sourceId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateSourceMutationResult = NonNullable<Awaited<ReturnType<typeof updateSource>>>
+    export type UpdateSourceMutationBody = SourceUpdateIn
+    export type UpdateSourceMutationError = ErrorOut | HTTPValidationError
+    export type UpdateSourceMutationVariables = {sourceId: string;data: SourceUpdateIn}
+
+    /**
+ * Pause, resume (read again now) or change how often (tier) a board is read.
+ * @summary Update Source
+ */
+export const useUpdateSource = <TError = ErrorOut | HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateSource>>, TError,UpdateSourceMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateSource>>,
+        TError,
+        UpdateSourceMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateSourceMutationOptions(options), queryClient);
+    }
+
+export const getCheckSourceUrl = (sourceId: string,) => {
+
+
+
+
+  return `/api/v1/admin/sources/${sourceId}/check`
+}
+
+/**
+ * Reads the board once, within seconds; also retries a failing board. Follow its
+ * last_checked_at in listSources. 429 when checked in the last minute, or while the site
+ * itself asked us to wait (Retry-After); 409 board_paused.
+ * @summary Check Source
+ */
+export const checkSource = async (sourceId: string, options?: Parameters<typeof apiFetch>[1]): Promise<SourceHealth> => {
+
+  return apiFetch<SourceHealth>(getCheckSourceUrl(sourceId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getCheckSourceMutationKey = () => ['checkSource'] as const;
+
+export const getCheckSourceMutationOptions = <TError = ErrorOut | HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkSource>>, TError,CheckSourceMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof checkSource>>, TError,CheckSourceMutationVariables, TContext> => {
+
+const mutationKey = getCheckSourceMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof checkSource>>, CheckSourceMutationVariables> = (props) => {
+          const {sourceId} = props ?? {};
+
+          return  checkSource(sourceId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CheckSourceMutationResult = NonNullable<Awaited<ReturnType<typeof checkSource>>>
+
+    export type CheckSourceMutationError = ErrorOut | HTTPValidationError
+    export type CheckSourceMutationVariables = {sourceId: string}
+
+    /**
+ * Reads the board once, within seconds; also retries a failing board. Follow its
+ * last_checked_at in listSources. 429 when checked in the last minute, or while the site
+ * itself asked us to wait (Retry-After); 409 board_paused.
+ * @summary Check Source
+ */
+export const useCheckSource = <TError = ErrorOut | HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkSource>>, TError,CheckSourceMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof checkSource>>,
+        TError,
+        CheckSourceMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCheckSourceMutationOptions(options), queryClient);
+    }
 
 export const getListApplicationsUrl = (params?: ListApplicationsParams,) => {
   const normalizedParams = new URLSearchParams();
@@ -5477,7 +5894,7 @@ export const getListSourcesUrl = () => {
 
 /**
  * Every public job board we read and how healthy it is: ok, then failing, then paused,
- * by company. Boards are added by the team, not here.
+ * by company. Admins change boards through /api/v1/admin/sources.
  * @summary List Sources
  */
 export const listSources = async ( options?: Parameters<typeof apiFetch>[1]): Promise<SourceHealth[]> => {
@@ -5526,7 +5943,7 @@ export type ListSourcesQueryError = ErrorOut
 
 /**
  * Every public job board we read and how healthy it is: ok, then failing, then paused,
- * by company. Boards are added by the team, not here.
+ * by company. Admins change boards through /api/v1/admin/sources.
  * @summary List Sources
  */
 export function useListSources<TData = Awaited<ReturnType<typeof listSources>>, TError = ErrorOut>(
@@ -5541,7 +5958,7 @@ export function useListSources<TData = Awaited<ReturnType<typeof listSources>>, 
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
  * Every public job board we read and how healthy it is: ok, then failing, then paused,
- * by company. Boards are added by the team, not here.
+ * by company. Admins change boards through /api/v1/admin/sources.
  * @summary List Sources
  */
 export function useListSources<TData = Awaited<ReturnType<typeof listSources>>, TError = ErrorOut>(
@@ -5556,7 +5973,7 @@ export function useListSources<TData = Awaited<ReturnType<typeof listSources>>, 
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
  * Every public job board we read and how healthy it is: ok, then failing, then paused,
- * by company. Boards are added by the team, not here.
+ * by company. Admins change boards through /api/v1/admin/sources.
  * @summary List Sources
  */
 export function useListSources<TData = Awaited<ReturnType<typeof listSources>>, TError = ErrorOut>(
@@ -5565,7 +5982,7 @@ export function useListSources<TData = Awaited<ReturnType<typeof listSources>>, 
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
  * Every public job board we read and how healthy it is: ok, then failing, then paused,
- * by company. Boards are added by the team, not here.
+ * by company. Admins change boards through /api/v1/admin/sources.
  * @summary List Sources
  */
 export function useListSources<TData = Awaited<ReturnType<typeof listSources>>, TError = ErrorOut>(

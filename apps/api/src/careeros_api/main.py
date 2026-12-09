@@ -25,6 +25,7 @@ from careeros_api.platform.mail import Mailer, mailer_for
 from careeros_api.profile.router import router as profile_router
 from careeros_api.security_headers import SecurityHeaders
 from careeros_api.settings import Settings, get_settings
+from careeros_api.sources.router import admin_router
 from careeros_api.sources.router import router as sources_router
 from careeros_api.tailor.router import router as tailor_router
 from careeros_api.today.router import router as today_router
@@ -115,6 +116,7 @@ def create_app(settings: Settings | None = None, mailer: Mailer | None = None) -
     app.include_router(profile_router, responses=errors.COUNTED)
     app.include_router(tailor_router, responses=errors.COUNTED)
     app.include_router(sources_router, responses=errors.COUNTED)
+    app.include_router(admin_router, responses=errors.COUNTED)
     app.include_router(insights_router, responses=errors.COUNTED)
     app.include_router(today_router, responses=errors.COUNTED)
     app.add_middleware(SecurityHeaders, env=settings.env, web_dir=settings.web_dir)

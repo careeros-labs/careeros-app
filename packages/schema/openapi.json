@@ -3789,6 +3789,19 @@
             "title": "Jobs Today",
             "type": "integer"
           },
+          "last_checked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Last read, good or bad",
+            "title": "Last Checked At"
+          },
           "last_error": {
             "anyOf": [
               {
@@ -3863,6 +3876,7 @@
           "tier",
           "status",
           "last_read_at",
+          "last_checked_at",
           "next_read_at",
           "jobs",
           "jobs_today",
@@ -3870,6 +3884,41 @@
           "fail_count"
         ],
         "title": "SourceHealth",
+        "type": "object"
+      },
+      "SourceIn": {
+        "additionalProperties": false,
+        "properties": {
+          "company": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Company",
+            "type": "string"
+          },
+          "tier": {
+            "default": "normal",
+            "description": "How often: hot 15 min, normal 8 h, cold 7 days",
+            "enum": [
+              "hot",
+              "normal",
+              "cold"
+            ],
+            "title": "Tier",
+            "type": "string"
+          },
+          "url": {
+            "description": "The board's public link",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "company"
+        ],
+        "title": "SourceIn",
         "type": "object"
       },
       "SourceOut": {
@@ -3888,6 +3937,45 @@
           "url"
         ],
         "title": "SourceOut",
+        "type": "object"
+      },
+      "SourceUpdateIn": {
+        "additionalProperties": false,
+        "description": "Leave a field out to keep it. Resuming (active) wakes the board now.",
+        "properties": {
+          "status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "active",
+                  "paused"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "tier": {
+            "anyOf": [
+              {
+                "enum": [
+                  "hot",
+                  "normal",
+                  "cold"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tier"
+          }
+        },
+        "title": "SourceUpdateIn",
         "type": "object"
       },
       "SponsorshipFact": {
@@ -3981,6 +4069,68 @@
           "count"
         ],
         "title": "StageCount",
+        "type": "object"
+      },
+      "SystemHealth": {
+        "properties": {
+          "oldest_waiting_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Due time of the oldest waiting task",
+            "title": "Oldest Waiting At"
+          },
+          "scheduler_seen_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Last scheduler run",
+            "title": "Scheduler Seen At"
+          },
+          "tasks_failed": {
+            "description": "Tasks that gave up after their last try",
+            "title": "Tasks Failed",
+            "type": "integer"
+          },
+          "tasks_waiting": {
+            "description": "Tasks due and not yet picked up",
+            "title": "Tasks Waiting",
+            "type": "integer"
+          },
+          "worker_seen_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Last sign of life from a worker",
+            "title": "Worker Seen At"
+          }
+        },
+        "required": [
+          "worker_seen_at",
+          "scheduler_seen_at",
+          "tasks_waiting",
+          "tasks_failed",
+          "oldest_waiting_at"
+        ],
+        "title": "SystemHealth",
         "type": "object"
       },
       "TailorIn": {
@@ -4578,6 +4728,330 @@
         "summary": "Server Metadata",
         "tags": [
           "oauth"
+        ]
+      }
+    },
+    "/api/v1/admin/health": {
+      "get": {
+        "description": "Is the background work alive: worker and scheduler heartbeats, waiting and failed tasks.",
+        "operationId": "getSystemHealth",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SystemHealth"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "System Health",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/sources": {
+      "post": {
+        "description": "Adds a job board by its link; the reader (Greenhouse, Lever, ...) comes from the link.\n201 new, 200 when we already have it (left as it is). 422 for a site we cannot read.",
+        "operationId": "addSource",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SourceIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceHealth"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Add Source",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/sources/{source_id}": {
+      "patch": {
+        "description": "Pause, resume (read again now) or change how often (tier) a board is read.",
+        "operationId": "updateSource",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "source_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Source Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SourceUpdateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceHealth"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Update Source",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/sources/{source_id}/check": {
+      "post": {
+        "description": "Reads the board once, within seconds; also retries a failing board. Follow its\nlast_checked_at in listSources. 429 when checked in the last minute, or while the site\nitself asked us to wait (Retry-After); 409 board_paused.",
+        "operationId": "checkSource",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "source_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Source Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceHealth"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Check Source",
+        "tags": [
+          "admin"
         ]
       }
     },
@@ -8826,7 +9300,7 @@
     },
     "/api/v1/sources/health": {
       "get": {
-        "description": "Every public job board we read and how healthy it is: ok, then failing, then paused,\nby company. Boards are added by the team, not here.",
+        "description": "Every public job board we read and how healthy it is: ok, then failing, then paused,\nby company. Admins change boards through /api/v1/admin/sources.",
         "operationId": "listSources",
         "responses": {
           "200": {
