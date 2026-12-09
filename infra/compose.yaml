@@ -27,6 +27,11 @@ x-app-env: &app-env
   CAREEROS_API_URL: ${CAREEROS_API_URL:?set it in infra/.env}
   CAREEROS_ALLOWED_EMAILS: ${CAREEROS_ALLOWED_EMAILS:?set it in infra/.env}
   CAREEROS_EXTENSION_REDIRECTS: ${CAREEROS_EXTENSION_REDIRECTS:-}
+  CAREEROS_OAUTH_REQUIRE_DPOP: ${CAREEROS_OAUTH_REQUIRE_DPOP:-false}
+  # Empty = off: no Google button, and nobody can connect Gmail.
+  CAREEROS_GOOGLE_CLIENT_ID: ${CAREEROS_GOOGLE_CLIENT_ID:-}
+  CAREEROS_GOOGLE_CLIENT_SECRET: ${CAREEROS_GOOGLE_CLIENT_SECRET:-}
+  CAREEROS_GMAIL_ALLOWED_EMAILS: ${CAREEROS_GMAIL_ALLOWED_EMAILS:-}
   CAREEROS_SMTP_HOST: ${CAREEROS_SMTP_HOST:?set it in infra/.env}
   CAREEROS_SMTP_PORT: ${CAREEROS_SMTP_PORT:-587}
   CAREEROS_SMTP_USER: ${CAREEROS_SMTP_USER:?set it in infra/.env}
@@ -89,6 +94,8 @@ services:
       QUEUE_DB_PASSWORD: ${QUEUE_DB_PASSWORD:?set it in infra/.env}
       INGEST_DB_PASSWORD: ${INGEST_DB_PASSWORD:?set it in infra/.env}
     # $$ = read inside the container, so no password is written into the compose config.
+    # careeros_relay and careeros_matcher (roles.sql) get no password yet because nothing logs in as
+    # them. A service that starts using one needs its password here, in .env.example and in settings.
     command:
       - sh
       - -euc
