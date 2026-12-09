@@ -39,6 +39,13 @@ export function RoundSummary({ round, job }: { round: RoundOut; job: Application
           Where: <bdi>{round.location}</bdi>
         </p>
       )}
+      {round.clashes?.map((other) => (
+        <p key={other.id} className="text-small text-danger">
+          Clashes with {ROUND_TYPE_LABELS[other.round_type]} ·{" "}
+          <bdi>{other.job.company_name ?? other.job.title}</bdi> at {whenText(other)}. Move one of
+          them.
+        </p>
+      ))}
       <p className="flex flex-wrap gap-x-4 text-small">
         {round.meeting_link && <SafeLink href={round.meeting_link}>Join the meeting</SafeLink>}
         <a

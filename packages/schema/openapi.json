@@ -1736,6 +1736,14 @@
             "title": "Checklist",
             "type": "array"
           },
+          "clashes": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RoundClashOut"
+            },
+            "title": "Clashes",
+            "type": "array"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -3195,6 +3203,65 @@
         "title": "ResumeOut",
         "type": "object"
       },
+      "RoundClashOut": {
+        "description": "Another round of the same person whose time overlaps this one (any application).",
+        "properties": {
+          "application_id": {
+            "format": "uuid",
+            "title": "Application Id",
+            "type": "string"
+          },
+          "ends_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "job": {
+            "$ref": "#/components/schemas/ApplicationJobOut"
+          },
+          "round_type": {
+            "enum": [
+              "vendor_screen",
+              "prime_screen",
+              "client_technical",
+              "client_coding",
+              "client_manager",
+              "client_panel",
+              "hr_final",
+              "other"
+            ],
+            "title": "Round Type",
+            "type": "string"
+          },
+          "starts_at": {
+            "format": "date-time",
+            "title": "Starts At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "application_id",
+          "round_type",
+          "starts_at",
+          "ends_at",
+          "job"
+        ],
+        "title": "RoundClashOut",
+        "type": "object"
+      },
       "RoundIn": {
         "additionalProperties": false,
         "description": "Times need their offset (\"2027-03-16T10:00:00-05:00\" or \"\u2026Z\"): a time without one is\nrefused, because nobody could tell whose 10 am it is.",
@@ -3353,6 +3420,14 @@
               "type": "string"
             },
             "title": "Checklist",
+            "type": "array"
+          },
+          "clashes": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RoundClashOut"
+            },
+            "title": "Clashes",
             "type": "array"
           },
           "created_at": {

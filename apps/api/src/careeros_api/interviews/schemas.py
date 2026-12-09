@@ -120,6 +120,17 @@ REQUIRED = ("round_type", "starts_at", "other_tz", "outcome")
 PRIVATE = ("with_whom", "location", "meeting_link", "notes", "debrief", "checklist")
 
 
+class RoundClashOut(BaseModel):
+    """Another round of the same person whose time overlaps this one (any application)."""
+
+    id: UUID
+    application_id: UUID
+    round_type: RoundType
+    starts_at: datetime
+    ends_at: datetime | None
+    job: ApplicationJobOut
+
+
 class RoundOut(BaseModel):
     id: UUID
     application_id: UUID
@@ -136,6 +147,8 @@ class RoundOut(BaseModel):
     # Rounds saved before debriefs and checklists existed have neither.
     debrief: Debrief | None = None
     checklist: list[ChecklistItem] = []
+    # A warning only: an overlapping round is still saved.
+    clashes: list[RoundClashOut] = []
     created_at: datetime
     updated_at: datetime
     version: int

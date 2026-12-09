@@ -21,6 +21,7 @@ from careeros_api.interviews.schemas import (
     REQUIRED,
     InterviewListOut,
     InterviewOut,
+    RoundClashOut,
     RoundIn,
     RoundListOut,
     RoundOut,
@@ -76,7 +77,9 @@ async def add(
             created = False
         if row is None:
             raise RuntimeError("round vanished between insert and select")
-        return await _opened(conn, kek, who.workspace_id, row), created
+        made = await _opened(conn, kek, who.workspace_id, row)
+        await _add_clashes(conn, who.workspace_id, [made])
+        return made, created
 
 
 async def get(pool: AsyncConnectionPool, kek: Kek, who: Principal, round_id: UUID) -> RoundOut:
@@ -84,7 +87,9 @@ async def get(pool: AsyncConnectionPool, kek: Kek, who: Principal, round_id: UUI
         row = await repo.get(conn, who.workspace_id, round_id)
         if row is None:
             raise NotFoundError
-        return await _opened(conn, kek, who.workspace_id, row)
+        found = await _opened(conn, kek, who.workspace_id, row)
+        await _add_clashes(conn, who.workspace_id, [found])
+        return found
 
 
 async def for_application(
@@ -95,7 +100,9 @@ async def for_application(
         if await application_owner(conn, who.workspace_id, application_id) is None:
             raise NotFoundError
         rows = await repo.for_application(conn, who.workspace_id, application_id)
-        return RoundListOut(items=[await _opened(conn, kek, who.workspace_id, r) for r in rows])
+        items = [await _opened(conn, kek, who.workspace_id, r) for r in rows]
+        await _add_clashes(conn, who.workspace_id, items)
+        return RoundListOut(items=items)
 
 
 async def change(
@@ -132,7 +139,9 @@ async def change(
         changed = await repo.get(conn, who.workspace_id, round_id)
         if changed is None:
             raise RuntimeError("round vanished during its update")
-        return await _opened(conn, kek, who.workspace_id, changed)
+        out = await _opened(conn, kek, who.workspace_id, changed)
+        await _add_clashes(conn, who.workspace_id, [out])
+        return out
 
 
 async def remove(pool: AsyncConnectionPool, who: Principal, round_id: UUID, version: int) -> None:
@@ -152,11 +161,24 @@ async def interviews(
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         rows = await repo.by_time(conn, who.workspace_id, upcoming, limit)
         jobs = await jobs_of(conn, who.workspace_id, list({r["application_id"] for r in rows}))
-        items = []
-        for row in rows:
-            opened = await _opened(conn, kek, who.workspace_id, row)
-            items.append(InterviewOut(**opened.model_dump(), job=jobs[row["application_id"]]))
+        opened = [await _opened(conn, kek, who.workspace_id, row) for row in rows]
+        await _add_clashes(conn, who.workspace_id, opened)
+        items = [InterviewOut(**r.model_dump(), job=jobs[r.application_id]) for r in opened]
     return InterviewListOut(items=items)
+
+
+async def _add_clashes(conn: AsyncConnection, workspace_id: UUID, rounds: list[RoundOut]) -> None:
+    """Fills each round's clashes: the person's other rounds whose times overlap it."""
+    rows = await repo.clashes(conn, workspace_id, [r.id for r in rounds])
+    jobs = await jobs_of(conn, workspace_id, list({r["application_id"] for r in rows}))
+    for one in rounds:
+        one.clashes = [
+            RoundClashOut(
+                **{k: v for k, v in r.items() if k != "round_id"}, job=jobs[r["application_id"]]
+            )
+            for r in rows
+            if r["round_id"] == one.id
+        ]
 
 
 def _check(values: dict[str, Any]) -> None:
