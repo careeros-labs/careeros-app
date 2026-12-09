@@ -17,6 +17,14 @@
         width: 100%;
         margin-bottom: 8px;
       }
+      select {
+        font: inherit;
+        width: 100%;
+      }
+      li button {
+        width: auto;
+        min-height: 24px;
+      }
       dt {
         font-weight: 600;
       }
@@ -29,6 +37,10 @@
     <button id="fill" type="button">Fill this page</button>
     <button id="save" type="button">Save this job</button>
     <div id="status" role="status"></div>
+    <details>
+      <summary>Fill settings</summary>
+      <div id="settings"></div>
+    </details>
     <script type="module" src="./main.ts"></script>
   </body>
 </html>

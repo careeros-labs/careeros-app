@@ -90,6 +90,14 @@ describe("fillSure (CO-APP-02)", () => {
   });
 });
 
+describe("switches", () => {
+  it("leaves a field empty when the user said never fill", () => {
+    const plan = planPage(document, SAMPLE_PROFILE, { email: "never" });
+    expect(fillSure(plan)).toBe(2);
+    expect(byId<HTMLInputElement>("em").value).toBe("");
+  });
+});
+
 describe("showPanel", () => {
   it("shows each field with its confidence as a word and fills on click", () => {
     const host = showPanel(document, planPage(document, SAMPLE_PROFILE));
@@ -109,6 +117,14 @@ describe("showPanel", () => {
   it("shows page text as text, never as HTML", () => {
     const root = showPanel(document, planPage(document, SAMPLE_PROFILE)).shadowRoot;
     expect(root?.querySelector("img")).toBeNull();
+  });
+
+  it("offers a copy list instead of Fill when nothing is Sure", () => {
+    document.body.innerHTML = `<label for="why">Why us?</label><textarea id="why"></textarea>`;
+    const root = showPanel(document, planPage(document, SAMPLE_PROFILE)).shadowRoot;
+    const buttons = [...(root?.querySelectorAll("button") ?? [])].map((b) => b.textContent);
+    expect(buttons).not.toContain("Fill");
+    expect(root?.querySelector("button[aria-label='Copy Email']")).not.toBeNull();
   });
 
   it("replaces an open panel instead of adding a second one", () => {

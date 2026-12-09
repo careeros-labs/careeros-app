@@ -1,4 +1,6 @@
+import { copyList } from "./copy-list";
 import { fillSure, type PlannedField } from "./fill-page";
+import { SAMPLE_PROFILE } from "./sample-profile";
 
 const TAG = "careeros-fill-panel";
 const STYLE = `
@@ -40,7 +42,14 @@ export function showPanel(doc: Document, plan: PlannedField[]): HTMLElement {
   });
   const close = el(doc, "button", "Close");
   close.addEventListener("click", () => host.remove());
-  box.append(el(doc, "h2", "Fill this page"), list, status, fill, close);
+  box.append(el(doc, "h2", "Fill this page"), list, status);
+  if (plan.some(({ step }) => step.confidence === "Sure")) box.append(fill);
+  else
+    box.append(
+      el(doc, "p", "Nothing here is Sure, so nothing is filled. Copy your answers and paste them:"),
+      copyList(doc, SAMPLE_PROFILE),
+    );
+  box.append(close);
   root.append(style, box);
   doc.body.append(host);
   return host;

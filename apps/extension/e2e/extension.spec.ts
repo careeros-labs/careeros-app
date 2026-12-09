@@ -1,6 +1,6 @@
 import { expect, test as base, type BrowserContext, type Page } from "@playwright/test";
 import path from "node:path";
-import { ATS_CASES } from "./ats-pages";
+import { ATS_CASES, COPY_ONLY } from "./ats-pages";
 
 const EXTENSION = path.resolve(import.meta.dirname, "../.output/chrome-mv3");
 
@@ -20,6 +20,7 @@ const PAGES: Record<string, string> = {
   ...Object.fromEntries(ATS_CASES.map((c) => [c.url, c.html])),
   "https://boards.greenhouse.io/examplebank/jobs/4242": JOB,
   "https://careers.example.com/apply": GREENHOUSE_FORM,
+  [COPY_ONLY.url]: COPY_ONLY.html,
 };
 
 const test = base.extend<{ context: BrowserContext; popup: Page }>({
@@ -97,10 +98,46 @@ test("shows a preview of the job on the page", async ({ context, popup }) => {
   await expect(status).toContainText("Saving to CareerOS comes with sign-in");
 });
 
+test("Fill settings: a field set to never fill stays empty", async ({ context, popup }) => {
+  await popup.getByText("Fill settings").click();
+  await popup.getByLabel("Email", { exact: true }).selectOption("never");
+  await popup.reload();
+  await popup.getByText("Fill settings").click();
+  await expect(popup.getByLabel("Email", { exact: true })).toHaveValue("never");
+
+  const page = await openInFront(context, ATS_CASES[0]?.url ?? "");
+  await popup.getByRole("button", { name: "Fill this page" }).click();
+  const panel = page.getByRole("region", { name: "CareerOS fill plan" });
+  await expect(panel).toContainText("Never fill: your setting");
+  await panel.getByRole("button", { name: "Fill", exact: true }).click();
+  await expect(panel.getByRole("status")).toContainText("Filled 1 fields");
+  await expect(page.locator("#fn")).toHaveValue("Ravi");
+  await expect(page.locator("#em")).toHaveValue("");
+});
+
+test("copy panel: copies a value on click when nothing is Sure", async ({ context, popup }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"], {
+    origin: new URL(COPY_ONLY.url).origin,
+  });
+  const page = await openInFront(context, COPY_ONLY.url);
+  await popup.getByRole("button", { name: "Fill this page" }).click();
+  const panel = page.getByRole("region", { name: "CareerOS fill plan" });
+  await expect(panel.getByRole("button", { name: "Fill", exact: true })).toHaveCount(0);
+  await panel.getByRole("button", { name: "Copy Email" }).click();
+  await expect(panel.getByRole("button", { name: "Copy Email" })).toHaveText("Copied");
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("ravi@example.com");
+  await expect(page.locator("#why")).toHaveValue("");
+  await expect(page.locator("#auth")).toHaveValue("");
+  await page.waitForTimeout(500);
+  await expect(page.locator("body")).not.toHaveAttribute("data-submitted");
+  await expect(page.locator("body")).not.toHaveAttribute("data-clicked");
+});
+
 test("does not run on a site outside the ATS list", async ({ context, popup }) => {
   const page = await openInFront(context, "https://careers.example.com/apply");
   await popup.getByRole("button", { name: "Fill this page" }).click();
   await expect(popup.getByRole("status")).toContainText("Open a job application on Greenhouse");
+  await expect(popup.getByRole("button", { name: "Copy Email" })).toBeVisible();
   await page.waitForTimeout(500);
   await expect(page.locator("careeros-fill-panel")).toHaveCount(0);
   await expect(page.locator("body")).not.toHaveAttribute("data-submitted");
