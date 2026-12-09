@@ -211,11 +211,15 @@ async def _has_others(conn: AsyncConnection, req_id: UUID, job_id: UUID) -> bool
     return bool(row and row[0])
 
 
-async def board_job_ids(conn: AsyncConnection, board_id: UUID) -> frozenset[str]:
-    """The jobs already stored for a board, so a paged reader re-reads only new ones."""
+async def board_job_ids(
+    conn: AsyncConnection, board_id: UUID, with_text: bool = False
+) -> frozenset[str]:
+    """The jobs already stored for a board, so a paged reader re-reads only new ones.
+    with_text: only jobs that have text, so a job stored without text is read again."""
     cur = await conn.execute(
-        "SELECT source_job_id FROM jobs WHERE board_id = %s AND owner_workspace_id IS NULL",
-        (board_id,),
+        "SELECT source_job_id FROM jobs WHERE board_id = %s AND owner_workspace_id IS NULL"
+        " AND (NOT %s OR raw_text <> '')",
+        (board_id, with_text),
     )
     return frozenset(row[0] for row in await cur.fetchall())
 
@@ -336,6 +340,29 @@ async def search_jobs(
         )
         total = await cur.fetchone()
     return rows, int(total["n"]) if total else 0
+
+
+async def fresh_jobs(
+    conn: AsyncConnection,
+    workspace_id: UUID,
+    seen_after: datetime,
+    title_words: list[str],
+    limit: int,
+) -> list[dict[str, Any]]:
+    """Open jobs first seen after `seen_after` that the workspace has not saved: titles with one of
+    `title_words` first, then the newest."""
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(
+            sql.SQL(
+                "SELECT {cols} {frm} WHERE j.status = 'active' AND j.first_seen_at > %s"
+                " AND (j.owner_workspace_id IS NULL OR j.owner_workspace_id = %s)"
+                " AND NOT EXISTS (SELECT 1 FROM applications a"
+                "  WHERE a.workspace_id = %s AND a.job_id = j.id)"
+                " ORDER BY j.title ILIKE ANY(%s) DESC, j.first_seen_at DESC, j.id DESC LIMIT %s"
+            ).format(cols=sql.SQL(_CARD_COLUMNS), frm=sql.SQL(_FROM)),
+            (seen_after, workspace_id, workspace_id, [_contains(w) for w in title_words], limit),
+        )
+        return await cur.fetchall()
 
 
 async def get_job(conn: AsyncConnection, job_id: UUID) -> dict[str, Any] | None:

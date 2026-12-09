@@ -24,7 +24,7 @@ def api_url(slug: str) -> str:
     return f"https://api.ashbyhq.com/posting-api/job-board/{board}?includeCompensation=true"
 
 
-def parse(body: bytes) -> list[RawJob]:
+def parse(body: bytes, slug: str) -> list[RawJob]:
     rows = rows_under(load_json(body), "jobs")
     return checked([_job(row) for row in rows if row.get("isListed") is not False])
 

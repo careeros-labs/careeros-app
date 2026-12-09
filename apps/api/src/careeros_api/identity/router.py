@@ -1,8 +1,9 @@
 """Sign-in endpoints. The session lives in an HttpOnly cookie; writes also need the CSRF token.
 
 The shared sign-in dependencies below (signed_in, signed_in_write, with_token and the two that mix
-them) also refuse anyone who has not yet accepted the current terms (403 acceptance_required), so
-every route built on them is covered. Only /me, the acceptance itself and sign-out skip that check.
+them) also refuse anyone who has not yet accepted the current terms (403 acceptance_required), then
+count the call against the person's reads or writes per minute (429 rate_limited), so every route
+built on them is covered. Only /me, the acceptance itself and sign-out skip both.
 """
 
 from collections.abc import Awaitable, Callable
@@ -64,7 +65,27 @@ async def _session_write(
 
 async def _accepted(request: Request, principal: Principal) -> Principal:
     settings = request.app.state.settings
-    return await service.require_acceptance(_pool(request), settings, principal)
+    principal = await service.require_acceptance(_pool(request), settings, principal)
+    await _count_call(request, principal)
+    return principal
+
+
+async def _count_call(request: Request, principal: Principal) -> None:
+    """Counts the call against the person's reads or writes for this minute (429 when over).
+
+    Runs only after sign-in, CSRF and the terms check passed, so a stranger or a forged request
+    never uses up someone else's count. Cookie and extension token count as the same person.
+    """
+    # Once per request, even if a route ever asks for two of the shared dependencies.
+    if getattr(request.state, "user_limit_counted", False):
+        return
+    request.state.user_limit_counted = True
+    settings = request.app.state.settings
+    if request.method in ("GET", "HEAD"):
+        name, limit = "reads:user", settings.limit_reads_per_user
+    else:
+        name, limit = "writes:user", settings.limit_writes_per_user
+    await limits.enforce(request, name, str(principal.user_id), limit, limits.MINUTE)
 
 
 async def signed_in(request: Request) -> Principal:
@@ -115,8 +136,14 @@ def _resource_proof(request: Request, token: str) -> dpop.Proof:
     proofs = request.headers.getlist("dpop")
     if len(proofs) != 1:
         raise dpop.ProofError("Send exactly one DPoP header.")
-    # The public address, not the one the proxy used to reach us: it is what the extension signed.
-    url = request.app.state.settings.api_url.rstrip("/") + request.url.path
+    # The public address, not the one the proxy used to reach us, and the path as sent (still
+    # %-escaped): that is what the extension signed. raw_path is optional in ASGI; uvicorn sends it.
+    raw: bytes | None = request.scope.get("raw_path")
+    try:
+        path = raw.decode("ascii") if raw else request.url.path
+    except UnicodeDecodeError as exc:
+        raise dpop.ProofError("The request path is not ASCII.") from exc
+    url = request.app.state.settings.api_url.rstrip("/") + path
     return dpop.check(proofs[0], request.method, url, access_token=token)
 
 

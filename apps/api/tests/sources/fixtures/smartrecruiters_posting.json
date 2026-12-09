@@ -1,0 +1,9 @@
+{"id": "743999000000001", "name": "Senior Data Engineer", "refNumber": "REQ-1",
+ "company": {"identifier": "Fictional", "name": "Fictional Robotics"},
+ "location": {"city": "Austin", "region": "Texas", "country": "us", "remote": true},
+ "jobAd": {"sections": {
+   "companyDescription": {"title": "Company Description", "text": "<p>Fictional Robotics builds <b>pretend</b> robots.</p>"},
+   "jobDescription": {"title": "Job Description", "text": "<p>Build data pipelines in Python &amp; SQL.</p><ul><li>Rate: $70/hr C2C</li></ul>"},
+   "qualifications": {"title": "Qualifications", "text": "<p>Five years of data work.</p>"},
+   "additionalInformation": {"title": "Additional Information", "text": ""}
+ }}}

@@ -1,0 +1,48 @@
+from datetime import datetime
+from uuid import UUID
+
+from pydantic import BaseModel, Field
+
+from careeros_api.applications import ApplicationStage
+from careeros_api.interviews.schemas import InterviewOut
+from careeros_api.jobs.schemas import JobCard
+
+
+class TodayApplication(BaseModel):
+    id: UUID = Field(description="The application")
+    job_id: UUID
+    job_title: str
+    company_name: str | None
+    stage: ApplicationStage
+    waiting_since: datetime = Field(description="When the stage last changed")
+    days_waiting: int = Field(description="Whole days since then")
+    next_step: str = Field(description="One suggested next step, in plain words")
+
+
+class TodayCounts(BaseModel):
+    """How many items each list has before its cap. new_matches counts among the up to 200 newest
+    candidates scored per request, and interviews_soon among the next 50 rounds."""
+
+    follow_ups_due: int
+    new_matches: int
+    saved_not_applied: int
+    interviews_soon: int
+
+
+class TodayOut(BaseModel):
+    follow_ups_due: list[TodayApplication] = Field(
+        description="Applied, submitted by a vendor or screening, no change for 7 days; oldest "
+        "first; at most 7"
+    )
+    new_matches: list[JobCard] = Field(
+        description="Open jobs first seen in the last 24 hours with an excellent or good fit, not "
+        "saved yet; best first; at most 5. Empty until the person has a profile"
+    )
+    saved_not_applied: list[TodayApplication] = Field(
+        description="Saved 3 or more days ago and still saved; oldest first; at most 7"
+    )
+    interviews_soon: list[InterviewOut] = Field(
+        description="Interview rounds not ended yet that start within 7 days; soonest first; at "
+        "most 7"
+    )
+    counts: TodayCounts
