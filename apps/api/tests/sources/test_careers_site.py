@@ -226,7 +226,7 @@ async def test_c2_a_careers_site_board_is_added_and_read_end_to_end(
         return httpx2.Response(200, content=body, headers={"content-type": kind})
 
     board_id = await service.add_board(
-        ingest_pool, f"{root}/careers", "Example Bank", "normal", own_site=True
+        ingest_pool, f"{root}/careers", "Example Bank", "normal", "careers_site"
     )
     client = httpx2.AsyncClient(transport=httpx2.MockTransport(answer))
     await service.make_read_board(ingest_pool, client, resolver, pause=0)(task_for(board_id))
