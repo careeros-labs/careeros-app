@@ -9,13 +9,16 @@ import pytest
 from fastapi.testclient import TestClient
 from psycopg_pool import AsyncConnectionPool
 
+from careeros_api.identity import Principal
 from careeros_api.main import create_app
 from careeros_api.platform.db import scoped_tx
+from careeros_api.platform.errors import NotFoundError
 from careeros_api.platform.mail import MemoryMailer
 from careeros_api.platform.worker import queue
 from careeros_api.platform.worker.queue import NewTask
 from careeros_api.settings import Settings
-from careeros_api.sources import repo
+from careeros_api.sources import repo, service
+from careeros_api.sources.schemas import SourceIn, SourceUpdateIn
 from tests.conftest import DATA_KEY, World, as_role
 from tests.sources.test_source_health import board
 from tests.support.client import signed_in_client
@@ -222,3 +225,22 @@ async def test_co_adm_04_the_database_refuses_a_non_admin_even_without_the_api(
     with pytest.raises(psycopg.errors.InsufficientPrivilege):
         async with scoped_tx(app_pool, user_id=ravi.user_id, workspace_id=ravi.workspace_id) as c:
             await c.execute("UPDATE boards SET status = 'paused' WHERE id = %s", (board_id,))
+
+
+async def test_co_adm_04_losing_admin_mid_request_is_404_not_500(
+    app_pool: AsyncConnectionPool, ingest_pool: AsyncConnectionPool, world: World
+) -> None:
+    """The route checked the role, then it was taken away: the database refusal reads as 404."""
+    board_id = await board(ingest_pool, "Race Co")
+    ravi = Principal(world.ravi.user_id, world.ravi.workspace_id, b"x")
+    calls = [
+        service.add_source(
+            app_pool, ravi, SourceIn(url="https://jobs.lever.co/race", company="R", tier="normal")
+        ),
+        service.update_source(app_pool, ravi, board_id, SourceUpdateIn(status="paused")),
+        service.check_source(app_pool, ravi, board_id),
+        service.system_health(app_pool, ravi),
+    ]
+    for call in calls:
+        with pytest.raises(NotFoundError):
+            await call

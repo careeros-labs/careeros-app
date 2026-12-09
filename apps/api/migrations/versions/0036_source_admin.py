@@ -33,7 +33,9 @@ GRANT SELECT (id, role, deleted_at) ON users TO careeros_admin;
 GRANT SELECT, INSERT, UPDATE ON boards TO careeros_admin;
 GRANT SELECT, INSERT ON companies TO careeros_admin;
 GRANT SELECT (id, board_id, status, owner_workspace_id), UPDATE (status) ON jobs TO careeros_admin;
-GRANT SELECT ON tasks, worker_heartbeats TO careeros_admin;
+-- Only what the health card counts: never a task's payload, key or owner.
+GRANT SELECT (state, due_at) ON tasks TO careeros_admin;
+GRANT SELECT ON worker_heartbeats TO careeros_admin;
 CREATE POLICY admin_all ON boards TO careeros_admin USING (true) WITH CHECK (true);
 CREATE POLICY admin_all ON companies TO careeros_admin USING (true) WITH CHECK (true);
 CREATE POLICY admin_public ON jobs TO careeros_admin

@@ -71,6 +71,21 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
         t: frozenset({"SELECT", "INSERT", "UPDATE"})
         for t in ("companies", "boards", "jobs", "job_facts", "requisitions")
     },
+    # Only through the admin_* functions it owns; no one logs in as it.
+    "careeros_admin": {
+        "boards": frozenset({"SELECT", "INSERT", "UPDATE"}),
+        "companies": frozenset({"SELECT", "INSERT"}),
+        "worker_heartbeats": frozenset({"SELECT"}),
+    },
+}
+# careeros_admin's column grants: {table: {privilege: columns}}. Never a task's payload or key.
+ADMIN_COLUMN_GRANTS: dict[str, dict[str, frozenset[str]]] = {
+    "users": {"SELECT": frozenset({"id", "role", "deleted_at"})},
+    "jobs": {
+        "SELECT": frozenset({"id", "board_id", "status", "owner_workspace_id"}),
+        "UPDATE": frozenset({"status"}),
+    },
+    "tasks": {"SELECT": frozenset({"state", "due_at"})},
 }
 # The only users columns the app may UPDATE (never role, email, id or age_confirmed_18).
 APP_UPDATABLE_USER_COLUMNS = frozenset({"name", "country", "settings", "last_feed_visit_at"})

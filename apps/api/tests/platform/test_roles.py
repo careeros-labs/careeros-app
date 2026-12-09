@@ -4,6 +4,7 @@ import psycopg
 import pytest
 
 from careeros_api.platform.db.roles import (
+    ADMIN_COLUMN_GRANTS,
     ADMIN_ROLE,
     APP_FUNCTIONS,
     APP_UPDATABLE_USER_COLUMNS,
@@ -56,7 +57,7 @@ def test_nfr_09_table_grants_match_role_table(admin_db: str) -> None:
         rows = conn.execute(
             "SELECT grantee, table_name, privilege_type FROM information_schema.role_table_grants "
             "WHERE grantee LIKE 'careeros%%' AND grantee <> ALL(%s) AND table_schema = 'public'",
-            ([OWNER_ROLE, AUTH_ROLE, FENCE_ROLE, NOTIFY_ROLE, KEYS_ROLE, LIMITS_ROLE, ADMIN_ROLE],),
+            ([OWNER_ROLE, AUTH_ROLE, FENCE_ROLE, NOTIFY_ROLE, KEYS_ROLE, LIMITS_ROLE],),
         ).fetchall()
     live: dict[str, dict[str, set[str]]] = {}
     for grantee, table, privilege in rows:
@@ -64,6 +65,27 @@ def test_nfr_09_table_grants_match_role_table(admin_db: str) -> None:
     assert live == {
         role: {t: set(p) for t, p in tables.items()} for role, tables in TABLE_GRANTS.items()
     }
+
+
+def test_co_adm_04_admin_role_reads_only_the_columns_it_needs(admin_db: str) -> None:
+    """careeros_admin's column grants match roles.py; it can never read a task's payload."""
+    with psycopg.connect(admin_db) as conn:
+        rows = conn.execute(
+            "SELECT table_name, column_name, privilege_type"
+            " FROM information_schema.column_privileges"
+            " WHERE grantee = %s AND table_schema = 'public' AND table_name = ANY(%s)",
+            (ADMIN_ROLE, list(ADMIN_COLUMN_GRANTS)),
+        ).fetchall()
+        payload = conn.execute(
+            "SELECT has_column_privilege(%s, 'tasks', 'payload', 'SELECT')", (ADMIN_ROLE,)
+        ).fetchone()
+    live: dict[str, dict[str, set[str]]] = {}
+    for table, column, privilege in rows:
+        live.setdefault(table, {}).setdefault(privilege, set()).add(column)
+    assert live == {
+        t: {p: set(c) for p, c in grants.items()} for t, grants in ADMIN_COLUMN_GRANTS.items()
+    }
+    assert payload == (False,)
 
 
 def test_nfr_09_app_may_update_only_harmless_user_columns(admin_db: str) -> None:

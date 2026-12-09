@@ -5,7 +5,8 @@ raised, so the queue retries them.
 """
 
 import logging
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from email.utils import parsedate_to_datetime
 from typing import Any
@@ -269,13 +270,20 @@ def _health_out(b: repo.BoardHealth) -> SourceHealth:
     )
 
 
-async def require_admin(pool: AsyncConnectionPool, who: Principal) -> None:
-    """Someone who is not an admin is told the page does not exist (404), never that it does."""
+@asynccontextmanager
+async def _admin_tx(pool: AsyncConnectionPool, who: Principal) -> AsyncIterator[AsyncConnection]:
+    """A transaction for an admin action. The database refuses anyone who is not (or is no
+    longer) an admin; they are told the page does not exist (404), never that it does."""
     try:
         async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
-            await repo.admin_only(conn)
+            yield conn
     except psycopg.errors.InsufficientPrivilege as exc:
         raise NotFoundError from exc
+
+
+async def require_admin(pool: AsyncConnectionPool, who: Principal) -> None:
+    async with _admin_tx(pool, who) as conn:
+        await repo.admin_only(conn)
 
 
 async def _one_out(conn: AsyncConnection, board_id: UUID) -> SourceHealth:
@@ -293,7 +301,7 @@ async def add_source(
         reader, canonical, host = board_parts(new.url)
     except ValueError as exc:
         raise UnknownBoardError from exc
-    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+    async with _admin_tx(pool, who) as conn:
         board_id, created = await repo.admin_add_board(
             conn, new.company, reader, canonical, host, new.tier
         )
@@ -304,7 +312,7 @@ async def update_source(
     pool: AsyncConnectionPool, who: Principal, board_id: UUID, change: SourceUpdateIn
 ) -> SourceHealth:
     every = READ_EVERY[change.tier] if change.tier else None
-    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+    async with _admin_tx(pool, who) as conn:
         if not await repo.admin_set_board(conn, board_id, change.status, change.tier, every):
             raise NotFoundError
         return await _one_out(conn, board_id)
@@ -312,7 +320,7 @@ async def update_source(
 
 async def check_source(pool: AsyncConnectionPool, who: Principal, board_id: UUID) -> SourceHealth:
     """Makes the board due now; the scheduler queues the read within seconds."""
-    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+    async with _admin_tx(pool, who) as conn:
         outcome, wait_until = await repo.admin_check_board(conn, board_id)
         if outcome == "missing":
             raise NotFoundError
@@ -325,7 +333,7 @@ async def check_source(pool: AsyncConnectionPool, who: Principal, board_id: UUID
 
 
 async def system_health(pool: AsyncConnectionPool, who: Principal) -> SystemHealth:
-    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+    async with _admin_tx(pool, who) as conn:
         row = await repo.admin_system_health(conn)
     return SystemHealth(
         worker_seen_at=row.worker_seen_at,
