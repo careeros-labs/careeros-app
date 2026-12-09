@@ -39,6 +39,7 @@ from careeros_api.rtr.router import router as rtr_router
 from careeros_api.security_headers import SecurityHeaders
 from careeros_api.settings import Settings, get_settings
 from careeros_api.sources.router import router as sources_router
+from careeros_api.status.router import router as status_router
 from careeros_api.tailor.router import router as tailor_router
 from careeros_api.today.router import router as today_router
 
@@ -160,6 +161,7 @@ def create_app(
     app.include_router(reminders_router, responses=errors.COUNTED)
     app.include_router(invoices_router, responses=errors.COUNTED)
     app.include_router(timesheets_router, responses=errors.COUNTED)
+    app.include_router(status_router, responses=errors.COUNTED)
     app.add_middleware(SecurityHeaders, env=settings.env, web_dir=settings.web_dir)
     if settings.web_dir is not None:
         mount_web(app, settings.web_dir)

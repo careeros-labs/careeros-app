@@ -65,6 +65,59 @@ const OPEN_ROUTES = [
   "/api/v1/auth/options",
 ];
 
+const statusDates = new Map<string, { kind: string; ends_on: string }>();
+let optStart: string | null = null;
+// Like the API without contracts: every day from the start counts, the start day is day 1.
+function optCounter(start: string) {
+  const today = Date.parse(new Date().toISOString().slice(0, 10));
+  const used = Math.max(0, Math.round((today - Date.parse(start)) / 86_400_000) + 1);
+  const limit = statusDates.has("stem_opt_end") ? 150 : 90;
+  return {
+    id: "0193b0a0-0000-7000-8000-0000000000e9",
+    opt_start: start,
+    days_used: used,
+    limit,
+    days_left: Math.max(0, limit - used),
+    from_sevis: false,
+    sevis_days: null,
+    sevis_as_of: null,
+    warning:
+      used >= limit - 30 ? `Day ${used} of ${limit} without a job. Talk to your DSO now.` : null,
+    note: "Your estimate, counted from the contracts in Money. Your DSO's SEVIS count is official: type it here and it wins.",
+    source: "CareerOS book idea/people.md",
+    needs_confirm: false,
+    confirmed_at: new Date().toISOString(),
+    version: 1,
+  };
+}
+const STATUS_LABELS: Record<string, string> = {
+  ead_end: "EAD ends",
+  opt_end: "OPT ends",
+  stem_opt_end: "STEM OPT ends",
+};
+function statusClock({ kind, ends_on }: { kind: string; ends_on: string }) {
+  const today = Date.parse(new Date().toISOString().slice(0, 10));
+  const days = Math.round((Date.parse(ends_on) - today) / 86_400_000);
+  const ead = kind === "ead_end";
+  return {
+    id: `0193b0a0-0000-7000-8000-${kind === "ead_end" ? "0000000000e1" : kind === "opt_end" ? "0000000000e2" : "0000000000e3"}`,
+    kind,
+    label: STATUS_LABELS[kind] ?? kind,
+    ends_on,
+    days_left: days,
+    act:
+      ead && days >= 0 && days <= 180
+        ? "You can file to renew now. For most renewals filed on or after 30 Oct 2025 there is no automatic extension (TPS and a STEM OPT extension differ), so file early."
+        : null,
+    source: ead
+      ? "Federal Register 2025-19702 (30 Oct 2025) and 2026-20955 (14 Oct 2026)"
+      : "Your school's DSO",
+    needs_confirm: false,
+    confirmed_at: new Date().toISOString(),
+    version: 1,
+  };
+}
+
 let profiles: ProfileOut[] = [];
 const rounds = roundsApi((id) => [...saved.values()].find((a) => a.id === id)?.job);
 // Like saved jobs: only in this page's memory.
@@ -336,6 +389,41 @@ export const worker = setupWorker(
         }),
       }),
     );
+  }),
+  // Work permit dates: kept in this page only; days left counted like the API, in UTC.
+  http.get("/api/v1/me/status", () =>
+    HttpResponse.json({
+      clocks: [...statusDates.values()].map(statusClock),
+      unemployment: optStart ? optCounter(optStart) : null,
+      checked: "2026-12-09",
+      rules_may_have_changed: false,
+      note: "General information, not legal advice. Your school's DSO or an immigration lawyer decides your case.",
+    }),
+  ),
+  http.put("/api/v1/me/status/unemployment", async ({ request }) => {
+    const body = (await request.json()) as { opt_start: string; consent: boolean };
+    optStart = body.opt_start;
+    return HttpResponse.json(optCounter(body.opt_start));
+  }),
+  http.put("/api/v1/me/status/:kind", async ({ request, params }) => {
+    const body = (await request.json()) as { ends_on: string; consent: boolean };
+    if (!body.consent) {
+      return HttpResponse.json(
+        { error: { code: "consent_required", message: "", details: { field: "consent" } } },
+        { status: 422 },
+      );
+    }
+    statusDates.set(String(params.kind), { kind: String(params.kind), ends_on: body.ends_on });
+    return HttpResponse.json(statusClock({ kind: String(params.kind), ends_on: body.ends_on }));
+  }),
+  http.delete("/api/v1/me/status/:kind", ({ params }) => {
+    statusDates.delete(String(params.kind));
+    return new HttpResponse(null, { status: 204 });
+  }),
+  http.delete("/api/v1/me/status", () => {
+    statusDates.clear();
+    optStart = null;
+    return new HttpResponse(null, { status: 204 });
   }),
   // Fixed demo numbers; the API scores the week's jobs with a looser copy of the preferences.
   http.get("/api/v1/insights/what-if", () =>

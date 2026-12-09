@@ -42,6 +42,7 @@ from careeros_api.profile import (
     list_resumes,
     resume_lines,
 )
+from careeros_api.status import clocks as work_permits
 from careeros_api.tailor.export import export_tailoring
 
 EXPORT_LIFETIME = timedelta(hours=24)
@@ -70,6 +71,8 @@ EXPORTED = {
     "contract_extensions": "money.contracts",
     "timesheets": "money.contracts",
     "invoices": "money.invoices",
+    "status_dates": "work_permits",
+    "status_unemployment": "work_permits",
     "mail_accounts": "mail.mailbox",
     "mail_messages": "mail.messages",
     "mail_job_sources": "mail.job_sources",
@@ -181,6 +184,7 @@ async def build_export(pool: AsyncConnectionPool, kek: Kek, who: Principal, now:
         "passed_jobs": passed,
         "tailoring": await export_tailoring(pool, kek, who),
         "money": await export_money(pool, kek, who),
+        "work_permits": (await work_permits.status(pool, kek, who)).model_dump(mode="json"),
         "mail": await export_mail(pool, kek, who),
     }
     return json.dumps(data, ensure_ascii=False, indent=2, default=_plain).encode()

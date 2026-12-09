@@ -103,3 +103,39 @@ def test_co_adm_01_one_unreadable_mail_field_does_not_stop_the_export() -> None:
     assert open_field(b"k" * 32, row, who, "mail_messages", "body_enc") is None
     assert row["unreadable"] == ["body"]
     assert "body_enc" not in row
+
+
+@pytest.mark.anyio
+async def test_l1_export_holds_the_permit_dates_opened(
+    app_pool: AsyncConnectionPool, world: World
+) -> None:
+    with signed_in_client("ravi@example.com") as client:
+        saved = client.put(
+            "/api/v1/me/status/ead_end", json={"ends_on": "2027-06-30", "consent": True}
+        )
+        assert saved.status_code == 200, saved.text
+    who = Principal(world.ravi.user_id, world.ravi.workspace_id, b"")
+    data = json.loads(await build_export(app_pool, KEK, who, datetime.now(UTC)))
+    clocks = {c["kind"]: c["ends_on"] for c in data["work_permits"]["clocks"]}
+    assert clocks["ead_end"] == "2027-06-30"
+
+
+@pytest.mark.anyio
+async def test_l1_export_holds_the_opt_counter_opened(
+    app_pool: AsyncConnectionPool, world: World
+) -> None:
+    with signed_in_client("ravi@example.com") as client:
+        saved = client.put(
+            "/api/v1/me/status/unemployment",
+            json={
+                "opt_start": "2026-06-01",
+                "sevis_days": 12,
+                "sevis_as_of": "2026-07-01",
+                "consent": True,
+            },
+        )
+        assert saved.status_code == 200, saved.text
+    who = Principal(world.ravi.user_id, world.ravi.workspace_id, b"")
+    data = json.loads(await build_export(app_pool, KEK, who, datetime.now(UTC)))
+    counter = data["work_permits"]["unemployment"]
+    assert (counter["opt_start"], counter["sevis_days"]) == ("2026-06-01", 12)
