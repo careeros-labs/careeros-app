@@ -83,26 +83,33 @@ async def progress(
     run: dict[str, Any],
     *,
     finished: bool,
-) -> None:
+) -> int:
     """Saves what is left to read; history_id moves only when nothing is left. A run that Gmail
-    stopped (finished=False) keeps last_sync_at as it was."""
-    await conn.execute(
+    stopped (finished=False) keeps last_sync_at as it was. Returns the skip streak: +1 when the run
+    left a mail out, 0 after a clean finished run, unchanged when it stopped without leaving any
+    out."""
+    cur = await conn.execute(
         "UPDATE mail_accounts SET pending_ids = %(left)s,"
         " pending_history_id = CASE WHEN %(done)s THEN NULL ELSE %(next)s END,"
         " history_id = CASE WHEN %(done)s THEN %(next)s ELSE history_id END,"
         " last_sync_at = CASE WHEN %(finished)s THEN now() ELSE last_sync_at END,"
-        " last_run = %(run)s"
-        " WHERE workspace_id = %(ws)s AND user_id = %(user)s",
+        " last_run = %(run)s,"
+        " skip_streak = CASE WHEN %(skipped)s > 0 THEN skip_streak + 1"
+        "  WHEN %(finished)s THEN 0 ELSE skip_streak END"
+        " WHERE workspace_id = %(ws)s AND user_id = %(user)s RETURNING skip_streak",
         {
             "left": left,
             "done": not left,
             "next": next_history_id or None,
             "finished": finished,
             "run": Jsonb(run),
+            "skipped": run.get("skipped", 0),
             "ws": who.workspace_id,
             "user": who.user_id,
         },
     )
+    row = await cur.fetchone()
+    return int(row[0]) if row else 0
 
 
 async def known(conn: AsyncConnection, who: Scope, provider_ids: list[str]) -> set[str]:

@@ -1444,8 +1444,12 @@ export interface MailStatusOut {
   /** The person paused mail reading; nothing is read until resumed */
   paused: boolean;
   provider: 'google' | null;
+  /** skip_streak reached the alert threshold: some job mail is not being read */
+  reading_broken: boolean;
   /** What Google allowed; gmail.readonly = read only */
   scopes: string[];
+  /** How many reads in a row left out a mail they could not read; 0 after a clean read */
+  skip_streak: number;
 }
 
 export interface MatchIn {

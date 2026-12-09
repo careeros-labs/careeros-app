@@ -48,4 +48,11 @@ class MailStatusOut(BaseModel):
         description="The person paused mail reading; nothing is read until resumed"
     )
     last_run: MailRunOut | None
+    skip_streak: int = Field(
+        description="How many reads in a row left out a mail they could not read; 0 after a clean"
+        " read"
+    )
+    reading_broken: bool = Field(
+        description="skip_streak reached the alert threshold: some job mail is not being read"
+    )
     counts: MailCountsOut

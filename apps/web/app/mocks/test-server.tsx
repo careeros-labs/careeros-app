@@ -29,6 +29,8 @@ export const NO_MAILBOX: MailStatusOut = {
   needs_reconnect: false,
   paused: false,
   last_run: null,
+  skip_streak: 0,
+  reading_broken: false,
   counts: { messages: 0, jobs: 0 },
 };
 export const server = setupServer(

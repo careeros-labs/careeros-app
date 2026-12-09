@@ -59,7 +59,8 @@ async def status(pool: AsyncConnectionPool, settings: Settings, who: Principal) 
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         cur = await conn.execute(
             "SELECT provider, address, scopes, connected_at, last_sync_at, needs_reconnect,"
-            " paused, last_run FROM mail_accounts WHERE workspace_id = %s AND user_id = %s",
+            " paused, last_run, skip_streak FROM mail_accounts"
+            " WHERE workspace_id = %s AND user_id = %s",
             (who.workspace_id, who.user_id),
         )
         row = await cur.fetchone()
@@ -77,9 +78,12 @@ async def status(pool: AsyncConnectionPool, settings: Settings, who: Principal) 
             needs_reconnect=False,
             paused=False,
             last_run=None,
+            skip_streak=0,
+            reading_broken=False,
             counts=counts,
         )
-    provider, address, scopes, connected_at, last_sync_at, needs_reconnect, paused, run = row
+    provider, address, scopes, connected_at, last_sync_at, needs_reconnect, paused, run = row[:8]
+    streak = row[8]
     return MailStatusOut(
         connected=True,
         can_connect=can_connect,
@@ -91,6 +95,8 @@ async def status(pool: AsyncConnectionPool, settings: Settings, who: Principal) 
         needs_reconnect=needs_reconnect,
         paused=paused,
         last_run=MailRunOut.model_validate(run) if run else None,
+        skip_streak=streak,
+        reading_broken=streak >= settings.mail_skip_alert_runs,
         counts=counts,
     )
 

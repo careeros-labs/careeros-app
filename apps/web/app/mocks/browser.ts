@@ -388,6 +388,8 @@ export const worker = setupWorker(
       needs_reconnect: false,
       paused: false,
       last_run: null,
+      skip_streak: 0,
+      reading_broken: false,
       counts: { messages: 0, jobs: 0 },
     }),
   ),

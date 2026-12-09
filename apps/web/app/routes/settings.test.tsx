@@ -291,6 +291,30 @@ describe("Mail", () => {
     expect(within(section).queryByRole("button", { name: "Sync now" })).toBeNull();
   });
 
+  it("warns that some job mail is not being read only when reading is broken", async () => {
+    const warning =
+      /Some job mails could not be read in the last 4 checks\. We are looking into it; your other mail is fine\./;
+    server.use(
+      http.get("/api/v1/mail/status", () =>
+        HttpResponse.json({ ...CONNECTED, skip_streak: 2, reading_broken: false }),
+      ),
+    );
+    const { unmount } = open();
+    let section = await screen.findByRole("region", { name: "Mail" });
+    await within(section).findByRole("button", { name: "Sync now" });
+    expect(section.textContent).not.toMatch(/could not be read in the last/);
+    unmount();
+
+    server.use(
+      http.get("/api/v1/mail/status", () =>
+        HttpResponse.json({ ...CONNECTED, skip_streak: 4, reading_broken: true }),
+      ),
+    );
+    open();
+    section = await screen.findByRole("region", { name: "Mail" });
+    expect((await within(section).findByRole("alert")).textContent).toMatch(warning);
+  });
+
   it("says how the last run went, without any mail content", async () => {
     const runs: [MailStatusOut["last_run"], RegExp][] = [
       [{ result: "ok", at: null, skipped: 0, error: null }, /Last run: all read\./],

@@ -93,8 +93,17 @@ export function MailSection() {
       </p>
     );
   } else if (status.data.connected) {
-    const { address, connected_at, last_sync_at, needs_reconnect, counts, paused, last_run } =
-      status.data;
+    const {
+      address,
+      connected_at,
+      last_sync_at,
+      needs_reconnect,
+      counts,
+      paused,
+      last_run,
+      reading_broken,
+      skip_streak,
+    } = status.data;
     body = (
       <>
         <p>
@@ -119,6 +128,12 @@ export function MailSection() {
                 : "Not read yet: the first read takes a few minutes. "}
               {`${counts.jobs} job${counts.jobs === 1 ? "" : "s"} from ${counts.messages} job mail${counts.messages === 1 ? "" : "s"} so far.`}
             </p>
+            {reading_broken && (
+              <p role="alert" className="text-danger">
+                Some job mails could not be read in the last {skip_streak} checks. We are looking
+                into it; your other mail is fine.
+              </p>
+            )}
             {last_run && <p className="text-muted">{lastRunText(last_run)}</p>}
             <Checkbox
               label="Pause mail reading"
