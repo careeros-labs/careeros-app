@@ -31,6 +31,7 @@ export default [
       route("applications", "routes/applications.tsx"),
       route("network", "routes/network.tsx"),
       route("money", "routes/money.tsx"),
+      route("money/contracts/:contractId", "routes/contract.tsx"),
       route("me", "routes/me.tsx"),
       route("settings", "routes/settings.tsx"),
       route("autopilot", "routes/autopilot.tsx"),

@@ -96,6 +96,9 @@ describe("Offers", () => {
     );
     expect(fake.accepted[0]?.key).toMatch(/^[0-9a-f-]{36}$/);
     const undoButton = await within(card).findByRole("button", { name: "Undo" });
+    expect(within(card).getByRole("link", { name: "Open the contract" }).getAttribute("href")).toBe(
+      `/money/contracts/${fake.contracts[0]?.id}`,
+    );
     await waitFor(() => expect(document.activeElement).toBe(undoButton));
 
     first.unmount();
