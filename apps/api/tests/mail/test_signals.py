@@ -1,0 +1,52 @@
+"""Which application a job mail is about, by rules only; every mail is made up."""
+
+from uuid import uuid7
+
+from careeros_api.mail.signals import CATEGORY, Candidate, known_sender, matching
+from careeros_api.mailrules import Message
+
+JAVA = Candidate(uuid7(), "Senior Java Developer", "Juniper Transit Inc.", None, ())
+DATA = Candidate(uuid7(), "Data Engineer", "Juniper Transit", None, ())
+VENDOR = Candidate(uuid7(), "Java Developer", None, None, ("arjun.rao@gmail.com",))
+DOMAIN = Candidate(uuid7(), "QA Lead", "Harbor", "careers.harborline.example", ())
+
+
+def test_e3_company_name_and_every_title_word_must_both_be_in_the_mail() -> None:
+    about_java = Message(
+        "Juniper Transit <no-reply@hire.lever.co>",
+        "Your application",
+        "Thanks for applying to the Java Developer role at Juniper Transit.",
+    )
+    title_only = Message("Lee <lee@other.example>", "Java Developer", "Java Developer role.")
+
+    assert matching([JAVA, DATA], about_java) == [JAVA.application_id]  # "Senior" is filler
+    assert matching([JAVA, DATA], title_only) == []
+
+
+def test_e3_a_vendor_who_mailed_the_job_counts_by_address_not_by_free_mail_domain() -> None:
+    same = Message("Arjun <arjun.rao@gmail.com>", "Re: Java Developer", "Client said no.")
+    stranger = Message("Sam <sam@gmail.com>", "Java Developer", "Client said no.")
+
+    assert matching([VENDOR], same) == [VENDOR.application_id]
+    assert matching([VENDOR], stranger) == []
+
+
+def test_e3_the_company_domain_counts_for_its_subdomains() -> None:
+    mail = Message("Lee <lee@mail.harborline.example>", "QA Lead", "About the QA Lead role.")
+
+    assert matching([DOMAIN], mail) == [DOMAIN.application_id]
+
+
+def test_e2_known_sender_is_the_address_or_its_company_never_a_free_mail_service() -> None:
+    known = {"priya@quickhire.example", "arjun.rao@gmail.com"}
+
+    assert known_sender("sam@quickhire.example", known)
+    assert known_sender("arjun.rao@gmail.com", known)
+    assert not known_sender("someone@gmail.com", known)
+    assert not known_sender("", known)
+
+
+def test_e2_rule_names_map_onto_the_product_categories_ending_in_unknown() -> None:
+    assert CATEGORY["vendor_requirement"] == "recruiter_outreach"
+    assert CATEGORY["document_request"] == "info_request"
+    assert CATEGORY["job_alert"] == CATEGORY["unknown"] == "unknown"

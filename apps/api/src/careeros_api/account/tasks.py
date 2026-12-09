@@ -9,6 +9,7 @@ cascade-delete the very task row that is running.
 from datetime import UTC, datetime
 from uuid import UUID
 
+import httpx2
 from psycopg_pool import AsyncConnectionPool
 
 from careeros_api.account import repo, service
@@ -37,7 +38,11 @@ async def enqueue_due(queue_pool: AsyncConnectionPool) -> int:
     return queued
 
 
-def handlers(app_pool: AsyncConnectionPool, kek: Kek) -> dict[str, Handler]:
+def handlers(
+    app_pool: AsyncConnectionPool, kek: Kek, google_http: httpx2.AsyncClient
+) -> dict[str, Handler]:
+    """google_http: how the worker asks Google to forget a mail grant; tests pass a fake."""
+
     async def export(task: Task) -> None:
         if task.workspace_id is None or task.user_id is None:
             return
@@ -49,6 +54,8 @@ def handlers(app_pool: AsyncConnectionPool, kek: Kek) -> dict[str, Handler]:
 
     async def delete(task: Task) -> None:
         ids = task.payload
-        await service.erase_account(app_pool, UUID(ids["deletion_id"]), UUID(ids["user_id"]))
+        await service.erase_account(
+            app_pool, kek, google_http, UUID(ids["deletion_id"]), UUID(ids["user_id"])
+        )
 
     return {EXPORT_KIND: export, DELETE_KIND: delete}

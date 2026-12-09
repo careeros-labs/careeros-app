@@ -60,7 +60,7 @@ async def run_worker() -> None:
         handlers = {
             service.TASK_KIND: service.make_read_board(ingest_pool),
             alerts.TASK_KIND: send_digest,
-            **account_tasks.handlers(app_pool, crypto.load_kek(settings)),
+            **account_tasks.handlers(app_pool, crypto.load_kek(settings), google_http),
             re_enrich.TASK_KIND: re_enrich.make_handler(ingest_pool, queue_pool),
             mail_sync.TASK_KIND: sync_mail,
         }

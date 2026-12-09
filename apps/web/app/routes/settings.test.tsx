@@ -260,7 +260,7 @@ describe("Mail", () => {
         HttpResponse.json({
           ...CONNECTED,
           last_sync_at: new Date(Date.now() - 5.5 * 60_000).toISOString(),
-          counts: { messages: 4, jobs: 3 },
+          counts: { messages: 4, jobs: 3, by_category: [] },
         }),
       ),
       http.post("/api/v1/mail/sync", () => {

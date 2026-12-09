@@ -12,7 +12,7 @@ from uuid import UUID, uuid7
 from psycopg import AsyncConnection
 from psycopg_pool import AsyncConnectionPool
 
-from careeros_api.applications import applications_of, jobs_of
+from careeros_api.applications import applications_by_id, jobs_of
 from careeros_api.calls import repo
 from careeros_api.calls.schemas import (
     PRIVATE,
@@ -176,7 +176,7 @@ async def briefing(
         linked = await linked_application_ids(conn, who.workspace_id, contact_id)
         talked = [a.application_id for call in opened for a in call.applications]
         ids = list(dict.fromkeys(linked + talked))
-        found = await applications_of(conn, who.workspace_id, ids)
+        found = await applications_by_id(conn, who.workspace_id, ids)
         waiting = [
             await _promise(conn, kek, who, row)
             for row in await repo.open_promises(conn, who.workspace_id, contact_id)
