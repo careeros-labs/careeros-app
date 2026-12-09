@@ -7,7 +7,7 @@ person twice sees the same resume. Pins are kept by the normalised name ("Acme, 
 import io
 import re
 from contextlib import AbstractAsyncContextManager
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID
 
 import docx
@@ -17,13 +17,17 @@ from psycopg_pool import AsyncConnectionPool
 from careeros_api.identity import Principal
 from careeros_api.jobs.repo import get_job
 from careeros_api.jobs.requisitions import end_client, norm_company
+from careeros_api.matching.eligibility import rules
 from careeros_api.platform.crypto import Kek
 from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.errors import ConflictError, NotFoundError
 from careeros_api.platform.pagination import read_cursor, write_cursor
-from careeros_api.tailor import repo, service
+from careeros_api.profile.schemas import Preferences
+from careeros_api.profile.service import default_preferences, fill_snapshot
+from careeros_api.tailor import consultant, repo, service
 from careeros_api.tailor.schemas import PinnedFor, PinOut, VersionListOut, VersionOut
 
+Layout = Literal["plain", "consultant"]
 DOCX_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 
 
@@ -44,22 +48,37 @@ async def list_versions(
 
 
 async def word_file(
-    pool: AsyncConnectionPool, kek: Kek, who: Principal, document_id: UUID
+    pool: AsyncConnectionPool, kek: Kek, who: Principal, document_id: UUID, layout: Layout = "plain"
 ) -> tuple[str, bytes]:
     """(file name, .docx bytes): one plain paragraph per approved line; no tables, columns or
-    pictures for a parser to trip on."""
+    pictures for a parser to trip on. The consultant layout adds the job headings, Environment
+    lines and work status of consultant.layout, and names the file First_Last_Role."""
     async with _tx(pool, who) as conn:
         found = await _mine(conn, who, document_id)
+        prefs = await default_preferences(conn, kek, who.workspace_id) if layout != "plain" else {}
     document = await service.get_document(pool, kek, who, document_id)
+    lines = [line.text for line in document.lines]
     file = docx.Document()
     # Word shows these in File > Info, and a recruiter may too.
     file.core_properties.author = file.core_properties.comments = file.core_properties.title = ""
-    for line in document.lines:
-        file.add_paragraph(line.text)
+    words = f"{found['company'] or ''} {found['job_title']} {document.kind.replace('_', ' ')}"
+    name = "-".join(re.findall(r"[A-Za-z0-9]+", words))
+    if layout == "plain":
+        for line in lines:
+            file.add_paragraph(line)
+    else:
+        saved = Preferences.model_validate(prefs or {})
+        status = saved.work_status if saved.work_status_consent else None
+        label = rules()["statuses"].get(status or "") if status != "other" else None
+        skills = [*saved.skills, *consultant.KNOWN_SKILLS]
+        for text, bold in consultant.layout(lines, skills, label):
+            file.add_paragraph().add_run(text).bold = bold
+        person = re.findall(r"[A-Za-z0-9]+", (await fill_snapshot(pool, kek, who)).full_name or "")
+        role = "".join(re.findall(r"[A-Za-z0-9]+", found["job_title"]))
+        name = "_".join([*person, role]) if person else name
     out = io.BytesIO()
     file.save(out)
-    words = f"{found['company'] or ''} {found['job_title']} {document.kind.replace('_', ' ')}"
-    return "-".join(re.findall(r"[A-Za-z0-9]+", words))[:120] + ".docx", out.getvalue()
+    return name[:120] + ".docx", out.getvalue()
 
 
 async def pin(

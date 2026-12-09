@@ -1,0 +1,111 @@
+"""The consultant layout, without a database: "Client | Role | Dates" headings, an Environment
+line per job, and a work-authorization line, all from words already in the resume."""
+
+import pytest
+
+from careeros_api.tailor.consultant import KNOWN_SKILLS, heading, layout
+
+RESUME = [
+    "Ravi Kumar",
+    "ravi@example.com | 555-0100",
+    "Experience",
+    "Data Engineer, Example Bank, Jun 2023 - Present",
+    "Built Kafka pipelines on AWS into Postgres",
+    "Wrote SQL reports in Python",
+    "Example Health",
+    "Senior Analyst | 2019 - 2021",
+    "Moved jobs to Docker and Airflow",
+    "Skills",
+    "Python, SQL, Snowflake, Kubernetes",
+]
+
+
+def texts(lines: list[str], skills: list[str], status: str | None = None) -> list[str]:
+    return [text for text, _ in layout(lines, skills, status)]
+
+
+@pytest.mark.parametrize(
+    ("role", "expected"),
+    [
+        (
+            ["Data Engineer, Example Bank, 2021 - 2024"],
+            "Example Bank | Data Engineer | 2021 - 2024",
+        ),
+        (
+            ["Example Bank | Data Engineer | Jun 2023 - Present"],
+            "Example Bank | Data Engineer | Jun 2023 - Present",
+        ),
+        (
+            ["Example Bank", "Data Engineer (Mar 2020 - Feb 2023)"],
+            "Example Bank | Data Engineer | Mar 2020 - Feb 2023",
+        ),
+        (
+            ["Lead Developer at Example Bank, 06/2018 to 05/2020"],
+            "Example Bank | Lead Developer | 06/2018 to 05/2020",
+        ),
+    ],
+    ids=["comma", "already-piped", "two-lines", "at"],
+)
+def test_co_tlr_09_role_lines_become_client_role_dates(role: list[str], expected: str) -> None:
+    assert heading(role) == expected
+
+
+@pytest.mark.parametrize(
+    "role",
+    [
+        ["Example Bank, Dallas, TX, 2021 - 2024"],  # three pieces: which is the client?
+        ["Example Bank, Example Health, 2021 - 2024"],  # no job title word
+        ["Data Engineer, Lead Analyst, 2021 - 2024"],  # two job title words
+        ["Data Engineer, Example Bank, 2019, 2021 - 2024"],  # two dates
+        ["Summer 2016 Data Engineer, Example Bank"],  # "Summer" left over
+    ],
+)
+def test_co_tlr_09_a_role_line_that_cannot_be_split_is_none(role: list[str]) -> None:
+    assert heading(role) is None
+
+
+def test_co_tlr_09_consultant_layout_headings_and_environment_lines() -> None:
+    found = layout(RESUME, ["SQL", "Snowflake", *KNOWN_SKILLS], None)
+    assert found == [
+        ("Ravi Kumar", False),
+        ("ravi@example.com | 555-0100", False),
+        ("Experience", False),
+        ("Example Bank | Data Engineer | Jun 2023 - Present", True),
+        ("Built Kafka pipelines on AWS into Postgres", False),
+        ("Wrote SQL reports in Python", False),
+        # Only what this job's own lines name, as written there; never Snowflake or Kubernetes.
+        ("Environment: Kafka, AWS, Postgres, SQL", False),
+        ("Example Health | Senior Analyst | 2019 - 2021", True),
+        ("Moved jobs to Docker and Airflow", False),
+        ("Environment: Docker, Airflow", False),
+        ("Skills", False),
+        ("Python, SQL, Snowflake, Kubernetes", False),
+    ]
+
+
+def test_co_tlr_09_an_unsplittable_role_line_stays_exactly_as_written() -> None:
+    lines = [*RESUME[:3], "Example Bank, Dallas, TX, 2021 - 2024", "Ran Kafka jobs"]
+    assert layout(lines, [*KNOWN_SKILLS], None)[3:] == [
+        ("Example Bank, Dallas, TX, 2021 - 2024", True),
+        ("Ran Kafka jobs", False),
+        ("Environment: Kafka", False),
+    ]
+
+
+def test_co_tlr_09_no_environment_line_without_skills_or_when_one_is_there() -> None:
+    no_skills = [*RESUME[:4], "Joined the reporting team"]
+    own_line = [*RESUME[:5], "Environment: Kafka, Spark"]
+    lowercase = [*RESUME[:4], "Helped the team react to incidents"]  # "react" is a verb here
+    assert "Environment" not in " ".join(texts(no_skills, [*KNOWN_SKILLS]))
+    assert texts(own_line, [*KNOWN_SKILLS])[-1] == "Environment: Kafka, Spark"
+    assert "Environment" not in " ".join(texts(lowercase, [*KNOWN_SKILLS]))
+
+
+def test_co_tlr_09_work_authorization_line_only_when_given() -> None:
+    assert texts(RESUME, [], "Green card")[:4] == [
+        "Ravi Kumar",
+        "ravi@example.com | 555-0100",
+        "Work authorization: Green card",
+        "Experience",
+    ]
+    assert not any("authorization" in t for t in texts(RESUME, []))

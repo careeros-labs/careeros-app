@@ -14837,7 +14837,7 @@
     },
     "/api/v1/documents/{document_id}/docx": {
       "get": {
-        "description": "409 while the document is still a draft.",
+        "description": "409 while the document is still a draft. layout=consultant: each job as \"Client | Role |\nDates\" with an Environment line, the work status saved with the person's OK, and the file\nnamed First_Last_Role.",
         "operationId": "downloadDocumentDocx",
         "parameters": [
           {
@@ -14847,6 +14847,20 @@
             "schema": {
               "format": "uuid",
               "title": "Document Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "layout",
+            "required": false,
+            "schema": {
+              "default": "plain",
+              "enum": [
+                "plain",
+                "consultant"
+              ],
+              "title": "Layout",
               "type": "string"
             }
           }

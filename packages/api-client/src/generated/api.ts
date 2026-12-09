@@ -3820,6 +3820,18 @@ export type ListContractsParams = {
   cursor?: string | null;
 };
 
+export type DownloadDocumentDocxParams = {
+  layout?: DownloadDocumentDocxLayout;
+};
+
+export type DownloadDocumentDocxLayout = typeof DownloadDocumentDocxLayout[keyof typeof DownloadDocumentDocxLayout];
+
+
+export const DownloadDocumentDocxLayout = {
+  plain: 'plain',
+  consultant: 'consultant',
+} as const;
+
 export type GetInsightsParams = {
   days?: Period;
 };
@@ -7195,21 +7207,32 @@ export const useUpdateDocumentChange = <TError = ErrorOut,
       return useMutation(getUpdateDocumentChangeMutationOptions(options), queryClient);
     }
 
-export const getDownloadDocumentDocxUrl = (documentId: string,) => {
+export const getDownloadDocumentDocxUrl = (documentId: string,
+    params?: DownloadDocumentDocxParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/v1/documents/${documentId}/docx`
+  return stringifiedParams.length > 0 ? `/api/v1/documents/${documentId}/docx?${stringifiedParams}` : `/api/v1/documents/${documentId}/docx`
 }
 
 /**
- * 409 while the document is still a draft.
+ * 409 while the document is still a draft. layout=consultant: each job as "Client | Role |
+ * Dates" with an Environment line, the work status saved with the person's OK, and the file
+ * named First_Last_Role.
  * @summary Download Document Docx
  */
-export const downloadDocumentDocx = async (documentId: string, options?: Parameters<typeof apiFetch>[1]): Promise<Blob> => {
+export const downloadDocumentDocx = async (documentId: string,
+    params?: DownloadDocumentDocxParams, options?: Parameters<typeof apiFetch>[1]): Promise<Blob> => {
 
-  return apiFetch<Blob>(getDownloadDocumentDocxUrl(documentId),
+  return apiFetch<Blob>(getDownloadDocumentDocxUrl(documentId,params),
   {
     ...options,
     method: 'GET'
@@ -7222,23 +7245,25 @@ export const downloadDocumentDocx = async (documentId: string, options?: Paramet
 
 
 
-export const getDownloadDocumentDocxQueryKey = (documentId: string,) => {
+export const getDownloadDocumentDocxQueryKey = (documentId: string,
+    params?: DownloadDocumentDocxParams,) => {
     return [
-    `/api/v1/documents/${documentId}/docx`
+    `/api/v1/documents/${documentId}/docx`, ...(params ? [params] : [])
     ] as const;
     }
 
 
-export const getDownloadDocumentDocxQueryOptions = <TData = Awaited<ReturnType<typeof downloadDocumentDocx>>, TError = ErrorOut>(documentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadDocumentDocx>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+export const getDownloadDocumentDocxQueryOptions = <TData = Awaited<ReturnType<typeof downloadDocumentDocx>>, TError = ErrorOut>(documentId: string,
+    params?: DownloadDocumentDocxParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadDocumentDocx>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getDownloadDocumentDocxQueryKey(documentId);
+  const queryKey =  queryOptions?.queryKey ?? getDownloadDocumentDocxQueryKey(documentId,params);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof downloadDocumentDocx>>> = ({ signal }) => downloadDocumentDocx(documentId, { signal, ...requestOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof downloadDocumentDocx>>> = ({ signal }) => downloadDocumentDocx(documentId,params, { signal, ...requestOptions });
 
 
 
@@ -7252,11 +7277,14 @@ export type DownloadDocumentDocxQueryError = ErrorOut
 
 
 /**
- * 409 while the document is still a draft.
+ * 409 while the document is still a draft. layout=consultant: each job as "Client | Role |
+ * Dates" with an Environment line, the work status saved with the person's OK, and the file
+ * named First_Last_Role.
  * @summary Download Document Docx
  */
 export function useDownloadDocumentDocx<TData = Awaited<ReturnType<typeof downloadDocumentDocx>>, TError = ErrorOut>(
- documentId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadDocumentDocx>>, TError, TData>> & Pick<
+ documentId: string,
+    params: undefined |  DownloadDocumentDocxParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadDocumentDocx>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof downloadDocumentDocx>>,
           TError,
@@ -7266,11 +7294,14 @@ export function useDownloadDocumentDocx<TData = Awaited<ReturnType<typeof downlo
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * 409 while the document is still a draft.
+ * 409 while the document is still a draft. layout=consultant: each job as "Client | Role |
+ * Dates" with an Environment line, the work status saved with the person's OK, and the file
+ * named First_Last_Role.
  * @summary Download Document Docx
  */
 export function useDownloadDocumentDocx<TData = Awaited<ReturnType<typeof downloadDocumentDocx>>, TError = ErrorOut>(
- documentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadDocumentDocx>>, TError, TData>> & Pick<
+ documentId: string,
+    params?: DownloadDocumentDocxParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadDocumentDocx>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof downloadDocumentDocx>>,
           TError,
@@ -7280,23 +7311,29 @@ export function useDownloadDocumentDocx<TData = Awaited<ReturnType<typeof downlo
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * 409 while the document is still a draft.
+ * 409 while the document is still a draft. layout=consultant: each job as "Client | Role |
+ * Dates" with an Environment line, the work status saved with the person's OK, and the file
+ * named First_Last_Role.
  * @summary Download Document Docx
  */
 export function useDownloadDocumentDocx<TData = Awaited<ReturnType<typeof downloadDocumentDocx>>, TError = ErrorOut>(
- documentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadDocumentDocx>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ documentId: string,
+    params?: DownloadDocumentDocxParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadDocumentDocx>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * 409 while the document is still a draft.
+ * 409 while the document is still a draft. layout=consultant: each job as "Client | Role |
+ * Dates" with an Environment line, the work status saved with the person's OK, and the file
+ * named First_Last_Role.
  * @summary Download Document Docx
  */
 export function useDownloadDocumentDocx<TData = Awaited<ReturnType<typeof downloadDocumentDocx>>, TError = ErrorOut>(
- documentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadDocumentDocx>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ documentId: string,
+    params?: DownloadDocumentDocxParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadDocumentDocx>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
-  const queryOptions = getDownloadDocumentDocxQueryOptions(documentId,options)
+  const queryOptions = getDownloadDocumentDocxQueryOptions(documentId,params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

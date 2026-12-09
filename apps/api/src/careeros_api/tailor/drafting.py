@@ -222,10 +222,10 @@ def sections(lines: list[str]) -> list[int]:
     A bullet with a year in it may start a part too; that only drops more changes.
     shortcut: a job written with no year at all stays in the part above it; parse the resume
     into jobs once that parser exists."""
-    starts = [_is_heading(line) or _is_job_line(line) for line in lines]
+    starts = [_is_heading(line) or is_job_line(line) for line in lines]
     for i in range(1, len(lines)):
         above = lines[i - 1].strip()
-        if _is_job_line(lines[i]) and not starts[i - 1] and _is_employer(above):
+        if is_job_line(lines[i]) and not starts[i - 1] and _is_employer(above):
             starts[i - 1], starts[i] = True, False
     out, current = [], 0
     for n, start in enumerate(starts, 1):
@@ -240,7 +240,7 @@ def locked_lines(lines: list[str]) -> set[int]:
     return {
         n
         for n, line in enumerate(lines, 1)
-        if parts[n - 1] in (0, n) or _is_job_line(line) or _CONTACT.search(line)
+        if parts[n - 1] in (0, n) or is_job_line(line) or _CONTACT.search(line)
     }
 
 
@@ -415,7 +415,7 @@ def _is_heading(line: str) -> bool:
     )
 
 
-def _is_job_line(line: str) -> bool:
+def is_job_line(line: str) -> bool:
     return not _BULLET.match(line) and _YEAR.search(line) is not None
 
 
