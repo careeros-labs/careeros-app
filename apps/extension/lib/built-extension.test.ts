@@ -9,7 +9,8 @@ const built: Record<string, string> = import.meta.glob("../.output/chrome-mv3/**
   eager: true,
 });
 const manifestText = built["../.output/chrome-mv3/manifest.json"];
-const API_BASE = apiBase(process.env.WXT_API_BASE);
+// Same variable and mode as the production build that `make check` runs first.
+const API_BASE = apiBase(process.env.WXT_API_BASE, "production");
 const scripts = Object.entries(built).filter(([path]) => path.endsWith(".js"));
 const WORKER = "../.output/chrome-mv3/background.js";
 

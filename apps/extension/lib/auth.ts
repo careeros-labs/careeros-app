@@ -16,6 +16,7 @@ export const MESSAGES = {
   signInFirst: "Sign in to CareerOS in this browser first, then try again.",
   declined: "You chose not to connect the extension. Nothing was shared.",
   retry: "Sign-in did not finish. Please try again.",
+  notCareerOS: "Sign-in answer was not from CareerOS",
   unreachable: "CareerOS could not be reached. Check your connection and try again.",
   ended: "Your sign-in has ended. Please sign in again.",
 };
@@ -117,9 +118,9 @@ export function createAuth(deps: AuthDeps) {
       throw new SignInError(MESSAGES.signInFirst);
     }
     const answer = URL.parse(redirect ?? "")?.searchParams;
-    const issuer = answer?.get("iss");
-    if (answer?.get("state") !== state || (issuer != null && issuer !== deps.api))
-      throw new SignInError(MESSAGES.retry);
+    if (answer?.get("state") !== state) throw new SignInError(MESSAGES.retry);
+    // Our server always names itself (RFC 9207); a missing or other issuer may be a mix-up attack.
+    if (answer.get("iss") !== deps.api) throw new SignInError(MESSAGES.notCareerOS);
     if (answer.get("error") === "access_denied") throw new SignInError(MESSAGES.declined);
     const code = answer.get("code");
     if (!code) throw new SignInError(MESSAGES.retry);

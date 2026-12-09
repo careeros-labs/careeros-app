@@ -163,9 +163,34 @@ describe("sign-in with OAuth 2.1 and PKCE", () => {
     server.api.answer = (state) => ({ code: "code-1", state, iss: "https://evil.example.com" });
     await expect(server.ask("sign-in")).resolves.toEqual({
       signedIn: false,
-      error: MESSAGES.retry,
+      error: "Sign-in answer was not from CareerOS",
     });
     expect(server.api.calls).toEqual([]);
+  });
+
+  it("refuses an answer with no issuer, since CareerOS always sends one", async () => {
+    server.api.answer = (state) => ({ code: "code-1", state });
+    await expect(server.ask("sign-in")).resolves.toEqual({
+      signedIn: false,
+      error: MESSAGES.notCareerOS,
+    });
+    expect(server.api.calls).toEqual([]);
+  });
+
+  it("refuses an issuer that only looks like the API base", async () => {
+    for (const iss of [`${API}/`, "http://LOCALHOST:8000", "http://localhost:8000.evil.example"]) {
+      server.api.answer = (state) => ({ code: "code-1", state, iss });
+      await expect(server.ask("sign-in")).resolves.toMatchObject({ error: MESSAGES.notCareerOS });
+    }
+    expect(server.api.calls).toEqual([]);
+  });
+
+  it("accepts an issuer equal to the API base", async () => {
+    server.api.answer = (state) => ({ code: "code-1", state, iss: API });
+    await expect(server.ask("sign-in")).resolves.toEqual({
+      signedIn: true,
+      email: "ravi@example.com",
+    });
   });
 
   it("says to sign in on the web first when the window is closed", async () => {

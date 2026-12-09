@@ -3,6 +3,8 @@ API := apps/api
 WEB := apps/web
 FILL := packages/fill-core
 EXT := apps/extension
+# A production extension build (and wxt prepare) needs an https API; checks use this fictional one.
+EXT_API := WXT_API_BASE=https://api.careeros.example
 UV := env -u VIRTUAL_ENV uv --directory $(API)
 PG_PORT ?= 5433
 
@@ -50,10 +52,10 @@ check-packages:   ## shared TypeScript packages that are not part of the web bui
 	pnpm --dir $(FILL) format:check
 
 check-extension:  ## builds the extension first, so its tests check what would really ship
-	pnpm --dir $(EXT) build
-	pnpm --dir $(EXT) test
+	$(EXT_API) pnpm --dir $(EXT) build
+	$(EXT_API) pnpm --dir $(EXT) test
 	pnpm --dir $(EXT) lint
-	pnpm --dir $(EXT) typecheck
+	$(EXT_API) pnpm --dir $(EXT) typecheck
 	pnpm --dir $(EXT) format:check
 
 check-contract:   ## fails if the contract or the generated client is out of date (never edit them by hand)
@@ -64,7 +66,7 @@ e2e:              ## browser smoke test on mocks (first time: pnpm --dir apps/we
 	pnpm --dir $(WEB) e2e
 
 e2e-extension:    ## the built extension in headless Chromium on local fixture pages (same browser as e2e)
-	pnpm --dir $(EXT) build
+	$(EXT_API) pnpm --dir $(EXT) build
 	pnpm --dir $(EXT) build:e2e
 	pnpm --dir $(EXT) e2e
 
