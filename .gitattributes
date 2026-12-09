@@ -1,0 +1,2 @@
+# Append-only: every PR adds its own lines, so a merge keeps both sides instead of stopping.
+docs/api-changelog.md merge=union

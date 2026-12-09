@@ -17,8 +17,12 @@ FENCE_ROLE = "careeros_fence"
 NOTIFY_ROLE = "careeros_notify"
 KEYS_ROLE = "careeros_keys"
 LIMITS_ROLE = "careeros_limits"
+# Owns the legal log's cleanup and export functions (schema legal).
+LEGAL_ROLE = "careeros_legal"
 # Roles nobody can log in as. Extra ones made by other branches on a shared server do no harm.
-NOLOGIN_ROLES = frozenset({OWNER_ROLE, AUTH_ROLE, FENCE_ROLE, NOTIFY_ROLE, KEYS_ROLE, LIMITS_ROLE})
+NOLOGIN_ROLES = frozenset(
+    {OWNER_ROLE, AUTH_ROLE, FENCE_ROLE, NOTIFY_ROLE, KEYS_ROLE, LIMITS_ROLE, LEGAL_ROLE}
+)
 _CRUD = frozenset({"SELECT", "INSERT", "UPDATE", "DELETE"})
 # Table privileges per role, added slice by slice.
 TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
@@ -35,8 +39,9 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
                 "requisitions",
             )
         },
-        # Private jobs only: row-level security limits inserts to the request's own workspace.
-        "jobs": frozenset({"SELECT", "INSERT"}),
+        # Private jobs only: row-level security limits inserts to the request's own workspace,
+        # and deletes to its mail jobs ("delete my mail data").
+        "jobs": frozenset({"SELECT", "INSERT", "DELETE"}),
         "job_facts": frozenset({"SELECT", "INSERT"}),
         "sessions": frozenset({"SELECT", "INSERT"}),
         "applications": frozenset({"SELECT", "INSERT"}),
@@ -62,6 +67,23 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
         "account_exports": frozenset({"SELECT", "INSERT", "DELETE"}),
         # INSERT and UPDATE are column grants (not listed here): no dates, and only cancelling.
         "account_deletions": frozenset({"SELECT"}),
+        # Connecting again deletes the old row and inserts a new one, so no UPDATE.
+        # UPDATE is a column grant (not listed here): the sync state only.
+        "mail_accounts": frozenset({"SELECT", "INSERT", "DELETE"}),
+        "mail_messages": frozenset({"SELECT", "INSERT", "DELETE"}),
+        "mail_job_sources": frozenset({"SELECT", "INSERT", "DELETE"}),
+        # No DELETE: the ledger is proof. UPDATE (column grant) only for notes and withdrawing.
+        "rtr_records": frozenset({"SELECT", "INSERT"}),
+        "vendor_records": frozenset({"SELECT", "INSERT"}),
+        "offers": frozenset({"SELECT", "INSERT", "DELETE"}),
+        # DELETE only for the 30-minute undo of an accept.
+        "contracts": frozenset({"SELECT", "INSERT", "DELETE"}),
+        # Append-only: an extension is history.
+        "contract_extensions": frozenset({"SELECT", "INSERT"}),
+        "invoices": frozenset({"SELECT", "INSERT", "DELETE"}),
+        "timesheets": frozenset({"SELECT", "INSERT", "DELETE"}),
+        # UPDATE is a column grant (not listed here): confirming or dismissing only.
+        "mail_suggestions": frozenset({"SELECT", "INSERT"}),
     },
     "careeros_queue": {t: _CRUD for t in ("tasks", "leader_leases")},
     "careeros_ingest": {
@@ -75,6 +97,7 @@ APP_UPDATABLE_USER_COLUMNS = frozenset({"name", "country", "settings", "last_fee
 # them.
 APP_FUNCTIONS: dict[str, str] = {
     "identity_sign_in": AUTH_ROLE,
+    "identity_account_email": AUTH_ROLE,
     "session_resolve": AUTH_ROLE,
     "magic_link_issue": AUTH_ROLE,
     "magic_link_consume": AUTH_ROLE,
@@ -85,6 +108,7 @@ APP_FUNCTIONS: dict[str, str] = {
     "oauth_token_resolve_jkt": AUTH_ROLE,
     "dpop_jti_use": AUTH_ROLE,
     "oauth_revoke": AUTH_ROLE,
+    "oauth_revoke_grant": AUTH_ROLE,
     "user_confirm_age_18": AUTH_ROLE,
     # Account deletion: ends the extension sign-ins on request, then the erase itself.
     "account_revoke_grants": AUTH_ROLE,
@@ -101,4 +125,6 @@ APP_FUNCTIONS: dict[str, str] = {
 QUEUE_FUNCTIONS: dict[str, str] = {
     "account_work_due": AUTH_ROLE,
     "account_exports_expire": AUTH_ROLE,
+    "mail_syncs_due": NOTIFY_ROLE,
+    "mail_forget_old": NOTIFY_ROLE,
 }

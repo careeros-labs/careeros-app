@@ -1,0 +1,169 @@
+"""What CareerOS keeps from one job mail besides its sealed text, and which application it is
+about. Pure rules: no database, no network, no AI.
+
+- The category in the product's words (MailCategory), mapped from the mail rules' names.
+- The rules' one-line reason: a fixed sentence written by code, never words from the mail.
+- Sender warnings as codes; FLAG_WORDS says each in plain words without the mail's own text.
+- The first ID, tax or bank paper the mail names, and an interview time it proposes.
+- Which applications the mail may be about: the company (by name, the address it writes from,
+  or a vendor that sent the job) and every word of the job title must both be in the mail.
+"""
+
+import re
+from collections.abc import Iterable
+from dataclasses import dataclass
+from typing import Literal
+from uuid import UUID
+
+from careeros_api import mailrules
+from careeros_api.applications import ApplicationStage
+from careeros_api.jobs.quality import FREE_MAIL
+
+MailCategory = Literal[
+    "confirmation",
+    "recruiter_outreach",
+    "interview",
+    "assessment",
+    "info_request",
+    "rejection",
+    "offer",
+    "otp",
+    "follow_up",
+    "unknown",
+]
+# A vendor's requirement is a recruiter reaching out about a role. A board's alert is not mail
+# from a person: it is kept only for the jobs it holds (kind "job_alert").
+CATEGORY: dict[mailrules.Category, MailCategory] = {
+    "confirmation": "confirmation",
+    "recruiter_outreach": "recruiter_outreach",
+    "vendor_requirement": "recruiter_outreach",
+    "job_alert": "unknown",
+    "interview": "interview",
+    "assessment": "assessment",
+    "rejection": "rejection",
+    "offer": "offer",
+    "document_request": "info_request",
+    "unknown": "unknown",
+}
+# Mail of these categories suggests moving its application; the person confirms every move.
+STAGE_FOR: dict[str, ApplicationStage] = {
+    "assessment": "assessment",
+    "interview": "interview",
+    "offer": "offer",
+    "rejection": "rejected",
+}
+THREAD_REPLY = "A reply in a conversation you already have in CareerOS."
+FLAG_WORDS = {
+    "sender_unreadable": "The sender's address cannot be read, so nobody can tell who sent this.",
+    "name_shows_other_address": "The sender's name shows a different address from the one the"
+    " mail really comes from.",
+    "free_mail_claims_company": "It says it is from a big company but writes from a free mail"
+    " address.",
+    "name_domain_mismatch": "The sender's name names a company, but the address is not that"
+    " company's.",
+    "brand_in_domain": "The sender's address uses a well-known name that is not its own.",
+    "lookalike_domain": "The sender's address looks like a well-known one but is a different"
+    " address.",
+    "reply_to_differs": "Your answer would go to a different address from the one that sent"
+    " this mail.",
+}
+CHECK_SENDER = "Check who sent this before you answer."
+MAX_FLAGS = 10
+
+
+@dataclass(frozen=True)
+class Signals:
+    category: MailCategory
+    reason: str
+    sender_flags: tuple[str, ...]
+    document_item: str | None  # a key of mailrules.ITEM_NAMES
+    interview: mailrules.InterviewProposal | None
+
+
+def read(message: mailrules.Message) -> Signals:
+    found = mailrules.classify(message)
+    category = CATEGORY[found.category]
+    mentions = mailrules.find_document_mentions(message)
+    flags = dict.fromkeys(flag.code for flag in mailrules.sender_checks(message))
+    proposal = mailrules.propose_interview(message)[0] if category == "interview" else None
+    return Signals(
+        category=category,
+        reason=found.reason[:200],
+        sender_flags=tuple(flags)[:MAX_FLAGS],
+        document_item=mentions[0].item if mentions else None,
+        interview=proposal,
+    )
+
+
+def warnings(flags: Iterable[str]) -> list[str]:
+    return list(dict.fromkeys(FLAG_WORDS.get(code, CHECK_SENDER) for code in flags))
+
+
+def known_sender(address: str, senders: set[str]) -> bool:
+    """The address, or another address at the same company (not a free mail service), already
+    sent the person job mail."""
+    if not address:
+        return False
+    if address in senders:
+        return True
+    domain = address.rpartition("@")[2]
+    if not domain or domain in FREE_MAIL:
+        return False
+    company = mailrules.registrable(domain)
+    return any(mailrules.registrable(s.rpartition("@")[2]) == company for s in senders)
+
+
+@dataclass(frozen=True)
+class Candidate:
+    application_id: UUID
+    title: str
+    company: str | None
+    company_domain: str | None
+    vendor_addresses: tuple[str, ...]  # who sent this job by mail
+
+
+_WORD = re.compile(r"[a-z0-9+#]+")
+_TITLE_FILLER = frozenset(
+    {"a", "an", "and", "at", "for", "i", "ii", "iii", "in", "jr", "junior", "lead", "of"}
+    | {"remote", "senior", "sr", "the", "to", "with", "hybrid", "onsite", "contract"}
+)
+_COMPANY_FILLER = frozenset({"co", "company", "corp", "corporation", "group", "inc", "llc", "ltd"})
+
+
+def matching(candidates: Iterable[Candidate], message: mailrules.Message) -> list[UUID]:
+    """The applications this mail may be about, by rules only."""
+    name, address = mailrules.address_of(message.sender)
+    domain = mailrules.registrable(address.rpartition("@")[2]) if "@" in address else ""
+    body = mailrules.unquoted(mailrules.visible_text(message))
+    words = f" {' '.join(_words(f'{name} {message.subject} {body}'))} "
+    return [
+        c.application_id
+        for c in candidates
+        if _company_in(c, words, address, domain) and _title_in(c.title, words)
+    ]
+
+
+def _words(text: str) -> list[str]:
+    return _WORD.findall(text.lower())
+
+
+def _title_in(title: str, words: str) -> bool:
+    wanted = [w for w in _words(title) if w not in _TITLE_FILLER]
+    return bool(wanted) and all(f" {w} " in words for w in wanted)
+
+
+def _company_in(c: Candidate, words: str, address: str, domain: str) -> bool:
+    for vendor in c.vendor_addresses:
+        vendor_domain = vendor.rpartition("@")[2]
+        if vendor == address or (
+            vendor_domain not in FREE_MAIL and mailrules.registrable(vendor_domain) == domain
+        ):
+            return True
+    if c.company_domain and domain and mailrules.registrable(c.company_domain) == domain:
+        return True
+    name = [w for w in _words(c.company or "") if w not in _COMPANY_FILLER]
+    if not name:
+        return False
+    return f" {' '.join(name)} " in words or (
+        bool(domain) and domain.split(".")[0] == "".join(name)
+    )

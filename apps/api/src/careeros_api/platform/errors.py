@@ -106,6 +106,42 @@ class LinkExpiredError(AppError):
     message = "This sign-in link was already used or has expired. Ask for a new one."
 
 
+class NotConfiguredError(AppError):
+    """This server was started without the settings this feature needs."""
+
+    status = 503
+    code = "not_configured"
+    message = "This sign-in option is not set up on this server."
+
+
+class MailNotConfiguredError(NotConfiguredError):
+    message = "Connecting Gmail is not set up on this server."
+
+
+class NotAllowedError(AppError):
+    """Open only to a list of people for now (for example Gmail: the founders)."""
+
+    status = 403
+    code = "not_allowed"
+    message = "This is not open to your account yet."
+
+
+class MailNotConnectedError(AppError):
+    """The action needs a connected mailbox that Google still accepts."""
+
+    status = 409
+    code = "mail_not_connected"
+    message = "Connect Gmail first (or connect it again) in Settings."
+
+
+class MailPausedError(AppError):
+    """The person paused mail reading."""
+
+    status = 409
+    code = "mail_paused"
+    message = "Mail reading is paused. Turn it back on in Settings first."
+
+
 class CsrfFailedError(AppError):
     status = 403
     code = "csrf_failed"
@@ -130,6 +166,24 @@ class FastLaneTakenError(AppError):
     status = 409
     code = "fast_lane_taken"
     message = "Another saved search is your Fast lane. Turn that one off first."
+
+
+class RtrConflictError(AppError):
+    """details: rtr_id, vendor, end_client, signed_at of the RTR that already holds the opening, and
+    can_override: false when it is the same job or opening (a reason never skips that)."""
+
+    status = 409
+    code = "rtr_conflict"
+    message = (
+        "Another vendor already holds your RTR for this opening. "
+        "A second submission can get you rejected."
+    )
+
+
+class UndoWindowPassedError(AppError):
+    status = 409
+    code = "undo_window_passed"
+    message = "The time to undo this has passed."
 
 
 class InvalidVersionError(AppError):
@@ -202,30 +256,79 @@ class UnsupportedMediaTypeError(AppError):
     message = "We can't read that kind of file."
 
 
+def request_id_of(request: Request) -> str:
+    """One id per request, shared by its error body and its legal-log rows."""
+    found = getattr(request.state, "request_id", None)
+    if not isinstance(found, str):
+        found = request.state.request_id = f"req_{uuid7().hex}"
+    return found
+
+
 def error_response(
     status: int,
     code: str,
     message: str,
     details: dict[str, Any],
     headers: dict[str, str] | None = None,
+    request_id: str | None = None,
 ) -> JSONResponse:
-    body = ErrorBody(code=code, message=message, details=details, request_id=f"req_{uuid7().hex}")
+    body = ErrorBody(
+        code=code, message=message, details=details, request_id=request_id or f"req_{uuid7().hex}"
+    )
     return JSONResponse(ErrorOut(error=body).model_dump(), status_code=status, headers=headers)
 
 
 def install(app: FastAPI) -> None:
-    async def on_app_error(_: Request, exc: Exception) -> JSONResponse:
+    async def on_app_error(request: Request, exc: Exception) -> JSONResponse:
         if not isinstance(exc, AppError):
             raise exc
-        return error_response(exc.status, exc.code, exc.message, exc.details, exc.headers)
+        return error_response(
+            exc.status, exc.code, exc.message, exc.details, exc.headers, request_id_of(request)
+        )
 
-    async def on_validation(_: Request, exc: Exception) -> JSONResponse:
+    async def on_validation(request: Request, exc: Exception) -> JSONResponse:
         if not isinstance(exc, RequestValidationError):
             raise exc
         fields = [{"loc": list(e["loc"]), "msg": e["msg"]} for e in exc.errors()]
         return error_response(
-            422, "validation_failed", "Some fields are not valid.", {"fields": fields}
+            422,
+            "validation_failed",
+            "Some fields are not valid.",
+            {"fields": fields},
+            request_id=request_id_of(request),
         )
 
     app.add_exception_handler(AppError, on_app_error)
     app.add_exception_handler(RequestValidationError, on_validation)
+
+
+class MailNotLinkedError(AppError):
+    """The suggestion needs the mail to be linked to an application first."""
+
+    status = 409
+    code = "mail_not_linked"
+    message = "Link this mail to an application first."
+
+
+class SuggestionDecidedError(AppError):
+    """The suggestion was confirmed or dismissed already (another tab, a double click)."""
+
+    status = 409
+    code = "suggestion_decided"
+    message = "This suggestion was already confirmed or dismissed. Reload to see the latest."
+
+
+class MailGoneError(AppError):
+    """The mail is no longer in the person's Gmail (deleted there)."""
+
+    status = 404
+    code = "mail_gone"
+    message = "This mail is no longer in your Gmail."
+
+
+class UpstreamUnavailableError(AppError):
+    """The other service (for example Gmail) failed or asked us to slow down."""
+
+    status = 502
+    code = "upstream_unavailable"
+    message = "Gmail did not answer. Try again in a minute."

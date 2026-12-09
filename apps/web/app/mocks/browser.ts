@@ -1,5 +1,7 @@
 import type {
   AcceptanceIn,
+  AnswerIn,
+  AnswerOut,
   ApplicationCreateIn,
   ApplicationOut,
   ApplicationUpdateIn,
@@ -22,9 +24,12 @@ import type {
 import { HttpResponse, http } from "msw";
 import { setupWorker } from "msw/browser";
 
+import { ANSWER_KEYS } from "../features/profile/answers";
 import { applicationPage, makeApplication } from "./applications";
 import { autopilotApi } from "./autopilot";
 import { INSIGHTS } from "./insights";
+import { moneyApi } from "./money";
+import { networkApi } from "./network";
 import { PROFILE } from "./profile";
 import { roundsApi } from "./rounds";
 import { SOURCES } from "./sources";
@@ -81,6 +86,7 @@ function followUps(): FollowUpOut[] {
 }
 let preferences: PreferencesOutput | null = null;
 let contact: ContactDetails = { phone_consent: false };
+const answers = new Map<string, AnswerOut>();
 
 // shortcut: a tiny stand-in for the backend's fit, only the C2C pay floor; enough to show the screens.
 function fitFor(job: JobDetail): FitOut | null {
@@ -338,9 +344,57 @@ export const worker = setupWorker(
     contact = (await request.json()) as ContactDetails;
     return HttpResponse.json(contact);
   }),
+  http.get("/api/v1/profiles/:id/answers", () =>
+    HttpResponse.json({ items: [...answers.values()].sort((a, b) => a.key.localeCompare(b.key)) }),
+  ),
+  http.put("/api/v1/profiles/:id/answers/:key", async ({ params, request }) => {
+    const key = String(params.key);
+    const body = (await request.json()) as AnswerIn;
+    const info = ANSWER_KEYS[key] ?? { kind: "number", legal: false };
+    if (info.legal && !body.consent) {
+      return HttpResponse.json(
+        { error: { code: "consent_required", message: "", details: { field: "consent" } } },
+        { status: 422 },
+      );
+    }
+    const answer: AnswerOut = {
+      key,
+      kind: info.kind,
+      legal: info.legal,
+      answer: body.answer,
+      question_text_example: body.question_text_example ?? null,
+      source: "user",
+      version: (answers.get(key)?.version ?? 0) + 1,
+      updated_at: new Date().toISOString(),
+    };
+    answers.set(key, answer);
+    return HttpResponse.json(answer);
+  }),
+  http.delete("/api/v1/profiles/:id/answers/:key", ({ params }) => {
+    answers.delete(String(params.key));
+    return new HttpResponse(null, { status: 204 });
+  }),
   http.get("/api/v1/resumes", () => HttpResponse.json([])),
   http.get("/api/v1/sources/health", () => HttpResponse.json(SOURCES)),
+  // Mocks cannot reach Google, so connecting Gmail is shown as not open to this person.
+  http.get("/api/v1/mail/status", () =>
+    HttpResponse.json({
+      connected: false,
+      can_connect: false,
+      provider: null,
+      address: null,
+      scopes: [],
+      connected_at: null,
+      last_sync_at: null,
+      needs_reconnect: false,
+      paused: false,
+      last_run: null,
+      counts: { messages: 0, jobs: 0, by_category: [] },
+    }),
+  ),
   ...rounds.handlers,
+  ...networkApi().handlers,
+  ...moneyApi().handlers,
   ...autopilotApi().handlers,
   http.get("/api/v1/saved-searches", () => HttpResponse.json(searches)),
   http.post("/api/v1/saved-searches", async ({ request }) => {

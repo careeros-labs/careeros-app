@@ -157,10 +157,11 @@ def test_co_ing_02_hostile_text_is_read_fast() -> None:
         "end client: " + " " * 200_000 + "x",
         "end client is " * 15_000 + "Req ID 1",
     ]
-    started = time.perf_counter()
+    # CPU time, not wall time: a busy machine must not fail this; slow backtracking still does.
+    started = time.process_time()
     for text in hostile:
         rq.proof_keys("Acme", "https://acme.example/" + "a/" * 1000, None, text)
-    assert time.perf_counter() - started < 1.0
+    assert time.process_time() - started < 1.0
 
 
 # Ingest: what the board reader stores.
