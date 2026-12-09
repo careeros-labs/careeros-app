@@ -1,15 +1,26 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Request, Response, UploadFile
+from fastapi import APIRouter, Depends, Path, Request, Response, UploadFile
 
-from careeros_api.identity import Principal, signed_in, signed_in_or_token, signed_in_write
+from careeros_api.identity import (
+    Principal,
+    signed_in,
+    signed_in_or_token,
+    signed_in_write,
+    signed_in_write_or_token,
+)
 from careeros_api.platform.errors import ErrorOut, PayloadTooLargeError
 from careeros_api.profile import service
 from careeros_api.profile.resume_text import MAX_UPLOAD
 from careeros_api.profile.schemas import (
+    AnswerIn,
+    AnswerListOut,
+    AnswerOut,
     ContactDetails,
     FillSnapshot,
+    MatchIn,
+    MatchOut,
     Preferences,
     ProfileIn,
     ProfileOut,
@@ -33,6 +44,9 @@ router = APIRouter(
 Reader = Annotated[Principal, Depends(signed_in)]
 Writer = Annotated[Principal, Depends(signed_in_write)]
 Filler = Annotated[Principal, Depends(signed_in_or_token("fill:read"))]
+# POST: cookie + CSRF, or the extension's fill:read token.
+FillerPost = Annotated[Principal, Depends(signed_in_write_or_token("fill:read"))]
+AnswerKey = Annotated[str, Path(max_length=56, pattern=r"^[a-z][a-z0-9_]*$")]
 
 
 @router.get("/profiles", operation_id="listProfiles")
@@ -91,6 +105,53 @@ async def get_fill_snapshot(request: Request, response: Response, who: Filler) -
     session, or `Authorization: Bearer` with scope fill:read."""
     response.headers["Cache-Control"] = "no-store"
     return await service.fill_snapshot(request.app.state.pool, request.app.state.kek, who)
+
+
+@router.get("/profiles/{profile_id}/answers", operation_id="listAnswers")
+async def list_answers(
+    profile_id: UUID, request: Request, response: Response, who: Filler
+) -> AnswerListOut:
+    """The person's saved answers, by key. Cookie session, or `Authorization: Bearer` with scope
+    fill:read."""
+    response.headers["Cache-Control"] = "no-store"
+    return await service.list_answers(
+        request.app.state.pool, request.app.state.kek, who, profile_id
+    )
+
+
+@router.put("/profiles/{profile_id}/answers/{key}", operation_id="putAnswer")
+async def put_answer(
+    profile_id: UUID, key: AnswerKey, body: AnswerIn, request: Request, who: Writer
+) -> AnswerOut:
+    """Saves the person's own answer for one key. Keys: authorized_to_work (in the United States),
+    sponsorship (now or in the future), sponsorship_now, sponsorship_future, us_citizen, over_18,
+    relocate (yes_no); years_with_<skill> (number, e.g. years_with_python, years_with_c_plus_plus);
+    security_clearance, eeo_gender, eeo_race, eeo_hispanic, eeo_veteran, eeo_protected_veteran,
+    eeo_disability, notice_period, start_date, salary_expectation, desired_rate (text). Any other
+    key is 422. Cookie + CSRF only."""
+    return await service.put_answer(
+        request.app.state.pool, request.app.state.kek, who, profile_id, key, body
+    )
+
+
+@router.delete("/profiles/{profile_id}/answers/{key}", operation_id="deleteAnswer", status_code=204)
+async def delete_answer(profile_id: UUID, key: AnswerKey, request: Request, who: Writer) -> None:
+    """Deletes the answer and every earlier version of it. Cookie + CSRF only."""
+    await service.delete_answer(request.app.state.pool, who, profile_id, key)
+
+
+@router.post("/answers/match", operation_id="matchAnswers")
+async def match_answers(
+    body: MatchIn, request: Request, response: Response, who: FillerPost
+) -> MatchOut:
+    """For each form question, the default profile's saved answer, or needs_answer: never a
+    guessed or generated one. A legal or work-status question is matched only on an exact
+    wording; a choice field is filled only with the option equal to the saved answer. Cookie +
+    CSRF, or `Authorization: Bearer` with scope fill:read."""
+    response.headers["Cache-Control"] = "no-store"
+    return await service.match_answers(
+        request.app.state.pool, request.app.state.kek, who, body.questions
+    )
 
 
 @router.post("/resumes", operation_id="uploadResume", status_code=201)
