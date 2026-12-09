@@ -50,13 +50,16 @@ export function KeyboardSection() {
         J / K, O, S, A, E and G then a letter, on this device. ⌘K and ⌘B always work.
       </p>
       <label className="inline-flex min-h-6 items-center gap-2">
+        {/* A checkbox with role="switch" already tells its state through `checked`; the lint rule
+            asks for aria-checked only because it does not know that native case. */}
+        {/* oxlint-disable jsx-a11y/role-has-required-aria-props */}
         <input
           type="checkbox"
           role="switch"
           checked={on}
-          aria-checked={on}
           onChange={(event) => setLetterKeys(event.target.checked)}
         />
+        {/* oxlint-enable jsx-a11y/role-has-required-aria-props */}
         Single-letter keyboard shortcuts
         <span aria-hidden="true" className="font-medium">
           {on ? "On" : "Off"}
