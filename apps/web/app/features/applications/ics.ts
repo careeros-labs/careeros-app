@@ -11,8 +11,18 @@ const utc = (time: Date) =>
     .toISOString()
     .replace(/\.\d{3}/, "")
     .replace(/[-:]/g, "");
+// Control characters (tab, a lone \r, escape codes…) are dropped from every value written.
+const clean = (text: string) => text.replace(/\p{Cc}/gu, "");
+// Text from postings and people must never start a calendar line of its own: RFC 5545 escapes,
+// backslash first, and every kind of line break becomes the two characters \n.
 const escape = (text: string) =>
-  text.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
+  clean(
+    text
+      .replace(/\\/g, "\\\\")
+      .replace(/;/g, "\\;")
+      .replace(/,/g, "\\,")
+      .replace(/\r\n|\r|\n/g, "\\n"),
+  );
 
 // shortcut: folds by characters, not bytes; a long line of non-Latin text may pass 75 bytes. Count
 // bytes if a calendar app complains.
@@ -38,13 +48,13 @@ export function roundIcs(round: RoundOut, job: ApplicationJobOut, now: Date): st
     "VERSION:2.0",
     "PRODID:-//CareerOS//Interviews//EN",
     "BEGIN:VEVENT",
-    `UID:${round.id}@careeros`,
+    `UID:${clean(round.id)}@careeros`,
     `DTSTAMP:${utc(now)}`,
     `DTSTART:${utc(start)}`,
     `DTEND:${utc(end)}`,
     `SUMMARY:${escape(`${ROUND_TYPE_LABELS[round.round_type]}: ${job.title}${company}`)}`,
     round.location && `LOCATION:${escape(round.location)}`,
-    link && `URL:${link}`,
+    link && `URL:${clean(link)}`,
     description.length > 0 && `DESCRIPTION:${escape(description.join("\n"))}`,
     "END:VEVENT",
     "END:VCALENDAR",
