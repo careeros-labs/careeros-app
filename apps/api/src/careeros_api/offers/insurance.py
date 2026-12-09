@@ -83,8 +83,9 @@ async def _policies(
 
 
 def mask(number: str) -> str:
-    """'PL-12345' -> '•••• 2345': enough to tell policies apart, not enough to use."""
-    return f"•••• {number[-4:]}" if len(number) > 4 else "••••"
+    """'PL-12345' -> '•••• 2345': enough to tell policies apart, not enough to use. Under 8
+    characters the last 4 would be most of it, so all of it is hidden."""
+    return f"•••• {number[-4:]}" if len(number) >= 8 else "••••"
 
 
 async def _out(

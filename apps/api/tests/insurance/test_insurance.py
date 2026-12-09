@@ -9,6 +9,7 @@ from uuid import uuid7
 import psycopg
 from fastapi.testclient import TestClient
 
+from careeros_api.offers import insurance
 from tests.conftest import World
 from tests.support.client import signed_in_client
 
@@ -140,3 +141,10 @@ def test_co_ctr_07_a_contracts_insurance_never_shows_a_whole_policy_number(world
         answer = client.get(url)
     assert secret not in answer.text
     assert answer.json()["requirements"][0]["policy"]["policy_number"] == f"•••• {secret[-4:]}"
+
+
+def test_a_short_policy_number_is_hidden_whole() -> None:
+    # Showing the last 4 of a 5-character number would show almost all of it.
+    assert insurance.mask("PL-12") == "••••"
+    assert insurance.mask("PL-1234") == "••••"
+    assert insurance.mask("PL-12345") == "•••• 2345"
