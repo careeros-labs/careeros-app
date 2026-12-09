@@ -1,6 +1,8 @@
 """robots.txt and sitemaps of a careers site, read before any job page is fetched. Pure parsing:
 the files are untrusted, so junk gives "nothing found", never a crash."""
 
+import time
+
 from careeros_api.sources.readers.sitemaps import (
     MAX_LOCATIONS,
     Robots,
@@ -82,3 +84,21 @@ def test_c2_a_huge_or_junk_sitemap_is_capped_or_empty() -> None:
     assert len(pages) == MAX_LOCATIONS
     assert parse_sitemap(b"\x1f\x8b gzip bytes", SITE) == ((), ())
     assert parse_sitemap(b"<!DOCTYPE x [<!ENTITY a 'b'>]><urlset>&a;</urlset>", SITE) == ((), ())
+
+
+def test_c2_a_hostile_sitemap_is_read_in_linear_time() -> None:
+    # Tags with no <loc> once made each match scan to the end of the file: hours for 5 MB.
+    body = b"<urlset>" + b"<url>x</url>" * 50_000 + b"</urlset>"
+    started = time.process_time()
+    assert parse_sitemap(body, SITE) == ((), ())
+    assert time.process_time() - started < 0.5
+
+
+def test_c2_the_root_element_decides_pages_or_child_sitemaps() -> None:
+    mixed = (
+        b"<sitemapindex><sitemap></sitemap></sitemapindex>"
+        b"<urlset><url><loc>https://careers.example-bank.com/jobs/1</loc></url></urlset>"
+    )
+    assert parse_sitemap(mixed, SITE) == ((), ())  # both kinds: junk, never a page as a sitemap
+    no_root = b"<loc>https://careers.example-bank.com/jobs/1</loc>"
+    assert parse_sitemap(no_root, SITE) == ((), ())
