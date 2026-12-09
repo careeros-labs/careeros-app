@@ -4,9 +4,16 @@ Every file here is a fake one written by the test."""
 from typing import Any
 from uuid import uuid7
 
+import anyio
+import psycopg
+import pytest
 from fastapi.testclient import TestClient
 
+from careeros_api.contacts.service import import_linkedin
+from careeros_api.identity import Principal
 from careeros_api.main import create_app
+from careeros_api.platform import crypto
+from careeros_api.platform.db import make_pool
 from careeros_api.platform.mail import MemoryMailer
 from careeros_api.settings import Settings
 from tests.conftest import DATA_KEY, World, as_role
@@ -127,3 +134,36 @@ def test_co_con_04_not_signed_in_is_401(world: World) -> None:
     with TestClient(create_app(settings, MemoryMailer()), base_url="https://testserver") as client:
         response = client.post(PREVIEW, files=connections(PRIYA))
     assert response.status_code == 401
+
+
+@pytest.mark.anyio
+async def test_co_con_04_two_imports_at_once_add_each_person_once(
+    world: World, admin_db: str
+) -> None:
+    # Two transactions really at once (a double click, or two tabs), on two connections.
+    tag = uuid7().hex[-10:]
+    rows = [f"P{n},Example,https://www.linkedin.com/in/{tag}-{n},,,,\n" for n in range(20)]
+    raw = (NOTES + HEADER + "".join(rows)).encode()
+    meera = Principal(world.meera.user_id, world.meera.workspace_id, b"")
+    kek = crypto.load_kek(Settings(data_key=DATA_KEY))
+    before = imported(admin_db, world)
+    pool = make_pool(as_role("careeros_app"), max_size=2)
+    await pool.open()
+    try:
+        async with anyio.create_task_group() as group:
+            for _ in range(2):
+                group.start_soon(import_linkedin, pool, kek, meera, raw)
+    finally:
+        await pool.close()
+    assert imported(admin_db, world) - before == 20
+
+
+def imported(admin_db: str, world: World) -> int:
+    with psycopg.connect(admin_db) as conn:
+        row = conn.execute(
+            "SELECT count(*) FROM contacts WHERE workspace_id = %s AND source = 'linkedin_export'",
+            (world.meera.workspace_id,),
+        ).fetchone()
+    assert row is not None
+    count: int = row[0]
+    return count

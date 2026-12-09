@@ -16,6 +16,14 @@ _SELECT = sql.SQL(
 )
 
 
+async def lock_workspace_import(conn: AsyncConnection, workspace_id: UUID) -> None:
+    """Two imports at once (a double click, two tabs) must not both add the same people."""
+    await conn.execute(
+        "SELECT pg_advisory_xact_lock(hashtextextended('contacts:import:' || %s::text, 0))",
+        (workspace_id,),
+    )
+
+
 async def insert(conn: AsyncConnection, values: dict[str, Any]) -> None:
     await conn.execute(
         "INSERT INTO contacts (id, workspace_id, user_id, role, source, last_contacted_on,"

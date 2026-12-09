@@ -188,6 +188,7 @@ async def import_linkedin(
     """Makes the new rows contacts (source linkedin_export, role other), in one transaction."""
     rows, _ = _read(raw)
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        await repo.lock_workspace_import(conn, who.workspace_id)
         statuses = await _sort(conn, kek, who.workspace_id, rows)
         dek = await crypto.data_key(conn, kek, who.user_id)
         for row, status in zip(rows, statuses, strict=True):
