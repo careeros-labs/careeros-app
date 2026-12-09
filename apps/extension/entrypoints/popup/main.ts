@@ -1,7 +1,19 @@
 import { browser } from "wxt/browser";
+import { copyList } from "../../lib/copy-list";
+import { loadSwitches, saveSwitches, showSettings } from "../../lib/fill-settings";
 import { previewFromBlocks, readJsonLdBlocks, showPreview } from "../../lib/job-preview";
+import { SAMPLE_PROFILE } from "../../lib/sample-profile";
 
 const status = document.querySelector<HTMLDivElement>("#status");
+const settings = document.querySelector<HTMLDivElement>("#settings");
+
+if (settings) {
+  loadSwitches(browser.storage.local).then(
+    (switches) =>
+      showSettings(settings, switches, (next) => void saveSwitches(browser.storage.local, next)),
+    () => (settings.textContent = "Fill settings could not be loaded."),
+  );
+}
 
 document.querySelector("#fill")?.addEventListener("click", () => {
   void askToFill();
@@ -23,7 +35,8 @@ async function askToFill() {
     status.textContent = "Check the panel on the page, then click Fill.";
   } catch {
     status.textContent =
-      "Open a job application on Greenhouse, Lever, Ashby, Workable or Workday, then try again.";
+      "Open a job application on Greenhouse, Lever, Ashby, Workable or Workday, then try again. Or copy your answers and paste them yourself:";
+    status.append(copyList(document, SAMPLE_PROFILE));
   }
 }
 

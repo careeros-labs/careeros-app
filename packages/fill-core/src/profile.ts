@@ -28,3 +28,28 @@ export function profileValue(profile: ProfileSnapshot, key: ProfileKey): string 
   const value = profile[key];
   return value === undefined || value === "" ? null : String(value);
 }
+
+/** Plain names for each profile field, for settings and the copy panel. */
+export const PROFILE_LABELS: Record<ProfileKey, string> = {
+  fullName: "Full name",
+  firstName: "First name",
+  lastName: "Last name",
+  email: "Email",
+  phone: "Phone",
+  city: "City",
+  state: "State",
+  country: "Country",
+  linkedin: "LinkedIn",
+  github: "GitHub",
+  website: "Website",
+  yearsOfExperience: "Years of experience",
+  currentTitle: "Current title",
+  currentCompany: "Current company",
+  payExpectation: "Pay expectation",
+  resume: "Resume file",
+  coverLetter: "Cover letter",
+};
+
+export function isProfileKey(key: string): key is ProfileKey {
+  return Object.hasOwn(PROFILE_LABELS, key);
+}

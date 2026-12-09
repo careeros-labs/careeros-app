@@ -149,3 +149,15 @@ export const ATS_CASES: AtsCase[] = [
     untouched: ["#input-6", "#sp-yes", "#sp-no", "#vet-1", "#vet-2"],
   },
 ];
+
+// A Workable-like form with only open questions: nothing is Sure, so the panel offers copying.
+export const COPY_ONLY = {
+  url: "https://apply.workable.com/examplebank/j/ABC123/apply/",
+  html: `<!doctype html><title>Apply</title>
+<form>
+  <label for="why">Why do you want to work at Example Bank?</label><textarea id="why"></textarea>
+  <label for="auth">Are you legally authorized to work in the United States?</label>
+  <select id="auth"><option value="">Select...</option><option>Yes</option><option>No</option></select>
+  <button type="submit">Submit</button>
+</form>${GUARD}`,
+};

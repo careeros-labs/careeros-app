@@ -9,7 +9,7 @@ export default defineConfig({
     name: "CareerOS",
     description:
       "Fill job application forms with your CareerOS profile and preview job pages to save. You check every answer and click Submit yourself.",
-    permissions: ["activeTab", "scripting"],
+    permissions: ["activeTab", "scripting", "storage"],
     host_permissions: ATS_HOSTS,
   },
 });
