@@ -326,6 +326,32 @@
         "title": "Body_uploadResume",
         "type": "object"
       },
+      "Breakdown": {
+        "properties": {
+          "applied": {
+            "title": "Applied",
+            "type": "integer"
+          },
+          "applied_to_interview": {
+            "$ref": "#/components/schemas/Rate"
+          },
+          "applied_to_reply": {
+            "$ref": "#/components/schemas/Rate"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "applied",
+          "applied_to_reply",
+          "applied_to_interview"
+        ],
+        "title": "Breakdown",
+        "type": "object"
+      },
       "CapturedPostingIn": {
         "additionalProperties": false,
         "description": "The page's JobPosting fields (schema.org JSON-LD) as the browser extension read them.",
@@ -1698,6 +1724,112 @@
         "title": "Health",
         "type": "object"
       },
+      "InsightsOut": {
+        "properties": {
+          "applied": {
+            "title": "Applied",
+            "type": "integer"
+          },
+          "applied_to_interview": {
+            "$ref": "#/components/schemas/Rate"
+          },
+          "applied_to_reply": {
+            "$ref": "#/components/schemas/Rate"
+          },
+          "by_poster_kind": {
+            "items": {
+              "$ref": "#/components/schemas/Breakdown"
+            },
+            "title": "By Poster Kind",
+            "type": "array"
+          },
+          "by_source": {
+            "items": {
+              "$ref": "#/components/schemas/Breakdown"
+            },
+            "title": "By Source",
+            "type": "array"
+          },
+          "by_tax_term": {
+            "items": {
+              "$ref": "#/components/schemas/Breakdown"
+            },
+            "title": "By Tax Term",
+            "type": "array"
+          },
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "interview_to_offer": {
+            "$ref": "#/components/schemas/Rate"
+          },
+          "median_days_to_first_reply": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median Days To First Reply"
+          },
+          "replied_by_day": {
+            "items": {
+              "$ref": "#/components/schemas/ReplyByDay"
+            },
+            "title": "Replied By Day",
+            "type": "array"
+          },
+          "saved": {
+            "title": "Saved",
+            "type": "integer"
+          },
+          "since": {
+            "format": "date-time",
+            "title": "Since",
+            "type": "string"
+          },
+          "stages": {
+            "items": {
+              "$ref": "#/components/schemas/StageCount"
+            },
+            "title": "Stages",
+            "type": "array"
+          },
+          "timed_replies": {
+            "title": "Timed Replies",
+            "type": "integer"
+          },
+          "weekly": {
+            "items": {
+              "$ref": "#/components/schemas/WeekCount"
+            },
+            "title": "Weekly",
+            "type": "array"
+          }
+        },
+        "required": [
+          "days",
+          "since",
+          "saved",
+          "applied",
+          "stages",
+          "applied_to_reply",
+          "applied_to_interview",
+          "interview_to_offer",
+          "replied_by_day",
+          "median_days_to_first_reply",
+          "timed_replies",
+          "by_source",
+          "by_tax_term",
+          "by_poster_kind",
+          "weekly"
+        ],
+        "title": "InsightsOut",
+        "type": "object"
+      },
       "InterviewListOut": {
         "properties": {
           "items": {
@@ -2479,6 +2611,16 @@
         "title": "PayOut",
         "type": "object"
       },
+      "Period": {
+        "description": "Days. An enum (not Literal) so the query string \"30\" is read as the number 30.",
+        "enum": [
+          7,
+          30,
+          90
+        ],
+        "title": "Period",
+        "type": "integer"
+      },
       "PostedWithin": {
         "description": "Days. An enum (not Literal) so the query string \"3\" is read as the number 3.",
         "enum": [
@@ -2856,6 +2998,80 @@
         "title": "QualityFlagOut",
         "type": "object"
       },
+      "Rate": {
+        "description": "numerator of denominator, shown by one small-number rule: under 5 only \"x of n\"; 5 to 29\n\"x of n\" with the 95% Wilson range; 30 or more the percent with the range. rate is null below\n30 (enough_data false); the range is null below 5. maturity is final once every counted\napplication is old enough for most answers to have come (30 days; offers 60).",
+        "properties": {
+          "denominator": {
+            "title": "Denominator",
+            "type": "integer"
+          },
+          "enough_data": {
+            "title": "Enough Data",
+            "type": "boolean"
+          },
+          "maturity": {
+            "enum": [
+              "final",
+              "still_open"
+            ],
+            "title": "Maturity",
+            "type": "string"
+          },
+          "numerator": {
+            "title": "Numerator",
+            "type": "integer"
+          },
+          "rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "wilson_high": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wilson High"
+          },
+          "wilson_low": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wilson Low"
+          }
+        },
+        "required": [
+          "numerator",
+          "denominator",
+          "rate",
+          "wilson_low",
+          "wilson_high",
+          "enough_data",
+          "maturity",
+          "text"
+        ],
+        "title": "Rate",
+        "type": "object"
+      },
       "RateFloor-Input": {
         "additionalProperties": false,
         "description": "The lowest pay the user will consider for one tax term. Money is Decimal, never float.",
@@ -2952,6 +3168,24 @@
           "period"
         ],
         "title": "RateFloor",
+        "type": "object"
+      },
+      "ReplyByDay": {
+        "description": "Of the applications sent at least `day` days ago, how many had a reply within `day` days.",
+        "properties": {
+          "day": {
+            "title": "Day",
+            "type": "integer"
+          },
+          "rate": {
+            "$ref": "#/components/schemas/Rate"
+          }
+        },
+        "required": [
+          "day",
+          "rate"
+        ],
+        "title": "ReplyByDay",
         "type": "object"
       },
       "RequisitionOut": {
@@ -3936,6 +4170,38 @@
         "title": "SponsorshipFact",
         "type": "object"
       },
+      "StageCount": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "stage": {
+            "enum": [
+              "saved",
+              "applied",
+              "submitted_by_vendor",
+              "screening",
+              "assessment",
+              "interview",
+              "offer",
+              "negotiating",
+              "accepted",
+              "rejected",
+              "withdrawn",
+              "ghosted"
+            ],
+            "title": "Stage",
+            "type": "string"
+          }
+        },
+        "required": [
+          "stage",
+          "count"
+        ],
+        "title": "StageCount",
+        "type": "object"
+      },
       "TailorIn": {
         "additionalProperties": false,
         "properties": {
@@ -4372,6 +4638,159 @@
         "title": "TimelineOut",
         "type": "object"
       },
+      "TodayApplication": {
+        "properties": {
+          "company_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company Name"
+          },
+          "days_waiting": {
+            "description": "Whole days since then",
+            "title": "Days Waiting",
+            "type": "integer"
+          },
+          "id": {
+            "description": "The application",
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "job_id": {
+            "format": "uuid",
+            "title": "Job Id",
+            "type": "string"
+          },
+          "job_title": {
+            "title": "Job Title",
+            "type": "string"
+          },
+          "next_step": {
+            "description": "One suggested next step, in plain words",
+            "title": "Next Step",
+            "type": "string"
+          },
+          "stage": {
+            "enum": [
+              "saved",
+              "applied",
+              "submitted_by_vendor",
+              "screening",
+              "assessment",
+              "interview",
+              "offer",
+              "negotiating",
+              "accepted",
+              "rejected",
+              "withdrawn",
+              "ghosted"
+            ],
+            "title": "Stage",
+            "type": "string"
+          },
+          "waiting_since": {
+            "description": "When the stage last changed",
+            "format": "date-time",
+            "title": "Waiting Since",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "job_id",
+          "job_title",
+          "company_name",
+          "stage",
+          "waiting_since",
+          "days_waiting",
+          "next_step"
+        ],
+        "title": "TodayApplication",
+        "type": "object"
+      },
+      "TodayCounts": {
+        "description": "How many items each list has before its cap.",
+        "properties": {
+          "follow_ups_due": {
+            "title": "Follow Ups Due",
+            "type": "integer"
+          },
+          "interviews_soon": {
+            "title": "Interviews Soon",
+            "type": "integer"
+          },
+          "new_matches": {
+            "title": "New Matches",
+            "type": "integer"
+          },
+          "saved_not_applied": {
+            "title": "Saved Not Applied",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "follow_ups_due",
+          "new_matches",
+          "saved_not_applied",
+          "interviews_soon"
+        ],
+        "title": "TodayCounts",
+        "type": "object"
+      },
+      "TodayOut": {
+        "properties": {
+          "counts": {
+            "$ref": "#/components/schemas/TodayCounts"
+          },
+          "follow_ups_due": {
+            "description": "Applied, submitted by a vendor or screening, no change for 7 days; oldest first; at most 7",
+            "items": {
+              "$ref": "#/components/schemas/TodayApplication"
+            },
+            "title": "Follow Ups Due",
+            "type": "array"
+          },
+          "interviews_soon": {
+            "description": "Interview rounds not ended yet that start within 7 days; soonest first; at most 7",
+            "items": {
+              "$ref": "#/components/schemas/InterviewOut"
+            },
+            "title": "Interviews Soon",
+            "type": "array"
+          },
+          "new_matches": {
+            "description": "Open jobs first seen in the last 24 hours with an excellent or good fit, not saved yet; best first; at most 5. Empty until the person has a profile",
+            "items": {
+              "$ref": "#/components/schemas/JobCard"
+            },
+            "title": "New Matches",
+            "type": "array"
+          },
+          "saved_not_applied": {
+            "description": "Saved 3 or more days ago and still saved; oldest first; at most 7",
+            "items": {
+              "$ref": "#/components/schemas/TodayApplication"
+            },
+            "title": "Saved Not Applied",
+            "type": "array"
+          }
+        },
+        "required": [
+          "follow_ups_due",
+          "new_matches",
+          "saved_not_applied",
+          "interviews_soon",
+          "counts"
+        ],
+        "title": "TodayOut",
+        "type": "object"
+      },
       "TokenOut": {
         "properties": {
           "access_token": {
@@ -4443,6 +4862,26 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "WeekCount": {
+        "description": "Applications sent in the week (Monday to Sunday, UTC) that starts on week_start.",
+        "properties": {
+          "applied": {
+            "title": "Applied",
+            "type": "integer"
+          },
+          "week_start": {
+            "format": "date",
+            "title": "Week Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "week_start",
+          "applied"
+        ],
+        "title": "WeekCount",
         "type": "object"
       },
       "WorkAuthorizationOut": {
@@ -5174,7 +5613,7 @@
         ]
       },
       "post": {
-        "description": "201 for a new round; 200 with the existing one when this application already has this\nround type at this moment (a double click). Adding a round never changes the stage.",
+        "description": "201 for a new round. When this application already has a round of this type at this\nmoment (a double click), 200 with that round unchanged: the rest of this second body, e.g.\nother notes, is ignored; change a round with updateInterviewRound. Adding a round never\nchanges the stage.",
         "operationId": "createInterviewRound",
         "parameters": [
           {
@@ -5870,6 +6309,69 @@
         "summary": "Health",
         "tags": [
           "system"
+        ]
+      }
+    },
+    "/api/v1/insights": {
+      "get": {
+        "description": "Your own numbers for the last 7, 30 or 90 days. Rates count applications sent in the\nperiod (by the day they were sent); `saved` counts jobs saved in it. A rate is a percent only\nfrom 30 applications, with a 95% range from 5; below that only \"x of n\".",
+        "operationId": "getInsights",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Period",
+              "default": 30
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InsightsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Get Insights",
+        "tags": [
+          "insights"
         ]
       }
     },
@@ -8927,6 +9429,38 @@
         "summary": "Get Task",
         "tags": [
           "tailor"
+        ]
+      }
+    },
+    "/api/v1/today": {
+      "get": {
+        "description": "What to do today, in one answer: follow-ups due, new strong matches and saved jobs\nwaiting, each list capped, with the full counts. Only this workspace's own data.",
+        "operationId": "getToday",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TodayOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          }
+        },
+        "summary": "Get Today",
+        "tags": [
+          "today"
         ]
       }
     },

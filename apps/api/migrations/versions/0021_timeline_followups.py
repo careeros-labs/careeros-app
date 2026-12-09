@@ -21,7 +21,7 @@ Numbers 0018-0020 belong to other branches: renumber at merge if needed.
 from alembic import op
 
 revision = "0021"
-down_revision = "0017"
+down_revision = "0020"
 
 SQL = """
 SET LOCAL lock_timeout = '5s';

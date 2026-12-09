@@ -143,7 +143,7 @@ def test_co_src_04_look_alike_links_are_refused(url: str) -> None:
 
 
 def test_co_src_01_workable_reads_the_account_and_refuses_a_script_link() -> None:
-    first, second = READERS["workable"].parse(read("workable_account.json"))
+    first, second = READERS["workable"].parse(read("workable_account.json"), "fictional")
     assert (first.source_job_id, first.title, first.url) == (
         "A1B2C3D4E5",
         "Python Developer",
@@ -168,7 +168,7 @@ def test_co_src_01_workable_reads_the_account_and_refuses_a_script_link() -> Non
 
 
 def test_co_src_01_recruitee_reads_published_offers_only() -> None:
-    (job,) = READERS["recruitee"].parse(read("recruitee_offers.json"))
+    (job,) = READERS["recruitee"].parse(read("recruitee_offers.json"), "kestrel")
     assert (job.source_job_id, job.title) == ("1201", "Python Developer")
     assert job.url == job.apply_url == "https://kestrel.recruitee.com/o/python-developer"
     assert job.text == "Build APIs in Python .\n\n3 years Python"
@@ -284,6 +284,22 @@ async def test_smartrecruiters_a_cut_or_moving_list_is_not_complete(
     assert not got.complete
 
 
+async def test_smartrecruiters_a_total_that_changes_mid_read_is_not_complete() -> None:
+    pages = [
+        {"totalFound": 150, "content": [sr_row(n) for n in range(100)]},
+        # a job closed while we read: the rest moved up one, so one job was never listed
+        {"totalFound": 149, "content": [sr_row(n) for n in range(101, 150)]},
+    ]
+    got = await sr_read(FakeSmartRecruiters(pages))
+    assert (len(got.postings), got.complete) == (149, False)
+
+
+async def test_smartrecruiters_a_page_larger_than_asked_for_is_refused() -> None:
+    rows = [sr_row(n) for n in range(PAGE_SIZE + 1)]
+    with pytest.raises(BadExtractionError):
+        await sr_read(FakeSmartRecruiters([{"totalFound": PAGE_SIZE + 1, "content": rows}]))
+
+
 async def test_smartrecruiters_a_spent_budget_keeps_what_was_read() -> None:
     pages = [{"totalFound": 300, "content": [sr_row(f"{p}-{n}") for n in range(100)]} for p in "ab"]
     got = await sr_read(FakeSmartRecruiters(pages, budget=1))
@@ -368,9 +384,9 @@ def test_co_src_05_workable_links_must_stay_on_workable(
 ) -> None:
     if url is None:
         with pytest.raises(BadExtractionError):  # the only job lost its link
-            READERS["workable"].parse(workable(**row))
+            READERS["workable"].parse(workable(**row), "fictional")
         return
-    (job,) = READERS["workable"].parse(workable(**row))
+    (job,) = READERS["workable"].parse(workable(**row), "fictional")
     assert (job.url, job.apply_url) == (url, apply)
 
 
@@ -382,11 +398,16 @@ def test_co_src_05_workable_links_must_stay_on_workable(
         "https://evil.example/o/x",
         "https://recruitee.com.evil.example/o/x",
         "data:text/html,hi",
+        "https://app.recruitee.com/o/x",
+        "https://api.recruitee.com/o/x",
+        "https://.recruitee.com/o/x",
+        "https://other.recruitee.com/o/x",
+        "https://kestrel.recruitee.com./o/x",
     ],
 )
 def test_co_src_05_recruitee_links_must_stay_on_recruitee(link: str) -> None:
     with pytest.raises(BadExtractionError):
-        READERS["recruitee"].parse(recruitee(careers_url=link))
+        READERS["recruitee"].parse(recruitee(careers_url=link), "kestrel")
 
 
 @pytest.mark.parametrize(
@@ -417,7 +438,7 @@ def test_co_src_05_recruitee_links_must_stay_on_recruitee(link: str) -> None:
     ],
 )
 def test_co_src_05_odd_types_become_unknown_not_a_crash(reader: str, body: bytes) -> None:
-    (job,) = READERS[reader].parse(body)
+    (job,) = READERS[reader].parse(body, "kestrel")
     facts = to_facts(job)
     assert job.posted_at is None
     assert job.locations == ()
@@ -448,7 +469,7 @@ async def test_co_src_05_smartrecruiters_odd_types_become_unknown() -> None:
 )
 def test_co_src_05_unexpected_answers_are_refused(reader: str, body: bytes) -> None:
     with pytest.raises(BadExtractionError):
-        READERS[reader].parse(body)
+        READERS[reader].parse(body, "kestrel")
 
 
 def test_recruitee_skips_unpublished_and_keeps_offers_with_no_status() -> None:
@@ -471,12 +492,12 @@ def test_recruitee_skips_unpublished_and_keeps_offers_with_no_status() -> None:
             ]
         }
     ).encode()
-    assert [job.title for job in READERS["recruitee"].parse(body)] == ["A", "C"]
+    assert [job.title for job in READERS["recruitee"].parse(body, "k")] == ["A", "C"]
 
 
 def test_nul_bytes_and_broken_characters_are_removed() -> None:
     body = workable(title="A\u0000B \ud800")
-    (job,) = READERS["workable"].parse(body)
+    (job,) = READERS["workable"].parse(body, "fictional")
     assert job.title == "AB"
     assert "\x00" not in json.dumps(job.raw)
 
@@ -485,10 +506,11 @@ async def test_h6_hostile_200k_strings_finish_fast() -> None:
     huge = "<" * 200_000
     started = time.monotonic()
     (w,) = READERS["workable"].parse(
-        workable(title=huge, description="<a" * 100_000, city=huge, published_on=huge)
+        workable(title=huge, description="<a" * 100_000, city=huge, published_on=huge), "fictional"
     )
     (r,) = READERS["recruitee"].parse(
-        recruitee(title=huge, description=huge, requirements="<b" * 100_000, published_at=huge)
+        recruitee(title=huge, description=huge, requirements="<b" * 100_000, published_at=huge),
+        "kestrel",
     )
     got = await sr_read(
         FakeSmartRecruiters(
@@ -505,7 +527,9 @@ async def test_h6_hostile_200k_strings_finish_fast() -> None:
     assert (w.posted_at, r.posted_at, got.postings[0].posted_at) == (None, None, None)
     assert w.locations == (huge,)
     with pytest.raises(BadExtractionError):  # a 200k-character link is no link
-        READERS["workable"].parse(workable(url="https://apply.workable.com/j/" + "a" * 200_000))
+        READERS["workable"].parse(
+            workable(url="https://apply.workable.com/j/" + "a" * 200_000), "fictional"
+        )
 
 
 # Through the service and its safe fetcher
@@ -558,7 +582,7 @@ def stored(admin_db: str, board_id: UUID) -> tuple[Any, ...]:
             "recruitee",
             "https://{slug}.recruitee.com",
             "{slug}.recruitee.com",
-            ["https://kestrel.recruitee.com/o/python-developer"],
+            ["https://{slug}.recruitee.com/o/python-developer"],
         ),
     ],
 )
@@ -580,9 +604,8 @@ async def test_co_src_05_one_request_boards_are_read_through_the_safe_fetcher(
 
     def answer(request: httpx2.Request) -> httpx2.Response:
         sent.append((request.method, str(request.url), request.headers["host"]))
-        return httpx2.Response(
-            200, content=read(fixture), headers={"content-type": "application/json"}
-        )
+        body = read(fixture).replace(b"kestrel", slug.encode())  # links on this board's site
+        return httpx2.Response(200, content=body, headers={"content-type": "application/json"})
 
     client = httpx2.AsyncClient(transport=httpx2.MockTransport(answer))
     await service.make_read_board(ingest_pool, client, resolver, pause=0)(task_for(board_id))
@@ -595,7 +618,7 @@ async def test_co_src_05_one_request_boards_are_read_through_the_safe_fetcher(
         host.format(slug=slug),
         0,
         True,
-        job_urls,
+        [url.format(slug=slug) for url in job_urls],
     )
 
 

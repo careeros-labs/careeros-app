@@ -35,15 +35,20 @@ def api_url(slug: str) -> str:
     return f"https://{slug}{DOMAIN}/api/offers/"
 
 
-def parse(body: bytes) -> list[RawJob]:
+def parse(body: bytes, slug: str) -> list[RawJob]:
+    """Job links must be on this board's own site, <slug>.recruitee.com, never another company's
+    or Recruitee's own (app., api.)."""
     rows = rows_under(load_json(body), "offers")
-    return checked([_job(row) for row in rows if row.get("status", "published") == "published"])
+    host = f"{slug}{DOMAIN}"
+    published = (row for row in rows if row.get("status", "published") == "published")
+    return checked([_job(row, host) for row in published])
 
 
-def _job(row: dict[str, Any]) -> RawJob:
+def _job(row: dict[str, Any], host: str) -> RawJob:
     # shortcut: a company on its own domain sends careers_url there, so its jobs are dropped as
-    # off-host; build the link from the offer's slug once parse() is told the board's name.
-    url = link_on(row.get("careers_url"), DOMAIN) or ""
+    # off-host; build the link from the offer's slug on <slug>.recruitee.com once we have seen
+    # that Recruitee sends such a link on to the company's own domain.
+    url = link_on(row.get("careers_url"), host) or ""
     place = ", ".join(text_list([row.get(key) for key in ("city", "state_code", "country")]))
     parts = (html_to_text(as_text(row.get(key))) for key in ("description", "requirements"))
     published = as_text(row.get("published_at")) or ""

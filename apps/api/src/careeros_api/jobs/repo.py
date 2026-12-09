@@ -338,6 +338,28 @@ async def search_jobs(
     return rows, int(total["n"]) if total else 0
 
 
+async def fresh_jobs(
+    conn: AsyncConnection,
+    workspace_id: UUID,
+    seen_after: datetime,
+    title_words: list[str],
+    limit: int,
+) -> list[dict[str, Any]]:
+    """Open jobs first seen after `seen_after` that the workspace has not saved: titles with one of
+    `title_words` first, then the newest."""
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(
+            sql.SQL(
+                "SELECT {cols} {frm} WHERE j.status = 'active' AND j.first_seen_at > %s"
+                " AND NOT EXISTS (SELECT 1 FROM applications a"
+                "  WHERE a.workspace_id = %s AND a.job_id = j.id)"
+                " ORDER BY j.title ILIKE ANY(%s) DESC, j.first_seen_at DESC, j.id DESC LIMIT %s"
+            ).format(cols=sql.SQL(_CARD_COLUMNS), frm=sql.SQL(_FROM)),
+            (seen_after, workspace_id, [_contains(w) for w in title_words], limit),
+        )
+        return await cur.fetchall()
+
+
 async def get_job(conn: AsyncConnection, job_id: UUID) -> dict[str, Any] | None:
     async with conn.cursor(row_factory=dict_row) as cur:
         await cur.execute(
