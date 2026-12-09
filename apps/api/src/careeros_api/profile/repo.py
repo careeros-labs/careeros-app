@@ -37,6 +37,14 @@ async def create_profile(
     return row
 
 
+async def default_profile_id(conn: AsyncConnection, workspace_id: UUID) -> UUID | None:
+    cur = await conn.execute(
+        "SELECT id FROM profiles WHERE workspace_id = %s AND is_default", (workspace_id,)
+    )
+    row = await cur.fetchone()
+    return row[0] if row else None
+
+
 async def profile_exists(conn: AsyncConnection, workspace_id: UUID, profile_id: UUID) -> bool:
     cur = await conn.execute(
         "SELECT 1 FROM profiles WHERE workspace_id = %s AND id = %s", (workspace_id, profile_id)

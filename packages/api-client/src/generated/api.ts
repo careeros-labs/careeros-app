@@ -161,8 +161,34 @@ export interface ErrorOut {
   error: ErrorBody;
 }
 
+export type FitOutLabel = typeof FitOutLabel[keyof typeof FitOutLabel];
+
+
+export const FitOutLabel = {
+  excellent: 'excellent',
+  good: 'good',
+  fair: 'fair',
+  low: 'low',
+} as const;
+
+export type FitReasonStatus = typeof FitReasonStatus[keyof typeof FitReasonStatus];
+
+
+export const FitReasonStatus = {
+  match: 'match',
+  miss: 'miss',
+  check: 'check',
+} as const;
+
+export interface FitReason {
+  fact: string;
+  status: FitReasonStatus;
+  text: string;
+}
+
 export interface FitOut {
-  label: string;
+  label: FitOutLabel;
+  reasons: FitReason[];
   score: number;
 }
 

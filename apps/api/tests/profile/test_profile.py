@@ -5,7 +5,16 @@ import pytest
 
 from tests.conftest import World
 from tests.support.client import signed_in_client
-from tests.support.files import docx_with, pdf_with_lines, zip_bomb
+from tests.support.files import (
+    billion_laughs_docx,
+    broken_docx,
+    docx_with,
+    entity_docx,
+    flate_bomb_pdf,
+    lying_size_docx,
+    pdf_with_lines,
+    zip_bomb,
+)
 
 pytestmark = pytest.mark.anyio
 
@@ -124,6 +133,10 @@ def test_co_parse_06_a_scanned_pdf_gives_no_guessed_lines(world: World) -> None:
         ("fake.pdf", b"<html>not a pdf</html>", 415),
         ("bomb.docx", zip_bomb(), 413),
         ("huge.pdf", b"%PDF-" + b"0" * 10_000_001, 413),
+        ("broken.docx", broken_docx(), 415),
+        ("laughs.docx", billion_laughs_docx(), 415),
+        ("lying.docx", lying_size_docx(), 415),
+        ("bomb.pdf", flate_bomb_pdf(), 415),
     ],
 )
 def test_co_prof_01_only_safe_pdf_and_docx_files_are_read(
@@ -143,3 +156,13 @@ def test_h7_another_users_resume_is_not_found(world: World) -> None:
     with signed_in_client("meera@example.com") as meera:
         assert meera.get(f"/api/v1/resumes/{resume['id']}/lines").status_code == 404
         assert resume["id"] not in [r["id"] for r in meera.get("/api/v1/resumes").json()]
+
+
+def test_co_prof_01_xml_entities_are_ignored_never_expanded(world: World) -> None:
+    """Do not "fix" the missing text by turning entity expansion on: that opens XXE attacks."""
+    with signed_in_client("ravi@example.com") as client:
+        resume = client.post(
+            "/api/v1/resumes", files={"file": ("e.docx", entity_docx(), "application/pdf")}
+        ).json()
+        lines = client.get(f"/api/v1/resumes/{resume['id']}/lines").json()["lines"]
+    assert "SECRET" not in " ".join(line["text"] for line in lines)

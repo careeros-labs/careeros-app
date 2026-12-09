@@ -4,6 +4,8 @@ import hashlib
 from typing import Any
 from uuid import UUID
 
+import anyio
+from psycopg import AsyncConnection
 from psycopg_pool import AsyncConnectionPool
 
 from careeros_api.identity import Principal
@@ -69,7 +71,7 @@ async def upload_resume(
 ) -> tuple[ResumeOut, bool]:
     """Returns the resume and whether it is new; the same file twice is stored once."""
     kind = file_type(body)
-    lines = text_lines(body, kind)
+    lines = await anyio.to_thread.run_sync(text_lines, body, kind)
     digest = hashlib.sha256(body).digest()
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         found = await repo.find_resume(conn, who.workspace_id, digest)
@@ -111,3 +113,12 @@ async def resume_lines(
 
 def _resume(row: dict[str, Any]) -> ResumeOut:
     return ResumeOut(**row, scanned=row["line_count"] == 0)
+
+
+async def default_preferences(conn: AsyncConnection, workspace_id: UUID) -> dict[str, Any] | None:
+    """The default profile's preferences as JSON, or None when the user has no profile yet."""
+    profile_id = await repo.default_profile_id(conn, workspace_id)
+    if profile_id is None:
+        return None
+    facts = await repo.current_facts(conn, workspace_id, profile_id, PREFIX)
+    return {key.removeprefix(PREFIX): value for key, (_, _, value) in facts.items()}

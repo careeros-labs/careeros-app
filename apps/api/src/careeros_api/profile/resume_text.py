@@ -10,10 +10,15 @@ import docx
 from pypdf import PdfReader
 from pypdf.errors import PdfReadError
 
-from careeros_api.platform.errors import PayloadTooLargeError, UnsupportedMediaTypeError
+from careeros_api.platform.errors import (
+    AppError,
+    PayloadTooLargeError,
+    UnsupportedMediaTypeError,
+)
 
 MAX_UPLOAD = 10_000_000
 MAX_UNPACKED = 50_000_000  # a small DOCX that unpacks to gigabytes is refused (a "zip bomb")
+MAX_PAGES = 20  # resumes are short; a hostile PDF with thousands of pages cannot stall a worker
 PDF = "application/pdf"
 DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 
@@ -28,9 +33,15 @@ def file_type(body: bytes) -> str:
 
 
 def text_lines(body: bytes, kind: str) -> list[str]:
+    """Blocking (parsers are slow on hostile files): call it in a worker thread."""
     if len(body) > MAX_UPLOAD:
         raise PayloadTooLargeError(limit=MAX_UPLOAD)
-    raw = _pdf_text(body) if kind == PDF else _docx_text(body)
+    try:
+        raw = _pdf_text(body) if kind == PDF else _docx_text(body)
+    except AppError:
+        raise
+    except Exception as exc:  # untrusted file: any parser failure is "unreadable", never a crash
+        raise UnsupportedMediaTypeError(reason="unreadable file") from exc
     lines = (" ".join(line.split()) for line in raw.replace("\x00", "").splitlines())
     return [line for line in lines if line]
 
@@ -38,19 +49,23 @@ def text_lines(body: bytes, kind: str) -> list[str]:
 def _is_docx(body: bytes) -> bool:
     try:
         with zipfile.ZipFile(io.BytesIO(body)) as archive:
-            names = archive.namelist()
-            unpacked = sum(info.file_size for info in archive.infolist())
+            members = archive.infolist()
     except zipfile.BadZipFile:
         return False
-    if unpacked > MAX_UNPACKED:
+    # The sizes inside a zip are written by whoever made it. Compression never makes data bigger,
+    # so a member stored larger than it claims to unpack to is lying about its real size.
+    if any(m.compress_size > m.file_size + 1024 + m.file_size // 100 for m in members):
+        raise UnsupportedMediaTypeError(reason="damaged or disguised file")
+    if sum(m.file_size for m in members) > MAX_UNPACKED:
         raise PayloadTooLargeError(limit=MAX_UNPACKED)
-    return "word/document.xml" in names
+    return any(m.filename == "word/document.xml" for m in members)
 
 
 def _pdf_text(body: bytes) -> str:
     try:
         reader = PdfReader(io.BytesIO(body))
-        return "\n".join(page.extract_text() or "" for page in reader.pages)
+        pages = reader.pages[:MAX_PAGES]
+        return "\n".join(page.extract_text() or "" for page in pages)
     except PdfReadError as exc:
         raise UnsupportedMediaTypeError(reason="unreadable PDF") from exc
 
