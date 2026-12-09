@@ -3,7 +3,7 @@ import hashlib
 from pathlib import Path
 
 import pytest
-from fastapi import FastAPI
+from fastapi import FastAPI, Response
 from fastapi.testclient import TestClient
 
 from careeros_api import main
@@ -122,3 +122,26 @@ def test_an_unhandled_error_still_gets_the_headers_and_no_details() -> None:
     assert response.headers["cache-control"] == "no-store"
     with pytest.raises(RuntimeError):  # still raised after the answer, so the server logs it
         TestClient(app).get("/api/v1/boom")
+
+
+def test_a_route_keeps_its_own_headers_and_gets_the_missing_ones() -> None:
+    own_csp = "default-src 'self'; form-action 'self' https://example.chromiumapp.org"
+    app = FastAPI()
+
+    @app.get("/oauth/consent")
+    def consent() -> Response:
+        # Mixed case on purpose: header names are case-insensitive.
+        return Response("consent", headers={"Content-Security-Policy": own_csp})
+
+    @app.get("/oauth/plain")
+    def plain() -> Response:
+        return Response("plain")
+
+    app.add_middleware(SecurityHeaders, env="dev", web_dir=None)
+    client = TestClient(app)
+    consent_answer = client.get("/oauth/consent")
+    assert consent_answer.headers.get_list("content-security-policy") == [own_csp]
+    assert consent_answer.headers["x-content-type-options"] == "nosniff"
+    assert consent_answer.headers["x-frame-options"] == "DENY"
+    plain_csp = client.get("/oauth/plain").headers["content-security-policy"]
+    assert plain_csp.startswith("default-src 'self'; script-src 'self'")
