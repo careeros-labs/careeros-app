@@ -5,7 +5,7 @@ from careeros_api.mailjobs.alerts import alert_jobs, board_of
 from careeros_api.mailjobs.message import MailJob, Message
 from careeros_api.mailjobs.vendor import is_hotlist, job_subject, vendor_job
 
-__all__ = ["MailJob", "Message", "jobs_from_mail", "might_hold_jobs"]
+__all__ = ["MailJob", "Message", "is_hotlist", "jobs_from_mail", "might_hold_jobs"]
 
 
 def jobs_from_mail(msg: Message) -> list[MailJob]:

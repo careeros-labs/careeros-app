@@ -173,6 +173,13 @@ async def jobs_of(
     return {row["id"]: _out(row).job for row in rows}
 
 
+async def applications_by_id(
+    conn: AsyncConnection, workspace_id: UUID, application_ids: list[UUID]
+) -> dict[UUID, ApplicationOut]:
+    rows = await repo.get_many(conn, workspace_id, application_ids)
+    return {row["id"]: _out(row) for row in rows}
+
+
 async def _load(conn: AsyncConnection, workspace_id: UUID, application_id: UUID) -> ApplicationOut:
     row = await repo.get(conn, workspace_id, application_id)
     if row is None:
@@ -250,6 +257,22 @@ async def add_event(
         ):
             raise IdempotencyKeyReusedError
         return out, False
+
+
+async def mark_applied(
+    conn: AsyncConnection, workspace_id: UUID, user_id: UUID, job_id: UUID
+) -> None:
+    """For autopilot's "I applied": no application or a saved one becomes applied, with its
+    version and timeline row like a move; applied or any later stage stays as it is."""
+    application_id, _ = await repo.create(conn, workspace_id, user_id, job_id)
+    row = await repo.get(conn, workspace_id, application_id)
+    if row is None or row["stage"] != "saved":
+        return
+    if await repo.change_stage(conn, workspace_id, application_id, row["version"], "applied") in (
+        "stale",
+        "missing",
+    ):
+        raise ConflictError
 
 
 async def round_added(

@@ -1,10 +1,10 @@
 """Read a Gmail mailbox: a fresh access token, which messages are new, and one message.
 
 Only GET calls to the Gmail API, read-only. New mail is first looked at by its From and Subject
-lines (format=metadata); only mail that may hold jobs is fetched in full. A busy answer (429, or
+lines (format=metadata); only mail that may be job mail is fetched in full. A busy answer (429, or
 403 rateLimitExceeded) waits 1, 2, 4, then 8 seconds and asks again; still busy, the run stops and
 the task is retried later. Message text is untrusted: it is only handed to the mail-to-jobs
-parser, never followed or obeyed.
+parser and the mail rules, never followed or obeyed.
 """
 
 import base64
@@ -16,6 +16,7 @@ from typing import Any
 
 import httpx2
 
+from careeros_api import mailrules
 from careeros_api.identity.google import TOKEN_URL
 from careeros_api.mailjobs import Message
 from careeros_api.settings import Settings
@@ -54,6 +55,14 @@ class Fetched:
     snippet: str
     body: str  # the plain text, or the HTML when there is no plain text
     message: Message
+    rules: mailrules.Message  # every text part and the headers the mail rules read
+
+
+@dataclass(frozen=True)
+class FirstLook:
+    sender: str
+    subject: str
+    thread_id: str | None
 
 
 async def access_token(settings: Settings, http: httpx2.AsyncClient, refresh_token: str) -> str:
@@ -139,8 +148,9 @@ class Gmail:
             params["pageToken"] = page["nextPageToken"]
         return list(dict.fromkeys(ids))[:MAX_LISTED], str(page.get("historyId", start))[:40]
 
-    async def first_look(self, provider_id: str) -> tuple[str, str] | None:
-        """(From, Subject) only, or None when the mail is gone, sent by the person, or a draft."""
+    async def first_look(self, provider_id: str) -> FirstLook | None:
+        """From, Subject and thread only, or None when the mail is gone, sent by the person, or a
+        draft."""
         raw = await self.get(
             f"/messages/{provider_id}",
             {"format": "metadata", "metadataHeaders": ["From", "Subject"]},
@@ -148,7 +158,12 @@ class Gmail:
         if raw is None or _SKIP_LABELS & set(raw.get("labelIds") or []):
             return None
         headers = _headers(raw.get("payload") or {})
-        return headers.get("from", "")[:300], headers.get("subject", "")[:300]
+        thread = raw.get("threadId")
+        return FirstLook(
+            headers.get("from", "")[:300],
+            headers.get("subject", "")[:300],
+            thread[:64] if isinstance(thread, str) else None,
+        )
 
     async def message(self, provider_id: str) -> Fetched | None:
         raw = await self.get(f"/messages/{provider_id}", {"format": "full"})
@@ -164,11 +179,12 @@ def parse(raw: dict[str, Any]) -> Fetched | None:
     payload = raw.get("payload") or {}
     headers = _headers(payload)
     text, html = _part(payload, "text/plain"), _part(payload, "text/html")
+    # When Gmail got it: the sender's Date line can say anything (2000, 2099).
+    received = _received(raw.get("internalDate"))
     msg = Message(
         sender=headers.get("from", "")[:300],
         subject=headers.get("subject", "")[:300],
-        # When Gmail got it: the sender's Date line can say anything (2000, 2099).
-        date=_received(raw.get("internalDate")),
+        date=received,
         text=text,
         html=html,
     )
@@ -179,6 +195,7 @@ def parse(raw: dict[str, Any]) -> Fetched | None:
         snippet=str(raw.get("snippet", ""))[:300],
         body=text or html,
         message=msg,
+        rules=mailrules.parse_gmail(payload, received),
     )
 
 

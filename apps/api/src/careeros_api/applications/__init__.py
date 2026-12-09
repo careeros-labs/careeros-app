@@ -1,10 +1,18 @@
 """The application tracker."""
 
-from careeros_api.applications.schemas import ApplicationJobOut, ApplicationStage, MyApplication
+from careeros_api.applications.repo import change_stage
+from careeros_api.applications.schemas import (
+    ApplicationJobOut,
+    ApplicationOut,
+    ApplicationStage,
+    MyApplication,
+)
 from careeros_api.applications.service import (
     application_owner,
+    applications_by_id,
     jobs_of,
     list_applications,
+    mark_applied,
     my_applications,
     round_added,
     timeline,
@@ -12,11 +20,15 @@ from careeros_api.applications.service import (
 
 __all__ = [
     "ApplicationJobOut",
+    "ApplicationOut",
     "ApplicationStage",
     "MyApplication",
     "application_owner",
+    "applications_by_id",
+    "change_stage",
     "jobs_of",
     "list_applications",
+    "mark_applied",
     "my_applications",
     "round_added",
     "timeline",

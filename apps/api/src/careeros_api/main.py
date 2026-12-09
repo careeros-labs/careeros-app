@@ -14,6 +14,7 @@ from starlette.types import Scope
 
 from careeros_api.account.router import router as account_router
 from careeros_api.applications.router import router as applications_router
+from careeros_api.autopilot.router import router as autopilot_router
 from careeros_api.export.router import router as export_router
 from careeros_api.followups.router import router as followups_router
 from careeros_api.identity.google import KeyCache
@@ -144,6 +145,7 @@ def create_app(
     app.include_router(sources_router, responses=errors.COUNTED)
     app.include_router(insights_router, responses=errors.COUNTED)
     app.include_router(today_router, responses=errors.COUNTED)
+    app.include_router(autopilot_router, responses=errors.COUNTED)
     app.include_router(export_router, responses=errors.COUNTED)
     app.include_router(account_router, responses=errors.COUNTED)
     app.include_router(mail_router, responses=errors.COUNTED)

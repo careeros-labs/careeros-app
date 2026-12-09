@@ -4,8 +4,11 @@
 Mail text is untrusted: these functions only read it. Every text is cut to a fixed size before
 any pattern runs, and every pattern is linear, so hostile mail cannot make the rules slow."""
 
+import base64
+import binascii
 import email
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from email import policy
@@ -14,6 +17,7 @@ from email.header import decode_header, make_header
 from email.message import Message as EmailPart
 from email.parser import BytesParser
 from email.utils import parseaddr, parsedate_to_datetime
+from typing import Any
 
 from careeros_api.jobs.text import MAX_TEXT, html_to_text
 
@@ -66,7 +70,7 @@ def parse_eml(raw: bytes) -> Message:
         body.add(part)
     text, text_cut = _joined(body.plain)
     html, html_cut = _joined(body.html)
-    auto = _header(m, "auto-submitted").lower()
+    auto_reply, automatic = machine_signs(lambda name: _header(m, name))
     return Message(
         sender=_header(m, "from"),
         subject=_header(m, "subject"),
@@ -76,12 +80,90 @@ def parse_eml(raw: bytes) -> Message:
         to=_header(m, "to"),
         date=_date(_header(m, "date")),
         attachments=tuple(body.attachments),
-        auto_reply=auto.startswith("auto-replied"),
-        automatic=auto not in ("", "no")
-        or bool(_header(m, "x-autoreply") or _header(m, "list-unsubscribe"))
-        or _header(m, "precedence").lower() in ("bulk", "list", "junk"),
+        auto_reply=auto_reply,
+        automatic=automatic,
         truncated=nested_too_deep or cut or text_cut or html_cut or body.cut,
     )
+
+
+def machine_signs(header: Callable[[str], str]) -> tuple[bool, bool]:
+    """(auto_reply, automatic) from a mail's headers; header(name) gives one header's value, or
+    "" when the mail has none."""
+    auto = header("auto-submitted").lower()
+    automatic = (
+        auto not in ("", "no")
+        or bool(header("x-autoreply") or header("list-unsubscribe"))
+        or header("precedence").lower() in ("bulk", "list", "junk")
+    )
+    return auto.startswith("auto-replied"), automatic
+
+
+def parse_gmail(payload: dict[str, Any], received: datetime) -> Message:
+    """One Gmail message's payload (format=full) as a Message. Gmail leaves out the data of most
+    files there, so only calendar files sent inline are read; received is when Gmail got it."""
+    headers = {
+        str(h.get("name", "")).lower(): " ".join(str(h.get("value", ""))[:MAX_HEADER].split())
+        for h in payload.get("headers") or []
+        if isinstance(h, dict)
+    }
+    leaves, cut = _gmail_leaves(payload)
+    plain: list[str] = []
+    html: list[str] = []
+    calendars: list[Attachment] = []
+    for part in leaves:
+        kind, name = str(part.get("mimeType", "")).lower(), str(part.get("filename") or "")
+        if kind == "text/calendar" or name.lower().endswith(".ics"):
+            data = _gmail_data(part, MAX_CALENDAR)
+            if data and len(calendars) < MAX_ATTACHMENTS:
+                calendars.append(Attachment(name[:MAX_HEADER], "text/calendar", data))
+        elif not name and kind in ("text/plain", "text/html"):
+            data = _gmail_data(part, MAX_TEXT * 4)
+            cut |= data is None
+            (html if kind == "text/html" else plain).append(
+                (data or b"").decode("utf-8", "replace")
+            )
+    text, text_cut = _joined(plain)
+    markup, html_cut = _joined(html)
+    auto_reply, automatic = machine_signs(lambda name: headers.get(name, ""))
+    return Message(
+        sender=headers.get("from", ""),
+        subject=headers.get("subject", ""),
+        text=text,
+        html=markup,
+        reply_to=headers.get("reply-to", ""),
+        to=headers.get("to", ""),
+        date=received,
+        attachments=tuple(calendars),
+        auto_reply=auto_reply,
+        automatic=automatic,
+        truncated=cut or text_cut or html_cut,
+    )
+
+
+def _gmail_leaves(payload: dict[str, Any]) -> tuple[list[dict[str, Any]], bool]:
+    """The leaf parts, without recursion, at most MAX_PARTS; and whether some were left unread."""
+    stack, seen, leaves = [payload], 0, list[dict[str, Any]]()
+    while stack and seen < MAX_PARTS:
+        part, seen = stack.pop(), seen + 1
+        children = part.get("parts")
+        if isinstance(children, list) and children:
+            stack.extend(c for c in reversed(children) if isinstance(c, dict))
+        else:
+            leaves.append(part)
+    return leaves, bool(stack)
+
+
+def _gmail_data(part: dict[str, Any], limit: int) -> bytes | None:
+    """The part's bytes; b"" when Gmail sent none, None when they are larger than limit."""
+    data = (part.get("body") or {}).get("data")
+    if not isinstance(data, str):
+        return b""
+    if len(data) > limit * 4 // 3 + 4:
+        return None
+    try:
+        return base64.urlsafe_b64decode(data + "=" * (-len(data) % 4))
+    except binascii.Error, ValueError:
+        return b""
 
 
 @dataclass

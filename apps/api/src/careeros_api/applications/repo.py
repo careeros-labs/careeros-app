@@ -123,9 +123,15 @@ async def export_rows(conn: AsyncConnection, workspace_id: UUID) -> list[dict[st
 
 
 async def change_stage(
-    conn: AsyncConnection, workspace_id: UUID, application_id: UUID, version: int, stage: str
+    conn: AsyncConnection,
+    workspace_id: UUID,
+    application_id: UUID,
+    version: int,
+    stage: str,
+    data: dict[str, Any] | None = None,
 ) -> str:
-    """Returns "changed", "same", "stale" (version is old) or "missing"."""
+    """Returns "changed", "same", "stale" (version is old) or "missing". data: small facts kept
+    on the timeline row, such as the mail the move came from."""
     cur = await conn.execute(
         "SELECT stage, version FROM applications WHERE workspace_id = %s AND id = %s FOR UPDATE",
         (workspace_id, application_id),
@@ -144,7 +150,7 @@ async def change_stage(
         " WHERE workspace_id = %s AND id = %s",
         (stage, stage, workspace_id, application_id),
     )
-    await _record(conn, workspace_id, application_id, current, stage)
+    await _record(conn, workspace_id, application_id, current, stage, data=data)
     return "changed"
 
 
@@ -166,11 +172,13 @@ async def _record(
     from_stage: str | None,
     to_stage: str,
     actor: str = "user",
+    data: dict[str, Any] | None = None,
 ) -> None:
     await conn.execute(
-        "INSERT INTO application_events (workspace_id, application_id, actor, from_stage, to_stage)"
-        " VALUES (%s, %s, %s, %s, %s)",
-        (workspace_id, application_id, actor, from_stage, to_stage),
+        "INSERT INTO application_events"
+        " (workspace_id, application_id, actor, from_stage, to_stage, data)"
+        " VALUES (%s, %s, %s, %s, %s, %s)",
+        (workspace_id, application_id, actor, from_stage, to_stage, Jsonb(data) if data else None),
     )
 
 
