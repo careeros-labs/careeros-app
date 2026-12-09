@@ -3,6 +3,7 @@
 import hashlib
 import json
 import re
+from decimal import Decimal, InvalidOperation
 from typing import Any
 
 from careeros_api.jobs.employment import employment_type
@@ -96,6 +97,44 @@ def content_hash(job: RawJob, company: str | None = None) -> bytes:
         json.dumps(to_facts(job, company), sort_keys=True),
     ]
     return hashlib.sha256("\x1f".join(parts).encode()).digest()
+
+
+def board_fields(facts: dict[str, Any]) -> dict[str, Any]:
+    """The board's own fields (RawJob keyword arguments) read back from facts written earlier: a job
+    row keeps only its title, links and text. A board employment text that no rule knew was never
+    kept, so it stays lost."""
+    given = {
+        name: fact
+        for name, fact in facts.items()
+        if isinstance(fact, dict) and fact.get("source") == "source_field"
+    }
+    fields: dict[str, Any] = {}
+    places = given.get("location", {}).get("value")
+    if isinstance(places, list):
+        fields["locations"] = tuple(str(place) for place in places)
+    if "workplace" in given:
+        fields["workplace"] = given["workplace"].get("value")
+        fields["workplace_quote"] = given["workplace"].get("quote")
+    if "employment_type" in given:
+        fields["employment"] = given["employment_type"].get("quote")
+    pay = given.get("pay", {}).get("value")
+    if isinstance(pay, dict):
+        currency = pay.get("currency")
+        fields["pay"] = Pay(
+            _decimal(pay.get("min")),
+            _decimal(pay.get("max")),
+            None if currency == "unknown" else currency,
+            pay.get("period") or "unknown",
+            pay.get("raw_text") or "",
+        )
+    return fields
+
+
+def _decimal(value: Any) -> Decimal | None:
+    try:
+        return None if value is None else Decimal(str(value))
+    except InvalidOperation:
+        return None
 
 
 def _given(value: Any, quote: str | None = None) -> dict[str, Any]:
