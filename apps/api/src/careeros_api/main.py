@@ -12,6 +12,7 @@ from starlette.staticfiles import StaticFiles
 from starlette.types import Scope
 
 from careeros_api.applications.router import router as applications_router
+from careeros_api.export.router import router as export_router
 from careeros_api.identity.oauth_router import router as oauth_router
 from careeros_api.identity.router import router as identity_router
 from careeros_api.insights.router import router as insights_router
@@ -117,6 +118,7 @@ def create_app(settings: Settings | None = None, mailer: Mailer | None = None) -
     app.include_router(sources_router, responses=errors.COUNTED)
     app.include_router(insights_router, responses=errors.COUNTED)
     app.include_router(today_router, responses=errors.COUNTED)
+    app.include_router(export_router, responses=errors.COUNTED)
     app.add_middleware(SecurityHeaders, env=settings.env, web_dir=settings.web_dir)
     if settings.web_dir is not None:
         mount_web(app, settings.web_dir)

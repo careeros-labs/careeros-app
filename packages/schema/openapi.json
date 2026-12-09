@@ -5750,6 +5750,67 @@
         ]
       }
     },
+    "/api/v1/export/workbook.xlsx": {
+      "get": {
+        "description": "Sheets: Dashboard (counts by stage and tax term, applied this week), Applications,\nInterview rounds, Saved searches, Job sources. Header rows are bold and frozen. Times are\nExcel dates in UTC; pay is a number with its currency and period in their own columns. A text\ncell that starts with = + - @, a tab or a line break gets a leading ' so Excel never runs it.",
+        "operationId": "exportWorkbook",
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "One Excel workbook with everything (see the endpoint description)"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Export Workbook",
+        "tags": [
+          "export"
+        ]
+      }
+    },
     "/api/v1/health": {
       "get": {
         "operationId": "getHealth",

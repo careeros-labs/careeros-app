@@ -21,6 +21,7 @@ from careeros_api.identity import Principal
 from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.errors import ConflictError, NotFoundError
 from careeros_api.platform.pagination import read_cursor, write_cursor
+from careeros_api.platform.spreadsheet import safe_cell
 
 
 async def save_job(
@@ -82,8 +83,6 @@ CSV_HEADER = (
     "Job link",
     "Apply link",
 )
-# Excel runs a cell that starts with one of these as a formula, even in a CSV file.
-_FORMULA_START = ("=", "+", "-", "@", "\t", "\r", "\n")
 
 
 async def export_csv(pool: AsyncConnectionPool, who: Principal) -> str:
@@ -95,7 +94,7 @@ async def export_csv(pool: AsyncConnectionPool, who: Principal) -> str:
     writer.writerow(CSV_HEADER)
     for row in found:
         writer.writerow(
-            _cell(value)
+            safe_cell(value)
             for value in (
                 row["job_title"],
                 row["company_name"],
@@ -111,11 +110,6 @@ async def export_csv(pool: AsyncConnectionPool, who: Principal) -> str:
             )
         )
     return "\ufeff" + out.getvalue()
-
-
-def _cell(value: str | None) -> str:
-    text = value or ""
-    return "'" + text if text.startswith(_FORMULA_START) else text
 
 
 def _when(at: datetime | None) -> str:
