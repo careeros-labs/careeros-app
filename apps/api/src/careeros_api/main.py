@@ -11,15 +11,17 @@ from starlette.responses import Response
 from starlette.staticfiles import StaticFiles
 from starlette.types import Scope
 
+from careeros_api.account.router import router as account_router
 from careeros_api.applications.router import router as applications_router
 from careeros_api.export.router import router as export_router
+from careeros_api.followups.router import router as followups_router
 from careeros_api.identity.oauth_router import router as oauth_router
 from careeros_api.identity.router import router as identity_router
 from careeros_api.insights.router import router as insights_router
 from careeros_api.interviews.router import router as interviews_router
 from careeros_api.jobs.router import router as jobs_router
 from careeros_api.jobs.saved.router import router as saved_searches_router
-from careeros_api.platform import crypto, errors
+from careeros_api.platform import crypto, errors, legal_log
 from careeros_api.platform.db import make_pool
 from careeros_api.platform.logs import drop_query_strings
 from careeros_api.platform.mail import Mailer, mailer_for
@@ -88,6 +90,7 @@ def create_app(settings: Settings | None = None, mailer: Mailer | None = None) -
         )
         app.state.kek = crypto.load_kek(settings)
         app.state.mailer = mailer or mailer_for(settings)
+        app.state.legal_key = legal_log.load_key(settings)
         app.state.pool = make_pool(settings.database_url)
         await app.state.pool.open()
         try:
@@ -105,6 +108,7 @@ def create_app(settings: Settings | None = None, mailer: Mailer | None = None) -
         lifespan=lifespan,
     )
     errors.install(app)
+    legal_log.install(app)
     drop_query_strings()
     app.include_router(router)
     app.include_router(identity_router)
@@ -113,12 +117,14 @@ def create_app(settings: Settings | None = None, mailer: Mailer | None = None) -
     app.include_router(saved_searches_router)  # 429 per route: it also has the public unsubscribe
     app.include_router(applications_router, responses=errors.COUNTED)
     app.include_router(interviews_router, responses=errors.COUNTED)
+    app.include_router(followups_router, responses=errors.COUNTED)
     app.include_router(profile_router, responses=errors.COUNTED)
     app.include_router(tailor_router, responses=errors.COUNTED)
     app.include_router(sources_router, responses=errors.COUNTED)
     app.include_router(insights_router, responses=errors.COUNTED)
     app.include_router(today_router, responses=errors.COUNTED)
     app.include_router(export_router, responses=errors.COUNTED)
+    app.include_router(account_router, responses=errors.COUNTED)
     app.add_middleware(SecurityHeaders, env=settings.env, web_dir=settings.web_dir)
     if settings.web_dir is not None:
         mount_web(app, settings.web_dir)

@@ -4,7 +4,7 @@ import csv
 import io
 from datetime import UTC, datetime
 from typing import Any, get_args
-from uuid import UUID
+from uuid import UUID, uuid7
 
 from psycopg import AsyncConnection
 from psycopg_pool import AsyncConnectionPool
@@ -14,12 +14,17 @@ from careeros_api.applications.schemas import (
     ApplicationJobOut,
     ApplicationListOut,
     ApplicationOut,
+    EventIn,
     JobWorkplace,
     MyApplication,
+    TimelineEventOut,
+    TimelineOut,
 )
 from careeros_api.identity import Principal
+from careeros_api.platform import crypto, legal_log
+from careeros_api.platform.crypto import Kek
 from careeros_api.platform.db import scoped_tx
-from careeros_api.platform.errors import ConflictError, NotFoundError
+from careeros_api.platform.errors import ConflictError, IdempotencyKeyReusedError, NotFoundError
 from careeros_api.platform.pagination import read_cursor, write_cursor
 from careeros_api.platform.spreadsheet import safe_cell
 
@@ -89,6 +94,13 @@ async def export_csv(pool: AsyncConnectionPool, who: Principal) -> str:
     """Every application of the workspace as CSV text for Excel: a BOM first, CRLF line ends."""
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         found = await repo.export_rows(conn, who.workspace_id)
+    await legal_log.record(
+        "data.export",
+        "ok",
+        actor_id=who.user_id,
+        workspace_id=who.workspace_id,
+        object_type="applications",
+    )
     out = io.StringIO()
     writer = csv.writer(out, lineterminator="\r\n")
     writer.writerow(CSV_HEADER)
@@ -190,3 +202,115 @@ _WORKPLACES: dict[str | None, JobWorkplace] = {w: w for w in get_args(JobWorkpla
 
 def _workplace(value: str | None) -> JobWorkplace | None:
     return _WORKPLACES.get(value)  # stored "unknown" becomes null
+
+
+async def add_event(
+    pool: AsyncConnectionPool,
+    kek: Kek,
+    who: Principal,
+    application_id: UUID,
+    body: EventIn,
+    key: UUID | None,
+) -> tuple[TimelineEventOut, bool]:
+    """A note, a follow-up sent, a reply received or a snooze. Never moves the stage.
+    Returns the row and whether it is new: a repeated Idempotency-Key gives the first row."""
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        owner = await repo.owner(conn, who.workspace_id, application_id)
+        if owner is None:
+            raise NotFoundError
+        event_id = uuid7()
+        sealed = None
+        if body.note:  # the person's own words: stored only sealed with the owner's data key
+            dek = await crypto.data_key(conn, kek, owner)
+            sealed = crypto.seal(dek, body.note.encode(), _note_ad(who, owner, event_id))
+        row = await repo.add_event(
+            conn,
+            {
+                "id": event_id,
+                "workspace_id": who.workspace_id,
+                "application_id": application_id,
+                "type": body.type,
+                "note_enc": sealed,
+                "data": {"remind_on": body.remind_on.isoformat()} if body.remind_on else None,
+                "idempotency_key": key,
+            },
+        )
+        if row is not None:
+            return _event_out(row, body.note), True
+        # shortcut: keys are kept with their row for good, not 24 hours; fine for a timeline.
+        earlier = await repo.event_by_key(conn, who.workspace_id, key) if key else None
+        if earlier is None:
+            raise RuntimeError("timeline row with this key vanished")
+        same = earlier["application_id"] == application_id
+        out = _event_out(earlier, await _note(conn, kek, who, owner, earlier) if same else None)
+        if not same or (out.type, out.note, out.remind_on) != (
+            body.type,
+            body.note,
+            body.remind_on,
+        ):
+            raise IdempotencyKeyReusedError
+        return out, False
+
+
+async def round_added(
+    conn: AsyncConnection, workspace_id: UUID, application_id: UUID, round_id: UUID
+) -> None:
+    """For interviews: one timeline row when a round is added to an application."""
+    await repo.add_event(
+        conn,
+        {
+            "id": uuid7(),
+            "workspace_id": workspace_id,
+            "application_id": application_id,
+            "type": "round_added",
+            "note_enc": None,
+            "data": {"round_id": str(round_id)},
+            "idempotency_key": None,
+        },
+    )
+
+
+async def timeline(
+    pool: AsyncConnectionPool, kek: Kek, who: Principal, application_id: UUID
+) -> TimelineOut:
+    """Every row of one application's timeline, newest first."""
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        owner = await repo.owner(conn, who.workspace_id, application_id)
+        if owner is None:
+            raise NotFoundError
+        rows = await repo.timeline(conn, who.workspace_id, application_id)
+        dek = await crypto.data_key(conn, kek, owner)
+    items = []
+    for row in rows:
+        sealed = row["note_enc"]
+        note = crypto.unseal(dek, sealed, _note_ad(who, owner, row["id"])) if sealed else None
+        items.append(_event_out(row, note.decode() if note else None))
+    return TimelineOut(items=items)
+
+
+async def _note(
+    conn: AsyncConnection, kek: Kek, who: Principal, owner: UUID, row: dict[str, Any]
+) -> str | None:
+    if not row["note_enc"]:
+        return None
+    dek = await crypto.data_key(conn, kek, owner)
+    return crypto.unseal(dek, row["note_enc"], _note_ad(who, owner, row["id"])).decode()
+
+
+def _note_ad(who: Principal, owner: UUID, event_id: UUID) -> bytes:
+    return crypto.bound_to("application_events", "note_enc", who.workspace_id, owner, event_id)
+
+
+def _event_out(row: dict[str, Any], note: str | None) -> TimelineEventOut:
+    data = row["data"] or {}
+    return TimelineEventOut(
+        id=row["id"],
+        type=row["type"],
+        at=row["at"],
+        actor=row["actor"],
+        from_stage=row["from_stage"],
+        to_stage=row["to_stage"],
+        note=note,
+        remind_on=data.get("remind_on"),
+        round_id=data.get("round_id"),
+    )
