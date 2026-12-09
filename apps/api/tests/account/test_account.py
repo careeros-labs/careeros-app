@@ -47,6 +47,7 @@ PERSONAL = {
     "calls": "user_id",
     "call_applications": "user_id",
     "promises": "user_id",
+    "referral_asks": "user_id",
 }
 PER_WORKSPACE = {
     "workspaces": "id",
@@ -117,6 +118,9 @@ def fill_account(client: TestClient, marker: str) -> dict[str, Any]:
     }
     logged = client.post(f"/api/v1/contacts/{made.json()['id']}/calls", json=call)
     assert logged.status_code == 201, logged.text
+    ask = {"application_id": application["id"], "asked_on": "2026-12-01", "note": "On LinkedIn"}
+    referral = client.post(f"/api/v1/contacts/{made.json()['id']}/referrals", json=ask)
+    assert referral.status_code == 201, referral.text
     return {"profile": profile, "application": application}
 
 
@@ -185,6 +189,7 @@ async def test_co_adm_01_export_holds_everything_the_person_owns_opened(
     assert data["contacts"][0]["applications"][0]["application_id"] == application["id"]
     assert [c["told_rate"] for c in data["calls"]] == ["$70/hr C2C"]
     assert data["calls"][0]["promises"][0]["text"] == "Send the RTR"
+    assert [r["note"] for r in data["referrals"]] == ["On LinkedIn"]
 
 
 async def test_co_adm_01_nobody_else_can_see_or_download_an_export(
