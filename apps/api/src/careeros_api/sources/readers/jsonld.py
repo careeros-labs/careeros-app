@@ -32,22 +32,27 @@ class _Scripts(HTMLParser):
 
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
-        self.blocks: list[str] = []
+        self._pieces: list[list[str]] = []
         self._inside = False
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         kind = (dict(attrs).get("type") or "").split(";")[0].strip().lower()
         self._inside = tag == "script" and kind == "application/ld+json"
-        if self._inside and len(self.blocks) < MAX_SCRIPTS:
-            self.blocks.append("")
+        if self._inside and len(self._pieces) < MAX_SCRIPTS:
+            self._pieces.append([])
 
     def handle_endtag(self, tag: str) -> None:
         if tag == "script":
             self._inside = False
 
     def handle_data(self, data: str) -> None:
-        if self._inside and self.blocks and len(self.blocks) <= MAX_SCRIPTS:
-            self.blocks[-1] += data
+        # Pieces are joined once at the end: adding to one string each time is slow on big pages.
+        if self._inside and self._pieces:
+            self._pieces[-1].append(data)
+
+    @property
+    def blocks(self) -> list[str]:
+        return ["".join(pieces) for pieces in self._pieces]
 
 
 def parse_job_postings(html: bytes, page_url: str, now: datetime) -> list[RawJob]:
