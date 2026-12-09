@@ -2394,6 +2394,43 @@
         "title": "FormQuestion",
         "type": "object"
       },
+      "FromMailOut": {
+        "description": "A private job read from the person's own job mail (a vendor requirement or a board alert).",
+        "properties": {
+          "alert_only": {
+            "description": "Only from board alert mail: title, company, place and link, nothing more",
+            "title": "Alert Only",
+            "type": "boolean"
+          },
+          "first_arrived_at": {
+            "description": "When the first of these mails arrived",
+            "format": "date-time",
+            "title": "First Arrived At",
+            "type": "string"
+          },
+          "vendor_names": {
+            "description": "The vendors' names as their mail gave them",
+            "items": {
+              "type": "string"
+            },
+            "title": "Vendor Names",
+            "type": "array"
+          },
+          "vendors": {
+            "description": "How many vendors sent this requirement (0 for alert mail)",
+            "title": "Vendors",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "vendors",
+          "vendor_names",
+          "first_arrived_at",
+          "alert_only"
+        ],
+        "title": "FromMailOut",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -3203,6 +3240,16 @@
               }
             ]
           },
+          "from_mail": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FromMailOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -3378,6 +3425,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/FitOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "from_mail": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FromMailOut"
               },
               {
                 "type": "null"
@@ -3634,6 +3691,92 @@
         "title": "MailConnectOut",
         "type": "object"
       },
+      "MailCountsOut": {
+        "properties": {
+          "jobs": {
+            "description": "Jobs read from this person's mail",
+            "title": "Jobs",
+            "type": "integer"
+          },
+          "messages": {
+            "description": "Job mails kept (vendor requirements and job alerts)",
+            "title": "Messages",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "messages",
+          "jobs"
+        ],
+        "title": "MailCountsOut",
+        "type": "object"
+      },
+      "MailPauseIn": {
+        "additionalProperties": false,
+        "properties": {
+          "paused": {
+            "title": "Paused",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "paused"
+        ],
+        "title": "MailPauseIn",
+        "type": "object"
+      },
+      "MailRunOut": {
+        "description": "How the last mail read went; never any mail content.",
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The kind of error that stopped the run, if any",
+            "title": "Error"
+          },
+          "result": {
+            "description": "ok; skipped = some mails could not be read and were left out; busy = Gmail asked us to slow down, the rest is read later; error = stopped, tried again later; reconnect = Google refused the connection",
+            "enum": [
+              "ok",
+              "skipped",
+              "busy",
+              "error",
+              "reconnect"
+            ],
+            "title": "Result",
+            "type": "string"
+          },
+          "skipped": {
+            "default": 0,
+            "description": "Mails left out in that run",
+            "title": "Skipped",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "MailRunOut",
+        "type": "object"
+      },
       "MailStatusOut": {
         "properties": {
           "address": {
@@ -3669,6 +3812,19 @@
             ],
             "title": "Connected At"
           },
+          "counts": {
+            "$ref": "#/components/schemas/MailCountsOut"
+          },
+          "last_run": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MailRunOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "last_sync_at": {
             "anyOf": [
               {
@@ -3681,6 +3837,16 @@
             ],
             "description": "null until mail is read for the first time",
             "title": "Last Sync At"
+          },
+          "needs_reconnect": {
+            "description": "Google no longer accepts the connection: connect again to keep syncing",
+            "title": "Needs Reconnect",
+            "type": "boolean"
+          },
+          "paused": {
+            "description": "The person paused mail reading; nothing is read until resumed",
+            "title": "Paused",
+            "type": "boolean"
           },
           "provider": {
             "anyOf": [
@@ -3710,7 +3876,11 @@
           "address",
           "scopes",
           "connected_at",
-          "last_sync_at"
+          "last_sync_at",
+          "needs_reconnect",
+          "paused",
+          "last_run",
+          "counts"
         ],
         "title": "MailStatusOut",
         "type": "object"
@@ -12845,13 +13015,13 @@
         "operationId": "disconnectMail",
         "parameters": [
           {
-            "description": "Also delete the mail data CareerOS kept (none yet: mail is not read)",
+            "description": "Also delete the job mail CareerOS kept and the jobs that came only from it; a job with an application stays",
             "in": "query",
             "name": "delete_data",
             "required": false,
             "schema": {
               "default": false,
-              "description": "Also delete the mail data CareerOS kept (none yet: mail is not read)",
+              "description": "Also delete the job mail CareerOS kept and the jobs that came only from it; a job with an application stays",
               "title": "Delete Data",
               "type": "boolean"
             }
@@ -12901,6 +13071,84 @@
           }
         },
         "summary": "Disconnect Mail",
+        "tags": [
+          "mail"
+        ]
+      },
+      "patch": {
+        "description": "Pause or resume mail reading (cookie + CSRF). Paused: no syncs, and Sync now answers 409\nmail_paused. 409 mail_not_connected without a mailbox.",
+        "operationId": "updateMail",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MailPauseIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailStatusOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Update Mail",
         "tags": [
           "mail"
         ]
@@ -13127,6 +13375,64 @@
           }
         },
         "summary": "Get Mail Status",
+        "tags": [
+          "mail"
+        ]
+      }
+    },
+    "/api/v1/mail/sync": {
+      "post": {
+        "description": "Read new mail now instead of at the next regular sync; it starts within seconds. Once a\nminute per person (429 rate_limited with Retry-After); 409 mail_not_connected without a\nmailbox, or when it must be connected again; 409 mail_paused while reading is paused.",
+        "operationId": "syncMailNow",
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Sync Mail Now",
         "tags": [
           "mail"
         ]
