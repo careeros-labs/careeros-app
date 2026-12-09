@@ -21,8 +21,9 @@ export const server = setupServer(
   http.get("/api/v1/me", () => HttpResponse.json(ravi)),
   // No profile yet, unless a test says otherwise.
   http.get("/api/v1/profiles", () => HttpResponse.json([])),
-  // No interviews and no job boards, unless a test says otherwise.
+  // No interviews, follow-ups or job boards, unless a test says otherwise.
   http.get("/api/v1/interviews", () => HttpResponse.json({ items: [] })),
+  http.get("/api/v1/follow-ups", () => HttpResponse.json({ items: [] })),
   http.get("/api/v1/sources/health", () => HttpResponse.json([])),
 );
 beforeAll(() => server.listen({ onUnhandledFrame: "error" }));

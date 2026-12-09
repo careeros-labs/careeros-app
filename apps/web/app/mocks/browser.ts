@@ -4,6 +4,7 @@ import type {
   ApplicationOut,
   ApplicationUpdateIn,
   ContactDetails,
+  FollowUpOut,
   Health,
   FitOut,
   JobDetail,
@@ -23,6 +24,7 @@ import { PROFILE } from "./profile";
 import { roundsApi } from "./rounds";
 import { SOURCES } from "./sources";
 import { makeSavedSearch } from "./saved-searches";
+import { makeEvent, timelineApi } from "./timeline";
 import { CONTRACT_JOB, JOBS as TEST_JOBS, searchPage } from "./jobs";
 
 const JOBS = [...TEST_JOBS, CONTRACT_JOB];
@@ -43,6 +45,30 @@ let profiles: ProfileOut[] = [];
 const rounds = roundsApi((id) => [...saved.values()].find((a) => a.id === id)?.job);
 // Like saved jobs: only in this page's memory.
 let searches: SavedSearchOut[] = [];
+const timeline = timelineApi();
+const QUIET = new Set(["follow_up_sent", "reply_received", "follow_up_snoozed"]);
+
+// shortcut: no clock here. Applied counts as quiet for weeks and Screening as due for a follow-up,
+// until the timeline has a follow-up, a reply or a snooze; the real API counts the days.
+function followUps(): FollowUpOut[] {
+  return [...saved.values()].flatMap((a) => {
+    const reason =
+      a.stage === "applied" ? "maybe_ghosted" : a.stage === "screening" ? "follow_up" : null;
+    const answered = timeline.events.get(a.id)?.some((e) => QUIET.has(e.type));
+    if (!reason || answered) return [];
+    const at = a.stage_changed_at;
+    return [
+      {
+        application_id: a.id,
+        stage: a.stage,
+        job: a.job,
+        reason,
+        due_on: at.slice(0, 10),
+        last_activity_at: at,
+      },
+    ];
+  });
+}
 let preferences: PreferencesOutput | null = null;
 let contact: ContactDetails = { phone_consent: false };
 
@@ -164,6 +190,14 @@ export const worker = setupWorker(
     );
     return HttpResponse.json(applicationPage(items));
   }),
+  http.get("/api/v1/applications/:id", ({ params }) => {
+    const current = [...saved.values()].find((a) => a.id === params.id);
+    return current
+      ? HttpResponse.json(current)
+      : HttpResponse.json({ error: { code: "not_found", message: "" } }, { status: 404 });
+  }),
+  ...timeline.handlers,
+  http.get("/api/v1/follow-ups", () => HttpResponse.json({ items: followUps() })),
   http.patch("/api/v1/applications/:id", async ({ request, params }) => {
     const current = [...saved.values()].find((a) => a.id === params.id);
     if (!current)
@@ -174,6 +208,16 @@ export const worker = setupWorker(
     const { stage } = (await request.json()) as ApplicationUpdateIn;
     const next = { ...current, stage, version: current.version + 1 };
     saved.set(current.job.id, next);
+    timeline.add(
+      current.id,
+      makeEvent({
+        id: crypto.randomUUID(),
+        type: "stage_changed",
+        at: new Date().toISOString(),
+        from_stage: current.stage,
+        to_stage: stage,
+      }),
+    );
     return HttpResponse.json(next);
   }),
   http.get("/api/v1/profiles", () => HttpResponse.json(profiles)),
