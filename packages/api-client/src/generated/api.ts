@@ -1078,7 +1078,7 @@ export const RtrInTaxTerm = {
 } as const;
 
 export interface RtrIn {
-  /** The vendor asked for every job at this client */
+  /** The vendor asked for every job at a client */
   blanket?: boolean;
   end_client?: string | null;
   /** Default: 90 days after signed_at */

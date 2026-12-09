@@ -23,10 +23,10 @@ class RtrIn(RtrCheckIn):
     prime_vendor: Name | None = None
     rate_per_hour: Annotated[Decimal | None, Field(ge=0, le=10000, decimal_places=2)] = None
     tax_term: RtrTaxTerm | None = None
-    signed_at: datetime | None = Field(None, description="Default: now")
-    expires_on: date | None = Field(None, description="Default: 90 days after signed_at")
+    signed_at: datetime | None = Field(default=None, description="Default: now")
+    expires_on: date | None = Field(default=None, description="Default: 90 days after signed_at")
     rtr_text: Annotated[str | None, Field(max_length=20000)] = None
-    blanket: bool = Field(False, description="The vendor asked for every job at this client")
+    blanket: bool = Field(default=False, description="The vendor asked for every job at a client")
     notes: Annotated[str | None, Field(max_length=2000)] = None
     override_reason: Annotated[
         str | None,

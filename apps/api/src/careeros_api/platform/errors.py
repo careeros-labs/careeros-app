@@ -126,6 +126,17 @@ class FastLaneTakenError(AppError):
     message = "Another saved search is your Fast lane. Turn that one off first."
 
 
+class RtrConflictError(AppError):
+    """details: rtr_id, vendor, end_client, signed_at of the RTR that already holds the opening."""
+
+    status = 409
+    code = "rtr_conflict"
+    message = (
+        "Another vendor already holds your RTR for this opening. "
+        "A second submission can get you rejected."
+    )
+
+
 class InvalidVersionError(AppError):
     status = 422
     code = "validation_failed"
