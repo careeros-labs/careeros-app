@@ -93,6 +93,10 @@ export interface ApplicationUpdateIn {
   stage: ApplicationUpdateInStage;
 }
 
+export interface BodyUploadResume {
+  file: Blob | File;
+}
+
 export type CompanyOutKind = typeof CompanyOutKind[keyof typeof CompanyOutKind];
 
 
@@ -355,6 +359,206 @@ export const PostedWithin = {
   NUMBER_7: 7,
   NUMBER_14: 14,
 } as const;
+
+export type PreferencesInputEmploymentTypesItem = typeof PreferencesInputEmploymentTypesItem[keyof typeof PreferencesInputEmploymentTypesItem];
+
+
+export const PreferencesInputEmploymentTypesItem = {
+  full_time: 'full_time',
+  part_time: 'part_time',
+  contract: 'contract',
+  contract_to_hire: 'contract_to_hire',
+  temporary: 'temporary',
+  internship: 'internship',
+} as const;
+
+export type PreferencesInputTaxTermsItem = typeof PreferencesInputTaxTermsItem[keyof typeof PreferencesInputTaxTermsItem];
+
+
+export const PreferencesInputTaxTermsItem = {
+  w2: 'w2',
+  c2c: 'c2c',
+  NUMBER_1099: '1099',
+  w2_only: 'w2_only',
+  no_c2c: 'no_c2c',
+  corp_to_corp_ok: 'corp_to_corp_ok',
+} as const;
+
+export type PreferencesInputWorkplace = typeof PreferencesInputWorkplace[keyof typeof PreferencesInputWorkplace] | null;
+
+
+export const PreferencesInputWorkplace = {
+  onsite_or_remote: 'onsite_or_remote',
+  onsite_preferred: 'onsite_preferred',
+  remote_preferred: 'remote_preferred',
+  remote_only: 'remote_only',
+} as const;
+
+export type RateFloorInputPeriod = typeof RateFloorInputPeriod[keyof typeof RateFloorInputPeriod];
+
+
+export const RateFloorInputPeriod = {
+  hour: 'hour',
+  day: 'day',
+  week: 'week',
+  month: 'month',
+  year: 'year',
+  unknown: 'unknown',
+} as const;
+
+/**
+ * The lowest pay the user will consider, for one period. Money is Decimal, never float.
+ */
+export interface RateFloorInput {
+  amount: number | string;
+  /** @pattern ^[A-Z]{3}$ */
+  currency: string;
+  period: RateFloorInputPeriod;
+}
+
+export interface PreferencesInput {
+  /** @maxItems 6 */
+  employment_types?: PreferencesInputEmploymentTypesItem[];
+  /**
+     * @maxItems 20
+     * @items.minLength 1
+     * @items.maxLength 100
+     */
+  places?: string[];
+  rate_floor?: RateFloorInput | null;
+  /**
+     * @maxItems 100
+     * @items.minLength 1
+     * @items.maxLength 100
+     */
+  skills?: string[];
+  /** @maxItems 6 */
+  tax_terms?: PreferencesInputTaxTermsItem[];
+  /**
+     * @maxItems 20
+     * @items.minLength 1
+     * @items.maxLength 100
+     */
+  titles?: string[];
+  workplace?: PreferencesInputWorkplace;
+}
+
+export type PreferencesOutputEmploymentTypesItem = typeof PreferencesOutputEmploymentTypesItem[keyof typeof PreferencesOutputEmploymentTypesItem];
+
+
+export const PreferencesOutputEmploymentTypesItem = {
+  full_time: 'full_time',
+  part_time: 'part_time',
+  contract: 'contract',
+  contract_to_hire: 'contract_to_hire',
+  temporary: 'temporary',
+  internship: 'internship',
+} as const;
+
+export type PreferencesOutputTaxTermsItem = typeof PreferencesOutputTaxTermsItem[keyof typeof PreferencesOutputTaxTermsItem];
+
+
+export const PreferencesOutputTaxTermsItem = {
+  w2: 'w2',
+  c2c: 'c2c',
+  NUMBER_1099: '1099',
+  w2_only: 'w2_only',
+  no_c2c: 'no_c2c',
+  corp_to_corp_ok: 'corp_to_corp_ok',
+} as const;
+
+export type PreferencesOutputWorkplace = typeof PreferencesOutputWorkplace[keyof typeof PreferencesOutputWorkplace] | null;
+
+
+export const PreferencesOutputWorkplace = {
+  onsite_or_remote: 'onsite_or_remote',
+  onsite_preferred: 'onsite_preferred',
+  remote_preferred: 'remote_preferred',
+  remote_only: 'remote_only',
+} as const;
+
+export type RateFloorOutputPeriod = typeof RateFloorOutputPeriod[keyof typeof RateFloorOutputPeriod];
+
+
+export const RateFloorOutputPeriod = {
+  hour: 'hour',
+  day: 'day',
+  week: 'week',
+  month: 'month',
+  year: 'year',
+  unknown: 'unknown',
+} as const;
+
+/**
+ * The lowest pay the user will consider, for one period. Money is Decimal, never float.
+ */
+export interface RateFloorOutput {
+  amount: string;
+  /** @pattern ^[A-Z]{3}$ */
+  currency: string;
+  period: RateFloorOutputPeriod;
+}
+
+export interface PreferencesOutput {
+  /** @maxItems 6 */
+  employment_types?: PreferencesOutputEmploymentTypesItem[];
+  /**
+     * @maxItems 20
+     * @items.minLength 1
+     * @items.maxLength 100
+     */
+  places?: string[];
+  rate_floor?: RateFloorOutput | null;
+  /**
+     * @maxItems 100
+     * @items.minLength 1
+     * @items.maxLength 100
+     */
+  skills?: string[];
+  /** @maxItems 6 */
+  tax_terms?: PreferencesOutputTaxTermsItem[];
+  /**
+     * @maxItems 20
+     * @items.minLength 1
+     * @items.maxLength 100
+     */
+  titles?: string[];
+  workplace?: PreferencesOutputWorkplace;
+}
+
+export interface ProfileIn {
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  name: string;
+}
+
+export interface ProfileOut {
+  created_at: string;
+  id: string;
+  is_default: boolean;
+  name: string;
+}
+
+export interface ResumeLine {
+  n: number;
+  text: string;
+}
+
+export interface ResumeLinesOut {
+  lines: ResumeLine[];
+}
+
+export interface ResumeOut {
+  content_type: string;
+  created_at: string;
+  filename: string;
+  id: string;
+  line_count: number;
+  scanned: boolean;
+  size_bytes: number;
+}
 
 export type ListApplicationsParams = {
   stage?: ('saved' | 'applied' | 'submitted_by_vendor' | 'screening' | 'assessment' | 'interview' | 'offer' | 'negotiating' | 'accepted' | 'rejected' | 'withdrawn' | 'ghosted')[] | null;
@@ -1194,6 +1398,633 @@ export function useGetMe<TData = Awaited<ReturnType<typeof getMe>>, TError = Err
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetMeQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListProfilesUrl = () => {
+
+
+
+
+  return `/api/v1/profiles`
+}
+
+/**
+ * @summary List Profiles
+ */
+export const listProfiles = async ( options?: Parameters<typeof apiFetch>[1]): Promise<ProfileOut[]> => {
+
+  return apiFetch<ProfileOut[]>(getListProfilesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListProfilesQueryKey = () => {
+    return [
+    `/api/v1/profiles`
+    ] as const;
+    }
+
+
+export const getListProfilesQueryOptions = <TData = Awaited<ReturnType<typeof listProfiles>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listProfiles>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListProfilesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listProfiles>>> = ({ signal }) => listProfiles({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listProfiles>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListProfilesQueryResult = NonNullable<Awaited<ReturnType<typeof listProfiles>>>
+export type ListProfilesQueryError = ErrorOut
+
+
+/** @summary List Profiles */
+export function useListProfiles<TData = Awaited<ReturnType<typeof listProfiles>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listProfiles>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listProfiles>>,
+          TError,
+          Awaited<ReturnType<typeof listProfiles>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Profiles */
+export function useListProfiles<TData = Awaited<ReturnType<typeof listProfiles>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listProfiles>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listProfiles>>,
+          TError,
+          Awaited<ReturnType<typeof listProfiles>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Profiles */
+export function useListProfiles<TData = Awaited<ReturnType<typeof listProfiles>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listProfiles>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Profiles */
+export function useListProfiles<TData = Awaited<ReturnType<typeof listProfiles>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listProfiles>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListProfilesQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateProfileUrl = () => {
+
+
+
+
+  return `/api/v1/profiles`
+}
+
+/**
+ * @summary Create Profile
+ */
+export const createProfile = async (profileIn: ProfileIn, options?: Parameters<typeof apiFetch>[1]): Promise<ProfileOut> => {
+
+  return apiFetch<ProfileOut>(getCreateProfileUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(profileIn)
+  }
+);}
+
+
+
+
+
+export const getCreateProfileMutationKey = () => ['createProfile'] as const;
+
+export const getCreateProfileMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createProfile>>, TError,CreateProfileMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createProfile>>, TError,CreateProfileMutationVariables, TContext> => {
+
+const mutationKey = getCreateProfileMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createProfile>>, CreateProfileMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createProfile(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateProfileMutationResult = NonNullable<Awaited<ReturnType<typeof createProfile>>>
+    export type CreateProfileMutationBody = ProfileIn
+    export type CreateProfileMutationError = ErrorOut
+    export type CreateProfileMutationVariables = {data: ProfileIn}
+
+    /** @summary Create Profile */
+export const useCreateProfile = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createProfile>>, TError,CreateProfileMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createProfile>>,
+        TError,
+        CreateProfileMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateProfileMutationOptions(options), queryClient);
+    }
+
+export const getGetPreferencesUrl = (profileId: string,) => {
+
+
+
+
+  return `/api/v1/profiles/${profileId}/preferences`
+}
+
+/**
+ * @summary Get Preferences
+ */
+export const getPreferences = async (profileId: string, options?: Parameters<typeof apiFetch>[1]): Promise<PreferencesOutput> => {
+
+  return apiFetch<PreferencesOutput>(getGetPreferencesUrl(profileId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPreferencesQueryKey = (profileId: string,) => {
+    return [
+    `/api/v1/profiles/${profileId}/preferences`
+    ] as const;
+    }
+
+
+export const getGetPreferencesQueryOptions = <TData = Awaited<ReturnType<typeof getPreferences>>, TError = ErrorOut>(profileId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPreferences>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPreferencesQueryKey(profileId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPreferences>>> = ({ signal }) => getPreferences(profileId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: profileId !== null && profileId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPreferences>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetPreferencesQueryResult = NonNullable<Awaited<ReturnType<typeof getPreferences>>>
+export type GetPreferencesQueryError = ErrorOut
+
+
+/** @summary Get Preferences */
+export function useGetPreferences<TData = Awaited<ReturnType<typeof getPreferences>>, TError = ErrorOut>(
+ profileId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPreferences>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPreferences>>,
+          TError,
+          Awaited<ReturnType<typeof getPreferences>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Preferences */
+export function useGetPreferences<TData = Awaited<ReturnType<typeof getPreferences>>, TError = ErrorOut>(
+ profileId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPreferences>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPreferences>>,
+          TError,
+          Awaited<ReturnType<typeof getPreferences>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Preferences */
+export function useGetPreferences<TData = Awaited<ReturnType<typeof getPreferences>>, TError = ErrorOut>(
+ profileId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPreferences>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Preferences */
+export function useGetPreferences<TData = Awaited<ReturnType<typeof getPreferences>>, TError = ErrorOut>(
+ profileId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPreferences>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetPreferencesQueryOptions(profileId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getPutPreferencesUrl = (profileId: string,) => {
+
+
+
+
+  return `/api/v1/profiles/${profileId}/preferences`
+}
+
+/**
+ * @summary Put Preferences
+ */
+export const putPreferences = async (profileId: string,
+    preferencesInput: PreferencesInput, options?: Parameters<typeof apiFetch>[1]): Promise<PreferencesOutput> => {
+
+  return apiFetch<PreferencesOutput>(getPutPreferencesUrl(profileId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(preferencesInput)
+  }
+);}
+
+
+
+
+
+export const getPutPreferencesMutationKey = () => ['putPreferences'] as const;
+
+export const getPutPreferencesMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putPreferences>>, TError,PutPreferencesMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof putPreferences>>, TError,PutPreferencesMutationVariables, TContext> => {
+
+const mutationKey = getPutPreferencesMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof putPreferences>>, PutPreferencesMutationVariables> = (props) => {
+          const {profileId,data} = props ?? {};
+
+          return  putPreferences(profileId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PutPreferencesMutationResult = NonNullable<Awaited<ReturnType<typeof putPreferences>>>
+    export type PutPreferencesMutationBody = PreferencesInput
+    export type PutPreferencesMutationError = ErrorOut
+    export type PutPreferencesMutationVariables = {profileId: string;data: PreferencesInput}
+
+    /** @summary Put Preferences */
+export const usePutPreferences = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putPreferences>>, TError,PutPreferencesMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof putPreferences>>,
+        TError,
+        PutPreferencesMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPutPreferencesMutationOptions(options), queryClient);
+    }
+
+export const getListResumesUrl = () => {
+
+
+
+
+  return `/api/v1/resumes`
+}
+
+/**
+ * @summary List Resumes
+ */
+export const listResumes = async ( options?: Parameters<typeof apiFetch>[1]): Promise<ResumeOut[]> => {
+
+  return apiFetch<ResumeOut[]>(getListResumesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListResumesQueryKey = () => {
+    return [
+    `/api/v1/resumes`
+    ] as const;
+    }
+
+
+export const getListResumesQueryOptions = <TData = Awaited<ReturnType<typeof listResumes>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listResumes>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListResumesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listResumes>>> = ({ signal }) => listResumes({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listResumes>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListResumesQueryResult = NonNullable<Awaited<ReturnType<typeof listResumes>>>
+export type ListResumesQueryError = ErrorOut
+
+
+/** @summary List Resumes */
+export function useListResumes<TData = Awaited<ReturnType<typeof listResumes>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listResumes>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listResumes>>,
+          TError,
+          Awaited<ReturnType<typeof listResumes>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Resumes */
+export function useListResumes<TData = Awaited<ReturnType<typeof listResumes>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listResumes>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listResumes>>,
+          TError,
+          Awaited<ReturnType<typeof listResumes>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Resumes */
+export function useListResumes<TData = Awaited<ReturnType<typeof listResumes>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listResumes>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Resumes */
+export function useListResumes<TData = Awaited<ReturnType<typeof listResumes>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listResumes>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListResumesQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUploadResumeUrl = () => {
+
+
+
+
+  return `/api/v1/resumes`
+}
+
+/**
+ * PDF or DOCX up to 10 MB. 201 for a new file; 200 when the same file was uploaded before.
+ * @summary Upload Resume
+ */
+export const uploadResume = async (bodyUploadResume: BodyUploadResume, options?: Parameters<typeof apiFetch>[1]): Promise<ResumeOut> => {
+    const formData = new FormData();
+formData.append(`file`, bodyUploadResume.file);
+
+  return apiFetch<ResumeOut>(getUploadResumeUrl(),
+  {
+    ...options,
+    method: 'POST'
+    ,
+    body: formData
+  }
+);}
+
+
+
+
+
+export const getUploadResumeMutationKey = () => ['uploadResume'] as const;
+
+export const getUploadResumeMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadResume>>, TError,UploadResumeMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof uploadResume>>, TError,UploadResumeMutationVariables, TContext> => {
+
+const mutationKey = getUploadResumeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof uploadResume>>, UploadResumeMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  uploadResume(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UploadResumeMutationResult = NonNullable<Awaited<ReturnType<typeof uploadResume>>>
+    export type UploadResumeMutationBody = BodyUploadResume
+    export type UploadResumeMutationError = ErrorOut
+    export type UploadResumeMutationVariables = {data: BodyUploadResume}
+
+    /**
+ * PDF or DOCX up to 10 MB. 201 for a new file; 200 when the same file was uploaded before.
+ * @summary Upload Resume
+ */
+export const useUploadResume = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadResume>>, TError,UploadResumeMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof uploadResume>>,
+        TError,
+        UploadResumeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUploadResumeMutationOptions(options), queryClient);
+    }
+
+export const getGetResumeLinesUrl = (resumeId: string,) => {
+
+
+
+
+  return `/api/v1/resumes/${resumeId}/lines`
+}
+
+/**
+ * @summary Get Resume Lines
+ */
+export const getResumeLines = async (resumeId: string, options?: Parameters<typeof apiFetch>[1]): Promise<ResumeLinesOut> => {
+
+  return apiFetch<ResumeLinesOut>(getGetResumeLinesUrl(resumeId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetResumeLinesQueryKey = (resumeId: string,) => {
+    return [
+    `/api/v1/resumes/${resumeId}/lines`
+    ] as const;
+    }
+
+
+export const getGetResumeLinesQueryOptions = <TData = Awaited<ReturnType<typeof getResumeLines>>, TError = ErrorOut>(resumeId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getResumeLines>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetResumeLinesQueryKey(resumeId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getResumeLines>>> = ({ signal }) => getResumeLines(resumeId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: resumeId !== null && resumeId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getResumeLines>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetResumeLinesQueryResult = NonNullable<Awaited<ReturnType<typeof getResumeLines>>>
+export type GetResumeLinesQueryError = ErrorOut
+
+
+/** @summary Get Resume Lines */
+export function useGetResumeLines<TData = Awaited<ReturnType<typeof getResumeLines>>, TError = ErrorOut>(
+ resumeId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getResumeLines>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getResumeLines>>,
+          TError,
+          Awaited<ReturnType<typeof getResumeLines>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Resume Lines */
+export function useGetResumeLines<TData = Awaited<ReturnType<typeof getResumeLines>>, TError = ErrorOut>(
+ resumeId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getResumeLines>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getResumeLines>>,
+          TError,
+          Awaited<ReturnType<typeof getResumeLines>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Resume Lines */
+export function useGetResumeLines<TData = Awaited<ReturnType<typeof getResumeLines>>, TError = ErrorOut>(
+ resumeId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getResumeLines>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Resume Lines */
+export function useGetResumeLines<TData = Awaited<ReturnType<typeof getResumeLines>>, TError = ErrorOut>(
+ resumeId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getResumeLines>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetResumeLinesQueryOptions(resumeId,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
