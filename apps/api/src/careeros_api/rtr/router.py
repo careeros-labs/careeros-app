@@ -3,10 +3,10 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header, Query, Request
+from fastapi import APIRouter, Depends, Header, Query, Request, Response
 
 from careeros_api.identity import Principal, signed_in, signed_in_write
-from careeros_api.platform.errors import ErrorOut, IdempotencyKeyRequiredError
+from careeros_api.platform.errors import ErrorOut, IdempotencyKeyRequiredError, NotBuiltError
 from careeros_api.platform.pagination import DEFAULT_LIMIT, MAX_LIMIT
 from careeros_api.rtr import service
 from careeros_api.rtr.schemas import (
@@ -59,6 +59,25 @@ async def list_rtrs(
         cursor,
         limit,
     )
+
+
+@router.get(
+    "/export.csv",
+    operation_id="exportRtrs",
+    response_class=Response,
+    responses={
+        200: {
+            "description": "Every RTR as CSV (UTF-8 with BOM, CRLF), newest signed first",
+            "content": {"text/csv": {"schema": {"type": "string"}}},
+        },
+        501: {"model": ErrorOut},
+    },
+)
+async def export_rtrs(who: Reader) -> Response:
+    """Every RTR of the workspace with its text and notes, for the user's own records. Times are
+    UTC. A cell that starts with = + - @, a tab or a line break gets a leading ' so Excel never
+    runs it."""
+    raise NotBuiltError
 
 
 @router.post("", operation_id="createRtr", status_code=201)

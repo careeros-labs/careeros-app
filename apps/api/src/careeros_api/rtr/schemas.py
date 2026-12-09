@@ -74,3 +74,7 @@ class RtrCheckOut(BaseModel):
     blocked: bool = Field(
         description="A holder has the same job or opening: logging another vendor is refused"
     )
+    vendor_avoided: bool = Field(
+        default=False, description="The user marked this vendor avoid; a warning, never a block"
+    )
+    avoid_reason: str | None = None
