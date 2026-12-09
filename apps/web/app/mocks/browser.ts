@@ -18,6 +18,7 @@ import type {
   SavedSearchIn,
   SavedSearchOut,
   SavedSearchPatch,
+  SkillIn,
 } from "@careeros/api-client";
 import { HttpResponse, http } from "msw";
 import { setupWorker } from "msw/browser";
@@ -80,6 +81,8 @@ function followUps(): FollowUpOut[] {
 }
 let preferences: PreferencesOutput | null = null;
 let contact: ContactDetails = { phone_consent: false };
+// Skills added with "I have this"; only in this page's memory.
+let mySkills: string[] = [];
 
 // shortcut: a tiny stand-in for the backend's fit, only the C2C pay floor; enough to show the screens.
 function fitFor(job: JobDetail): FitOut | null {
@@ -114,6 +117,22 @@ function withApplication(job: JobDetail): JobDetail {
     ...job,
     fit: fitFor(job),
     my_application: application ? { id: application.id, stage: application.stage } : null,
+    skills: withMySkills(job.skills),
+  };
+}
+
+// shortcut: the mock only marks skills added with "I have this"; the API also reads your profile.
+function withMySkills(skills: JobDetail["skills"]): JobDetail["skills"] {
+  const mine = new Set(mySkills.map((s) => s.toLowerCase()));
+  const required = skills.required.map((s) => ({
+    ...s,
+    have: s.have || mine.has(s.name.toLowerCase()),
+  }));
+  const have = required.filter((s) => s.have).length;
+  return {
+    ...skills,
+    required,
+    summary: `You match ${have} of ${required.length} required skills.`,
   };
 }
 
@@ -307,6 +326,15 @@ export const worker = setupWorker(
     );
   }),
   http.get("/api/v1/profiles", () => HttpResponse.json(profiles)),
+  http.post("/api/v1/profiles/default/skills", async ({ request }) => {
+    if (profiles.length === 0) {
+      return HttpResponse.json({ error: { code: "not_found", message: "" } }, { status: 404 });
+    }
+    const { skill } = (await request.json()) as SkillIn;
+    if (!mySkills.some((s) => s.toLowerCase() === skill.toLowerCase()))
+      mySkills = [...mySkills, skill];
+    return HttpResponse.json({ skills: mySkills });
+  }),
   http.post("/api/v1/profiles", () => {
     profiles = [PROFILE];
     return HttpResponse.json(PROFILE, { status: 201 });
