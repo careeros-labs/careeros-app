@@ -5,7 +5,7 @@ approved as a document too."""
 from typing import Annotated, Any
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header, Request, Response
+from fastapi import APIRouter, Depends, Header, Query, Request, Response
 
 from careeros_api.identity import Principal, signed_in, signed_in_write
 from careeros_api.platform.errors import (
@@ -14,14 +14,19 @@ from careeros_api.platform.errors import (
     IdempotencyKeyRequiredError,
     InvalidVersionError,
 )
-from careeros_api.tailor import service
+from careeros_api.platform.pagination import DEFAULT_LIMIT, MAX_LIMIT
+from careeros_api.tailor import service, versions
 from careeros_api.tailor.schemas import (
     ChangeUpdateIn,
     CoverLetterIn,
     DocumentOut,
+    PinIn,
+    PinnedFor,
+    PinOut,
     TailorIn,
     TaskOut,
     TaskStarted,
+    VersionListOut,
 )
 
 router = APIRouter(
@@ -133,6 +138,67 @@ async def approve_document(
     state = request.app.state
     approved = await service.approve(state.pool, state.kek, who, document_id, _version(if_match))
     return _with_etag(response, approved)
+
+
+@router.get("/resume-versions", operation_id="listResumeVersions")
+async def list_resume_versions(
+    who: Reader,
+    request: Request,
+    limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = DEFAULT_LIMIT,
+    cursor: Annotated[str | None, Query(max_length=300)] = None,
+) -> VersionListOut:
+    """Your approved tailored resumes, the newest approval first, with what each is pinned for."""
+    return await versions.list_versions(request.app.state.pool, who, cursor, limit)
+
+
+@router.get(
+    "/documents/{document_id}/docx",
+    operation_id="downloadDocumentDocx",
+    response_class=Response,
+    responses={
+        200: {
+            "description": "The approved text as a plain one-column Word file",
+            "content": {versions.DOCX_TYPE: {"schema": {"type": "string", "format": "binary"}}},
+        },
+    },
+)
+async def download_document_docx(document_id: UUID, who: Reader, request: Request) -> Response:
+    """409 while the document is still a draft."""
+    state = request.app.state
+    name, content = await versions.word_file(state.pool, state.kek, who, document_id)
+    return Response(
+        content,
+        media_type=versions.DOCX_TYPE,
+        headers={
+            "Content-Disposition": f'attachment; filename="{name}"',
+            "Cache-Control": "no-store",
+        },
+    )
+
+
+@router.put("/documents/{document_id}/pin", operation_id="pinResumeVersion")
+async def pin_resume_version(
+    document_id: UUID, body: PinIn, who: Writer, request: Request
+) -> PinOut:
+    """Use this version for its company (or end client) from now on; it replaces an older pin.
+    409 for a draft, a cover letter, or a posting that names no end client."""
+    return await versions.pin(request.app.state.pool, who, document_id, body.on)
+
+
+@router.delete(
+    "/documents/{document_id}/pin/{on}", operation_id="unpinResumeVersion", status_code=204
+)
+async def unpin_resume_version(
+    document_id: UUID, on: PinnedFor, who: Writer, request: Request
+) -> None:
+    """204 also when it was not pinned for that."""
+    await versions.unpin(request.app.state.pool, who, document_id, on)
+
+
+@router.get("/jobs/{job_id}/resume-pins", operation_id="listJobResumePins")
+async def list_job_resume_pins(job_id: UUID, who: Reader, request: Request) -> list[PinOut]:
+    """Your pinned versions for this job's company and end client (at most one each)."""
+    return await versions.job_pins(request.app.state.pool, who, job_id)
 
 
 def _require(idempotency_key: UUID | None) -> UUID:

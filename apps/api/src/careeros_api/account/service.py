@@ -87,6 +87,7 @@ EXPORTED = {
     "tailor_runs": "tailoring.runs",
     "documents": "tailoring.documents",
     "document_changes": "tailoring.documents",
+    "resume_pins": "tailoring.pins",
 }
 
 

@@ -46,6 +46,12 @@ def norm_company(name: str | None) -> str:
     return " ".join(words)
 
 
+def end_client(text: str | None) -> str | None:
+    """'End client: Example Bank.' -> 'Example Bank'; None when the posting names none."""
+    found = _END_CLIENT.search(text or "")
+    return found[1].strip() if found else None
+
+
 def norm_title(title: str | None) -> str:
     """'Python  Developer!' -> 'python developer'."""
     return " ".join(re.sub(r"[^a-z0-9+#]+", " ", (title or "").casefold()).split())
@@ -90,8 +96,7 @@ def posting_key(url: str | None) -> str:
 def proof_keys(company: str | None, url: str, apply_url: str | None, text: str) -> frozenset[str]:
     """The keys two postings must share to be one opening (see the module rules)."""
     employer = norm_company(company)
-    client = _END_CLIENT.search(text)
-    employers = {employer, norm_company(client[1]) if client else ""} - {""}
+    employers = {employer, norm_company(end_client(text))} - {""}
     ids = req_ids(text)
     # Several ids: we cannot tell which opening it is, and using each would chain openings.
     keys = {f"req {e} {i}" for e in employers for i in ids} if len(ids) == 1 else set()

@@ -1,6 +1,7 @@
 """SQL for tailoring runs, documents and their changes. Every call runs as careeros_app inside a
 scoped transaction, so row-level security keeps each workspace to itself."""
 
+from datetime import datetime
 from typing import Any
 from uuid import UUID
 
@@ -142,6 +143,74 @@ async def set_change(
 
 async def set_document(conn: AsyncConnection, document_id: UUID, status: str) -> None:
     await conn.execute(
-        "UPDATE documents SET status = %s, version = version + 1 WHERE id = %s",
-        (status, document_id),
+        "UPDATE documents SET status = %s, version = version + 1,"
+        " approved_at = CASE WHEN %s = 'approved' THEN now() END WHERE id = %s",
+        (status, status, document_id),
     )
+
+
+_VERSION = (
+    "SELECT d.id, d.user_id, d.kind, d.job_id, d.status, coalesce(d.approved_at, d.created_at)"
+    " AS approved_at, j.title AS job_title, c.name AS company, j.raw_text,"
+    " coalesce((SELECT array_agg(p.pinned_for ORDER BY p.pinned_for) FROM resume_pins p"
+    "   WHERE p.document_id = d.id), '{}') AS pinned_for"
+    " FROM documents d JOIN jobs j ON j.id = d.job_id LEFT JOIN companies c ON c.id = j.company_id"
+)
+
+
+async def versions(
+    conn: AsyncConnection, user_id: UUID, after: tuple[datetime, UUID] | None, limit: int
+) -> list[dict[str, Any]]:
+    """The person's approved and sent resumes, the newest approval first."""
+    page = " AND (coalesce(d.approved_at, d.created_at), d.id) < (%s, %s)" if after else ""
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(
+            _VERSION + " WHERE d.user_id = %s AND d.kind = 'resume'"
+            " AND d.status IN ('approved', 'sent')"
+            + page
+            + " ORDER BY coalesce(d.approved_at, d.created_at) DESC, d.id DESC LIMIT %s",
+            (user_id, *(after or ()), limit),
+        )
+        return await cur.fetchall()
+
+
+async def version(conn: AsyncConnection, document_id: UUID) -> dict[str, Any] | None:
+    return await _one(conn, _VERSION + " WHERE d.id = %s", (document_id,))
+
+
+async def pin(conn: AsyncConnection, row: dict[str, Any]) -> None:
+    """Pinning another version for the same company or end client moves the pin to it."""
+    await conn.execute(
+        "INSERT INTO resume_pins (workspace_id, user_id, document_id, pinned_for, name_key)"
+        " VALUES (%(workspace_id)s, %(user_id)s, %(document_id)s, %(on)s, %(key)s)"
+        " ON CONFLICT (workspace_id, user_id, pinned_for, name_key)"
+        " DO UPDATE SET document_id = EXCLUDED.document_id, pinned_at = now()",
+        row,
+    )
+
+
+async def unpin(conn: AsyncConnection, document_id: UUID, on: str) -> None:
+    await conn.execute(
+        "DELETE FROM resume_pins WHERE document_id = %s AND pinned_for = %s", (document_id, on)
+    )
+
+
+async def all_pins(conn: AsyncConnection) -> list[dict[str, Any]]:
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(
+            "SELECT document_id, pinned_for, name_key, pinned_at FROM resume_pins"
+            " ORDER BY pinned_at"
+        )
+        return await cur.fetchall()
+
+
+async def pins(conn: AsyncConnection, company_key: str, client_key: str) -> list[dict[str, Any]]:
+    """The person's pins for these names (row-level security keeps them to the person)."""
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(
+            "SELECT document_id, pinned_for FROM resume_pins"
+            " WHERE (pinned_for = 'company' AND name_key = %s)"
+            " OR (pinned_for = 'end_client' AND name_key = %s) ORDER BY pinned_for",
+            (company_key, client_key),
+        )
+        return await cur.fetchall()

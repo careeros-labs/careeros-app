@@ -1,0 +1,110 @@
+"""Resume versions: approved tailored resumes, their Word file, and pins.
+
+A pin says "use this version for this company" (or this end client), so a recruiter who sees the
+person twice sees the same resume. Pins are kept by the normalised name ("Acme, Inc." = "ACME").
+"""
+
+import io
+import re
+from contextlib import AbstractAsyncContextManager
+from typing import Any
+from uuid import UUID
+
+import docx
+from psycopg import AsyncConnection
+from psycopg_pool import AsyncConnectionPool
+
+from careeros_api.identity import Principal
+from careeros_api.jobs.repo import get_job
+from careeros_api.jobs.requisitions import end_client, norm_company
+from careeros_api.platform.crypto import Kek
+from careeros_api.platform.db import scoped_tx
+from careeros_api.platform.errors import ConflictError, NotFoundError
+from careeros_api.platform.pagination import read_cursor, write_cursor
+from careeros_api.tailor import repo, service
+from careeros_api.tailor.schemas import PinnedFor, PinOut, VersionListOut, VersionOut
+
+DOCX_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+
+
+async def list_versions(
+    pool: AsyncConnectionPool, who: Principal, cursor: str | None, limit: int
+) -> VersionListOut:
+    after = read_cursor(cursor) if cursor else None
+    async with _tx(pool, who) as conn:
+        rows = await repo.versions(conn, who.user_id, after, limit + 1)
+    last = rows[limit - 1] if len(rows) > limit else None
+    return VersionListOut(
+        items=[
+            VersionOut(**r, document_id=r["id"], end_client=end_client(r["raw_text"]))
+            for r in rows[:limit]
+        ],
+        next_cursor=write_cursor(last["approved_at"], last["id"]) if last else None,
+    )
+
+
+async def word_file(
+    pool: AsyncConnectionPool, kek: Kek, who: Principal, document_id: UUID
+) -> tuple[str, bytes]:
+    """(file name, .docx bytes): one plain paragraph per approved line; no tables, columns or
+    pictures for a parser to trip on."""
+    async with _tx(pool, who) as conn:
+        found = await _mine(conn, who, document_id)
+    document = await service.get_document(pool, kek, who, document_id)
+    file = docx.Document()
+    # Word shows these in File > Info, and a recruiter may too.
+    file.core_properties.author = file.core_properties.comments = file.core_properties.title = ""
+    for line in document.lines:
+        file.add_paragraph(line.text)
+    out = io.BytesIO()
+    file.save(out)
+    words = f"{found['company'] or ''} {found['job_title']} {document.kind.replace('_', ' ')}"
+    return "-".join(re.findall(r"[A-Za-z0-9]+", words))[:120] + ".docx", out.getvalue()
+
+
+async def pin(
+    pool: AsyncConnectionPool, who: Principal, document_id: UUID, on: PinnedFor
+) -> PinOut:
+    async with _tx(pool, who) as conn:
+        found = await _mine(conn, who, document_id)
+        name = found["company"] if on == "company" else end_client(found["raw_text"])
+        if name is None or not norm_company(name) or found["kind"] != "resume":
+            raise ConflictError  # a letter, or a posting that names no end client
+        row = {"workspace_id": who.workspace_id, "user_id": who.user_id, "on": on}
+        await repo.pin(conn, row | {"document_id": document_id, "key": norm_company(name)})
+    return PinOut(document_id=document_id, on=on, name=name)
+
+
+async def unpin(pool: AsyncConnectionPool, who: Principal, document_id: UUID, on: str) -> None:
+    async with _tx(pool, who) as conn:
+        await _mine(conn, who, document_id)
+        await repo.unpin(conn, document_id, on)
+
+
+async def job_pins(pool: AsyncConnectionPool, who: Principal, job_id: UUID) -> list[PinOut]:
+    """The person's pinned versions for this job's company or end client, for the tailor screen."""
+    async with _tx(pool, who) as conn:
+        job = await get_job(conn, job_id)
+        if job is None:
+            raise NotFoundError
+        names = {"company": job["company_name"], "end_client": end_client(job["raw_text"])}
+        keys = (norm_company(names["company"]), norm_company(names["end_client"]))
+        found = await repo.pins(conn, *keys)
+    return [
+        PinOut(document_id=p["document_id"], on=p["pinned_for"], name=names[p["pinned_for"]])
+        for p in found
+    ]
+
+
+async def _mine(conn: AsyncConnection, who: Principal, document_id: UUID) -> dict[str, Any]:
+    """The person's own approved or sent document; 404 for anyone else's, 409 for a draft."""
+    found = await repo.version(conn, document_id)
+    if found is None or found["user_id"] != who.user_id:
+        raise NotFoundError
+    if found["status"] == "draft":
+        raise ConflictError
+    return found
+
+
+def _tx(pool: AsyncConnectionPool, who: Principal) -> AbstractAsyncContextManager[AsyncConnection]:
+    return scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id)
