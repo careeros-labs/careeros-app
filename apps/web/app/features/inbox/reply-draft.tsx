@@ -70,6 +70,16 @@ export function ReplyDraft({ mail }: { mail: MailMessageOut }) {
               className="rounded-xl border border-line-strong bg-surface px-3 py-2 font-sans"
             />
           </label>
+          {draft.data.hints.length > 0 && (
+            <div className="text-small">
+              <p>For you only (not in the draft):</p>
+              <ul className="list-disc pl-5">
+                {draft.data.hints.map((hint) => (
+                  <li key={hint.text}>{hint.text}</li>
+                ))}
+              </ul>
+            </div>
+          )}
           {draft.data.used.length > 0 && (
             <div className="text-small text-muted">
               <p>Filled in from:</p>

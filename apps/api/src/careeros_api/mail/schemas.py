@@ -126,6 +126,11 @@ class MailDraftIn(BaseModel):
     interested: bool = Field(True, description="False: a polite no that shares nothing else")
 
 
+class MailDraftHint(BaseModel):
+    field: Literal["rate"]
+    text: str = Field(description="For the person only, e.g. their floor; never in the draft")
+
+
 class MailDraftOut(BaseModel):
     """A reply to copy; CareerOS never sends it and does not keep it. Plain text."""
 
@@ -133,3 +138,7 @@ class MailDraftOut(BaseModel):
         description='Gaps the person must fill read "[please fill: ...]"; nothing is guessed'
     )
     used: list[str] = Field(description="What was filled in from the person's data, in plain words")
+    hints: list[MailDraftHint] = Field(
+        description="Shown next to the draft to help fill a gap, e.g. the rate floor for the job's"
+        " tax term; the draft never states the floor"
+    )

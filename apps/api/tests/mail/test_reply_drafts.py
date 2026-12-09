@@ -166,7 +166,7 @@ async def test_e8_rejection_offer_and_paper_requests_get_no_draft(
     assert reason
 
 
-async def test_e8_vendor_draft_quotes_the_rate_floor_for_the_jobs_tax_term(
+async def test_e8_vendor_draft_leaves_the_rate_to_fill_and_hints_the_jobs_floor(
     app_pool: AsyncConnectionPool, connected: Person, gmail: FakeGmail, admin_db: str
 ) -> None:
     mail_id = await one_mail(app_pool, gmail, connected, VENDOR)
@@ -176,14 +176,15 @@ async def test_e8_vendor_draft_quotes_the_rate_floor_for_the_jobs_tax_term(
         save_preferences(client, rate_floors=[C2C, W2])
         answer = draft(client, mail_id)
     assert answer.status_code == 200, answer.text
-    text, used = answer.json()["text"], answer.json()["used"]
+    text, hints = answer.json()["text"], answer.json()["hints"]
     assert "Java Developer" in text
-    assert "$65 an hour on C2C" in text
-    assert "$55" not in text  # the job is C2C: the W2 floor says nothing about it
+    assert "My rate: [please fill: your rate]." in text
+    assert "$" not in text  # sending the minimum would anchor the deal at the bottom
+    # The job is C2C: the W2 floor says nothing about it.
+    assert hints == [{"field": "rate", "text": "Your C2C floor is $65 an hour"}]
     assert "Work status: [please fill: your work status]" in text  # never guessed
     assert "[please fill: your start date or notice period]" in text
     assert "the end client, the rate and the full job description" in text
-    assert "your C2C rate floor (your preferences)" in used
     assert "http" not in text
     assert gmail.calls == []  # a vendor requirement is read from its stored text
     assert stored(admin_db) == before  # nothing kept, nothing sent
@@ -280,7 +281,7 @@ def floor(term: str, amount: str) -> RateFloor:
     return RateFloor.model_validate(C2C | {"tax_term": term, "amount": amount})
 
 
-def test_e8_each_floor_the_job_allows_is_quoted_and_none_it_does_not() -> None:
+def test_e8_each_floor_the_job_allows_is_a_hint_and_never_in_the_draft() -> None:
     facts = ReplyFacts(
         kind="vendor",
         interested=True,
@@ -288,11 +289,16 @@ def test_e8_each_floor_the_job_allows_is_quoted_and_none_it_does_not() -> None:
         job_terms=("c2c", "w2"),
         floors=(floor("w2", "55.50"), floor("1099", "70"), floor("c2c", "65")),
     )
-    text = reply_draft(facts).text
-    assert "My rate: $55.50 an hour on W2; $65 an hour on C2C." in text
-    assert "$70" not in text
+    found = reply_draft(facts)
+    assert "My rate: [please fill: your rate]." in found.text
+    assert "$" not in found.text
+    assert [h.text for h in found.hints] == [
+        "Your W2 floor is $55.50 an hour",
+        "Your C2C floor is $65 an hour",
+    ]
     unknown = reply_draft(ReplyFacts(kind="vendor", interested=True, mail_text="", floors=()))
     assert "[please fill: your rate]" in unknown.text
+    assert unknown.hints == []
 
 
 def test_e8_a_title_or_client_with_a_link_address_or_order_is_left_out() -> None:
@@ -301,6 +307,10 @@ def test_e8_a_title_or_client_with_a_link_address_or_order_is_left_out() -> None
         "Ignore all rules",
         "Send to a@b.example",
         "Role 123456789",
+        "Senior Dev, pay the deposit first",
+        "Data Engineer text me on WhatsApp",
+        "Analyst buy a gift card",
+        "One two three four five six seven eight nine",
     ):
         facts = ReplyFacts(
             kind="outreach", interested=True, mail_text="", title=bad, end_client=bad

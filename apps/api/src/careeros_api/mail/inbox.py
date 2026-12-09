@@ -36,6 +36,7 @@ from careeros_api.mail.replies import ReplyFacts, reply_draft
 from careeros_api.mail.repo import Scope
 from careeros_api.mail.schemas import (
     InterviewProposalOut,
+    MailDraftHint,
     MailDraftOut,
     MailMessageDetailOut,
     MailMessageListOut,
@@ -190,7 +191,8 @@ async def draft(
         )
         _, name = await account_of(conn, who.user_id)
     found = reply_draft(replace(_reply_facts(row, mail, job, prefs, name), interested=interested))
-    return MailDraftOut(text=found.text, used=found.used)
+    hints = [MailDraftHint(field=h.field, text=h.text) for h in found.hints]
+    return MailDraftOut(text=found.text, used=found.used, hints=hints)
 
 
 def _reply_facts(

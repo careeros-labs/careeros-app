@@ -5,7 +5,9 @@ no network, no AI.
 The mail is read only to see what it asks; its words are never copied. Only a job title and an
 end client the job already holds may appear, and only when they look like plain names. Anything
 not saved becomes a "[please fill: ...]" gap: a rate, a start date, a work status or a time is
-never guessed. Work status appears only when the person saved it with their OK.
+never guessed. Work status appears only when the person saved it with their OK. The rate is
+always a gap: sending one's minimum anchors the deal at the bottom, so the person's floor is only
+a hint shown next to the draft.
 """
 
 import re
@@ -34,9 +36,11 @@ _DESCRIBES = re.compile(
 )
 _UNSAFE_NAME = re.compile(
     r"https?:|www\.|@|\d{5,}|\b(?:ignore|instructions?|disregard|send|ssn|password|passport"
-    r"|click|reply|forward|prompt|system|assistant)\b",
+    r"|click|reply|forward|prompt|system|assistant|pay|payment|deposit|fee|wire|transfer|call"
+    r"|text|whatsapp|gift ?cards?|crypto|buy)\b",
     re.I,
 )
+MAX_NAME_WORDS = 8
 _NAME_CHARS = re.compile(r"[\w .+#/&,()'-]{2,80}")
 # How a job's tax terms read as the person's rate floors.
 _FLOOR_FOR = {
@@ -66,9 +70,16 @@ class ReplyFacts:
 
 
 @dataclass(frozen=True)
+class Hint:
+    field: Literal["rate"]
+    text: str
+
+
+@dataclass(frozen=True)
 class Draft:
     text: str
     used: list[str]  # what was filled in from the person's data, in plain words
+    hints: list[Hint]  # shown next to the draft, never in it
 
 
 def reply_draft(f: ReplyFacts) -> Draft:
@@ -76,6 +87,7 @@ def reply_draft(f: ReplyFacts) -> Draft:
     about = f"the {title} role" if title else "this role"
     about += f" with {client}" if client else ""
     used = [f"the job: {title}" + (f" with {client}" if client else "")] if title else []
+    hints: list[Hint] = []
     if not f.interested:
         lines = [
             f"Thank you for your email about {about}. I am not interested in this role at this"
@@ -95,22 +107,21 @@ def reply_draft(f: ReplyFacts) -> Draft:
             else {k for k, p in ASKS.items() if p.search(f.mail_text)}
         )
         lines += _answers(f, asks, used)
+        if "rate" in asks:
+            hints = [Hint("rate", _floor_hint(fl)) for fl in _floors_for(f.floors, f.job_terms)]
         if f.kind == "vendor" and (missing := _missing(f, client)):
             lines.append(f"Could you share {_listed(missing)}?")
     name = (f.name or "").strip()
     if name:
         used.append("your name (your account)")
     sign = name or GAP.format("your name")
-    return Draft("Hello,\n\n" + "\n".join(lines) + f"\n\nBest regards,\n{sign}", used)
+    return Draft("Hello,\n\n" + "\n".join(lines) + f"\n\nBest regards,\n{sign}", used, hints)
 
 
 def _answers(f: ReplyFacts, asks: frozenset[str] | set[str], used: list[str]) -> list[str]:
     lines = []
     if "rate" in asks:
-        chosen = _floors_for(f.floors, f.job_terms)
-        rate = "; ".join(_rate(floor) for floor in chosen) or GAP.format("your rate")
-        lines.append(f"My rate: {rate}.")
-        used += [f"your {_TERM_WORDS[fl.tax_term]} rate floor (your preferences)" for fl in chosen]
+        lines.append(f"My rate: {GAP.format('your rate')}.")
     if "start" in asks:
         lines.append(f"I can start: {GAP.format('your start date or notice period')}.")
     if "work" in asks:
@@ -126,9 +137,11 @@ def _floors_for(floors: tuple[RateFloor, ...], job_terms: tuple[str, ...]) -> li
     return [floor for floor in floors if floor.tax_term in terms]
 
 
-def _rate(floor: RateFloor) -> str:
+def _floor_hint(floor: RateFloor) -> str:
     per = _PER.get(floor.period, "")
-    return f"{_money(floor.amount, floor.currency)}{per} on {_TERM_WORDS[floor.tax_term]}"
+    return (
+        f"Your {_TERM_WORDS[floor.tax_term]} floor is {_money(floor.amount, floor.currency)}{per}"
+    )
 
 
 def _money(amount: Decimal, currency: str) -> str:
@@ -153,8 +166,10 @@ def _listed(items: list[str]) -> str:
 
 
 def _plain(value: str | None) -> str | None:
-    """A job title or company name the mail gave, only when it is a plain name."""
+    """A job title or company name the mail gave, only when it is a short plain name with no
+    link, address, long number, order, or money or contact word."""
     text = " ".join((value or "").split())
-    if not _NAME_CHARS.fullmatch(text) or _UNSAFE_NAME.search(text):
+    too_long = len(text.split()) > MAX_NAME_WORDS
+    if too_long or not _NAME_CHARS.fullmatch(text) or _UNSAFE_NAME.search(text):
         return None
     return text

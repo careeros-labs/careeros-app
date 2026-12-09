@@ -23,7 +23,11 @@ function opened(mail = outreach, drafted?: (body: unknown) => Response) {
     http.post("/api/v1/mail/messages/:id/draft", async ({ request }) =>
       drafted
         ? drafted(await request.json())
-        : HttpResponse.json({ text: DRAFT, used: ["your name (your account)"] }),
+        : HttpResponse.json({
+            text: DRAFT,
+            used: ["your name (your account)"],
+            hints: [{ field: "rate", text: "Your C2C floor is $85 an hour" }],
+          }),
     ),
   );
   renderScreens({ "/inbox": InboxPage }, `/inbox?mail=${mail.id}`);
@@ -42,6 +46,8 @@ describe("Reply draft", () => {
     expect(box.value).toBe(DRAFT);
     expect(box.querySelector("b")).toBeNull();
     expect(screen.getByText("your name (your account)")).toBeTruthy();
+    expect(screen.getByText("Your C2C floor is $85 an hour")).toBeTruthy();
+    expect(box.value).not.toContain("$85");
     fireEvent.change(box, { target: { value: `${DRAFT}\nPS: edited` } });
     fireEvent.click(screen.getByRole("button", { name: "Copy" }));
 
@@ -53,7 +59,7 @@ describe("Reply draft", () => {
     const sent: unknown[] = [];
     opened(outreach, (body) => {
       sent.push(body);
-      return HttpResponse.json({ text: "Hello,\n\nNo, thank you.", used: [] });
+      return HttpResponse.json({ text: "Hello,\n\nNo, thank you.", used: [], hints: [] });
     });
 
     fireEvent.click(await screen.findByRole("checkbox", { name: "I am not interested" }));

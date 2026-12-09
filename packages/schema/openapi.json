@@ -3838,6 +3838,26 @@
         "title": "MailCountsOut",
         "type": "object"
       },
+      "MailDraftHint": {
+        "properties": {
+          "field": {
+            "const": "rate",
+            "title": "Field",
+            "type": "string"
+          },
+          "text": {
+            "description": "For the person only, e.g. their floor; never in the draft",
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "text"
+        ],
+        "title": "MailDraftHint",
+        "type": "object"
+      },
       "MailDraftIn": {
         "additionalProperties": false,
         "properties": {
@@ -3854,6 +3874,14 @@
       "MailDraftOut": {
         "description": "A reply to copy; CareerOS never sends it and does not keep it. Plain text.",
         "properties": {
+          "hints": {
+            "description": "Shown next to the draft to help fill a gap, e.g. the rate floor for the job's tax term; the draft never states the floor",
+            "items": {
+              "$ref": "#/components/schemas/MailDraftHint"
+            },
+            "title": "Hints",
+            "type": "array"
+          },
           "text": {
             "description": "Gaps the person must fill read \"[please fill: ...]\"; nothing is guessed",
             "title": "Text",
@@ -3870,7 +3898,8 @@
         },
         "required": [
           "text",
-          "used"
+          "used",
+          "hints"
         ],
         "title": "MailDraftOut",
         "type": "object"

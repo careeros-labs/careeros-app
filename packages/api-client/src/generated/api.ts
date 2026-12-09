@@ -1435,6 +1435,12 @@ export interface MailCountsOut {
   messages: number;
 }
 
+export interface MailDraftHint {
+  field: 'rate';
+  /** For the person only, e.g. their floor; never in the draft */
+  text: string;
+}
+
 export interface MailDraftIn {
   /** False: a polite no that shares nothing else */
   interested?: boolean;
@@ -1444,6 +1450,8 @@ export interface MailDraftIn {
  * A reply to copy; CareerOS never sends it and does not keep it. Plain text.
  */
 export interface MailDraftOut {
+  /** Shown next to the draft to help fill a gap, e.g. the rate floor for the job's tax term; the draft never states the floor */
+  hints: MailDraftHint[];
   /** Gaps the person must fill read "[please fill: ...]"; nothing is guessed */
   text: string;
   /** What was filled in from the person's data, in plain words */
