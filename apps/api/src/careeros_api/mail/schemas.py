@@ -119,6 +119,11 @@ class MailMessageDetailOut(MailMessageOut):
         description="The mail as plain text (a job alert: its short preview). Untrusted: show it"
         " as text, never as HTML, and never turn its addresses into links"
     )
+    interview_unclear: str | None = Field(
+        None,
+        description="An interview mail whose time CareerOS could not read clearly: why, in plain"
+        " words. CareerOS never guesses a time, so such a mail proposes no round. Null otherwise",
+    )
 
 
 class MailDraftIn(BaseModel):

@@ -250,7 +250,8 @@ async def get_mail_message(
     mail_id: UUID, request: Request, who: Annotated[Principal, Depends(signed_in)]
 ) -> MailMessageDetailOut:
     """One kept job mail with its text, as plain text. A vendor requirement opens from its
-    stored text; any other mail is read again from Gmail now and not stored. 404 not_found when
+    stored text; any other mail is read again from Gmail now and not stored. An interview mail
+    whose time is unclear carries the reason in interview_unclear. 404 not_found when
     it is not this person's, 404 mail_gone when Gmail no longer has it; 409 mail_not_connected
     (no mailbox, or Google refused it) or mail_paused; 502 upstream_unavailable when Gmail
     failed or is busy."""

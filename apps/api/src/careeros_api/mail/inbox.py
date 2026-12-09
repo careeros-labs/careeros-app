@@ -158,9 +158,15 @@ async def message(
     who: Principal,
     mail_id: UUID,
 ) -> MailMessageDetailOut:
-    """One mail as plain text."""
+    """One mail as plain text; an interview mail whose time is unclear also says why."""
     out, _, mail = await _read(pool, kek, google, who, mail_id)
-    return MailMessageDetailOut(**out.model_dump(), body=mailrules.visible_text(mail))
+    unclear = None
+    if out.category == "interview":
+        proposal, why = mailrules.propose_interview(mail)
+        unclear = why[:200] if proposal is None else None
+    return MailMessageDetailOut(
+        **out.model_dump(), body=mailrules.visible_text(mail), interview_unclear=unclear
+    )
 
 
 async def draft(

@@ -8,7 +8,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { PrimaryButton, SecondaryButton } from "../../components/button";
 import { STAGE_LABELS } from "../../lib/stages";
-import { shownTime } from "./inbox-words";
+import { whenText } from "../applications/round-words";
 
 const PROBLEMS: Record<string, string> = {
   conflict: "The application changed in another tab or device. Reload to see the latest.",
@@ -25,14 +25,24 @@ function question(s: MailSuggestionOut): { text: string; yes: string } {
   }
   if (s.kind === "link") return { text: `Is this mail about ${job}${at}?`, yes: "Yes, link it" };
   const round = s.interview;
-  const time = round ? `${shownTime(round.starts_at)} (written in ${round.time_zone})` : "";
+  const time = round ? `${whenText(round)} your time (written in ${round.time_zone})` : "";
   return { text: `Interview on ${time}`, yes: "Add to my interviews" };
 }
 
 /** One suggestion from a mail: nothing changes until the person says yes. */
-export function SuggestionRow({ suggestion }: { suggestion: MailSuggestionOut }) {
+export function SuggestionRow({
+  suggestion,
+  yes: yesLabel,
+}: {
+  suggestion: MailSuggestionOut;
+  yes?: string;
+}) {
   const queryClient = useQueryClient();
-  const done = () => void queryClient.invalidateQueries({ queryKey: ["/api/v1/mail/messages"] });
+  // The list and the opened mail both show suggestions; refresh both.
+  const done = () =>
+    void queryClient.invalidateQueries({
+      predicate: (q) => String(q.queryKey[0]).startsWith("/api/v1/mail/messages"),
+    });
   const version = suggestion.application?.version;
   const confirm = useMutation({
     mutationFn: () =>
@@ -48,7 +58,8 @@ export function SuggestionRow({ suggestion }: { suggestion: MailSuggestionOut })
   });
   const failed = confirm.error ?? dismiss.error;
   const code = failed instanceof ApiError ? failed.code : "";
-  const { text, yes } = question(suggestion);
+  const { text, yes: yesText } = question(suggestion);
+  const yes = yesLabel ?? yesText;
   const round = suggestion.interview;
   const busy = confirm.isPending || dismiss.isPending;
   return (
@@ -56,7 +67,16 @@ export function SuggestionRow({ suggestion }: { suggestion: MailSuggestionOut })
       <p>{text}</p>
       {round && (
         <dl className="text-small text-muted">
-          {round.place && <dd>Place: {round.place}</dd>}
+          {round.organizer && (
+            <dd>
+              From: <bdi>{round.organizer}</bdi>
+            </dd>
+          )}
+          {round.place && (
+            <dd>
+              Place: <bdi>{round.place}</bdi>
+            </dd>
+          )}
           {/* The mail's link, shown as text: CareerOS never makes a link from mail clickable. */}
           {round.meeting_link && (
             <dd>Meeting link (copy it if you trust it): {round.meeting_link}</dd>

@@ -1650,6 +1650,8 @@ export interface MailMessageDetailOut {
   document_mention: string | null;
   from_address: string;
   id: string;
+  /** An interview mail whose time CareerOS could not read clearly: why, in plain words. CareerOS never guesses a time, so such a mail proposes no round. Null otherwise */
+  interview_unclear?: string | null;
   /** Set when the mail held jobs: a vendor's requirement or a job site's alert */
   kind: MailMessageDetailOutKind;
   /** Why the rules sorted it so, written by CareerOS */
@@ -8811,7 +8813,8 @@ export const getGetMailMessageUrl = (mailId: string,) => {
 
 /**
  * One kept job mail with its text, as plain text. A vendor requirement opens from its
- * stored text; any other mail is read again from Gmail now and not stored. 404 not_found when
+ * stored text; any other mail is read again from Gmail now and not stored. An interview mail
+ * whose time is unclear carries the reason in interview_unclear. 404 not_found when
  * it is not this person's, 404 mail_gone when Gmail no longer has it; 409 mail_not_connected
  * (no mailbox, or Google refused it) or mail_paused; 502 upstream_unavailable when Gmail
  * failed or is busy.
@@ -8863,7 +8866,8 @@ export type GetMailMessageQueryError = ErrorOut | HTTPValidationError
 
 /**
  * One kept job mail with its text, as plain text. A vendor requirement opens from its
- * stored text; any other mail is read again from Gmail now and not stored. 404 not_found when
+ * stored text; any other mail is read again from Gmail now and not stored. An interview mail
+ * whose time is unclear carries the reason in interview_unclear. 404 not_found when
  * it is not this person's, 404 mail_gone when Gmail no longer has it; 409 mail_not_connected
  * (no mailbox, or Google refused it) or mail_paused; 502 upstream_unavailable when Gmail
  * failed or is busy.
@@ -8881,7 +8885,8 @@ export function useGetMailMessage<TData = Awaited<ReturnType<typeof getMailMessa
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
  * One kept job mail with its text, as plain text. A vendor requirement opens from its
- * stored text; any other mail is read again from Gmail now and not stored. 404 not_found when
+ * stored text; any other mail is read again from Gmail now and not stored. An interview mail
+ * whose time is unclear carries the reason in interview_unclear. 404 not_found when
  * it is not this person's, 404 mail_gone when Gmail no longer has it; 409 mail_not_connected
  * (no mailbox, or Google refused it) or mail_paused; 502 upstream_unavailable when Gmail
  * failed or is busy.
@@ -8899,7 +8904,8 @@ export function useGetMailMessage<TData = Awaited<ReturnType<typeof getMailMessa
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
  * One kept job mail with its text, as plain text. A vendor requirement opens from its
- * stored text; any other mail is read again from Gmail now and not stored. 404 not_found when
+ * stored text; any other mail is read again from Gmail now and not stored. An interview mail
+ * whose time is unclear carries the reason in interview_unclear. 404 not_found when
  * it is not this person's, 404 mail_gone when Gmail no longer has it; 409 mail_not_connected
  * (no mailbox, or Google refused it) or mail_paused; 502 upstream_unavailable when Gmail
  * failed or is busy.
@@ -8911,7 +8917,8 @@ export function useGetMailMessage<TData = Awaited<ReturnType<typeof getMailMessa
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
  * One kept job mail with its text, as plain text. A vendor requirement opens from its
- * stored text; any other mail is read again from Gmail now and not stored. 404 not_found when
+ * stored text; any other mail is read again from Gmail now and not stored. An interview mail
+ * whose time is unclear carries the reason in interview_unclear. 404 not_found when
  * it is not this person's, 404 mail_gone when Gmail no longer has it; 409 mail_not_connected
  * (no mailbox, or Google refused it) or mail_paused; 502 upstream_unavailable when Gmail
  * failed or is busy.
