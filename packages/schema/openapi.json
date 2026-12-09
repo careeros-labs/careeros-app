@@ -4352,7 +4352,7 @@
         "type": "object"
       },
       "TodayCounts": {
-        "description": "How many items each list has before its cap.",
+        "description": "How many items each list has before its cap. new_matches counts among the up to 200 newest\ncandidates scored per request, and interviews_soon among the next 50 rounds.",
         "properties": {
           "follow_ups_due": {
             "title": "Follow Ups Due",
@@ -5593,7 +5593,7 @@
     },
     "/api/v1/insights": {
       "get": {
-        "description": "Your own numbers for the last 7, 30 or 90 days. Rates count applications sent in the\nperiod (by the day they were sent); `saved` counts jobs saved in it. A rate is a percent only\nfrom 30 applications, with a 95% range from 5; below that only \"x of n\".",
+        "description": "Your own numbers for the last 7, 30 or 90 days. Rates count applications sent in the\nperiod (by the day they were sent); `saved` counts jobs saved in it. A rate is a percent only\nfrom 30 applications, with a 95% range from 5; below that only \"x of n\". A rate is final only\nwhen every case is 30 days old (60 for offers), so with 7 or 30 days most rates are still open\nand replied-by-day is often \"0 of 0\"; 90 days gives settled numbers. A stage counts once it was\nreached, even if a mis-click was undone later.",
         "operationId": "getInsights",
         "parameters": [
           {

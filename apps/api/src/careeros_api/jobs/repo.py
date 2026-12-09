@@ -351,11 +351,12 @@ async def fresh_jobs(
         await cur.execute(
             sql.SQL(
                 "SELECT {cols} {frm} WHERE j.status = 'active' AND j.first_seen_at > %s"
+                " AND (j.owner_workspace_id IS NULL OR j.owner_workspace_id = %s)"
                 " AND NOT EXISTS (SELECT 1 FROM applications a"
                 "  WHERE a.workspace_id = %s AND a.job_id = j.id)"
                 " ORDER BY j.title ILIKE ANY(%s) DESC, j.first_seen_at DESC, j.id DESC LIMIT %s"
             ).format(cols=sql.SQL(_CARD_COLUMNS), frm=sql.SQL(_FROM)),
-            (seen_after, workspace_id, [_contains(w) for w in title_words], limit),
+            (seen_after, workspace_id, workspace_id, [_contains(w) for w in title_words], limit),
         )
         return await cur.fetchall()
 
