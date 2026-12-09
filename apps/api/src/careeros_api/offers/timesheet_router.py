@@ -14,6 +14,7 @@ from careeros_api.offers.timesheet_schemas import (
     TimesheetPatch,
 )
 from careeros_api.platform.errors import ErrorOut
+from careeros_api.platform.versions import IfMatch, wanted_version
 
 router = APIRouter(
     prefix="/api/v1/timesheets",
@@ -45,10 +46,20 @@ async def create_timesheet(body: TimesheetIn, request: Request, who: Writer) -> 
 
 @router.patch("/{timesheet_id}", operation_id="updateTimesheet")
 async def update_timesheet(
-    timesheet_id: UUID, body: TimesheetPatch, request: Request, who: Writer
+    timesheet_id: UUID,
+    body: TimesheetPatch,
+    request: Request,
+    response: Response,
+    who: Writer,
+    if_match: IfMatch = None,
 ) -> TimesheetOut:
-    """422 when approved_on would be set without submitted_on, or before it."""
-    return await timesheets.update(request.app.state.pool, who, timesheet_id, body)
+    """422 when approved_on would be set without submitted_on, or before it. If-Match (optional
+    for now): an older version gives 409 conflict."""
+    changed = await timesheets.update(
+        request.app.state.pool, who, timesheet_id, body, wanted_version(if_match)
+    )
+    response.headers["ETag"] = f'"{changed.version}"'
+    return changed
 
 
 @router.delete("/{timesheet_id}", operation_id="deleteTimesheet", status_code=204)

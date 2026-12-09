@@ -485,6 +485,8 @@ export interface ContractOut {
   /** Accept can be undone until then; null after */
   undo_until: string | null;
   vendor_chain: string[];
+  /** Send it back as If-Match; it grows by 1 per change */
+  version: number;
 }
 
 export interface ContractListOut {
@@ -2593,6 +2595,8 @@ export interface TermsOut {
   note: string;
   /** Items marked ask */
   to_ask: number;
+  /** The contract's version; send it back as If-Match */
+  version: number;
 }
 
 export interface TermsPatch {
@@ -2693,6 +2697,8 @@ export interface TimesheetOut {
   /** waiting_too_long: submitted, not approved after 3 working days (Mon-Fri) */
   status: TimesheetOutStatus;
   submitted_on: string | null;
+  /** Send it back as If-Match; it grows by 1 per change */
+  version: number;
   week_start: string;
   /** Since submitting, while not approved; else 0 */
   working_days_waiting: number;
@@ -4537,7 +4543,8 @@ export const getUpdateContractUrl = (contractId: string,) => {
 }
 
 /**
- * Mark it ended, cut early or converted, with an optional reason.
+ * Mark it ended, cut early or converted, with an optional reason. If-Match (optional for now):
+ * an older version gives 409 conflict.
  * @summary Update Contract
  */
 export const updateContract = async (contractId: string,
@@ -4591,7 +4598,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type UpdateContractMutationVariables = {contractId: string;data: ContractPatch}
 
     /**
- * Mark it ended, cut early or converted, with an optional reason.
+ * Mark it ended, cut early or converted, with an optional reason. If-Match (optional for now):
+ * an older version gives 409 conflict.
  * @summary Update Contract
  */
 export const useUpdateContract = <TError = ErrorOut,
@@ -4615,7 +4623,8 @@ export const getExtendContractUrl = (contractId: string,) => {
 
 /**
  * A new end date (later than the current one), and a new rate when it changes. Each extension
- * is kept as its own row. 422 when the contract has ended or the date is not later.
+ * is kept as its own row. 422 when the contract has ended or the date is not later. If-Match
+ * (optional for now): an older version gives 409 conflict.
  * @summary Extend Contract
  */
 export const extendContract = async (contractId: string,
@@ -4670,7 +4679,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     /**
  * A new end date (later than the current one), and a new rate when it changes. Each extension
- * is kept as its own row. 422 when the contract has ended or the date is not later.
+ * is kept as its own row. 422 when the contract has ended or the date is not later. If-Match
+ * (optional for now): an older version gives 409 conflict.
  * @summary Extend Contract
  */
 export const useExtendContract = <TError = ErrorOut,
@@ -4807,7 +4817,8 @@ export const getUpdateContractTermsUrl = (contractId: string,) => {
 }
 
 /**
- * Set the state of one or more items; the others stay as they were.
+ * Set the state of one or more items; the others stay as they were. If-Match is the
+ * contract's version (optional for now): an older one gives 409 conflict.
  * @summary Update Contract Terms
  */
 export const updateContractTerms = async (contractId: string,
@@ -4861,7 +4872,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type UpdateContractTermsMutationVariables = {contractId: string;data: TermsPatch}
 
     /**
- * Set the state of one or more items; the others stay as they were.
+ * Set the state of one or more items; the others stay as they were. If-Match is the
+ * contract's version (optional for now): an older one gives 409 conflict.
  * @summary Update Contract Terms
  */
 export const useUpdateContractTerms = <TError = ErrorOut,
@@ -12659,7 +12671,8 @@ export const getUpdateTimesheetUrl = (timesheetId: string,) => {
 }
 
 /**
- * 422 when approved_on would be set without submitted_on, or before it.
+ * 422 when approved_on would be set without submitted_on, or before it. If-Match (optional
+ * for now): an older version gives 409 conflict.
  * @summary Update Timesheet
  */
 export const updateTimesheet = async (timesheetId: string,
@@ -12713,7 +12726,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type UpdateTimesheetMutationVariables = {timesheetId: string;data: TimesheetPatch}
 
     /**
- * 422 when approved_on would be set without submitted_on, or before it.
+ * 422 when approved_on would be set without submitted_on, or before it. If-Match (optional
+ * for now): an older version gives 409 conflict.
  * @summary Update Timesheet
  */
 export const useUpdateTimesheet = <TError = ErrorOut,

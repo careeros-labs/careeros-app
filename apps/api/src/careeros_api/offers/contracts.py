@@ -32,11 +32,12 @@ from careeros_api.offers.schemas import (
 from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.errors import NotFoundError, UndoWindowPassedError
 from careeros_api.platform.pagination import read_cursor, write_cursor
+from careeros_api.platform.versions import check_version
 
 UNDO_MINUTES = 30
 _COLUMNS = sql.SQL(
     "id, offer_id, application_id, client, vendor_chain, rate_history, start_date, end_date,"
-    " status, net_days, stage_before, undo_until, created_at, end_reason,"
+    " status, net_days, stage_before, undo_until, created_at, end_reason, version,"
     " coalesce((SELECT jsonb_agg(jsonb_build_object('id', e.id, 'end_date', e.end_date,"
     " 'rate_amount', e.rate_amount, 'from_date', e.from_date, 'created_at', e.created_at)"
     " ORDER BY e.created_at, e.id) FROM contract_extensions e"
@@ -240,10 +241,15 @@ async def _locked(conn: AsyncConnection, workspace_id: UUID, contract_id: UUID) 
 
 
 async def extend(
-    pool: AsyncConnectionPool, who: Principal, contract_id: UUID, wanted: ExtensionIn
+    pool: AsyncConnectionPool,
+    who: Principal,
+    contract_id: UUID,
+    wanted: ExtensionIn,
+    version: int | None = None,
 ) -> ContractOut:
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         row = await _locked(conn, who.workspace_id, contract_id)
+        check_version(version, row["version"])
         if row["status"] in _OVER:
             raise rates.FieldError(["body", "end_date"], "This contract has ended.")
         if row["end_date"] is not None and wanted.end_date <= row["end_date"]:
@@ -285,7 +291,8 @@ async def extend(
             ),
         )
         await conn.execute(
-            "UPDATE contracts SET end_date = %s, status = 'extended', rate_history = %s"
+            "UPDATE contracts SET end_date = %s, status = 'extended', rate_history = %s,"
+            " version = version + 1"
             " WHERE workspace_id = %s AND id = %s",
             (wanted.end_date, Jsonb(history), who.workspace_id, contract_id),
         )
@@ -294,17 +301,25 @@ async def extend(
 
 
 async def update(
-    pool: AsyncConnectionPool, who: Principal, contract_id: UUID, change: ContractPatch
+    pool: AsyncConnectionPool,
+    who: Principal,
+    contract_id: UUID,
+    change: ContractPatch,
+    version: int | None = None,
 ) -> ContractOut:
     values = change.model_dump(exclude_unset=True)
     if values.get("status") is None:
         values.pop("status", None)
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
-        await _locked(conn, who.workspace_id, contract_id)
+        row = await _locked(conn, who.workspace_id, contract_id)
+        check_version(version, row["version"])
         if values:
             sets = sql.SQL(", ").join(sql.SQL("{} = %s").format(sql.Identifier(c)) for c in values)
             await conn.execute(
-                sql.SQL("UPDATE contracts SET {} WHERE workspace_id = %s AND id = %s").format(sets),
+                sql.SQL(
+                    "UPDATE contracts SET {}, version = version + 1"
+                    " WHERE workspace_id = %s AND id = %s"
+                ).format(sets),
                 (*values.values(), who.workspace_id, contract_id),
             )
         rows = await _select(conn, who.workspace_id, "id = %s", (contract_id,))

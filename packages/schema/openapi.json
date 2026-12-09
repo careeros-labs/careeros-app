@@ -1315,6 +1315,11 @@
             },
             "title": "Vendor Chain",
             "type": "array"
+          },
+          "version": {
+            "description": "Send it back as If-Match; it grows by 1 per change",
+            "title": "Version",
+            "type": "integer"
           }
         },
         "required": [
@@ -1329,7 +1334,8 @@
           "status",
           "net_days",
           "created_at",
-          "undo_until"
+          "undo_until",
+          "version"
         ],
         "title": "ContractOut",
         "type": "object"
@@ -7738,6 +7744,11 @@
             "description": "Items marked ask",
             "title": "To Ask",
             "type": "integer"
+          },
+          "version": {
+            "description": "The contract's version; send it back as If-Match",
+            "title": "Version",
+            "type": "integer"
           }
         },
         "required": [
@@ -7745,7 +7756,8 @@
           "items",
           "checked",
           "to_ask",
-          "note"
+          "note",
+          "version"
         ],
         "title": "TermsOut",
         "type": "object"
@@ -8110,6 +8122,11 @@
             ],
             "title": "Submitted On"
           },
+          "version": {
+            "description": "Send it back as If-Match; it grows by 1 per change",
+            "title": "Version",
+            "type": "integer"
+          },
           "week_start": {
             "format": "date",
             "title": "Week Start",
@@ -8130,7 +8147,8 @@
           "approved_on",
           "status",
           "working_days_waiting",
-          "created_at"
+          "created_at",
+          "version"
         ],
         "title": "TimesheetOut",
         "type": "object"
@@ -10227,7 +10245,7 @@
         ]
       },
       "patch": {
-        "description": "Mark it ended, cut early or converted, with an optional reason.",
+        "description": "Mark it ended, cut early or converted, with an optional reason. If-Match (optional for now):\nan older version gives 409 conflict.",
         "operationId": "updateContract",
         "parameters": [
           {
@@ -10238,6 +10256,25 @@
               "format": "uuid",
               "title": "Contract Id",
               "type": "string"
+            }
+          },
+          {
+            "description": "The ETag you loaded, e.g. \"3\"; an older one gives 409. Optional for now.",
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 20,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The ETag you loaded, e.g. \"3\"; an older one gives 409. Optional for now.",
+              "title": "If-Match"
             }
           }
         ],
@@ -10329,7 +10366,7 @@
     },
     "/api/v1/contracts/{contract_id}/extensions": {
       "post": {
-        "description": "A new end date (later than the current one), and a new rate when it changes. Each extension\nis kept as its own row. 422 when the contract has ended or the date is not later.",
+        "description": "A new end date (later than the current one), and a new rate when it changes. Each extension\nis kept as its own row. 422 when the contract has ended or the date is not later. If-Match\n(optional for now): an older version gives 409 conflict.",
         "operationId": "extendContract",
         "parameters": [
           {
@@ -10340,6 +10377,25 @@
               "format": "uuid",
               "title": "Contract Id",
               "type": "string"
+            }
+          },
+          {
+            "description": "The ETag you loaded, e.g. \"3\"; an older one gives 409. Optional for now.",
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 20,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The ETag you loaded, e.g. \"3\"; an older one gives 409. Optional for now.",
+              "title": "If-Match"
             }
           }
         ],
@@ -10521,7 +10577,7 @@
         ]
       },
       "patch": {
-        "description": "Set the state of one or more items; the others stay as they were.",
+        "description": "Set the state of one or more items; the others stay as they were. If-Match is the\ncontract's version (optional for now): an older one gives 409 conflict.",
         "operationId": "updateContractTerms",
         "parameters": [
           {
@@ -10532,6 +10588,25 @@
               "format": "uuid",
               "title": "Contract Id",
               "type": "string"
+            }
+          },
+          {
+            "description": "The ETag you loaded, e.g. \"3\"; an older one gives 409. Optional for now.",
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 20,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The ETag you loaded, e.g. \"3\"; an older one gives 409. Optional for now.",
+              "title": "If-Match"
             }
           }
         ],
@@ -18906,7 +18981,7 @@
         ]
       },
       "patch": {
-        "description": "422 when approved_on would be set without submitted_on, or before it.",
+        "description": "422 when approved_on would be set without submitted_on, or before it. If-Match (optional\nfor now): an older version gives 409 conflict.",
         "operationId": "updateTimesheet",
         "parameters": [
           {
@@ -18917,6 +18992,25 @@
               "format": "uuid",
               "title": "Timesheet Id",
               "type": "string"
+            }
+          },
+          {
+            "description": "The ETag you loaded, e.g. \"3\"; an older one gives 409. Optional for now.",
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 20,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The ETag you loaded, e.g. \"3\"; an older one gives 409. Optional for now.",
+              "title": "If-Match"
             }
           }
         ],
