@@ -1,0 +1,351 @@
+"""The job-mail inbox: keep a mail with its signals and its application, suggest what it means,
+and let the person confirm or dismiss each suggestion.
+
+Nothing moves on its own: a rejection, interview, offer or assessment mail only suggests a stage
+move, and an interview invite only suggests a round. Confirming a move goes through the
+tracker's change_stage (the person is the actor; the If-Match version as on the tracker) and the
+timeline row names the mail it came from. Mail text is untrusted: only a vendor
+requirement's text is stored (sealed); any other mail is read again from Gmail when opened, and
+it is returned as plain text only.
+"""
+
+import json
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from typing import Any
+from uuid import UUID, uuid7
+
+import httpx2
+from psycopg import AsyncConnection
+from psycopg_pool import AsyncConnectionPool
+
+from careeros_api import mailrules
+from careeros_api.applications import applications_by_id, change_stage
+from careeros_api.identity import Principal
+from careeros_api.interviews import RoundIn, add_round
+from careeros_api.mail import repo, signals
+from careeros_api.mail.reader import (
+    Fetched,
+    Gmail,
+    GmailBusyError,
+    GmailError,
+    ReconnectNeededError,
+    access_token,
+)
+from careeros_api.mail.repo import Scope
+from careeros_api.mail.schemas import (
+    InterviewProposalOut,
+    MailMessageDetailOut,
+    MailMessageListOut,
+    MailMessageOut,
+    MailSuggestionOut,
+)
+from careeros_api.mailjobs import MailJob
+from careeros_api.mailrules import ITEM_NAMES, InterviewProposal
+from careeros_api.platform import crypto
+from careeros_api.platform.crypto import Kek
+from careeros_api.platform.db import scoped_tx
+from careeros_api.platform.errors import (
+    ConflictError,
+    InvalidVersionError,
+    MailGoneError,
+    MailNotConnectedError,
+    MailNotLinkedError,
+    MailPausedError,
+    NotFoundError,
+    SuggestionDecidedError,
+    UpstreamUnavailableError,
+)
+from careeros_api.platform.pagination import read_cursor, write_cursor
+from careeros_api.settings import Settings
+
+MAX_LINK_QUESTIONS = 3
+
+
+@dataclass(frozen=True)
+class Kept:
+    mail: Fetched
+    jobs: list[MailJob]
+    signals: signals.Signals
+
+
+async def keep(conn: AsyncConnection, kek: Kek, who: Scope, kept: Kept) -> None:
+    """Stores the mail linked to its application: the one an earlier mail of the thread is
+    linked to, else the one application it matches. Two or more matches link none and ask."""
+    linked = (
+        await repo.thread_application(conn, who, kept.mail.thread_id)
+        if kept.mail.thread_id
+        else None
+    )
+    maybe: list[UUID] = []
+    if linked is None:
+        found = signals.matching(await repo.candidates(conn, who), kept.mail.rules)
+        linked, maybe = (found[0], []) if len(found) == 1 else (None, found)
+    mail_id = await repo.keep(conn, kek, who, kept.mail, kept.jobs, kept.signals, linked)
+    if mail_id is None:
+        return
+    if linked is not None:
+        await _suggest_stage(conn, who, mail_id, kept.signals.category, linked)
+    for application_id in maybe[:MAX_LINK_QUESTIONS]:
+        values = {"id": uuid7(), "mail_id": mail_id, "kind": "link"}
+        await repo.add_suggestion(conn, who, values | {"application_id": application_id})
+    if kept.signals.interview is not None:
+        await _suggest_round(conn, kek, who, mail_id, kept.signals.interview)
+
+
+async def _suggest_stage(
+    conn: AsyncConnection, who: Scope, mail_id: UUID, category: str, application_id: UUID
+) -> None:
+    stage = signals.STAGE_FOR.get(category)
+    current = await repo.application_stage(conn, who.workspace_id, application_id)
+    if stage is None or current in (None, stage):
+        return
+    values = {"id": uuid7(), "mail_id": mail_id, "kind": "stage", "proposed_stage": stage}
+    await repo.add_suggestion(conn, who, values | {"application_id": application_id})
+
+
+async def _suggest_round(
+    conn: AsyncConnection, kek: Kek, who: Scope, mail_id: UUID, proposal: InterviewProposal
+) -> None:
+    dek = await crypto.data_key(conn, kek, who.user_id)
+    suggestion_id = uuid7()
+    text = json.dumps(
+        {
+            "starts_at": proposal.starts_at.isoformat(),
+            "ends_at": proposal.ends_at.isoformat() if proposal.ends_at else None,
+            "time_zone": proposal.time_zone,
+            "title": proposal.title,
+            "place": proposal.place,
+            "meeting_link": proposal.meeting_link,
+            "organizer": proposal.organizer,
+        }
+    )
+    sealed = repo.seal(dek, text, who, "mail_suggestions", "round_enc", suggestion_id)
+    values = {"id": suggestion_id, "mail_id": mail_id, "kind": "round", "round_enc": sealed}
+    await repo.add_suggestion(conn, who, values)
+
+
+async def messages(
+    pool: AsyncConnectionPool,
+    kek: Kek,
+    who: Principal,
+    category: str | None,
+    cursor: str | None,
+    limit: int,
+) -> MailMessageListOut:
+    """Newest first; never a body."""
+    after = read_cursor(cursor) if cursor else None
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        rows = await repo.page(conn, _scope(who), category, after, limit + 1)
+        items = await _outs(conn, kek, who, rows[:limit])
+    last = rows[limit - 1] if len(rows) > limit else None
+    return MailMessageListOut(
+        items=items,
+        next_cursor=write_cursor(last["received_at"], last["id"]) if last else None,
+    )
+
+
+async def message(
+    pool: AsyncConnectionPool,
+    kek: Kek,
+    google: Google,
+    who: Principal,
+    mail_id: UUID,
+) -> MailMessageDetailOut:
+    """One mail as plain text: a vendor requirement from its sealed text, any other mail read
+    again from Gmail now and never stored. Raises MailNotConnectedError (no mailbox, or Google
+    refused it: then it is marked as needing a reconnect), MailPausedError, MailGoneError (no
+    longer in Gmail) or UpstreamUnavailableError (Gmail failed or is busy)."""
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        out, row = await _one(conn, kek, who, mail_id)
+        if row["body_enc"]:
+            dek = await crypto.data_key(conn, kek, who.user_id)
+            body = repo.unseal(
+                dek, row["body_enc"], _scope(who), "mail_messages", "body_enc", mail_id
+            )
+            return MailMessageDetailOut(**out.model_dump(), body=body)
+        mailbox = await repo.account(conn, kek, _scope(who))
+        if mailbox is None:
+            raise MailPausedError if await repo.paused(conn, _scope(who)) else MailNotConnectedError
+    body = await _from_gmail(pool, google, who, mailbox.refresh_token, row["provider_id"])
+    return MailMessageDetailOut(**out.model_dump(), body=body)
+
+
+@dataclass(frozen=True)
+class Google:
+    settings: Settings
+    http: httpx2.AsyncClient
+
+
+async def _no_wait(_: float) -> None:
+    raise GmailBusyError  # the person is waiting: say Gmail is busy at once instead of retrying
+
+
+async def _from_gmail(
+    pool: AsyncConnectionPool, google: Google, who: Principal, token: str, provider_id: str
+) -> str:
+    """No transaction is open during these calls."""
+    try:
+        gmail = Gmail(
+            google.http, await access_token(google.settings, google.http, token), _no_wait
+        )
+        fetched = await gmail.message(provider_id)
+    except ReconnectNeededError:
+        async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+            run = {"result": "reconnect", "at": datetime.now(UTC).isoformat()}
+            await repo.needs_reconnect(conn, _scope(who), run)
+        raise MailNotConnectedError from None
+    except GmailBusyError, GmailError, httpx2.HTTPError:
+        raise UpstreamUnavailableError from None
+    if fetched is None:
+        raise MailGoneError
+    return mailrules.visible_text(fetched.rules)
+
+
+async def confirm(
+    pool: AsyncConnectionPool, kek: Kek, who: Principal, suggestion_id: UUID, version: int | None
+) -> MailMessageOut:
+    """stage: moves the application (version = the If-Match of the application, as on the
+    tracker). link: links the mail. round: adds the round to the mail's application through the
+    interviews service; the suggestion counts as confirmed only once the round is there."""
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        found = await _open_suggestion(conn, who, suggestion_id)
+        if found["kind"] != "round":
+            await _apply(conn, who, found, version)
+            await repo.decide(conn, _scope(who), suggestion_id, "confirmed")
+            return (await _one(conn, kek, who, found["mail_id"]))[0]
+        mail = await repo.one(conn, _scope(who), found["mail_id"])
+        if mail is None or mail["application_id"] is None:
+            raise MailNotLinkedError
+        form = _round_form(await _proposal(conn, kek, who, found))
+    # Its own transaction; the same round twice is one round, so a retry adds nothing.
+    await add_round(pool, kek, who, mail["application_id"], form)
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        await repo.decide(conn, _scope(who), suggestion_id, "confirmed")
+        return (await _one(conn, kek, who, found["mail_id"]))[0]
+
+
+async def _apply(
+    conn: AsyncConnection, who: Principal, found: dict[str, Any], version: int | None
+) -> None:
+    if found["kind"] == "stage":
+        await _move(conn, who, found, version)
+        return
+    mail_id, application_id = found["mail_id"], found["application_id"]
+    await repo.link(conn, _scope(who), mail_id, application_id)
+    mail = await repo.one(conn, _scope(who), mail_id)
+    await _suggest_stage(
+        conn, _scope(who), mail_id, mail["category"] if mail else "", application_id
+    )
+
+
+async def dismiss(
+    pool: AsyncConnectionPool, kek: Kek, who: Principal, suggestion_id: UUID
+) -> MailMessageOut:
+    """Changes nothing but the suggestion."""
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        found = await _open_suggestion(conn, who, suggestion_id)
+        await repo.decide(conn, _scope(who), suggestion_id, "dismissed")
+        return (await _one(conn, kek, who, found["mail_id"]))[0]
+
+
+async def _open_suggestion(
+    conn: AsyncConnection, who: Principal, suggestion_id: UUID
+) -> dict[str, Any]:
+    found = await repo.suggestion(conn, _scope(who), suggestion_id)
+    if found is None:
+        raise NotFoundError
+    if found["status"] != "proposed":
+        raise SuggestionDecidedError
+    return found
+
+
+async def _move(
+    conn: AsyncConnection, who: Principal, found: dict[str, Any], version: int | None
+) -> None:
+    if version is None:
+        raise InvalidVersionError
+    result = await change_stage(
+        conn,
+        who.workspace_id,
+        found["application_id"],
+        version,
+        found["proposed_stage"],
+        data={"mail_id": str(found["mail_id"])},
+    )
+    if result == "missing":
+        raise NotFoundError
+    if result == "stale":
+        raise ConflictError
+
+
+def _round_form(proposal: InterviewProposalOut) -> RoundIn:
+    return RoundIn(
+        round_type="other",
+        format="video" if proposal.meeting_link else None,
+        starts_at=proposal.starts_at,
+        ends_at=proposal.ends_at,
+        other_tz=proposal.time_zone,
+        with_whom=(proposal.organizer or "")[:200] or None,
+        location=(proposal.place or "")[:200] or None,
+        meeting_link=proposal.meeting_link,
+        notes=proposal.title,
+    )
+
+
+async def _proposal(
+    conn: AsyncConnection, kek: Kek, who: Principal, row: dict[str, Any]
+) -> InterviewProposalOut:
+    dek = await crypto.data_key(conn, kek, who.user_id)
+    text = repo.unseal(
+        dek, row["round_enc"], _scope(who), "mail_suggestions", "round_enc", row["id"]
+    )
+    return InterviewProposalOut.model_validate_json(text)
+
+
+async def _one(
+    conn: AsyncConnection, kek: Kek, who: Principal, mail_id: UUID
+) -> tuple[MailMessageOut, dict[str, Any]]:
+    row = await repo.one(conn, _scope(who), mail_id)
+    if row is None:
+        raise NotFoundError
+    return (await _outs(conn, kek, who, [row]))[0], row
+
+
+async def _outs(
+    conn: AsyncConnection, kek: Kek, who: Principal, rows: list[dict[str, Any]]
+) -> list[MailMessageOut]:
+    found = await repo.open_suggestions(conn, _scope(who), [r["id"] for r in rows])
+    wanted = {r["application_id"] for r in [*rows, *found] if r["application_id"]}
+    apps = await applications_by_id(conn, who.workspace_id, list(wanted))
+    by_mail: dict[UUID, list[MailSuggestionOut]] = {}
+    for s in found:
+        by_mail.setdefault(s["mail_id"], []).append(
+            MailSuggestionOut(
+                id=s["id"],
+                kind=s["kind"],
+                application=apps.get(s["application_id"]) if s["application_id"] else None,
+                proposed_stage=s["proposed_stage"],
+                interview=await _proposal(conn, kek, who, s) if s["round_enc"] else None,
+            )
+        )
+    return [
+        MailMessageOut(
+            id=r["id"],
+            received_at=r["received_at"],
+            from_address=r["from_address"],
+            subject=r["subject"],
+            category=r["category"],
+            reason=r["reason"],
+            kind=r["kind"],
+            sender_warnings=signals.warnings(r["sender_flags"]),
+            document_mention=ITEM_NAMES.get(r["document_item"] or ""),
+            application=apps.get(r["application_id"]) if r["application_id"] else None,
+            suggestions=by_mail.get(r["id"], []),
+        )
+        for r in rows
+    ]
+
+
+def _scope(who: Principal) -> Scope:
+    return Scope(who.workspace_id, who.user_id)

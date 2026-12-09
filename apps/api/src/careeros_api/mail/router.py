@@ -1,27 +1,39 @@
-"""Mail endpoints: connect Gmail read-only, its status, sync now, and disconnect."""
+"""Mail endpoints: connect Gmail read-only, its status, sync now, disconnect, and the job-mail
+inbox with its suggestions."""
 
 import hmac
 import logging
 from typing import Annotated
+from uuid import UUID
 
 import httpx2
 import psycopg
-from fastapi import APIRouter, Depends, Query, Request, Response
+from fastapi import APIRouter, Depends, Header, Query, Request, Response
 from fastapi.responses import RedirectResponse
 from psycopg_pool import AsyncConnectionPool
 
 from careeros_api.identity import Principal, signed_in, signed_in_write
 from careeros_api.identity.google import FLOW_SECONDS, GoogleError, identity_in, swap_code
-from careeros_api.mail import gmail, service
-from careeros_api.mail.schemas import MailConnectOut, MailPauseIn, MailStatusOut
+from careeros_api.mail import gmail, inbox, service
+from careeros_api.mail.schemas import (
+    MailConnectOut,
+    MailMessageDetailOut,
+    MailMessageListOut,
+    MailMessageOut,
+    MailPauseIn,
+    MailStatusOut,
+)
+from careeros_api.mail.signals import MailCategory
 from careeros_api.platform import limits
 from careeros_api.platform.crypto import UnreadableError
 from careeros_api.platform.errors import (
     AppError,
     ErrorOut,
+    InvalidVersionError,
     MailNotConfiguredError,
     NotAllowedError,
 )
+from careeros_api.platform.pagination import DEFAULT_LIMIT, MAX_LIMIT
 
 logger = logging.getLogger(__name__)
 
@@ -204,3 +216,92 @@ async def update_mail(
     mail_paused. 409 mail_not_connected without a mailbox."""
     await service.set_paused(_pool(request), who, body.paused)
     return await service.status(_pool(request), request.app.state.settings, who)
+
+
+INBOX_ERRORS: dict[int | str, dict[str, object]] = {
+    403: {"model": ErrorOut},
+    404: {"model": ErrorOut},
+    429: {"model": ErrorOut},
+}
+
+
+@router.get("/messages", operation_id="listMailMessages", responses=INBOX_ERRORS)
+async def list_mail_messages(
+    request: Request,
+    who: Annotated[Principal, Depends(signed_in)],
+    category: MailCategory | None = None,
+    cursor: Annotated[str | None, Query(max_length=200)] = None,
+    limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = DEFAULT_LIMIT,
+) -> MailMessageListOut:
+    """The person's kept job mail, newest first, with each mail's open suggestions; never a
+    body. 429 rate_limited with Retry-After when over the per-minute reads."""
+    state = request.app.state
+    return await inbox.messages(state.pool, state.kek, who, category, cursor, limit)
+
+
+@router.get(
+    "/messages/{mail_id}",
+    operation_id="getMailMessage",
+    responses={**INBOX_ERRORS, 409: {"model": ErrorOut}, 502: {"model": ErrorOut}},
+)
+async def get_mail_message(
+    mail_id: UUID, request: Request, who: Annotated[Principal, Depends(signed_in)]
+) -> MailMessageDetailOut:
+    """One kept job mail with its text, as plain text. A vendor requirement opens from its
+    stored text; any other mail is read again from Gmail now and not stored. 404 not_found when
+    it is not this person's, 404 mail_gone when Gmail no longer has it; 409 mail_not_connected
+    (no mailbox, or Google refused it) or mail_paused; 502 upstream_unavailable when Gmail
+    failed or is busy."""
+    state = request.app.state
+    google = inbox.Google(state.settings, state.google_http)
+    return await inbox.message(state.pool, state.kek, google, who, mail_id)
+
+
+@router.post(
+    "/suggestions/{suggestion_id}/confirm",
+    operation_id="confirmMailSuggestion",
+    responses={**INBOX_ERRORS, 409: {"model": ErrorOut}, 422: {"model": ErrorOut}},
+)
+async def confirm_mail_suggestion(
+    suggestion_id: UUID,
+    request: Request,
+    who: Annotated[Principal, Depends(signed_in_write)],
+    if_match: Annotated[
+        str | None,
+        Header(
+            max_length=20,
+            description='For a stage move: the application\'s ETag you loaded, e.g. "3"',
+        ),
+    ] = None,
+) -> MailMessageOut:
+    """Do what the suggestion says (cookie + CSRF). stage: moves the application through the
+    tracker; needs If-Match (422 without, 409 conflict when the application changed). round: adds
+    the interview round to the mail's application (409 mail_not_linked without one). link: links
+    the mail to that application. 409 suggestion_decided when it was confirmed or dismissed
+    already. Returns the mail as it is now."""
+    state = request.app.state
+    version = _version(if_match) if if_match is not None else None
+    return await inbox.confirm(state.pool, state.kek, who, suggestion_id, version)
+
+
+@router.post(
+    "/suggestions/{suggestion_id}/dismiss",
+    operation_id="dismissMailSuggestion",
+    responses={**INBOX_ERRORS, 409: {"model": ErrorOut}},
+)
+async def dismiss_mail_suggestion(
+    suggestion_id: UUID, request: Request, who: Annotated[Principal, Depends(signed_in_write)]
+) -> MailMessageOut:
+    """Say no to the suggestion (cookie + CSRF); nothing else changes."""
+    state = request.app.state
+    return await inbox.dismiss(state.pool, state.kek, who, suggestion_id)
+
+
+def _version(if_match: str) -> int:
+    """Reads "3", W/"3" or 3."""
+    # shortcut: third copy (applications/router.py, interviews/router.py); move all three into
+    # platform/ in a refactor PR of its own.
+    tag = if_match.strip().removeprefix("W/").strip('"')
+    if not (tag.isascii() and tag.isdigit()):
+        raise InvalidVersionError
+    return int(tag)

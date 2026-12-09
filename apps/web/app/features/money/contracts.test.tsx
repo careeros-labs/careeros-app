@@ -172,4 +172,38 @@ describe("Contracts", () => {
     expect(await screen.findByRole("alert")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
   });
+
+  it("sends the contract's version, and explains a change made elsewhere", async () => {
+    const fake = api();
+    openContract();
+    const terms = await screen.findByRole("region", { name: "Contract terms" });
+    fireEvent.change(within(terms).getByLabelText("renewal"), { target: { value: "ask" } });
+    expect(await within(terms).findByText(/1 of 11 checked/)).toBeTruthy();
+    const contract = fake.contracts[0];
+    if (!contract) throw new Error("no contract");
+    expect(contract.version).toBe(2); // the terms change sent version 1 and moved it on
+
+    contract.version = 9; // someone changed it in another tab
+    const extend = screen.getByRole("form", { name: "Extend the contract" });
+    fireEvent.change(within(extend).getByLabelText("New end date"), {
+      target: { value: "2027-12-31" },
+    });
+    fireEvent.click(within(extend).getByRole("button", { name: "Save extension" }));
+    expect(await within(extend).findByRole("alert")).toHaveProperty(
+      "textContent",
+      "This changed in another tab or device. The latest is shown now; check it and try again.",
+    );
+    expect(contract.end_date).toBe("2027-07-31");
+  });
+
+  it("waits for one term to save before taking the next change", async () => {
+    const fake = api();
+    openContract();
+    const terms = await screen.findByRole("region", { name: "Contract terms" });
+    fireEvent.change(within(terms).getByLabelText("renewal"), { target: { value: "ask" } });
+    fireEvent.change(within(terms).getByLabelText("insurance"), { target: { value: "ask" } });
+    expect(await within(terms).findByText(/1 of 11 checked/)).toBeTruthy();
+    expect(within(terms).queryByRole("alert")).toBeNull();
+    expect(fake.terms.get(bank.id)).toEqual({ renewal: "ask" });
+  });
 });

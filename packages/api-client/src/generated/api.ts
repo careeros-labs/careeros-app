@@ -1008,6 +1008,21 @@ export interface InterviewListOut {
   items: InterviewOut[];
 }
 
+/**
+ * An interview time read from the mail. Every text here is the mail's own words: show it as
+ * plain text; the meeting link is never a clickable link.
+ */
+export interface InterviewProposalOut {
+  ends_at: string | null;
+  meeting_link: string | null;
+  organizer: string | null;
+  place: string | null;
+  starts_at: string;
+  /** The IANA zone the invite was written in */
+  time_zone: string;
+  title: string | null;
+}
+
 export interface InvoiceIn {
   amount: number | string;
   contract_id: string;
@@ -1385,16 +1400,185 @@ export interface JobSearchOut {
   next_cursor: string | null;
 }
 
+export type MailCategoryCountCategory = typeof MailCategoryCountCategory[keyof typeof MailCategoryCountCategory];
+
+
+export const MailCategoryCountCategory = {
+  confirmation: 'confirmation',
+  recruiter_outreach: 'recruiter_outreach',
+  interview: 'interview',
+  assessment: 'assessment',
+  info_request: 'info_request',
+  rejection: 'rejection',
+  offer: 'offer',
+  otp: 'otp',
+  follow_up: 'follow_up',
+  unknown: 'unknown',
+} as const;
+
+export interface MailCategoryCount {
+  category: MailCategoryCountCategory;
+  messages: number;
+}
+
 export interface MailConnectOut {
   /** Open this page (a full-page visit) to ask Google */
   authorization_url: string;
 }
 
 export interface MailCountsOut {
+  /** Kept job mails per category; categories with none are left out */
+  by_category: MailCategoryCount[];
   /** Jobs read from this person's mail */
   jobs: number;
-  /** Job mails kept (vendor requirements and job alerts) */
+  /** Job mails kept */
   messages: number;
+}
+
+export type MailMessageDetailOutCategory = typeof MailMessageDetailOutCategory[keyof typeof MailMessageDetailOutCategory];
+
+
+export const MailMessageDetailOutCategory = {
+  confirmation: 'confirmation',
+  recruiter_outreach: 'recruiter_outreach',
+  interview: 'interview',
+  assessment: 'assessment',
+  info_request: 'info_request',
+  rejection: 'rejection',
+  offer: 'offer',
+  otp: 'otp',
+  follow_up: 'follow_up',
+  unknown: 'unknown',
+} as const;
+
+/**
+ * Set when the mail held jobs: a vendor's requirement or a job site's alert
+ */
+export type MailMessageDetailOutKind = typeof MailMessageDetailOutKind[keyof typeof MailMessageDetailOutKind] | null;
+
+
+export const MailMessageDetailOutKind = {
+  vendor_requirement: 'vendor_requirement',
+  job_alert: 'job_alert',
+} as const;
+
+export type MailSuggestionOutKind = typeof MailSuggestionOutKind[keyof typeof MailSuggestionOutKind];
+
+
+export const MailSuggestionOutKind = {
+  stage: 'stage',
+  round: 'round',
+  link: 'link',
+} as const;
+
+export type MailSuggestionOutProposedStage = typeof MailSuggestionOutProposedStage[keyof typeof MailSuggestionOutProposedStage] | null;
+
+
+export const MailSuggestionOutProposedStage = {
+  saved: 'saved',
+  applied: 'applied',
+  submitted_by_vendor: 'submitted_by_vendor',
+  screening: 'screening',
+  assessment: 'assessment',
+  interview: 'interview',
+  offer: 'offer',
+  negotiating: 'negotiating',
+  accepted: 'accepted',
+  rejected: 'rejected',
+  withdrawn: 'withdrawn',
+  ghosted: 'ghosted',
+} as const;
+
+/**
+ * What a mail suggests; nothing happens until the person confirms it.
+ * stage: move `application` to proposed_stage. round: add `interview` to the mail's
+ * application. link: this mail may be about `application` (two or more matched).
+ */
+export interface MailSuggestionOut {
+  application: ApplicationOut | null;
+  id: string;
+  interview: InterviewProposalOut | null;
+  kind: MailSuggestionOutKind;
+  proposed_stage: MailSuggestionOutProposedStage;
+}
+
+export interface MailMessageDetailOut {
+  /** The application this mail is about */
+  application: ApplicationOut | null;
+  /** The mail as plain text (a job alert: its short preview). Untrusted: show it as text, never as HTML, and never turn its addresses into links */
+  body: string;
+  category: MailMessageDetailOutCategory;
+  /** An ID, tax or bank paper the mail names (e.g. passport). CareerOS never drafts a reply to such mail: the person answers it */
+  document_mention: string | null;
+  from_address: string;
+  id: string;
+  /** Set when the mail held jobs: a vendor's requirement or a job site's alert */
+  kind: MailMessageDetailOutKind;
+  /** Why the rules sorted it so, written by CareerOS */
+  reason: string | null;
+  /** When Gmail got it */
+  received_at: string;
+  /** Signs to check the sender, in plain words */
+  sender_warnings: string[];
+  subject: string;
+  /** Open suggestions, oldest first */
+  suggestions: MailSuggestionOut[];
+}
+
+export type MailMessageOutCategory = typeof MailMessageOutCategory[keyof typeof MailMessageOutCategory];
+
+
+export const MailMessageOutCategory = {
+  confirmation: 'confirmation',
+  recruiter_outreach: 'recruiter_outreach',
+  interview: 'interview',
+  assessment: 'assessment',
+  info_request: 'info_request',
+  rejection: 'rejection',
+  offer: 'offer',
+  otp: 'otp',
+  follow_up: 'follow_up',
+  unknown: 'unknown',
+} as const;
+
+/**
+ * Set when the mail held jobs: a vendor's requirement or a job site's alert
+ */
+export type MailMessageOutKind = typeof MailMessageOutKind[keyof typeof MailMessageOutKind] | null;
+
+
+export const MailMessageOutKind = {
+  vendor_requirement: 'vendor_requirement',
+  job_alert: 'job_alert',
+} as const;
+
+/**
+ * One kept job mail. Subject and sender are the mail's own words: plain text.
+ */
+export interface MailMessageOut {
+  /** The application this mail is about */
+  application: ApplicationOut | null;
+  category: MailMessageOutCategory;
+  /** An ID, tax or bank paper the mail names (e.g. passport). CareerOS never drafts a reply to such mail: the person answers it */
+  document_mention: string | null;
+  from_address: string;
+  id: string;
+  /** Set when the mail held jobs: a vendor's requirement or a job site's alert */
+  kind: MailMessageOutKind;
+  /** Why the rules sorted it so, written by CareerOS */
+  reason: string | null;
+  /** When Gmail got it */
+  received_at: string;
+  /** Signs to check the sender, in plain words */
+  sender_warnings: string[];
+  subject: string;
+  /** Open suggestions, oldest first */
+  suggestions: MailSuggestionOut[];
+}
+
+export interface MailMessageListOut {
+  items: MailMessageOut[];
+  next_cursor: string | null;
 }
 
 export interface MailPauseIn {
@@ -2971,6 +3155,32 @@ export type FinishGmailConnectParams = {
   state?: string | null;
   error?: string | null;
 };
+
+export type ListMailMessagesParams = {
+  category?: ListMailMessagesCategory;
+  cursor?: string | null;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number;
+};
+
+export type ListMailMessagesCategory = typeof ListMailMessagesCategory[keyof typeof ListMailMessagesCategory] | null;
+
+
+export const ListMailMessagesCategory = {
+  confirmation: 'confirmation',
+  recruiter_outreach: 'recruiter_outreach',
+  interview: 'interview',
+  assessment: 'assessment',
+  info_request: 'info_request',
+  rejection: 'rejection',
+  offer: 'offer',
+  otp: 'otp',
+  follow_up: 'follow_up',
+  unknown: 'unknown',
+} as const;
 
 export type DownloadAccountExport200 = { [key: string]: unknown };
 
@@ -7507,6 +7717,266 @@ export const useConnectGmail = <TError = ErrorOut,
       return useMutation(getConnectGmailMutationOptions(options), queryClient);
     }
 
+export const getListMailMessagesUrl = (params?: ListMailMessagesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/mail/messages?${stringifiedParams}` : `/api/v1/mail/messages`
+}
+
+/**
+ * The person's kept job mail, newest first, with each mail's open suggestions; never a
+ * body. 429 rate_limited with Retry-After when over the per-minute reads.
+ * @summary List Mail Messages
+ */
+export const listMailMessages = async (params?: ListMailMessagesParams, options?: Parameters<typeof apiFetch>[1]): Promise<MailMessageListOut> => {
+
+  return apiFetch<MailMessageListOut>(getListMailMessagesUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListMailMessagesQueryKey = (params?: ListMailMessagesParams,) => {
+    return [
+    `/api/v1/mail/messages`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListMailMessagesQueryOptions = <TData = Awaited<ReturnType<typeof listMailMessages>>, TError = ErrorOut | HTTPValidationError>(params?: ListMailMessagesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMailMessages>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListMailMessagesQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listMailMessages>>> = ({ signal }) => listMailMessages(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listMailMessages>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListMailMessagesQueryResult = NonNullable<Awaited<ReturnType<typeof listMailMessages>>>
+export type ListMailMessagesQueryError = ErrorOut | HTTPValidationError
+
+
+/**
+ * The person's kept job mail, newest first, with each mail's open suggestions; never a
+ * body. 429 rate_limited with Retry-After when over the per-minute reads.
+ * @summary List Mail Messages
+ */
+export function useListMailMessages<TData = Awaited<ReturnType<typeof listMailMessages>>, TError = ErrorOut | HTTPValidationError>(
+ params: undefined |  ListMailMessagesParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMailMessages>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listMailMessages>>,
+          TError,
+          Awaited<ReturnType<typeof listMailMessages>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The person's kept job mail, newest first, with each mail's open suggestions; never a
+ * body. 429 rate_limited with Retry-After when over the per-minute reads.
+ * @summary List Mail Messages
+ */
+export function useListMailMessages<TData = Awaited<ReturnType<typeof listMailMessages>>, TError = ErrorOut | HTTPValidationError>(
+ params?: ListMailMessagesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMailMessages>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listMailMessages>>,
+          TError,
+          Awaited<ReturnType<typeof listMailMessages>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The person's kept job mail, newest first, with each mail's open suggestions; never a
+ * body. 429 rate_limited with Retry-After when over the per-minute reads.
+ * @summary List Mail Messages
+ */
+export function useListMailMessages<TData = Awaited<ReturnType<typeof listMailMessages>>, TError = ErrorOut | HTTPValidationError>(
+ params?: ListMailMessagesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMailMessages>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The person's kept job mail, newest first, with each mail's open suggestions; never a
+ * body. 429 rate_limited with Retry-After when over the per-minute reads.
+ * @summary List Mail Messages
+ */
+export function useListMailMessages<TData = Awaited<ReturnType<typeof listMailMessages>>, TError = ErrorOut | HTTPValidationError>(
+ params?: ListMailMessagesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMailMessages>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListMailMessagesQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetMailMessageUrl = (mailId: string,) => {
+
+
+
+
+  return `/api/v1/mail/messages/${mailId}`
+}
+
+/**
+ * One kept job mail with its text, as plain text. A vendor requirement opens from its
+ * stored text; any other mail is read again from Gmail now and not stored. 404 not_found when
+ * it is not this person's, 404 mail_gone when Gmail no longer has it; 409 mail_not_connected
+ * (no mailbox, or Google refused it) or mail_paused; 502 upstream_unavailable when Gmail
+ * failed or is busy.
+ * @summary Get Mail Message
+ */
+export const getMailMessage = async (mailId: string, options?: Parameters<typeof apiFetch>[1]): Promise<MailMessageDetailOut> => {
+
+  return apiFetch<MailMessageDetailOut>(getGetMailMessageUrl(mailId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetMailMessageQueryKey = (mailId: string,) => {
+    return [
+    `/api/v1/mail/messages/${mailId}`
+    ] as const;
+    }
+
+
+export const getGetMailMessageQueryOptions = <TData = Awaited<ReturnType<typeof getMailMessage>>, TError = ErrorOut | HTTPValidationError>(mailId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMailMessage>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMailMessageQueryKey(mailId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMailMessage>>> = ({ signal }) => getMailMessage(mailId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: mailId !== null && mailId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMailMessage>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetMailMessageQueryResult = NonNullable<Awaited<ReturnType<typeof getMailMessage>>>
+export type GetMailMessageQueryError = ErrorOut | HTTPValidationError
+
+
+/**
+ * One kept job mail with its text, as plain text. A vendor requirement opens from its
+ * stored text; any other mail is read again from Gmail now and not stored. 404 not_found when
+ * it is not this person's, 404 mail_gone when Gmail no longer has it; 409 mail_not_connected
+ * (no mailbox, or Google refused it) or mail_paused; 502 upstream_unavailable when Gmail
+ * failed or is busy.
+ * @summary Get Mail Message
+ */
+export function useGetMailMessage<TData = Awaited<ReturnType<typeof getMailMessage>>, TError = ErrorOut | HTTPValidationError>(
+ mailId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMailMessage>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMailMessage>>,
+          TError,
+          Awaited<ReturnType<typeof getMailMessage>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * One kept job mail with its text, as plain text. A vendor requirement opens from its
+ * stored text; any other mail is read again from Gmail now and not stored. 404 not_found when
+ * it is not this person's, 404 mail_gone when Gmail no longer has it; 409 mail_not_connected
+ * (no mailbox, or Google refused it) or mail_paused; 502 upstream_unavailable when Gmail
+ * failed or is busy.
+ * @summary Get Mail Message
+ */
+export function useGetMailMessage<TData = Awaited<ReturnType<typeof getMailMessage>>, TError = ErrorOut | HTTPValidationError>(
+ mailId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMailMessage>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMailMessage>>,
+          TError,
+          Awaited<ReturnType<typeof getMailMessage>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * One kept job mail with its text, as plain text. A vendor requirement opens from its
+ * stored text; any other mail is read again from Gmail now and not stored. 404 not_found when
+ * it is not this person's, 404 mail_gone when Gmail no longer has it; 409 mail_not_connected
+ * (no mailbox, or Google refused it) or mail_paused; 502 upstream_unavailable when Gmail
+ * failed or is busy.
+ * @summary Get Mail Message
+ */
+export function useGetMailMessage<TData = Awaited<ReturnType<typeof getMailMessage>>, TError = ErrorOut | HTTPValidationError>(
+ mailId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMailMessage>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * One kept job mail with its text, as plain text. A vendor requirement opens from its
+ * stored text; any other mail is read again from Gmail now and not stored. 404 not_found when
+ * it is not this person's, 404 mail_gone when Gmail no longer has it; 409 mail_not_connected
+ * (no mailbox, or Google refused it) or mail_paused; 502 upstream_unavailable when Gmail
+ * failed or is busy.
+ * @summary Get Mail Message
+ */
+export function useGetMailMessage<TData = Awaited<ReturnType<typeof getMailMessage>>, TError = ErrorOut | HTTPValidationError>(
+ mailId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMailMessage>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetMailMessageQueryOptions(mailId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
 export const getGetMailStatusUrl = () => {
 
 
@@ -7625,6 +8095,166 @@ export function useGetMailStatus<TData = Awaited<ReturnType<typeof getMailStatus
 
 
 
+
+export const getConfirmMailSuggestionUrl = (suggestionId: string,) => {
+
+
+
+
+  return `/api/v1/mail/suggestions/${suggestionId}/confirm`
+}
+
+/**
+ * Do what the suggestion says (cookie + CSRF). stage: moves the application through the
+ * tracker; needs If-Match (422 without, 409 conflict when the application changed). round: adds
+ * the interview round to the mail's application (409 mail_not_linked without one). link: links
+ * the mail to that application. 409 suggestion_decided when it was confirmed or dismissed
+ * already. Returns the mail as it is now.
+ * @summary Confirm Mail Suggestion
+ */
+export const confirmMailSuggestion = async (suggestionId: string, options?: Parameters<typeof apiFetch>[1]): Promise<MailMessageOut> => {
+
+  return apiFetch<MailMessageOut>(getConfirmMailSuggestionUrl(suggestionId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getConfirmMailSuggestionMutationKey = () => ['confirmMailSuggestion'] as const;
+
+export const getConfirmMailSuggestionMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmMailSuggestion>>, TError,ConfirmMailSuggestionMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof confirmMailSuggestion>>, TError,ConfirmMailSuggestionMutationVariables, TContext> => {
+
+const mutationKey = getConfirmMailSuggestionMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof confirmMailSuggestion>>, ConfirmMailSuggestionMutationVariables> = (props) => {
+          const {suggestionId} = props ?? {};
+
+          return  confirmMailSuggestion(suggestionId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ConfirmMailSuggestionMutationResult = NonNullable<Awaited<ReturnType<typeof confirmMailSuggestion>>>
+
+    export type ConfirmMailSuggestionMutationError = ErrorOut
+    export type ConfirmMailSuggestionMutationVariables = {suggestionId: string}
+
+    /**
+ * Do what the suggestion says (cookie + CSRF). stage: moves the application through the
+ * tracker; needs If-Match (422 without, 409 conflict when the application changed). round: adds
+ * the interview round to the mail's application (409 mail_not_linked without one). link: links
+ * the mail to that application. 409 suggestion_decided when it was confirmed or dismissed
+ * already. Returns the mail as it is now.
+ * @summary Confirm Mail Suggestion
+ */
+export const useConfirmMailSuggestion = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmMailSuggestion>>, TError,ConfirmMailSuggestionMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof confirmMailSuggestion>>,
+        TError,
+        ConfirmMailSuggestionMutationVariables,
+        TContext
+      > => {
+      return useMutation(getConfirmMailSuggestionMutationOptions(options), queryClient);
+    }
+
+export const getDismissMailSuggestionUrl = (suggestionId: string,) => {
+
+
+
+
+  return `/api/v1/mail/suggestions/${suggestionId}/dismiss`
+}
+
+/**
+ * Say no to the suggestion (cookie + CSRF); nothing else changes.
+ * @summary Dismiss Mail Suggestion
+ */
+export const dismissMailSuggestion = async (suggestionId: string, options?: Parameters<typeof apiFetch>[1]): Promise<MailMessageOut> => {
+
+  return apiFetch<MailMessageOut>(getDismissMailSuggestionUrl(suggestionId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getDismissMailSuggestionMutationKey = () => ['dismissMailSuggestion'] as const;
+
+export const getDismissMailSuggestionMutationOptions = <TError = ErrorOut | HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof dismissMailSuggestion>>, TError,DismissMailSuggestionMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof dismissMailSuggestion>>, TError,DismissMailSuggestionMutationVariables, TContext> => {
+
+const mutationKey = getDismissMailSuggestionMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof dismissMailSuggestion>>, DismissMailSuggestionMutationVariables> = (props) => {
+          const {suggestionId} = props ?? {};
+
+          return  dismissMailSuggestion(suggestionId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DismissMailSuggestionMutationResult = NonNullable<Awaited<ReturnType<typeof dismissMailSuggestion>>>
+
+    export type DismissMailSuggestionMutationError = ErrorOut | HTTPValidationError
+    export type DismissMailSuggestionMutationVariables = {suggestionId: string}
+
+    /**
+ * Say no to the suggestion (cookie + CSRF); nothing else changes.
+ * @summary Dismiss Mail Suggestion
+ */
+export const useDismissMailSuggestion = <TError = ErrorOut | HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof dismissMailSuggestion>>, TError,DismissMailSuggestionMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof dismissMailSuggestion>>,
+        TError,
+        DismissMailSuggestionMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDismissMailSuggestionMutationOptions(options), queryClient);
+    }
 
 export const getSyncMailNowUrl = () => {
 
