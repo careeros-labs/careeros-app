@@ -6,6 +6,7 @@ requires-python = ">=3.14,<3.15"
 dependencies = [
     "alembic>=1.17",
     "fastapi>=0.165.2,<0.166",
+    "httpx2>=2.18.1",
     "psycopg[binary,pool]>=3.3",
     "pydantic-settings>=2.16.4",
     "uvicorn>=0.56.0",
@@ -43,7 +44,6 @@ addopts = "-q -W error"
 
 [dependency-groups]
 dev = [
-    "httpx2>=2.18.1",
     "mypy>=2.4.1",
     "pytest>=9.2.0",
     "ruff>=0.17.6",
