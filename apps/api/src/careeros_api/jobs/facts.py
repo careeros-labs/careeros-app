@@ -5,6 +5,8 @@ import json
 import re
 from typing import Any
 
+from careeros_api.jobs.employment import employment_type
+from careeros_api.jobs.levels import level
 from careeros_api.jobs.pay_text import pay_in_text
 from careeros_api.jobs.poster import poster_kind
 from careeros_api.jobs.quality import quality_flags
@@ -13,7 +15,7 @@ from careeros_api.jobs.text import SENTENCES, clip
 from careeros_api.jobs.work_authorization import work_authorization
 
 SCHEMA_VERSION = 1
-RULES_VERSION = "source-1"
+RULES_VERSION = "source-2"
 UNKNOWN: dict[str, Any] = {"value": "unknown"}
 
 _WORKPLACE = {"remote": "remote", "hybrid": "hybrid", "onsite": "onsite", "on-site": "onsite"}
@@ -65,11 +67,17 @@ _NEGATED = re.compile(r"\b(no|not|non)\b", re.IGNORECASE)
 
 def to_facts(job: RawJob, company: str | None = None) -> dict[str, Any]:
     """company: the name of the company whose own job board listed the job."""
+    tax_terms = _tax_terms("\n".join([*_title_terms(job.title), job.text]))
+    given = _employment(job.employment)
     return {
         "location": _given(list(job.locations)) if job.locations else UNKNOWN,
         "workplace": _workplace(job),
-        "employment_type": _employment(job.employment),
-        "tax_terms": _tax_terms("\n".join([*_title_terms(job.title), job.text])),
+        # The board's own field wins; without one, the title and text may say it.
+        "employment_type": given
+        if given is not UNKNOWN
+        else employment_type(job.title, job.text, tax_terms["value"]),
+        "tax_terms": tax_terms,
+        "level": level(job.title),
         "pay": _pay(job.pay) if job.pay else _pay_from_text(job.text),
         "poster_kind": poster_kind(company, job.text, own_board=company is not None),
         **work_authorization(job.text),

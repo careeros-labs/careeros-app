@@ -687,6 +687,41 @@ export interface TextFact {
   value?: string | null;
 }
 
+export type LevelFactSource = typeof LevelFactSource[keyof typeof LevelFactSource] | null;
+
+
+export const LevelFactSource = {
+  source_field: 'source_field',
+  rules: 'rules',
+  ai: 'ai',
+  user: 'user',
+} as const;
+
+export type LevelFactValue = typeof LevelFactValue[keyof typeof LevelFactValue] | null;
+
+
+export const LevelFactValue = {
+  internship: 'internship',
+  entry_level: 'entry_level',
+  junior: 'junior',
+  mid_level: 'mid_level',
+  senior: 'senior',
+  staff: 'staff',
+  principal: 'principal',
+  lead: 'lead',
+  architect: 'architect',
+  manager: 'manager',
+  director: 'director',
+  executive: 'executive',
+} as const;
+
+export interface LevelFact {
+  confidence?: number | null;
+  quote?: string | null;
+  source?: LevelFactSource;
+  value?: LevelFactValue;
+}
+
 export type MyApplicationStage = typeof MyApplicationStage[keyof typeof MyApplicationStage];
 
 
@@ -809,6 +844,7 @@ export interface JobCard {
   first_seen_at: string;
   fit: FitOut | null;
   id: string;
+  level: LevelFact;
   locations: string[];
   my_application: MyApplication | null;
   pay: PayOut | null;
@@ -884,6 +920,7 @@ export interface JobDetail {
   first_seen_at: string;
   fit: FitOut | null;
   id: string;
+  level: LevelFact;
   locations: string[];
   my_application: MyApplication | null;
   pay: PayOut | null;

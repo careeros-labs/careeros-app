@@ -1,10 +1,15 @@
 """Fit: parts, the employment-type cap, unknowns halfway, labels, and keyword weight."""
 
+from datetime import UTC, datetime
 from typing import Any
+from uuid import uuid7
 
 import pytest
 from psycopg_pool import AsyncConnectionPool
 
+from careeros_api.jobs.facts import to_facts
+from careeros_api.jobs.schemas import RawJob
+from careeros_api.jobs.service import job_card
 from careeros_api.matching import score
 from careeros_api.matching.fit import weights
 from tests.conftest import World
@@ -201,3 +206,27 @@ def test_co_ing_12_fit_reads_other_names_of_a_skill(
         if p.name == "skills"
     )
     assert (part.status, part.reason) == (status, reason)
+
+
+def test_co_ing_10_a_contract_job_without_a_board_field_now_matches_a_contract_preference() -> None:
+    # Greenhouse has no employment field: the type comes from the text alone.
+    text = "Build Java services. This is a 6-month contract role."
+    facts = to_facts(
+        RawJob(source_job_id="1", title="Java Developer", url="https://e.x", text=text)
+    )
+    row = {
+        "id": uuid7(),
+        "title": "Java Developer",
+        "company_id": None,
+        "facts": facts,
+        "posted_at": None,
+        "first_seen_at": datetime.now(UTC),
+        "status": "active",
+        "apply_url": None,
+        "requisition_id": None,
+        "raw_text": text,
+    }
+    card = job_card(row, None, PREFS)
+    assert card.fit is not None
+    part = next(r for r in card.fit.reasons if r.fact == "employment_type")
+    assert (part.status, part.text) == ("match", "Employment type: contract.")
