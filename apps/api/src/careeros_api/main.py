@@ -14,6 +14,7 @@ from careeros_api.network.router import router as vendors_router
 from careeros_api.offers.invoice_router import router as invoices_router
 from careeros_api.offers.router import contracts_router, offers_router, reminders_router
 from careeros_api.offers.router import router as rates_router
+from careeros_api.offers.timesheet_router import router as timesheets_router
 from careeros_api.platform import crypto, errors
 from careeros_api.platform.db import make_pool
 from careeros_api.platform.logs import drop_query_strings
@@ -88,6 +89,7 @@ def create_app(settings: Settings | None = None, mailer: Mailer | None = None) -
     app.include_router(contracts_router)
     app.include_router(reminders_router)
     app.include_router(invoices_router)
+    app.include_router(timesheets_router)
     return app
 
 

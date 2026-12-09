@@ -1858,6 +1858,55 @@ export interface TermsPatch {
   items: Partial<Record<'payment_terms' | 'pay_when_paid' | 'termination_notice' | 'non_compete' | 'non_solicit' | 'right_to_hire_fee' | 'insurance' | 'hours_cap' | 'renewal' | 'intellectual_property' | 'exclusivity', 'unchecked' | 'in_contract' | 'not_in_contract' | 'ask'>>;
 }
 
+export interface TimesheetIn {
+  contract_id: string;
+  hours: number | string;
+  submitted_on?: string | null;
+  /** The Monday of the week */
+  week_start: string;
+}
+
+/**
+ * waiting_too_long: submitted, not approved after 3 working days (Mon-Fri)
+ */
+export type TimesheetOutStatus = typeof TimesheetOutStatus[keyof typeof TimesheetOutStatus];
+
+
+export const TimesheetOutStatus = {
+  draft: 'draft',
+  submitted: 'submitted',
+  approved: 'approved',
+  waiting_too_long: 'waiting_too_long',
+} as const;
+
+export interface TimesheetOut {
+  approved_on: string | null;
+  contract_id: string;
+  created_at: string;
+  hours: string;
+  id: string;
+  /** waiting_too_long: submitted, not approved after 3 working days (Mon-Fri) */
+  status: TimesheetOutStatus;
+  submitted_on: string | null;
+  week_start: string;
+  /** Since submitting, while not approved; else 0 */
+  working_days_waiting: number;
+}
+
+export interface TimesheetListOut {
+  /** Newest week first, at most 260 (5 years) */
+  items: TimesheetOut[];
+}
+
+/**
+ * Send only what changes; null clears submitted_on or approved_on.
+ */
+export interface TimesheetPatch {
+  approved_on?: string | null;
+  hours?: number | string | null;
+  submitted_on?: string | null;
+}
+
 export interface TokenOut {
   access_token: string;
   expires_in: number;
@@ -2081,6 +2130,10 @@ export const ListRtrsStatus = {
   expired: 'expired',
   withdrawn: 'withdrawn',
 } as const;
+
+export type ListTimesheetsParams = {
+  contract_id: string;
+};
 
 export type AnswerOAuthConsentBody = {
   client_id: string;
@@ -8428,6 +8481,341 @@ export function useGetTask<TData = Awaited<ReturnType<typeof getTask>>, TError =
 
 
 
+
+export const getListTimesheetsUrl = (params: ListTimesheetsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/timesheets?${stringifiedParams}` : `/api/v1/timesheets`
+}
+
+/**
+ * @summary List Timesheets
+ */
+export const listTimesheets = async (params: ListTimesheetsParams, options?: Parameters<typeof apiFetch>[1]): Promise<TimesheetListOut> => {
+
+  return apiFetch<TimesheetListOut>(getListTimesheetsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListTimesheetsQueryKey = (params?: ListTimesheetsParams,) => {
+    return [
+    `/api/v1/timesheets`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListTimesheetsQueryOptions = <TData = Awaited<ReturnType<typeof listTimesheets>>, TError = ErrorOut>(params: ListTimesheetsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTimesheets>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListTimesheetsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listTimesheets>>> = ({ signal }) => listTimesheets(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listTimesheets>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListTimesheetsQueryResult = NonNullable<Awaited<ReturnType<typeof listTimesheets>>>
+export type ListTimesheetsQueryError = ErrorOut
+
+
+/** @summary List Timesheets */
+export function useListTimesheets<TData = Awaited<ReturnType<typeof listTimesheets>>, TError = ErrorOut>(
+ params: ListTimesheetsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTimesheets>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listTimesheets>>,
+          TError,
+          Awaited<ReturnType<typeof listTimesheets>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Timesheets */
+export function useListTimesheets<TData = Awaited<ReturnType<typeof listTimesheets>>, TError = ErrorOut>(
+ params: ListTimesheetsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTimesheets>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listTimesheets>>,
+          TError,
+          Awaited<ReturnType<typeof listTimesheets>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Timesheets */
+export function useListTimesheets<TData = Awaited<ReturnType<typeof listTimesheets>>, TError = ErrorOut>(
+ params: ListTimesheetsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTimesheets>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Timesheets */
+export function useListTimesheets<TData = Awaited<ReturnType<typeof listTimesheets>>, TError = ErrorOut>(
+ params: ListTimesheetsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTimesheets>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListTimesheetsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateTimesheetUrl = () => {
+
+
+
+
+  return `/api/v1/timesheets`
+}
+
+/**
+ * 409 conflict when the contract already has this week; 422 when week_start is not a
+ * Monday; 404 when the contract is not yours.
+ * @summary Create Timesheet
+ */
+export const createTimesheet = async (timesheetIn: TimesheetIn, options?: Parameters<typeof apiFetch>[1]): Promise<TimesheetOut> => {
+
+  return apiFetch<TimesheetOut>(getCreateTimesheetUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(timesheetIn)
+  }
+);}
+
+
+
+
+
+export const getCreateTimesheetMutationKey = () => ['createTimesheet'] as const;
+
+export const getCreateTimesheetMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createTimesheet>>, TError,CreateTimesheetMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createTimesheet>>, TError,CreateTimesheetMutationVariables, TContext> => {
+
+const mutationKey = getCreateTimesheetMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createTimesheet>>, CreateTimesheetMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createTimesheet(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateTimesheetMutationResult = NonNullable<Awaited<ReturnType<typeof createTimesheet>>>
+    export type CreateTimesheetMutationBody = TimesheetIn
+    export type CreateTimesheetMutationError = ErrorOut
+    export type CreateTimesheetMutationVariables = {data: TimesheetIn}
+
+    /**
+ * 409 conflict when the contract already has this week; 422 when week_start is not a
+ * Monday; 404 when the contract is not yours.
+ * @summary Create Timesheet
+ */
+export const useCreateTimesheet = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createTimesheet>>, TError,CreateTimesheetMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createTimesheet>>,
+        TError,
+        CreateTimesheetMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateTimesheetMutationOptions(options), queryClient);
+    }
+
+export const getDeleteTimesheetUrl = (timesheetId: string,) => {
+
+
+
+
+  return `/api/v1/timesheets/${timesheetId}`
+}
+
+/**
+ * @summary Delete Timesheet
+ */
+export const deleteTimesheet = async (timesheetId: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getDeleteTimesheetUrl(timesheetId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteTimesheetMutationKey = () => ['deleteTimesheet'] as const;
+
+export const getDeleteTimesheetMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteTimesheet>>, TError,DeleteTimesheetMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteTimesheet>>, TError,DeleteTimesheetMutationVariables, TContext> => {
+
+const mutationKey = getDeleteTimesheetMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteTimesheet>>, DeleteTimesheetMutationVariables> = (props) => {
+          const {timesheetId} = props ?? {};
+
+          return  deleteTimesheet(timesheetId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteTimesheetMutationResult = NonNullable<Awaited<ReturnType<typeof deleteTimesheet>>>
+
+    export type DeleteTimesheetMutationError = ErrorOut
+    export type DeleteTimesheetMutationVariables = {timesheetId: string}
+
+    /** @summary Delete Timesheet */
+export const useDeleteTimesheet = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteTimesheet>>, TError,DeleteTimesheetMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteTimesheet>>,
+        TError,
+        DeleteTimesheetMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteTimesheetMutationOptions(options), queryClient);
+    }
+
+export const getUpdateTimesheetUrl = (timesheetId: string,) => {
+
+
+
+
+  return `/api/v1/timesheets/${timesheetId}`
+}
+
+/**
+ * 422 when approved_on would be set without submitted_on, or before it.
+ * @summary Update Timesheet
+ */
+export const updateTimesheet = async (timesheetId: string,
+    timesheetPatch: TimesheetPatch, options?: Parameters<typeof apiFetch>[1]): Promise<TimesheetOut> => {
+
+  return apiFetch<TimesheetOut>(getUpdateTimesheetUrl(timesheetId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(timesheetPatch)
+  }
+);}
+
+
+
+
+
+export const getUpdateTimesheetMutationKey = () => ['updateTimesheet'] as const;
+
+export const getUpdateTimesheetMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateTimesheet>>, TError,UpdateTimesheetMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateTimesheet>>, TError,UpdateTimesheetMutationVariables, TContext> => {
+
+const mutationKey = getUpdateTimesheetMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateTimesheet>>, UpdateTimesheetMutationVariables> = (props) => {
+          const {timesheetId,data} = props ?? {};
+
+          return  updateTimesheet(timesheetId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateTimesheetMutationResult = NonNullable<Awaited<ReturnType<typeof updateTimesheet>>>
+    export type UpdateTimesheetMutationBody = TimesheetPatch
+    export type UpdateTimesheetMutationError = ErrorOut
+    export type UpdateTimesheetMutationVariables = {timesheetId: string;data: TimesheetPatch}
+
+    /**
+ * 422 when approved_on would be set without submitted_on, or before it.
+ * @summary Update Timesheet
+ */
+export const useUpdateTimesheet = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateTimesheet>>, TError,UpdateTimesheetMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateTimesheet>>,
+        TError,
+        UpdateTimesheetMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateTimesheetMutationOptions(options), queryClient);
+    }
 
 export const getStartEmailSignInUrl = () => {
 
