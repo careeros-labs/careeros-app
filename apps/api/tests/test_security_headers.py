@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 
 from careeros_api import main
 from careeros_api.security_headers import SecurityHeaders
+from careeros_api.settings import Settings
 
 INLINE_SCRIPT = "window.__reactRouterContext = {};"
 RULES = (
@@ -102,7 +103,8 @@ def test_the_real_app_sends_the_headers() -> None:
 
 
 def test_dev_api_docs_page_keeps_working_without_the_csp() -> None:
-    assert "content-security-policy" not in TestClient(main.app).get("/docs").headers
+    dev_app = main.create_app(Settings(env="dev"))
+    assert "content-security-policy" not in TestClient(dev_app).get("/docs").headers
 
 
 def test_an_unhandled_error_still_gets_the_headers_and_no_details() -> None:
