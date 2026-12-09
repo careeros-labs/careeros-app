@@ -7,6 +7,8 @@ import type { ComponentType } from "react";
 import { createRoutesStub, useLocation } from "react-router";
 import { afterAll, afterEach, beforeAll } from "vitest";
 
+import { makePlan } from "./plan";
+
 // Fake API for screen tests: Ravi is signed in; each test adds the handlers it needs. Fictional data only.
 const ravi: MeOut = {
   id: "0193b0a0-0000-7000-8000-000000000001",
@@ -24,6 +26,7 @@ export const server = setupServer(
   // No interviews and no job boards, unless a test says otherwise.
   http.get("/api/v1/interviews", () => HttpResponse.json({ items: [] })),
   http.get("/api/v1/sources/health", () => HttpResponse.json([])),
+  http.get("/api/v1/plan", () => HttpResponse.json(makePlan())),
 );
 beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 afterEach(() => {
