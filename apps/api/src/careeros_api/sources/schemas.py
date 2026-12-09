@@ -56,7 +56,7 @@ class SourceSuggestion(BaseModel):
     reader: str
     company_guess: str = Field(description="From the link; check it before adding")
     jobs: int = Field(description="Jobs whose link points at this board")
-    public_jobs: int = Field(description="Of those, public jobs (the rest are people's saves)")
+    public_jobs: int = Field(description="Of those, public jobs (at least 1; the rest: saves)")
     example_title: str | None = Field(description="A public job's title; never a private one")
     example_url: str | None = Field(description="That public job's link")
 

@@ -1,8 +1,10 @@
 """Suggested boards: job links that point at an ATS board we do not read yet, for admins to add.
 
-Nothing is fetched. admin_board_links() groups the links of every job (public and private) by
-their first path part and returns counts only; a private job's title or link never leaves the
-function. Admins can dismiss a suggestion; the dismissal is shared by the whole team.
+Nothing is fetched. admin_board_links() groups the links of every job by their first path part
+and returns only boards that public jobs already point at: a board only a private capture names
+would tell an admin where someone is applying. Private saves may only add to a count; their
+titles and links never leave the function. Dismissals are shared by the team and read and
+written only through the admin functions.
 """
 
 from alembic import op
@@ -24,9 +26,6 @@ ALTER TABLE board_suggestion_dismissals ENABLE ROW LEVEL SECURITY;
 ALTER TABLE board_suggestion_dismissals FORCE ROW LEVEL SECURITY;
 CREATE POLICY admin_all ON board_suggestion_dismissals TO careeros_admin
   USING (true) WITH CHECK (true);
--- Shared team data (board links only): the app may read which links were dismissed.
-CREATE POLICY app_read ON board_suggestion_dismissals FOR SELECT TO careeros_app USING (true);
-GRANT SELECT (url) ON board_suggestion_dismissals TO careeros_app;
 GRANT SELECT, INSERT ON board_suggestion_dismissals TO careeros_admin;
 
 -- Every job's links, private ones included, but only through admin_board_links().
@@ -35,6 +34,8 @@ CREATE POLICY admin_links ON jobs FOR SELECT TO careeros_admin USING (true);
 
 -- p_pattern: the ATS hosts we can read (made in Python from the readers, so one list).
 -- prefix = scheme, host, an optional locale and the first path part: enough to name a board.
+-- shortcut: the ~* scan reads every job's two links (an admin button, well inside the 60 s
+-- statement timeout today); keep a links table or an index if jobs grow much.
 CREATE FUNCTION admin_board_links(p_pattern text)
 RETURNS TABLE (prefix text, jobs bigint, public_jobs bigint, example_title text,
                example_url text)
@@ -54,6 +55,7 @@ BEGIN
            WHERE l.link ~* p_pattern) p
    WHERE p.prefix IS NOT NULL
    GROUP BY p.prefix
+  HAVING count(DISTINCT p.id) FILTER (WHERE p.is_public) > 0
    ORDER BY count(DISTINCT p.id) DESC, p.prefix
    LIMIT 500;
 END $$;
@@ -66,7 +68,16 @@ BEGIN
   ON CONFLICT (url) DO NOTHING;
 END $$;
 
+CREATE FUNCTION admin_dismissed_boards() RETURNS SETOF text
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+BEGIN
+  PERFORM admin_only();
+  RETURN QUERY SELECT d.url FROM board_suggestion_dismissals d;
+END $$;
+
 REVOKE ALL ON FUNCTION admin_board_links(text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION admin_dismissed_boards() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION admin_dismissed_boards() TO careeros_app;
 REVOKE ALL ON FUNCTION admin_dismiss_board(text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION admin_board_links(text) TO careeros_app;
 GRANT EXECUTE ON FUNCTION admin_dismiss_board(text) TO careeros_app;
@@ -74,6 +85,7 @@ GRANT EXECUTE ON FUNCTION admin_dismiss_board(text) TO careeros_app;
 GRANT CREATE ON SCHEMA public TO careeros_admin;
 ALTER FUNCTION admin_board_links(text) OWNER TO careeros_admin;
 ALTER FUNCTION admin_dismiss_board(text) OWNER TO careeros_admin;
+ALTER FUNCTION admin_dismissed_boards() OWNER TO careeros_admin;
 REVOKE CREATE ON SCHEMA public FROM careeros_admin;
 """
 

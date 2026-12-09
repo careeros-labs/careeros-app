@@ -128,6 +128,7 @@ APP_FUNCTIONS: dict[str, str] = {
     "admin_system_health": ADMIN_ROLE,
     "admin_board_links": ADMIN_ROLE,
     "admin_dismiss_board": ADMIN_ROLE,
+    "admin_dismissed_boards": ADMIN_ROLE,
 }
 # Functions only the scheduler's role may call: they list or change every person's rows (IDs only).
 QUEUE_FUNCTIONS: dict[str, str] = {

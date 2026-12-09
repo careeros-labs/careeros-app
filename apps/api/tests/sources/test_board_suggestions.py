@@ -66,10 +66,18 @@ def test_co_src_04_links_to_boards_we_do_not_read_are_suggested(
         title="Data Analyst",
     )
     job(admin_db, f"https://example.com/{m}/2", f"https://jobs.lever.co/lev{m}/2/apply")
-    # A job Meera captured from a Workday board: counted, but never shown.
+    # A board that only Meera's capture points at: never suggested, it would name her search.
     job(
         admin_db,
         f"https://wd{m}.wd5.myworkdayjobs.com/en-US/External/job/Austin/Role_R1",
+        owner=world.meera.workspace_id,
+        title=PRIVATE_TITLE,
+    )
+    # A board public jobs already show: Meera's capture there only adds to the count.
+    job(admin_db, f"https://example.com/{m}/3", f"https://jobs.ashbyhq.com/ash{m}/3", title="SRE")
+    job(
+        admin_db,
+        f"https://jobs.ashbyhq.com/ash{m}/4",
         owner=world.meera.workspace_id,
         title=PRIVATE_TITLE,
     )
@@ -89,12 +97,12 @@ def test_co_src_04_links_to_boards_we_do_not_read_are_suggested(
             "example_url": f"https://jobs.lever.co/lev{m}/1",
         }
     ]
-    workday = mine(lina, f"wd{m}")
-    assert len(workday) == 1
-    assert workday[0]["url"] == f"https://wd{m}.wd5.myworkdayjobs.com/External"
-    assert (workday[0]["jobs"], workday[0]["public_jobs"]) == (1, 0)
-    assert workday[0]["example_title"] is None
-    assert workday[0]["example_url"] is None
+    assert mine(lina, f"wd{m}") == []
+    ashby = mine(lina, f"ash{m}")
+    assert len(ashby) == 1
+    assert (ashby[0]["jobs"], ashby[0]["public_jobs"]) == (2, 1)
+    assert ashby[0]["example_title"] == "SRE"
+    assert ashby[0]["example_url"] == f"https://jobs.ashbyhq.com/ash{m}/3"
     response = lina.get(SUGGESTIONS)
     assert PRIVATE_TITLE not in response.text
     assert "embed" not in {str(s["url"]).rsplit("/", 1)[-1] for s in response.json()}
@@ -140,9 +148,22 @@ async def test_co_adm_04_the_database_refuses_suggestions_to_a_non_admin(
     app_pool: AsyncConnectionPool, world: World
 ) -> None:
     ravi = world.ravi
-    for sql in ("SELECT * FROM admin_board_links('lever')", "SELECT admin_dismiss_board('x')"):
+    for sql in (
+        "SELECT * FROM admin_board_links('lever')",
+        "SELECT admin_dismiss_board('x')",
+        "SELECT * FROM admin_dismissed_boards()",
+    ):
         with pytest.raises(psycopg.errors.InsufficientPrivilege):
             async with scoped_tx(
                 app_pool, user_id=ravi.user_id, workspace_id=ravi.workspace_id
             ) as c:
                 await c.execute(sql)
+
+
+async def test_co_adm_04_the_app_cannot_read_dismissals_directly(
+    app_pool: AsyncConnectionPool, world: World
+) -> None:
+    ravi = world.ravi
+    with pytest.raises(psycopg.errors.InsufficientPrivilege):
+        async with scoped_tx(app_pool, user_id=ravi.user_id, workspace_id=ravi.workspace_id) as c:
+            await c.execute("SELECT url FROM board_suggestion_dismissals")

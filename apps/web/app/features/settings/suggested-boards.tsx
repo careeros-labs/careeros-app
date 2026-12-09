@@ -34,9 +34,8 @@ function Suggestion({ suggestion }: { suggestion: SourceSuggestion }) {
         <bdi className="text-small break-all">{url}</bdi>
       </p>
       <p className="text-small">
-        {plural(jobs, "job links here", "jobs link here")}:{" "}
-        {shown ? `${shown} public` : "only saved by people (not shown)"}
-        {shown > 0 && jobs > shown && `, ${jobs - shown} saved by people`}.
+        {plural(jobs, "job links here", "jobs link here")}: {shown} public
+        {jobs > shown && `, ${jobs - shown} saved by people (not shown)`}.
         {suggestion.example_title && (
           <>
             {" "}

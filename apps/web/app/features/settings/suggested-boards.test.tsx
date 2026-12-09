@@ -36,8 +36,9 @@ describe("Suggested boards", () => {
     expect(items).toHaveLength(2);
     expect(items[0]!.textContent).toMatch(/Samlabs.*lever.*3 jobs link here.*2 public/);
     expect(within(items[0]!).getByRole("link", { name: "Data Analyst (Contract)" })).toBeTruthy();
-    expect(items[1]!.textContent).toMatch(/1 job links here.*only saved by people/);
-    expect(within(items[1]!).queryByRole("link")).toBeNull();
+    expect(items[1]!.textContent).toMatch(
+      /2 jobs link here: 1 public, 1 saved by people \(not shown\)/,
+    );
   });
 
   it("adds a suggested board through the normal add, with the guessed name", async () => {

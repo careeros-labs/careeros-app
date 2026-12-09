@@ -12,7 +12,11 @@ test("Lina adds one suggested board and dismisses another", async ({ page }) => 
   await page.goto("/settings");
   const suggested = page.getByRole("region", { name: "Suggested boards" });
   await expect(suggested.getByRole("listitem")).toHaveCount(2);
-  await expect(suggested.getByText(/only saved by people/)).toBeVisible();
+  await expect(
+    suggested.getByText("2 jobs link here: 1 public, 1 saved by people (not shown).", {
+      exact: false,
+    }),
+  ).toBeVisible();
   await expectNoSeriousAccessibilityProblems(page);
 
   await suggested.getByRole("button", { name: "Add Samlabs" }).click();

@@ -4680,7 +4680,7 @@
             "type": "integer"
           },
           "public_jobs": {
-            "description": "Of those, public jobs (the rest are people's saves)",
+            "description": "Of those, public jobs (at least 1; the rest: saves)",
             "title": "Public Jobs",
             "type": "integer"
           },
@@ -5784,7 +5784,7 @@
     },
     "/api/v1/admin/sources/suggestions": {
       "get": {
-        "description": "Boards we do not read yet that job links point at (public jobs and people's saves; a\nprivate job shows only in the counts). Nothing is fetched; add one with addSource.",
+        "description": "Boards we do not read yet that public jobs' links point at (people's saves only add to\nthe count, never shown). Nothing is fetched; add one with addSource.",
         "operationId": "listSourceSuggestions",
         "responses": {
           "200": {
