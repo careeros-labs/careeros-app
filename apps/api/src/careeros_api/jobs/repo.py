@@ -479,6 +479,42 @@ async def fresh_jobs(
         return await cur.fetchall()
 
 
+async def jobs_to_apply(
+    conn: AsyncConnection,
+    workspace_id: UUID,
+    posted_after: datetime,
+    title_words: list[str],
+    skip_jobs: list[UUID],
+    limit: int,
+) -> list[dict[str, Any]]:
+    """Open jobs posted (or first seen) after `posted_after` that are not in `skip_jobs` and that
+    the workspace has not applied to (saved is fine), each also through another posting of the
+    same opening. Same order as fresh_jobs."""
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(
+            sql.SQL(
+                "SELECT {cols} {frm} WHERE j.status = 'active'"
+                " AND coalesce(j.posted_at, j.first_seen_at) > %s"
+                " AND (j.owner_workspace_id IS NULL OR j.owner_workspace_id = %s)"
+                " AND NOT EXISTS (SELECT 1 FROM jobs s WHERE s.id = ANY(%s)"
+                "  AND (s.id = j.id OR s.requisition_id = j.requisition_id))"
+                " AND NOT EXISTS (SELECT 1 FROM applications a JOIN jobs aj ON aj.id = a.job_id"
+                "  WHERE a.workspace_id = %s AND a.stage <> 'saved'"
+                "  AND (aj.id = j.id OR aj.requisition_id = j.requisition_id))"
+                " ORDER BY j.title ILIKE ANY(%s) DESC, j.first_seen_at DESC, j.id DESC LIMIT %s"
+            ).format(cols=sql.SQL(_CARD_COLUMNS), frm=sql.SQL(_FROM)),
+            (
+                posted_after,
+                workspace_id,
+                skip_jobs,
+                workspace_id,
+                [_contains(w) for w in title_words],
+                limit,
+            ),
+        )
+        return await cur.fetchall()
+
+
 async def get_job(
     conn: AsyncConnection, job_id: UUID, watches: tuple[query.Term, ...] = ()
 ) -> dict[str, Any] | None:

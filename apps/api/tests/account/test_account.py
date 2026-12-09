@@ -60,6 +60,8 @@ PERSONAL = {
     "referral_asks": "user_id",
     "journal_entries": "user_id",
     "plans": "user_id",
+    "autopilot_settings": "user_id",
+    "autopilot_runs": "user_id",
 }
 PER_WORKSPACE = {
     "workspaces": "id",
@@ -120,6 +122,8 @@ def fill_account(client: TestClient, marker: str) -> dict[str, Any]:
     assert client.post("/api/v1/applications/views", json=view).status_code == 201
     waits = {"follow_up_days": 5, "ghost_days": 30}
     assert client.put("/api/v1/follow-ups/settings", json=waits).status_code == 200
+    rules = {"mode": "careful", "daily_cap": 3}
+    assert client.put("/api/v1/autopilot/settings", json=rules).status_code == 200
     search = {"name": "Remote data", "filters": {"q": "data"}, "notify": True}
     assert client.post("/api/v1/saved-searches", json=search).status_code == 201
     watch = {"kind": "company", "value": "Example Bank"}
@@ -233,6 +237,8 @@ async def test_co_adm_01_export_holds_everything_the_person_owns_opened(
     notes = [e for e in application["timeline"] if e["type"] == "note"]
     assert [e["note"] for e in notes] == ["Lina will call on Friday."]
     assert data["follow_up_settings"] == {"follow_up_days": 5, "ghost_days": 30}
+    assert data["autopilot"]["settings"]["daily_cap"] == 3
+    assert data["autopilot"]["runs"] == []
     assert data["saved_searches"][0]["notify"] is True
     assert [(w["kind"], w["value"]) for w in data["watches"]] == [("company", "Example Bank")]
     assert {c["purpose"] for c in data["consents"]} >= {"terms", "privacy", "age_18_or_older"}
@@ -430,18 +436,17 @@ async def test_co_adm_01_after_the_grace_every_row_goes_and_the_key_is_shredded(
             )
         await work_all(app_pool, queue_pool)
         signed_out = client.get("/api/v1/me")
-    assert all(
-        before[table] > 0
-        for table in (
-            "user_keys",
-            "resumes",
-            "interview_rounds",
-            "jobs",
-            "promises",
-            "journal_entries",
-            "plans",
-        )
+    kinds = (
+        "user_keys",
+        "resumes",
+        "interview_rounds",
+        "jobs",
+        "autopilot_settings",
+        "promises",
+        "journal_entries",
+        "plans",
     )
+    assert all(before[table] > 0 for table in kinds)
     assert counts(admin_db, user_id, workspace_id) == {
         table: 0 for table in PERSONAL | PER_WORKSPACE
     }

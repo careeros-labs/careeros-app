@@ -4,13 +4,13 @@
 Today's tasks belong to `day` (the person's own date); a new day starts with none. The row is the
 person's own, so the policy checks the user as well as the workspace.
 
-Relinked for the d2 wave: down_revision 0042 (was 0021).
+Relinked for the d2 wave: down_revision 0046 (was 0021).
 """
 
 from alembic import op
 
 revision = "0037"
-down_revision = "0042"
+down_revision = "0046"
 
 SQL = """
 SET LOCAL lock_timeout = '5s';
