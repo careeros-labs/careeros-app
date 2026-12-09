@@ -85,7 +85,8 @@ async def keep(conn: AsyncConnection, kek: Kek, who: Scope, kept: Kept) -> None:
     if mail_id is None:
         return
     if linked is not None:
-        await _suggest_stage(conn, who, mail_id, kept.signals.category, linked)
+        direction: signals.MailDirection = "sent" if kept.mail.sent else "received"
+        await _suggest_stage(conn, who, mail_id, (kept.signals.category, direction), linked)
     for application_id in maybe[:MAX_LINK_QUESTIONS]:
         values = {"id": uuid7(), "mail_id": mail_id, "kind": "link"}
         await repo.add_suggestion(conn, who, values | {"application_id": application_id})
@@ -94,11 +95,16 @@ async def keep(conn: AsyncConnection, kek: Kek, who: Scope, kept: Kept) -> None:
 
 
 async def _suggest_stage(
-    conn: AsyncConnection, who: Scope, mail_id: UUID, category: str, application_id: UUID
+    conn: AsyncConnection,
+    who: Scope,
+    mail_id: UUID,
+    sort: tuple[str, signals.MailDirection],
+    application_id: UUID,
 ) -> None:
-    stage = signals.STAGE_FOR.get(category)
+    """sort: the mail's category and direction."""
     current = await repo.application_stage(conn, who.workspace_id, application_id)
-    if stage is None or current in (None, stage):
+    stage = signals.stage_for(*sort, current)
+    if stage is None:
         return
     values = {"id": uuid7(), "mail_id": mail_id, "kind": "stage", "proposed_stage": stage}
     await repo.add_suggestion(conn, who, values | {"application_id": application_id})
@@ -234,9 +240,9 @@ async def _apply(
     mail_id, application_id = found["mail_id"], found["application_id"]
     await repo.link(conn, _scope(who), mail_id, application_id)
     mail = await repo.one(conn, _scope(who), mail_id)
-    await _suggest_stage(
-        conn, _scope(who), mail_id, mail["category"] if mail else "", application_id
-    )
+    if mail is not None:
+        sort = (mail["category"], mail["direction"])
+        await _suggest_stage(conn, _scope(who), mail_id, sort, application_id)
 
 
 async def dismiss(
@@ -333,6 +339,8 @@ async def _outs(
         MailMessageOut(
             id=r["id"],
             received_at=r["received_at"],
+            direction=r["direction"],
+            last_contact_at=r["last_contact_at"],
             from_address=r["from_address"],
             subject=r["subject"],
             category=r["category"],

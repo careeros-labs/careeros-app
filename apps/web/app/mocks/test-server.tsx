@@ -28,6 +28,8 @@ export const NO_MAILBOX: MailStatusOut = {
   last_sync_at: null,
   needs_reconnect: false,
   paused: false,
+  keep_mail: "until_deleted",
+  older_mail: null,
   last_run: null,
   counts: { messages: 0, jobs: 0, by_category: [] },
 };

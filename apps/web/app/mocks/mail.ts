@@ -8,7 +8,9 @@ export function makeMail(overrides: Partial<MailMessageOut> = {}): MailMessageOu
   return {
     id: "0193b0a0-0000-7000-8000-0000000000m1",
     received_at: "2026-12-08T15:00:00Z",
+    direction: "received",
     from_address: "no-reply@hire.lever.co",
+    last_contact_at: "2026-12-08T15:00:00Z",
     subject: "Update on your application",
     category: "rejection",
     reason: "Says the application will not move forward.",

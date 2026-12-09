@@ -16,8 +16,11 @@ from psycopg_pool import AsyncConnectionPool
 from careeros_api.identity import Principal, email_of
 from careeros_api.mail import gmail, repo
 from careeros_api.mail.schemas import (
+    KEEP_DAYS,
     MailCategoryCount,
     MailCountsOut,
+    MailOlderOut,
+    MailPauseIn,
     MailRunOut,
     MailStatusOut,
 )
@@ -47,19 +50,29 @@ async def save(
     scopes: list[str],
     refresh_token: str,
 ) -> None:
-    """Connecting again replaces the old connection."""
+    """Connecting again replaces the old connection and keeps how long mail stays."""
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         dek = await crypto.data_key(conn, kek, who.user_id)
         row_id = uuid7()
         sealed = crypto.seal(dek, refresh_token.encode(), _ad(who, row_id))
-        await conn.execute(
-            "DELETE FROM mail_accounts WHERE workspace_id = %s AND user_id = %s",
+        cur = await conn.execute(
+            "DELETE FROM mail_accounts WHERE workspace_id = %s AND user_id = %s"
+            " RETURNING keep_days",
             (who.workspace_id, who.user_id),
         )
+        old = await cur.fetchone()
         await conn.execute(
             "INSERT INTO mail_accounts (id, workspace_id, user_id, provider, address, scopes,"
-            " token_enc) VALUES (%s, %s, %s, 'google', %s, %s, %s)",
-            (row_id, who.workspace_id, who.user_id, address, scopes, sealed),
+            " token_enc, keep_days) VALUES (%s, %s, %s, 'google', %s, %s, %s, %s)",
+            (
+                row_id,
+                who.workspace_id,
+                who.user_id,
+                address,
+                scopes,
+                sealed,
+                old[0] if old else None,
+            ),
         )
 
 
@@ -68,7 +81,8 @@ async def status(pool: AsyncConnectionPool, settings: Settings, who: Principal) 
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         cur = await conn.execute(
             "SELECT provider, address, scopes, connected_at, last_sync_at, needs_reconnect,"
-            " paused, last_run FROM mail_accounts WHERE workspace_id = %s AND user_id = %s",
+            " paused, last_run, keep_days, backfill_total, cardinality(pending_ids)"
+            " FROM mail_accounts WHERE workspace_id = %s AND user_id = %s",
             (who.workspace_id, who.user_id),
         )
         row = await cur.fetchone()
@@ -93,10 +107,13 @@ async def status(pool: AsyncConnectionPool, settings: Settings, who: Principal) 
             last_sync_at=None,
             needs_reconnect=False,
             paused=False,
+            keep_mail="until_deleted",
+            older_mail=None,
             last_run=None,
             counts=counts,
         )
-    provider, address, scopes, connected_at, last_sync_at, needs_reconnect, paused, run = row
+    provider, address, scopes, connected_at, last_sync_at, needs_reconnect, paused, run = row[:8]
+    keep_days, total, left = row[8:]
     return MailStatusOut(
         connected=True,
         can_connect=can_connect,
@@ -107,6 +124,8 @@ async def status(pool: AsyncConnectionPool, settings: Settings, who: Principal) 
         last_sync_at=last_sync_at,
         needs_reconnect=needs_reconnect,
         paused=paused,
+        keep_mail=next(k for k, days in KEEP_DAYS.items() if days == keep_days),
+        older_mail=MailOlderOut(read=total - left, total=total) if total is not None else None,
         last_run=MailRunOut.model_validate(run) if run else None,
         counts=counts,
     )
@@ -129,12 +148,22 @@ async def request_sync(pool: AsyncConnectionPool, who: Principal) -> None:
             raise MailPausedError  # rolls the request back
 
 
-async def set_paused(pool: AsyncConnectionPool, who: Principal, paused: bool) -> None:
-    """Raises MailNotConnectedError without a mailbox."""
+async def update(pool: AsyncConnectionPool, who: Principal, change: MailPauseIn) -> None:
+    """Pause or resume, and how long kept mail stays. Raises MailNotConnectedError without a
+    mailbox."""
+    keep = change.keep_mail is not None
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         cur = await conn.execute(
-            "UPDATE mail_accounts SET paused = %s WHERE workspace_id = %s AND user_id = %s",
-            (paused, who.workspace_id, who.user_id),
+            "UPDATE mail_accounts SET paused = coalesce(%s, paused),"
+            " keep_days = CASE WHEN %s THEN %s::int ELSE keep_days END"
+            " WHERE workspace_id = %s AND user_id = %s",
+            (
+                change.paused,
+                keep,
+                KEEP_DAYS[change.keep_mail] if change.keep_mail else None,
+                who.workspace_id,
+                who.user_id,
+            ),
         )
     if cur.rowcount != 1:
         raise MailNotConnectedError
