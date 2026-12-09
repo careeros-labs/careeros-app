@@ -33,6 +33,15 @@ class DuplicateWeekError(AppError):
     message = "This contract already has a timesheet for that week."
 
 
+# UTC+14 (Kiribati) is the furthest ahead: a date up to that day is "today" somewhere on Earth.
+_AHEAD = timedelta(hours=14)
+
+
+def utc_now() -> datetime:
+    """The one clock here, so tests can set it."""
+    return datetime.now(UTC)
+
+
 def working_days_between(start: date, end: date) -> int:
     """Monday-to-Friday days after start, up to and including end."""
     days = 0
@@ -50,7 +59,7 @@ def _out(row: dict[str, Any]) -> TimesheetOut:
     elif row["submitted_on"] is None:
         status = "draft"
     else:
-        waited = working_days_between(row["submitted_on"], datetime.now(UTC).date())
+        waited = working_days_between(row["submitted_on"], utc_now().date())
         status = "waiting_too_long" if waited > WAIT_DAYS else "submitted"
     return TimesheetOut.model_validate(row | {"status": status, "working_days_waiting": waited})
 
@@ -68,8 +77,9 @@ async def _rows(
 
 
 def _check_dates(week_start: date, submitted: date | None, approved: date | None) -> None:
-    today = datetime.now(UTC).date()
-    if submitted is not None and not week_start <= submitted <= today:
+    # Somebody east of UTC may already be on the next day: their "today" is never the future.
+    latest = (utc_now() + _AHEAD).date()
+    if submitted is not None and not week_start <= submitted <= latest:
         raise rates.FieldError(
             ["body", "submitted_on"], "A week is submitted after it starts, and not in the future."
         )
@@ -77,7 +87,7 @@ def _check_dates(week_start: date, submitted: date | None, approved: date | None
         raise rates.FieldError(
             ["body", "approved_on"], "A week is approved on or after the day it was submitted."
         )
-    if approved is not None and approved > today:
+    if approved is not None and approved > latest:
         raise rates.FieldError(["body", "approved_on"], "An approval date cannot be in the future.")
 
 

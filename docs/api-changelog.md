@@ -79,3 +79,4 @@ signed off by both founders in the PR.
 - 2026-12-09 `OfferOut.contract` ({id, undo_until} | null): the contract an accepted offer became, read from the server, so a reloaded screen still knows it; undo_until is null once the 30 minutes pass. The rate converter's maths now runs in Decimal end to end (same answers).
 - 2026-12-10 extendContract answers 422 (field end_date) when the new end is before the contract's start, and 422 (field from_date) when the new rate would start before the contract's start or after the new end. No shape change.
 - 2026-12-10 Timesheets: 422 (field submitted_on) when a week is submitted before it starts or on a future date; 422 (field approved_on) for a future approval date ("today" is the UTC date). No shape change.
+- 2026-12-10 Timesheets: "not in the future" now means not after the latest date that is today somewhere on Earth (UTC+14), so a person east of UTC can enter their own today. No shape change.

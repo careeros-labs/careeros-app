@@ -5,8 +5,10 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Any
 from uuid import uuid7
 
+import pytest
 from fastapi.testclient import TestClient
 
+from careeros_api.offers import timesheets
 from careeros_api.offers.timesheets import working_days_between
 from tests.conftest import World
 from tests.support.client import signed_in_client
@@ -108,7 +110,8 @@ def test_h7_another_workspace_cannot_add_see_or_change(world: World) -> None:
 
 
 def test_co_ctr_05_dates_cannot_be_before_the_week_or_in_the_future(world: World) -> None:
-    tomorrow = (TODAY + timedelta(days=1)).isoformat()
+    # Two days ahead is the future everywhere on Earth (one day ahead is "today" east of UTC).
+    later_day = (TODAY + timedelta(days=2)).isoformat()
     with signed_in_client("ravi@example.com") as client:
         c = contract(client)
         early = client.post(
@@ -126,11 +129,11 @@ def test_co_ctr_05_dates_cannot_be_before_the_week_or_in_the_future(world: World
                 "contract_id": c["id"],
                 "week_start": monday(1),
                 "hours": "8",
-                "submitted_on": tomorrow,
+                "submitted_on": later_day,
             },
         )
         sheet = add(client, c["id"], week_start=monday(2), submitted_on=TODAY.isoformat())
-        approved_later = client.patch(f"{URL}/{sheet['id']}", json={"approved_on": tomorrow})
+        approved_later = client.patch(f"{URL}/{sheet['id']}", json={"approved_on": later_day})
     for answer, field in (
         (early, "submitted_on"),
         (future, "submitted_on"),
@@ -138,3 +141,32 @@ def test_co_ctr_05_dates_cannot_be_before_the_week_or_in_the_future(world: World
     ):
         assert answer.status_code == 422, answer.text
         assert answer.json()["error"]["details"]["fields"][0]["loc"] == ["body", field]
+
+
+def test_co_ctr_05_today_east_of_utc_is_not_the_future(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # 20:00 UTC on Wed 10 Mar 2027 is already Thursday 11 Mar in India and in Kiribati (UTC+14).
+    monkeypatch.setattr(timesheets, "utc_now", lambda: datetime(2027, 3, 10, 20, tzinfo=UTC))
+    with signed_in_client("ravi@example.com") as client:
+        c = contract(client)
+        east = client.post(
+            URL,
+            json={
+                "contract_id": c["id"],
+                "week_start": "2027-03-08",
+                "hours": "8",
+                "submitted_on": "2027-03-11",
+            },
+        )
+        too_far = client.post(
+            URL,
+            json={
+                "contract_id": c["id"],
+                "week_start": "2027-03-01",
+                "hours": "8",
+                "submitted_on": "2027-03-12",
+            },
+        )
+    assert east.status_code == 201, east.text
+    assert too_far.status_code == 422
