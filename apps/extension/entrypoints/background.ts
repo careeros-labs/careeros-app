@@ -1,6 +1,7 @@
 import { browser } from "wxt/browser";
 import { defineBackground } from "wxt/utils/define-background";
 import { authReply, createAuth } from "../lib/auth";
+import { indexedDbKeys } from "../lib/dpop";
 import { findFrame, frameKey, frameReply } from "../lib/fill-frames";
 import { fillReply } from "../lib/fill-snapshot";
 import { launchWithoutWindow } from "../lib/launch-without-window";
@@ -17,6 +18,8 @@ export default defineBackground(() => {
         ? launchWithoutWindow
         : (details) => browser.identity.launchWebAuthFlow(details),
     session: browser.storage.session,
+    local: browser.storage.local,
+    keys: indexedDbKeys(),
   });
   // Frame ids of the ATS frames in each tab (no page or profile data).
   const frames = browser.storage.session;

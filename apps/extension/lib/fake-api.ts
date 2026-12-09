@@ -1,6 +1,7 @@
 // Test helper only: a pretend CareerOS API for the unit tests. Nothing in entrypoints/ imports it.
 import { vi } from "vitest";
 import { authReply, createAuth } from "./auth";
+import { checkProof } from "./dpop-check";
 import { codeChallengeS256 } from "./pkce";
 import type { seenByUser } from "./visibility";
 
@@ -30,6 +31,8 @@ export function fakeApi() {
   const api = {
     calls: [] as Call[],
     authorizeUrl: new URL("about:blank"),
+    // "DPoP": like the real server, a code exchange with a good proof binds the sign-in to that
+    // key and answers DPoP. "Bearer": an older server that ignores proofs.
     tokenType: "Bearer",
     meAnswers: [] as number[],
     // Forced answers for the next capture requests, before the normal ones.
@@ -44,6 +47,9 @@ export function fakeApi() {
   let challenge = "";
   const liveRefresh = new Set<string>();
   let liveAccess = "";
+  // The key the sign-in is bound to ("" = Bearer), and every proof id seen: one proof works once.
+  let boundKey = "";
+  const usedJtis = new Set<string>();
   let captured = false;
   let applied = false;
 
@@ -53,7 +59,7 @@ export function fakeApi() {
     liveRefresh.add(`refresh-${issued}`);
     return Response.json({
       access_token: liveAccess,
-      token_type: api.tokenType,
+      token_type: boundKey ? "DPoP" : "Bearer",
       expires_in: 900,
       refresh_token: `refresh-${issued}`,
       scope: "jobs:save fill:read",
@@ -62,6 +68,15 @@ export function fakeApi() {
   const endEverything = () => {
     liveRefresh.clear();
     liveAccess = "";
+    boundKey = "";
+  };
+  /** The proof's key, when the header holds one good, unused proof for this request. */
+  const proofKey = async (headers: Headers, method: string, url: string, token?: string) => {
+    const proof = await checkProof(headers.get("dpop"), method, url, token);
+    const jti = String(proof?.claims["jti"]);
+    if (!proof || usedJtis.has(jti)) return null;
+    usedJtis.add(jti);
+    return proof.key;
   };
 
   const fetch = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(
@@ -74,7 +89,11 @@ export function fakeApi() {
       if (path === "/oauth/token") {
         if (form.get("client_id") !== "careeros-extension")
           return Response.json({ error: "invalid_client" }, { status: 400 });
+        const key = api.tokenType === "DPoP" ? await proofKey(headers, "POST", url) : null;
+        if (api.tokenType === "DPoP" && headers.has("dpop") && !key)
+          return Response.json({ error: "invalid_dpop_proof" }, { status: 400 });
         if (form.get("grant_type") === "authorization_code") {
+          boundKey = key ?? "";
           const good =
             form.get("code") === "code-1" &&
             form.get("redirect_uri") === REDIRECT &&
@@ -84,6 +103,9 @@ export function fakeApi() {
         const forced = api.refreshAnswers.shift();
         if (forced) return forced;
         const old = form.get("refresh_token") ?? "";
+        // A proof by another key, or none, is refused without spending the token or ending anything.
+        if (liveRefresh.has(old) && (key ?? "") !== boundKey)
+          return Response.json({ error: "invalid_grant" }, { status: 400 });
         if (!liveRefresh.delete(old)) {
           // An old refresh token used again ends the whole sign-in, as on the real server.
           endEverything();
@@ -95,8 +117,13 @@ export function fakeApi() {
         endEverything();
         return new Response(null, { status: 200 });
       }
+      const method = init.method ?? "GET";
       const signedIn =
-        liveAccess !== "" && headers.get("authorization") === `${api.tokenType} ${liveAccess}`;
+        liveAccess !== "" &&
+        (boundKey
+          ? headers.get("authorization") === `DPoP ${liveAccess}` &&
+            (await proofKey(headers, method, url, liveAccess)) === boundKey
+          : headers.get("authorization") === `Bearer ${liveAccess}`);
       if (path === "/api/v1/me") {
         const forced = api.meAnswers.shift();
         if (forced === 401 || !signedIn) return new Response(null, { status: 401 });
@@ -129,13 +156,21 @@ export function fakeApi() {
     },
   );
 
+  // chrome.storage.session and .local, and IndexedDB, which keeps a structured clone of the key.
   const session = new Map<string, unknown>();
-  const store = {
-    get: async (key: string) => (session.has(key) ? { [key]: session.get(key) } : {}),
+  const local = new Map<string, unknown>();
+  const storeOf = (map: Map<string, unknown>) => ({
+    get: async (key: string) => (map.has(key) ? { [key]: map.get(key) } : {}),
     set: async (items: Record<string, unknown>) => {
-      for (const [key, value] of Object.entries(items)) session.set(key, value);
+      for (const [key, value] of Object.entries(items)) map.set(key, value);
     },
-    remove: async (key: string) => void session.delete(key),
+    remove: async (key: string) => void map.delete(key),
+  });
+  const savedKeys = new Map<string, CryptoKeyPair>();
+  const keys = {
+    get: async () => savedKeys.get("dpop"),
+    set: async (pair: CryptoKeyPair) => void savedKeys.set("dpop", structuredClone(pair)),
+    remove: async () => void savedKeys.delete("dpop"),
   };
 
   type Launch = (details: { url: string; interactive: boolean }) => Promise<string | undefined>;
@@ -146,12 +181,39 @@ export function fakeApi() {
     return `${REDIRECT}?${new URLSearchParams(api.answer(state))}`;
   });
 
-  const auth = createAuth({ api: API, redirectUrl: REDIRECT, launchWebAuthFlow, session: store });
+  const start = () =>
+    createAuth({
+      api: API,
+      redirectUrl: REDIRECT,
+      launchWebAuthFlow,
+      session: storeOf(session),
+      local: storeOf(local),
+      keys,
+    });
+  let auth = start();
+  /** Chrome stopped the worker: everything in its memory is gone, the stores are kept. */
+  const restartWorker = () => {
+    auth = start();
+  };
   const ask = (type: string, sender: object = popup) =>
     authReply({ type }, sender, EXTENSION_URL, auth);
   const grants = (type: string) => api.calls.filter((c) => c.form.get("grant_type") === type);
   const meCalls = () => api.calls.filter((c) => c.url === `${API}/api/v1/me`);
-  return { api, auth, ask, fetch, session, launchWebAuthFlow, grants, meCalls };
+  return {
+    api,
+    get auth() {
+      return auth;
+    },
+    ask,
+    fetch,
+    session,
+    local,
+    savedKeys,
+    restartWorker,
+    launchWebAuthFlow,
+    grants,
+    meCalls,
+  };
 }
 
 /** A fill snapshot as the API sends it: every field may be null; nothing about work status. */
