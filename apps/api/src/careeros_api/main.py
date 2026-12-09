@@ -113,9 +113,9 @@ def create_app(settings: Settings | None = None, mailer: Mailer | None = None) -
     app.include_router(sources_router, responses=errors.COUNTED)
     app.include_router(insights_router, responses=errors.COUNTED)
     app.include_router(today_router, responses=errors.COUNTED)
-    app.include_router(rtr_router)
-    app.include_router(vendors_router)
-    app.include_router(offers_router)
+    app.include_router(rtr_router, responses=errors.COUNTED)
+    app.include_router(vendors_router, responses=errors.COUNTED)
+    app.include_router(offers_router, responses=errors.COUNTED)
     app.add_middleware(SecurityHeaders, env=settings.env, web_dir=settings.web_dir)
     if settings.web_dir is not None:
         mount_web(app, settings.web_dir)
