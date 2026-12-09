@@ -193,6 +193,17 @@ class RequisitionOut(BaseModel):
     repost_count: int  # times it came back after every copy had closed
 
 
+class FromMailOut(BaseModel):
+    """A private job read from the person's own job mail (a vendor requirement or a board alert)."""
+
+    vendors: int = Field(description="How many vendors sent this requirement (0 for alert mail)")
+    vendor_names: list[str] = Field(description="The vendors' names as their mail gave them")
+    first_arrived_at: datetime = Field(description="When the first of these mails arrived")
+    alert_only: bool = Field(
+        description="Only from board alert mail: title, company, place and link, nothing more"
+    )
+
+
 class JobCard(BaseModel):
     id: UUID
     title: str
@@ -215,6 +226,7 @@ class JobCard(BaseModel):
     apply_url: str | None
     quality_flags: list[QualityFlagOut]  # high first; empty when there are none
     requisition: RequisitionOut | None = None  # None for a private job
+    from_mail: FromMailOut | None = None  # None unless the job came from the person's mail
 
 
 class SourceOut(BaseModel):

@@ -8,6 +8,11 @@ class MailConnectOut(BaseModel):
     authorization_url: str = Field(description="Open this page (a full-page visit) to ask Google")
 
 
+class MailCountsOut(BaseModel):
+    messages: int = Field(description="Job mails kept (vendor requirements and job alerts)")
+    jobs: int = Field(description="Jobs read from this person's mail")
+
+
 class MailStatusOut(BaseModel):
     connected: bool
     can_connect: bool = Field(
@@ -18,3 +23,7 @@ class MailStatusOut(BaseModel):
     scopes: list[str] = Field(description="What Google allowed; gmail.readonly = read only")
     connected_at: datetime | None
     last_sync_at: datetime | None = Field(description="null until mail is read for the first time")
+    needs_reconnect: bool = Field(
+        description="Google no longer accepts the connection: connect again to keep syncing"
+    )
+    counts: MailCountsOut

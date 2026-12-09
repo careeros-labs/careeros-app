@@ -26,6 +26,8 @@ export const NO_MAILBOX: MailStatusOut = {
   scopes: [],
   connected_at: null,
   last_sync_at: null,
+  needs_reconnect: false,
+  counts: { messages: 0, jobs: 0 },
 };
 export const server = setupServer(
   http.get("/api/v1/me", () => HttpResponse.json(ravi)),

@@ -127,7 +127,8 @@ def test_e5_canonical_never_follows_and_strips_tracking() -> None:
     ids=["nested", "many-links", "one-mb", "angles", "big-digest", "long-query"],
 )
 def test_e5_hostile_alerts_are_fast(html: str) -> None:
-    start = time.perf_counter()
+    # CPU time, not wall time: a busy machine must not fail this; slow backtracking still does.
+    start = time.process_time()
     jobs = jobs_from_mail(mail("jobalerts-noreply@linkedin.com", "Jobs", html=html))
-    assert time.perf_counter() - start < 0.5
+    assert time.process_time() - start < 0.5
     assert len(jobs) <= 200

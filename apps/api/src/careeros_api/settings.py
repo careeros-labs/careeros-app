@@ -65,6 +65,10 @@ class Settings(BaseSettings):
     limit_oauth_token_per_ip: PositiveInt = 30
     limit_job_capture_per_user: PositiveInt = 30
     limit_account_export_per_user: PositiveInt = 3
+    # "Sync now" presses per person a minute.
+    limit_mail_sync_per_user: PositiveInt = 1
+    # How often the scheduler syncs each connected mailbox, in minutes.
+    mail_sync_minutes: PositiveInt = 15
 
     @field_validator("trusted_proxies")
     @classmethod

@@ -349,6 +349,8 @@ export const worker = setupWorker(
       scopes: [],
       connected_at: null,
       last_sync_at: null,
+      needs_reconnect: false,
+      counts: { messages: 0, jobs: 0 },
     }),
   ),
   ...rounds.handlers,

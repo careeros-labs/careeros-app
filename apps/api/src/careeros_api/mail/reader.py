@@ -1,0 +1,227 @@
+"""Read a Gmail mailbox: a fresh access token, which messages are new, and one message.
+
+Only GET calls to the Gmail API, read-only. A busy answer (429, or 403 rateLimitExceeded) waits
+1, 2, 4, then 8 seconds and asks again; still busy, the run stops and the task is retried later.
+Message text is untrusted: it is only handed to the mail-to-jobs parser, never followed or obeyed.
+"""
+
+import base64
+import binascii
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from email.utils import parsedate_to_datetime
+from typing import Any
+
+import httpx2
+
+from careeros_api.identity.google import TOKEN_URL
+from careeros_api.mailjobs import Message
+from careeros_api.settings import Settings
+
+API = "https://gmail.googleapis.com/gmail/v1/users/me"
+FIRST_SYNC = "newer_than:14d"
+BACKOFF = (1, 2, 4, 8)
+_BUSY = frozenset({"rateLimitExceeded", "userRateLimitExceeded"})
+# A part bigger than this is not a job mail worth reading; the parser cuts text far shorter anyway.
+_MAX_PART = 2_000_000
+_SKIP_LABELS = frozenset({"SENT", "DRAFT"})
+
+type Sleep = Callable[[float], Awaitable[None]]
+
+
+class ReconnectNeededError(Exception):
+    """Google no longer accepts the grant: the person must connect the mailbox again."""
+
+
+class GmailBusyError(Exception):
+    """Gmail kept answering "too many requests"; try the run again later."""
+
+
+class GmailError(Exception):
+    """Gmail answered with an error we cannot fix by waiting."""
+
+
+@dataclass(frozen=True)
+class Fetched:
+    provider_id: str
+    thread_id: str | None
+    snippet: str
+    body: str  # the plain text, or the HTML when there is no plain text
+    message: Message
+
+
+async def access_token(settings: Settings, http: httpx2.AsyncClient, refresh_token: str) -> str:
+    secret = settings.google_client_secret
+    form = {
+        "grant_type": "refresh_token",
+        "refresh_token": refresh_token,
+        "client_id": settings.google_client_id or "",
+        "client_secret": secret.get_secret_value() if secret else "",
+    }
+    answer = await http.post(TOKEN_URL, data=form)
+    body = _json(answer)
+    if answer.status_code in (400, 401) and body.get("error") in (
+        "invalid_grant",
+        "unauthorized_client",
+    ):
+        raise ReconnectNeededError
+    token = body.get("access_token")
+    if answer.status_code != 200 or not isinstance(token, str):
+        raise GmailError(f"token {answer.status_code}")
+    return token
+
+
+@dataclass(frozen=True)
+class Gmail:
+    http: httpx2.AsyncClient
+    token: str
+    sleep: Sleep
+
+    async def get(self, path: str, params: dict[str, str | int]) -> dict[str, Any] | None:
+        """The answer, or None for 404 (gone, or a history id too old)."""
+        for wait in (*BACKOFF, None):
+            answer = await self.http.get(
+                API + path, params=params, headers={"Authorization": f"Bearer {self.token}"}
+            )
+            if answer.status_code == 200:
+                return _json(answer)
+            if not _busy(answer):
+                break
+            if wait is None:
+                raise GmailBusyError
+            await self.sleep(wait)
+        if answer.status_code == 404:
+            return None
+        if answer.status_code == 401:
+            raise ReconnectNeededError
+        raise GmailError(f"gmail {answer.status_code}")
+
+    async def history_id(self) -> str:
+        profile = await self.get("/profile", {})
+        return str((profile or {}).get("historyId", ""))[:40]
+
+    async def recent(self, cap: int) -> list[str]:
+        """Ids of the last 14 days' mail, newest first, at most `cap`."""
+        ids: list[str] = []
+        params: dict[str, str | int] = {"q": FIRST_SYNC, "maxResults": min(cap, 500)}
+        while len(ids) < cap:
+            page = await self.get("/messages", params) or {}
+            ids += _ids(page.get("messages"))
+            if not isinstance(page.get("nextPageToken"), str):
+                break
+            params["pageToken"] = page["nextPageToken"]
+        return ids[:cap]
+
+    async def added_since(self, start: str, cap: int) -> tuple[list[str], str] | None:
+        """Ids of mail added since `start` (the newest `cap`) and the new history id; None when
+        Gmail no longer has history that old."""
+        ids: list[str] = []
+        params: dict[str, str | int] = {
+            "startHistoryId": start,
+            "historyTypes": "messageAdded",
+            "maxResults": 500,
+        }
+        while True:
+            page = await self.get("/history", params)
+            if page is None:
+                return None
+            for record in page.get("history") or []:
+                added = record.get("messagesAdded") if isinstance(record, dict) else None
+                ids += _ids([a.get("message") for a in added or [] if isinstance(a, dict)])
+            if not isinstance(page.get("nextPageToken"), str):
+                break
+            params["pageToken"] = page["nextPageToken"]
+        # shortcut: past the cap the oldest new mail is skipped; read it in pages if this happens.
+        newest = list(dict.fromkeys(ids))[-cap:]
+        return newest, str(page.get("historyId", start))[:40]
+
+    async def message(self, provider_id: str) -> Fetched | None:
+        raw = await self.get(f"/messages/{provider_id}", {"format": "full"})
+        return parse(raw) if raw else None
+
+
+def parse(raw: dict[str, Any]) -> Fetched | None:
+    """One Gmail message (format=full) as the parser's Message; None for mail we sent or draft."""
+    labels = raw.get("labelIds") or []
+    message_id = raw.get("id")
+    if not isinstance(message_id, str) or _SKIP_LABELS & set(labels):
+        return None
+    payload = raw.get("payload") or {}
+    headers = {
+        str(h.get("name", "")).lower(): str(h.get("value", ""))
+        for h in payload.get("headers") or []
+        if isinstance(h, dict)
+    }
+    text, html = _part(payload, "text/plain"), _part(payload, "text/html")
+    msg = Message(
+        sender=headers.get("from", "")[:300],
+        subject=headers.get("subject", "")[:300],
+        date=_date(headers.get("date"), raw.get("internalDate")),
+        text=text,
+        html=html,
+    )
+    thread = raw.get("threadId")
+    return Fetched(
+        provider_id=message_id[:64],
+        thread_id=thread[:64] if isinstance(thread, str) else None,
+        snippet=str(raw.get("snippet", ""))[:300],
+        body=text or html,
+        message=msg,
+    )
+
+
+def _part(part: dict[str, Any], mime: str, depth: int = 0) -> str:
+    """The first part of this type, decoded; attachments are never read."""
+    if depth > 10:
+        return ""
+    if part.get("mimeType") == mime and not part.get("filename"):
+        data = (part.get("body") or {}).get("data")
+        if isinstance(data, str) and len(data) <= _MAX_PART:
+            try:
+                return base64.urlsafe_b64decode(data + "=" * (-len(data) % 4)).decode(
+                    "utf-8", "replace"
+                )
+            except binascii.Error, ValueError:
+                return ""
+    for child in part.get("parts") or []:
+        if isinstance(child, dict) and (found := _part(child, mime, depth + 1)):
+            return found
+    return ""
+
+
+def _date(header: str | None, internal: object) -> datetime:
+    try:
+        return parsedate_to_datetime(header or "")
+    except TypeError, ValueError:
+        pass
+    try:
+        return datetime.fromtimestamp(int(str(internal)) / 1000, UTC)
+    except ValueError:
+        return datetime.now(UTC)
+
+
+def _ids(items: object) -> list[str]:
+    if not isinstance(items, list):
+        return []
+    return [i["id"][:64] for i in items if isinstance(i, dict) and isinstance(i.get("id"), str)]
+
+
+def _busy(answer: httpx2.Response) -> bool:
+    if answer.status_code == 429:
+        return True
+    if answer.status_code != 403:
+        return False
+    error = _json(answer).get("error")
+    errors = error.get("errors") if isinstance(error, dict) else None
+    return isinstance(errors, list) and any(
+        isinstance(e, dict) and e.get("reason") in _BUSY for e in errors
+    )
+
+
+def _json(answer: httpx2.Response) -> dict[str, Any]:
+    try:
+        body = answer.json()
+    except ValueError:
+        return {}
+    return body if isinstance(body, dict) else {}

@@ -219,6 +219,7 @@ def test_e6_hostile_bodies_are_fast(body: str) -> None:
         mail("a@v.example", "Java Developer", body),
         mail("a@v.example", "x", html=body),
     ):
-        start = time.perf_counter()
+        # CPU time, not wall time: a busy machine must not fail this; slow backtracking still does.
+        start = time.process_time()
         jobs_from_mail(message)
-        assert time.perf_counter() - start < 0.5
+        assert time.process_time() - start < 0.5
