@@ -188,3 +188,27 @@ async def test_co_ofr_08_the_database_refuses_a_late_delete(
     async with scoped_tx(app_pool, user_id=ravi.user_id, workspace_id=ravi.workspace_id) as conn:
         cur = await conn.execute("DELETE FROM contracts WHERE id = %s", (contract["id"],))
     assert cur.rowcount == 0
+
+
+def test_co_ofr_08_the_offer_shows_its_contract_even_after_a_reload(
+    admin_db: str, world: World
+) -> None:
+    with signed_in_client("ravi@example.com") as client:
+        offer = client.post("/api/v1/offers", json={"tax_term": "c2c", "rate_amount": "90"}).json()
+        before = client.get(f"/api/v1/offers/{offer['id']}").json()
+        contract = accept(client, offer).json()
+        after = client.get(f"/api/v1/offers/{offer['id']}").json()
+        listed = next(
+            o for o in client.get("/api/v1/offers").json()["items"] if o["id"] == offer["id"]
+        )
+        with psycopg.connect(admin_db, autocommit=True) as conn:
+            conn.execute(
+                "UPDATE contracts SET undo_until = now() - interval '1 minute' WHERE id = %s",
+                (contract["id"],),
+            )
+        late = client.get(f"/api/v1/offers/{offer['id']}").json()
+    assert before["contract"] is None
+    assert after["contract"]["id"] == contract["id"]
+    assert after["contract"]["undo_until"] == contract["undo_until"]
+    assert listed["contract"]["id"] == contract["id"]
+    assert (late["contract"]["id"], late["contract"]["undo_until"]) == (contract["id"], None)

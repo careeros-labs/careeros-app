@@ -142,6 +142,14 @@ class OfferOut(BaseModel):
     status: OfferStatus
     notes: str | None
     created_at: datetime
+    contract: OfferContract | None = Field(
+        default=None, description="The contract it became when accepted; null before"
+    )
+
+
+class OfferContract(BaseModel):
+    id: UUID
+    undo_until: datetime | None = Field(description="Accept can be undone until then; null after")
 
 
 class OfferListOut(BaseModel):

@@ -1,6 +1,7 @@
 """Offer cards and the side-by-side compare. Values use each offer's own copy of the converter
 assumptions; notes are sealed with the owner's data key and opened only here."""
 
+from datetime import UTC, datetime
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 from uuid import UUID, uuid7
@@ -36,6 +37,13 @@ def _ad(workspace_id: UUID, row: dict[str, Any]) -> bytes:
     return crypto.bound_to("offers", "notes_enc", workspace_id, row["user_id"], row["id"])
 
 
+def _contract(row: dict[str, Any]) -> dict[str, Any] | None:
+    if row["contract_id"] is None:
+        return None
+    until = row["contract_undo_until"]
+    return {"id": row["contract_id"], "undo_until": until if until > datetime.now(UTC) else None}
+
+
 async def _out(
     conn: AsyncConnection, kek: Kek, workspace_id: UUID, row: dict[str, Any]
 ) -> OfferOut:
@@ -50,6 +58,7 @@ async def _out(
             "layers": len(row["vendor_chain"]),
             "client_unknown": row["end_client"] is None,
             "rate_period": "year" if row["tax_term"] == "salary" else "hour",
+            "contract": _contract(row),
         }
     )
 

@@ -3360,6 +3360,34 @@
         "title": "OfferCompared",
         "type": "object"
       },
+      "OfferContract": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "undo_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Accept can be undone until then; null after",
+            "title": "Undo Until"
+          }
+        },
+        "required": [
+          "id",
+          "undo_until"
+        ],
+        "title": "OfferContract",
+        "type": "object"
+      },
       "OfferIn": {
         "additionalProperties": false,
         "properties": {
@@ -3562,6 +3590,17 @@
           "client_unknown": {
             "title": "Client Unknown",
             "type": "boolean"
+          },
+          "contract": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OfferContract"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The contract it became when accepted; null before"
           },
           "created_at": {
             "format": "date-time",

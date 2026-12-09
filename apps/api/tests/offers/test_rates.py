@@ -73,9 +73,9 @@ def test_co_ofr_01_w2_benefits_and_edited_assumptions_count() -> None:
 
 def test_co_ofr_01_self_employment_tax_stops_at_the_wage_base() -> None:
     below, above = Decimal(100000), Decimal(400000)
-    assert rates.se_tax(below, DEFAULTS) == pytest.approx(float(below) * 0.9235 * 0.153)
+    assert float(rates.se_tax(below, DEFAULTS)) == pytest.approx(float(below) * 0.9235 * 0.153)
     capped = 0.124 * 184500 + 0.029 * float(above) * 0.9235
-    assert rates.se_tax(above, DEFAULTS) == pytest.approx(capped)
+    assert float(rates.se_tax(above, DEFAULTS)) == pytest.approx(capped)
 
 
 def test_co_ofr_02_every_assumption_comes_back_labelled(world: World) -> None:
