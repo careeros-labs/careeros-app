@@ -8,6 +8,8 @@ from uuid import uuid7
 import pytest
 from fastapi.testclient import TestClient
 
+from careeros_api.platform.errors import InvalidVersionError
+from careeros_api.platform.versions import wanted_version
 from tests.conftest import World
 from tests.support.client import signed_in_client
 
@@ -81,3 +83,26 @@ def test_co_ctr_05_timesheet_changes_check_an_optional_if_match(world: World) ->
     assert (stale.status_code, stale.json()["error"]["code"]) == (409, "conflict")
     assert (missing.status_code, missing.json()["version"]) == (200, 3)
     assert odd.status_code == 422
+
+
+@pytest.mark.parametrize("tag", ['"3"', 'W/"3"', "3"])
+def test_co_ctr_01_a_version_tag_is_read_in_its_usual_forms(tag: str) -> None:
+    assert wanted_version(tag) == 3
+
+
+@pytest.mark.parametrize("tag", ["²", '"²"', "٣", "1234567890", "", "-1", "3.0"])
+def test_co_ctr_01_only_plain_digits_are_a_version(tag: str) -> None:
+    with pytest.raises(InvalidVersionError):
+        wanted_version(tag)
+
+
+def test_co_ctr_01_a_strange_if_match_is_a_422_not_a_crash(world: World) -> None:
+    with signed_in_client("ravi@example.com") as client:
+        c = contract(client)
+        answer = client.patch(
+            f"/api/v1/contracts/{c['id']}",
+            json={"end_reason": "x"},
+            # The raw Latin-1 byte, as a broken or hostile client would send it.
+            headers={b"If-Match": "²".encode("latin-1")},
+        )
+    assert answer.status_code == 422

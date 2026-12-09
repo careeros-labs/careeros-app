@@ -2,6 +2,7 @@
 taken as before. shortcut: optional so older clients keep working; making it required is a
 breaking API change that needs both founders."""
 
+import re
 from typing import Annotated
 
 from fastapi import Header
@@ -18,12 +19,17 @@ IfMatch = Annotated[
 ]
 
 
+_TAG = re.compile(r"[0-9]{1,9}")
+
+
 def wanted_version(if_match: str | None) -> int | None:
     """Reads "3", W/"3" or 3; None when the header was not sent."""
     if if_match is None:
         return None
     tag = if_match.strip().removeprefix("W/").strip('"')
-    if not tag.isdigit():
+    # Plain ASCII digits only: str.isdigit() also accepts "²" or "٣", which int() then refuses.
+    # Nine digits at most, so it always fits the database's int.
+    if not _TAG.fullmatch(tag):
         raise InvalidVersionError
     return int(tag)
 
