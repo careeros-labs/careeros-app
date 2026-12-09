@@ -65,6 +65,9 @@ async def upsert_postings(
 ) -> UpsertCounts:
     """board = (board_id, company_id, source). New and changed jobs get fresh facts."""
     board_id, company_id, source = board
+    cur = await conn.execute("SELECT name FROM companies WHERE id = %s", (company_id,))
+    found = await cur.fetchone()
+    company: str | None = found[0] if found else None
     new = changed = 0
     for job in postings:
         cur = await conn.execute(
@@ -79,7 +82,7 @@ async def upsert_postings(
                 "title": job.title,
                 "text": job.text,
                 "raw": Jsonb(job.raw),
-                "hash": content_hash(job),
+                "hash": content_hash(job, company),
                 "posted": job.posted_at,
                 "seen": seen_at,
             },
@@ -89,7 +92,7 @@ async def upsert_postings(
             continue
         new, changed = (new + 1, changed) if row[1] else (new, changed + 1)
         await conn.execute(
-            _FACTS, (row[0], SCHEMA_VERSION, RULES_VERSION, Jsonb(to_facts(job)), seen_at)
+            _FACTS, (row[0], SCHEMA_VERSION, RULES_VERSION, Jsonb(to_facts(job, company)), seen_at)
         )
     await conn.execute(
         "UPDATE jobs SET last_seen_at = %s, status = 'active'"

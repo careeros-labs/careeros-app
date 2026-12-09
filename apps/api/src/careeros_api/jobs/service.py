@@ -12,6 +12,7 @@ from careeros_api.jobs import repo
 from careeros_api.jobs.repo import JobFilters
 from careeros_api.jobs.schemas import (
     ActivityOut,
+    CompanyKind,
     CompanyOut,
     EmploymentFact,
     EmploymentType,
@@ -75,8 +76,14 @@ async def get(pool: AsyncConnectionPool, who: Principal, job_id: UUID) -> JobDet
 
 def _card(row: dict[str, Any], mine: MyApplication | None, prefs: dict[str, Any] | None) -> JobCard:
     facts: dict[str, Any] = row["facts"]
+    poster = _fact(facts.get("poster_kind"))
     company = (
-        CompanyOut(id=row["company_id"], name=row["company_name"], kind="unknown")
+        CompanyOut(
+            id=row["company_id"],
+            name=row["company_name"],
+            kind=_allowed(poster.get("value"), CompanyKind) or "unknown",
+            kind_quote=poster.get("quote"),
+        )
         if row["company_id"]
         else None
     )

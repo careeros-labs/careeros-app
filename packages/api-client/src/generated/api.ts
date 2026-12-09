@@ -122,6 +122,7 @@ export const CompanyOutKind = {
 export interface CompanyOut {
   id: string;
   kind: CompanyOutKind;
+  kind_quote: string | null;
   name: string;
 }
 

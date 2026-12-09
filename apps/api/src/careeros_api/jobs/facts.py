@@ -5,7 +5,9 @@ import json
 import re
 from typing import Any
 
+from careeros_api.jobs.poster import poster_kind
 from careeros_api.jobs.schemas import Pay, RawJob
+from careeros_api.jobs.text import SENTENCES, clip
 
 SCHEMA_VERSION = 1
 RULES_VERSION = "source-1"
@@ -53,31 +55,31 @@ _CLAUSES = re.compile(r"[;()\[\]]")
 # Title parts split at dashes, bars, commas and brackets; "/" stays inside "C2C/W2".
 _TITLE_PARTS = re.compile(r"[\u2013\u2014|,()\[\]]|\s-\s")
 _TERM_ONLY_WORDS = {"c2c", "corp", "to", "w", "2", "w2", "1099", "only", "or", "and", "ok", "no"}
-_SENTENCES = re.compile(r"(?<=[.!?])\s+|\n")
-_QUOTE_MAX = 240
 _REMOTE = re.compile(r"\bremote\b", re.IGNORECASE)
 # "No remote", "Remote not available", "Non-remote": any of these words anywhere means no proof.
 _NEGATED = re.compile(r"\b(no|not|non)\b", re.IGNORECASE)
 
 
-def to_facts(job: RawJob) -> dict[str, Any]:
+def to_facts(job: RawJob, company: str | None = None) -> dict[str, Any]:
+    """company: the name of the company whose own job board listed the job."""
     return {
         "location": _given(list(job.locations)) if job.locations else UNKNOWN,
         "workplace": _workplace(job),
         "employment_type": _employment(job.employment),
         "tax_terms": _tax_terms("\n".join([*_title_terms(job.title), job.text])),
         "pay": _pay(job.pay),
+        "poster_kind": poster_kind(company, job.text, own_board=company is not None),
     }
 
 
-def content_hash(job: RawJob) -> bytes:
+def content_hash(job: RawJob, company: str | None = None) -> bytes:
     """Changes whenever anything we show about the job changes."""
     parts = [
         job.title,
         job.url,
         job.apply_url or "",
         job.text,
-        json.dumps(to_facts(job), sort_keys=True),
+        json.dumps(to_facts(job, company), sort_keys=True),
     ]
     return hashlib.sha256("\x1f".join(parts).encode()).digest()
 
@@ -112,7 +114,7 @@ def _tax_terms(text: str) -> dict[str, Any]:
     allowed: set[str] = set()
     refused: set[str] = set()
     quote = None
-    for sentence in _SENTENCES.split(text):
+    for sentence in SENTENCES.split(text):
         found = False
         for clause in _CLAUSES.split(sentence):
             for m in _TAX.finditer(clause):
@@ -121,7 +123,7 @@ def _tax_terms(text: str) -> dict[str, Any]:
                     (refused if said[0] == "refused" else allowed).add(said[1])
                     found = True
         if found and quote is None:
-            quote = _quote(sentence.strip(), _TAX.search(sentence))
+            quote = clip(sentence.strip(), _TAX.search(sentence))
     terms = {t for t in allowed if t.removesuffix("_only") not in refused}
     if "w2_only" in terms:
         terms.discard("w2")
@@ -187,14 +189,6 @@ def _points_at(clause: str, word: re.Match[str], term: re.Match[str]) -> bool:
         else clause[term.end() : word.start()]
     )
     return "," not in gap or all(w.lower() in _LIST_WORDS for w in _WORDS.findall(gap))
-
-
-def _quote(sentence: str, m: re.Match[str] | None) -> str:
-    """The whole sentence, or a window around the term when the sentence is very long."""
-    if len(sentence) <= _QUOTE_MAX or m is None:
-        return sentence
-    start = max(0, m.start() - _QUOTE_MAX // 2)
-    return sentence[start : start + _QUOTE_MAX].strip()
 
 
 def _pay(pay: Pay | None) -> dict[str, Any]:

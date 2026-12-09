@@ -234,6 +234,17 @@
             "title": "Kind",
             "type": "string"
           },
+          "kind_quote": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind Quote"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -242,7 +253,8 @@
         "required": [
           "id",
           "name",
-          "kind"
+          "kind",
+          "kind_quote"
         ],
         "title": "CompanyOut",
         "type": "object"

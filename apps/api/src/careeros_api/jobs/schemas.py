@@ -95,7 +95,8 @@ class PayOut(BaseModel):
 class CompanyOut(BaseModel):
     id: UUID
     name: str
-    kind: CompanyKind
+    kind: CompanyKind  # who posted this job: the employer itself, or an agency or consulting firm
+    kind_quote: str | None  # the proof: the company name on a list, or the posting's sentence
 
 
 class FitReason(BaseModel):

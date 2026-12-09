@@ -31,6 +31,8 @@ async def test_co_srch_01_search_is_newest_first_with_facts_and_proof(
     assert body["approx_total"] == 3
     java = body["items"][2]
     assert java["workplace"] == "hybrid"
+    # Listed on the company's own board, so the company itself is hiring.
+    assert (java["company"]["kind"], java["company"]["kind_quote"]) == ("employer", None)
     assert java["workplace_quote"] is None  # the board gave only a flag, no words
     assert java["apply_url"] == f"https://jobs.example.com/{marker}/1/apply"
     react = body["items"][1]

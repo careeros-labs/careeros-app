@@ -15,6 +15,7 @@ Read this first. Updated at the end of every slice. Last update: 2026-12-09 (aft
 | `feature/profile` | Profiles (one default), preferences as versioned facts (`profile_facts`), resume upload (PDF/DOCX → numbered lines in a worker thread, same file stored once, type from magic bytes, lying zip sizes and size bombs refused, any parser failure = 415), migration 0006 | OK |
 | `feature/fit` | Fit score 0–100 + label + reasons on job cards from the default profile's preferences (`matching/fit.py`, pure rules, `rules/weights.json`; skills < 20%; excluded employment type caps at 40; unknown = check, half points; pay compared only with the floor for the same tax term, within 10% = check) | OK (1 should-fix: short skills) |
 | `feature/job-card-details` | `apply_url` and `workplace_quote` on job cards, the job's workplace on applications (frontend gaps) | not yet reviewed |
+| `feature/poster-kind` | Who posted each job (employer / staffing agency / consulting / unknown) with proof, from Achyuth's old rules and tests | not yet reviewed |
 | `feature/saved-searches` | Saved searches (`/api/v1/saved-searches`: filters as in search, daily/weekly, `notify` capped at 20 per workspace with an advisory lock, one `fast_lane` per workspace by a partial unique index), migration 0007 | not yet reviewed |
 
 Branch SHAs move when a lower branch is fixed; `git branch -v` shows them. Rebase the stack with
