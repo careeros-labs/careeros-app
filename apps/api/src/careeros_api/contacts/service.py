@@ -26,13 +26,8 @@ from careeros_api.identity import Principal
 from careeros_api.platform import crypto
 from careeros_api.platform.crypto import Kek
 from careeros_api.platform.db import scoped_tx
-from careeros_api.platform.errors import (
-    AppError,
-    ConflictError,
-    NotFoundError,
-    UrlNotAllowedError,
-)
-from careeros_api.platform.net import check_link
+from careeros_api.platform.errors import AppError, ConflictError, NotFoundError
+from careeros_api.platform.net import site_link
 from careeros_api.platform.pagination import read_cursor, write_cursor
 
 
@@ -49,7 +44,7 @@ class PersonNotValidError(AppError):
 
 async def add(pool: AsyncConnectionPool, kek: Kek, who: Principal, body: PersonIn) -> PersonOut:
     values = body.model_dump()
-    _check_linkedin(values["linkedin_url"])
+    values["linkedin_url"] = _linkedin(values["linkedin_url"])
     contact_id = uuid7()
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         await _check_applications(conn, who.workspace_id, values["application_ids"])
@@ -100,7 +95,7 @@ async def change(
         if name in wanted and wanted[name] is None:
             raise PersonNotValidError(name, "cannot be empty")
     if "linkedin_url" in wanted:
-        _check_linkedin(wanted["linkedin_url"])
+        wanted["linkedin_url"] = _linkedin(wanted["linkedin_url"])
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         row = await repo.get(conn, who.workspace_id, contact_id, for_update=True)
         if row is None:
@@ -140,16 +135,9 @@ async def linked_application_ids(
     return [app_id for _, app_id in await repo.links(conn, workspace_id, [contact_id])]
 
 
-def _check_linkedin(link: str | None) -> None:
-    """Public http(s) on linkedin.com; same shape as profile/service.py:_check_link."""
-    if link is None:
-        return
-    try:
-        host = check_link(link).host  # no DNS: the link is only stored and shown
-    except UrlNotAllowedError as exc:
-        raise UrlNotAllowedError(field="linkedin_url", **exc.details) from None
-    if host != "linkedin.com" and not host.endswith(".linkedin.com"):
-        raise UrlNotAllowedError(field="linkedin_url", reason="only linkedin.com links")
+def _linkedin(link: str | None) -> str | None:
+    """Public http(s) on linkedin.com, stored as the browser will read it."""
+    return None if link is None else site_link(link, "linkedin_url", "linkedin.com")
 
 
 async def _check_applications(
