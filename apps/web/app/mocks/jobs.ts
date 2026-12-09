@@ -107,6 +107,14 @@ export const JOBS: JobDetail[] = [
     posted_at: null,
     first_seen_at: "2026-12-09T08:00:00Z",
     description: "Java 21 and Spring services for a payments team.",
+    apply_at_source: {
+      match: "same_opening",
+      job_id: "0193b0a0-0000-7000-8000-00000000a0b1",
+      title: "Java Backend Developer",
+      company: "Example Bank",
+      apply_url: "https://careers.example.com/example-bank/jobs/4521/apply",
+      evidence: ["Both postings give requisition ID EB-4521."],
+    },
   }),
   makeJob({
     id: "0193b0a0-0000-7000-8000-00000000a003",
@@ -165,6 +173,7 @@ export function toCard({
   source: _source,
   activity: _activity,
   work_authorization: _workAuthorization,
+  apply_at_source: _applyAtSource,
   ...card
 }: JobDetail): JobCard {
   return card;
