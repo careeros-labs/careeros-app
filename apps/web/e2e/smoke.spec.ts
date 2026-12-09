@@ -14,5 +14,6 @@ test("opens Today, then Jobs from the sidebar", async ({ page }) => {
   await expect(page).toHaveURL("/jobs");
   await expect(page).toHaveTitle("Jobs · CareerOS");
   await expect(page.getByRole("heading", { level: 1, name: "Jobs" })).toBeVisible();
-  await expect(page.getByRole("article").first()).toBeVisible();
+  // The List view is the default; the cards are one click away.
+  await expect(page.getByRole("list", { name: "Jobs" }).getByRole("link").first()).toBeVisible();
 });

@@ -1,6 +1,7 @@
 import type {
   CompanyOutKind,
   EmploymentFact,
+  FitOut,
   JobCard,
   Money,
   PayOut,
@@ -35,6 +36,18 @@ export const EMPLOYMENT_LABELS: Record<EmploymentType, string> = {
   temporary: "Temporary",
   internship: "Internship",
 };
+
+// The backend decides the label; this only turns it into a word.
+export const FIT_LABELS: Record<FitOut["label"], string> = {
+  excellent: "Excellent",
+  good: "Good",
+  fair: "Fair",
+  low: "Low",
+};
+
+export function fitText(fit: Pick<FitOut, "score" | "label">): string {
+  return `${fit.score} · ${FIT_LABELS[fit.label]}`;
+}
 
 const PERIOD: Record<Money["period"], string> = {
   hour: "/hr",
