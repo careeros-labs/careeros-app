@@ -6,7 +6,7 @@ import { PrimaryButton, SecondaryButton } from "../components/button";
 import { FROM_LABELS, type From, TYPES, TYPE_WORDS, box, hourly, yearly } from "./compare-pay";
 import { catchUpMonth, choiceOutcome, runwayMonths } from "./runway";
 
-type OfferText = { amount: string; from: From; start: string };
+export type OfferText = { amount: string; from: From; start: string };
 type Offer = { name: string; amount: string; from: From; startMonth: number };
 type Checked = { savings: number; monthlyCosts: number; months: number; offers: Offer[] };
 
@@ -138,7 +138,7 @@ function Results({ input, values }: { input: Checked; values: number[] }) {
       <p className="font-medium">
         {runway === null
           ? "With no monthly costs, waiting uses none of your savings."
-          : `Your savings last ${months(runway)} (${yearly.format(input.savings)} ÷ ${yearly.format(input.monthlyCosts)} a month).`}
+          : `With ${yearly.format(input.savings)} saved and ${yearly.format(input.monthlyCosts)} spent a month, you have ${months(runway)}.`}
       </p>
       <div className="grid gap-3 sm:grid-cols-2">
         {input.offers.map((offer, i) => {
@@ -163,7 +163,7 @@ function Results({ input, values }: { input: Checked; values: number[] }) {
                   : `Pay starts in ${months(offer.startMonth)}.`}
               </p>
               <p className="font-medium">
-                Over {months(input.months)}: about {yearly.format(result.total)}.
+                Adds about {yearly.format(result.total)} over {months(input.months)}.
               </p>
               {result.runsOut ? (
                 <p className="text-danger">
@@ -195,7 +195,13 @@ function Results({ input, values }: { input: Checked; values: number[] }) {
  * the next months. Each offer's yearly worth comes from the rate converter (one set of rules);
  * savings and costs stay in the browser. Pass `initial` to open it with an offer's numbers.
  */
-export function WaitOrTake({ initial }: { initial?: [OfferText, OfferText] }) {
+export function WaitOrTake({
+  initial,
+  buttonText = "Take now or wait?",
+}: {
+  initial?: [OfferText, OfferText];
+  buttonText?: string;
+}) {
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
   const [savings, setSavings] = useState("");
@@ -241,7 +247,7 @@ export function WaitOrTake({ initial }: { initial?: [OfferText, OfferText] }) {
 
   return (
     <>
-      <SecondaryButton onClick={() => ref.current?.showModal()}>Take now or wait?</SecondaryButton>
+      <SecondaryButton onClick={() => ref.current?.showModal()}>{buttonText}</SecondaryButton>
       <dialog
         ref={ref}
         aria-labelledby={`${id}-title`}

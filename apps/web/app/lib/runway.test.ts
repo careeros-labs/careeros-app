@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { catchUpMonth, choiceOutcome, runwayMonths } from "./runway";
+import { catchUpMonth, choiceOutcome, monthsUntil, runwayMonths } from "./runway";
 
 const plan = { savings: 30000, monthlyCosts: 5000, months: 12 };
 // $65/h C2C now, or wait 2 months for $75/h C2C; yearly values in salary dollars.
@@ -12,6 +12,17 @@ describe("runway", () => {
     expect(runwayMonths(30000, 5000)).toBe(6);
     expect(runwayMonths(30000, 7000)).toBe(4.2); // 4.28...: never claim more time than there is
     expect(runwayMonths(0, 5000)).toBe(0);
+  });
+
+  it("g6_money_is_counted_in_cents_so_dollars_never_drift", () => {
+    // In plain floats 0.3 / 0.1 is 2.9999..., which would read as 2.9 months.
+    expect(runwayMonths(0.3, 0.1)).toBe(3);
+    expect(runwayMonths(1000.1, 333.37)).toBe(2.9);
+    const used = choiceOutcome(
+      { yearlyValue: 1, startMonth: 3 },
+      { savings: 1, monthlyCosts: 0.1, months: 3 },
+    );
+    expect([used.savingsUsed, used.savingsLeft]).toEqual([0.3, 0.7]);
   });
 
   it("g6_no_monthly_costs_means_no_runway_limit", () => {
@@ -65,5 +76,13 @@ describe("runway", () => {
     expect(catchUpMonth(now, { yearlyValue: 102000, startMonth: 2 })).toBeNull();
     expect(catchUpMonth(now, { yearlyValue: 90000, startMonth: 2 })).toBeNull();
     expect(catchUpMonth(now, { yearlyValue: 117600, startMonth: 0 })).toBeNull();
+  });
+
+  it("g6_an_offer_start_date_counts_as_whole_months_from_today_rounded_up", () => {
+    expect(monthsUntil("2027-01-31", "2026-12-09")).toBe(2);
+    expect(monthsUntil("2027-01-05", "2026-12-09")).toBe(1);
+    expect(monthsUntil("2026-12-09", "2026-12-09")).toBe(0);
+    expect(monthsUntil("2026-11-01", "2026-12-09")).toBe(0);
+    expect(monthsUntil(null, "2026-12-09")).toBe(0);
   });
 });

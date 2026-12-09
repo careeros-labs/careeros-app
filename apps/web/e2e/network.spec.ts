@@ -74,7 +74,7 @@ test("Ravi checks his runway and whether to wait two months for $10/hour more", 
     .fill("75");
   await dialog.getByRole("button", { name: "Compare", exact: true }).click();
 
-  await expect(dialog.getByText(/Your savings last 6 months/)).toBeVisible();
+  await expect(dialog.getByText(/you have 6 months/)).toBeVisible();
   await expect(dialog.getByRole("region", { name: "Offer B" })).toContainText("$20,000 left");
   await expect(dialog.getByText(/Offer B draws level by month/)).toBeVisible();
   await expectNoSeriousAccessibilityProblems(page);

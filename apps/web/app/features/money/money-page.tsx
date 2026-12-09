@@ -2,6 +2,7 @@ import { useSearchParams } from "react-router";
 
 import { Chip } from "../../components/chip";
 import { ComparePay } from "../../lib/compare-pay";
+import { WaitOrTake } from "../../lib/wait-or-take";
 import { PageHeader } from "../../shell/page-header";
 import { placeById } from "../../shell/places";
 import { ContractsTab } from "./contracts-tab";
@@ -30,8 +31,9 @@ export function MoneyPage() {
             Invoices
           </Chip>
         </fieldset>
-        <div className="ml-auto">
+        <div className="ml-auto flex flex-wrap gap-2">
           <ComparePay />
+          <WaitOrTake />
         </div>
       </div>
       {tab === "contracts" ? (

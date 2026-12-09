@@ -61,16 +61,19 @@ describe("Take now or wait", () => {
     const dialog = openDialog();
     fill(dialog, "2");
 
-    expect(await within(dialog).findByText(/Your savings last 6 months/)).toBeTruthy();
-    expect(within(dialog).getByText(/\$30,000 ÷ \$5,000 a month/)).toBeTruthy();
+    expect(
+      await within(dialog).findByText(
+        "With $30,000 saved and $5,000 spent a month, you have 6 months.",
+      ),
+    ).toBeTruthy();
     const a = within(dialog).getByRole("region", { name: "Offer A" });
     const b = within(dialog).getByRole("region", { name: "Offer B" });
     expect(a.textContent).toContain("$65/hr C2C");
     expect(a.textContent).toContain("about $101,780 a year");
-    expect(a.textContent).toContain("Over 12 months: about $101,780");
+    expect(a.textContent).toContain("Adds about $101,780 over 12 months.");
     expect(b.textContent).toContain("Pay starts in 2 months");
     // $117,877 × 10 ÷ 12 = $98,230.83
-    expect(b.textContent).toContain("Over 12 months: about $98,231");
+    expect(b.textContent).toContain("Adds about $98,231 over 12 months.");
     expect(b.textContent).toContain("Savings used before pay starts: $10,000 ($20,000 left)");
     expect(within(dialog).getByText(/Offer A brings about \$3,549 more/)).toBeTruthy();
     // 117,877 × 2 ÷ (117,877 − 101,780) = 14.6, so by the end of month 15.
@@ -89,7 +92,7 @@ describe("Take now or wait", () => {
     fill(dialog, "2", "0");
     const b = await within(dialog).findByRole("region", { name: "Offer B" });
     // $128,953 × 10 ÷ 12 = $107,460.83; Offer A brings $111,379 − $107,461 = $3,918 more.
-    expect(b.textContent).toContain("Over 12 months: about $107,461");
+    expect(b.textContent).toContain("Adds about $107,461 over 12 months.");
     expect(within(dialog).getByText(/Offer A brings about \$3,918 more/)).toBeTruthy();
     expect(within(dialog).getByText(/assumes 0 unpaid bench weeks a year/)).toBeTruthy();
   });
