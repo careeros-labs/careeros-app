@@ -43,7 +43,20 @@ def test_co_adm_01_real_time_zones_are_saved(newcomer: TestClient, zone: str) ->
     assert newcomer.get(ME).json()["timezone"] == zone
 
 
-@pytest.mark.parametrize("zone", ["UTC+5", "CST", "", "Mars/Olympus", "A" * 65, "../etc/passwd"])
+@pytest.mark.parametrize(
+    "zone",
+    [
+        "UTC+5",
+        "CST",
+        "",
+        "Mars/Olympus",
+        "A" * 65,
+        "../etc/passwd",
+        "america/chicago",
+        "AMERICA/CHICAGO",
+        "posixrules",
+    ],
+)
 def test_co_adm_01_made_up_time_zones_are_refused(newcomer: TestClient, zone: str) -> None:
     newcomer.patch(ME, json={"timezone": "Asia/Kolkata"})
     assert refused_field(newcomer.patch(ME, json={"timezone": zone})) == ["timezone"]

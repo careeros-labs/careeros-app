@@ -4,21 +4,29 @@ In Python: `local_today(await person_zone(conn, user_id), now)`.
 In SQL: pass the zone name as a parameter, `(now() AT TIME ZONE %s)::date` with `zone.key`.
 """
 
+import logging
 from datetime import date, datetime
+from functools import cache
 from typing import Annotated
 from uuid import UUID
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+from zoneinfo import ZoneInfo, available_timezones
 
 from psycopg import AsyncConnection
 from pydantic import AfterValidator, StringConstraints
 
+logger = logging.getLogger(__name__)
+
+
+@cache
+def accepted_zones() -> frozenset[str]:
+    """The IANA names we accept, exact case."""
+    return frozenset(available_timezones())
+
 
 def _zone(name: str) -> str:
     """An IANA time zone name such as America/Chicago."""
-    try:
-        ZoneInfo(name)
-    except ZoneInfoNotFoundError, ValueError:  # ValueError: a path such as ../../etc/passwd
-        raise ValueError("not a known time zone, e.g. America/Chicago") from None
+    if name not in accepted_zones():
+        raise ValueError("not a known time zone, e.g. America/Chicago")
     return name
 
 
@@ -31,7 +39,15 @@ async def person_zone(conn: AsyncConnection, user_id: UUID) -> ZoneInfo:
     """The person's saved time zone; UTC when they have not set one (or the row is not visible)."""
     cur = await conn.execute("SELECT time_zone FROM users WHERE id = %s", (user_id,))
     row = await cur.fetchone()
-    return ZoneInfo(row[0]) if row and row[0] else ZoneInfo("UTC")
+    if not row or not row[0]:
+        return ZoneInfo("UTC")
+    # A name saved before the check got strict, or one this server's tzdata lacks: UTC, not a 500.
+    if row[0] not in accepted_zones():
+        logger.warning(
+            "clock.unknown_time_zone", extra={"user_id": str(user_id), "length": len(row[0])}
+        )
+        return ZoneInfo("UTC")
+    return ZoneInfo(row[0])
 
 
 def local_today(zone: ZoneInfo, now: datetime) -> date:

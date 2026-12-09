@@ -1,5 +1,6 @@
 """A person's "today" is the date on their own clock, not in London. Everyone is fictional."""
 
+import logging
 from datetime import UTC, date, datetime
 from zoneinfo import ZoneInfo
 
@@ -7,7 +8,7 @@ import psycopg
 import pytest
 from psycopg_pool import AsyncConnectionPool
 
-from careeros_api.platform.clock import local_today, person_zone
+from careeros_api.platform.clock import accepted_zones, local_today, person_zone
 from careeros_api.platform.db import scoped_tx
 from tests.conftest import World
 
@@ -67,3 +68,37 @@ async def test_co_adm_01_sql_today_matches_python_today(
             "SELECT (%s::timestamptz AT TIME ZONE %s)::date", (LATE_ON_DEC_9, "Asia/Kolkata")
         )
         assert await cur.fetchone() == (date(2026, 12, 10),)
+
+
+@pytest.mark.anyio
+async def test_co_adm_01_person_zone_with_a_bad_stored_name_falls_back_to_utc(
+    app_pool: AsyncConnectionPool, world: World, admin_db: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    meera = world.meera
+    with psycopg.connect(admin_db, autocommit=True) as conn:
+        conn.execute("UPDATE users SET time_zone = 'Mars/Olympus' WHERE id = %s", (meera.user_id,))
+    try:
+        async with scoped_tx(app_pool, user_id=meera.user_id, workspace_id=meera.workspace_id) as c:
+            with caplog.at_level(logging.WARNING):
+                assert await person_zone(c, meera.user_id) == ZoneInfo("UTC")
+    finally:
+        with psycopg.connect(admin_db, autocommit=True) as conn:
+            conn.execute("UPDATE users SET time_zone = NULL WHERE id = %s", (meera.user_id,))
+    assert "Mars" not in caplog.text
+    assert [r.msg for r in caplog.records] == ["clock.unknown_time_zone"]
+
+
+@pytest.mark.anyio
+async def test_co_adm_01_postgres_knows_every_accepted_zone(
+    app_pool: AsyncConnectionPool, world: World
+) -> None:
+    ravi = world.ravi
+    async with scoped_tx(app_pool, user_id=ravi.user_id, workspace_id=ravi.workspace_id) as c:
+        cur = await c.execute(
+            "SELECT z FROM unnest(%s::text[]) AS z"
+            " WHERE NOT EXISTS (SELECT 1 FROM pg_timezone_names p WHERE p.name = z)",
+            (sorted(accepted_zones()),),
+        )
+        assert await cur.fetchall() == []
+    assert {"America/Chicago", "Asia/Kolkata", "UTC"} <= accepted_zones()
+    assert "posixrules" not in accepted_zones()
