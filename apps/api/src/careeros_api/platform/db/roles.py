@@ -101,6 +101,8 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
         "timesheets": frozenset({"SELECT", "INSERT", "DELETE"}),
         # UPDATE is a column grant (not listed here): confirming or dismissing only.
         "mail_suggestions": frozenset({"SELECT", "INSERT"}),
+        # UPDATE is a column grant (not listed here), and a policy lets it only stop a held reply.
+        "mail_outbox": frozenset({"SELECT", "INSERT"}),
     },
     "careeros_queue": {
         **{t: _CRUD for t in ("tasks", "leader_leases")},
@@ -178,4 +180,7 @@ QUEUE_FUNCTIONS: dict[str, str] = {
     "mail_checks_due": NOTIFY_ROLE,
     "mail_forget_old": NOTIFY_ROLE,
     "alert_pages_due": NOTIFY_ROLE,
+    "mail_replies_due": NOTIFY_ROLE,
+    "mail_reply_claim": NOTIFY_ROLE,
+    "mail_reply_finish": NOTIFY_ROLE,
 }

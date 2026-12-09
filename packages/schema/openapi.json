@@ -4973,6 +4973,46 @@
         "title": "LinkedApplication",
         "type": "object"
       },
+      "MailAutoRepliesOut": {
+        "properties": {
+          "allowed": {
+            "description": "This person may use automatic replies (founders only)",
+            "title": "Allowed",
+            "type": "boolean"
+          },
+          "hold_minutes": {
+            "description": "How long each reply waits, with Undo, before it is sent",
+            "title": "Hold Minutes",
+            "type": "integer"
+          },
+          "send_granted": {
+            "description": "Google allowed CareerOS to send (gmail.send)",
+            "title": "Send Granted",
+            "type": "boolean"
+          },
+          "types": {
+            "description": "The simple reply types turned on",
+            "items": {
+              "enum": [
+                "not_interested",
+                "will_review",
+                "ask_details"
+              ],
+              "type": "string"
+            },
+            "title": "Types",
+            "type": "array"
+          }
+        },
+        "required": [
+          "allowed",
+          "send_granted",
+          "types",
+          "hold_minutes"
+        ],
+        "title": "MailAutoRepliesOut",
+        "type": "object"
+      },
       "MailCategoryCount": {
         "properties": {
           "category": {
@@ -5494,10 +5534,206 @@
         "title": "MailOlderOut",
         "type": "object"
       },
+      "MailOutboxListOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MailOutboxOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "MailOutboxListOut",
+        "type": "object"
+      },
+      "MailOutboxOut": {
+        "description": "One automatic reply. Subject and address are the mail's own words: plain text.",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "mail_id": {
+            "format": "uuid",
+            "title": "Mail Id",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why it was refused, as a code",
+            "title": "Reason"
+          },
+          "reason_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why it was refused, in plain words",
+            "title": "Reason Text"
+          },
+          "reply_type": {
+            "enum": [
+              "not_interested",
+              "will_review",
+              "ask_details"
+            ],
+            "title": "Reply Type",
+            "type": "string"
+          },
+          "send_after": {
+            "description": "Not sent before this time",
+            "format": "date-time",
+            "title": "Send After",
+            "type": "string"
+          },
+          "sent_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sent At"
+          },
+          "status": {
+            "description": "held: waiting, may be undone until send_after; sending; sent; undone by the person; refused: a rule stopped it (reason)",
+            "enum": [
+              "held",
+              "sending",
+              "sent",
+              "undone",
+              "refused"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The reply as plain text; null when refused on arrival",
+            "title": "Text"
+          },
+          "to_address": {
+            "description": "The sender it answers; never anyone else",
+            "title": "To Address",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "mail_id",
+          "reply_type",
+          "status",
+          "reason",
+          "reason_text",
+          "to_address",
+          "subject",
+          "text",
+          "created_at",
+          "send_after",
+          "decided_at",
+          "sent_at"
+        ],
+        "title": "MailOutboxOut",
+        "type": "object"
+      },
       "MailPauseIn": {
         "additionalProperties": false,
         "description": "Change what is given; leave the rest out.",
         "properties": {
+          "auto_reply_hold_minutes": {
+            "anyOf": [
+              {
+                "maximum": 60.0,
+                "minimum": 5.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How long each automatic reply waits, with Undo, first",
+            "title": "Auto Reply Hold Minutes"
+          },
+          "auto_reply_types": {
+            "anyOf": [
+              {
+                "items": {
+                  "enum": [
+                    "not_interested",
+                    "will_review",
+                    "ask_details"
+                  ],
+                  "type": "string"
+                },
+                "maxItems": 3,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Automatic simple replies (founders only, 403 not_allowed for others): the types turned on; [] turns them all off. Turning one on needs Google's send permission (connectGmail with auto_replies=true), else 409 mail_scope_missing. not_interested is never on with another type",
+            "title": "Auto Reply Types"
+          },
           "drafts_enabled": {
             "anyOf": [
               {
@@ -5607,6 +5843,9 @@
             ],
             "description": "The connected mailbox",
             "title": "Address"
+          },
+          "auto_replies": {
+            "$ref": "#/components/schemas/MailAutoRepliesOut"
           },
           "can_connect": {
             "description": "This server has a Google client and this person may connect Gmail",
@@ -5752,7 +5991,8 @@
           "last_run",
           "skip_streak",
           "reading_broken",
-          "counts"
+          "counts",
+          "auto_replies"
         ],
         "title": "MailStatusOut",
         "type": "object"
@@ -20268,7 +20508,7 @@
         ]
       },
       "patch": {
-        "description": "Pause or resume mail reading, or say how long kept job mail stays (cookie + CSRF).\nPaused: no syncs, and Sync now answers 409 mail_paused. keep_mail 90_days or 1_year deletes\nkept mail that long after CareerOS stored it; until_deleted (the default) never deletes it.\n409 mail_not_connected without a mailbox.",
+        "description": "Pause or resume mail reading, say how long kept job mail stays, turn drafts to Gmail or\nautomatic simple replies on or off (cookie + CSRF). Paused: no syncs, no automatic reply is\nsent, and Sync now answers 409 mail_paused. keep_mail 90_days or 1_year deletes kept mail that\nlong after CareerOS stored it; until_deleted (the default) never deletes it. 409\nmail_not_connected without a mailbox; 403 not_allowed for automatic replies off the founders\nlist (turning them all off always works).",
         "operationId": "updateMail",
         "requestBody": {
           "content": {
@@ -20300,6 +20540,16 @@
               }
             },
             "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
           },
           "409": {
             "content": {
@@ -20348,7 +20598,7 @@
     },
     "/api/v1/mail/callback/google": {
       "get": {
-        "description": "Google sends the browser here. Connected: the refresh token is stored sealed and the browser\ngoes to /settings?mail=connected, or mail=drafts_on when drafts were asked for and granted.\nOtherwise /settings?mail_error= with one of not_configured, unauthenticated,\nacceptance_required, rate_limited, denied, bad_state, wrong_person, google_unavailable,\nbad_token, scope_missing, not_allowed, internal, or drafts_not_granted (mail reading stays\nconnected, drafts stay off).",
+        "description": "Google sends the browser here. Connected: the refresh token is stored sealed and the browser\ngoes to /settings?mail=connected, or mail=drafts_on when drafts were asked for and granted, or\nmail=auto_replies_ready when the send permission was asked for and granted. Otherwise\n/settings?mail_error= with one of not_configured, unauthenticated, acceptance_required,\nrate_limited, denied, bad_state, wrong_person, google_unavailable, bad_token, scope_missing,\nnot_allowed, internal, drafts_not_granted (mail reading stays connected, drafts stay off), or\nsend_not_granted (mail reading stays connected, no automatic reply can be turned on).",
         "operationId": "finishGmailConnect",
         "parameters": [
           {
@@ -20405,7 +20655,7 @@
         ],
         "responses": {
           "302": {
-            "description": "To /settings?mail=connected (or mail=drafts_on) or /settings?mail_error=<code>"
+            "description": "To /settings?mail=connected (or mail=drafts_on, or mail=auto_replies_ready) or /settings?mail_error=<code>"
           },
           "401": {
             "content": {
@@ -20454,7 +20704,7 @@
     },
     "/api/v1/mail/connect/google": {
       "post": {
-        "description": "The Google page that asks to read this person's Gmail (gmail.readonly only, offline,\nPKCE); the web app opens it as a full-page visit. drafts=true also asks for gmail.compose,\nto put reply drafts in the person's Gmail Drafts (never to send). 403 not_allowed when the\nperson's address is not on CAREEROS_GMAIL_ALLOWED_EMAILS (empty = nobody); 503\nnot_configured without a Google client.",
+        "description": "The Google page that asks to read this person's Gmail (gmail.readonly only, offline,\nPKCE); the web app opens it as a full-page visit. drafts=true also asks for gmail.compose,\nto put reply drafts in the person's Gmail Drafts (never to send). auto_replies=true also asks\nfor gmail.send, for automatic simple replies. 403 not_allowed when the person's address is not\non CAREEROS_GMAIL_ALLOWED_EMAILS (empty = nobody), or for auto_replies not on\nCAREEROS_AUTO_REPLY_ALLOWED_EMAILS; 503 not_configured without a Google client.",
         "operationId": "connectGmail",
         "parameters": [
           {
@@ -20466,6 +20716,18 @@
               "default": false,
               "description": "Turn Save reply drafts to Gmail on: also ask for gmail.compose",
               "title": "Drafts",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Automatic simple replies (founders only): also ask for gmail.send",
+            "in": "query",
+            "name": "auto_replies",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Automatic simple replies (founders only): also ask for gmail.send",
+              "title": "Auto Replies",
               "type": "boolean"
             }
           }
@@ -21004,6 +21266,229 @@
           }
         },
         "summary": "Save Mail Reply To Gmail",
+        "tags": [
+          "mail"
+        ]
+      }
+    },
+    "/api/v1/mail/outbox": {
+      "get": {
+        "description": "The person's automatic replies, newest first: held (with the time they go and Undo), sent,\nundone and refused (with why). 403 not_allowed off the founders list.",
+        "operationId": "listMailOutbox",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailOutboxListOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "List Mail Outbox",
+        "tags": [
+          "mail"
+        ]
+      }
+    },
+    "/api/v1/mail/outbox/{outbox_id}/undo": {
+      "post": {
+        "description": "Stop a held automatic reply (cookie + CSRF): it is never sent. 409 reply_not_held once it\nwas sent, undone or refused; 404 not_found when it is not this person's; 403 not_allowed off\nthe founders list.",
+        "operationId": "undoMailReply",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "outbox_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Outbox Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailOutboxOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Undo Mail Reply",
         "tags": [
           "mail"
         ]

@@ -25,7 +25,7 @@ from careeros_api import mailrules
 from careeros_api.applications import applications_by_id, change_stage
 from careeros_api.identity import Principal, account_of
 from careeros_api.interviews import RoundIn, add_round
-from careeros_api.mail import drafts, repo, signals
+from careeros_api.mail import drafts, outbox_repo, repo, signals
 from careeros_api.mail import gmail as gmail_scopes
 from careeros_api.mail.reader import (
     Fetched,
@@ -81,9 +81,10 @@ class Kept:
     signals: signals.Signals
 
 
-async def keep(conn: AsyncConnection, kek: Kek, who: Scope, kept: Kept) -> None:
+async def keep(conn: AsyncConnection, kek: Kek, who: Scope, kept: Kept) -> UUID | None:
     """Stores the mail linked to its application: the one an earlier mail of the thread is
-    linked to, else the one application it matches. Two or more matches link none and ask."""
+    linked to, else the one application it matches. Two or more matches link none and ask.
+    Returns the new row's id, or None when the mail was kept before."""
     linked = (
         await repo.thread_application(conn, who, kept.mail.thread_id)
         if kept.mail.thread_id
@@ -95,7 +96,7 @@ async def keep(conn: AsyncConnection, kek: Kek, who: Scope, kept: Kept) -> None:
         linked, maybe = (found[0], []) if len(found) == 1 else (None, found)
     mail_id = await repo.keep(conn, kek, who, kept.mail, kept.jobs, kept.signals, linked)
     if mail_id is None:
-        return
+        return None
     if linked is not None:
         direction: signals.MailDirection = "sent" if kept.mail.sent else "received"
         await _suggest_stage(conn, who, mail_id, (kept.signals.category, direction), linked)
@@ -104,6 +105,7 @@ async def keep(conn: AsyncConnection, kek: Kek, who: Scope, kept: Kept) -> None:
         await repo.add_suggestion(conn, who, values | {"application_id": application_id})
     if kept.signals.interview is not None:
         await _suggest_round(conn, kek, who, mail_id, kept.signals.interview)
+    return mail_id
 
 
 async def _suggest_stage(
@@ -191,13 +193,19 @@ async def draft(
     return await _template(pool, kek, who, (row, mail), interested)
 
 
-def _may_draft(row: dict[str, Any], mail: mailrules.Message) -> None:
+def draft_refusal(row: dict[str, Any], mail: mailrules.Message) -> str | None:
+    """Why the reply rules refuse any reply to this mail, in plain words; None when they allow
+    one. row: the kept mail's row; mail: the mail as read now."""
     allowed, reason = mailrules.may_draft(mail)
     # A vendor mail kept only its address: the flags read at sync saw its full sender.
     flags = [f for f in row["sender_flags"] if mailrules.stops_draft(f, row["from_address"])]
     if allowed and flags:
         allowed, reason = False, f"Check the sender first: {signals.warnings(flags)[0]}"
-    if not allowed:
+    return None if allowed else reason
+
+
+def _may_draft(row: dict[str, Any], mail: mailrules.Message) -> None:
+    if (reason := draft_refusal(row, mail)) is not None:
         raise DraftNotAllowedError(reason=reason)
 
 
@@ -330,6 +338,8 @@ async def save_to_gmail(
     _, row, mail = await _read(pool, kek, google, who, mail_id)
     _may_draft(row, mail)
     text = reply.text
+    if text is not None:
+        await _taken_over(pool, who, mail_id)
     if text is None:
         text = (await _template(pool, kek, who, (row, mail), reply.interested)).text
     async with _gmail_calls(pool, who):
@@ -352,6 +362,21 @@ async def save_to_gmail(
         object_id=mail_id,
     )
     return MailGmailDraftOut(draft_id=draft_id, open_url=drafts.DRAFTS_LINK)
+
+
+async def _taken_over(pool: AsyncConnectionPool, who: Principal, mail_id: UUID) -> None:
+    """The person wrote their own reply: an automatic reply still held for this mail never goes."""
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        stopped = await outbox_repo.stop_for_mail(conn, _scope(who), mail_id, "refused", "edited")
+    if stopped is not None:
+        await legal_log.record(
+            "mail.auto_reply_refused",
+            "denied",
+            actor_id=who.user_id,
+            workspace_id=who.workspace_id,
+            object_type="mail_outbox",
+            object_id=stopped,
+        )
 
 
 async def confirm(

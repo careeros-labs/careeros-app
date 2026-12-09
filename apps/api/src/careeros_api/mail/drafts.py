@@ -1,9 +1,10 @@
-"""Put a reply into the person's Gmail Drafts folder. The person opens it in Gmail, checks it and
-presses Send; CareerOS never sends.
+"""Put a reply into the person's Gmail Drafts folder, or send an automatic simple reply.
 
-The only Gmail call here that writes is drafts.create, made once: a second try after an unclear
-answer could leave two drafts. The reply goes to the one address the mail came from, in the
-mail's own thread, as plain text with no links and no attachments.
+A draft: the person opens it in Gmail, checks it and presses Send. An automatic reply is sent
+only by the outbox worker, after its Undo window and every rule (outbox.py). Each write is made
+once: a second try after an unclear answer could leave two drafts or send twice. The reply goes
+to the one address the mail came from, in the mail's own thread, as plain text with no links and
+no attachments.
 """
 
 import base64
@@ -21,7 +22,7 @@ _MESSAGE_ID = re.compile(r"<[!-;=?-~]{3,250}>")  # printable, no spaces, no < or
 
 
 class ScopeMissingError(Exception):
-    """Google refused the draft: CareerOS no longer has the permission to make drafts."""
+    """Google refused the write: CareerOS no longer has the permission to make drafts or send."""
 
 
 def without_links(text: str) -> str:
@@ -61,19 +62,30 @@ async def original(gmail: Gmail, provider_id: str) -> tuple[str | None, str | No
 
 async def create(gmail: Gmail, raw: bytes, thread_id: str | None) -> str:
     """Gmail's id of the new draft."""
+    return await _write(gmail, "/drafts", {"message": _message(raw, thread_id)}, "drafts")
+
+
+async def send(gmail: Gmail, raw: bytes, thread_id: str) -> str:
+    """Sends the reply in its thread; Gmail's id of the sent mail."""
+    return await _write(gmail, "/messages/send", _message(raw, thread_id), "send")
+
+
+def _message(raw: bytes, thread_id: str | None) -> dict[str, Any]:
     message: dict[str, Any] = {"raw": base64.urlsafe_b64encode(raw).decode()}
     if thread_id:
         message["threadId"] = thread_id
+    return message
+
+
+async def _write(gmail: Gmail, path: str, body: dict[str, Any], what: str) -> str:
     answer = await gmail.http.post(
-        f"{API}/drafts",
-        json={"message": message},
-        headers={"Authorization": f"Bearer {gmail.token}"},
+        f"{API}{path}", json=body, headers={"Authorization": f"Bearer {gmail.token}"}
     )
     if answer.status_code == 401:
         raise ReconnectNeededError
     if answer.status_code == 403 and not busy(answer):
         raise ScopeMissingError
-    draft_id = json_of(answer).get("id") if answer.status_code == 200 else None
-    if not isinstance(draft_id, str):
-        raise GmailError(f"drafts {answer.status_code}")
-    return draft_id[:200]
+    found = json_of(answer).get("id") if answer.status_code == 200 else None
+    if not isinstance(found, str) or not found:
+        raise GmailError(f"{what} {answer.status_code}")
+    return found[:200]

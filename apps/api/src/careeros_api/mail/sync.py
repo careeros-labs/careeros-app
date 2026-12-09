@@ -20,7 +20,8 @@ at once while ids are left over. Paused mailboxes are skipped. A sync:
    got job mail before (or a company they applied to), is in a job thread, or its subject looks
    like job mail; it is kept, with no text at all, when the rules agree, and it never makes jobs.
    A mail that cannot be read or parsed is skipped and counted (its id only). The history id moves
-   once no new mail is left, while older mail may still be left.
+   once no new mail is left, while older mail may still be left. A newly kept mail that a
+   turned-on automatic reply type fits is held in the outbox (outbox.py), never sent from here.
 Between full syncs a quick check (task kind "mail.check", every mail_quick_check_seconds) asks
 only Gmail's history since the last sync. New mail there (or history too old) queues the full
 sync at once; otherwise only the check time moves. A busy Gmail rests the quick checks for that
@@ -42,7 +43,7 @@ import httpx2
 from psycopg_pool import AsyncConnectionPool
 
 from careeros_api import mailrules
-from careeros_api.mail import inbox, repo, signals
+from careeros_api.mail import inbox, outbox, repo, signals
 from careeros_api.mail.inbox import Kept
 from careeros_api.mail.reader import (
     Fetched,
@@ -187,7 +188,9 @@ def make_sync_mail(
             if not await repo.still_connected(conn, who, account.id):
                 return  # disconnected meanwhile: keep nothing from this run
             for kept in run.kept:
-                await inbox.keep(conn, kek, who, kept)
+                mail_id = await inbox.keep(conn, kek, who, kept)
+                if mail_id is not None:
+                    await outbox.hold_reply(conn, kek, settings, who, mail_id, kept.mail)
             finished = run.stopped is None
             new_done = min(run.done, len(first))
             streak = await repo.progress(

@@ -27,6 +27,7 @@ import psycopg
 from careeros_api.account import tasks as account_tasks
 from careeros_api.jobs import re_enrich
 from careeros_api.jobs.saved import alerts
+from careeros_api.mail import outbox
 from careeros_api.mail import pages as alert_pages
 from careeros_api.mail import sync as mail_sync
 from careeros_api.platform import clock, crypto, legal_log
@@ -69,6 +70,9 @@ async def run_worker() -> None:
                 app_pool, queue_pool, crypto.load_kek(settings), settings, google_http
             ),
             alert_pages.TASK_KIND: alert_pages.make_read_alert_pages(app_pool),
+            outbox.TASK_KIND: outbox.make_send_replies(
+                app_pool, queue_pool, crypto.load_kek(settings), settings, google_http
+            ),
         }
         try:
             await work(queue_pool, handlers)
@@ -105,6 +109,7 @@ async def run_scheduler() -> None:
                         queue_pool, settings.mail_quick_check_seconds
                     )
                     await alert_pages.enqueue_due(queue_pool)
+                    await outbox.enqueue_due(queue_pool)
                     async with queue_pool.connection() as conn:
                         await queue.sweep(conn)
                         await queue.beat(conn, "scheduler")

@@ -51,6 +51,9 @@ class Settings(BaseSettings):
     google_client_secret: SecretStr | None = None
     # Who may connect Gmail (comma list). Empty = nobody. For now only the founders.
     gmail_allowed_emails: str = ""
+    # Who may turn on automatic simple replies (comma list). Empty = nobody. Founders only until a
+    # lawyer and Google have reviewed sending.
+    auto_reply_allowed_emails: str = ""
     # The terms and privacy notice people accept at sign-up. A new version asks everyone again.
     terms_version: str = "draft-2026-12"
     privacy_version: str = "draft-2026-12"
@@ -96,6 +99,10 @@ class Settings(BaseSettings):
     @property
     def gmail_allowed_set(self) -> frozenset[str]:
         return _emails(self.gmail_allowed_emails)
+
+    @property
+    def auto_reply_allowed_set(self) -> frozenset[str]:
+        return _emails(self.auto_reply_allowed_emails)
 
     @property
     def google_sign_in(self) -> bool:

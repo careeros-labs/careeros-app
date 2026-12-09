@@ -2,15 +2,18 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from careeros_api.applications import ApplicationOut, ApplicationStage
+from careeros_api.mail.replies import SimpleReply
 from careeros_api.mail.signals import MailCategory, MailDirection
 
 # How long kept job mail stays: until the person deletes it (the default), or a time they chose,
 # counted from when CareerOS stored it.
 KeepMail = Literal["until_deleted", "90_days", "1_year"]
 KEEP_DAYS: dict[KeepMail, int | None] = {"until_deleted": None, "90_days": 90, "1_year": 365}
+# How long an automatic reply waits, with Undo, before it is sent (the database's default).
+DEFAULT_HOLD_MINUTES = 10
 
 
 class MailConnectOut(BaseModel):
@@ -55,6 +58,26 @@ class MailPauseIn(BaseModel):
         " (connectGmail with drafts=true): without it 409 mail_scope_missing. false keeps the"
         " permission (Google cannot take back only part of a grant); CareerOS stops using it",
     )
+    auto_reply_types: list[SimpleReply] | None = Field(
+        None,
+        max_length=3,
+        description="Automatic simple replies (founders only, 403 not_allowed for others): the"
+        " types turned on; [] turns them all off. Turning one on needs Google's send permission"
+        " (connectGmail with auto_replies=true), else 409 mail_scope_missing. not_interested is"
+        " never on with another type",
+    )
+    auto_reply_hold_minutes: int | None = Field(
+        None, ge=5, le=60, description="How long each automatic reply waits, with Undo, first"
+    )
+
+    @model_validator(mode="after")
+    def _one_answer(self) -> MailPauseIn:
+        types = self.auto_reply_types or []
+        if len(set(types)) != len(types):
+            raise ValueError("auto_reply_types: each type once")
+        if "not_interested" in types and len(types) > 1:
+            raise ValueError("auto_reply_types: not_interested is never on with another type")
+        return self
 
 
 class MailOlderOut(BaseModel):
@@ -62,6 +85,13 @@ class MailOlderOut(BaseModel):
 
     read: int = Field(description="Mails of the 12-month listing looked at so far")
     total: int = Field(description="Mails in the 12-month listing (at most the newest 20,000)")
+
+
+class MailAutoRepliesOut(BaseModel):
+    allowed: bool = Field(description="This person may use automatic replies (founders only)")
+    send_granted: bool = Field(description="Google allowed CareerOS to send (gmail.send)")
+    types: list[SimpleReply] = Field(description="The simple reply types turned on")
+    hold_minutes: int = Field(description="How long each reply waits, with Undo, before it is sent")
 
 
 class MailStatusOut(BaseModel):
@@ -103,6 +133,7 @@ class MailStatusOut(BaseModel):
         description="skip_streak reached the alert threshold: some job mail is not being read"
     )
     counts: MailCountsOut
+    auto_replies: MailAutoRepliesOut
 
 
 class InterviewProposalOut(BaseModel):
@@ -210,3 +241,29 @@ class MailGmailDraftOut(BaseModel):
     open_url: str = Field(
         description="Gmail's Drafts folder: the person checks the draft and sends"
     )
+
+
+class MailOutboxOut(BaseModel):
+    """One automatic reply. Subject and address are the mail's own words: plain text."""
+
+    id: UUID
+    mail_id: UUID
+    reply_type: SimpleReply
+    status: Literal["held", "sending", "sent", "undone", "refused"] = Field(
+        description="held: waiting, may be undone until send_after; sending; sent; undone by the"
+        " person; refused: a rule stopped it (reason)"
+    )
+    reason: str | None = Field(description="Why it was refused, as a code")
+    reason_text: str | None = Field(description="Why it was refused, in plain words")
+    to_address: str = Field(description="The sender it answers; never anyone else")
+    subject: str
+    text: str | None = Field(description="The reply as plain text; null when refused on arrival")
+    created_at: datetime
+    send_after: datetime = Field(description="Not sent before this time")
+    decided_at: datetime | None
+    sent_at: datetime | None
+
+
+class MailOutboxListOut(BaseModel):
+    items: list[MailOutboxOut]
+    next_cursor: str | None

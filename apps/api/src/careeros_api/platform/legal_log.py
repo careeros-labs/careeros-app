@@ -116,8 +116,7 @@ async def record(
     """One row for the current request. Call it after the action's own transaction has ended."""
     request = _request.get()
     if request is None:
-        # shortcut: only API requests are logged; give workers their own writer when they first
-        # act for a person (mail.read, apply.submit).
+        # A worker writes its rows with record_in(), inside its own transaction.
         logger.warning("legal_log.no_request", extra={"action": action})
         return
     row_id = uuid7()
@@ -142,15 +141,46 @@ async def record(
         )
 
 
+async def record_in(
+    conn: AsyncConnection,
+    action: str,
+    result: Result,
+    *,
+    actor_id: UUID,
+    workspace_id: UUID,
+    object_type: str,
+    object_id: UUID,
+) -> None:
+    """One row written by a background worker in its own open transaction, so the row and the
+    action it records are kept or undone together. No request: no IP address, no request id."""
+    row = {
+        "id": uuid7(),
+        "actor_kind": "system",
+        "actor_id": actor_id,
+        "workspace_id": workspace_id,
+        "action": action,
+        "object_type": object_type,
+        "object_id": object_id,
+        "result": result,
+        "ip_enc": None,
+        "request_id": None,
+    }
+    await _write(conn, row)
+
+
 async def _insert(pool: AsyncConnectionPool, row: dict[str, Any]) -> None:
     async with scoped_tx(pool, user_id=None, workspace_id=None) as conn:
-        await conn.execute(
-            "INSERT INTO legal.legal_log (id, actor_kind, actor_id, workspace_id, action,"
-            " object_type, object_id, result, ip_enc, request_id) VALUES (%(id)s, %(actor_kind)s,"
-            " %(actor_id)s, %(workspace_id)s, %(action)s, %(object_type)s, %(object_id)s,"
-            " %(result)s, %(ip_enc)s, %(request_id)s)",
-            row,
-        )
+        await _write(conn, row)
+
+
+async def _write(conn: AsyncConnection, row: dict[str, Any]) -> None:
+    await conn.execute(
+        "INSERT INTO legal.legal_log (id, actor_kind, actor_id, workspace_id, action,"
+        " object_type, object_id, result, ip_enc, request_id) VALUES (%(id)s, %(actor_kind)s,"
+        " %(actor_id)s, %(workspace_id)s, %(action)s, %(object_type)s, %(object_id)s,"
+        " %(result)s, %(ip_enc)s, %(request_id)s)",
+        row,
+    )
 
 
 async def sweep(conn: AsyncConnection) -> int:

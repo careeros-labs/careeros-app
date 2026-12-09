@@ -39,6 +39,7 @@ export const NO_MAILBOX: MailStatusOut = {
   skip_streak: 0,
   reading_broken: false,
   counts: { messages: 0, jobs: 0, by_category: [] },
+  auto_replies: { allowed: false, send_granted: false, types: [], hold_minutes: 10 },
 };
 export const server = setupServer(
   http.get("/api/v1/me", () => HttpResponse.json(ravi)),

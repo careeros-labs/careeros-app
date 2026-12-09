@@ -1,5 +1,6 @@
 """Mail endpoints: connect Gmail read-only, its status, sync now, disconnect, the job-mail inbox
-with its suggestions, and reply drafts (to copy, or saved into Gmail Drafts)."""
+with its suggestions, reply drafts (to copy, or saved into Gmail Drafts), and the outbox of
+automatic simple replies (founders only)."""
 
 import hmac
 import logging
@@ -14,7 +15,7 @@ from psycopg_pool import AsyncConnectionPool
 
 from careeros_api.identity import Principal, signed_in, signed_in_write
 from careeros_api.identity.google import FLOW_SECONDS, GoogleError, identity_in, swap_code
-from careeros_api.mail import gmail, inbox, service
+from careeros_api.mail import gmail, inbox, outbox, service
 from careeros_api.mail.schemas import (
     MailConnectOut,
     MailDraftIn,
@@ -24,6 +25,8 @@ from careeros_api.mail.schemas import (
     MailMessageDetailOut,
     MailMessageListOut,
     MailMessageOut,
+    MailOutboxListOut,
+    MailOutboxOut,
     MailPauseIn,
     MailStatusOut,
 )
@@ -67,18 +70,25 @@ async def connect_gmail(
         bool,
         Query(description="Turn Save reply drafts to Gmail on: also ask for gmail.compose"),
     ] = False,
+    auto_replies: Annotated[
+        bool,
+        Query(description="Automatic simple replies (founders only): also ask for gmail.send"),
+    ] = False,
 ) -> MailConnectOut:
     """The Google page that asks to read this person's Gmail (gmail.readonly only, offline,
     PKCE); the web app opens it as a full-page visit. drafts=true also asks for gmail.compose,
-    to put reply drafts in the person's Gmail Drafts (never to send). 403 not_allowed when the
-    person's address is not on CAREEROS_GMAIL_ALLOWED_EMAILS (empty = nobody); 503
-    not_configured without a Google client."""
+    to put reply drafts in the person's Gmail Drafts (never to send). auto_replies=true also asks
+    for gmail.send, for automatic simple replies. 403 not_allowed when the person's address is not
+    on CAREEROS_GMAIL_ALLOWED_EMAILS (empty = nobody), or for auto_replies not on
+    CAREEROS_AUTO_REPLY_ALLOWED_EMAILS; 503 not_configured without a Google client."""
     settings = request.app.state.settings
     if not settings.google_sign_in:
         raise MailNotConfiguredError
     if not await service.may_connect(_pool(request), settings, who):
         raise NotAllowedError
-    flow = gmail.new_flow(who.user_id, drafts)
+    if auto_replies and not await service.may_auto_reply(_pool(request), settings, who):
+        raise NotAllowedError
+    flow = gmail.new_flow(who.user_id, drafts, auto_replies)
     response.set_cookie(
         GMAIL_COOKIE,
         gmail.seal(request.app.state.secret, flow),
@@ -98,8 +108,8 @@ async def connect_gmail(
     response_class=RedirectResponse,
     responses={
         302: {
-            "description": "To /settings?mail=connected (or mail=drafts_on) or"
-            " /settings?mail_error=<code>"
+            "description": "To /settings?mail=connected (or mail=drafts_on, or"
+            " mail=auto_replies_ready) or /settings?mail_error=<code>"
         }
     },
 )
@@ -110,11 +120,12 @@ async def finish_gmail_connect(
     error: Annotated[str | None, Query(max_length=200)] = None,
 ) -> Response:
     """Google sends the browser here. Connected: the refresh token is stored sealed and the browser
-    goes to /settings?mail=connected, or mail=drafts_on when drafts were asked for and granted.
-    Otherwise /settings?mail_error= with one of not_configured, unauthenticated,
-    acceptance_required, rate_limited, denied, bad_state, wrong_person, google_unavailable,
-    bad_token, scope_missing, not_allowed, internal, or drafts_not_granted (mail reading stays
-    connected, drafts stay off)."""
+    goes to /settings?mail=connected, or mail=drafts_on when drafts were asked for and granted, or
+    mail=auto_replies_ready when the send permission was asked for and granted. Otherwise
+    /settings?mail_error= with one of not_configured, unauthenticated, acceptance_required,
+    rate_limited, denied, bad_state, wrong_person, google_unavailable, bad_token, scope_missing,
+    not_allowed, internal, drafts_not_granted (mail reading stays connected, drafts stay off), or
+    send_not_granted (mail reading stays connected, no automatic reply can be turned on)."""
     try:
         done = await _connect(request, code, state, error)
     except GoogleError as exc:
@@ -153,6 +164,12 @@ async def _connect(request: Request, code: str | None, state: str | None, error:
         found = await identity_in(settings, http, app.state.google_keys, answer, flow.nonce)
         if found.email not in settings.gmail_allowed_set:
             raise GoogleError("not_allowed")
+        if flow.send:
+            sends = await service.save_with_send(
+                _pool(request), app.state.kek, who, found.email, *grant
+            )
+            # Without gmail.send the grant still reads mail: it is kept, never revoked.
+            return "mail=auto_replies_ready" if sends else "mail_error=send_not_granted"
         if not flow.drafts:
             await service.save(_pool(request), app.state.kek, who, found.email, *grant)
             return "mail=connected"
@@ -230,15 +247,19 @@ async def sync_mail_now(
     return Response(status_code=202)
 
 
-@router.patch("", operation_id="updateMail", responses={409: {"model": ErrorOut}})
+@router.patch(
+    "", operation_id="updateMail", responses={403: {"model": ErrorOut}, 409: {"model": ErrorOut}}
+)
 async def update_mail(
     body: MailPauseIn, request: Request, who: Annotated[Principal, Depends(signed_in_write)]
 ) -> MailStatusOut:
-    """Pause or resume mail reading, or say how long kept job mail stays (cookie + CSRF).
-    Paused: no syncs, and Sync now answers 409 mail_paused. keep_mail 90_days or 1_year deletes
-    kept mail that long after CareerOS stored it; until_deleted (the default) never deletes it.
-    409 mail_not_connected without a mailbox."""
-    await service.update(_pool(request), who, body)
+    """Pause or resume mail reading, say how long kept job mail stays, turn drafts to Gmail or
+    automatic simple replies on or off (cookie + CSRF). Paused: no syncs, no automatic reply is
+    sent, and Sync now answers 409 mail_paused. keep_mail 90_days or 1_year deletes kept mail that
+    long after CareerOS stored it; until_deleted (the default) never deletes it. 409
+    mail_not_connected without a mailbox; 403 not_allowed for automatic replies off the founders
+    list (turning them all off always works)."""
+    await service.update(_pool(request), request.app.state.settings, who, body)
     return await service.status(_pool(request), request.app.state.settings, who)
 
 
@@ -366,6 +387,37 @@ async def dismiss_mail_suggestion(
     """Say no to the suggestion (cookie + CSRF); nothing else changes."""
     state = request.app.state
     return await inbox.dismiss(state.pool, state.kek, who, suggestion_id)
+
+
+OUTBOX_ERRORS: dict[int | str, dict[str, object]] = {
+    403: {"model": ErrorOut},
+    404: {"model": ErrorOut},
+    409: {"model": ErrorOut},
+}
+
+
+@router.get("/outbox", operation_id="listMailOutbox", responses=OUTBOX_ERRORS)
+async def list_mail_outbox(
+    request: Request,
+    who: Annotated[Principal, Depends(signed_in)],
+    cursor: Annotated[str | None, Query(max_length=200)] = None,
+    limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = DEFAULT_LIMIT,
+) -> MailOutboxListOut:
+    """The person's automatic replies, newest first: held (with the time they go and Undo), sent,
+    undone and refused (with why). 403 not_allowed off the founders list."""
+    state = request.app.state
+    return await outbox.replies(state.pool, state.kek, state.settings, who, cursor, limit)
+
+
+@router.post("/outbox/{outbox_id}/undo", operation_id="undoMailReply", responses=OUTBOX_ERRORS)
+async def undo_mail_reply(
+    outbox_id: UUID, request: Request, who: Annotated[Principal, Depends(signed_in_write)]
+) -> MailOutboxOut:
+    """Stop a held automatic reply (cookie + CSRF): it is never sent. 409 reply_not_held once it
+    was sent, undone or refused; 404 not_found when it is not this person's; 403 not_allowed off
+    the founders list."""
+    state = request.app.state
+    return await outbox.undo(state.pool, state.kek, state.settings, who, outbox_id)
 
 
 def _version(if_match: str) -> int:

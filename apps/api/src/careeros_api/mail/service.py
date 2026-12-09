@@ -16,7 +16,9 @@ from psycopg_pool import AsyncConnectionPool
 from careeros_api.identity import Principal, email_of
 from careeros_api.mail import gmail, repo
 from careeros_api.mail.schemas import (
+    DEFAULT_HOLD_MINUTES,
     KEEP_DAYS,
+    MailAutoRepliesOut,
     MailCategoryCount,
     MailCountsOut,
     MailOlderOut,
@@ -31,6 +33,8 @@ from careeros_api.platform.errors import (
     MailNotConnectedError,
     MailPausedError,
     MailScopeMissingError,
+    MailSendScopeMissingError,
+    NotAllowedError,
 )
 from careeros_api.settings import Settings
 
@@ -52,9 +56,18 @@ CARRIED = (
     "keep_days",
     "quick_checked_at",
     "quick_check_after",
+    "auto_reply_types",
+    "auto_reply_hold_minutes",
 )
 # The longest Google gets to revoke for a deleted account, so it never holds the deletion up.
 REVOKE_WAIT = 5.0
+
+
+async def may_auto_reply(pool: AsyncConnectionPool, settings: Settings, who: Principal) -> bool:
+    """The person's sign-in address is on the automatic-replies list (empty list = nobody)."""
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        email = await email_of(conn, who.user_id)
+    return email is not None and email.lower() in settings.auto_reply_allowed_set
 
 
 async def may_connect(pool: AsyncConnectionPool, settings: Settings, who: Principal) -> bool:
@@ -86,40 +99,69 @@ async def save_with_drafts(
     scopes: list[str],
     refresh_token: str,
 ) -> bool:
-    """Google's answer to turning "Save reply drafts to Gmail" on. The same mailbox gets the new
-    token and scopes in a new row that carries its reading state over, so mail reading goes on
-    where it was (the app may not change a stored token); another mailbox replaces it as a
-    reconnect does. Drafts are on only when Google really granted gmail.compose; returns whether
-    they are."""
+    """Google's answer to turning "Save reply drafts to Gmail" on (see _regrant). Drafts are on
+    only when Google really granted gmail.compose; returns whether they are."""
     on = gmail.COMPOSE in scopes
-    columns = sql.SQL(", ").join(map(sql.Identifier, CARRIED))
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
-        cur = await conn.execute(
-            sql.SQL(
-                "DELETE FROM mail_accounts WHERE workspace_id = %s AND user_id = %s"
-                " AND address = %s RETURNING {}"
-            ).format(columns),
-            (who.workspace_id, who.user_id, address),
-        )
-        old = await cur.fetchone()
-        if old is None:
-            await _replace(conn, kek, who, address, scopes, refresh_token)
-        else:
-            dek = await crypto.data_key(conn, kek, who.user_id)
-            row_id = uuid7()
-            sealed = crypto.seal(dek, refresh_token.encode(), _ad(who, row_id))
-            await conn.execute(
-                sql.SQL(
-                    "INSERT INTO mail_accounts (id, workspace_id, user_id, provider, address,"
-                    " scopes, token_enc, {}) VALUES (%s, %s, %s, 'google', %s, %s, %s, {})"
-                ).format(columns, sql.SQL(", ").join([sql.Placeholder()] * len(CARRIED))),
-                (row_id, who.workspace_id, who.user_id, address, scopes, sealed, *old),
-            )
+        await _regrant(conn, kek, who, address, scopes, refresh_token)
         await conn.execute(
             "UPDATE mail_accounts SET drafts_enabled = %s WHERE workspace_id = %s AND user_id = %s",
             (on, who.workspace_id, who.user_id),
         )
     return on
+
+
+async def save_with_send(
+    pool: AsyncConnectionPool,
+    kek: Kek,
+    who: Principal,
+    address: str,
+    scopes: list[str],
+    refresh_token: str,
+) -> bool:
+    """Google's answer to asking for the send permission (automatic replies; see _regrant).
+    Returns whether Google really granted gmail.send; the person then turns reply types on."""
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        await _regrant(conn, kek, who, address, scopes, refresh_token)
+    return gmail.SEND in scopes
+
+
+async def _regrant(
+    conn: AsyncConnection,
+    kek: Kek,
+    who: Principal,
+    address: str,
+    scopes: list[str],
+    refresh_token: str,
+) -> None:
+    """The same mailbox gets the new token and scopes in a new row that carries its reading
+    state over, so mail reading goes on where it was (the app may not change a stored token), and
+    keeps drafts on while Google still grants them; another mailbox replaces it as a reconnect
+    does."""
+    columns = sql.SQL(", ").join(map(sql.Identifier, CARRIED))
+    cur = await conn.execute(
+        sql.SQL(
+            "DELETE FROM mail_accounts WHERE workspace_id = %s AND user_id = %s"
+            " AND address = %s RETURNING drafts_enabled, {}"
+        ).format(columns),
+        (who.workspace_id, who.user_id, address),
+    )
+    old = await cur.fetchone()
+    if old is None:
+        await _replace(conn, kek, who, address, scopes, refresh_token)
+        return
+    dek = await crypto.data_key(conn, kek, who.user_id)
+    row_id = uuid7()
+    sealed = crypto.seal(dek, refresh_token.encode(), _ad(who, row_id))
+    drafts = old[0] and gmail.COMPOSE in scopes
+    await conn.execute(
+        sql.SQL(
+            "INSERT INTO mail_accounts (id, workspace_id, user_id, provider, address,"
+            " scopes, token_enc, drafts_enabled, {}) VALUES (%s, %s, %s, 'google', %s, %s, %s,"
+            " %s, {})"
+        ).format(columns, sql.SQL(", ").join([sql.Placeholder()] * len(CARRIED))),
+        (row_id, who.workspace_id, who.user_id, address, scopes, sealed, drafts, *old[1:]),
+    )
 
 
 async def _replace(
@@ -161,13 +203,15 @@ async def status(pool: AsyncConnectionPool, settings: Settings, who: Principal) 
         cur = await conn.execute(
             "SELECT provider, address, scopes, connected_at, last_sync_at, needs_reconnect,"
             " paused, last_run, skip_streak, keep_days, backfill_total, cardinality(backfill_ids),"
-            " greatest(quick_checked_at, last_sync_at), drafts_enabled AND %s = ANY(scopes)"
+            " greatest(quick_checked_at, last_sync_at), drafts_enabled AND %s = ANY(scopes),"
+            " %s = ANY(scopes), auto_reply_types, auto_reply_hold_minutes"
             " FROM mail_accounts WHERE workspace_id = %s AND user_id = %s",
-            (gmail.COMPOSE, who.workspace_id, who.user_id),
+            (gmail.COMPOSE, gmail.SEND, who.workspace_id, who.user_id),
         )
         row = await cur.fetchone()
         messages, jobs = await repo.counts(conn, _scope(who))
         by_category = await repo.category_counts(conn, _scope(who))
+    allowed = await may_auto_reply(pool, settings, who)
     counts = MailCountsOut(
         messages=messages,
         jobs=jobs,
@@ -195,9 +239,13 @@ async def status(pool: AsyncConnectionPool, settings: Settings, who: Principal) 
             skip_streak=0,
             reading_broken=False,
             counts=counts,
+            auto_replies=MailAutoRepliesOut(
+                allowed=allowed, send_granted=False, types=[], hold_minutes=DEFAULT_HOLD_MINUTES
+            ),
         )
     provider, address, scopes, connected_at, last_sync_at, needs_reconnect, paused, run = row[:8]
-    streak, keep_days, total, left, last_checked_at, drafts_enabled = row[8:]
+    streak, keep_days, total, left, last_checked_at, drafts_enabled = row[8:14]
+    send_granted, types, hold_minutes = row[14:]
     return MailStatusOut(
         connected=True,
         can_connect=can_connect,
@@ -216,6 +264,9 @@ async def status(pool: AsyncConnectionPool, settings: Settings, who: Principal) 
         skip_streak=streak,
         reading_broken=streak >= settings.mail_skip_alert_runs,
         counts=counts,
+        auto_replies=MailAutoRepliesOut(
+            allowed=allowed, send_granted=send_granted, types=types, hold_minutes=hold_minutes
+        ),
     )
 
 
@@ -236,32 +287,48 @@ async def request_sync(pool: AsyncConnectionPool, who: Principal) -> None:
             raise MailPausedError  # rolls the request back
 
 
-async def update(pool: AsyncConnectionPool, who: Principal, change: MailPauseIn) -> None:
-    """Pause or resume, how long kept mail stays, and drafts to Gmail on or off. Raises
-    MailNotConnectedError without a mailbox, and MailScopeMissingError for drafts on before Google
-    granted gmail.compose."""
+async def update(
+    pool: AsyncConnectionPool, settings: Settings, who: Principal, change: MailPauseIn
+) -> None:
+    """Pause or resume, how long kept mail stays, drafts to Gmail on or off, and automatic
+    replies. Raises NotAllowedError for automatic replies off the founders list (turning them all
+    off is always allowed), MailNotConnectedError without a mailbox, and MailScopeMissingError for
+    drafts on before Google granted gmail.compose, or a reply type on before it granted
+    gmail.send."""
+    turning_on = bool(change.auto_reply_types) or change.auto_reply_hold_minutes is not None
+    if turning_on and not await may_auto_reply(pool, settings, who):
+        raise NotAllowedError
     keep = change.keep_mail is not None
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         cur = await conn.execute(
             "UPDATE mail_accounts SET paused = coalesce(%s, paused),"
             " drafts_enabled = coalesce(%s, drafts_enabled),"
-            " keep_days = CASE WHEN %s THEN %s::int ELSE keep_days END"
-            " WHERE workspace_id = %s AND user_id = %s RETURNING %s = ANY(scopes)",
+            " keep_days = CASE WHEN %s THEN %s::int ELSE keep_days END,"
+            " auto_reply_types = coalesce(%s, auto_reply_types),"
+            " auto_reply_hold_minutes = coalesce(%s, auto_reply_hold_minutes)"
+            " WHERE workspace_id = %s AND user_id = %s"
+            " RETURNING %s = ANY(scopes), %s = ANY(scopes)",
             (
                 change.paused,
                 change.drafts_enabled,
                 keep,
                 KEEP_DAYS[change.keep_mail] if change.keep_mail else None,
+                change.auto_reply_types,
+                change.auto_reply_hold_minutes,
                 who.workspace_id,
                 who.user_id,
                 gmail.COMPOSE,
+                gmail.SEND,
             ),
         )
         row = await cur.fetchone()
         if row is None:
             raise MailNotConnectedError
+        # Each raise rolls the whole change back.
         if change.drafts_enabled and not row[0]:
-            raise MailScopeMissingError  # rolls the whole change back
+            raise MailScopeMissingError
+        if change.auto_reply_types and not row[1]:
+            raise MailSendScopeMissingError
 
 
 async def disconnect(
