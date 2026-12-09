@@ -11,6 +11,8 @@ from careeros_api.applications.schemas import (
     ApplicationOut,
     ApplicationStage,
     ApplicationUpdateIn,
+    ApplicationViewIn,
+    ApplicationViewOut,
     BulkUpdateIn,
     BulkUpdateOut,
     ListFilters,
@@ -76,6 +78,28 @@ async def bulk_update_applications(
     row has its own outcome, so a conflict on one row never stops the others. Undo = send the
     opposite action with the versions this answer gave."""
     return BulkUpdateOut(results=await service.bulk_update(request.app.state.pool, who, body))
+
+
+@router.get("/views", operation_id="listApplicationViews")
+async def list_application_views(request: Request, who: Reader) -> list[ApplicationViewOut]:
+    return await service.list_views(request.app.state.pool, who)
+
+
+@router.post("/views", operation_id="saveApplicationView", status_code=201)
+async def save_application_view(
+    body: ApplicationViewIn, request: Request, response: Response, who: Writer
+) -> ApplicationViewOut:
+    """201 for a new name; 200 when you already have a view with this name (it is replaced).
+    409 view_cap_reached past 30 views."""
+    view, created = await service.save_view(request.app.state.pool, who, body)
+    response.status_code = 201 if created else 200
+    return view
+
+
+@router.delete("/views/{view_id}", operation_id="deleteApplicationView", status_code=204)
+async def delete_application_view(view_id: UUID, request: Request, who: Writer) -> Response:
+    await service.delete_view(request.app.state.pool, who, view_id)
+    return Response(status_code=204)
 
 
 @router.get(

@@ -15,6 +15,8 @@ from careeros_api.applications.schemas import (
     ApplicationJobOut,
     ApplicationListOut,
     ApplicationOut,
+    ApplicationViewIn,
+    ApplicationViewOut,
     BulkResult,
     BulkUpdateIn,
     JobWorkplace,
@@ -23,7 +25,7 @@ from careeros_api.applications.schemas import (
 )
 from careeros_api.identity import Principal
 from careeros_api.platform.db import scoped_tx
-from careeros_api.platform.errors import ConflictError, NotFoundError
+from careeros_api.platform.errors import ConflictError, NotFoundError, ViewCapReachedError
 from careeros_api.platform.pagination import read_cursor, write_cursor
 
 
@@ -145,6 +147,35 @@ def marks_after(
         case "unarchive":
             return tags, None
     return tags, archived_at
+
+
+MAX_VIEWS = 30
+
+
+async def list_views(pool: AsyncConnectionPool, who: Principal) -> list[ApplicationViewOut]:
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        rows = await repo.list_views(conn, who.workspace_id, who.user_id)
+    return [ApplicationViewOut.model_validate(row) for row in rows]
+
+
+async def save_view(
+    pool: AsyncConnectionPool, who: Principal, body: ApplicationViewIn
+) -> tuple[ApplicationViewOut, bool]:
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        # Two saves at once could both pass this count; the cap only stops runaway growth.
+        names = {v["name"] for v in await repo.list_views(conn, who.workspace_id, who.user_id)}
+        if len(names) >= MAX_VIEWS and body.name not in names:
+            raise ViewCapReachedError
+        row, created = await repo.save_view(
+            conn, who.workspace_id, who.user_id, body.name, body.settings.model_dump()
+        )
+    return ApplicationViewOut.model_validate(row), created
+
+
+async def delete_view(pool: AsyncConnectionPool, who: Principal, view_id: UUID) -> None:
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        if not await repo.delete_view(conn, who.workspace_id, who.user_id, view_id):
+            raise NotFoundError
 
 
 CSV_HEADER = (

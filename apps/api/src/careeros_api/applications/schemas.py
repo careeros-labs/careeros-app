@@ -118,3 +118,28 @@ class BulkResult(BaseModel):
 
 class BulkUpdateOut(BaseModel):
     results: list[BulkResult]
+
+
+class ViewSettings(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    tab: Literal["active", "closed", "interviews"] = "active"
+    layout: Literal["table", "board"] = "table"
+    tag: Tag | None = None
+    archived: bool = False
+    sort: ListSort = "changed_desc"
+    columns: list[Literal["company", "stage", "changed", "interviews", "tags"]] = Field(
+        default=["company", "stage", "changed", "interviews", "tags"], max_length=5
+    )
+
+
+class ApplicationViewIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
+    settings: ViewSettings
+
+
+class ApplicationViewOut(BaseModel):
+    id: UUID
+    name: str
+    settings: ViewSettings
+    updated_at: datetime

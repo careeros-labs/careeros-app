@@ -120,6 +120,12 @@ class AlertCapReachedError(AppError):
     message = "You have 20 alerts. Pause one first."
 
 
+class ViewCapReachedError(AppError):
+    status = 409
+    code = "view_cap_reached"
+    message = "You have 30 saved views. Delete one first."
+
+
 class FastLaneTakenError(AppError):
     status = 409
     code = "fast_lane_taken"

@@ -1,5 +1,7 @@
-"""Bulk edit on the tracker: each row keeps its own version check."""
+"""Bulk edit and saved views on the tracker: each row keeps its own version check, and a view is
+one person's own."""
 
+import psycopg
 import pytest
 from fastapi.testclient import TestClient
 from psycopg_pool import AsyncConnectionPool
@@ -133,14 +135,66 @@ async def test_h7_bulk_on_another_users_application_is_not_found(
     assert still["archived_at"] is None
 
 
-async def test_bulk_needs_sign_in_and_the_csrf_token(world: World) -> None:
+VIEW = {
+    "name": "Waiting longest",
+    "settings": {
+        "tab": "active",
+        "layout": "table",
+        "tag": "referral",
+        "archived": False,
+        "sort": "changed_asc",
+        "columns": ["company", "stage", "tags"],
+    },
+}
+
+
+async def test_co_trk_01_saved_views_are_saved_listed_replaced_and_deleted(world: World) -> None:
+    with signed_in_client("ravi@example.com") as client:
+        made = client.post("/api/v1/applications/views", json=VIEW)
+        changed = {**VIEW, "settings": {**VIEW["settings"], "layout": "board"}}  # type: ignore[dict-item]
+        same_name = client.post("/api/v1/applications/views", json=changed)
+        listed = client.get("/api/v1/applications/views").json()
+        bad = client.post(
+            "/api/v1/applications/views",
+            json={**VIEW, "settings": {**VIEW["settings"], "sort": "salary"}},  # type: ignore[dict-item]
+        )
+        gone = client.delete(f"/api/v1/applications/views/{made.json()['id']}")
+        after = client.get("/api/v1/applications/views").json()
+    assert (made.status_code, same_name.status_code) == (201, 200)
+    assert same_name.json()["id"] == made.json()["id"]
+    assert [v["settings"]["layout"] for v in listed] == ["board"]
+    assert bad.status_code == 422
+    assert gone.status_code == 204
+    assert after == []
+
+
+async def test_h7_another_users_views_are_invisible_and_cannot_be_deleted(world: World) -> None:
+    with signed_in_client("ravi@example.com") as ravi:
+        made = ravi.post("/api/v1/applications/views", json=VIEW).json()
+    with signed_in_client("meera@example.com") as meera:
+        listed = meera.get("/api/v1/applications/views").json()
+        deleted = meera.delete(f"/api/v1/applications/views/{made['id']}")
+    assert listed == []
+    assert deleted.status_code == 404
+    # The database wall too: careeros_app inside Meera's workspace sees no row of Ravi's.
+    with psycopg.connect(as_role("careeros_app")) as conn:
+        conn.execute(
+            "SELECT set_config('app.workspace_id', %s, true)", (str(world.meera.workspace_id),)
+        )
+        conn.execute("SELECT set_config('app.user_id', %s, true)", (str(world.meera.user_id),))
+        rows = conn.execute("SELECT count(*) FROM application_views").fetchone()
+    assert rows == (0,)
+
+
+async def test_views_and_bulk_need_sign_in_and_the_csrf_token(world: World) -> None:
     settings = Settings(env="dev", database_url=as_role("careeros_app"), data_key=DATA_KEY)
     with TestClient(
         create_app(settings, MemoryMailer()), base_url="https://testserver"
     ) as anonymous:
+        listed = anonymous.get("/api/v1/applications/views")
         changed = anonymous.post("/api/v1/applications/bulk", json={})
     with signed_in_client("ravi@example.com") as client:
         del client.headers["X-CSRF-Token"]
-        refused = client.post("/api/v1/applications/bulk", json={})
-    assert changed.status_code == 401
-    assert refused.status_code == 403
+        saved = client.post("/api/v1/applications/views", json=VIEW)
+    assert (listed.status_code, changed.status_code) == (401, 401)
+    assert saved.status_code == 403

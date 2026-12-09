@@ -9,6 +9,7 @@ from uuid import UUID
 
 from psycopg import AsyncConnection, sql
 from psycopg.rows import dict_row
+from psycopg.types.json import Jsonb
 
 from careeros_api.applications.schemas import ListFilters
 
@@ -187,6 +188,46 @@ async def set_marks(
         " WHERE workspace_id = %s AND id = %s",
         (tags, archived_at, workspace_id, application_id),
     )
+
+
+async def list_views(
+    conn: AsyncConnection, workspace_id: UUID, user_id: UUID
+) -> list[dict[str, Any]]:
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(
+            "SELECT id, name, settings, updated_at FROM application_views"
+            " WHERE workspace_id = %s AND user_id = %s ORDER BY lower(name), id",
+            (workspace_id, user_id),
+        )
+        return await cur.fetchall()
+
+
+async def save_view(
+    conn: AsyncConnection, workspace_id: UUID, user_id: UUID, name: str, settings: dict[str, Any]
+) -> tuple[dict[str, Any], bool]:
+    """Returns (the view, created). The same name again replaces its settings."""
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(
+            "INSERT INTO application_views (workspace_id, user_id, name, settings)"
+            " VALUES (%s, %s, %s, %s) ON CONFLICT (workspace_id, user_id, name)"
+            " DO UPDATE SET settings = EXCLUDED.settings, updated_at = now()"
+            " RETURNING id, name, settings, updated_at, xmax = 0 AS created",
+            (workspace_id, user_id, name, Jsonb(settings)),
+        )
+        row = await cur.fetchone()
+    if row is None:
+        raise RuntimeError("view upsert returned no row")
+    return row, row.pop("created")
+
+
+async def delete_view(
+    conn: AsyncConnection, workspace_id: UUID, user_id: UUID, view_id: UUID
+) -> bool:
+    cur = await conn.execute(
+        "DELETE FROM application_views WHERE workspace_id = %s AND user_id = %s AND id = %s",
+        (workspace_id, user_id, view_id),
+    )
+    return cur.rowcount == 1
 
 
 async def stages_for_jobs(
