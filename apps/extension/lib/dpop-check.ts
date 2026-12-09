@@ -2,7 +2,9 @@
 // imports it. Replay (a jti seen before) is the caller's job.
 import { codeChallengeS256 } from "./pkce";
 
-const fromBase64Url = (text: string) => Uint8Array.fromBase64(text, { alphabet: "base64url" });
+/** base64url to bytes; atob accepts the missing padding. Works on Node 24, unlike fromBase64. */
+export const fromBase64Url = (text: string) =>
+  Uint8Array.from(atob(text.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
 const json = (text: string): Record<string, unknown> =>
   JSON.parse(new TextDecoder().decode(fromBase64Url(text))) as Record<string, unknown>;
 

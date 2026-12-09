@@ -1,12 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { createKeyPair, dpopProof } from "./dpop";
-import { checkProof } from "./dpop-check";
+import { checkProof, fromBase64Url } from "./dpop-check";
 
 const TOKEN_URL = "http://localhost:8000/oauth/token";
 const decode = (part: string | undefined) =>
-  JSON.parse(
-    new TextDecoder().decode(Uint8Array.fromBase64(part ?? "", { alphabet: "base64url" })),
-  );
+  JSON.parse(new TextDecoder().decode(fromBase64Url(part ?? "")));
 
 describe("DPoP proofs", () => {
   it("makes a key pair whose private half can never be read out", async () => {
@@ -39,7 +37,7 @@ describe("DPoP proofs", () => {
     const keys = await createKeyPair();
     const proof = await dpopProof(keys, "POST", TOKEN_URL);
     const [head, body, signature] = proof.split(".");
-    const raw = Uint8Array.fromBase64(signature ?? "", { alphabet: "base64url" });
+    const raw = fromBase64Url(signature ?? "");
     expect(raw).toHaveLength(64);
     const jwk = decode(head).jwk;
     const key = await crypto.subtle.importKey(
