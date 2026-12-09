@@ -9209,7 +9209,7 @@
     },
     "/auth/google/callback": {
       "get": {
-        "description": "Google sends the browser here. Signed in: the session and CSRF cookies are set and the\nbrowser goes to `next`. Otherwise it goes to /sign-in?error= with one of denied, bad_state,\nbad_token, not_allowed, rate_limited, google_unavailable, not_configured.",
+        "description": "Google sends the browser here. Signed in: the session and CSRF cookies are set and the\nbrowser goes to `next`. Otherwise it goes to /sign-in?error= with one of denied, bad_state,\nbad_token, not_allowed, account_conflict (the account is deleted or already linked to\nanother Google account), rate_limited, google_unavailable, not_configured.",
         "operationId": "finishGoogleSignIn",
         "parameters": [
           {

@@ -33,7 +33,9 @@ CLIENT_SECRET = "test-only-google-secret"  # noqa: S105 (fake, tests only)
 TOKEN_URL = "https://oauth2.googleapis.com/token"  # noqa: S105 (an address, not a secret)
 CERTS_URL = "https://www.googleapis.com/oauth2/v3/certs"
 KID = "test-kid-1"
-ALLOWED = "ravi@example.com,meera@example.com,priya@example.com"
+ALLOWED = "ravi@example.com,meera@example.com,priya@example.com,arjun@example.com"
+# Priya's one Google account: a second subject for her address would be another Google account.
+PRIYA_SUB = f"g-priya-{secrets.token_hex(8)}"
 KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
 OTHER_KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
 
@@ -117,7 +119,7 @@ def claims_for(started: dict[str, str], **changes: Any) -> dict[str, Any]:
         "iss": "https://accounts.google.com",
         "aud": CLIENT_ID,
         "azp": CLIENT_ID,
-        "sub": f"g-{secrets.token_hex(8)}",
+        "sub": PRIYA_SUB,
         "email": "priya@example.com",
         "email_verified": True,
         "iat": now,
@@ -270,7 +272,7 @@ def test_co_adm_01_google_links_a_magic_link_user_by_email_then_by_subject(
 def test_co_adm_01_google_email_not_on_the_list_is_refused_and_no_account_made(
     client: TestClient, google: FakeGoogle, admin_db: str
 ) -> None:
-    response = finish(client, google, start(client), email="stranger@example.com")
+    response = finish(client, google, start(client), sub="g-stranger", email="stranger@example.com")
     assert response.headers["location"] == "/sign-in?error=not_allowed"
     assert "__Host-session" not in client.cookies
     with psycopg.connect(admin_db) as conn:
@@ -310,3 +312,41 @@ def test_co_adm_01_google_callback_is_rate_limited_per_ip(world: World, google: 
         response = finish(client, google, start(client))
         assert response.headers["location"] == "/sign-in?error=rate_limited"
         assert "__Host-session" not in client.cookies
+
+
+def links_of(admin_db: str, email: str) -> list[str]:
+    with psycopg.connect(admin_db) as conn:
+        rows = conn.execute(
+            "SELECT i.subject FROM auth_identities i JOIN users u ON u.id = i.user_id"
+            " WHERE u.email = %s AND i.provider = 'google'",
+            (email,),
+        ).fetchall()
+    return [row[0] for row in rows]
+
+
+def test_co_adm_01_google_second_account_with_the_same_address_is_refused(
+    client: TestClient, google: FakeGoogle, admin_db: str
+) -> None:
+    first, second = f"g-{secrets.token_hex(8)}", f"g-{secrets.token_hex(8)}"
+    finish(client, google, start(client), sub=first, email="meera@example.com")
+    assert "__Host-session" in client.cookies
+    client.cookies.clear()
+    # Another Google account now holds Meera's address (say her employer gave it to someone else).
+    response = finish(client, google, start(client), sub=second, email="meera@example.com")
+    assert response.headers["location"] == "/sign-in?error=account_conflict"
+    assert "__Host-session" not in client.cookies
+    assert links_of(admin_db, "meera@example.com") == [first]
+
+
+def test_co_adm_01_google_deleted_account_is_refused_by_subject(
+    client: TestClient, google: FakeGoogle, admin_db: str
+) -> None:
+    subject = f"g-{secrets.token_hex(8)}"
+    finish(client, google, start(client), sub=subject, email="arjun@example.com")
+    assert "__Host-session" in client.cookies
+    client.cookies.clear()
+    with psycopg.connect(admin_db, autocommit=True) as conn:
+        conn.execute("UPDATE users SET deleted_at = now() WHERE email = 'arjun@example.com'")
+    response = finish(client, google, start(client), sub=subject, email="arjun@example.com")
+    assert response.headers["location"] == "/sign-in?error=account_conflict"
+    assert "__Host-session" not in client.cookies

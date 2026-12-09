@@ -273,7 +273,8 @@ async def finish_google_sign_in(
 ) -> Response:
     """Google sends the browser here. Signed in: the session and CSRF cookies are set and the
     browser goes to `next`. Otherwise it goes to /sign-in?error= with one of denied, bad_state,
-    bad_token, not_allowed, rate_limited, google_unavailable, not_configured."""
+    bad_token, not_allowed, account_conflict (the account is deleted or already linked to
+    another Google account), rate_limited, google_unavailable, not_configured."""
     flow = google.unseal(request.app.state.secret, request.cookies.get(GOOGLE_COOKIE))
     try:
         new = await _google_session(request, flow, code, state, error)
@@ -313,12 +314,9 @@ async def _google_session(
     found = await google.sign_in_identity(
         settings, app.state.google_http, app.state.google_keys, flow, code
     )
-    new = await service.sign_in_with_google(
+    return await service.sign_in_with_google(
         _pool(request), settings, found.subject, found.email, request.headers.get("user-agent")
     )
-    if new is None:
-        raise google.GoogleError("not_allowed")
-    return new
 
 
 @router.post("/auth/logout", operation_id="signOut", status_code=204)

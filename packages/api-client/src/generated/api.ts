@@ -5991,7 +5991,8 @@ export const getFinishGoogleSignInUrl = (params?: FinishGoogleSignInParams,) => 
 /**
  * Google sends the browser here. Signed in: the session and CSRF cookies are set and the
  * browser goes to `next`. Otherwise it goes to /sign-in?error= with one of denied, bad_state,
- * bad_token, not_allowed, rate_limited, google_unavailable, not_configured.
+ * bad_token, not_allowed, account_conflict (the account is deleted or already linked to
+ * another Google account), rate_limited, google_unavailable, not_configured.
  * @summary Finish Google Sign In
  */
 export const finishGoogleSignIn = async (params?: FinishGoogleSignInParams, options?: Parameters<typeof apiFetch>[1]): Promise<unknown> => {
@@ -6041,7 +6042,8 @@ export type FinishGoogleSignInQueryError = void | ErrorOut | HTTPValidationError
 /**
  * Google sends the browser here. Signed in: the session and CSRF cookies are set and the
  * browser goes to `next`. Otherwise it goes to /sign-in?error= with one of denied, bad_state,
- * bad_token, not_allowed, rate_limited, google_unavailable, not_configured.
+ * bad_token, not_allowed, account_conflict (the account is deleted or already linked to
+ * another Google account), rate_limited, google_unavailable, not_configured.
  * @summary Finish Google Sign In
  */
 export function useFinishGoogleSignIn<TData = Awaited<ReturnType<typeof finishGoogleSignIn>>, TError = void | ErrorOut | HTTPValidationError>(
@@ -6057,7 +6059,8 @@ export function useFinishGoogleSignIn<TData = Awaited<ReturnType<typeof finishGo
 /**
  * Google sends the browser here. Signed in: the session and CSRF cookies are set and the
  * browser goes to `next`. Otherwise it goes to /sign-in?error= with one of denied, bad_state,
- * bad_token, not_allowed, rate_limited, google_unavailable, not_configured.
+ * bad_token, not_allowed, account_conflict (the account is deleted or already linked to
+ * another Google account), rate_limited, google_unavailable, not_configured.
  * @summary Finish Google Sign In
  */
 export function useFinishGoogleSignIn<TData = Awaited<ReturnType<typeof finishGoogleSignIn>>, TError = void | ErrorOut | HTTPValidationError>(
@@ -6073,7 +6076,8 @@ export function useFinishGoogleSignIn<TData = Awaited<ReturnType<typeof finishGo
 /**
  * Google sends the browser here. Signed in: the session and CSRF cookies are set and the
  * browser goes to `next`. Otherwise it goes to /sign-in?error= with one of denied, bad_state,
- * bad_token, not_allowed, rate_limited, google_unavailable, not_configured.
+ * bad_token, not_allowed, account_conflict (the account is deleted or already linked to
+ * another Google account), rate_limited, google_unavailable, not_configured.
  * @summary Finish Google Sign In
  */
 export function useFinishGoogleSignIn<TData = Awaited<ReturnType<typeof finishGoogleSignIn>>, TError = void | ErrorOut | HTTPValidationError>(
@@ -6083,7 +6087,8 @@ export function useFinishGoogleSignIn<TData = Awaited<ReturnType<typeof finishGo
 /**
  * Google sends the browser here. Signed in: the session and CSRF cookies are set and the
  * browser goes to `next`. Otherwise it goes to /sign-in?error= with one of denied, bad_state,
- * bad_token, not_allowed, rate_limited, google_unavailable, not_configured.
+ * bad_token, not_allowed, account_conflict (the account is deleted or already linked to
+ * another Google account), rate_limited, google_unavailable, not_configured.
  * @summary Finish Google Sign In
  */
 export function useFinishGoogleSignIn<TData = Awaited<ReturnType<typeof finishGoogleSignIn>>, TError = void | ErrorOut | HTTPValidationError>(
