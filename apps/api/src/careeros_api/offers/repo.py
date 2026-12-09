@@ -11,7 +11,12 @@ from psycopg.types.json import Jsonb
 _COLUMNS = sql.SQL(
     "id, user_id, application_id, rtr_id, vendor_chain, end_client, rate_amount, rate_currency,"
     " tax_term, net_days, pay_when_paid, start_date, duration_months, reply_by, status, notes_enc,"
-    " assumptions_snapshot, created_at"
+    " assumptions_snapshot, created_at,"
+    # The contract an accepted offer became (one per offer), and until when Accept can be undone.
+    " (SELECT c.id FROM contracts c WHERE c.workspace_id = offers.workspace_id"
+    " AND c.offer_id = offers.id) AS contract_id,"
+    " (SELECT c.undo_until FROM contracts c WHERE c.workspace_id = offers.workspace_id"
+    " AND c.offer_id = offers.id) AS contract_undo_until"
 )
 
 

@@ -1027,6 +1027,12 @@ export const OfferComparedFlagsItem = {
   below_rate_floor: 'below_rate_floor',
 } as const;
 
+export interface OfferContract {
+  id: string;
+  /** Accept can be undone until then; null after */
+  undo_until: string | null;
+}
+
 export type OfferOutRatePeriod = typeof OfferOutRatePeriod[keyof typeof OfferOutRatePeriod];
 
 
@@ -1056,6 +1062,8 @@ export const OfferOutTaxTerm = {
 export interface OfferOut {
   application_id: string | null;
   client_unknown: boolean;
+  /** The contract it became when accepted; null before */
+  contract?: OfferContract | null;
   created_at: string;
   duration_months: number | null;
   end_client: string | null;
