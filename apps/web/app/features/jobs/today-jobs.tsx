@@ -3,6 +3,7 @@ import { useGetMe, useGetToday } from "@careeros/api-client";
 import { type BlockStatus, blockStatus } from "../../lib/block-status";
 import { LoadError } from "../../lib/load-error";
 import { JobRow } from "./job-row";
+import { PassButton } from "./pass-button";
 import { SaveButton } from "./save-button";
 import { Skeleton } from "./skeleton";
 
@@ -37,6 +38,7 @@ export function TodayJobs() {
               <JobRow job={job} href={`/jobs/${job.id}`} selected={false} onPick={() => {}} />
             </div>
             <SaveButton job={job} />
+            <PassButton job={job} />
           </li>
         ))}
       </ul>

@@ -28,6 +28,8 @@ from careeros_api.identity import Principal, account_of
 from careeros_api.interviews import rounds_of_application
 from careeros_api.jobs.saved import list_searches
 from careeros_api.mail import revoke_grant
+from careeros_api.mail.export import export_mail
+from careeros_api.offers.export import export_money
 from careeros_api.platform import crypto
 from careeros_api.platform.crypto import Kek
 from careeros_api.platform.db import scoped_tx
@@ -47,6 +49,34 @@ EXPORT_GIVE_UP = timedelta(days=1)
 # Sending all data out and deleting the account need a sign-in this recent (book api.md §3.3).
 RECENT_SIGN_IN = timedelta(minutes=10)
 FORMAT = "careeros-export-1"
+# Every table whose rows reach the export, and the section they appear in. A test fails when a
+# table with a person's rows is neither here nor in its NOT_EXPORTED list.
+EXPORTED = {
+    "profiles": "profiles",
+    "profile_facts": "profiles",
+    "resumes": "resumes",
+    "applications": "applications",
+    "application_events": "applications",
+    "interview_rounds": "applications",
+    "saved_searches": "saved_searches",
+    "consents": "consents",
+    "jobs": "captured_jobs",
+    "follow_up_settings": "follow_up_settings",
+    "rtr_records": "money.rtrs",
+    "vendor_records": "money.vendors",
+    "offers": "money.offers",
+    "contracts": "money.contracts",
+    "contract_extensions": "money.contracts",
+    "timesheets": "money.contracts",
+    "invoices": "money.invoices",
+    "mail_accounts": "mail.mailbox",
+    "mail_messages": "mail.messages",
+    "mail_job_sources": "mail.job_sources",
+    "mail_suggestions": "mail.suggestions",
+    "autopilot_settings": "autopilot.settings",
+    "autopilot_runs": "autopilot.runs",
+    "passed_jobs": "passed_jobs",
+}
 
 
 class ReauthRequiredError(AppError):
@@ -115,6 +145,7 @@ async def build_export(pool: AsyncConnectionPool, kek: Kek, who: Principal, now:
         email, name = await account_of(conn, who.user_id)
         consents = await repo.consents(conn, who.user_id)
         captured = await repo.captured_jobs(conn, who.workspace_id)
+        passed = await repo.passed_jobs(conn, who.workspace_id, who.user_id)
     profiles = []
     for profile in await list_profiles(pool, who):
         preferences = await get_preferences(pool, kek, who, profile.id)
@@ -143,6 +174,9 @@ async def build_export(pool: AsyncConnectionPool, kek: Kek, who: Principal, now:
         "saved_searches": [s.model_dump(mode="json") for s in await list_searches(pool, who)],
         "consents": consents,
         "captured_jobs": captured,
+        "passed_jobs": passed,
+        "money": await export_money(pool, kek, who),
+        "mail": await export_mail(pool, kek, who),
     }
     return json.dumps(data, ensure_ascii=False, indent=2, default=_plain).encode()
 

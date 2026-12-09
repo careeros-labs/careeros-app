@@ -17,6 +17,7 @@ test("Ravi sets a C2C floor of $65/hr and Jobs then shows why each job fits", as
     .fill("Example Health\nAnalyst\nMar 2017 - May 2018");
   await page.getByRole("button", { name: "Check", exact: true }).click();
   await expect(page.getByRole("list", { name: "Differences" })).toContainText("Example Health");
+  await expect(page.getByRole("link", { name: "Download as JSON Resume" })).toBeVisible();
   await expectNoSeriousAccessibilityProblems(page);
 
   await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Jobs" }).click();
