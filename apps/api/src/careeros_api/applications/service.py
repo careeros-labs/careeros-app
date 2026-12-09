@@ -95,7 +95,7 @@ async def export_csv(pool: AsyncConnectionPool, who: Principal) -> str:
     writer.writerow(CSV_HEADER)
     for row in found:
         writer.writerow(
-            _cell(value)
+            excel_cell(value)
             for value in (
                 row["job_title"],
                 row["company_name"],
@@ -113,7 +113,7 @@ async def export_csv(pool: AsyncConnectionPool, who: Principal) -> str:
     return "\ufeff" + out.getvalue()
 
 
-def _cell(value: str | None) -> str:
+def excel_cell(value: str | None) -> str:
     text = value or ""
     return "'" + text if text.startswith(_FORMULA_START) else text
 

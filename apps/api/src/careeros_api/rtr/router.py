@@ -1,12 +1,13 @@
 """The RTR ledger: log, list, check, read, withdraw. There is no delete: the ledger is the proof."""
 
+from datetime import UTC, datetime
 from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Query, Request, Response
 
 from careeros_api.identity import Principal, signed_in, signed_in_write
-from careeros_api.platform.errors import ErrorOut, IdempotencyKeyRequiredError, NotBuiltError
+from careeros_api.platform.errors import ErrorOut, IdempotencyKeyRequiredError
 from careeros_api.platform.pagination import DEFAULT_LIMIT, MAX_LIMIT
 from careeros_api.rtr import service
 from careeros_api.rtr.schemas import (
@@ -70,14 +71,22 @@ async def list_rtrs(
             "description": "Every RTR as CSV (UTF-8 with BOM, CRLF), newest signed first",
             "content": {"text/csv": {"schema": {"type": "string"}}},
         },
-        501: {"model": ErrorOut},
     },
 )
-async def export_rtrs(who: Reader) -> Response:
+async def export_rtrs(request: Request, who: Reader) -> Response:
     """Every RTR of the workspace with its text and notes, for the user's own records. Times are
     UTC. A cell that starts with = + - @, a tab or a line break gets a leading ' so Excel never
     runs it."""
-    raise NotBuiltError
+    text = await service.export_csv(request.app.state.pool, request.app.state.kek, who)
+    name = f"careeros-rtrs-{datetime.now(UTC).date().isoformat()}.csv"
+    return Response(
+        text.encode(),
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": f'attachment; filename="{name}"',
+            "Cache-Control": "no-store",
+        },
+    )
 
 
 @router.post("", operation_id="createRtr", status_code=201)
