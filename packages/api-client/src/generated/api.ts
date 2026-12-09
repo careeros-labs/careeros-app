@@ -900,6 +900,10 @@ export const QualityFlagOutCode = {
   early_id_request: 'early_id_request',
   sender_mismatch: 'sender_mismatch',
   ghost_evergreen: 'ghost_evergreen',
+  long_unpaid_task: 'long_unpaid_task',
+  you_pay_costs: 'you_pay_costs',
+  many_assessments: 'many_assessments',
+  long_application: 'long_application',
 } as const;
 
 export type QualityFlagOutLevel = typeof QualityFlagOutLevel[keyof typeof QualityFlagOutLevel];

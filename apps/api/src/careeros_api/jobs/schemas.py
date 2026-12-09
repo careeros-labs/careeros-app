@@ -83,6 +83,10 @@ QualityCode = Literal[
     "early_id_request",
     "sender_mismatch",
     "ghost_evergreen",
+    "long_unpaid_task",
+    "you_pay_costs",
+    "many_assessments",
+    "long_application",
 ]
 
 

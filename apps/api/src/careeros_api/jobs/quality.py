@@ -13,6 +13,7 @@ import re
 from functools import cache
 from typing import NamedTuple
 
+from careeros_api.jobs.friction import friction
 from careeros_api.jobs.poster import RULES_FILE
 from careeros_api.jobs.text import MAX_TEXT, any_phrase
 
@@ -242,6 +243,10 @@ def quality_flags(
     ]
     if found := _sender(folded, sentences, sender_email or "", company or "", free_mail):
         flags.append(found)
+    flags += [
+        {"code": code, "level": "check", "reason": reason, "quote": _quote(sentence, start, end)}
+        for code, reason, sentence, start, end in friction(sentences)
+    ]
     for f in flags:  # show the exact words the poster wrote, look-alike letters included
         if (at := folded.find(f["quote"])) >= 0:
             f["quote"] = original[at : at + len(f["quote"])]
