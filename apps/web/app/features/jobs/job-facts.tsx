@@ -4,7 +4,8 @@ import type { ReactNode } from "react";
 import { Link } from "react-router";
 
 import { STAGE_LABELS } from "../../lib/stages";
-import { TAX_TERM_LABELS, WORKPLACE_LABELS, fitText, kindLabel } from "./format";
+import { TAX_TERM_LABELS, WORKPLACE_LABELS } from "../../lib/job-labels";
+import { fitText, kindLabel } from "./format";
 
 const pill = "inline-block rounded-full px-2.5 py-0.5 text-caption font-medium";
 

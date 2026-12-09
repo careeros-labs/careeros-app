@@ -3,7 +3,8 @@ import { type RefObject, useState } from "react";
 import { Link } from "react-router";
 
 import { SafeLink, safeHref } from "../../lib/safe-link";
-import { EMPLOYMENT_LABELS, TAX_TERM_LABELS, formatPay, seenText } from "./format";
+import { EMPLOYMENT_LABELS, TAX_TERM_LABELS } from "../../lib/job-labels";
+import { formatPay, seenText } from "./format";
 import {
   CompanyLine,
   FactItem,

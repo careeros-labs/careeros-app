@@ -1,6 +1,6 @@
 import { PostedWithin, type SearchJobsParams } from "@careeros/api-client";
 
-import { EMPLOYMENT_LABELS, TAX_TERM_LABELS, WORKPLACE_LABELS } from "./format";
+import { EMPLOYMENT_LABELS, TAX_TERM_LABELS, WORKPLACE_LABELS } from "../../lib/job-labels";
 
 export type JobFilters = Omit<SearchJobsParams, "limit" | "cursor">;
 

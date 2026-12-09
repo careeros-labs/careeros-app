@@ -11,7 +11,7 @@ import {
   type TaxTerm,
   WORKPLACE_LABELS,
   type Workplace,
-} from "./format";
+} from "../../lib/job-labels";
 
 // The pills shown; the rest of each list waits for the "More filters" drawer.
 const TAX_PILLS: TaxTerm[] = ["c2c", "w2", "1099"];
