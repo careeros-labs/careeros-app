@@ -66,6 +66,11 @@ function stageSelect(title: string) {
   return screen.getByRole<HTMLSelectElement>("combobox", { name: `Stage for ${title}` });
 }
 
+// The key goes to the focused element, as in a browser.
+function pressKey(key: string) {
+  fireEvent.keyDown(document.activeElement ?? document.body, { key });
+}
+
 describe("Applications", () => {
   it("shows saved applications in a table by default", async () => {
     listReturns(applicationPage([ravisJob, vendorJob]));
@@ -121,6 +126,26 @@ describe("Applications", () => {
     expect(screen.queryByText("Moved to Interview")).toBeNull();
     expect(await screen.findByText("Moved to Interview")).toBeTruthy();
     expect(sent).toEqual([{ id: ravisJob.id, ifMatch: '"3"', stage: "interview" }]);
+  });
+
+  it("J picks a row, A marks a saved one Applied and E moves to its Stage select", async () => {
+    listReturns(applicationPage([ravisJob, vendorJob]));
+    const sent = patchAnswers(200);
+    open();
+    await screen.findByRole("table");
+
+    pressKey("j");
+    expect(document.activeElement?.textContent).toBe("Senior Data Engineer");
+    pressKey("a");
+    expect(await screen.findByText("Moved to Applied")).toBeTruthy();
+    expect(sent).toEqual([{ id: ravisJob.id, ifMatch: '"3"', stage: "applied" }]);
+
+    // A works only on a saved job; E then hands the row to its Stage select.
+    pressKey("j");
+    pressKey("a");
+    pressKey("e");
+    expect(document.activeElement).toBe(stageSelect("Java Backend Developer"));
+    expect(sent).toHaveLength(1);
   });
 
   it("Undo sends the old stage with the new version", async () => {

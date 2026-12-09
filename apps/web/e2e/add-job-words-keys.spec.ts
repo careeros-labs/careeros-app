@@ -43,3 +43,26 @@ test("Ravi taps C2C on a job and reads what it means", async ({ page }) => {
   await page.keyboard.press("Escape");
   await expect(meaning).toBeHidden();
 });
+
+test("Ravi moves through the jobs with J and K and opens one with Enter", async ({ page }) => {
+  await page.goto("/jobs");
+  const rows = page.getByRole("list", { name: "Jobs" }).getByRole("link");
+  await expect(rows.first()).toBeVisible();
+
+  await page.keyboard.press("j");
+  await expect(rows.nth(0)).toBeFocused();
+  await page.keyboard.press("j");
+  await expect(rows.nth(1)).toBeFocused();
+  await page.keyboard.press("k");
+  await expect(rows.nth(0)).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { level: 2, name: "Senior Data Engineer" })).toBeFocused();
+  await expectNoSeriousAccessibilityProblems(page);
+
+  // From the opened job, J goes on from the chosen row; keys typed in the search box stay text.
+  await page.keyboard.press("j");
+  await expect(rows.nth(1)).toBeFocused();
+  await page.getByRole("searchbox", { name: "Search jobs" }).fill("");
+  await page.getByRole("searchbox", { name: "Search jobs" }).pressSequentially("jk");
+  await expect(page.getByRole("searchbox", { name: "Search jobs" })).toHaveValue("jk");
+});

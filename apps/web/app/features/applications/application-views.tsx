@@ -33,7 +33,7 @@ export function ApplicationsTable({ items, onMoved }: ViewProps) {
         <tbody>
           {items.map((application) => (
             <Fragment key={application.id}>
-              <tr className="bg-surface">
+              <tr className="bg-surface" data-list-item={application.id}>
                 <td className="rounded-l-2xl px-3 py-2">
                   {/* dir="auto" isolates the outside text like <bdi> does. */}
                   <Link
@@ -112,6 +112,7 @@ export function ApplicationsBoard({
             .map((application) => (
               <article
                 key={application.id}
+                data-list-item={application.id}
                 className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-3"
               >
                 <Link to={`/jobs/${application.job.id}`} className="font-medium underline">
