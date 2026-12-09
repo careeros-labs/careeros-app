@@ -91,6 +91,7 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
         "status_unemployment": frozenset({"SELECT", "INSERT", "DELETE"}),
         "application_receipts": frozenset({"SELECT", "INSERT", "DELETE"}),
         "channel_plans": frozenset({"SELECT", "INSERT"}),
+        "evidence": frozenset({"SELECT", "INSERT", "DELETE"}),
         # UPDATE is a column grant (not listed here): confirming or dismissing only.
         "mail_suggestions": frozenset({"SELECT", "INSERT"}),
     },

@@ -823,6 +823,141 @@ export interface EventIn {
   type: EventInType;
 }
 
+/**
+ * A real number the person stands behind (book: "numbers only if real").
+ */
+export interface Metric {
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  value: string;
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  what: string;
+}
+
+export interface Tool {
+  how_used?: string | null;
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  tool: string;
+}
+
+export interface EvidenceIn {
+  action?: string | null;
+  built?: string | null;
+  challenge?: string | null;
+  collaboration?: string | null;
+  /** @maxItems 10 */
+  metrics?: Metric[];
+  resolution?: string | null;
+  result?: string | null;
+  situation?: string | null;
+  /**
+     * @maxItems 30
+     * @items.minLength 1
+     * @items.maxLength 200
+     */
+  skills?: string[];
+  /** @maxItems 20 */
+  tools?: Tool[];
+  /** The employer or project it happened at */
+  where?: string | null;
+}
+
+export type EvidenceOutOrigin = typeof EvidenceOutOrigin[keyof typeof EvidenceOutOrigin];
+
+
+export const EvidenceOutOrigin = {
+  typed: 'typed',
+  resume: 'resume',
+} as const;
+
+export interface EvidenceOut {
+  action?: string | null;
+  built?: string | null;
+  challenge?: string | null;
+  collaboration?: string | null;
+  created_at: string;
+  id: string;
+  /** @maxItems 10 */
+  metrics?: Metric[];
+  origin: EvidenceOutOrigin;
+  resolution?: string | null;
+  result?: string | null;
+  situation?: string | null;
+  /**
+     * @maxItems 30
+     * @items.minLength 1
+     * @items.maxLength 200
+     */
+  skills?: string[];
+  /** The resume line a draft came from */
+  source_line: number | null;
+  /** @maxItems 20 */
+  tools?: Tool[];
+  updated_at: string;
+  /** Confirmed by the person; only confirmed items prove a skill */
+  verified: boolean;
+  version: number;
+  /** The employer or project it happened at */
+  where?: string | null;
+}
+
+export type SkillProofLevel = typeof SkillProofLevel[keyof typeof SkillProofLevel];
+
+
+export const SkillProofLevel = {
+  proven: 'proven',
+  mentioned: 'mentioned',
+  none: 'none',
+} as const;
+
+export interface SkillProof {
+  level: SkillProofLevel;
+  skill: string;
+}
+
+export interface EvidenceListOut {
+  /** Items waiting for the person's confirmation */
+  drafts: number;
+  /** Oldest first */
+  items: EvidenceOut[];
+  /** CO-EVD-03: proven (a confirmed item shows the use), mentioned (only in a skills list or a draft), none */
+  proof: SkillProof[];
+}
+
+/**
+ * Only the fields sent change; verified true confirms a draft.
+ */
+export interface EvidencePatch {
+  action?: string | null;
+  built?: string | null;
+  challenge?: string | null;
+  collaboration?: string | null;
+  /** @maxItems 10 */
+  metrics?: Metric[];
+  resolution?: string | null;
+  result?: string | null;
+  situation?: string | null;
+  /**
+     * @maxItems 30
+     * @items.minLength 1
+     * @items.maxLength 200
+     */
+  skills?: string[];
+  /** @maxItems 20 */
+  tools?: Tool[];
+  verified?: boolean | null;
+  /** The employer or project it happened at */
+  where?: string | null;
+}
+
 export type ExportControlFactSource = typeof ExportControlFactSource[keyof typeof ExportControlFactSource] | null;
 
 
@@ -7055,6 +7190,345 @@ export const useUpdateDocumentChange = <TError = ErrorOut,
         TContext
       > => {
       return useMutation(getUpdateDocumentChangeMutationOptions(options), queryClient);
+    }
+
+export const getListEvidenceUrl = () => {
+
+
+
+
+  return `/api/v1/evidence`
+}
+
+/**
+ * Your stories, the proof level of each skill, and how many drafts wait for your OK.
+ * @summary List Evidence
+ */
+export const listEvidence = async ( options?: Parameters<typeof apiFetch>[1]): Promise<EvidenceListOut> => {
+
+  return apiFetch<EvidenceListOut>(getListEvidenceUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListEvidenceQueryKey = () => {
+    return [
+    `/api/v1/evidence`
+    ] as const;
+    }
+
+
+export const getListEvidenceQueryOptions = <TData = Awaited<ReturnType<typeof listEvidence>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listEvidence>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListEvidenceQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listEvidence>>> = ({ signal }) => listEvidence({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listEvidence>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListEvidenceQueryResult = NonNullable<Awaited<ReturnType<typeof listEvidence>>>
+export type ListEvidenceQueryError = ErrorOut
+
+
+/**
+ * Your stories, the proof level of each skill, and how many drafts wait for your OK.
+ * @summary List Evidence
+ */
+export function useListEvidence<TData = Awaited<ReturnType<typeof listEvidence>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listEvidence>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listEvidence>>,
+          TError,
+          Awaited<ReturnType<typeof listEvidence>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Your stories, the proof level of each skill, and how many drafts wait for your OK.
+ * @summary List Evidence
+ */
+export function useListEvidence<TData = Awaited<ReturnType<typeof listEvidence>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listEvidence>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listEvidence>>,
+          TError,
+          Awaited<ReturnType<typeof listEvidence>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Your stories, the proof level of each skill, and how many drafts wait for your OK.
+ * @summary List Evidence
+ */
+export function useListEvidence<TData = Awaited<ReturnType<typeof listEvidence>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listEvidence>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Your stories, the proof level of each skill, and how many drafts wait for your OK.
+ * @summary List Evidence
+ */
+export function useListEvidence<TData = Awaited<ReturnType<typeof listEvidence>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listEvidence>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListEvidenceQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateEvidenceUrl = () => {
+
+
+
+
+  return `/api/v1/evidence`
+}
+
+/**
+ * A story you type is your own words, so it counts as confirmed. 422 without what you did.
+ * @summary Create Evidence
+ */
+export const createEvidence = async (evidenceIn: EvidenceIn, options?: Parameters<typeof apiFetch>[1]): Promise<EvidenceOut> => {
+
+  return apiFetch<EvidenceOut>(getCreateEvidenceUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(evidenceIn)
+  }
+);}
+
+
+
+
+
+export const getCreateEvidenceMutationKey = () => ['createEvidence'] as const;
+
+export const getCreateEvidenceMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createEvidence>>, TError,CreateEvidenceMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createEvidence>>, TError,CreateEvidenceMutationVariables, TContext> => {
+
+const mutationKey = getCreateEvidenceMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createEvidence>>, CreateEvidenceMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createEvidence(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateEvidenceMutationResult = NonNullable<Awaited<ReturnType<typeof createEvidence>>>
+    export type CreateEvidenceMutationBody = EvidenceIn
+    export type CreateEvidenceMutationError = ErrorOut
+    export type CreateEvidenceMutationVariables = {data: EvidenceIn}
+
+    /**
+ * A story you type is your own words, so it counts as confirmed. 422 without what you did.
+ * @summary Create Evidence
+ */
+export const useCreateEvidence = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createEvidence>>, TError,CreateEvidenceMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createEvidence>>,
+        TError,
+        CreateEvidenceMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateEvidenceMutationOptions(options), queryClient);
+    }
+
+export const getDeleteEvidenceUrl = (evidenceId: string,) => {
+
+
+
+
+  return `/api/v1/evidence/${evidenceId}`
+}
+
+/**
+ * @summary Delete Evidence
+ */
+export const deleteEvidence = async (evidenceId: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getDeleteEvidenceUrl(evidenceId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteEvidenceMutationKey = () => ['deleteEvidence'] as const;
+
+export const getDeleteEvidenceMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteEvidence>>, TError,DeleteEvidenceMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteEvidence>>, TError,DeleteEvidenceMutationVariables, TContext> => {
+
+const mutationKey = getDeleteEvidenceMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteEvidence>>, DeleteEvidenceMutationVariables> = (props) => {
+          const {evidenceId} = props ?? {};
+
+          return  deleteEvidence(evidenceId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteEvidenceMutationResult = NonNullable<Awaited<ReturnType<typeof deleteEvidence>>>
+
+    export type DeleteEvidenceMutationError = ErrorOut
+    export type DeleteEvidenceMutationVariables = {evidenceId: string}
+
+    /** @summary Delete Evidence */
+export const useDeleteEvidence = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteEvidence>>, TError,DeleteEvidenceMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteEvidence>>,
+        TError,
+        DeleteEvidenceMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteEvidenceMutationOptions(options), queryClient);
+    }
+
+export const getUpdateEvidenceUrl = (evidenceId: string,) => {
+
+
+
+
+  return `/api/v1/evidence/${evidenceId}`
+}
+
+/**
+ * Edit the story, or confirm a draft with verified true. An older If-Match gives 409.
+ * @summary Update Evidence
+ */
+export const updateEvidence = async (evidenceId: string,
+    evidencePatch: EvidencePatch, options?: Parameters<typeof apiFetch>[1]): Promise<EvidenceOut> => {
+
+  return apiFetch<EvidenceOut>(getUpdateEvidenceUrl(evidenceId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(evidencePatch)
+  }
+);}
+
+
+
+
+
+export const getUpdateEvidenceMutationKey = () => ['updateEvidence'] as const;
+
+export const getUpdateEvidenceMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateEvidence>>, TError,UpdateEvidenceMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateEvidence>>, TError,UpdateEvidenceMutationVariables, TContext> => {
+
+const mutationKey = getUpdateEvidenceMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateEvidence>>, UpdateEvidenceMutationVariables> = (props) => {
+          const {evidenceId,data} = props ?? {};
+
+          return  updateEvidence(evidenceId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateEvidenceMutationResult = NonNullable<Awaited<ReturnType<typeof updateEvidence>>>
+    export type UpdateEvidenceMutationBody = EvidencePatch
+    export type UpdateEvidenceMutationError = ErrorOut
+    export type UpdateEvidenceMutationVariables = {evidenceId: string;data: EvidencePatch}
+
+    /**
+ * Edit the story, or confirm a draft with verified true. An older If-Match gives 409.
+ * @summary Update Evidence
+ */
+export const useUpdateEvidence = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateEvidence>>, TError,UpdateEvidenceMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateEvidence>>,
+        TError,
+        UpdateEvidenceMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateEvidenceMutationOptions(options), queryClient);
     }
 
 export const getExportWorkbookUrl = () => {

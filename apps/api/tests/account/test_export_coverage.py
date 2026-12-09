@@ -185,3 +185,16 @@ async def test_j4b_export_holds_every_approved_split(
     who = Principal(world.ravi.user_id, world.ravi.workspace_id, b"")
     data = json.loads(await build_export(app_pool, KEK, who, datetime.now(UTC)))
     assert split in [plan["shares"] for plan in data["channel_plans"]]
+
+
+@pytest.mark.anyio
+async def test_h12_export_holds_the_evidence_opened(
+    app_pool: AsyncConnectionPool, world: World
+) -> None:
+    action = f"Rewrote the nightly joins {uuid7().hex[-8:]}"
+    with signed_in_client("ravi@example.com") as client:
+        made = client.post("/api/v1/evidence", json={"action": action, "skills": ["Spark"]})
+        assert made.status_code == 201, made.text
+    who = Principal(world.ravi.user_id, world.ravi.workspace_id, b"")
+    data = json.loads(await build_export(app_pool, KEK, who, datetime.now(UTC)))
+    assert action in [item["action"] for item in data["evidence"]]

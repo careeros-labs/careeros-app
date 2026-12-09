@@ -16,6 +16,7 @@ from careeros_api.account.router import router as account_router
 from careeros_api.applications.router import router as applications_router
 from careeros_api.autopilot.router import router as autopilot_router
 from careeros_api.channels.router import router as channels_router
+from careeros_api.evidence.router import router as evidence_router
 from careeros_api.export.router import router as export_router
 from careeros_api.followups.router import router as followups_router
 from careeros_api.identity.google import KeyCache
@@ -163,6 +164,7 @@ def create_app(
     app.include_router(reminders_router, responses=errors.COUNTED)
     app.include_router(invoices_router, responses=errors.COUNTED)
     app.include_router(timesheets_router, responses=errors.COUNTED)
+    app.include_router(evidence_router, responses=errors.COUNTED)
     app.include_router(status_router, responses=errors.COUNTED)
     app.include_router(receipts_router, responses=errors.COUNTED)
     app.include_router(channels_router, responses=errors.COUNTED)
