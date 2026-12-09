@@ -12,6 +12,7 @@ test("Ravi sets a C2C floor of $65/hr and Jobs then shows why each job fits", as
   await page.getByRole("combobox", { name: "C2C pay per" }).selectOption("hour");
   await page.getByRole("button", { name: "Save preferences" }).click();
   await expect(page.getByText("Saved. Jobs now show how well they fit you.")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Download as JSON Resume" })).toBeVisible();
   await expectNoSeriousAccessibilityProblems(page);
 
   await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Jobs" }).click();
