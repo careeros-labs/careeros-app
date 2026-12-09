@@ -5,28 +5,106 @@
  * OpenAPI spec version: 0.1.0
  */
 import {
+  useMutation,
   useQuery
 } from '@tanstack/react-query';
 import type {
   DataTag,
   DefinedInitialDataOptions,
   DefinedUseQueryResult,
+  MutationFunction,
   QueryClient,
   QueryFunction,
   QueryKey,
   UndefinedInitialDataOptions,
+  UseMutationOptions,
+  UseMutationResult,
   UseQueryOptions,
   UseQueryResult
 } from '@tanstack/react-query';
 
 import { apiFetch } from '../fetcher';
+export interface EmailStartIn {
+  /**
+     * @maxLength 254
+     * @pattern ^[^@\s]+@[^@\s]+\.[^@\s]+$
+     */
+  email: string;
+}
+
+export interface EmailVerifyIn {
+  /**
+     * @minLength 20
+     * @maxLength 200
+     */
+  token: string;
+}
+
+export type ErrorBodyDetails = { [key: string]: unknown };
+
+export interface ErrorBody {
+  code: string;
+  details?: ErrorBodyDetails;
+  message: string;
+  request_id: string;
+}
+
+export interface ErrorOut {
+  error: ErrorBody;
+}
+
+export type ValidationErrorCtx = { [key: string]: unknown };
+
+export interface ValidationError {
+  ctx?: ValidationErrorCtx;
+  input?: unknown;
+  loc: (string | number)[];
+  msg: string;
+  type: string;
+}
+
+export interface HTTPValidationError {
+  detail?: ValidationError[];
+}
+
 export interface Health {
   status: string;
   version: string;
 }
 
+export type MeOutFlags = {[key: string]: boolean};
+
+export interface MeOut {
+  email: string;
+  flags: MeOutFlags;
+  id: string;
+  name: string | null;
+  role: string;
+  workspace_id: string;
+}
+
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
+
+const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string | number | boolean | bigint | readonly string[] | undefined>)[]) => {
+  const seen = new Set<string>();
+  const layers: [string, string | readonly string[]][][] = [];
+  for (const source of sources.reverse()) {
+    if (!source) continue;
+    const entries = source instanceof Headers
+      ? source.entries()
+      : Symbol.iterator in source
+        ? Array.from(source as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string])
+        : Object.entries<string | number | boolean | bigint | readonly string[] | undefined>(source);
+    const layer: [string, string | readonly string[]][] = [];
+    for (const [name, value] of entries) {
+      if (value !== undefined && !seen.has(name.toLowerCase())) layer.push([name, typeof value === 'object' ? value : String(value)]);
+    }
+    for (const [name] of layer) seen.add(name.toLowerCase());
+    layers.push(layer);
+  }
+  return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
+};
 
 
 const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKey: K } => {
@@ -138,3 +216,330 @@ export function useGetHealth<TData = Awaited<ReturnType<typeof getHealth>>, TErr
 
   return withQueryKey(query, queryOptions.queryKey);
 }
+
+
+
+
+
+
+
+export const getGetMeUrl = () => {
+
+
+
+
+  return `/api/v1/me`
+}
+
+/**
+ * @summary Get Me
+ */
+export const getMe = async ( options?: Parameters<typeof apiFetch>[1]): Promise<MeOut> => {
+
+  return apiFetch<MeOut>(getGetMeUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetMeQueryKey = () => {
+    return [
+    `/api/v1/me`
+    ] as const;
+    }
+
+
+export const getGetMeQueryOptions = <TData = Awaited<ReturnType<typeof getMe>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMe>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMeQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMe>>> = ({ signal }) => getMe({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMe>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetMeQueryResult = NonNullable<Awaited<ReturnType<typeof getMe>>>
+export type GetMeQueryError = ErrorOut
+
+
+/** @summary Get Me */
+export function useGetMe<TData = Awaited<ReturnType<typeof getMe>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMe>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMe>>,
+          TError,
+          Awaited<ReturnType<typeof getMe>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Me */
+export function useGetMe<TData = Awaited<ReturnType<typeof getMe>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMe>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMe>>,
+          TError,
+          Awaited<ReturnType<typeof getMe>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Me */
+export function useGetMe<TData = Awaited<ReturnType<typeof getMe>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMe>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Me */
+export function useGetMe<TData = Awaited<ReturnType<typeof getMe>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMe>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetMeQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getStartEmailSignInUrl = () => {
+
+
+
+
+  return `/auth/email/start`
+}
+
+/**
+ * Always 202, so nobody can learn which addresses have an account.
+ * @summary Start Email Sign In
+ */
+export const startEmailSignIn = async (emailStartIn: EmailStartIn, options?: Parameters<typeof apiFetch>[1]): Promise<unknown> => {
+
+  return apiFetch<unknown>(getStartEmailSignInUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(emailStartIn)
+  }
+);}
+
+
+
+
+
+export const getStartEmailSignInMutationKey = () => ['startEmailSignIn'] as const;
+
+export const getStartEmailSignInMutationOptions = <TError = ErrorOut | HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startEmailSignIn>>, TError,StartEmailSignInMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof startEmailSignIn>>, TError,StartEmailSignInMutationVariables, TContext> => {
+
+const mutationKey = getStartEmailSignInMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof startEmailSignIn>>, StartEmailSignInMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  startEmailSignIn(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type StartEmailSignInMutationResult = NonNullable<Awaited<ReturnType<typeof startEmailSignIn>>>
+    export type StartEmailSignInMutationBody = EmailStartIn
+    export type StartEmailSignInMutationError = ErrorOut | HTTPValidationError
+    export type StartEmailSignInMutationVariables = {data: EmailStartIn}
+
+    /**
+ * Always 202, so nobody can learn which addresses have an account.
+ * @summary Start Email Sign In
+ */
+export const useStartEmailSignIn = <TError = ErrorOut | HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startEmailSignIn>>, TError,StartEmailSignInMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof startEmailSignIn>>,
+        TError,
+        StartEmailSignInMutationVariables,
+        TContext
+      > => {
+      return useMutation(getStartEmailSignInMutationOptions(options), queryClient);
+    }
+
+export const getVerifyEmailSignInUrl = () => {
+
+
+
+
+  return `/auth/email/verify`
+}
+
+/**
+ * @summary Verify Email Sign In
+ */
+export const verifyEmailSignIn = async (emailVerifyIn: EmailVerifyIn, options?: Parameters<typeof apiFetch>[1]): Promise<MeOut> => {
+
+  return apiFetch<MeOut>(getVerifyEmailSignInUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(emailVerifyIn)
+  }
+);}
+
+
+
+
+
+export const getVerifyEmailSignInMutationKey = () => ['verifyEmailSignIn'] as const;
+
+export const getVerifyEmailSignInMutationOptions = <TError = ErrorOut | HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof verifyEmailSignIn>>, TError,VerifyEmailSignInMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof verifyEmailSignIn>>, TError,VerifyEmailSignInMutationVariables, TContext> => {
+
+const mutationKey = getVerifyEmailSignInMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof verifyEmailSignIn>>, VerifyEmailSignInMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  verifyEmailSignIn(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type VerifyEmailSignInMutationResult = NonNullable<Awaited<ReturnType<typeof verifyEmailSignIn>>>
+    export type VerifyEmailSignInMutationBody = EmailVerifyIn
+    export type VerifyEmailSignInMutationError = ErrorOut | HTTPValidationError
+    export type VerifyEmailSignInMutationVariables = {data: EmailVerifyIn}
+
+    /** @summary Verify Email Sign In */
+export const useVerifyEmailSignIn = <TError = ErrorOut | HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof verifyEmailSignIn>>, TError,VerifyEmailSignInMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof verifyEmailSignIn>>,
+        TError,
+        VerifyEmailSignInMutationVariables,
+        TContext
+      > => {
+      return useMutation(getVerifyEmailSignInMutationOptions(options), queryClient);
+    }
+
+export const getSignOutUrl = () => {
+
+
+
+
+  return `/auth/logout`
+}
+
+/**
+ * @summary Sign Out
+ */
+export const signOut = async ( options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getSignOutUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getSignOutMutationKey = () => ['signOut'] as const;
+
+export const getSignOutMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof signOut>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof signOut>>, TError,void, TContext> => {
+
+const mutationKey = getSignOutMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof signOut>>, void> = () => {
+
+
+          return  signOut(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SignOutMutationResult = NonNullable<Awaited<ReturnType<typeof signOut>>>
+
+    export type SignOutMutationError = ErrorOut
+
+
+    /** @summary Sign Out */
+export const useSignOut = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof signOut>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof signOut>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getSignOutMutationOptions(options), queryClient);
+    }

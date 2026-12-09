@@ -21,7 +21,7 @@ migrate:          ## apply database migrations (forward-only)
 	$(UV) run alembic upgrade head
 
 api:              ## run the API on :8000
-	$(UV) run uvicorn careeros_api.main:app --reload --port 8000
+	CAREEROS_ENV=dev $(UV) run uvicorn careeros_api.main:app --reload --port 8000
 
 web:              ## run the web app on :5173 (proxies /api to :8000)
 	pnpm --dir $(WEB) dev

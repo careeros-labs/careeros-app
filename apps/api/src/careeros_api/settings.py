@@ -1,5 +1,6 @@
 from functools import lru_cache
 
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -8,10 +9,27 @@ class Settings(BaseSettings):
 
     model_config = SettingsConfigDict(env_prefix="CAREEROS_", env_file=".env", extra="ignore")
 
-    env: str = "dev"
+    # Anything other than "dev" is treated as a real server: secrets and a real mailer are required.
+    env: str = "production"
     # Each database role logs in separately. A URL or a libpq "key=value" string.
     database_url: str = "postgresql://careeros_app@localhost:5433/careeros"
     migrate_database_url: str = "postgresql://careeros_migrator@localhost:5433/careeros"
+    # Signs CSRF tokens. Required outside dev; dev falls back to a random key per process.
+    secret_key: SecretStr | None = None
+    # Public address of the web app, used in emailed links.
+    public_url: str = "http://localhost:5173"
+    # While only the founders use the app: comma-separated emails that may sign in. Empty = nobody.
+    allowed_emails: str = ""
+    # Outgoing mail (sign-in links). Unset outside dev means the app refuses to start.
+    smtp_host: str | None = None
+    smtp_port: int = 587
+    smtp_user: str | None = None
+    smtp_password: SecretStr | None = None
+    mail_from: str = "CareerOS <no-reply@careeros.example>"
+
+    @property
+    def allowed_email_set(self) -> frozenset[str]:
+        return frozenset(e.strip().lower() for e in self.allowed_emails.split(",") if e.strip())
 
 
 @lru_cache
