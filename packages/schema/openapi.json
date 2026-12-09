@@ -1800,6 +1800,13 @@
             "title": "N",
             "type": "integer"
           },
+          "proof": {
+            "items": {
+              "$ref": "#/components/schemas/ProofOut"
+            },
+            "title": "Proof",
+            "type": "array"
+          },
           "text": {
             "title": "Text",
             "type": "string"
@@ -1807,7 +1814,8 @@
         },
         "required": [
           "n",
-          "text"
+          "text",
+          "proof"
         ],
         "title": "DocumentLine",
         "type": "object"
@@ -4012,6 +4020,15 @@
               }
             ]
           },
+          "same_opening": {
+            "default": [],
+            "description": "Other copies of this opening (other vendors' mail, the company's own posting), newest first, at most 20. Copies join on a requisition id for the end client, a board's proof, or (mail only, match likely) the same title, named end client and duration in months.",
+            "items": {
+              "$ref": "#/components/schemas/OpeningCopyOut"
+            },
+            "title": "Same Opening",
+            "type": "array"
+          },
           "source": {
             "$ref": "#/components/schemas/SourceOut"
           },
@@ -5817,6 +5834,87 @@
           "yearly_value"
         ],
         "title": "OfferValue",
+        "type": "object"
+      },
+      "OpeningCopyOut": {
+        "description": "Another copy of the same opening that you may see, with what it states. Unknown is null.",
+        "properties": {
+          "first_seen_at": {
+            "format": "date-time",
+            "title": "First Seen At",
+            "type": "string"
+          },
+          "job_id": {
+            "format": "uuid",
+            "title": "Job Id",
+            "type": "string"
+          },
+          "match": {
+            "description": "req: the same requisition or the same Req ID for the end client (proof); likely: only the same title, named end client and duration (a guess, show it as one)",
+            "enum": [
+              "req",
+              "likely"
+            ],
+            "title": "Match",
+            "type": "string"
+          },
+          "pay": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PayOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "poster": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The vendor's name as its mail gave it, or the company",
+            "title": "Poster"
+          },
+          "source_kind": {
+            "enum": [
+              "vendor_mail",
+              "job_board",
+              "company_site"
+            ],
+            "title": "Source Kind",
+            "type": "string"
+          },
+          "tax_terms": {
+            "items": {
+              "enum": [
+                "w2",
+                "c2c",
+                "1099",
+                "w2_only",
+                "no_c2c",
+                "corp_to_corp_ok"
+              ],
+              "type": "string"
+            },
+            "title": "Tax Terms",
+            "type": "array"
+          }
+        },
+        "required": [
+          "job_id",
+          "match",
+          "source_kind",
+          "poster",
+          "pay",
+          "tax_terms",
+          "first_seen_at"
+        ],
+        "title": "OpeningCopyOut",
         "type": "object"
       },
       "PassIn": {
@@ -14316,16 +14414,6 @@
                 }
               }
             }
-          },
-          "501": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorOut"
-                }
-              }
-            },
-            "description": "Not Implemented"
           }
         },
         "summary": "Get Document",
@@ -14447,16 +14535,6 @@
                 }
               }
             }
-          },
-          "501": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorOut"
-                }
-              }
-            },
-            "description": "Not Implemented"
           }
         },
         "summary": "Approve Document",
@@ -14598,16 +14676,6 @@
                 }
               }
             }
-          },
-          "501": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorOut"
-                }
-              }
-            },
-            "description": "Not Implemented"
           }
         },
         "summary": "Update Document Change",
@@ -16730,6 +16798,7 @@
     },
     "/api/v1/jobs/{job_id}/cover-letter": {
       "post": {
+        "description": "Starts a cover letter draft (at most 250 words); follow it with getTask. It counts toward\nthe same daily limit as tailorResume.",
         "operationId": "writeCoverLetter",
         "parameters": [
           {
@@ -16849,7 +16918,7 @@
                 }
               }
             },
-            "description": "Too many requests (rate_limited)",
+            "description": "Too many requests (rate_limited), or today's tailorings are used up (usage_limit_reached, details.resets_at)",
             "headers": {
               "Retry-After": {
                 "description": "Seconds to wait first",
@@ -16859,7 +16928,7 @@
               }
             }
           },
-          "501": {
+          "503": {
             "content": {
               "application/json": {
                 "schema": {
@@ -16867,7 +16936,7 @@
                 }
               }
             },
-            "description": "Not Implemented"
+            "description": "No AI key on the server (not_configured)"
           }
         },
         "summary": "Write Cover Letter",
@@ -17165,16 +17234,6 @@
                 }
               }
             }
-          },
-          "501": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorOut"
-                }
-              }
-            },
-            "description": "Not Implemented"
           },
           "503": {
             "content": {
@@ -24137,16 +24196,6 @@
                 }
               }
             }
-          },
-          "501": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorOut"
-                }
-              }
-            },
-            "description": "Not Implemented"
           }
         },
         "summary": "Get Task",

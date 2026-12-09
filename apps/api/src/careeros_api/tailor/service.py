@@ -1,13 +1,15 @@
-"""Tailoring: start a run (API), do it (worker), and show or change the draft it made.
+"""Tailoring and cover letters: start a run (API), do it (worker), and show or change the draft.
 
-The worker reads the resume and the job, asks the writer model for changes that cite resume
-lines, drops every change the code check or the checker model does not accept, and stores the
-rest as a draft whose changes the person accepts or rejects one by one. Nothing is sent anywhere.
+The worker reads the resume and the job, asks the writer model for changes (or letter sentences)
+that cite resume lines, drops every one the code check or the checker model does not accept, and
+stores the rest as a draft. A tailoring's changes are accepted or rejected one by one; a letter is
+read and approved whole. Nothing is sent anywhere.
 Logs carry IDs and error types only, never resume or job text.
 """
 
 import json
 import logging
+from collections.abc import Awaitable, Callable
 from contextlib import AbstractAsyncContextManager
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -34,11 +36,13 @@ from careeros_api.platform.worker.runner import Handler, task_tx
 from careeros_api.profile import repo as profile_repo
 from careeros_api.profile.service import open_resume_lines
 from careeros_api.settings import Settings
-from careeros_api.tailor import drafting, repo
+from careeros_api.tailor import drafting, letter, repo
 from careeros_api.tailor.ai import AiFailedError, Model
 from careeros_api.tailor.drafting import Edit
+from careeros_api.tailor.letter import Sentence
 from careeros_api.tailor.schemas import (
     ChangeOut,
+    CoverLetterIn,
     DocumentLine,
     DocumentOut,
     ProofOut,
@@ -55,6 +59,10 @@ DAY = 86_400
 MAX_ATTEMPTS = 2
 ERRORS = {
     "ai_output_invalid": "The AI answer could not be used, so nothing was changed. Try again.",
+    "letter_too_long": "The letter came out longer than 250 words twice, so none was saved."
+    " Try again.",
+    "not_enough_evidence": "Too few sentences of the letter could be checked against your resume,"
+    " so none was saved. Add more detail to your resume and try again.",
     "upstream_unavailable": "The AI service did not answer. Try again in a few minutes.",
     "not_found": "The resume or the job is gone.",
     "internal": "Something went wrong on our side, so nothing was changed.",
@@ -63,15 +71,21 @@ logger = logging.getLogger(__name__)
 
 
 async def start(
-    request: Request, who: Principal, job_id: UUID, body: TailorIn, key: UUID
+    request: Request, who: Principal, job_id: UUID, body: TailorIn | CoverLetterIn, key: UUID
 ) -> TaskStarted:
-    """One Idempotency-Key = one run; a repeat returns it without counting toward the limit."""
+    """One Idempotency-Key = one run; a repeat returns it without counting toward the limit.
+    Tailorings and cover letters share one daily count (book api.md §8 names one "tailorings"
+    limit, and ai.md §5.1 prices a resume and its letter together)."""
     state = request.app.state
     settings: Settings = state.settings
     if settings.anthropic_api_key is None:
         raise AiNotConfiguredError
     row: dict[str, Any] = {"workspace_id": who.workspace_id, "user_id": who.user_id}
-    row |= {"job_id": job_id, "resume_id": body.resume_id, "strength": body.strength, "key": key}
+    row |= {"job_id": job_id, "resume_id": body.resume_id, "key": key}
+    if isinstance(body, TailorIn):
+        row |= {"kind": "tailor", "strength": body.strength}
+    else:  # a letter has no strength; the column needs one, and "honest" is the stricter
+        row |= {"kind": "cover_letter", "strength": "honest"}
     async with _tx(state.pool, who) as conn:
         # Two copies of one click wait here for each other: one run, one slot of the daily limit.
         lock = f"tailor:{who.user_id}:{key}"
@@ -204,7 +218,7 @@ async def _tailor(
     if task.workspace_id is None or task.user_id is None:
         raise LookupError
     async with task_tx(app_pool, task) as conn:
-        run = await repo.begin_run(conn, run_id, "Writing suggested changes")
+        run = await repo.begin_run(conn, run_id, "Writing the draft")
         if run is None:
             # A worker that died mid-run left it "running". Its AI calls may already be paid
             # for, so this retry does not call the AI again; it only ends the run as failed
@@ -215,32 +229,89 @@ async def _tailor(
         lines = await open_resume_lines(conn, kek, task.workspace_id, run["resume_id"])
     if job is None or lines is None:
         raise LookupError
+
+    async def checking() -> None:
+        async with task_tx(app_pool, task) as conn:
+            await repo.set_progress(conn, run_id, 60, "Checking every line against your resume")
+
+    edits: list[Edit] = []
+    if run["kind"] == "cover_letter":
+        sentences, refused = await _write_letter(model, settings, job, lines, checking)
+        stored = json.dumps(
+            [
+                {"text": s.text.strip(), "proof": [[n, lines[n - 1]] for n in s.evidence]}
+                for s in sentences
+            ]
+        )
+    else:
+        edits, refused = await _suggest_edits(model, settings, run, job, lines, checking)
+        stored = json.dumps(lines)
+    async with task_tx(app_pool, task) as conn:
+        document_id = await _save(conn, kek, run, (stored, lines), edits, refused)
+        if not await repo.end_run(conn, run_id, document_id):
+            raise ConflictError  # another worker finished it first; roll this copy back
+
+
+async def _suggest_edits(
+    model: Model,
+    settings: Settings,
+    run: dict[str, Any],
+    job: dict[str, Any],
+    lines: list[str],
+    checking: Callable[[], Awaitable[None]],
+) -> tuple[list[Edit], int]:
     draft = drafting.draft_call(
         settings.tailor_draft_model, run["strength"], job["title"], job["raw_text"], lines
     )
     edits, refused = drafting.code_check(drafting.parse_draft(await model.ask(draft)), lines)
-    async with task_tx(app_pool, task) as conn:
-        await repo.set_progress(conn, run_id, 60, "Checking every change against your resume")
+    await checking()
     if edits:
         check = drafting.check_call(settings.tailor_check_model, edits, lines)
         edits, more = drafting.apply_verdicts(await model.ask(check), edits)
         refused += more
     edits += drafting.both_ways_edits(f"{job['title']}\n{job['raw_text']}", lines, edits)
-    async with task_tx(app_pool, task) as conn:
-        document_id = await _save(conn, kek, run, lines, edits, refused)
-        if not await repo.end_run(conn, run_id, document_id):
-            raise ConflictError  # another worker finished it first; roll this copy back
+    return edits, refused
+
+
+async def _write_letter(
+    model: Model,
+    settings: Settings,
+    job: dict[str, Any],
+    lines: list[str],
+    checking: Callable[[], Awaitable[None]],
+) -> tuple[list[Sentence], int]:
+    """At most 250 words, counted by code (CO-TLR-07): one rewrite when over, then a clear
+    failure; a letter with too few checked sentences fails rather than being stored weak."""
+    draft = letter.draft_call(settings.tailor_draft_model, job, lines)
+    sentences = letter.parse_draft(await model.ask(draft))
+    if (count := letter.words(sentences)) > letter.MAX_WORDS:
+        sentences = letter.parse_draft(await model.ask(letter.shorter(draft, count)))
+        if letter.words(sentences) > letter.MAX_WORDS:
+            raise AiFailedError("letter_too_long")
+    posting = letter.job_words(job)
+    sentences, refused = letter.code_check(sentences, lines, posting)
+    await checking()
+    if letter.enough(sentences):
+        check = letter.check_call(settings.tailor_check_model, sentences, lines, posting)
+        sentences, more = drafting.apply_verdicts(await model.ask(check), sentences)
+        refused += more
+    if not letter.enough(sentences):
+        raise AiFailedError("not_enough_evidence")
+    return sentences, refused
 
 
 async def _save(
     conn: AsyncConnection,
     kek: Kek,
     run: dict[str, Any],
-    lines: list[str],
+    content: tuple[str, list[str]],
     edits: list[Edit],
     refused: int,
 ) -> UUID:
+    """content: the document's lines as sealed JSON, and the resume lines the edits refer to."""
     ws, owner = run["workspace_id"], run["user_id"]
+    stored, lines = content
+    is_letter = run["kind"] == "cover_letter"
     dek = await crypto.data_key(conn, kek, owner)
     document_id = uuid7()
 
@@ -258,9 +329,10 @@ async def _save(
             "user_id": owner,
             "job_id": run["job_id"],
             "resume_id": run["resume_id"],
+            "kind": "cover_letter" if is_letter else "resume",
             "refused_count": refused,
-            "lines_enc": sealed("documents", "lines", document_id, json.dumps(lines)),
-            "prompt_version": drafting.PROMPT_VERSION,
+            "lines_enc": sealed("documents", "lines", document_id, stored),
+            "prompt_version": letter.PROMPT_VERSION if is_letter else drafting.PROMPT_VERSION,
         },
     )
     rows = []
@@ -305,9 +377,10 @@ async def _document(
         ad = crypto.bound_to(table, column, workspace_id, owner, row_id)
         return crypto.unseal(dek, value, ad).decode()
 
-    lines: list[str] = json.loads(
-        opened("documents", "lines", document_id, found["lines_enc"]) or "[]"
-    )
+    stored = json.loads(opened("documents", "lines", document_id, found["lines_enc"]) or "[]")
+    if found["kind"] == "cover_letter":
+        return _letter_out(found, stored)
+    lines: list[str] = stored
     changes = []
     for c in await repo.changes_of(conn, document_id):
         proof = [
@@ -325,6 +398,23 @@ async def _document(
                 status=c["status"],
             )
         )
+    return _out(found, _with_accepted(lines, changes), changes)
+
+
+def _letter_out(found: dict[str, Any], stored: list[dict[str, Any]]) -> DocumentOut:
+    """A letter has no changes: each sentence is a line with the resume lines it is based on."""
+    lines = [
+        DocumentLine(
+            n=n,
+            text=s["text"],
+            proof=[ProofOut(resume_id=found["resume_id"], line_n=m, text=t) for m, t in s["proof"]],
+        )
+        for n, s in enumerate(stored, 1)
+    ]
+    return _out(found, lines, [])
+
+
+def _out(found: dict[str, Any], lines: list[DocumentLine], changes: list[ChangeOut]) -> DocumentOut:
     return DocumentOut(
         id=found["id"],
         kind=found["kind"],
@@ -334,7 +424,7 @@ async def _document(
         version=found["version"],
         fact_check=found["fact_check"],
         refused_changes=found["refused_count"],
-        lines=_with_accepted(lines, changes),
+        lines=lines,
         changes=changes,
         frozen=found["status"] == "sent",
         sent_to=found["sent_to"],
@@ -352,7 +442,7 @@ def _with_accepted(lines: list[str], changes: list[ChangeOut]) -> list[DocumentL
         out.append(rewrites.get(n, line))
         out += [c.after for c in accepted if c.before is None and c.line_n == n]
     texts = [t for t in out if t is not None]
-    return [DocumentLine(n=n, text=t) for n, t in enumerate(texts, 1)]
+    return [DocumentLine(n=n, text=t, proof=[]) for n, t in enumerate(texts, 1)]
 
 
 def _tx(pool: AsyncConnectionPool, who: Principal) -> AbstractAsyncContextManager[AsyncConnection]:

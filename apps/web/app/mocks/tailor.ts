@@ -18,9 +18,9 @@ export function makeDocument(overrides: Partial<DocumentOut> = {}): DocumentOut 
     fact_check: "passed",
     refused_changes: 2,
     lines: [
-      { n: 1, text: "Ravi Kumar, Data Engineer" },
-      { n: 2, text: "Built daily data pipelines in Python and Spark at Example Bank." },
-      { n: 3, text: "Moved 40 reports to Airflow, cutting run time from 6 hours to 2." },
+      { n: 1, text: "Ravi Kumar, Data Engineer", proof: [] },
+      { n: 2, text: "Built daily data pipelines in Python and Spark at Example Bank.", proof: [] },
+      { n: 3, text: "Moved 40 reports to Airflow, cutting run time from 6 hours to 2.", proof: [] },
     ],
     changes: [
       {
