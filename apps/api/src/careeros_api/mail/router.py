@@ -4,6 +4,7 @@ automatic simple replies (founders only)."""
 
 import hmac
 import logging
+from datetime import UTC, datetime
 from typing import Annotated
 from uuid import UUID
 
@@ -13,6 +14,7 @@ from fastapi import APIRouter, Depends, Header, Query, Request, Response
 from fastapi.responses import RedirectResponse
 from psycopg_pool import AsyncConnectionPool
 
+from careeros_api.account.service import require_recent_sign_in
 from careeros_api.identity import Principal, signed_in, signed_in_write
 from careeros_api.identity.google import FLOW_SECONDS, GoogleError, identity_in, swap_code
 from careeros_api.mail import gmail, inbox, outbox, service
@@ -258,7 +260,14 @@ async def update_mail(
     sent, and Sync now answers 409 mail_paused. keep_mail 90_days or 1_year deletes kept mail that
     long after CareerOS stored it; until_deleted (the default) never deletes it. 409
     mail_not_connected without a mailbox; 403 not_allowed for automatic replies off the founders
-    list (turning them all off always works)."""
+    list (turning them all off always works). Turning on a reply type that is off needs a sign-in
+    from the last 10 minutes (403 reauth_required); turning types off never does."""
+    # shortcut: checked before the update, not in it; a turn-off from the person's other tab in
+    # between is missed. Move the check into service.update if that ever matters.
+    if body.auto_reply_types and await service.adds_reply_types(
+        _pool(request), who, body.auto_reply_types
+    ):
+        await require_recent_sign_in(_pool(request), who, datetime.now(UTC))
     await service.update(_pool(request), request.app.state.settings, who, body)
     return await service.status(_pool(request), request.app.state.settings, who)
 

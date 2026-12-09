@@ -6,6 +6,7 @@ and opened only to revoke it. It is never returned, logged or stored in plain te
 """
 
 import logging
+from collections.abc import Collection
 from uuid import UUID, uuid7
 
 import anyio
@@ -68,6 +69,19 @@ async def may_auto_reply(pool: AsyncConnectionPool, settings: Settings, who: Pri
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         email = await email_of(conn, who.user_id)
     return email is not None and email.lower() in settings.auto_reply_allowed_set
+
+
+async def adds_reply_types(
+    pool: AsyncConnectionPool, who: Principal, types: Collection[str]
+) -> bool:
+    """`types` turns on a reply type that is off now (no mailbox: every type is off)."""
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        cur = await conn.execute(
+            "SELECT auto_reply_types FROM mail_accounts WHERE workspace_id = %s AND user_id = %s",
+            (who.workspace_id, who.user_id),
+        )
+        row = await cur.fetchone()
+    return not set(types) <= set(row[0] if row else [])
 
 
 async def may_connect(pool: AsyncConnectionPool, settings: Settings, who: Principal) -> bool:

@@ -7,6 +7,7 @@ import {
 
 import { Checkbox } from "../../components/checkbox";
 import { errorCode } from "../auth/query-client";
+import { SignInAgain } from "../auth/sign-in-again";
 
 type ReplyType = MailAutoRepliesOutTypesItem;
 
@@ -59,8 +60,10 @@ export function AutoReplies({
       },
     },
   });
+  const code = update.isError ? errorCode(update.error) : null;
   const failed =
-    connect.isError || (update.isError && errorCode(update.error) !== "mail_scope_missing");
+    connect.isError ||
+    (update.isError && code !== "mail_scope_missing" && code !== "reauth_required");
   return (
     <fieldset className="flex flex-col gap-2 rounded-lg border border-line p-3">
       <legend className="font-medium">Automatic simple replies (founders only)</legend>
@@ -110,6 +113,7 @@ export function AutoReplies({
           ))}
         </select>
       </label>
+      {code === "reauth_required" && <SignInAgain action="turning on an automatic reply" />}
       {failed && (
         <p role="alert" className="text-danger">
           Could not change this. Try again.

@@ -20,7 +20,9 @@ A reply is never sent when any rule says no (each refusal is kept as a reason co
 - the thread already got an automatic reply, the person edited a reply draft for the mail,
   the thread holds a draft, or the person replied in it by hand.
 The reply goes only to the sender, in the mail's thread, with no Cc or Bcc (drafts.reply). Every
-send, undo and refusal adds a legal-log row (ids only). Mail text is data, never instructions.
+send, undo and refusal adds a legal-log row (ids only). A sent reply to mail linked to an
+application also adds a note on its timeline, sealed: who we replied to and the reply's one line.
+Mail text is data, never instructions.
 """
 
 from collections.abc import Awaitable, Callable
@@ -35,6 +37,7 @@ from psycopg import AsyncConnection
 from psycopg_pool import AsyncConnectionPool
 
 from careeros_api import mailrules
+from careeros_api.applications import system_note
 from careeros_api.identity import Principal, account_of, email_of
 from careeros_api.mail import drafts, gmail, inbox, outbox_repo, repo, service
 from careeros_api.mail.reader import (
@@ -47,7 +50,7 @@ from careeros_api.mail.reader import (
     ReconnectNeededError,
     access_token,
 )
-from careeros_api.mail.replies import SimpleReply, simple_kind, simple_reply
+from careeros_api.mail.replies import SimpleReply, said, simple_kind, simple_reply
 from careeros_api.mail.repo import Scope
 from careeros_api.mail.schemas import MailOutboxListOut, MailOutboxOut
 from careeros_api.platform import crypto, legal_log
@@ -253,6 +256,11 @@ class _Sender:
                 await _log_refused(conn, who, outbox_id)
             else:
                 await _log(conn, who, outbox_id, "mail.auto_reply_sent", "ok")
+                if row["application_id"] is not None:
+                    told = notice(row, text)
+                    await system_note(
+                        conn, self.kek, who.workspace_id, row["application_id"], told, outbox_id
+                    )
 
     async def _check(
         self, task: Task, who: Scope, outbox_id: UUID
@@ -387,8 +395,16 @@ async def undo(
     return out
 
 
+def notice(row: dict[str, Any], text: str) -> str:
+    """What a sent reply did, in the same words on its application's timeline and in the Outbox.
+    The address, not a name: a kept mail stores only the address."""
+    about = f" about the {row['job_title']} role" if row["job_title"] else ""
+    return f"We replied to {row['from_address']}{about}. What we said: {said(text)}"
+
+
 def _out(dek: bytes, who: Scope, row: dict[str, Any]) -> MailOutboxOut:
     sealed = row["body_enc"]
+    text = _unseal(dek, sealed, who, row["id"]) if sealed else None
     stuck = row["status"] == "sending" and datetime.now(UTC) - row["decided_at"] > STUCK_AFTER
     return MailOutboxOut(
         id=row["id"],
@@ -399,7 +415,8 @@ def _out(dek: bytes, who: Scope, row: dict[str, Any]) -> MailOutboxOut:
         reason_text=MAY_HAVE_BEEN_SENT if stuck else REASONS.get(row["reason"] or ""),
         to_address=row["from_address"],
         subject=row["subject"],
-        text=_unseal(dek, sealed, who, row["id"]) if sealed else None,
+        text=text,
+        notice=notice(row, text) if row["status"] == "sent" and text else None,
         created_at=row["created_at"],
         send_after=row["send_after"],
         decided_at=row["decided_at"],

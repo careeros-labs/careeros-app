@@ -34,7 +34,7 @@ from careeros_api.settings import Settings
 from tests.conftest import DATA_KEY, Person, World
 from tests.mail.test_gmail_connect import FakeGoogle, finish, mail_client
 from tests.mail.test_gmail_drafts import COMPOSE, ID_MENTION, DraftsGmail, fake, to_gmail
-from tests.mail.test_mail_inbox import CATEGORY_MAILS, mail
+from tests.mail.test_mail_inbox import CATEGORY_MAILS, apply_to, company, mail, posting
 from tests.mail.test_mail_sync import GMAIL, KEK, READONLY, REFRESH, clean, ravi_principal
 from tests.mail.test_reply_drafts import VENDOR
 from tests.support.client import signed_in_client
@@ -789,3 +789,153 @@ async def test_e14_the_outbox_needs_a_session_and_undo_the_csrf_token(
     assert no_csrf.status_code == 403
     assert no_session.status_code == 401
     assert rows(admin_db)[0]["status"] == "held"
+
+
+# A fresh sign-in to turn replies on
+
+
+def signed_in_long_ago(admin_db: str, who: Person) -> None:
+    with psycopg.connect(admin_db, autocommit=True) as conn:
+        conn.execute(
+            "UPDATE sessions SET reauth_at = now() - interval '11 minutes' WHERE user_id = %s",
+            (who.user_id,),
+        )
+
+
+async def test_co_mail_05_turning_a_type_on_needs_a_sign_in_from_the_last_10_minutes(
+    app_pool: AsyncConnectionPool, on: Person, gmail: SendGmail, admin_db: str
+) -> None:
+    with signed_in_client("ravi@example.com", auto_reply_allowed_emails=RAVI_ONLY) as ravi:
+        signed_in_long_ago(admin_db, on)
+        more = ravi.patch("/api/v1/mail", json={"auto_reply_types": ["will_review", "ask_details"]})
+        same = ravi.patch("/api/v1/mail", json={"auto_reply_types": ["will_review"]})
+        off = ravi.patch("/api/v1/mail", json={"auto_reply_types": []})
+        back_on = ravi.patch("/api/v1/mail", json={"auto_reply_types": ["will_review"]})
+    with signed_in_client("ravi@example.com", auto_reply_allowed_emails=RAVI_ONLY) as ravi:
+        fresh = ravi.patch(
+            "/api/v1/mail", json={"auto_reply_types": ["will_review", "ask_details"]}
+        )
+    for refused in (more, back_on):
+        assert refused.status_code == 403, refused.text
+        assert refused.json()["error"]["code"] == "reauth_required"
+    assert same.status_code == 200, same.text
+    assert off.status_code == 200, off.text
+    assert off.json()["auto_replies"]["types"] == []
+    assert fresh.status_code == 200, fresh.text
+    assert fresh.json()["auto_replies"]["types"] == ["will_review", "ask_details"]
+
+
+async def test_co_mail_05_undo_never_needs_a_fresh_sign_in(
+    app_pool: AsyncConnectionPool, on: Person, gmail: SendGmail, admin_db: str
+) -> None:
+    await arrives(app_pool, gmail, on)
+    [held] = rows(admin_db)
+    with signed_in_client("ravi@example.com", auto_reply_allowed_emails=RAVI_ONLY) as ravi:
+        signed_in_long_ago(admin_db, on)
+        undone = ravi.post(f"/api/v1/mail/outbox/{held['id']}/undo")
+    assert undone.status_code == 200, undone.text
+    assert rows(admin_db)[0]["status"] == "undone"
+
+
+# Notice and log after an automatic reply
+
+
+async def an_application(ingest_pool: AsyncConnectionPool) -> str:
+    """Ravi's application to a fictional Java Developer job; its id."""
+    job_id = await posting(ingest_pool, "Java Developer", company())
+    with signed_in_client("ravi@example.com") as client:
+        return str(apply_to(client, job_id)["id"])
+
+
+def link(admin_db: str, provider_id: str, application_id: str) -> None:
+    with psycopg.connect(admin_db, autocommit=True) as conn:
+        conn.execute(
+            "UPDATE mail_messages SET application_id = %s WHERE provider_id = %s",
+            (application_id, provider_id),
+        )
+
+
+def notes(admin_db: str, application_id: str) -> list[tuple[str, bytes]]:
+    with psycopg.connect(admin_db) as conn:
+        found = conn.execute(
+            "SELECT actor, note_enc FROM application_events"
+            " WHERE application_id = %s AND type = 'note'",
+            (application_id,),
+        ).fetchall()
+    return [(r[0], bytes(r[1])) for r in found]
+
+
+async def test_co_mail_07_a_sent_reply_is_told_on_its_application_and_in_the_outbox(
+    app_pool: AsyncConnectionPool,
+    ingest_pool: AsyncConnectionPool,
+    queue_pool: AsyncConnectionPool,
+    on: Person,
+    gmail: SendGmail,
+    admin_db: str,
+) -> None:
+    provider_id = await arrives(app_pool, gmail, on)
+    application_id = await an_application(ingest_pool)
+    link(admin_db, provider_id, application_id)
+    due_now(admin_db)
+    await send_due(app_pool, queue_pool, gmail, on)
+    await send_due(app_pool, queue_pool, gmail, on)
+    with signed_in_client("ravi@example.com", auto_reply_allowed_emails=RAVI_ONLY) as ravi:
+        [sent] = ravi.get("/api/v1/mail/outbox").json()["items"]
+        timeline = ravi.get(f"/api/v1/applications/{application_id}/timeline").json()["items"]
+    line = sent["text"].split("\n\n")[1]
+    assert line.endswith("I will review it and get back to you soon.")
+    told = f"We replied to {ARJUN} about the Java Developer role. What we said: {line}"
+    assert sent["notice"] == told
+    [event] = [e for e in timeline if e["type"] == "note"]
+    assert (event["note"], event["actor"]) == (told, "system")
+    [(_, sealed)] = notes(admin_db, application_id)
+    assert ARJUN.encode() not in sealed  # sealed like a person's note
+    assert b"Best regards" not in sealed  # the reply's line only, never more
+
+
+async def test_co_mail_07_an_unlinked_mail_adds_nothing_to_any_application(
+    app_pool: AsyncConnectionPool,
+    ingest_pool: AsyncConnectionPool,
+    queue_pool: AsyncConnectionPool,
+    on: Person,
+    gmail: SendGmail,
+    admin_db: str,
+) -> None:
+    application_id = await an_application(ingest_pool)
+    await arrives(app_pool, gmail, on)
+    due_now(admin_db)
+    await send_due(app_pool, queue_pool, gmail, on)
+    with signed_in_client("ravi@example.com", auto_reply_allowed_emails=RAVI_ONLY) as ravi:
+        [sent] = ravi.get("/api/v1/mail/outbox").json()["items"]
+    assert len(gmail.sent) == 1
+    assert sent["notice"].startswith(f"We replied to {ARJUN}. What we said: Thank you")
+    assert notes(admin_db, application_id) == []
+
+
+@pytest.mark.parametrize("ending", ["undone", "refused"])
+async def test_co_mail_07_an_undone_or_refused_reply_adds_nothing(
+    app_pool: AsyncConnectionPool,
+    ingest_pool: AsyncConnectionPool,
+    queue_pool: AsyncConnectionPool,
+    on: Person,
+    gmail: SendGmail,
+    admin_db: str,
+    world: World,
+    ending: str,
+) -> None:
+    provider_id = await arrives(app_pool, gmail, on)
+    application_id = await an_application(ingest_pool)
+    link(admin_db, provider_id, application_id)
+    [held] = rows(admin_db)
+    if ending == "undone":
+        with signed_in_client("ravi@example.com", auto_reply_allowed_emails=RAVI_ONLY) as ravi:
+            assert ravi.post(f"/api/v1/mail/outbox/{held['id']}/undo").status_code == 200
+    else:
+        await turn_on(app_pool, world)  # every type off: refused when its time comes
+    due_now(admin_db)
+    await send_due(app_pool, queue_pool, gmail, on)
+    with signed_in_client("ravi@example.com", auto_reply_allowed_emails=RAVI_ONLY) as ravi:
+        [listed] = ravi.get("/api/v1/mail/outbox").json()["items"]
+    assert (listed["status"], listed["notice"]) == (ending, None)
+    assert gmail.sent == []
+    assert notes(admin_db, application_id) == []

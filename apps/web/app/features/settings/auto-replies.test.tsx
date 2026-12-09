@@ -28,7 +28,7 @@ function open(status: MailStatusOut, path = "/settings") {
       return HttpResponse.json(current);
     }),
   );
-  renderScreens({ "/settings": Settings }, path);
+  renderScreens({ "/settings": Settings, "/sign-in": () => <h1>Sign in</h1> }, path);
   return sent;
 }
 
@@ -96,6 +96,30 @@ describe("Automatic simple replies", () => {
     await vi.waitFor(() => expect(assign).toHaveBeenCalledWith(google));
     expect(asked).toEqual(["?auto_replies=true"]);
     assign.mockRestore();
+  });
+
+  it("asks for a fresh sign-in to turn a reply on when the last one is too old", async () => {
+    let signedOut = false;
+    open(FOUNDER);
+    server.use(
+      http.patch("/api/v1/mail", () =>
+        HttpResponse.json({ error: { code: "reauth_required", message: "" } }, { status: 403 }),
+      ),
+      http.post("/auth/logout", () => {
+        signedOut = true;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const group = await replies();
+
+    fireEvent.click(within(group).getByRole("checkbox", { name: REVIEW }));
+
+    const alert = await within(group).findByRole("alert");
+    expect(alert.textContent).toMatch(/turning on an automatic reply needs a fresh sign-in/);
+    expect(group.textContent).not.toMatch(/Could not change this/);
+    fireEvent.click(within(alert).getByRole("button", { name: "Sign in again" }));
+    expect(await screen.findByRole("heading", { name: "Sign in" })).toBeTruthy();
+    await waitFor(() => expect(signedOut).toBe(true));
   });
 
   it("says whether Google gave the send permission", async () => {

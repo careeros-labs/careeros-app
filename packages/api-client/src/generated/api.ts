@@ -2287,6 +2287,8 @@ export interface MailOutboxOut {
   decided_at: string | null;
   id: string;
   mail_id: string;
+  /** For a sent reply: what was done, as on its application's timeline ("We replied to <address> about the <job> role. What we said: <the reply's line>") */
+  notice: string | null;
   /** Why it was refused, as a code */
   reason: string | null;
   /** Why it was refused, in plain words; for a reply still sending 10 minutes after it started (the worker stopped mid-send): that it may have been sent */
@@ -11657,7 +11659,8 @@ export const getUpdateMailUrl = () => {
  * sent, and Sync now answers 409 mail_paused. keep_mail 90_days or 1_year deletes kept mail that
  * long after CareerOS stored it; until_deleted (the default) never deletes it. 409
  * mail_not_connected without a mailbox; 403 not_allowed for automatic replies off the founders
- * list (turning them all off always works).
+ * list (turning them all off always works). Turning on a reply type that is off needs a sign-in
+ * from the last 10 minutes (403 reauth_required); turning types off never does.
  * @summary Update Mail
  */
 export const updateMail = async (mailPauseIn: MailPauseIn, options?: Parameters<typeof apiFetch>[1]): Promise<MailStatusOut> => {
@@ -11715,7 +11718,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  * sent, and Sync now answers 409 mail_paused. keep_mail 90_days or 1_year deletes kept mail that
  * long after CareerOS stored it; until_deleted (the default) never deletes it. 409
  * mail_not_connected without a mailbox; 403 not_allowed for automatic replies off the founders
- * list (turning them all off always works).
+ * list (turning them all off always works). Turning on a reply type that is off needs a sign-in
+ * from the last 10 minutes (403 reauth_required); turning types off never does.
  * @summary Update Mail
  */
 export const useUpdateMail = <TError = ErrorOut | HTTPValidationError,

@@ -12,6 +12,9 @@ const FOUNDER: MailStatusOut = {
   auto_replies: { allowed: true, send_granted: true, types: ["will_review"], hold_minutes: 10 },
 };
 
+const TOLD =
+  "We replied to arjun@talentbridge.example about the Java Developer role. What we said: Thank you for your email about this role. I will review it and get back to you soon.";
+
 function reply(overrides: Partial<MailOutboxOut> = {}): MailOutboxOut {
   return {
     id: "0193b0a0-0000-7000-8000-0000000000a1",
@@ -27,6 +30,7 @@ function reply(overrides: Partial<MailOutboxOut> = {}): MailOutboxOut {
     send_after: new Date(Date.now() + 8 * 60_000 - 1000).toISOString(),
     decided_at: null,
     sent_at: null,
+    notice: null,
     ...overrides,
   };
 }
@@ -81,11 +85,14 @@ describe("Outbox", () => {
       status: "sent",
       sent_at: new Date(Date.now() - 5 * 60_000).toISOString(),
       decided_at: new Date().toISOString(),
+      notice: TOLD,
     });
     inbox(FOUNDER, [refused, sent]);
     const list = await screen.findByRole("list", { name: "Automatic replies" });
     expect(list.textContent).toMatch(/Not sent: The reply rules said no\. Answer it yourself\./);
     expect(list.textContent).toMatch(/Sent 5 min ago\./);
+    expect(within(list).getByText(TOLD)).toBeTruthy();
+    expect(list.textContent).not.toMatch(/Best regards/); // the notice, not the whole reply again
     expect(within(list).queryByRole("button", { name: "Undo" })).toBeNull();
   });
 

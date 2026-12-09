@@ -17,7 +17,9 @@ _MAIL = (
 )
 _OUTBOX = (
     ", o.id, o.reply_type, o.body_enc, o.status, o.reason, o.created_at, o.send_after,"
-    " o.decided_at, o.sent_at FROM mail_outbox o JOIN mail_messages m ON m.id = o.mail_id"
+    " o.decided_at, o.sent_at, (SELECT j.title FROM applications a JOIN jobs j ON j.id = a.job_id"
+    " WHERE a.workspace_id = m.workspace_id AND a.id = m.application_id) AS job_title"
+    " FROM mail_outbox o JOIN mail_messages m ON m.id = o.mail_id"
 )
 
 

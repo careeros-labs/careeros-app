@@ -275,12 +275,12 @@ async def add_event(conn: AsyncConnection, values: dict[str, Any]) -> dict[str, 
             sql.SQL(
                 "INSERT INTO application_events"
                 " (id, workspace_id, application_id, actor, type, note_enc, data, idempotency_key)"
-                " VALUES (%(id)s, %(workspace_id)s, %(application_id)s, 'user', %(type)s,"
+                " VALUES (%(id)s, %(workspace_id)s, %(application_id)s, %(actor)s, %(type)s,"
                 " %(note_enc)s, %(data)s, %(idempotency_key)s)"
                 " ON CONFLICT (workspace_id, idempotency_key) WHERE idempotency_key IS NOT NULL"
                 " DO NOTHING RETURNING {}"
             ).format(_EVENT),
-            {**values, "data": Jsonb(values["data"]) if values["data"] else None},
+            {"actor": "user", **values, "data": Jsonb(values["data"]) if values["data"] else None},
         )
         return await cur.fetchone()
 

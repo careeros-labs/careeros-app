@@ -41,7 +41,12 @@ function OutboxRow({ reply, now }: { reply: MailOutboxOut; now: Date }) {
       <p className="text-small text-muted">
         To <bdi>{reply.to_address}</bdi> · Re: <bdi>{reply.subject || "(no subject)"}</bdi>
       </p>
-      {reply.text && <p className="whitespace-pre-wrap text-small">{reply.text}</p>}
+      {/* Once sent, the server's notice says what was done, in the timeline's own words. */}
+      {reply.notice ? (
+        <p className="text-small">{reply.notice}</p>
+      ) : (
+        reply.text && <p className="whitespace-pre-wrap text-small">{reply.text}</p>
+      )}
       <p className="text-small font-medium">{when(reply, now)}</p>
       {reply.status === "held" && (
         <SecondaryButton

@@ -5592,6 +5592,18 @@
             "title": "Mail Id",
             "type": "string"
           },
+          "notice": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For a sent reply: what was done, as on its application's timeline (\"We replied to <address> about the <job> role. What we said: <the reply's line>\")",
+            "title": "Notice"
+          },
           "reason": {
             "anyOf": [
               {
@@ -5687,6 +5699,7 @@
           "to_address",
           "subject",
           "text",
+          "notice",
           "created_at",
           "send_after",
           "decided_at",
@@ -20508,7 +20521,7 @@
         ]
       },
       "patch": {
-        "description": "Pause or resume mail reading, say how long kept job mail stays, turn drafts to Gmail or\nautomatic simple replies on or off (cookie + CSRF). Paused: no syncs, no automatic reply is\nsent, and Sync now answers 409 mail_paused. keep_mail 90_days or 1_year deletes kept mail that\nlong after CareerOS stored it; until_deleted (the default) never deletes it. 409\nmail_not_connected without a mailbox; 403 not_allowed for automatic replies off the founders\nlist (turning them all off always works).",
+        "description": "Pause or resume mail reading, say how long kept job mail stays, turn drafts to Gmail or\nautomatic simple replies on or off (cookie + CSRF). Paused: no syncs, no automatic reply is\nsent, and Sync now answers 409 mail_paused. keep_mail 90_days or 1_year deletes kept mail that\nlong after CareerOS stored it; until_deleted (the default) never deletes it. 409\nmail_not_connected without a mailbox; 403 not_allowed for automatic replies off the founders\nlist (turning them all off always works). Turning on a reply type that is off needs a sign-in\nfrom the last 10 minutes (403 reauth_required); turning types off never does.",
         "operationId": "updateMail",
         "requestBody": {
           "content": {

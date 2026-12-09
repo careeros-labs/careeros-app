@@ -118,6 +118,11 @@ def simple_reply(
     return f"Hello,\n\n{line}\n\nBest regards,\n{sign}"
 
 
+def said(text: str) -> str:
+    """A simple reply's one line, without its greeting and signature."""
+    return text.split("\n\n")[1]
+
+
 def _about(title: str | None, client: str | None) -> str:
     about = f"the {title} role" if title else "this role"
     return about + (f" with {client}" if client else "")

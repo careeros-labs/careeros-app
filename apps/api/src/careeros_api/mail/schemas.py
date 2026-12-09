@@ -261,6 +261,10 @@ class MailOutboxOut(BaseModel):
     to_address: str = Field(description="The sender it answers; never anyone else")
     subject: str
     text: str | None = Field(description="The reply as plain text; null when refused on arrival")
+    notice: str | None = Field(
+        description="For a sent reply: what was done, as on its application's timeline (\"We"
+        " replied to <address> about the <job> role. What we said: <the reply's line>\")"
+    )
     created_at: datetime
     send_after: datetime = Field(description="Not sent before this time")
     decided_at: datetime | None

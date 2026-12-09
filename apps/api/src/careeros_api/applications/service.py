@@ -346,7 +346,9 @@ async def add_event(
         sealed = None
         if body.note:  # the person's own words: stored only sealed with the owner's data key
             dek = await crypto.data_key(conn, kek, owner)
-            sealed = crypto.seal(dek, body.note.encode(), _note_ad(who, owner, event_id))
+            sealed = crypto.seal(
+                dek, body.note.encode(), _note_ad(who.workspace_id, owner, event_id)
+            )
         row = await repo.add_event(
             conn,
             {
@@ -410,6 +412,31 @@ async def round_added(
     )
 
 
+async def system_note(
+    conn: AsyncConnection, kek: Kek, workspace_id: UUID, application_id: UUID, note: str, key: UUID
+) -> None:
+    """A note CareerOS itself adds to the timeline (actor "system"), sealed like a person's note;
+    a key used before adds nothing."""
+    owner = await repo.owner(conn, workspace_id, application_id)
+    if owner is None:
+        return
+    event_id = uuid7()
+    dek = await crypto.data_key(conn, kek, owner)
+    await repo.add_event(
+        conn,
+        {
+            "id": event_id,
+            "workspace_id": workspace_id,
+            "application_id": application_id,
+            "actor": "system",
+            "type": "note",
+            "note_enc": crypto.seal(dek, note.encode(), _note_ad(workspace_id, owner, event_id)),
+            "data": None,
+            "idempotency_key": key,
+        },
+    )
+
+
 async def timeline(
     pool: AsyncConnectionPool, kek: Kek, who: Principal, application_id: UUID
 ) -> TimelineOut:
@@ -423,7 +450,11 @@ async def timeline(
     items = []
     for row in rows:
         sealed = row["note_enc"]
-        note = crypto.unseal(dek, sealed, _note_ad(who, owner, row["id"])) if sealed else None
+        note = (
+            crypto.unseal(dek, sealed, _note_ad(who.workspace_id, owner, row["id"]))
+            if sealed
+            else None
+        )
         items.append(_event_out(row, note.decode() if note else None))
     return TimelineOut(items=items)
 
@@ -434,11 +465,13 @@ async def _note(
     if not row["note_enc"]:
         return None
     dek = await crypto.data_key(conn, kek, owner)
-    return crypto.unseal(dek, row["note_enc"], _note_ad(who, owner, row["id"])).decode()
+    return crypto.unseal(
+        dek, row["note_enc"], _note_ad(who.workspace_id, owner, row["id"])
+    ).decode()
 
 
-def _note_ad(who: Principal, owner: UUID, event_id: UUID) -> bytes:
-    return crypto.bound_to("application_events", "note_enc", who.workspace_id, owner, event_id)
+def _note_ad(workspace_id: UUID, owner: UUID, event_id: UUID) -> bytes:
+    return crypto.bound_to("application_events", "note_enc", workspace_id, owner, event_id)
 
 
 def _event_out(row: dict[str, Any], note: str | None) -> TimelineEventOut:
