@@ -43,6 +43,8 @@ export const server = setupServer(
     HttpResponse.json({ follow_up_days: 7, ghost_days: 21 }),
   ),
   http.get("/api/v1/sources/health", () => HttpResponse.json([])),
+  // No saved searches, unless a test says otherwise.
+  http.get("/api/v1/saved-searches", () => HttpResponse.json([])),
   // No proof kept, unless a test says otherwise.
   http.get("/api/v1/applications/:id/receipts", () => HttpResponse.json({ items: [] })),
   // No applications sent, unless a test says otherwise.
