@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from typing import Annotated, Literal
 from uuid import UUID
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -8,6 +8,7 @@ from pydantic import (
     AwareDatetime,
     BaseModel,
     ConfigDict,
+    Field,
     StringConstraints,
     field_validator,
 )
@@ -46,6 +47,8 @@ Name = Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)]
 # Meeting links are checked in the service (public http(s) only), like contact links.
 Link = Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)]
 Notes = Annotated[str, StringConstraints(strip_whitespace=True, max_length=5000)]
+# What to have ready on the day; "no_ai": the person uses no AI help during the interview.
+ChecklistItem = Literal["id_ready", "camera_on", "quiet_room", "no_ai"]
 
 
 class _Form(BaseModel):
@@ -56,6 +59,24 @@ class _Form(BaseModel):
     def blank_is_none(cls, value: object) -> object:
         """An emptied form box means "not set", not a 422."""
         return None if isinstance(value, str) and not value.strip() else value
+
+
+class DebriefPromise(_Form):
+    """Something the person said they would do, e.g. send a code sample by Friday."""
+
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
+    due_on: date | None = None
+    done: bool = False
+
+
+class Debrief(_Form):
+    """Written after the round: what went well, the questions asked (one per line), one topic
+    for the thank-you note, and the promises made."""
+
+    went_well: Notes | None = None
+    questions: Notes | None = None
+    topic: Name | None = None
+    promises: Annotated[list[DebriefPromise], Field(max_length=20)] = []
 
 
 class RoundIn(_Form):
@@ -88,11 +109,15 @@ class RoundUpdateIn(_Form):
     location: Name | None = None
     meeting_link: Link | None = None
     notes: Notes | None = None
+    # A debrief only once the round has started (checked in the service); null removes it.
+    debrief: Debrief | None = None
+    # The ticked items; null unticks all.
+    checklist: list[ChecklistItem] | None = None
 
 
 REQUIRED = ("round_type", "starts_at", "other_tz", "outcome")
 # Personal data about the round: stored only sealed (see the migration).
-PRIVATE = ("with_whom", "location", "meeting_link", "notes")
+PRIVATE = ("with_whom", "location", "meeting_link", "notes", "debrief", "checklist")
 
 
 class RoundOut(BaseModel):
@@ -108,6 +133,9 @@ class RoundOut(BaseModel):
     location: str | None
     meeting_link: str | None
     notes: str | None
+    # Rounds saved before debriefs and checklists existed have neither.
+    debrief: Debrief | None = None
+    checklist: list[ChecklistItem] = []
     created_at: datetime
     updated_at: datetime
     version: int

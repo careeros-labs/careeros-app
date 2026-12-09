@@ -321,6 +321,31 @@ export interface CoverLetterIn {
   resume_id: string;
 }
 
+/**
+ * Something the person said they would do, e.g. send a code sample by Friday.
+ */
+export interface DebriefPromise {
+  done?: boolean;
+  due_on?: string | null;
+  /**
+     * @minLength 1
+     * @maxLength 300
+     */
+  text: string;
+}
+
+/**
+ * Written after the round: what went well, the questions asked (one per line), one topic
+ * for the thank-you note, and the promises made.
+ */
+export interface Debrief {
+  /** @maxItems 20 */
+  promises?: DebriefPromise[];
+  questions?: string | null;
+  topic?: string | null;
+  went_well?: string | null;
+}
+
 export interface DocumentLine {
   n: number;
   text: string;
@@ -592,6 +617,16 @@ export interface InsightsOut {
   weekly: WeekCount[];
 }
 
+export type InterviewOutChecklistItem = typeof InterviewOutChecklistItem[keyof typeof InterviewOutChecklistItem];
+
+
+export const InterviewOutChecklistItem = {
+  id_ready: 'id_ready',
+  camera_on: 'camera_on',
+  quiet_room: 'quiet_room',
+  no_ai: 'no_ai',
+} as const;
+
 export type InterviewOutFormat = typeof InterviewOutFormat[keyof typeof InterviewOutFormat] | null;
 
 
@@ -629,7 +664,9 @@ export const InterviewOutRoundType = {
  */
 export interface InterviewOut {
   application_id: string;
+  checklist?: InterviewOutChecklistItem[];
   created_at: string;
+  debrief?: Debrief | null;
   ends_at: string | null;
   format: InterviewOutFormat;
   id: string;
@@ -1218,6 +1255,16 @@ export interface RoundIn {
   with_whom?: string | null;
 }
 
+export type RoundOutChecklistItem = typeof RoundOutChecklistItem[keyof typeof RoundOutChecklistItem];
+
+
+export const RoundOutChecklistItem = {
+  id_ready: 'id_ready',
+  camera_on: 'camera_on',
+  quiet_room: 'quiet_room',
+  no_ai: 'no_ai',
+} as const;
+
 export type RoundOutFormat = typeof RoundOutFormat[keyof typeof RoundOutFormat] | null;
 
 
@@ -1252,7 +1299,9 @@ export const RoundOutRoundType = {
 
 export interface RoundOut {
   application_id: string;
+  checklist?: RoundOutChecklistItem[];
   created_at: string;
+  debrief?: Debrief | null;
   ends_at: string | null;
   format: RoundOutFormat;
   id: string;
@@ -1309,6 +1358,8 @@ export const RoundUpdateInRoundType = {
  * other_tz and outcome cannot be null.
  */
 export interface RoundUpdateIn {
+  checklist?: ('id_ready' | 'camera_on' | 'quiet_room' | 'no_ai')[] | null;
+  debrief?: Debrief | null;
   ends_at?: string | null;
   format?: RoundUpdateInFormat;
   location?: string | null;
