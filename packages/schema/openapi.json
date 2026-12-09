@@ -5613,7 +5613,7 @@
                 "type": "null"
               }
             ],
-            "description": "Why it was refused, in plain words",
+            "description": "Why it was refused, in plain words; for a reply still sending 10 minutes after it started (the worker stopped mid-send): that it may have been sent",
             "title": "Reason Text"
           },
           "reply_type": {

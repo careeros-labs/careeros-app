@@ -254,7 +254,10 @@ class MailOutboxOut(BaseModel):
         " person; refused: a rule stopped it (reason)"
     )
     reason: str | None = Field(description="Why it was refused, as a code")
-    reason_text: str | None = Field(description="Why it was refused, in plain words")
+    reason_text: str | None = Field(
+        description="Why it was refused, in plain words; for a reply still sending 10 minutes"
+        " after it started (the worker stopped mid-send): that it may have been sent"
+    )
     to_address: str = Field(description="The sender it answers; never anyone else")
     subject: str
     text: str | None = Field(description="The reply as plain text; null when refused on arrival")

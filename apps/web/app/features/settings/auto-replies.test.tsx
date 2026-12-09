@@ -45,6 +45,14 @@ describe("Automatic simple replies", () => {
     expect(within(mail).queryByRole("group", { name: /Automatic simple replies/ })).toBeNull();
   });
 
+  it("says CareerOS sends nothing unless automatic replies are turned on", async () => {
+    open(FOUNDER);
+    const mail = await screen.findByRole("region", { name: "Mail" });
+    expect(mail.textContent).toContain(
+      "It sends nothing unless you turn on automatic replies below (open only to the founders for now).",
+    );
+  });
+
   it("turns reply types on one by one, all off at first, with the warnings in plain words", async () => {
     const sent = open(FOUNDER);
     const group = await replies();

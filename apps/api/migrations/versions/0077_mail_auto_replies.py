@@ -6,12 +6,13 @@ reply waits in an outbox with an Undo window before Gmail sends it.
   default, at least 5). The app may UPDATE only these two new columns.
 - mail_outbox: one row per automatic reply, at most one per mail and one per Gmail thread. The
   reply text is sealed with the person's data key. status: held (waiting, may be undone),
-  sending, sent, undone, refused (reason = a code). The app may add rows (held or refused) and
-  move a held row to undone or refused, nothing else: row-level security checks the status before
-  and after. Only the scheduler's role moves a row to sending and then to sent, through
-  mail_reply_claim() and mail_reply_finish(); mail_replies_due() lists who has held replies whose
-  time has come (ids only). All three are owned by careeros_notify, callable only by
-  careeros_queue, like mail_syncs_due().
+  sending, sent, undone, refused (reason = a code). A reply still sending long after its claim
+  (the worker stopped mid-send) stays sending: never sent again, still counted toward the cap.
+  The app may add rows (held or refused) and move a held row to undone or refused, nothing else:
+  row-level security checks the status before and after. Only the scheduler's role moves a row to
+  sending and then to sent, through mail_reply_claim() and mail_reply_finish(); mail_replies_due()
+  lists who has held replies whose time has come (ids only). All three are owned by
+  careeros_notify, callable only by careeros_queue, like mail_syncs_due().
 """
 
 from alembic import op
@@ -86,7 +87,8 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
 $$;
 -- held and due -> sending; or refused (daily_limit) when the person already has p_cap replies
 -- sending or sent in the last 24 hours. Returns the new status, or NULL when the row was not held
--- and due (undone meanwhile). The person's other rows are locked, so two claims cannot both pass.
+-- and due (undone meanwhile). One lock per person is taken first, before any row lock, so two
+-- claims for one person wait in line (never lock in opposite orders) and cannot both pass the cap.
 CREATE FUNCTION mail_reply_claim(p_id uuid, p_cap int)
 RETURNS text
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = public, pg_temp AS $$
@@ -95,12 +97,16 @@ DECLARE
   v_ws uuid;
   v_sent int;
 BEGIN
-  SELECT o.user_id, o.workspace_id INTO v_user, v_ws FROM mail_outbox o
+  SELECT o.user_id INTO v_user FROM mail_outbox o WHERE o.id = p_id;
+  IF NOT FOUND THEN
+    RETURN NULL;
+  END IF;
+  PERFORM pg_advisory_xact_lock(hashtextextended('mail_reply_claim:' || v_user::text, 0));
+  SELECT o.workspace_id INTO v_ws FROM mail_outbox o
   WHERE o.id = p_id AND o.status = 'held' AND o.send_after <= now() FOR UPDATE;
   IF NOT FOUND THEN
     RETURN NULL;
   END IF;
-  PERFORM 1 FROM mail_outbox o WHERE o.user_id = v_user AND o.workspace_id = v_ws FOR UPDATE;
   SELECT count(*) INTO v_sent FROM mail_outbox o
   WHERE o.user_id = v_user AND o.workspace_id = v_ws AND o.status IN ('sending', 'sent')
     AND o.decided_at > now() - interval '24 hours';

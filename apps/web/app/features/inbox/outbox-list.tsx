@@ -21,7 +21,8 @@ function when(reply: MailOutboxOut, now: Date): string {
     const minutes = Math.ceil((new Date(reply.send_after).getTime() - now.getTime()) / MINUTE_MS);
     return minutes > 0 ? `Sends in ${minutes} min unless you undo it.` : "Sending soon.";
   }
-  if (reply.status === "sending") return "Sending now.";
+  // The server says when a send was cut off midway and may or may not have reached Gmail.
+  if (reply.status === "sending") return reply.reason_text ?? "Sending now.";
   if (reply.status === "sent" && reply.sent_at) return `Sent ${arrivedAgo(reply.sent_at, now)}.`;
   if (reply.status === "undone") return "You undid it; it was never sent.";
   return `Not sent: ${reply.reason_text ?? "a rule stopped it."}`;

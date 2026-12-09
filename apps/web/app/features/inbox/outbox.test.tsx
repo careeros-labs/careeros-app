@@ -89,6 +89,19 @@ describe("Outbox", () => {
     expect(within(list).queryByRole("button", { name: "Undo" })).toBeNull();
   });
 
+  it("shows a reply stuck while sending as maybe sent, with no Undo", async () => {
+    const stuck = reply({
+      status: "sending",
+      reason_text: "May have been sent — check Gmail.",
+      decided_at: new Date(Date.now() - 11 * 60_000).toISOString(),
+    });
+    inbox(FOUNDER, [stuck]);
+    const list = await screen.findByRole("list", { name: "Automatic replies" });
+    expect(list.textContent).toMatch(/May have been sent — check Gmail\./);
+    expect(list.textContent).not.toMatch(/Sending now/);
+    expect(within(list).queryByRole("button", { name: "Undo" })).toBeNull();
+  });
+
   it("is not shown, nor asked for, off the founders list", async () => {
     const { asked } = inbox(CONNECTED, [reply()]);
     await screen.findByText("No job mail yet. New mail is read every few minutes.");

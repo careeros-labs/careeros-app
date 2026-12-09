@@ -7,6 +7,7 @@ Google and Gmail are faked; every mail, company and person is made up. Nothing g
 network.
 """
 
+import asyncio
 import base64
 import json
 from collections.abc import Iterator
@@ -23,7 +24,7 @@ from fastapi.testclient import TestClient
 from psycopg_pool import AsyncConnectionPool
 from pydantic import SecretStr, ValidationError
 
-from careeros_api.mail import outbox, service, sync
+from careeros_api.mail import outbox, outbox_repo, service, sync
 from careeros_api.mail.replies import SIMPLE_REPLIES, simple_kind, simple_reply
 from careeros_api.mail.schemas import MailPauseIn
 from careeros_api.mailjobs import Message
@@ -333,9 +334,9 @@ async def test_e14_after_the_time_it_is_sent_once_and_undo_is_too_late(
 # The limits
 
 
-def thirty_sent_today(admin_db: str, who: Person) -> None:
+def thirty_sent_today(admin_db: str, who: Person, count: int = outbox.DAILY_CAP) -> None:
     with psycopg.connect(admin_db, autocommit=True) as conn:
-        for n in range(outbox.DAILY_CAP):
+        for n in range(count):
             mail_id = conn.execute(
                 "INSERT INTO mail_messages (workspace_id, user_id, provider_id, thread_id,"
                 " from_address, subject, received_at, category) VALUES"
@@ -382,6 +383,72 @@ async def test_e14_the_worker_counts_the_day_again_before_it_sends(
     await send_due(app_pool, queue_pool, gmail, on)
     assert gmail.sent == []
     assert refused_reasons(admin_db) == ["daily_limit"]
+
+
+async def test_e14_two_claims_for_one_person_take_one_lock_first_and_keep_the_cap(
+    app_pool: AsyncConnectionPool,
+    queue_pool: AsyncConnectionPool,
+    on: Person,
+    gmail: SendGmail,
+    admin_db: str,
+) -> None:
+    for thread in ("t-claim-a", "t-claim-b"):
+        gmail.add(VENDOR, thread=thread, headers={"Message-ID": f"<{thread}@x.example>"})
+    await run_sync(app_pool, gmail, on)
+    held = [r["id"] for r in rows(admin_db) if r["status"] == "held"]
+    assert len(held) == 2
+    thirty_sent_today(admin_db, on, outbox.DAILY_CAP - 1)
+    due_now(admin_db)
+    person_lock = "SELECT pg_advisory_xact_lock(hashtextextended('mail_reply_claim:' || %s, 0))"
+
+    async def claim(outbox_id: Any, wait: str = "0") -> str | None:
+        async with queue_pool.connection() as conn, conn.transaction():
+            await conn.execute("SELECT set_config('lock_timeout', %s, true)", (wait,))
+            return await outbox_repo.claim(conn, outbox_id, outbox.DAILY_CAP)
+
+    with psycopg.connect(admin_db) as holder:
+        holder.execute(person_lock, (str(on.user_id),))
+        with pytest.raises(psycopg.errors.LockNotAvailable):
+            await claim(held[0], "200ms")
+        holder.rollback()
+
+    claimed = await asyncio.gather(claim(held[0]), claim(held[1]))
+    assert sorted(c or "" for c in claimed) == ["refused", "sending"]
+    assert refused_reasons(admin_db) == ["daily_limit"]
+
+
+async def test_e14_a_reply_stuck_in_sending_is_never_sent_again_and_says_check_gmail(
+    app_pool: AsyncConnectionPool,
+    queue_pool: AsyncConnectionPool,
+    on: Person,
+    gmail: SendGmail,
+    admin_db: str,
+) -> None:
+    await arrives(app_pool, gmail, on)
+
+    def sending_since(minutes: int) -> dict[str, Any]:
+        with psycopg.connect(admin_db, autocommit=True) as conn:
+            conn.execute(
+                "UPDATE mail_outbox SET status = 'sending', send_after = now() - interval '1 hour',"
+                " decided_at = now() - make_interval(mins => %s)",
+                (minutes,),
+            )
+        with signed_in_client("ravi@example.com", auto_reply_allowed_emails=RAVI_ONLY) as ravi:
+            [item] = ravi.get("/api/v1/mail/outbox").json()["items"]
+        found: dict[str, Any] = item
+        return found
+
+    fresh = sending_since(1)
+    assert (fresh["status"], fresh["reason_text"]) == ("sending", None)
+    stuck = sending_since(11)
+    assert (stuck["status"], stuck["reason_text"]) == ("sending", outbox.MAY_HAVE_BEEN_SENT)
+    await send_due(app_pool, queue_pool, gmail, on)
+    assert gmail.sent == []
+    thirty_sent_today(admin_db, on, outbox.DAILY_CAP - 1)
+    later = mail(VENDOR.sender, "Java Developer | Austin", VENDOR.text)
+    gmail.added = [gmail.add(later, thread="t-after-stuck")]
+    await run_sync(app_pool, gmail, on)
+    assert refused_reasons(admin_db) == ["daily_limit"]  # the stuck one still counts
 
 
 async def test_e14_mail_naming_id_tax_or_bank_papers_is_refused_when_it_arrives(

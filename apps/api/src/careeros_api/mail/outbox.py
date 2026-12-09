@@ -65,6 +65,10 @@ DAILY_CAP = 30
 MAX_AGE = timedelta(days=3)
 # The mail rules' names for recruiter and vendor mail; no other kind is ever answered on its own.
 ANSWERED = frozenset({"recruiter_outreach", "vendor_requirement"})
+# A reply still "sending" this long after its claim: the worker stopped mid-send, so Gmail may
+# or may not have it. It is never sent again and still counts toward the daily cap.
+STUCK_AFTER = timedelta(minutes=10)
+MAY_HAVE_BEEN_SENT = "May have been sent — check Gmail."
 # Not a mail for an automatic reply at all: on arrival nothing is held, refused or logged.
 QUIET = frozenset({"not_allowed", "type_off", "not_received", "too_old", "category"})
 REASONS = {
@@ -385,13 +389,14 @@ async def undo(
 
 def _out(dek: bytes, who: Scope, row: dict[str, Any]) -> MailOutboxOut:
     sealed = row["body_enc"]
+    stuck = row["status"] == "sending" and datetime.now(UTC) - row["decided_at"] > STUCK_AFTER
     return MailOutboxOut(
         id=row["id"],
         mail_id=row["mail_id"],
         reply_type=row["reply_type"],
         status=row["status"],
         reason=row["reason"],
-        reason_text=REASONS.get(row["reason"] or ""),
+        reason_text=MAY_HAVE_BEEN_SENT if stuck else REASONS.get(row["reason"] or ""),
         to_address=row["from_address"],
         subject=row["subject"],
         text=_unseal(dek, sealed, who, row["id"]) if sealed else None,

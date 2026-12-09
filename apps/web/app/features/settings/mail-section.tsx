@@ -265,10 +265,10 @@ export function MailSection() {
       <p className="text-muted">
         Connect Gmail so vendor requirements and job alerts from your mail show up as jobs. CareerOS
         asks to read your mail, and to make drafts only if you turn that on below. It never changes
-        or deletes anything, and sends nothing unless a founder turns on automatic simple replies.
-        Only job mail is kept, locked with your own key, until you delete it or for the time you
-        choose below. What it reads from Google is used as the Google API Services User Data Policy
-        says, including its Limited Use rules.
+        or deletes anything. It sends nothing unless you turn on automatic replies below (open only
+        to the founders for now). Only job mail is kept, locked with your own key, until you delete
+        it or for the time you choose below. What it reads from Google is used as the Google API
+        Services User Data Policy says, including its Limited Use rules.
       </p>
       {params.get("mail") === "connected" && <output>Gmail is connected.</output>}
       {params.get("mail") === "drafts_on" && (

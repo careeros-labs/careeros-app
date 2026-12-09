@@ -2289,7 +2289,7 @@ export interface MailOutboxOut {
   mail_id: string;
   /** Why it was refused, as a code */
   reason: string | null;
-  /** Why it was refused, in plain words */
+  /** Why it was refused, in plain words; for a reply still sending 10 minutes after it started (the worker stopped mid-send): that it may have been sent */
   reason_text: string | null;
   reply_type: MailOutboxOutReplyType;
   /** Not sent before this time */
