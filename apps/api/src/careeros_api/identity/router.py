@@ -45,13 +45,19 @@ def _refuse_cross_site(request: Request) -> None:
         raise CsrfFailedError
     # An older browser sends no Sec-Fetch-Site; its Origin, when sent, must be the web app's own.
     origin = request.headers.get("origin")
-    if site is None and origin is not None and origin != _web_origin(request):
+    public_url = request.app.state.settings.public_url
+    if site is None and origin is not None and origin != web_origin(public_url):
         raise CsrfFailedError
 
 
-def _web_origin(request: Request) -> str:
-    url = urlsplit(request.app.state.settings.public_url)
-    return f"{url.scheme}://{url.netloc}"
+def web_origin(url: str) -> str:
+    """The origin as a browser sends it: lower-case, no default port, no path."""
+    parts = urlsplit(url)
+    scheme, host = parts.scheme.lower(), parts.hostname or ""
+    host = f"[{host}]" if ":" in host else host
+    default = {"http": 80, "https": 443}.get(scheme)
+    port = f":{parts.port}" if parts.port and parts.port != default else ""
+    return f"{scheme}://{host}{port}"
 
 
 async def _session(request: Request) -> Principal:
