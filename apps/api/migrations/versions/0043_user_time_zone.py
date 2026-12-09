@@ -7,7 +7,7 @@ the person's own row (the users_self policy already limits every UPDATE to their
 from alembic import op
 
 revision = "0043"
-down_revision = "0042"
+down_revision = "0070"
 
 SQL = """
 SET LOCAL lock_timeout = '5s';

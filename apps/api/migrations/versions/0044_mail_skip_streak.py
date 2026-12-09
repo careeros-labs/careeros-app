@@ -7,7 +7,7 @@ Gmail was busy or the run stopped.
 from alembic import op
 
 revision = "0044"
-down_revision = "0062"
+down_revision = "0043"
 
 SQL = """
 SET LOCAL lock_timeout = '5s';
