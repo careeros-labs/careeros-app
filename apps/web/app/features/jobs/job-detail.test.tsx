@@ -257,7 +257,9 @@ describe("Company, warnings and work authorization", () => {
     );
     const { unmount } = openJobs(`/jobs/${staffing.id}`);
     const panel = await screen.findByRole("region", { name: "Work authorization" });
-    expect(within(panel).getByRole("note").textContent).toMatch(/treat this as a warning sign/);
+    expect(within(panel).getByRole("note").textContent).toBe(
+      "US citizens only, and the post asks for no security clearance. US law protects many green card holders, refugees and asylees from being turned away for not being citizens, unless a law, regulation, executive order or government contract requires it. Treat this as a warning sign. Your rights (US Justice Department)",
+    );
     expect(within(panel).getByText(warning)).toBeTruthy();
     const rights = within(panel).getByRole("link", { name: /rights/ });
     expect(rights.getAttribute("href")).toBe(

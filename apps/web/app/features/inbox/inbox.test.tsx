@@ -152,8 +152,9 @@ describe("Inbox", () => {
     const [papers, other] = within(list)
       .getAllByRole("listitem")
       .filter((li) => li.parentElement === list);
-    expect(within(papers!).getByText(/only after an offer, during onboarding/)).toBeTruthy();
-    expect(within(papers!).getByText(/document abuse/)).toBeTruthy();
+    expect(within(papers!).getByText(/document abuse/).textContent).toBe(
+      "Send ID papers, your SSN, date of birth or bank details only after an offer, during onboarding. For the I-9 you choose which document to show; asking for one specific document can be “document abuse” under US law. Your rights (US Justice Department)",
+    );
     expect(
       within(papers!)
         .getByRole("link", { name: /rights/ })
@@ -162,6 +163,16 @@ describe("Inbox", () => {
       "https://www.justice.gov/crt/lawful-permanent-residents-employment-rights-under-immigration-and-nationality-act",
     );
     expect(within(other!).queryByText(/document abuse/)).toBeNull();
+  });
+
+  it("shows the same line on a mail that asks for an SSN", async () => {
+    connected([makeMail({ category: "info_request", document_mention: "Social Security number" })]);
+    renderScreens({ "/inbox": InboxPage }, "/inbox");
+
+    expect(
+      await screen.findByText(/your SSN, date of birth or bank details only after an offer/),
+    ).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/illegal/i);
   });
 
   it("shows an opened mail as plain text: no HTML and no links from the mail", async () => {

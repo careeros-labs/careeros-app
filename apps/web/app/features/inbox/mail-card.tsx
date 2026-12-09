@@ -15,9 +15,9 @@ export function MailWarnings({ mail }: { mail: MailMessageOut }) {
     <div role="note" className="flex flex-col gap-1 text-small">
       {asksForPapers && (
         <p>
-          Send a copy of your green card or ID only after an offer, during onboarding; you choose
-          which I-9 document to show. Asking for one specific document can be “document abuse” under
-          US law.{" "}
+          Send ID papers, your SSN, date of birth or bank details only after an offer, during
+          onboarding. For the I-9 you choose which document to show; asking for one specific
+          document can be “document abuse” under US law.{" "}
           <SafeLink href={GREEN_CARD_RIGHTS_URL}>Your rights (US Justice Department)</SafeLink>
         </p>
       )}

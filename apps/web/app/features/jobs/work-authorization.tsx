@@ -46,9 +46,10 @@ export function WorkAuthorization({ facts }: { facts: WorkAuthorizationOut }) {
       </dl>
       {citizenship.value === "usc" && clearance.value == null && (
         <p role="note" className="pt-2 text-small">
-          US citizens only, and the post asks for no security clearance. Many employers may not
-          limit hiring to citizens unless a law, regulation or government contract requires it, so
-          treat this as a warning sign.{" "}
+          US citizens only, and the post asks for no security clearance. US law protects many green
+          card holders, refugees and asylees from being turned away for not being citizens, unless a
+          law, regulation, executive order or government contract requires it. Treat this as a
+          warning sign.{" "}
           <SafeLink href={GREEN_CARD_RIGHTS_URL}>Your rights (US Justice Department)</SafeLink>
         </p>
       )}
