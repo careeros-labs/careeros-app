@@ -9,6 +9,10 @@ can cancel); then the worker erases the person. The row has no foreign key on pu
 it is the deletion tombstone (IDs and times only, no personal data), so the deletion can be
 replayed after a backup restore.
 
+The scheduler's list of due work and the sweep of expired export files cover everyone, so only
+careeros_queue (the scheduler's role) may call them, never the API's careeros_app. Asking to
+delete also ends the person's extension sign-ins at once (book security.md §4.1).
+
 The app may not delete people, workspaces or consents. Erasing goes through account_erase(), a
 SECURITY DEFINER function owned by careeros_auth that only erases the signed-in scope's own person
 and only when their request is due and not cancelled. Rows of every other table go with the
@@ -69,9 +73,10 @@ GRANT INSERT (workspace_id, user_id) ON account_deletions TO careeros_app;
 GRANT UPDATE (cancelled_at) ON account_deletions TO careeros_app;
 
 CREATE POLICY auth_all ON account_deletions TO careeros_auth USING (true) WITH CHECK (true);
-CREATE POLICY auth_read ON account_exports FOR SELECT TO careeros_auth USING (true);
+CREATE POLICY auth_all ON account_exports TO careeros_auth USING (true) WITH CHECK (true);
 GRANT SELECT, UPDATE ON account_deletions TO careeros_auth;
 GRANT SELECT ON account_exports TO careeros_auth;
+GRANT UPDATE (body_enc) ON account_exports TO careeros_auth;
 GRANT DELETE ON users, workspaces, memberships, auth_identities, sessions, magic_link_tokens
   TO careeros_auth;
 
@@ -84,6 +89,23 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
   UNION ALL
   SELECT 'delete', d.id, d.workspace_id, d.user_id FROM account_deletions d
   WHERE d.cancelled_at IS NULL AND d.done_at IS NULL AND d.due_at <= now()
+$$;
+
+-- An export file is a full copy of one person's data: once its 24 hours are over it is wiped.
+CREATE FUNCTION account_exports_expire() RETURNS bigint
+LANGUAGE sql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+  WITH wiped AS (
+    UPDATE account_exports SET body_enc = NULL
+    WHERE expires_at <= now() AND body_enc IS NOT NULL
+    RETURNING 1)
+  SELECT count(*) FROM wiped
+$$;
+
+-- On a deletion request: the scope's own connected apps (the extension) lose access at once.
+CREATE FUNCTION account_revoke_grants() RETURNS void
+LANGUAGE sql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+  UPDATE oauth_grants SET revoked_at = now()
+  WHERE user_id = (SELECT app_user_id()) AND revoked_at IS NULL
 $$;
 
 -- Erases the scope's own person when their request is due. Consents, keys and every other row go
@@ -114,12 +136,16 @@ BEGIN
 END
 $$;
 
-REVOKE ALL ON FUNCTION account_work_due(interval), account_erase(uuid) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION account_work_due(interval), account_erase(uuid) TO careeros_app;
+REVOKE ALL ON FUNCTION account_work_due(interval), account_exports_expire(), account_erase(uuid),
+  account_revoke_grants() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION account_work_due(interval), account_exports_expire() TO careeros_queue;
+GRANT EXECUTE ON FUNCTION account_erase(uuid), account_revoke_grants() TO careeros_app;
 -- Postgres requires the new owner to hold CREATE on the schema; it keeps it only for the hand-over.
 GRANT CREATE ON SCHEMA public TO careeros_auth;
 ALTER FUNCTION account_work_due(interval) OWNER TO careeros_auth;
+ALTER FUNCTION account_exports_expire() OWNER TO careeros_auth;
 ALTER FUNCTION account_erase(uuid) OWNER TO careeros_auth;
+ALTER FUNCTION account_revoke_grants() OWNER TO careeros_auth;
 REVOKE CREATE ON SCHEMA public FROM careeros_auth;
 """
 

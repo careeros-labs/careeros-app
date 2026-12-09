@@ -63,10 +63,9 @@ async def require_recent_sign_in(pool: AsyncConnectionPool, who: Principal, now:
 
 
 async def request_export(pool: AsyncConnectionPool, who: Principal, now: datetime) -> ExportOut:
-    """The worker builds it next. Old finished or failed exports of the person go now."""
+    """The worker builds it next. Old finished or failed exports of the person go now (the
+    scheduler already wiped expired files)."""
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
-        # shortcut: an expired file stays (sealed) until the next request or the account's
-        # deletion; add a sweep to the scheduler if exports become common.
         await repo.drop_old_exports(conn, who.user_id, EXPORT_GIVE_UP)
         row = await repo.add_export(conn, who.workspace_id, who.user_id)
     return ExportOut(**row, status=export_status(row, now))
@@ -164,9 +163,11 @@ def _export_ad(who: Principal, export_id: UUID) -> bytes:
 
 
 async def request_deletion(pool: AsyncConnectionPool, who: Principal) -> DeletionOut:
-    """Asking again while a request is open returns the same request."""
+    """Asking again while a request is open returns the same request. Connected apps (the
+    extension) lose access now; the web sign-in stays so the person can still cancel."""
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         await repo.add_deletion(conn, who.workspace_id, who.user_id)
+        await repo.revoke_grants(conn)
         row = await repo.open_deletion(conn, who.user_id)
     if row is None:
         raise RuntimeError("deletion request vanished after insert")

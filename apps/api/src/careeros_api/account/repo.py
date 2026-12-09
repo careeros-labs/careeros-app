@@ -1,5 +1,5 @@
-"""SQL for account exports and deletions. Runs as careeros_app; row-level security limits every
-query to the scope's own person."""
+"""SQL for account exports and deletions. Runs as careeros_app, where row-level security limits
+every query to the scope's own person; the last two run as careeros_queue for the scheduler."""
 
 from datetime import datetime, timedelta
 from typing import Any
@@ -116,6 +116,10 @@ async def lock_due_deletion(conn: AsyncConnection, deletion_id: UUID) -> bool:
     return await cur.fetchone() is not None
 
 
+async def revoke_grants(conn: AsyncConnection) -> None:
+    await conn.execute("SELECT account_revoke_grants()")
+
+
 async def erase(conn: AsyncConnection, deletion_id: UUID) -> bool:
     cur = await conn.execute("SELECT account_erase(%s)", (deletion_id,))
     row = await cur.fetchone()
@@ -125,6 +129,14 @@ async def erase(conn: AsyncConnection, deletion_id: UUID) -> bool:
 async def work_due(
     conn: AsyncConnection, export_window: timedelta
 ) -> list[tuple[str, UUID, UUID, UUID]]:
-    """(kind 'export' or 'delete', row id, workspace, person) across everyone; IDs only."""
+    """(kind 'export' or 'delete', row id, workspace, person) across everyone; IDs only.
+    careeros_queue only."""
     cur = await conn.execute("SELECT * FROM account_work_due(%s)", (export_window,))
     return [(row[0], row[1], row[2], row[3]) for row in await cur.fetchall()]
+
+
+async def wipe_expired_exports(conn: AsyncConnection) -> int:
+    """Clears the files of every export whose 24 hours are over. careeros_queue only."""
+    cur = await conn.execute("SELECT account_exports_expire()")
+    row = await cur.fetchone()
+    return int(row[0]) if row else 0

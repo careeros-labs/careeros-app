@@ -19,7 +19,7 @@ from careeros_api.account import tasks
 from careeros_api.platform import crypto
 from careeros_api.platform.worker.runner import run_once
 from careeros_api.settings import Settings
-from tests.conftest import DATA_KEY, World
+from tests.conftest import DATA_KEY, World, as_role
 from tests.support.client import signed_in_client
 from tests.support.files import pdf_with_lines
 from tests.support.jobs import seed
@@ -100,7 +100,7 @@ def fill_account(client: TestClient, marker: str) -> dict[str, Any]:
 
 async def work_all(app_pool: AsyncConnectionPool, queue_pool: AsyncConnectionPool) -> None:
     """What the scheduler and the worker do: queue due account work, then run all of it."""
-    await tasks.enqueue_due(app_pool, queue_pool)
+    await tasks.enqueue_due(queue_pool)
     handlers = tasks.handlers(app_pool, KEK)
     while await run_once(queue_pool, handlers, "test-worker", LEASE):
         pass
@@ -184,12 +184,30 @@ async def test_co_adm_01_an_export_link_ends_after_24_hours(
                 "UPDATE account_exports SET expires_at = now() - interval '1 second' WHERE id = %s",
                 (export["id"],),
             )
+        await work_all(app_pool, queue_pool)  # the scheduler's step wipes expired files
         late = client.get(f"/api/v1/me/exports/{export['id']}/file")
         status = client.get(f"/api/v1/me/exports/{export['id']}").json()["status"]
     lifetime = _at(ready["expires_at"]) - _at(ready["ready_at"])
     assert timedelta(hours=23, minutes=59) < lifetime <= timedelta(hours=24)
     assert late.status_code == 404
     assert status == "expired"
+    with psycopg.connect(admin_db) as conn:
+        stored = conn.execute(
+            "SELECT body_enc FROM account_exports WHERE id = %s", (export["id"],)
+        ).fetchone()
+    assert stored == (None,)  # no sealed copy of the person's data is left behind
+
+
+def test_co_adm_01_only_the_queue_role_may_list_everyones_account_work(world: World) -> None:
+    """The due list holds every person's IDs, so the API's role may not read it."""
+    for call in ("SELECT * FROM account_work_due('1 day')", "SELECT account_exports_expire()"):
+        with (
+            psycopg.connect(as_role("careeros_app")) as conn,
+            pytest.raises(psycopg.errors.InsufficientPrivilege),
+        ):
+            conn.execute(call)
+        with psycopg.connect(as_role("careeros_queue")) as conn:
+            conn.execute(call)
 
 
 def test_co_adm_01_export_requests_are_rate_limited(world: World) -> None:
@@ -217,6 +235,44 @@ def test_co_adm_01_export_and_delete_need_a_recent_sign_in(admin_db: str, world:
     assert export.json()["error"]["code"] == "reauth_required"
     assert deletion.json()["error"]["code"] == "reauth_required"
     assert still.json() is None
+
+
+def add_extension_grant(admin_db: str, user_id: UUID, workspace_id: UUID) -> UUID:
+    with psycopg.connect(admin_db) as conn:
+        row = conn.execute(
+            "INSERT INTO oauth_grants (workspace_id, user_id, client_id, scopes)"
+            " VALUES (%s, %s, 'careeros-extension', '{jobs:save}') RETURNING id",
+            (workspace_id, user_id),
+        ).fetchone()
+    assert row is not None
+    grant_id: UUID = row[0]
+    return grant_id
+
+
+def grant_revoked(admin_db: str, grant_id: UUID) -> bool:
+    with psycopg.connect(admin_db) as conn:
+        row = conn.execute(
+            "SELECT revoked_at IS NOT NULL FROM oauth_grants WHERE id = %s", (grant_id,)
+        ).fetchone()
+    assert row is not None
+    return bool(row[0])
+
+
+def test_co_adm_01_asking_to_delete_ends_extension_sign_ins_at_once(
+    admin_db: str, world: World
+) -> None:
+    """Book security.md 4.1: connected apps lose access on the request; the web sign-in stays so
+    the person can still cancel."""
+    with signed_in_client(fresh_email()) as other:
+        others = add_extension_grant(admin_db, *me(other))
+    with signed_in_client(fresh_email()) as client:
+        mine = add_extension_grant(admin_db, *me(client))
+        assert client.delete("/api/v1/me").status_code == 202
+        still_signed_in = client.get("/api/v1/me/deletion")
+    assert grant_revoked(admin_db, mine)
+    assert not grant_revoked(admin_db, others)
+    assert still_signed_in.status_code == 200
+    assert still_signed_in.json() is not None
 
 
 async def test_co_adm_01_delete_waits_30_days_and_can_be_cancelled(

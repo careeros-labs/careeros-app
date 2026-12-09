@@ -72,7 +72,7 @@ async def run_scheduler() -> None:
                 if leading:
                     await service.enqueue_due_boards(ingest_pool, queue_pool)
                     await alerts.enqueue_due_digests(app_pool, queue_pool)
-                    await account_tasks.enqueue_due(app_pool, queue_pool)
+                    await account_tasks.enqueue_due(queue_pool)
                     async with queue_pool.connection() as conn:
                         await queue.sweep(conn)
             except (psycopg.Error, OSError) as exc:  # e.g. the database restarts; keep going

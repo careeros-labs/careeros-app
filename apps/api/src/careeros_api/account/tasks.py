@@ -1,8 +1,9 @@
 """Worker side of account exports and deletions.
 
-The scheduler queues one task per waiting export and per due deletion (account_work_due(), IDs
-only). A deletion task carries no person or workspace of its own: erasing the person would
-otherwise cascade-delete the very task row that is running.
+Each scheduler round wipes expired export files, then queues one task per waiting export and per
+due deletion (account_work_due(), IDs only). Both run as careeros_queue: they see every person.
+A deletion task carries no person or workspace of its own: erasing the person would otherwise
+cascade-delete the very task row that is running.
 """
 
 from datetime import UTC, datetime
@@ -21,11 +22,11 @@ EXPORT_KIND = "account.export"
 DELETE_KIND = "account.delete"
 
 
-async def enqueue_due(app_pool: AsyncConnectionPool, queue_pool: AsyncConnectionPool) -> int:
-    async with app_pool.connection() as conn:
-        due = await repo.work_due(conn, service.EXPORT_GIVE_UP)
+async def enqueue_due(queue_pool: AsyncConnectionPool) -> int:
     queued = 0
     async with queue_pool.connection() as conn:
+        await repo.wipe_expired_exports(conn)
+        due = await repo.work_due(conn, service.EXPORT_GIVE_UP)
         for kind, row_id, workspace_id, user_id in due:
             if kind == "export":
                 task = NewTask(EXPORT_KIND, f"export:{row_id}", {}, workspace_id, user_id)
