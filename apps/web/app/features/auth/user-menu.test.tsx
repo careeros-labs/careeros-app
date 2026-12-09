@@ -1,0 +1,41 @@
+import { getGetMeQueryKey } from "@careeros/api-client";
+import { fireEvent, screen } from "@testing-library/react";
+import { HttpResponse, http } from "msw";
+import { useLocation } from "react-router";
+import { describe, expect, it } from "vitest";
+
+import { queryClient } from "./query-client";
+import { ravi, renderRoutes, server } from "./test-setup";
+import { UserMenu } from "./user-menu";
+
+function Where() {
+  const { pathname, search } = useLocation();
+  return <p>At {pathname + search}</p>;
+}
+
+describe("UserMenu", () => {
+  it("Sign out POSTs logout, clears the cache and shows /sign-in", async () => {
+    let loggedOut = 0;
+    server.use(
+      http.get("/api/v1/me", () => HttpResponse.json(ravi)),
+      http.post("/auth/logout", () => {
+        loggedOut += 1;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    renderRoutes(
+      [
+        { path: "/", Component: UserMenu },
+        { path: "/sign-in", Component: Where },
+      ],
+      "/",
+    );
+
+    fireEvent.click(await screen.findByRole("button", { name: "Ravi" }));
+    fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
+
+    expect(await screen.findByText("At /sign-in?signed-out")).toBeTruthy();
+    expect(loggedOut).toBe(1);
+    expect(queryClient.getQueryData(getGetMeQueryKey())).toBeUndefined();
+  });
+});
