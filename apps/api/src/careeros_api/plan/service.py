@@ -19,6 +19,8 @@ from careeros_api.plan.schemas import DayOut, DayTask, FindableOut, PlanIn, Plan
 from careeros_api.platform.db import scoped_tx
 
 LOOK_BACK = timedelta(days=30)  # for the rejection line; longer than any week
+# shortcut: replies and interviews this week only count applications saved or sent in the last 30
+# days (the insights query); give the week its own query if older ones often answer late.
 FINDABLE_EVERY = timedelta(days=14)
 SNOOZE = timedelta(days=7)
 
