@@ -420,7 +420,11 @@ async def test_e4_e11_a_mail_naming_an_id_paper_warns_and_offers_no_draft(
             "I am a recruiter at Microsoft. Are you open to a Data Engineer role? We never ask"
             " for your passport before an offer.",
         ),
-        headers={"Reply-To": "hr@other-domain.example"},
+        headers={
+            "Reply-To": "hr@other-domain.example",
+            "Authentication-Results": "mx.google.com; dkim=none; spf=softfail"
+            " smtp.mailfrom=gmail.com; dmarc=fail (p=NONE) header.from=gmail.com",
+        },
     )
     await run_sync(app_pool, gmail, connected)
     with signed_in_client("ravi@example.com") as client:
@@ -428,8 +432,13 @@ async def test_e4_e11_a_mail_naming_an_id_paper_warns_and_offers_no_draft(
         detail = client.get(f"/api/v1/mail/messages/{item['id']}").json()
     [row] = stored(admin_db)
     assert item["document_mention"] == "passport"
-    assert set(row["sender_flags"]) == {"free_mail_claims_company", "reply_to_differs"}
+    assert set(row["sender_flags"]) == {
+        "free_mail_claims_company",
+        "reply_to_differs",
+        "dmarc_fail",
+    }
     assert signals.FLAG_WORDS["reply_to_differs"] in item["sender_warnings"]
+    assert signals.FLAG_WORDS["dmarc_fail"] in item["sender_warnings"]
     assert not any("other-domain" in w for w in item["sender_warnings"])  # no mail words
     assert not any("draft" in key for key in detail)
     assert item["suggestions"] == []
