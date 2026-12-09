@@ -1,4 +1,12 @@
-import type { EmploymentFact, JobCard, TaxTermsFact } from "@careeros/api-client";
+import type {
+  CitizenshipFact,
+  ClearanceFact,
+  EmploymentFact,
+  ExportControlFact,
+  JobCard,
+  SponsorshipFact,
+  TaxTermsFact,
+} from "@careeros/api-client";
 
 export type TaxTerm = NonNullable<TaxTermsFact["value"]>[number];
 export type EmploymentType = NonNullable<EmploymentFact["value"]>[number];
@@ -27,4 +35,30 @@ export const EMPLOYMENT_LABELS: Record<EmploymentType, string> = {
   part_time: "Part-time",
   temporary: "Temporary",
   internship: "Internship",
+};
+
+type Citizenship = NonNullable<CitizenshipFact["value"]>;
+type Sponsorship = NonNullable<SponsorshipFact["value"]>;
+type Clearance = NonNullable<ClearanceFact["value"]>;
+type ExportControl = NonNullable<ExportControlFact["value"]>;
+
+export const CITIZENSHIP_LABELS: Record<Citizenship, string> = {
+  usc: "US citizens only",
+  usc_gc: "US citizens or green card holders",
+  us_person: "US persons only",
+};
+
+export const SPONSORSHIP_LABELS: Record<Sponsorship, string> = {
+  offered: "Offered",
+  not_offered: "Not offered",
+  unclear: "Unclear",
+};
+
+export const CLEARANCE_LABELS: Record<Clearance, string> = {
+  required: "Required",
+  preferred: "Preferred",
+};
+
+export const EXPORT_CONTROL_LABELS: Record<ExportControl, string> = {
+  mentioned: "Mentioned",
 };
