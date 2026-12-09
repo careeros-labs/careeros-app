@@ -1,10 +1,16 @@
-import { useConnectGmail, useDisconnectMail, useGetMailStatus } from "@careeros/api-client";
+import {
+  useConnectGmail,
+  useDisconnectMail,
+  useGetMailStatus,
+  useSyncMailNow,
+} from "@careeros/api-client";
 import { useState } from "react";
 import { useSearchParams } from "react-router";
 
 import { PrimaryButton, SecondaryButton } from "../../components/button";
 import { Checkbox } from "../../components/checkbox";
 import { errorCode } from "../auth/query-client";
+import { arrivedAgo, useNow } from "../jobs/from-mail";
 
 // Why Google sent the person back without a connection (?mail_error=<code>), in plain words.
 const BACK_FROM_GOOGLE: Record<string, string> = {
@@ -22,6 +28,14 @@ const TRY_AGAIN = "Gmail could not be connected. Try again.";
 
 const since = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 
+function syncProblem(error: unknown): string {
+  if (errorCode(error) === "rate_limited") {
+    return "A sync was asked for less than a minute ago. Try again in a minute.";
+  }
+  if (errorCode(error) === "mail_not_connected") return "Connect Gmail again first.";
+  return "Could not start a sync. Try again.";
+}
+
 function connectProblem(error: unknown): string {
   if (errorCode(error) === "not_allowed") return BACK_FROM_GOOGLE.not_allowed!;
   if (errorCode(error) === "not_configured") return BACK_FROM_GOOGLE.not_configured!;
@@ -38,6 +52,8 @@ export function MailSection() {
   const connect = useConnectGmail({
     mutation: { onSuccess: (answer) => window.location.assign(answer.authorization_url) },
   });
+  const now = useNow();
+  const sync = useSyncMailNow();
   const disconnect = useDisconnectMail({
     mutation: {
       onSuccess: () => {
@@ -60,13 +76,45 @@ export function MailSection() {
       </p>
     );
   } else if (status.data.connected) {
-    const { address, connected_at } = status.data;
+    const { address, connected_at, last_sync_at, needs_reconnect, counts } = status.data;
     body = (
       <>
         <p>
           Connected: <bdi className="font-medium">{address}</bdi>, read only
           {connected_at && `, since ${since.format(new Date(connected_at))}`}.
         </p>
+        {needs_reconnect ? (
+          <>
+            <p role="alert" className="text-danger">
+              Google stopped CareerOS from reading this mailbox (the access was removed or has
+              expired). Connect Gmail again to keep getting jobs from your mail.
+            </p>
+            <PrimaryButton disabled={connect.isPending} onClick={() => connect.mutate()}>
+              {connect.isPending ? "Opening Google…" : "Connect Gmail again"}
+            </PrimaryButton>
+          </>
+        ) : (
+          <>
+            <p>
+              {last_sync_at
+                ? `Last read ${arrivedAgo(last_sync_at, now)}. `
+                : "Not read yet: the first read takes a few minutes. "}
+              {`${counts.jobs} job${counts.jobs === 1 ? "" : "s"} from ${counts.messages} job mail${counts.messages === 1 ? "" : "s"} so far.`}
+            </p>
+            {sync.isSuccess ? (
+              <output>Reading your mail now. New jobs show up on the Jobs page.</output>
+            ) : (
+              <SecondaryButton disabled={sync.isPending} onClick={() => sync.mutate()}>
+                {sync.isPending ? "Asking…" : "Sync now"}
+              </SecondaryButton>
+            )}
+            {sync.isError && (
+              <p role="alert" className="text-danger">
+                {syncProblem(sync.error)}
+              </p>
+            )}
+          </>
+        )}
         {confirming ? (
           <div className="flex flex-col items-start gap-2 rounded-lg border border-line p-3">
             <p>
@@ -121,9 +169,10 @@ export function MailSection() {
         Mail
       </h2>
       <p className="text-muted">
-        Connect Gmail so replies from employers and vendors can show up here. CareerOS asks only to
-        read your mail: it cannot send, change or delete anything. What it reads from Google is used
-        as the Google API Services User Data Policy says, including its Limited Use rules.
+        Connect Gmail so vendor requirements and job alerts from your mail show up as jobs. CareerOS
+        asks only to read your mail: it cannot send, change or delete anything. Only job mail is
+        kept, locked with your own key, for at most 90 days. What it reads from Google is used as
+        the Google API Services User Data Policy says, including its Limited Use rules.
       </p>
       {params.get("mail") === "connected" && <output>Gmail is connected.</output>}
       {backError && (

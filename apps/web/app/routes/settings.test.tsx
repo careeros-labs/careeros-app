@@ -225,6 +225,64 @@ describe("Mail", () => {
     expect(deletes).toEqual(["?delete_data=true"]);
   });
 
+  it("shows the last sync and asks for a sync now", async () => {
+    let syncs = 0;
+    server.use(
+      http.get("/api/v1/mail/status", () =>
+        HttpResponse.json({
+          ...CONNECTED,
+          last_sync_at: new Date(Date.now() - 5.5 * 60_000).toISOString(),
+          counts: { messages: 4, jobs: 3 },
+        }),
+      ),
+      http.post("/api/v1/mail/sync", () => {
+        syncs += 1;
+        return new HttpResponse(null, { status: 202 });
+      }),
+    );
+    open();
+    const section = await screen.findByRole("region", { name: "Mail" });
+    expect(await within(section).findByText(/Last read 5 min ago/)).toBeTruthy();
+    expect(section.textContent).toMatch(/3 jobs from 4 job mails/);
+
+    fireEvent.click(within(section).getByRole("button", { name: "Sync now" }));
+
+    expect(await within(section).findByText(/Reading your mail now/)).toBeTruthy();
+    expect(syncs).toBe(1);
+  });
+
+  it("says when Sync now must wait", async () => {
+    server.use(
+      http.get("/api/v1/mail/status", () => HttpResponse.json(CONNECTED)),
+      http.post("/api/v1/mail/sync", () =>
+        HttpResponse.json({ error: { code: "rate_limited", message: "" } }, { status: 429 }),
+      ),
+    );
+    open();
+    const section = await screen.findByRole("region", { name: "Mail" });
+    expect(await within(section).findByText(/Not read yet/)).toBeTruthy();
+    fireEvent.click(within(section).getByRole("button", { name: "Sync now" }));
+    expect(await within(section).findByRole("alert")).toHaveProperty(
+      "textContent",
+      "A sync was asked for less than a minute ago. Try again in a minute.",
+    );
+  });
+
+  it("asks the person to connect again when Google no longer accepts the connection", async () => {
+    server.use(
+      http.get("/api/v1/mail/status", () =>
+        HttpResponse.json({ ...CONNECTED, needs_reconnect: true }),
+      ),
+    );
+    open();
+    const section = await screen.findByRole("region", { name: "Mail" });
+    expect((await within(section).findByRole("alert")).textContent).toMatch(
+      /Google stopped CareerOS from reading this mailbox/,
+    );
+    expect(within(section).getByRole("button", { name: "Connect Gmail again" })).toBeTruthy();
+    expect(within(section).queryByRole("button", { name: "Sync now" })).toBeNull();
+  });
+
   it("says so when Google sends the person back connected", async () => {
     server.use(http.get("/api/v1/mail/status", () => HttpResponse.json(CONNECTED)));
     open("/settings?mail=connected");
