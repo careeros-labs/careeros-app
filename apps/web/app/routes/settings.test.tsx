@@ -1,14 +1,15 @@
+import type { MailStatusOut } from "@careeros/api-client";
 import { fireEvent, screen, within } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { resetGap, storedGap } from "../lib/rate-gap";
 import { SOURCES } from "../mocks/sources";
-import { renderScreens, server } from "../mocks/test-server";
+import { NO_MAILBOX, renderScreens, server } from "../mocks/test-server";
 import Settings from "./settings";
 
-function open() {
-  return renderScreens({ "/settings": Settings, "/sign-in": () => <h1>Sign in</h1> }, "/settings");
+function open(path = "/settings") {
+  return renderScreens({ "/settings": Settings, "/sign-in": () => <h1>Sign in</h1> }, path);
 }
 
 beforeEach(() => {
@@ -52,7 +53,7 @@ describe("Settings", () => {
 
   it("says in plain words what is coming", async () => {
     open();
-    for (const name of ["Notifications", "Connected email", "Autopilot"]) {
+    for (const name of ["Notifications", "Autopilot"]) {
       const section = await screen.findByRole("region", { name });
       expect(section.textContent).toMatch(/Coming soon/);
     }
@@ -66,7 +67,15 @@ describe("Export", () => {
     const link = within(section).getByRole("link", { name: "Download my applications (CSV)" });
     expect(link.getAttribute("href")).toBe("/api/v1/applications/export.csv");
     expect(link.hasAttribute("download")).toBe(true);
-    expect(section.textContent).toMatch(/opens in Excel/);
+    expect(section.textContent).toMatch(/open in Excel/);
+  });
+
+  it("has a plain download link to one Excel workbook with everything", async () => {
+    open();
+    const section = await screen.findByRole("region", { name: "Export" });
+    const link = within(section).getByRole("link", { name: "Download everything (Excel)" });
+    expect(link.getAttribute("href")).toBe("/api/v1/export/workbook.xlsx");
+    expect(link.hasAttribute("download")).toBe(true);
   });
 });
 
@@ -134,5 +143,106 @@ describe("Pay estimates", () => {
     fireEvent.click(within(section).getByRole("button", { name: "Reset" }));
     expect(storedGap()).toEqual({ min: 15, max: 25 });
     expect(lowest.value).toBe("15");
+  });
+});
+
+describe("Mail", () => {
+  const READONLY = "https://www.googleapis.com/auth/gmail.readonly";
+  const CONNECTED: MailStatusOut = {
+    ...NO_MAILBOX,
+    connected: true,
+    can_connect: true,
+    provider: "google",
+    address: "ravi@example.com",
+    scopes: ["openid", READONLY],
+    connected_at: "2026-12-09T14:05:00Z",
+  };
+
+  it("opens Google's page as a full-page visit when Connect Gmail is pressed", async () => {
+    const google = "https://accounts.google.com/o/oauth2/v2/auth?scope=gmail.readonly";
+    server.use(
+      http.get("/api/v1/mail/status", () =>
+        HttpResponse.json({ ...NO_MAILBOX, can_connect: true }),
+      ),
+      http.post("/api/v1/mail/connect/google", () =>
+        HttpResponse.json({ authorization_url: google }),
+      ),
+    );
+    const assign = vi.spyOn(window.location, "assign").mockImplementation(() => {});
+    open();
+    const section = await screen.findByRole("region", { name: "Mail" });
+    expect(section.textContent).toMatch(/Limited Use/);
+    fireEvent.click(await within(section).findByRole("button", { name: "Connect Gmail" }));
+
+    await vi.waitFor(() => expect(assign).toHaveBeenCalledWith(google));
+    assign.mockRestore();
+  });
+
+  it("says why Connect Gmail did not work", async () => {
+    server.use(
+      http.get("/api/v1/mail/status", () =>
+        HttpResponse.json({ ...NO_MAILBOX, can_connect: true }),
+      ),
+      http.post("/api/v1/mail/connect/google", () =>
+        HttpResponse.json({ error: { code: "not_configured", message: "" } }, { status: 503 }),
+      ),
+    );
+    open();
+    const section = await screen.findByRole("region", { name: "Mail" });
+    fireEvent.click(await within(section).findByRole("button", { name: "Connect Gmail" }));
+    expect(await within(section).findByRole("alert")).toHaveProperty(
+      "textContent",
+      "Connecting Gmail is not set up on this server.",
+    );
+  });
+
+  it("tells a person who may not connect yet, with no button", async () => {
+    open();
+    const section = await screen.findByRole("region", { name: "Mail" });
+    expect(await within(section).findByText(/open only to the founders/)).toBeTruthy();
+    expect(within(section).queryByRole("button", { name: "Connect Gmail" })).toBeNull();
+  });
+
+  it("shows the connected mailbox, then disconnects after a confirm, deleting data when ticked", async () => {
+    let status = CONNECTED;
+    const deletes: string[] = [];
+    server.use(
+      http.get("/api/v1/mail/status", () => HttpResponse.json(status)),
+      http.delete("/api/v1/mail", ({ request }) => {
+        deletes.push(new URL(request.url).search);
+        status = { ...NO_MAILBOX, can_connect: true };
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    open();
+    const section = await screen.findByRole("region", { name: "Mail" });
+    expect(await within(section).findByText("ravi@example.com")).toBeTruthy();
+    expect(section.textContent).toMatch(/read only/);
+
+    fireEvent.click(within(section).getByRole("button", { name: "Disconnect Gmail" }));
+    fireEvent.click(within(section).getByRole("button", { name: "Cancel" }));
+    expect(deletes).toEqual([]);
+
+    fireEvent.click(within(section).getByRole("button", { name: "Disconnect Gmail" }));
+    fireEvent.click(
+      within(section).getByRole("checkbox", { name: "Also delete the mail data CareerOS kept" }),
+    );
+    fireEvent.click(within(section).getByRole("button", { name: "Yes, disconnect" }));
+
+    expect(await within(section).findByRole("button", { name: "Connect Gmail" })).toBeTruthy();
+    expect(deletes).toEqual(["?delete_data=true"]);
+  });
+
+  it("says so when Google sends the person back connected", async () => {
+    server.use(http.get("/api/v1/mail/status", () => HttpResponse.json(CONNECTED)));
+    open("/settings?mail=connected");
+    const section = await screen.findByRole("region", { name: "Mail" });
+    expect(within(section).getByRole("status").textContent).toBe("Gmail is connected.");
+  });
+
+  it("says in plain words why Google sent the person back without a connection", async () => {
+    open("/settings?mail_error=scope_missing");
+    const section = await screen.findByRole("region", { name: "Mail" });
+    expect(within(section).getByRole("alert").textContent).toMatch(/permission to read your mail/);
   });
 });

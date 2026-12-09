@@ -63,6 +63,8 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
         "account_exports": frozenset({"SELECT", "INSERT", "DELETE"}),
         # INSERT and UPDATE are column grants (not listed here): no dates, and only cancelling.
         "account_deletions": frozenset({"SELECT"}),
+        # Connecting again deletes the old row and inserts a new one, so no UPDATE.
+        "mail_accounts": frozenset({"SELECT", "INSERT", "DELETE"}),
         # No DELETE: the ledger is proof. UPDATE (column grant) only for notes and withdrawing.
         "rtr_records": frozenset({"SELECT", "INSERT"}),
         "vendor_records": frozenset({"SELECT", "INSERT"}),
@@ -86,6 +88,7 @@ APP_UPDATABLE_USER_COLUMNS = frozenset({"name", "country", "settings", "last_fee
 # them.
 APP_FUNCTIONS: dict[str, str] = {
     "identity_sign_in": AUTH_ROLE,
+    "identity_account_email": AUTH_ROLE,
     "session_resolve": AUTH_ROLE,
     "magic_link_issue": AUTH_ROLE,
     "magic_link_consume": AUTH_ROLE,

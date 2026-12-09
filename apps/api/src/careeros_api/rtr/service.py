@@ -18,7 +18,6 @@ from uuid import UUID, uuid7
 from psycopg import AsyncConnection
 from psycopg_pool import AsyncConnectionPool
 
-from careeros_api.applications.service import excel_cell
 from careeros_api.identity import Principal
 from careeros_api.jobs.requisitions import norm_company, norm_title
 from careeros_api.network import repo as vendors
@@ -31,6 +30,7 @@ from careeros_api.platform.errors import (
     RtrConflictError,
 )
 from careeros_api.platform.pagination import read_cursor, write_cursor
+from careeros_api.platform.spreadsheet import safe_cell
 from careeros_api.rtr import repo
 from careeros_api.rtr.schemas import RtrCheckIn, RtrCheckOut, RtrIn, RtrListOut, RtrOut, RtrPatch
 
@@ -274,7 +274,7 @@ async def export_csv(pool: AsyncConnectionPool, kek: Kek, who: Principal) -> str
     writer.writerow(CSV_HEADER)
     for rtr in rtrs:
         writer.writerow(
-            excel_cell(value)
+            safe_cell(value)
             for value in (
                 rtr.vendor,
                 rtr.prime_vendor,
