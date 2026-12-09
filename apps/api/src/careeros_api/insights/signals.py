@@ -6,11 +6,10 @@ from collections import defaultdict
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from psycopg.rows import dict_row
 from psycopg_pool import AsyncConnectionPool
 
-from careeros_api.followups.repo import REPLY_EVENT, REPLY_STAGES
 from careeros_api.identity import Principal
+from careeros_api.insights import repo
 from careeros_api.insights.schemas import SignalGroup, SignalName, SignalOutcomesOut, SignalRow
 from careeros_api.insights.service import rate_of
 from careeros_api.jobs.repo import get_job
@@ -19,9 +18,6 @@ from careeros_api.platform.crypto import Kek
 from careeros_api.platform.db import scoped_tx
 from careeros_api.profile import default_preferences
 
-INTERVIEW = ["interview", "offer", "negotiating", "accepted"]
-OFFER = ["offer", "negotiating", "accepted"]
-NOT_SENT = ["saved", "withdrawn"]
 NOTE = (
     "Fit is scored with your profile as it is now, not as it was when you applied. Under 5"
     " applications a group says only how many; under 30 there is no percent."
@@ -54,22 +50,6 @@ TITLES: dict[SignalName, str] = {
     "sponsorship": "Sponsorship in the posting",
     "poster": "Who posted it",
 }
-_SENT = """
-SELECT a.job_id,
-  (a.stage = ANY(%(reply)s) OR t.replied) AS replied,
-  (a.stage = ANY(%(interview)s) OR t.interviewed) AS interviewed,
-  (a.stage = ANY(%(offer)s) OR t.offered) AS offered
-FROM applications a
-JOIN LATERAL (
-  SELECT least(a.applied_at, min(e.at) FILTER (WHERE e.to_stage <> ALL(%(not_sent)s))) AS sent,
-    coalesce(bool_or({reply_event}), false) AS replied,
-    coalesce(bool_or(e.to_stage = ANY(%(interview)s)), false) AS interviewed,
-    coalesce(bool_or(e.to_stage = ANY(%(offer)s)), false) AS offered
-  FROM application_events e
-  WHERE e.workspace_id = a.workspace_id AND e.application_id = a.id
-) t ON true
-WHERE a.workspace_id = %(ws)s AND t.sent >= %(since)s
-""".replace("{reply_event}", REPLY_EVENT)
 
 
 def _signals(row: dict[str, Any], prefs: dict[str, Any] | None) -> dict[str, str]:
@@ -88,19 +68,8 @@ async def signal_outcomes(
     since = datetime.now(UTC) - timedelta(days=days)
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         prefs = await default_preferences(conn, kek, who.workspace_id)
-        async with conn.cursor(row_factory=dict_row) as cur:
-            await cur.execute(
-                _SENT,
-                {
-                    "ws": who.workspace_id,
-                    "since": since,
-                    "reply": list(REPLY_STAGES),
-                    "interview": INTERVIEW,
-                    "offer": OFFER,
-                    "not_sent": NOT_SENT,
-                },
-            )
-            sent = await cur.fetchall()
+        rows = await repo.applications(conn, who.workspace_id, since)
+        sent = [row for row in rows if row["sent"] is not None and row["sent"] >= since]
         # shortcut: one job read per application; a person sends a few hundred at most.
         jobs = {row["job_id"]: await get_job(conn, row["job_id"]) for row in sent}
     tally: dict[str, dict[str, list[int]]] = {s: defaultdict(lambda: [0, 0, 0, 0]) for s in TITLES}
@@ -111,9 +80,9 @@ async def signal_outcomes(
         for signal, value in _signals(job, prefs).items():
             counts = tally[signal][value]
             counts[0] += 1
-            counts[1] += bool(row["replied"])
-            counts[2] += bool(row["interviewed"])
-            counts[3] += bool(row["offered"])
+            counts[1] += row["first_reply_at"] is not None
+            counts[2] += row["interview_at"] is not None
+            counts[3] += row["offer_at"] is not None
     mature = False  # a window ending today is never final
     return SignalOutcomesOut(
         days=days,
