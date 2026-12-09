@@ -2,11 +2,12 @@ from datetime import UTC, datetime
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response
 
 from careeros_api.account import service
 from careeros_api.account.schemas import DeletionOut, ExportOut
 from careeros_api.identity import Principal, signed_in, signed_in_write
+from careeros_api.mail import revoke_grant
 from careeros_api.platform import limits
 from careeros_api.platform.errors import ErrorOut
 
@@ -67,13 +68,16 @@ async def download_export(export_id: UUID, request: Request, who: Reader) -> Res
 
 
 @router.delete("", operation_id="deleteAccount", status_code=202)
-async def delete_account(request: Request, who: Writer) -> DeletionOut:
+async def delete_account(request: Request, who: Writer, background: BackgroundTasks) -> DeletionOut:
     """Everything you own is erased at due_at (30 days from now) unless you cancel first. Asking
     again returns the same request. Needs a sign-in from the last 10 minutes (403
     reauth_required)."""
     state = request.app.state
     await service.require_recent_sign_in(state.pool, who, datetime.now(UTC))
-    return await service.request_deletion(state.pool, state.kek, state.google_http, who)
+    deletion = await service.request_deletion(state.pool, who)
+    # After the answer is sent: Google never holds up the 202 (a cancel means reconnecting Gmail).
+    background.add_task(revoke_grant, state.pool, state.kek, state.google_http, who)
+    return deletion
 
 
 @router.get("/deletion", operation_id="getAccountDeletion")

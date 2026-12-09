@@ -7,6 +7,7 @@ People are made fresh for each test (never Ravi), because the deletion really er
 import json
 import logging
 import time
+from collections.abc import MutableMapping
 from datetime import datetime, timedelta
 from typing import Any
 from urllib.parse import parse_qsl
@@ -521,7 +522,7 @@ async def test_co_mail_01_account_erase_skips_google_when_the_token_no_longer_op
     assert rows_left(admin_db, user_id) == (0, 0)
 
 
-async def test_co_mail_01_asking_to_delete_answers_202_fast_when_google_hangs(
+async def test_co_mail_01_a_hanging_google_revoke_is_given_up_after_the_wait(
     app_pool: AsyncConnectionPool, world: World, caplog: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(mail_service, "REVOKE_WAIT", 0.2)
@@ -535,3 +536,74 @@ async def test_co_mail_01_asking_to_delete_answers_202_fast_when_google_hangs(
     warned = [r for r in caplog.records if r.getMessage() == "mail.revoke_failed"]
     assert [r.__dict__["user_id"] for r in warned] == [str(user_id)]
     assert "fake-refresh-lina-6" not in caplog.text
+
+
+def timed_delete(client: TestClient) -> tuple[int, float, float]:
+    """DELETE /api/v1/me through the bare app (the test client waits for background work before
+    it returns): the status, seconds until the answer was fully sent, seconds until all was done."""
+    cookie = "; ".join(f"{name}={value}" for name, value in client.cookies.items())
+    scope = {
+        "type": "http",
+        "asgi": {"version": "3.0"},
+        "http_version": "1.1",
+        "method": "DELETE",
+        "scheme": "https",
+        "path": "/api/v1/me",
+        "raw_path": b"/api/v1/me",
+        "root_path": "",
+        "query_string": b"",
+        "server": ("testserver", 443),
+        "client": ("127.0.0.1", 50000),
+        "headers": [
+            (b"host", b"testserver"),
+            (b"cookie", cookie.encode()),
+            (b"x-csrf-token", client.headers["X-CSRF-Token"].encode()),
+        ],
+    }
+    seen: dict[str, Any] = {}
+
+    async def run_app() -> float:
+        answered = anyio.Event()
+        asked = False
+
+        async def receive() -> dict[str, Any]:
+            nonlocal asked
+            if not asked:
+                asked = True
+                return {"type": "http.request", "body": b"", "more_body": False}
+            await answered.wait()
+            return {"type": "http.disconnect"}
+
+        async def send(message: MutableMapping[str, Any]) -> None:
+            if message["type"] == "http.response.start":
+                seen["status"] = message["status"]
+            elif not message.get("more_body", False):
+                seen["answered_at"] = time.monotonic()
+                answered.set()
+
+        started = time.monotonic()
+        await client.app(scope, receive, send)
+        return started
+
+    assert client.portal is not None
+    started = client.portal.call(run_app)
+    return seen["status"], seen["answered_at"] - started, time.monotonic() - started
+
+
+async def test_co_mail_01_asking_to_delete_answers_before_google_does(
+    app_pool: AsyncConnectionPool, world: World, caplog: Any
+) -> None:
+    caplog.set_level(logging.DEBUG)
+    google, revoked = fake_google(slow=3)
+    with signed_in_client(fresh_email(), google_http=google) as client:
+        user_id, workspace_id = me(client)
+        who = Principal(user_id=user_id, workspace_id=workspace_id, session_hash=b"")
+        await mail_service.save(
+            app_pool, KEK, who, "lina@example.com", ["gmail.readonly"], "fake-refresh-lina-7"
+        )
+        status, answered_after, done_after = timed_delete(client)
+    assert status == 202
+    assert answered_after < 1
+    assert done_after >= 3
+    assert revoked == ["fake-refresh-lina-7"]
+    assert "mail.revoke_failed" not in caplog.text
