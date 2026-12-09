@@ -2,7 +2,7 @@ import { expect, test as base, type BrowserContext, type Page } from "@playwrigh
 import { createHash } from "node:crypto";
 import path from "node:path";
 import { SAMPLE_SNAPSHOT } from "../lib/sample-profile";
-import { ATS_CASES, COPY_ONLY, JOB_PAGE } from "./ats-pages";
+import { ATS_CASES, COPY_ONLY, EMBEDDED, JOB_PAGE } from "./ats-pages";
 
 // The test build (`pnpm build:e2e`): the same code, except that the sign-in window is replaced by
 // a plain request to the authorize address, because Playwright cannot drive Chrome's window.
@@ -15,6 +15,8 @@ const PAGES: Record<string, string> = {
   [JOB_PAGE.url]: JOB_PAGE.html,
   "https://careers.example.com/apply": ATS_CASES[0]?.html ?? "",
   [COPY_ONLY.url]: COPY_ONLY.html,
+  [EMBEDDED.url]: EMBEDDED.html,
+  ...EMBEDDED.frames,
 };
 
 const s256 = (verifier: string) => createHash("sha256").update(verifier).digest("base64url");
@@ -167,4 +169,26 @@ export async function openInFront(context: BrowserContext, url: string) {
   await page.goto(url);
   await page.bringToFront();
   return page;
+}
+
+/** Waits until the worker knows `count` ATS frames in some tab (each frame says "ready" on load). */
+export async function waitForFormFrames(context: BrowserContext, count = 1) {
+  const worker = context.serviceWorkers()[0];
+  if (!worker) throw new Error("no extension worker");
+  await expect
+    .poll(() =>
+      worker.evaluate(async () => {
+        // Runs inside the extension's worker, where `chrome` exists; this file has no types for it.
+        type Session = { get(keys: null): Promise<Record<string, object | undefined>> };
+        const { chrome } = globalThis as unknown as { chrome: { storage: { session: Session } } };
+        const all = await chrome.storage.session.get(null);
+        return Math.max(
+          0,
+          ...Object.entries(all)
+            .filter(([key]) => key.startsWith("fillFrames:"))
+            .map(([, frames]) => Object.keys(frames ?? {}).length),
+        );
+      }),
+    )
+    .toBeGreaterThanOrEqual(count);
 }

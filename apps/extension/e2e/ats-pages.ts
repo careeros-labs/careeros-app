@@ -176,3 +176,22 @@ export const JOB_PAGE = {
     url: "https://boards.greenhouse.io/examplebank/jobs/4242",
   })}</script><h1>Data Engineer</h1>`,
 };
+
+const EMBED_URL = "https://job-boards.greenhouse.io/embed/job_app?for=examplebank&token=4242";
+const WIDGET_URL = "https://widgets.example.net/chat";
+
+/** A company's own career page with the application form in an ATS iframe, plus a chat widget. */
+export const EMBEDDED = {
+  url: "https://careers.example.com/jobs/4242",
+  formUrl: EMBED_URL,
+  widgetUrl: WIDGET_URL,
+  html: `<!doctype html><title>Data Engineer at Example Bank</title><h1>Data Engineer</h1>
+<label for="alerts">Email for job alerts</label><input id="alerts" type="email" autocomplete="email">
+<iframe id="application" title="Application" src="${EMBED_URL}" width="900" height="1000"></iframe>
+<iframe id="chat" title="Chat" src="${WIDGET_URL}" width="300" height="200"></iframe>`,
+  frames: {
+    [EMBED_URL]: ATS_CASES[0]?.html ?? "",
+    [WIDGET_URL]: `<!doctype html><label for="em">Email</label><input id="em" type="email" autocomplete="email">`,
+  },
+  filled: ATS_CASES[0]?.filled ?? {},
+};

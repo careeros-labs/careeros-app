@@ -1,8 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { MatchPattern } from "wxt/utils/match-patterns";
-import { ATS_HOSTS } from "./ats-hosts";
+import { ATS_HOSTS, isAtsUrl } from "./ats-hosts";
 
-const matched = (url: string) => ATS_HOSTS.some((host) => new MatchPattern(host).includes(url));
+// Chrome's matching (as WXT models it), and our own check of frame addresses, must agree.
+const matched = (url: string) => {
+  const chrome = ATS_HOSTS.some((host) => new MatchPattern(host).includes(url));
+  expect(isAtsUrl(url)).toBe(chrome);
+  return chrome;
+};
 
 describe("ATS_HOSTS", () => {
   it.each([

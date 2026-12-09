@@ -8,12 +8,30 @@ import { showPanel } from "../lib/panel";
 
 export default defineContentScript({
   matches: ATS_HOSTS,
+  // Forms are often embedded in an iframe on a company's own page; only ATS frames match.
+  allFrames: true,
   main() {
     const worker = browser.runtime.getURL("/background.js");
+    // Tells the worker this frame has a form we fill, and when the user last clicked into it, so
+    // one Fill click fills the frame the user means. The browser adds which frame is asking.
+    let lastActive = 0;
+    const announce = (event: "ready" | "active") =>
+      void browser.runtime.sendMessage({ type: "fill-frame", event }).catch(() => undefined);
+    const onActive = () => {
+      if (Date.now() - lastActive < 2_000) return;
+      lastActive = Date.now();
+      announce("active");
+    };
+    announce("ready");
+    document.addEventListener("pointerdown", onActive, true);
+    document.addEventListener("focusin", onActive, true);
+
     browser.runtime.onMessage.addListener((message: unknown, sender) => {
-      // Profile values come only from our background worker, once per Fill click; the page itself
-      // cannot reach this listener. They live only in this call and the closed panel.
+      // Profile values come only from our background worker, once per Fill click, to this exact
+      // document; the page itself cannot reach this listener. They live only in this call and
+      // the closed panel.
       if (sender.id !== browser.runtime.id || sender.url !== worker) return undefined;
+      if (isPing(message)) return Promise.resolve(true);
       const request = fillRequest(message);
       if (!request) return undefined;
       return loadSwitches(browser.storage.local).then((switches) => {
@@ -24,6 +42,12 @@ export default defineContentScript({
     });
   },
 });
+
+const isPing = (message: unknown) =>
+  typeof message === "object" &&
+  message !== null &&
+  "type" in message &&
+  message.type === "fill-ping";
 
 function fillRequest(message: unknown): FillMessage | null {
   if (typeof message !== "object" || message === null) return null;

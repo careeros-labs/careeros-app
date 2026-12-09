@@ -48,11 +48,15 @@ describe("profileFromSnapshot", () => {
 
 describe("filling on the user's click", () => {
   let server: ReturnType<typeof fakeApi>;
-  const sendToTab = vi.fn<(tabId: number, message: unknown) => Promise<unknown>>();
+  const FRAME = { frameId: 3, documentId: "doc-a" };
+  const findFrame = vi.fn<(tabId: number) => Promise<typeof FRAME | "ask" | null>>();
+  const sendToFrame =
+    vi.fn<(tabId: number, frame: unknown, message: unknown) => Promise<unknown>>();
   const storageSet = vi.fn<(items: object) => Promise<void>>();
   const fill = (message: object = { tabId: 7 }, sender: object = popup, sample?: object) =>
     fillReply({ type: "fill-page", ...message }, sender, EXTENSION_URL, server.auth, {
-      sendToTab,
+      findFrame,
+      sendToFrame,
       ...(sample ? { sample: { profile: sample, label: "Sample data" } } : {}),
     });
   const snapshotCalls = () =>
@@ -66,7 +70,8 @@ describe("filling on the user's click", () => {
     vi.stubGlobal("chrome", {
       storage: { local: { set: storageSet }, session: { set: storageSet } },
     });
-    sendToTab.mockReset().mockResolvedValue({ fields: 3 });
+    findFrame.mockReset().mockResolvedValue(FRAME);
+    sendToFrame.mockReset().mockResolvedValue({ fields: 3 });
     storageSet.mockReset();
   });
   afterEach(() => {
@@ -81,8 +86,9 @@ describe("filling on the user's click", () => {
     await expect(fill()).resolves.toEqual({ ok: true });
     expect(snapshotCalls()).toHaveLength(1);
     expect(snapshotCalls()[0]?.headers.get("authorization")).toBe("Bearer access-1");
-    expect(sendToTab).toHaveBeenCalledTimes(1);
-    expect(sendToTab).toHaveBeenCalledWith(7, { type: "fill-page", profile: MEERA });
+    expect(sendToFrame).toHaveBeenCalledTimes(1);
+    expect(findFrame).toHaveBeenCalledWith(7);
+    expect(sendToFrame).toHaveBeenCalledWith(7, FRAME, { type: "fill-page", profile: MEERA });
     // Nothing is kept: the next click asks the API again.
     await fill();
     expect(snapshotCalls()).toHaveLength(2);
@@ -99,7 +105,7 @@ describe("filling on the user's click", () => {
   it("asks to sign in, without calling the API, when signed out", async () => {
     await expect(fill()).resolves.toEqual({ ok: false, error: "Sign in to fill forms" });
     expect(server.api.calls).toEqual([]);
-    expect(sendToTab).not.toHaveBeenCalled();
+    expect(sendToFrame).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -119,7 +125,7 @@ describe("filling on the user's click", () => {
       await server.ask("sign-in");
       server.api.snapshotAnswers.push(answer);
       await expect(fill()).resolves.toEqual({ ok: false, error });
-      expect(sendToTab).not.toHaveBeenCalled();
+      expect(sendToFrame).not.toHaveBeenCalled();
     },
   );
 
@@ -134,18 +140,32 @@ describe("filling on the user's click", () => {
 
   it("gives the popup the values to copy when the tab has no form we fill", async () => {
     await server.ask("sign-in");
-    sendToTab.mockRejectedValueOnce(new Error("Receiving end does not exist."));
+    findFrame.mockResolvedValueOnce(null);
     await expect(fill()).resolves.toEqual({
       ok: false,
       error: FILL_MESSAGES.notAts,
       profile: MEERA,
     });
+    sendToFrame.mockRejectedValueOnce(new Error("Receiving end does not exist."));
+    await expect(fill()).resolves.toMatchObject({ ok: false, error: FILL_MESSAGES.notAts });
+  });
+
+  it("asks which form to fill when the page has several, before reading the profile", async () => {
+    await server.ask("sign-in");
+    findFrame.mockResolvedValueOnce("ask");
+    await expect(fill()).resolves.toEqual({
+      ok: false,
+      error:
+        "This page has more than one application form. Click into the one to fill, then click Fill again.",
+    });
+    expect(snapshotCalls()).toEqual([]);
+    expect(sendToFrame).not.toHaveBeenCalled();
   });
 
   it("uses the built-in sample in development builds, with its label, through the same path", async () => {
     await expect(fill({ tabId: 7 }, popup, { firstName: "Ravi" })).resolves.toEqual({ ok: true });
     expect(server.api.calls).toEqual([]);
-    expect(sendToTab).toHaveBeenCalledWith(7, {
+    expect(sendToFrame).toHaveBeenCalledWith(7, FRAME, {
       type: "fill-page",
       profile: { firstName: "Ravi" },
       label: "Sample data",
@@ -157,7 +177,10 @@ describe("filling on the user's click", () => {
     await expect(fill({ tabId: 7 }, contentScript)).resolves.toBe(undefined);
     await expect(fill({ tabId: "7" })).resolves.toBe(undefined);
     await expect(
-      fillReply({ type: "save-job" }, popup, EXTENSION_URL, server.auth, { sendToTab }),
+      fillReply({ type: "save-job" }, popup, EXTENSION_URL, server.auth, {
+        findFrame,
+        sendToFrame,
+      }),
     ).resolves.toBe(undefined);
     expect(snapshotCalls()).toEqual([]);
   });
