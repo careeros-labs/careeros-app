@@ -91,6 +91,10 @@ UNKNOWN = [
     "Is it true that you are not over 18 years of age?",
     "Aren't you authorized to work in the United States?",
     "You don't need sponsorship, right?",
+    "Are you a non-citizen of the United States?",
+    "Are you a non-US citizen?",
+    "Are you under 18 years of age?",
+    "Do you lack authorization to work in the United States?",
     "Are you no longer willing to relocate?",
     "Do you identify as not a protected veteran?",
     # Another country, or a country the form does not name: the person's US answers do not fit.

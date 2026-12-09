@@ -71,7 +71,7 @@ _ASKS_AUTH = re.compile(r"\bare you (legally |currently )*(authori[sz]ed|eligibl
 
 # Negations and statement frames, in cleaned form ("isn't" becomes "isn t").
 _NEGATED = re.compile(
-    r"\b(not|no longer|never|neither|nor|unable|cannot|without|\w+n t"
+    r"\b(not|no longer|never|neither|nor|unable|cannot|without|non|under|lacks?|\w+n t"
     r"|is it true that|i am|i have|i do|i confirm)\b"
 )
 # (key, pattern), first match wins. Order matters: never-filled questions first, then legal ones.
