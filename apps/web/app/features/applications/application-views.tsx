@@ -14,37 +14,44 @@ type ViewProps = {
 export function ApplicationsTable({ items, onMoved }: ViewProps) {
   const [now] = useState(() => new Date());
   return (
-    <table className="w-full border-separate border-spacing-y-1 text-left">
-      <thead className="text-small text-muted">
-        <tr>
-          <th className="px-3 py-2 font-medium">Job</th>
-          <th className="px-3 py-2 font-medium">Company</th>
-          <th className="px-3 py-2 font-medium">Stage</th>
-          <th className="px-3 py-2 font-medium">Changed</th>
-        </tr>
-      </thead>
-      <tbody>
-        {items.map((application) => (
-          <tr key={application.id} className="bg-surface">
-            <td className="rounded-l-2xl px-3 py-2">
-              {/* dir="auto" isolates the outside text like <bdi> does. */}
-              <Link to={`/jobs/${application.job.id}`} dir="auto" className="font-medium underline">
-                {application.job.title}
-              </Link>
-            </td>
-            <td className="px-3 py-2">
-              <bdi>{application.job.company_name ?? "Not stated"}</bdi>
-            </td>
-            <td className="px-3 py-2">
-              <StageSelect application={application} onMoved={onMoved} />
-            </td>
-            <td className="rounded-r-2xl px-3 py-2 text-small text-muted">
-              {daysAgo(application.stage_changed_at, now)}
-            </td>
+    // On a narrow screen the table scrolls inside its own box, never the whole page (WCAG 1.4.10 allows it for tables).
+    <div className="overflow-x-auto">
+      <table className="w-full border-separate border-spacing-y-1 text-left">
+        <thead className="text-small text-muted">
+          <tr>
+            <th className="px-3 py-2 font-medium">Job</th>
+            <th className="px-3 py-2 font-medium">Company</th>
+            <th className="px-3 py-2 font-medium">Stage</th>
+            <th className="px-3 py-2 font-medium">Changed</th>
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {items.map((application) => (
+            <tr key={application.id} className="bg-surface">
+              <td className="rounded-l-2xl px-3 py-2">
+                {/* dir="auto" isolates the outside text like <bdi> does. */}
+                <Link
+                  to={`/jobs/${application.job.id}`}
+                  dir="auto"
+                  className="font-medium underline"
+                >
+                  {application.job.title}
+                </Link>
+              </td>
+              <td className="px-3 py-2">
+                <bdi>{application.job.company_name ?? "Not stated"}</bdi>
+              </td>
+              <td className="px-3 py-2">
+                <StageSelect application={application} onMoved={onMoved} />
+              </td>
+              <td className="rounded-r-2xl px-3 py-2 text-small text-muted">
+                {daysAgo(application.stage_changed_at, now)}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
