@@ -11,7 +11,11 @@ const [meUrl] = getGetMeQueryKey();
 // Any 401 means the session ended: ask /me again so the sign-in guard sends the user to /sign-in.
 // When /me itself answers 401, drop its old answer (a failed refetch keeps it), so no screen still
 // thinks the user is signed in; asking /me again here would ask forever.
+// A 403 acceptance_required (new terms) asks /me again too, so the sign-in guard shows the questions.
 function onSessionEnded(error: unknown, query?: Query<unknown, unknown>) {
+  if (errorCode(error) === "acceptance_required") {
+    return void queryClient.invalidateQueries({ queryKey: getGetMeQueryKey() });
+  }
   if (errorCode(error) !== "unauthenticated") return;
   if (query?.queryKey[0] === meUrl) query.setState({ data: undefined, dataUpdatedAt: 0 });
   else void queryClient.invalidateQueries({ queryKey: getGetMeQueryKey() });

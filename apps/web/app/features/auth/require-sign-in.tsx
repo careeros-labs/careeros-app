@@ -2,6 +2,7 @@ import { useGetMe } from "@careeros/api-client";
 import type { ReactNode } from "react";
 import { Navigate, useLocation } from "react-router";
 
+import { AcceptanceScreen } from "./acceptance";
 import { errorCode } from "./query-client";
 
 /** Shows its children only to a signed-in user; everyone else goes to /sign-in. */
@@ -13,7 +14,8 @@ export function RequireSignIn({ children }: { children: ReactNode }) {
   if (errorCode(me.error) === "unauthenticated") {
     return <Navigate to={`/sign-in?next=${encodeURIComponent(pathname + search)}`} replace />;
   }
-  if (me.data) return children;
+  // Nothing else shows, and nothing else asks the API, until the sign-up questions are answered.
+  if (me.data) return me.data.needs_acceptance ? <AcceptanceScreen /> : children;
   if (me.isError) {
     return (
       <main className="p-6">

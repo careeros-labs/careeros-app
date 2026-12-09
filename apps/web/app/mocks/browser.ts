@@ -1,4 +1,5 @@
 import type {
+  AcceptanceIn,
   ApplicationCreateIn,
   ApplicationOut,
   ApplicationUpdateIn,
@@ -21,6 +22,15 @@ const JOBS = [...TEST_JOBS, CONTRACT_JOB];
 
 // Saved jobs live only in this page's memory, so a reload starts empty.
 const saved = new Map<string, ApplicationOut>();
+
+// An e2e test sets this key to start as a new person who still has to accept the terms.
+const NEW_PERSON = "careeros.mock.new-person";
+let accepted = localStorage.getItem(NEW_PERSON) !== "1";
+// Signed in until Sign out; a reload signs in again.
+let signedIn = true;
+const NOTICE = "draft-2026-12";
+// Like the API: until accepted, every other /api/v1 route answers 403.
+const OPEN_ROUTES = ["/api/v1/health", "/api/v1/me", "/api/v1/me/acceptance"];
 
 let profiles: ProfileOut[] = [];
 let preferences: PreferencesOutput | null = null;
@@ -63,17 +73,39 @@ function withApplication(job: JobDetail): JobDetail {
 
 // Fake API for `VITE_API_MOCKS=1 pnpm dev` and the e2e tests. Fictional data only.
 export const worker = setupWorker(
+  http.all("/api/v1/*", ({ request }) => {
+    if (accepted || OPEN_ROUTES.includes(new URL(request.url).pathname)) return;
+    const error = { code: "acceptance_required", message: "Accept the terms first." };
+    return HttpResponse.json({ error }, { status: 403 });
+  }),
+  http.post("/api/v1/me/acceptance", async ({ request }) => {
+    const body = (await request.json()) as AcceptanceIn;
+    if (body.terms_version !== NOTICE || body.privacy_version !== NOTICE) {
+      const details = { terms_version: NOTICE, privacy_version: NOTICE };
+      const error = { code: "validation_failed", message: "The terms changed.", details };
+      return HttpResponse.json({ error }, { status: 422 });
+    }
+    accepted = true;
+    localStorage.removeItem(NEW_PERSON);
+    return new HttpResponse(null, { status: 204 });
+  }),
+  http.post("/auth/logout", () => {
+    signedIn = false;
+    return new HttpResponse(null, { status: 204 });
+  }),
   http.get("/api/v1/health", () => HttpResponse.json<Health>({ status: "ok", version: "mock" })),
   http.get("/api/v1/me", () =>
-    HttpResponse.json<MeOut>({
-      id: "0193b0a0-0000-7000-8000-000000000001",
-      email: "ravi@example.com",
-      name: "Ravi",
-      role: "member",
-      workspace_id: "0193b0a0-0000-7000-8000-000000000002",
-      flags: { jobs: true, tracker: true, profile: true },
-      needs_acceptance: false,
-    }),
+    signedIn
+      ? HttpResponse.json<MeOut>({
+          id: "0193b0a0-0000-7000-8000-000000000001",
+          email: "ravi@example.com",
+          name: "Ravi",
+          role: "member",
+          workspace_id: "0193b0a0-0000-7000-8000-000000000002",
+          flags: { jobs: true, tracker: true, profile: true },
+          needs_acceptance: !accepted,
+        })
+      : HttpResponse.json({ error: { code: "unauthenticated", message: "" } }, { status: 401 }),
   ),
   // shortcut: only the text and tax-term filters work here; the real API does the rest.
   http.get("/api/v1/jobs/search", ({ request }) => {
