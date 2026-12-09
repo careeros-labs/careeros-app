@@ -2350,6 +2350,23 @@ export interface PreferencesOutput {
   workplace?: PreferencesOutputWorkplace;
 }
 
+export interface PrepStep {
+  detail: string;
+  minutes: number;
+  step: string;
+}
+
+/**
+ * A prep plan sized to the time the person has. While the round is on, `hidden` is true and
+ * the plan is empty: CareerOS gives no help during a real interview.
+ */
+export interface PrepOut {
+  ask_them: string[];
+  hidden: boolean;
+  minutes: number;
+  steps: PrepStep[];
+}
+
 /**
  * Why nothing new was prepared, if so
  */
@@ -3648,6 +3665,21 @@ export type ListRemindersParams = {
   /** Default: 60 days from today */
   before?: string | null;
 };
+
+export type GetInterviewPrepParams = {
+  /** The time you have to prepare: 10, 30, 60 or 180 */
+  minutes: GetInterviewPrepMinutes;
+};
+
+export type GetInterviewPrepMinutes = typeof GetInterviewPrepMinutes[keyof typeof GetInterviewPrepMinutes];
+
+
+export const GetInterviewPrepMinutes = {
+  NUMBER_10: 10,
+  NUMBER_30: 30,
+  NUMBER_60: 60,
+  NUMBER_180: 180,
+} as const;
 
 export type ListRtrsParams = {
   status?: ListRtrsStatus;
@@ -13631,6 +13663,140 @@ export const useUpdateInterviewRound = <TError = ErrorOut,
       > => {
       return useMutation(getUpdateInterviewRoundMutationOptions(options), queryClient);
     }
+
+export const getGetInterviewPrepUrl = (roundId: string,
+    params: GetInterviewPrepParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/rounds/${roundId}/prep?${stringifiedParams}` : `/api/v1/rounds/${roundId}/prep`
+}
+
+/**
+ * Fixed prep steps that add up to the time chosen, and questions to ask them, by round type.
+ * Empty with `hidden` while the round is on.
+ * @summary Get Prep
+ */
+export const getInterviewPrep = async (roundId: string,
+    params: GetInterviewPrepParams, options?: Parameters<typeof apiFetch>[1]): Promise<PrepOut> => {
+
+  return apiFetch<PrepOut>(getGetInterviewPrepUrl(roundId,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetInterviewPrepQueryKey = (roundId: string,
+    params?: GetInterviewPrepParams,) => {
+    return [
+    `/api/v1/rounds/${roundId}/prep`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetInterviewPrepQueryOptions = <TData = Awaited<ReturnType<typeof getInterviewPrep>>, TError = ErrorOut>(roundId: string,
+    params: GetInterviewPrepParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInterviewPrep>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetInterviewPrepQueryKey(roundId,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getInterviewPrep>>> = ({ signal }) => getInterviewPrep(roundId,params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: roundId !== null && roundId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getInterviewPrep>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetInterviewPrepQueryResult = NonNullable<Awaited<ReturnType<typeof getInterviewPrep>>>
+export type GetInterviewPrepQueryError = ErrorOut
+
+
+/**
+ * Fixed prep steps that add up to the time chosen, and questions to ask them, by round type.
+ * Empty with `hidden` while the round is on.
+ * @summary Get Prep
+ */
+export function useGetInterviewPrep<TData = Awaited<ReturnType<typeof getInterviewPrep>>, TError = ErrorOut>(
+ roundId: string,
+    params: GetInterviewPrepParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInterviewPrep>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getInterviewPrep>>,
+          TError,
+          Awaited<ReturnType<typeof getInterviewPrep>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Fixed prep steps that add up to the time chosen, and questions to ask them, by round type.
+ * Empty with `hidden` while the round is on.
+ * @summary Get Prep
+ */
+export function useGetInterviewPrep<TData = Awaited<ReturnType<typeof getInterviewPrep>>, TError = ErrorOut>(
+ roundId: string,
+    params: GetInterviewPrepParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInterviewPrep>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getInterviewPrep>>,
+          TError,
+          Awaited<ReturnType<typeof getInterviewPrep>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Fixed prep steps that add up to the time chosen, and questions to ask them, by round type.
+ * Empty with `hidden` while the round is on.
+ * @summary Get Prep
+ */
+export function useGetInterviewPrep<TData = Awaited<ReturnType<typeof getInterviewPrep>>, TError = ErrorOut>(
+ roundId: string,
+    params: GetInterviewPrepParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInterviewPrep>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Fixed prep steps that add up to the time chosen, and questions to ask them, by round type.
+ * Empty with `hidden` while the round is on.
+ * @summary Get Prep
+ */
+export function useGetInterviewPrep<TData = Awaited<ReturnType<typeof getInterviewPrep>>, TError = ErrorOut>(
+ roundId: string,
+    params: GetInterviewPrepParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInterviewPrep>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetInterviewPrepQueryOptions(roundId,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getListRtrsUrl = (params?: ListRtrsParams,) => {
   const normalizedParams = new URLSearchParams();

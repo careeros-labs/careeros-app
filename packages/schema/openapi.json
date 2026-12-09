@@ -6184,6 +6184,64 @@
         "title": "Preferences",
         "type": "object"
       },
+      "PrepOut": {
+        "description": "A prep plan sized to the time the person has. While the round is on, `hidden` is true and\nthe plan is empty: CareerOS gives no help during a real interview.",
+        "properties": {
+          "ask_them": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Ask Them",
+            "type": "array"
+          },
+          "hidden": {
+            "title": "Hidden",
+            "type": "boolean"
+          },
+          "minutes": {
+            "title": "Minutes",
+            "type": "integer"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/PrepStep"
+            },
+            "title": "Steps",
+            "type": "array"
+          }
+        },
+        "required": [
+          "minutes",
+          "hidden",
+          "steps",
+          "ask_them"
+        ],
+        "title": "PrepOut",
+        "type": "object"
+      },
+      "PrepStep": {
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "minutes": {
+            "title": "Minutes",
+            "type": "integer"
+          },
+          "step": {
+            "title": "Step",
+            "type": "string"
+          }
+        },
+        "required": [
+          "minutes",
+          "step",
+          "detail"
+        ],
+        "title": "PrepStep",
+        "type": "object"
+      },
       "PrepareOut": {
         "properties": {
           "items": {
@@ -20583,6 +20641,125 @@
           }
         },
         "summary": "Update Round",
+        "tags": [
+          "interviews"
+        ]
+      }
+    },
+    "/api/v1/rounds/{round_id}/prep": {
+      "get": {
+        "description": "Fixed prep steps that add up to the time chosen, and questions to ask them, by round type.\nEmpty with `hidden` while the round is on.",
+        "operationId": "getInterviewPrep",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "round_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Round Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The time you have to prepare: 10, 30, 60 or 180",
+            "in": "query",
+            "name": "minutes",
+            "required": true,
+            "schema": {
+              "description": "The time you have to prepare: 10, 30, 60 or 180",
+              "enum": [
+                10,
+                30,
+                60,
+                180
+              ],
+              "title": "Minutes",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrepOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Prep",
         "tags": [
           "interviews"
         ]
