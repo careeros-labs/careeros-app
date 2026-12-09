@@ -290,7 +290,8 @@ def _where(filters: JobFilters) -> tuple[sql.Composable, list[object]]:
         parts.append(sql.SQL("f.facts->'workplace'->>'value' = ANY(%s)"))
         params.append(list(filters.workplace))
     if filters.employment_type:
-        parts.append(sql.SQL("f.facts->'employment_type'->>'value' = ANY(%s)"))
+        # A board field is stored as one string, types read from the text as a list; ?| finds both.
+        parts.append(sql.SQL("f.facts->'employment_type'->'value' ?| %s"))
         params.append(list(filters.employment_type))
     if filters.tax_terms:
         parts.append(

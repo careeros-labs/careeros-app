@@ -72,6 +72,19 @@ async def test_co_srch_02_filters(
     assert titles(body) == expected
 
 
+async def test_co_ing_10_the_type_filter_finds_types_read_from_the_text(
+    ingest_pool: AsyncConnectionPool, world: World
+) -> None:
+    marker = await seed(ingest_pool, analyst_text="SQL. Part-time role, 20 hours a week.")
+    with signed_in_client("ravi@example.com") as client:
+        body = client.get(
+            "/api/v1/jobs/search", params={"q": marker, "employment_type": "part_time"}
+        ).json()
+    assert titles(body) == ["Data Analyst"]
+    assert body["items"][0]["employment_type"]["value"] == ["part_time"]
+    assert body["items"][0]["level"]["value"] is None
+
+
 async def test_co_srch_01_pages_with_a_cursor(
     ingest_pool: AsyncConnectionPool, world: World
 ) -> None:
