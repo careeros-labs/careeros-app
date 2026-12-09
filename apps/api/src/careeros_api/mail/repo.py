@@ -26,8 +26,9 @@ class Account:
     id: UUID
     refresh_token: str = field(repr=False)
     history_id: str | None
-    pending_ids: list[str]  # still to read, oldest first
+    pending_ids: list[str]  # new mail from history still to read, oldest first
     pending_history_id: str | None  # where history_id moves once none are left
+    backfill_ids: list[str] = field(default_factory=list)  # older mail still to read
 
 
 @dataclass(frozen=True)
@@ -40,7 +41,8 @@ async def account(conn: AsyncConnection, kek: Kek, who: Scope) -> Account | None
     """The mailbox to sync, or None when there is none, it is paused, it needs a reconnect, or its
     token can no longer be opened (then it is marked as needing a reconnect)."""
     cur = await conn.execute(
-        "SELECT id, token_enc, history_id, pending_ids, pending_history_id FROM mail_accounts"
+        "SELECT id, token_enc, history_id, pending_ids, pending_history_id, backfill_ids"
+        " FROM mail_accounts"
         " WHERE workspace_id = %s AND user_id = %s AND NOT needs_reconnect AND NOT paused",
         (who.workspace_id, who.user_id),
     )
@@ -56,7 +58,7 @@ async def account(conn: AsyncConnection, kek: Kek, who: Scope) -> Account | None
             conn, who, {"result": "reconnect", "at": datetime.now(UTC).isoformat()}
         )
         return None
-    return Account(row[0], token, row[2], list(row[3]), row[4])
+    return Account(row[0], token, row[2], list(row[3]), row[4], list(row[5]))
 
 
 async def paused(conn: AsyncConnection, who: Scope) -> bool:
@@ -95,14 +97,16 @@ async def progress(
     run: dict[str, Any],
     *,
     finished: bool,
+    backfill: list[str],
     listed: int | None = None,
 ) -> None:
-    """Saves what is left to read; history_id moves only when nothing is left. A run that Gmail
-    stopped (finished=False) keeps last_sync_at as it was. listed: how many a new 12-month
-    listing found; kept until nothing is left, to show how far reading older mail has got."""
+    """Saves what is left to read: left = new mail from history (history_id moves once none of
+    it is left), backfill = older mail. A run that Gmail stopped (finished=False) keeps
+    last_sync_at as it was. listed: how many a new 12-month listing found; kept until no older
+    mail is left, to show how far reading it has got."""
     await conn.execute(
-        "UPDATE mail_accounts SET pending_ids = %(left)s,"
-        " backfill_total = CASE WHEN %(done)s THEN NULL"
+        "UPDATE mail_accounts SET pending_ids = %(left)s, backfill_ids = %(backfill)s,"
+        " backfill_total = CASE WHEN cardinality(%(backfill)s::text[]) = 0 THEN NULL"
         "  ELSE coalesce(%(listed)s::int, backfill_total) END,"
         " pending_history_id = CASE WHEN %(done)s THEN NULL ELSE %(next)s END,"
         " history_id = CASE WHEN %(done)s THEN %(next)s ELSE history_id END,"
@@ -115,6 +119,7 @@ async def progress(
             "next": next_history_id or None,
             "finished": finished,
             "listed": listed,
+            "backfill": backfill,
             "run": Jsonb(run),
             "ws": who.workspace_id,
             "user": who.user_id,

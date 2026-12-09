@@ -375,8 +375,8 @@ async def test_co_mail_quota_still_busy_keeps_what_was_read_and_retries_later(
 
     assert len(stored(admin_db)) == 1
     row = account(admin_db)
-    assert (row["history_id"], row["last_sync_at"]) == (None, None)
-    assert (row["pending_ids"], row["pending_history_id"]) == ([busy], "1000")
+    assert (row["history_id"], row["last_sync_at"]) == ("1000", None)
+    assert (row["backfill_ids"], row["pending_ids"]) == ([busy], [])
     assert row["last_run"]["result"] == "busy"
 
     gmail.busy.clear()
@@ -403,7 +403,10 @@ async def test_co_mail_one_run_reads_at_most_the_cap_oldest_first_and_the_next_c
 
     assert gmail.fulls() == ids[:3]
     assert len(stored(admin_db)) == 3
-    assert (account(admin_db)["history_id"], account(admin_db)["pending_ids"]) == (None, ids[3:])
+    assert (account(admin_db)["history_id"], account(admin_db)["backfill_ids"]) == (
+        "1000",
+        ids[3:],
+    )
     await run_sync(app_pool, gmail, connected, cap=3)
     assert gmail.fulls() == ids
     assert account(admin_db)["history_id"] == "1000"
@@ -425,16 +428,16 @@ async def test_co_mail_b1_no_job_mail_is_lost_past_the_cap(
     jobs.append(vendor(4, 0))  # the newest
     assert len(gmail.newest_first) == 449
 
-    histories = []
+    left = []
     for _ in range(3):
         await run_sync(app_pool, gmail, connected)
-        histories.append(account(admin_db)["history_id"])
+        left.append(len(account(admin_db)["backfill_ids"]))
 
-    assert histories == [None, None, "1000"]  # moves only when nothing is left over
+    assert left == [249, 49, 0]
     assert {r["provider_id"] for r in stored(admin_db)} == set(jobs)
     assert len(gmail.lists()) == 1  # listed once; the next runs carry on from the saved ids
     assert len(gmail.metas()) == 449
-    assert account(admin_db)["pending_ids"] == []
+    assert account(admin_db)["backfill_ids"] == []
 
 
 async def test_co_mail_b1_history_past_the_cap_is_read_in_batches_too(
@@ -478,8 +481,8 @@ async def test_co_mail_backfill_reads_a_year_over_several_runs_and_shows_progres
         progress.append((older_mail(), account(admin_db)["history_id"]))
 
     assert progress == [
-        ({"read": 3, "total": 7}, None),
-        ({"read": 6, "total": 7}, None),
+        ({"read": 3, "total": 7}, "1000"),
+        ({"read": 6, "total": 7}, "1000"),
         (None, "1000"),
     ]
     assert len(gmail.lists()) == 1
@@ -494,6 +497,42 @@ async def test_co_mail_backfill_reads_a_year_over_several_runs_and_shows_progres
     assert [p for p, _ in gmail.calls if p == "/history"] == ["/history"]
     assert gmail.fulls() == [new]
     assert older_mail() is None
+
+
+async def test_co_mail_new_mail_during_a_backfill_is_read_in_the_next_run(
+    app_pool: AsyncConnectionPool, connected: Person, gmail: FakeGmail, admin_db: str
+) -> None:
+    now = datetime.now(UTC)
+    old = []
+    for month in range(11, 4, -1):
+        msg = requirement("Sam Lee <sam@quickhire.example>", "pipe", rate=f"${50 + month}/hr C2C")
+        old.append(gmail.add(msg, received=now - timedelta(days=30 * month)))
+    await run_sync(app_pool, gmail, connected, cap=3)
+    assert account(admin_db)["history_id"] == "1000"  # taken when the year was listed
+    invite = Message(
+        "Lee Park <lee@juniper.example>",
+        "Interview invitation: Data Engineer",
+        now,
+        "We would like to invite you to an interview next week.",
+    )
+    new = gmail.add(invite)
+    gmail.added, gmail.history_id = [new], "1100"
+    before = len(gmail.metas())
+
+    await run_sync(app_pool, gmail, connected, cap=3)
+
+    assert gmail.metas()[before:] == [new, old[3], old[4]]  # new mail first, then older mail
+    assert account(admin_db)["history_id"] == "1100"  # moves although older mail is left
+    assert account(admin_db)["backfill_ids"] == old[5:]
+    gmail.added = []
+    for _ in range(2):
+        start = len(gmail.metas())
+        await run_sync(app_pool, gmail, connected, cap=3)
+        assert len(gmail.metas()) - start <= 3
+    assert {r["provider_id"] for r in stored(admin_db)} == {*old, new}
+    row = account(admin_db)
+    assert (row["backfill_ids"], row["backfill_total"], row["history_id"]) == ([], None, "1100")
+    assert len(gmail.lists()) == 1
 
 
 async def test_co_mail_drafts_are_never_listed_or_read(

@@ -81,7 +81,7 @@ async def status(pool: AsyncConnectionPool, settings: Settings, who: Principal) 
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         cur = await conn.execute(
             "SELECT provider, address, scopes, connected_at, last_sync_at, needs_reconnect,"
-            " paused, last_run, keep_days, backfill_total, cardinality(pending_ids)"
+            " paused, last_run, keep_days, backfill_total, cardinality(backfill_ids)"
             " FROM mail_accounts WHERE workspace_id = %s AND user_id = %s",
             (who.workspace_id, who.user_id),
         )

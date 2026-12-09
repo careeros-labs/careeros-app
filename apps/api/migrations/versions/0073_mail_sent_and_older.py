@@ -4,8 +4,11 @@
   at all; its from_address is who it went to, the other side of the talk). Existing rows are
   received mail. The (workspace, user, from_address, received_at) index finds the last contact
   with an address for each listed mail.
-- mail_accounts.backfill_total: how many mails a 12-month listing found, kept until all are read,
-  so Settings shows how far reading older mail has got. Empty when there is none left.
+- mail_accounts.backfill_ids: the 12-month listing still to read, oldest first, apart from
+  pending_ids (new mail from history), so new mail is read first in every run and the history id
+  moves while older mail is still being read. backfill_total: how many the listing found, kept
+  until all are read, so Settings shows how far reading older mail has got. mail_syncs_due() now
+  also counts a mailbox with backfill ids left as due.
 - mail_accounts.keep_days: how long kept job mail stays, counted from when CareerOS stored it
   (created_at, so a year-old mail read today gets the whole time). Empty = until the person
   deletes it, the default; 90 or 365 when they chose that. mail_forget_old() now deletes only for
@@ -14,7 +17,7 @@
   wider check is added NOT VALID here and validated in 0074.
 - The new indexes on mail_messages are built under the ACCESS EXCLUSIVE lock that ALTER TABLE
   already holds until commit; the table holds one row per kept job mail per person.
-- Only careeros_notify may replace its own function, so it is made as careeros_notify.
+- Only careeros_notify may replace its own functions, so they are made as careeros_notify.
 """
 
 from alembic import op
@@ -35,10 +38,11 @@ CREATE INDEX mail_messages_contact_idx
 CREATE INDEX mail_messages_created_idx ON mail_messages (created_at);
 
 ALTER TABLE mail_accounts
+  ADD COLUMN backfill_ids text[] NOT NULL DEFAULT '{}' CHECK (cardinality(backfill_ids) <= 20000),
   ADD COLUMN backfill_total int CHECK (backfill_total BETWEEN 0 AND 20000),
   ADD COLUMN keep_days int CHECK (keep_days IN (90, 365));
-GRANT UPDATE (backfill_total, keep_days) ON mail_accounts TO careeros_app;
-GRANT SELECT (keep_days) ON mail_accounts TO careeros_notify;
+GRANT UPDATE (backfill_ids, backfill_total, keep_days) ON mail_accounts TO careeros_app;
+GRANT SELECT (backfill_ids, keep_days) ON mail_accounts TO careeros_notify;
 GRANT SELECT (workspace_id, user_id, created_at) ON mail_messages TO careeros_notify;
 
 -- Replaced at once by a wider check in the same transaction: every old value still passes.
@@ -49,6 +53,17 @@ ALTER TABLE mail_suggestions ADD CONSTRAINT mail_suggestions_proposed_stage_chec
 
 GRANT CREATE ON SCHEMA public TO careeros_notify;
 SET LOCAL ROLE careeros_notify;
+CREATE OR REPLACE FUNCTION mail_syncs_due(p_every_minutes int)
+RETURNS TABLE (workspace_id uuid, user_id uuid)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+  SELECT a.workspace_id, a.user_id FROM mail_accounts a
+  WHERE NOT a.needs_reconnect AND NOT a.paused
+    AND (a.last_sync_at IS NULL
+         OR a.sync_requested_at > a.last_sync_at
+         OR cardinality(a.pending_ids) > 0
+         OR cardinality(a.backfill_ids) > 0
+         OR a.last_sync_at <= now() - make_interval(mins => p_every_minutes))
+$$;
 CREATE OR REPLACE FUNCTION mail_forget_old() RETURNS int
 LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path = public, pg_temp AS $$
   WITH gone AS (DELETE FROM mail_messages m USING mail_accounts a
