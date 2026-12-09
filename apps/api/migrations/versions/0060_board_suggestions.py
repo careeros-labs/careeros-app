@@ -2,9 +2,9 @@
 
 Nothing is fetched. admin_board_links() groups the links of every job by their first path part
 and returns only boards that public jobs already point at: a board only a private capture names
-would tell an admin where someone is applying. Private saves may only add to a count; their
-titles and links never leave the function. Dismissals are shared by the team and read and
-written only through the admin functions.
+would tell an admin where someone is applying. Private saves add to a board's count only when
+3 or more workspaces saved there; their titles and links never leave the function. Dismissals
+are shared by the team and read and written only through the admin functions.
 """
 
 from alembic import op
@@ -44,11 +44,18 @@ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
 BEGIN
   PERFORM admin_only();
   RETURN QUERY
-  SELECT p.prefix, count(DISTINCT p.id), count(DISTINCT p.id) FILTER (WHERE p.is_public),
+  -- Saves count only when at least 3 different workspaces saved there: a smaller number could
+  -- point at one person, so it never leaves this function.
+  SELECT p.prefix,
+         count(DISTINCT p.id) FILTER (WHERE p.is_public)
+           + CASE WHEN count(DISTINCT p.owner_workspace_id) >= 3
+                  THEN count(DISTINCT p.id) FILTER (WHERE NOT p.is_public) ELSE 0 END,
+         count(DISTINCT p.id) FILTER (WHERE p.is_public),
          -- one public job for both: the same order picks the same row
          (array_agg(p.title ORDER BY p.link) FILTER (WHERE p.is_public))[1],
          (array_agg(p.link ORDER BY p.link) FILTER (WHERE p.is_public))[1]
-    FROM (SELECT j.id, j.title, l.link, j.owner_workspace_id IS NULL AS is_public,
+    FROM (SELECT j.id, j.title, l.link, j.owner_workspace_id,
+                 j.owner_workspace_id IS NULL AS is_public,
                  substring(l.link FROM '^https://[^/?#]+(?:/[a-zA-Z]{2}-[a-zA-Z]{2})?(?:/[^/?#]*)?')
                    AS prefix
             FROM jobs j CROSS JOIN LATERAL (VALUES (j.url), (j.apply_url)) AS l(link)
@@ -56,7 +63,7 @@ BEGIN
    WHERE p.prefix IS NOT NULL
    GROUP BY p.prefix
   HAVING count(DISTINCT p.id) FILTER (WHERE p.is_public) > 0
-   ORDER BY count(DISTINCT p.id) DESC, p.prefix
+   ORDER BY count(DISTINCT p.id) FILTER (WHERE p.is_public) DESC, p.prefix
    LIMIT 500;
 END $$;
 

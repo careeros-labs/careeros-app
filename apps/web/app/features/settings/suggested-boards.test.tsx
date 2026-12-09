@@ -34,11 +34,11 @@ describe("Suggested boards", () => {
     openAsAdmin();
     const items = await within(await suggested()).findAllByRole("listitem");
     expect(items).toHaveLength(2);
-    expect(items[0]!.textContent).toMatch(/Samlabs.*lever.*3 jobs link here.*2 public/);
-    expect(within(items[0]!).getByRole("link", { name: "Data Analyst (Contract)" })).toBeTruthy();
-    expect(items[1]!.textContent).toMatch(
-      /2 jobs link here: 1 public, 1 saved by people \(not shown\)/,
+    expect(items[0]!.textContent).toMatch(
+      /Samlabs.*lever.*5 jobs link here: 2 public, 3 saved by people \(not shown\)/,
     );
+    expect(within(items[0]!).getByRole("link", { name: "Data Analyst (Contract)" })).toBeTruthy();
+    expect(items[1]!.textContent).toMatch(/1 job links here: 1 public\.\s*For example/);
   });
 
   it("adds a suggested board through the normal add, with the guessed name", async () => {

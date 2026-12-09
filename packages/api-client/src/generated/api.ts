@@ -1846,9 +1846,9 @@ export interface SourceSuggestion {
   example_title: string | null;
   /** That public job's link */
   example_url: string | null;
-  /** Jobs whose link points at this board */
+  /** Public jobs linking here, plus saves when 3+ people saved */
   jobs: number;
-  /** Of those, public jobs (at least 1; the rest: saves) */
+  /** Public jobs whose link points at this board (1 or more) */
   public_jobs: number;
   reader: string;
   /** The board's link, ready for addSource */
@@ -2525,8 +2525,8 @@ export const getListSourceSuggestionsUrl = () => {
 }
 
 /**
- * Boards we do not read yet that public jobs' links point at (people's saves only add to
- * the count, never shown). Nothing is fetched; add one with addSource.
+ * Boards we do not read yet that public jobs' links point at; people's saves add to the
+ * count only when 3 or more people saved there. Nothing is fetched; add one with addSource.
  * @summary List Source Suggestions
  */
 export const listSourceSuggestions = async ( options?: Parameters<typeof apiFetch>[1]): Promise<SourceSuggestion[]> => {
@@ -2574,8 +2574,8 @@ export type ListSourceSuggestionsQueryError = ErrorOut
 
 
 /**
- * Boards we do not read yet that public jobs' links point at (people's saves only add to
- * the count, never shown). Nothing is fetched; add one with addSource.
+ * Boards we do not read yet that public jobs' links point at; people's saves add to the
+ * count only when 3 or more people saved there. Nothing is fetched; add one with addSource.
  * @summary List Source Suggestions
  */
 export function useListSourceSuggestions<TData = Awaited<ReturnType<typeof listSourceSuggestions>>, TError = ErrorOut>(
@@ -2589,8 +2589,8 @@ export function useListSourceSuggestions<TData = Awaited<ReturnType<typeof listS
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * Boards we do not read yet that public jobs' links point at (people's saves only add to
- * the count, never shown). Nothing is fetched; add one with addSource.
+ * Boards we do not read yet that public jobs' links point at; people's saves add to the
+ * count only when 3 or more people saved there. Nothing is fetched; add one with addSource.
  * @summary List Source Suggestions
  */
 export function useListSourceSuggestions<TData = Awaited<ReturnType<typeof listSourceSuggestions>>, TError = ErrorOut>(
@@ -2604,8 +2604,8 @@ export function useListSourceSuggestions<TData = Awaited<ReturnType<typeof listS
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * Boards we do not read yet that public jobs' links point at (people's saves only add to
- * the count, never shown). Nothing is fetched; add one with addSource.
+ * Boards we do not read yet that public jobs' links point at; people's saves add to the
+ * count only when 3 or more people saved there. Nothing is fetched; add one with addSource.
  * @summary List Source Suggestions
  */
 export function useListSourceSuggestions<TData = Awaited<ReturnType<typeof listSourceSuggestions>>, TError = ErrorOut>(
@@ -2613,8 +2613,8 @@ export function useListSourceSuggestions<TData = Awaited<ReturnType<typeof listS
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * Boards we do not read yet that public jobs' links point at (people's saves only add to
- * the count, never shown). Nothing is fetched; add one with addSource.
+ * Boards we do not read yet that public jobs' links point at; people's saves add to the
+ * count only when 3 or more people saved there. Nothing is fetched; add one with addSource.
  * @summary List Source Suggestions
  */
 export function useListSourceSuggestions<TData = Awaited<ReturnType<typeof listSourceSuggestions>>, TError = ErrorOut>(

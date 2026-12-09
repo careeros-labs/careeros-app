@@ -73,7 +73,7 @@ def test_co_src_04_links_to_boards_we_do_not_read_are_suggested(
         owner=world.meera.workspace_id,
         title=PRIVATE_TITLE,
     )
-    # A board public jobs already show: Meera's capture there only adds to the count.
+    # A board public jobs already show: one capture there is too few to count (fewer than 3).
     job(admin_db, f"https://example.com/{m}/3", f"https://jobs.ashbyhq.com/ash{m}/3", title="SRE")
     job(
         admin_db,
@@ -100,7 +100,7 @@ def test_co_src_04_links_to_boards_we_do_not_read_are_suggested(
     assert mine(lina, f"wd{m}") == []
     ashby = mine(lina, f"ash{m}")
     assert len(ashby) == 1
-    assert (ashby[0]["jobs"], ashby[0]["public_jobs"]) == (2, 1)
+    assert (ashby[0]["jobs"], ashby[0]["public_jobs"]) == (1, 1)  # the 1 save stays hidden
     assert ashby[0]["example_title"] == "SRE"
     assert ashby[0]["example_url"] == f"https://jobs.ashbyhq.com/ash{m}/3"
     response = lina.get(SUGGESTIONS)
@@ -167,3 +167,22 @@ async def test_co_adm_04_the_app_cannot_read_dismissals_directly(
     with pytest.raises(psycopg.errors.InsufficientPrivilege):
         async with scoped_tx(app_pool, user_id=ravi.user_id, workspace_id=ravi.workspace_id) as c:
             await c.execute("SELECT url FROM board_suggestion_dismissals")
+
+
+def test_co_src_04_saves_are_counted_only_from_three_people_up(
+    lina: TestClient, admin_db: str
+) -> None:
+    m = uuid7().hex[-8:]
+    job(admin_db, f"https://example.com/{m}/0", f"https://jobs.lever.co/three{m}/0")
+    with psycopg.connect(admin_db, autocommit=True) as conn:
+        spaces = [
+            conn.execute(
+                "INSERT INTO workspaces (kind, name) VALUES ('personal', %s) RETURNING id", (name,)
+            ).fetchone()
+            for name in ("Arjun", "Priya", "Sam")
+        ]
+    for n, space in enumerate(spaces, start=1):
+        assert space is not None
+        job(admin_db, f"https://jobs.lever.co/three{m}/{n}", owner=space[0], title=PRIVATE_TITLE)
+    found = mine(lina, f"three{m}")
+    assert (found[0]["jobs"], found[0]["public_jobs"]) == (4, 1)

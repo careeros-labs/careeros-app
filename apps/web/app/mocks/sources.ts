@@ -58,13 +58,13 @@ export const SYSTEM_HEALTH: SystemHealth = {
   oldest_waiting_at: "2026-12-09T07:55:00Z",
 };
 
-// Boards we do not read yet that job links point at. Public jobs always show the board.
+// Boards we do not read yet that job links point at. Saves count only from 3 people up.
 export const SUGGESTIONS: SourceSuggestion[] = [
   {
     url: "https://jobs.lever.co/samlabs",
     reader: "lever",
     company_guess: "Samlabs",
-    jobs: 3,
+    jobs: 5,
     public_jobs: 2,
     example_title: "Data Analyst (Contract)",
     example_url: "https://jobs.lever.co/samlabs/1",
@@ -73,7 +73,7 @@ export const SUGGESTIONS: SourceSuggestion[] = [
     url: "https://priya.wd5.myworkdayjobs.com/External",
     reader: "workday",
     company_guess: "Priya",
-    jobs: 2,
+    jobs: 1,
     public_jobs: 1,
     example_title: "QA Engineer",
     example_url: "https://priya.wd5.myworkdayjobs.com/External/job/1",

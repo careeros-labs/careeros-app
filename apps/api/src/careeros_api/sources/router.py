@@ -71,8 +71,8 @@ async def add_source(
 
 @admin_router.get("/sources/suggestions", operation_id="listSourceSuggestions")
 async def list_source_suggestions(request: Request, who: AdminReader) -> list[SourceSuggestion]:
-    """Boards we do not read yet that public jobs' links point at (people's saves only add to
-    the count, never shown). Nothing is fetched; add one with addSource."""
+    """Boards we do not read yet that public jobs' links point at; people's saves add to the
+    count only when 3 or more people saved there. Nothing is fetched; add one with addSource."""
     return await service.suggest_sources(request.app.state.pool, who)
 
 

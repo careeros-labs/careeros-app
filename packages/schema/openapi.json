@@ -4675,12 +4675,12 @@
             "title": "Example Url"
           },
           "jobs": {
-            "description": "Jobs whose link points at this board",
+            "description": "Public jobs linking here, plus saves when 3+ people saved",
             "title": "Jobs",
             "type": "integer"
           },
           "public_jobs": {
-            "description": "Of those, public jobs (at least 1; the rest: saves)",
+            "description": "Public jobs whose link points at this board (1 or more)",
             "title": "Public Jobs",
             "type": "integer"
           },
@@ -5784,7 +5784,7 @@
     },
     "/api/v1/admin/sources/suggestions": {
       "get": {
-        "description": "Boards we do not read yet that public jobs' links point at (people's saves only add to\nthe count, never shown). Nothing is fetched; add one with addSource.",
+        "description": "Boards we do not read yet that public jobs' links point at; people's saves add to the\ncount only when 3 or more people saved there. Nothing is fetched; add one with addSource.",
         "operationId": "listSourceSuggestions",
         "responses": {
           "200": {

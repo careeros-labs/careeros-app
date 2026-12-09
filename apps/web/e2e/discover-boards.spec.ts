@@ -13,7 +13,7 @@ test("Lina adds one suggested board and dismisses another", async ({ page }) => 
   const suggested = page.getByRole("region", { name: "Suggested boards" });
   await expect(suggested.getByRole("listitem")).toHaveCount(2);
   await expect(
-    suggested.getByText("2 jobs link here: 1 public, 1 saved by people (not shown).", {
+    suggested.getByText("5 jobs link here: 2 public, 3 saved by people (not shown).", {
       exact: false,
     }),
   ).toBeVisible();
