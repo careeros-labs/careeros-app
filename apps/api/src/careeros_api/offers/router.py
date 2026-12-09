@@ -27,6 +27,7 @@ from careeros_api.offers.schemas import (
 )
 from careeros_api.platform.errors import ErrorOut, IdempotencyKeyRequiredError
 from careeros_api.platform.pagination import DEFAULT_LIMIT, MAX_LIMIT
+from careeros_api.platform.versions import IfMatch, wanted_version
 
 router = APIRouter(
     prefix="/api/v1",
@@ -165,25 +166,46 @@ async def list_contracts(
 
 
 @contracts_router.get("/{contract_id}", operation_id="getContract")
-async def get_contract(contract_id: UUID, request: Request, who: Reader) -> ContractOut:
-    return await contracts.get_contract(request.app.state.pool, who, contract_id)
+async def get_contract(
+    contract_id: UUID, request: Request, response: Response, who: Reader
+) -> ContractOut:
+    found = await contracts.get_contract(request.app.state.pool, who, contract_id)
+    return _tagged(response, found)
 
 
 @contracts_router.patch("/{contract_id}", operation_id="updateContract")
 async def update_contract(
-    contract_id: UUID, body: ContractPatch, request: Request, who: Writer
+    contract_id: UUID,
+    body: ContractPatch,
+    request: Request,
+    response: Response,
+    who: Writer,
+    if_match: IfMatch = None,
 ) -> ContractOut:
-    """Mark it ended, cut early or converted, with an optional reason."""
-    return await contracts.update(request.app.state.pool, who, contract_id, body)
+    """Mark it ended, cut early or converted, with an optional reason. If-Match (optional for now):
+    an older version gives 409 conflict."""
+    changed = await contracts.update(
+        request.app.state.pool, who, contract_id, body, wanted_version(if_match)
+    )
+    return _tagged(response, changed)
 
 
 @contracts_router.post("/{contract_id}/extensions", operation_id="extendContract", status_code=201)
 async def extend_contract(
-    contract_id: UUID, body: ExtensionIn, request: Request, who: Writer
+    contract_id: UUID,
+    body: ExtensionIn,
+    request: Request,
+    response: Response,
+    who: Writer,
+    if_match: IfMatch = None,
 ) -> ContractOut:
     """A new end date (later than the current one), and a new rate when it changes. Each extension
-    is kept as its own row. 422 when the contract has ended or the date is not later."""
-    return await contracts.extend(request.app.state.pool, who, contract_id, body)
+    is kept as its own row. 422 when the contract has ended or the date is not later. If-Match
+    (optional for now): an older version gives 409 conflict."""
+    changed = await contracts.extend(
+        request.app.state.pool, who, contract_id, body, wanted_version(if_match)
+    )
+    return _tagged(response, changed)
 
 
 reminders_router = APIRouter(
@@ -217,7 +239,22 @@ async def get_contract_terms(contract_id: UUID, request: Request, who: Reader) -
 
 @contracts_router.patch("/{contract_id}/terms", operation_id="updateContractTerms")
 async def update_contract_terms(
-    contract_id: UUID, body: TermsPatch, request: Request, who: Writer
+    contract_id: UUID,
+    body: TermsPatch,
+    request: Request,
+    response: Response,
+    who: Writer,
+    if_match: IfMatch = None,
 ) -> TermsOut:
-    """Set the state of one or more items; the others stay as they were."""
-    return await terms.update_terms(request.app.state.pool, who, contract_id, body)
+    """Set the state of one or more items; the others stay as they were. If-Match is the
+    contract's version (optional for now): an older one gives 409 conflict."""
+    changed = await terms.update_terms(
+        request.app.state.pool, who, contract_id, body, wanted_version(if_match)
+    )
+    return _tagged(response, changed)
+
+
+def _tagged[T: (ContractOut, TermsOut)](response: Response, answer: T) -> T:
+    """The version as an ETag, to send back as If-Match with the next change."""
+    response.headers["ETag"] = f'"{answer.version}"'
+    return answer

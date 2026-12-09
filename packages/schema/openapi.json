@@ -1315,6 +1315,11 @@
             },
             "title": "Vendor Chain",
             "type": "array"
+          },
+          "version": {
+            "description": "Send it back as If-Match; it grows by 1 per change",
+            "title": "Version",
+            "type": "integer"
           }
         },
         "required": [
@@ -1329,7 +1334,8 @@
           "status",
           "net_days",
           "created_at",
-          "undo_until"
+          "undo_until",
+          "version"
         ],
         "title": "ContractOut",
         "type": "object"
@@ -6998,6 +7004,17 @@
       },
       "RtrCheckOut": {
         "properties": {
+          "avoid_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avoid Reason"
+          },
           "blocked": {
             "description": "A holder has the same job or opening: logging another vendor is refused",
             "title": "Blocked",
@@ -7014,6 +7031,12 @@
             },
             "title": "Conflicts",
             "type": "array"
+          },
+          "vendor_avoided": {
+            "default": false,
+            "description": "The user marked this vendor avoid; a warning, never a block",
+            "title": "Vendor Avoided",
+            "type": "boolean"
           }
         },
         "required": [
@@ -8209,6 +8232,11 @@
             "description": "Items marked ask",
             "title": "To Ask",
             "type": "integer"
+          },
+          "version": {
+            "description": "The contract's version; send it back as If-Match",
+            "title": "Version",
+            "type": "integer"
           }
         },
         "required": [
@@ -8216,7 +8244,8 @@
           "items",
           "checked",
           "to_ask",
-          "note"
+          "note",
+          "version"
         ],
         "title": "TermsOut",
         "type": "object"
@@ -8581,6 +8610,11 @@
             ],
             "title": "Submitted On"
           },
+          "version": {
+            "description": "Send it back as If-Match; it grows by 1 per change",
+            "title": "Version",
+            "type": "integer"
+          },
           "week_start": {
             "format": "date",
             "title": "Week Start",
@@ -8601,7 +8635,8 @@
           "approved_on",
           "status",
           "working_days_waiting",
-          "created_at"
+          "created_at",
+          "version"
         ],
         "title": "TimesheetOut",
         "type": "object"
@@ -10698,7 +10733,7 @@
         ]
       },
       "patch": {
-        "description": "Mark it ended, cut early or converted, with an optional reason.",
+        "description": "Mark it ended, cut early or converted, with an optional reason. If-Match (optional for now):\nan older version gives 409 conflict.",
         "operationId": "updateContract",
         "parameters": [
           {
@@ -10709,6 +10744,25 @@
               "format": "uuid",
               "title": "Contract Id",
               "type": "string"
+            }
+          },
+          {
+            "description": "The ETag you loaded, e.g. \"3\"; an older one gives 409. Optional for now.",
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 20,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The ETag you loaded, e.g. \"3\"; an older one gives 409. Optional for now.",
+              "title": "If-Match"
             }
           }
         ],
@@ -10800,7 +10854,7 @@
     },
     "/api/v1/contracts/{contract_id}/extensions": {
       "post": {
-        "description": "A new end date (later than the current one), and a new rate when it changes. Each extension\nis kept as its own row. 422 when the contract has ended or the date is not later.",
+        "description": "A new end date (later than the current one), and a new rate when it changes. Each extension\nis kept as its own row. 422 when the contract has ended or the date is not later. If-Match\n(optional for now): an older version gives 409 conflict.",
         "operationId": "extendContract",
         "parameters": [
           {
@@ -10811,6 +10865,25 @@
               "format": "uuid",
               "title": "Contract Id",
               "type": "string"
+            }
+          },
+          {
+            "description": "The ETag you loaded, e.g. \"3\"; an older one gives 409. Optional for now.",
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 20,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The ETag you loaded, e.g. \"3\"; an older one gives 409. Optional for now.",
+              "title": "If-Match"
             }
           }
         ],
@@ -10992,7 +11065,7 @@
         ]
       },
       "patch": {
-        "description": "Set the state of one or more items; the others stay as they were.",
+        "description": "Set the state of one or more items; the others stay as they were. If-Match is the\ncontract's version (optional for now): an older one gives 409 conflict.",
         "operationId": "updateContractTerms",
         "parameters": [
           {
@@ -11003,6 +11076,25 @@
               "format": "uuid",
               "title": "Contract Id",
               "type": "string"
+            }
+          },
+          {
+            "description": "The ETag you loaded, e.g. \"3\"; an older one gives 409. Optional for now.",
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 20,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The ETag you loaded, e.g. \"3\"; an older one gives 409. Optional for now.",
+              "title": "If-Match"
             }
           }
         ],
@@ -18726,6 +18818,106 @@
         ]
       }
     },
+    "/api/v1/rtr/export.csv": {
+      "get": {
+        "description": "Every RTR of the workspace with its text and notes, for the user's own records. Times are\nUTC. A cell that starts with = + - @, a tab or a line break gets a leading ' so Excel never\nruns it.",
+        "operationId": "exportRtrs",
+        "responses": {
+          "200": {
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Every RTR as CSV (UTF-8 with BOM, CRLF), newest signed first"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Export Rtrs",
+        "tags": [
+          "rtr"
+        ]
+      }
+    },
     "/api/v1/rtr/{rtr_id}": {
       "get": {
         "operationId": "getRtr",
@@ -19819,7 +20011,7 @@
         ]
       },
       "patch": {
-        "description": "422 when approved_on would be set without submitted_on, or before it.",
+        "description": "422 when approved_on would be set without submitted_on, or before it. If-Match (optional\nfor now): an older version gives 409 conflict.",
         "operationId": "updateTimesheet",
         "parameters": [
           {
@@ -19830,6 +20022,25 @@
               "format": "uuid",
               "title": "Timesheet Id",
               "type": "string"
+            }
+          },
+          {
+            "description": "The ETag you loaded, e.g. \"3\"; an older one gives 409. Optional for now.",
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 20,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The ETag you loaded, e.g. \"3\"; an older one gives 409. Optional for now.",
+              "title": "If-Match"
             }
           }
         ],

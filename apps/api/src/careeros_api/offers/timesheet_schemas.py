@@ -38,6 +38,7 @@ class TimesheetOut(BaseModel):
     )
     working_days_waiting: int = Field(description="Since submitting, while not approved; else 0")
     created_at: datetime
+    version: int = Field(description="Send it back as If-Match; it grows by 1 per change")
 
 
 class TimesheetListOut(BaseModel):

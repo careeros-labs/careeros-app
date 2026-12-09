@@ -283,3 +283,27 @@ def test_co_met_02_replied_by_day_never_flips_once_counted() -> None:
     assert replied_by(answered, same_day, 7).rate.denominator == 0
     assert replied_by(answered, next_day, 7).rate.numerator == 1
     assert replied_by(waiting, next_day, 7).rate.numerator == 0
+
+
+def test_co_met_01_a_logged_reply_counts_as_a_reply(admin_db: str) -> None:
+    """ "They replied" from the timeline is a reply even when the stage did not change."""
+    email = new_email()
+    with signed_in_client(email) as client:
+        with psycopg.connect(admin_db, autocommit=True) as conn:
+            who = owner(conn, email)
+            sent = NOW - timedelta(days=40)
+            for _ in range(2):
+                add(conn, who, sent - timedelta(hours=1), [("applied", sent)])
+            first = conn.execute(
+                "SELECT a.id FROM applications a WHERE a.workspace_id = %s ORDER BY a.id LIMIT 1",
+                (who[1],),
+            ).fetchone()
+            assert first is not None
+            conn.execute(
+                "INSERT INTO application_events (workspace_id, application_id, at, actor, type)"
+                " VALUES (%s, %s, %s, 'user', 'reply_received')",
+                (who[1], first[0], sent + timedelta(days=5)),
+            )
+        body = client.get(INSIGHTS, params={"days": 90}).json()
+    assert counts(body["applied_to_reply"]) == (1, 2)
+    assert body["timed_replies"] == 1  # its reply time counts too (no median from one reply)

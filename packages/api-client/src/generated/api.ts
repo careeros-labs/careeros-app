@@ -485,6 +485,8 @@ export interface ContractOut {
   /** Accept can be undone until then; null after */
   undo_until: string | null;
   vendor_chain: string[];
+  /** Send it back as If-Match; it grows by 1 per change */
+  version: number;
 }
 
 export interface ContractListOut {
@@ -2445,11 +2447,14 @@ export interface RtrOut {
 }
 
 export interface RtrCheckOut {
+  avoid_reason?: string | null;
   /** A holder has the same job or opening: logging another vendor is refused */
   blocked: boolean;
   client_unknown: boolean;
   /** Other vendors' active RTRs for the same opening */
   conflicts: RtrOut[];
+  /** The user marked this vendor avoid; a warning, never a block */
+  vendor_avoided?: boolean;
 }
 
 export type RtrInTaxTerm = typeof RtrInTaxTerm[keyof typeof RtrInTaxTerm] | null;
@@ -2777,6 +2782,8 @@ export interface TermsOut {
   note: string;
   /** Items marked ask */
   to_ask: number;
+  /** The contract's version; send it back as If-Match */
+  version: number;
 }
 
 export interface TermsPatch {
@@ -2877,6 +2884,8 @@ export interface TimesheetOut {
   /** waiting_too_long: submitted, not approved after 3 working days (Mon-Fri) */
   status: TimesheetOutStatus;
   submitted_on: string | null;
+  /** Send it back as If-Match; it grows by 1 per change */
+  version: number;
   week_start: string;
   /** Since submitting, while not approved; else 0 */
   working_days_waiting: number;
@@ -4747,7 +4756,8 @@ export const getUpdateContractUrl = (contractId: string,) => {
 }
 
 /**
- * Mark it ended, cut early or converted, with an optional reason.
+ * Mark it ended, cut early or converted, with an optional reason. If-Match (optional for now):
+ * an older version gives 409 conflict.
  * @summary Update Contract
  */
 export const updateContract = async (contractId: string,
@@ -4801,7 +4811,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type UpdateContractMutationVariables = {contractId: string;data: ContractPatch}
 
     /**
- * Mark it ended, cut early or converted, with an optional reason.
+ * Mark it ended, cut early or converted, with an optional reason. If-Match (optional for now):
+ * an older version gives 409 conflict.
  * @summary Update Contract
  */
 export const useUpdateContract = <TError = ErrorOut,
@@ -4825,7 +4836,8 @@ export const getExtendContractUrl = (contractId: string,) => {
 
 /**
  * A new end date (later than the current one), and a new rate when it changes. Each extension
- * is kept as its own row. 422 when the contract has ended or the date is not later.
+ * is kept as its own row. 422 when the contract has ended or the date is not later. If-Match
+ * (optional for now): an older version gives 409 conflict.
  * @summary Extend Contract
  */
 export const extendContract = async (contractId: string,
@@ -4880,7 +4892,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     /**
  * A new end date (later than the current one), and a new rate when it changes. Each extension
- * is kept as its own row. 422 when the contract has ended or the date is not later.
+ * is kept as its own row. 422 when the contract has ended or the date is not later. If-Match
+ * (optional for now): an older version gives 409 conflict.
  * @summary Extend Contract
  */
 export const useExtendContract = <TError = ErrorOut,
@@ -5017,7 +5030,8 @@ export const getUpdateContractTermsUrl = (contractId: string,) => {
 }
 
 /**
- * Set the state of one or more items; the others stay as they were.
+ * Set the state of one or more items; the others stay as they were. If-Match is the
+ * contract's version (optional for now): an older one gives 409 conflict.
  * @summary Update Contract Terms
  */
 export const updateContractTerms = async (contractId: string,
@@ -5071,7 +5085,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type UpdateContractTermsMutationVariables = {contractId: string;data: TermsPatch}
 
     /**
- * Set the state of one or more items; the others stay as they were.
+ * Set the state of one or more items; the others stay as they were. If-Match is the
+ * contract's version (optional for now): an older one gives 409 conflict.
  * @summary Update Contract Terms
  */
 export const useUpdateContractTerms = <TError = ErrorOut,
@@ -12302,6 +12317,130 @@ export const useCheckRtr = <TError = ErrorOut,
       return useMutation(getCheckRtrMutationOptions(options), queryClient);
     }
 
+export const getExportRtrsUrl = () => {
+
+
+
+
+  return `/api/v1/rtr/export.csv`
+}
+
+/**
+ * Every RTR of the workspace with its text and notes, for the user's own records. Times are
+ * UTC. A cell that starts with = + - @, a tab or a line break gets a leading ' so Excel never
+ * runs it.
+ * @summary Export Rtrs
+ */
+export const exportRtrs = async ( options?: Parameters<typeof apiFetch>[1]): Promise<string> => {
+
+  return apiFetch<string>(getExportRtrsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getExportRtrsQueryKey = () => {
+    return [
+    `/api/v1/rtr/export.csv`
+    ] as const;
+    }
+
+
+export const getExportRtrsQueryOptions = <TData = Awaited<ReturnType<typeof exportRtrs>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportRtrs>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getExportRtrsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof exportRtrs>>> = ({ signal }) => exportRtrs({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof exportRtrs>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ExportRtrsQueryResult = NonNullable<Awaited<ReturnType<typeof exportRtrs>>>
+export type ExportRtrsQueryError = ErrorOut
+
+
+/**
+ * Every RTR of the workspace with its text and notes, for the user's own records. Times are
+ * UTC. A cell that starts with = + - @, a tab or a line break gets a leading ' so Excel never
+ * runs it.
+ * @summary Export Rtrs
+ */
+export function useExportRtrs<TData = Awaited<ReturnType<typeof exportRtrs>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportRtrs>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof exportRtrs>>,
+          TError,
+          Awaited<ReturnType<typeof exportRtrs>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Every RTR of the workspace with its text and notes, for the user's own records. Times are
+ * UTC. A cell that starts with = + - @, a tab or a line break gets a leading ' so Excel never
+ * runs it.
+ * @summary Export Rtrs
+ */
+export function useExportRtrs<TData = Awaited<ReturnType<typeof exportRtrs>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportRtrs>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof exportRtrs>>,
+          TError,
+          Awaited<ReturnType<typeof exportRtrs>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Every RTR of the workspace with its text and notes, for the user's own records. Times are
+ * UTC. A cell that starts with = + - @, a tab or a line break gets a leading ' so Excel never
+ * runs it.
+ * @summary Export Rtrs
+ */
+export function useExportRtrs<TData = Awaited<ReturnType<typeof exportRtrs>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportRtrs>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Every RTR of the workspace with its text and notes, for the user's own records. Times are
+ * UTC. A cell that starts with = + - @, a tab or a line break gets a leading ' so Excel never
+ * runs it.
+ * @summary Export Rtrs
+ */
+export function useExportRtrs<TData = Awaited<ReturnType<typeof exportRtrs>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportRtrs>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getExportRtrsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
 export const getGetRtrUrl = (rtrId: string,) => {
 
 
@@ -13289,7 +13428,8 @@ export const getUpdateTimesheetUrl = (timesheetId: string,) => {
 }
 
 /**
- * 422 when approved_on would be set without submitted_on, or before it.
+ * 422 when approved_on would be set without submitted_on, or before it. If-Match (optional
+ * for now): an older version gives 409 conflict.
  * @summary Update Timesheet
  */
 export const updateTimesheet = async (timesheetId: string,
@@ -13343,7 +13483,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type UpdateTimesheetMutationVariables = {timesheetId: string;data: TimesheetPatch}
 
     /**
- * 422 when approved_on would be set without submitted_on, or before it.
+ * 422 when approved_on would be set without submitted_on, or before it. If-Match (optional
+ * for now): an older version gives 409 conflict.
  * @summary Update Timesheet
  */
 export const useUpdateTimesheet = <TError = ErrorOut,
