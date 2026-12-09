@@ -1,0 +1,11 @@
+[
+  {"id": "a1b2c3d4-0001", "text": "Java Developer (Contract)", "hostedUrl": "https://jobs.lever.co/examplehealth/a1b2c3d4-0001",
+   "applyUrl": "https://jobs.lever.co/examplehealth/a1b2c3d4-0001/apply", "createdAt": 1764950400000,
+   "categories": {"commitment": "Contract", "location": "Dallas, TX", "allLocations": ["Dallas, TX", "Austin, TX"]},
+   "workplaceType": "hybrid", "descriptionPlain": "Join the claims platform team.",
+   "lists": [{"text": "Requirements", "content": "<li>Java 21</li><li>Spring Boot</li>"}],
+   "additionalPlain": "W2 or C2C.", "salaryRange": {"min": 70, "max": 85, "currency": "USD", "interval": "per-hour-wage"}},
+  {"id": "a1b2c3d4-0002", "text": "Office Manager", "hostedUrl": "https://jobs.lever.co/examplehealth/a1b2c3d4-0002",
+   "categories": {"commitment": "Full Time", "location": "Chicago, IL"}, "workplaceType": "onsite",
+   "descriptionPlain": "Run the Chicago office.", "createdAt": 1764864000000}
+]

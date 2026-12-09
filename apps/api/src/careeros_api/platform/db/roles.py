@@ -22,11 +22,24 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
     "careeros_app": {
         **{
             t: frozenset({"SELECT"})
-            for t in ("workspaces", "users", "memberships", "auth_identities")
+            for t in (
+                "workspaces",
+                "users",
+                "memberships",
+                "auth_identities",
+                "companies",
+                "boards",
+                "jobs",
+                "job_facts",
+            )
         },
         "sessions": frozenset({"SELECT", "INSERT"}),
     },
     "careeros_queue": {t: _CRUD for t in ("tasks", "leader_leases")},
+    "careeros_ingest": {
+        t: frozenset({"SELECT", "INSERT", "UPDATE"})
+        for t in ("companies", "boards", "jobs", "job_facts")
+    },
 }
 # The only users columns the app may UPDATE (never role, email, id or age_confirmed_18).
 APP_UPDATABLE_USER_COLUMNS = frozenset({"name", "country", "settings", "last_feed_visit_at"})
