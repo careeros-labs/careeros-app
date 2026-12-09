@@ -8199,6 +8199,105 @@
         "title": "SearchFilters",
         "type": "object"
       },
+      "SignalGroup": {
+        "properties": {
+          "interview": {
+            "$ref": "#/components/schemas/Rate"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "offer": {
+            "$ref": "#/components/schemas/Rate"
+          },
+          "reply": {
+            "$ref": "#/components/schemas/Rate"
+          },
+          "sent": {
+            "title": "Sent",
+            "type": "integer"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "label",
+          "sent",
+          "reply",
+          "interview",
+          "offer"
+        ],
+        "title": "SignalGroup",
+        "type": "object"
+      },
+      "SignalOutcomesOut": {
+        "description": "Applications sent in the last `days`, grouped by each signal their job showed, with what\nfollowed. Read only.",
+        "properties": {
+          "applications": {
+            "title": "Applications",
+            "type": "integer"
+          },
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "signals": {
+            "items": {
+              "$ref": "#/components/schemas/SignalRow"
+            },
+            "title": "Signals",
+            "type": "array"
+          }
+        },
+        "required": [
+          "days",
+          "applications",
+          "signals",
+          "note"
+        ],
+        "title": "SignalOutcomesOut",
+        "type": "object"
+      },
+      "SignalRow": {
+        "properties": {
+          "groups": {
+            "description": "Most applications first",
+            "items": {
+              "$ref": "#/components/schemas/SignalGroup"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "signal": {
+            "enum": [
+              "fit",
+              "sponsorship",
+              "poster"
+            ],
+            "title": "Signal",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "signal",
+          "title",
+          "groups"
+        ],
+        "title": "SignalRow",
+        "type": "object"
+      },
       "SourceHealth": {
         "properties": {
           "company": {
@@ -13208,6 +13307,87 @@
           }
         },
         "summary": "Get Insights",
+        "tags": [
+          "insights"
+        ]
+      }
+    },
+    "/api/v1/insights/signals": {
+      "get": {
+        "description": "For each signal a job showed (fit, sponsorship in the posting, who posted it): the replies,\ninterviews and offers that followed the applications you sent. Read only.",
+        "operationId": "getSignalOutcomes",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Period",
+              "default": 90
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignalOutcomesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Signal Outcomes",
         "tags": [
           "insights"
         ]

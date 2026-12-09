@@ -2,7 +2,7 @@ from datetime import date, datetime
 from enum import IntEnum
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from careeros_api.applications import ApplicationStage
 
@@ -93,3 +93,31 @@ class WhatIfOut(BaseModel):
     days: int
     matches: int
     changes: list[WhatIfChange]
+
+
+SignalName = Literal["fit", "sponsorship", "poster"]
+
+
+class SignalGroup(BaseModel):
+    value: str
+    label: str
+    sent: int
+    reply: Rate
+    interview: Rate
+    offer: Rate
+
+
+class SignalRow(BaseModel):
+    signal: SignalName
+    title: str
+    groups: list[SignalGroup] = Field(description="Most applications first")
+
+
+class SignalOutcomesOut(BaseModel):
+    """Applications sent in the last `days`, grouped by each signal their job showed, with what
+    followed. Read only."""
+
+    days: int
+    applications: int
+    signals: list[SignalRow]
+    note: str
