@@ -1,0 +1,176 @@
+# Production-like stack for one VM (Stage 0: one Oracle Always Free ARM VM). Runbook: docs/deploy.md.
+# The only way in is the Cloudflare Tunnel: no service publishes a port, so the VM needs no open inbound port.
+# Limits add up to under 11 GB, so the stack fits a 2-core/12 GB VM as well as a 4-core/24 GB one.
+# Start order on every `up`: postgres -> db-setup (roles) -> migrate -> api, worker, scheduler -> cloudflared.
+name: careeros
+
+x-defaults: &defaults
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" } # keeps container logs from filling the disk
+
+x-hardened: &hardened
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
+# Settings for the API, the worker and the scheduler. Each database role logs in with its own password;
+# none of them is the superuser (a superuser skips row-level security).
+x-app-env: &app-env
+  CAREEROS_ENV: ${CAREEROS_ENV:?set it in infra/.env}
+  CAREEROS_SECRET_KEY: ${CAREEROS_SECRET_KEY:?set it in infra/.env}
+  CAREEROS_DATA_KEY: ${CAREEROS_DATA_KEY:?set it in infra/.env}
+  CAREEROS_LEGAL_LOG_KEY: ${CAREEROS_LEGAL_LOG_KEY:?set it in infra/.env}
+  CAREEROS_PUBLIC_URL: ${CAREEROS_PUBLIC_URL:?set it in infra/.env}
+  CAREEROS_API_URL: ${CAREEROS_API_URL:?set it in infra/.env}
+  CAREEROS_ALLOWED_EMAILS: ${CAREEROS_ALLOWED_EMAILS:?set it in infra/.env}
+  CAREEROS_EXTENSION_REDIRECTS: ${CAREEROS_EXTENSION_REDIRECTS:-}
+  CAREEROS_SMTP_HOST: ${CAREEROS_SMTP_HOST:?set it in infra/.env}
+  CAREEROS_SMTP_PORT: ${CAREEROS_SMTP_PORT:-587}
+  CAREEROS_SMTP_USER: ${CAREEROS_SMTP_USER:?set it in infra/.env}
+  CAREEROS_SMTP_PASSWORD: ${CAREEROS_SMTP_PASSWORD:?set it in infra/.env}
+  CAREEROS_MAIL_FROM: ${CAREEROS_MAIL_FROM:?set it in infra/.env}
+  # Requests reach the API only through cloudflared on the edge network (fixed subnet below), so the
+  # client address is the right-most X-Forwarded-For entry that is not in this range.
+  CAREEROS_TRUSTED_PROXIES: 172.28.0.0/24
+  CAREEROS_DATABASE_URL: postgresql://careeros_app:${APP_DB_PASSWORD:?set it in infra/.env}@postgres:5432/${POSTGRES_DB:-careeros}
+  CAREEROS_QUEUE_DATABASE_URL: postgresql://careeros_queue:${QUEUE_DB_PASSWORD:?set it in infra/.env}@postgres:5432/${POSTGRES_DB:-careeros}
+  CAREEROS_INGEST_DATABASE_URL: postgresql://careeros_ingest:${INGEST_DB_PASSWORD:?set it in infra/.env}@postgres:5432/${POSTGRES_DB:-careeros}
+
+x-app: &app
+  <<: [*defaults, *hardened]
+  image: careeros-api:${API_TAG:-latest}
+  environment: *app-env
+  depends_on:
+    migrate: { condition: service_completed_successfully }
+  networks: [edge, data]
+
+services:
+  postgres:
+    <<: *defaults
+    image: pgvector/pgvector:1.0.0-pg18-trixie@sha256:63e9cea029fb69c2afb405eadc3e39e40d0619028d7745d203c04fd3352d3f2d
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in infra/.env}
+      POSTGRES_DB: ${POSTGRES_DB:-careeros}
+    volumes:
+      # Postgres 18 images keep their data under /var/lib/postgresql/18, so the volume goes one level up.
+      - pgdata:/var/lib/postgresql
+    networks: [data]
+    shm_size: 256m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    deploy:
+      resources:
+        limits: { cpus: "2", memory: 6g }
+
+  # One-off, on every `up` (safe to repeat): roles from infra/db/roles.sql, their passwords, and the
+  # database owned by careeros_owner, as `make db` does on a laptop.
+  db-setup:
+    image: pgvector/pgvector:1.0.0-pg18-trixie@sha256:63e9cea029fb69c2afb405eadc3e39e40d0619028d7745d203c04fd3352d3f2d
+    restart: "no"
+    depends_on:
+      postgres: { condition: service_healthy }
+    networks: [data]
+    volumes:
+      - ./db/roles.sql:/roles.sql:ro
+    environment:
+      PGHOST: postgres
+      PGUSER: ${POSTGRES_USER:-postgres}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?set it in infra/.env}
+      PGDATABASE: ${POSTGRES_DB:-careeros}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?set it in infra/.env}
+      MIGRATOR_DB_PASSWORD: ${MIGRATOR_DB_PASSWORD:?set it in infra/.env}
+      QUEUE_DB_PASSWORD: ${QUEUE_DB_PASSWORD:?set it in infra/.env}
+      INGEST_DB_PASSWORD: ${INGEST_DB_PASSWORD:?set it in infra/.env}
+    # $$ = read inside the container, so no password is written into the compose config.
+    command:
+      - sh
+      - -euc
+      - |
+        psql -q -v ON_ERROR_STOP=1 -f /roles.sql
+        psql -q -v ON_ERROR_STOP=1 -v db="$$PGDATABASE" -v app="$$APP_DB_PASSWORD" \
+          -v migrator="$$MIGRATOR_DB_PASSWORD" -v queue="$$QUEUE_DB_PASSWORD" \
+          -v ingest="$$INGEST_DB_PASSWORD" <<'SQL'
+        ALTER ROLE careeros_app PASSWORD :'app';
+        ALTER ROLE careeros_migrator PASSWORD :'migrator';
+        ALTER ROLE careeros_queue PASSWORD :'queue';
+        ALTER ROLE careeros_ingest PASSWORD :'ingest';
+        ALTER DATABASE :"db" OWNER TO careeros_owner;
+        CREATE EXTENSION IF NOT EXISTS vector;
+        SQL
+
+  # One-off, on every `up`: migrations as careeros_migrator (does nothing when already up to date).
+  migrate:
+    <<: *hardened
+    image: careeros-api:${API_TAG:-latest}
+    restart: "no"
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      CAREEROS_MIGRATE_DATABASE_URL: postgresql://careeros_migrator:${MIGRATOR_DB_PASSWORD:?set it in infra/.env}@postgres:5432/${POSTGRES_DB:-careeros}
+    depends_on:
+      db-setup: { condition: service_completed_successfully }
+    networks: [data]
+
+  api:
+    <<: *app
+    build:
+      context: ..
+      dockerfile: infra/docker/api.Dockerfile
+    deploy:
+      resources:
+        limits: { cpus: "1.5", memory: 2g }
+
+  # Reads job boards and sends alert digests from the queue. Edge network: it fetches public job sites.
+  worker:
+    <<: *app
+    command: ["python", "-m", "careeros_api.worker_main", "worker"]
+    healthcheck: { disable: true } # the image's check calls the API port, which only the api serves
+    deploy:
+      resources:
+        limits: { cpus: "1.5", memory: 2g }
+
+  # Queues due boards and digests. Safe even if two run: only the leader-lease holder queues.
+  scheduler:
+    <<: *app
+    command: ["python", "-m", "careeros_api.worker_main", "scheduler"]
+    healthcheck: { disable: true }
+    deploy:
+      resources:
+        limits: { cpus: "0.25", memory: 256m }
+
+  cloudflared:
+    <<: [*defaults, *hardened]
+    image: cloudflare/cloudflared:2026.12.0@sha256:cfe98613e211b393c5dd7dfd7adc4d302a16d87d7601b5f193edf343cc1e0254
+    command: ["tunnel", "--no-autoupdate", "--metrics", "127.0.0.1:20241", "run"]
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:?set it in infra/.env}
+    depends_on:
+      api: { condition: service_healthy }
+    networks: [edge]
+    healthcheck:
+      test: ["CMD", "cloudflared", "tunnel", "--metrics", "127.0.0.1:20241", "ready"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 256m }
+
+networks:
+  # edge reaches the internet (cloudflared to Cloudflare, the API and worker to job sites). A fixed
+  # subnet, so CAREEROS_TRUSTED_PROXIES above can name it.
+  edge:
+    ipam:
+      config: [{ subnet: 172.28.0.0/24 }]
+  # data has no way out and no way in: only containers on it can reach Postgres.
+  data:
+    internal: true
+
+volumes:
+  pgdata: {}

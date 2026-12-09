@@ -19,6 +19,7 @@ from careeros_api.identity import email_of
 from careeros_api.jobs.repo import JobFilters, search_jobs
 from careeros_api.jobs.saved import repo
 from careeros_api.jobs.saved.schemas import SearchFilters
+from careeros_api.platform import legal_log
 from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.mail import Email, Mailer
 from careeros_api.platform.worker import queue
@@ -138,6 +139,13 @@ async def unsubscribe(pool: AsyncConnectionPool, token: str) -> None:
     workspace_id, user_id = owner
     async with scoped_tx(pool, user_id=user_id, workspace_id=workspace_id) as conn:
         await repo.pause_alerts(conn, workspace_id, user_id)
+    await legal_log.record(
+        "alerts.unsubscribe",
+        "ok",
+        actor_id=user_id,
+        workspace_id=workspace_id,
+        object_type="alerts",
+    )
 
 
 def _job_filters(saved: SearchFilters, alert: dict[str, Any]) -> JobFilters:
@@ -147,6 +155,7 @@ def _job_filters(saved: SearchFilters, alert: dict[str, Any]) -> JobFilters:
         workplace=tuple(saved.workplace),
         employment_type=tuple(saved.employment_type),
         tax_terms=tuple(saved.tax_terms),
+        level=tuple(saved.level),
         posted_within_days=saved.posted_within,
         seen_after=alert["since"],
     )

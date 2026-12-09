@@ -1,10 +1,14 @@
 # One set of commands for both founders. `make check` is the gate before every commit.
 API := apps/api
 WEB := apps/web
+FILL := packages/fill-core
+EXT := apps/extension
+# A production extension build (and wxt prepare) needs an https API; checks use this fictional one.
+EXT_API := WXT_API_BASE=https://api.careeros.example
 UV := env -u VIRTUAL_ENV uv --directory $(API)
 PG_PORT ?= 5433
 
-.PHONY: setup db api web gen check check-api check-web check-contract check-licenses audit migrate
+.PHONY: setup db api web gen check check-api check-web check-packages check-extension check-contract check-licenses audit report e2e e2e-extension migrate
 
 setup:            ## install everything and turn on the git hooks in .githooks
 	$(UV) sync
@@ -30,7 +34,7 @@ gen:              ## write the API contract from FastAPI, then regenerate the ty
 	$(UV) run python -m careeros_api.export_openapi ../../packages/schema/openapi.json
 	pnpm --dir packages/api-client gen
 
-check: check-api check-web check-contract check-licenses   ## the gate: must pass before every commit
+check: check-api check-web check-packages check-extension check-contract check-licenses   ## the gate: must pass before every commit
 
 check-api:
 	$(UV) run ruff check .
@@ -40,14 +44,36 @@ check-api:
 
 check-web:
 	pnpm --dir packages/api-client test
+	pnpm --dir $(WEB) test
 	pnpm --dir $(WEB) lint
 	pnpm --dir $(WEB) typecheck
 	pnpm --dir $(WEB) format:check
 	pnpm --dir $(WEB) build
 
+check-packages:   ## shared TypeScript packages that are not part of the web build
+	pnpm --dir $(FILL) test
+	pnpm --dir $(FILL) lint
+	pnpm --dir $(FILL) typecheck
+	pnpm --dir $(FILL) format:check
+
+check-extension:  ## builds the extension first, so its tests check what would really ship
+	$(EXT_API) pnpm --dir $(EXT) build
+	$(EXT_API) pnpm --dir $(EXT) test
+	pnpm --dir $(EXT) lint
+	$(EXT_API) pnpm --dir $(EXT) typecheck
+	pnpm --dir $(EXT) format:check
+
 check-contract:   ## fails if the contract or the generated client is out of date (never edit them by hand)
 	$(MAKE) gen
 	git diff --exit-code packages/schema/openapi.json packages/api-client/src/generated
+
+e2e:              ## browser smoke test on mocks (first time: pnpm --dir apps/web exec playwright install chromium)
+	pnpm --dir $(WEB) e2e
+
+e2e-extension:    ## the built extension in headless Chromium on local fixture pages (same browser as e2e)
+	$(EXT_API) pnpm --dir $(EXT) build
+	pnpm --dir $(EXT) build:e2e
+	pnpm --dir $(EXT) e2e
 
 audit:            ## known security holes in locked packages (needs the internet, so not part of check)
 	@req=$$(mktemp) && $(UV) export --frozen --no-emit-project --quiet -o $$req \
@@ -57,3 +83,12 @@ audit:            ## known security holes in locked packages (needs the internet
 
 check-licenses:   ## no GPL/AGPL or unreadable licences in installed packages (LGPL and MPL are fine)
 	$(UV) run python ../../tools/check_licenses.py
+
+# Report only for now: findings are printed, never fail. API shapes (schemas.py), routes and the names
+# pytest and Alembic use by convention are not dead code.
+report:           ## possible dead Python code (vulture) and copy-pasted code (jscpd)
+	-env -u VIRTUAL_ENV uvx vulture==2.16 $(wildcard apps/api/src apps/api/tests apps/api/migrations) \
+	  tools/vulture_allow.py --exclude "*/schemas.py" --ignore-decorators "@router.*" \
+	  --ignore-names "model_config,pytestmark,anyio_backend,upgrade,downgrade,revision,down_revision"
+	-pnpm dlx jscpd@5.4.3 apps/api/src apps/web/app packages/api-client/src \
+	  --ignore "**/generated/**" --min-lines 5 --reporters console --silent

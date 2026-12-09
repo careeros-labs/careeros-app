@@ -133,14 +133,14 @@ def make_read_board(
         known: frozenset[str] = frozenset()
         if reader.paged is not None:
             async with scoped_tx(ingest_pool, user_id=None, workspace_id=None) as conn:
-                known = await jobs_repo.board_job_ids(conn, board.id)
+                known = await jobs_repo.board_job_ids(conn, board.id, reader.reread_textless)
         fetch = _fetcher(http, resolver, reader.max_bytes, pause)
         try:
             # No transaction is open while we wait on the network.
             if reader.paged is not None:
                 got = await reader.paged(fetch, slug, known, now)
             else:
-                got = BoardRead(reader.parse(await fetch("GET", reader.api_url(slug), None)))
+                got = BoardRead(reader.parse(await fetch("GET", reader.api_url(slug), None), slug))
         except (BoardReadError, BadExtractionError, AppError, httpx2.TransportError) as exc:
             await _record_failure(ingest_pool, board, exc)
             return

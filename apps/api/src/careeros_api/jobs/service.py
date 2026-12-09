@@ -27,6 +27,8 @@ from careeros_api.jobs.schemas import (
     JobCard,
     JobDetail,
     JobSearchOut,
+    Level,
+    LevelFact,
     Money,
     PayOut,
     PayPeriod,
@@ -65,7 +67,7 @@ async def search(
         prefs = await default_preferences(conn, kek, who.workspace_id)
     more = len(rows) > limit
     return JobSearchOut(
-        items=[_card(row, mine.get(row["id"]), prefs) for row in page],
+        items=[job_card(row, mine.get(row["id"]), prefs) for row in page],
         next_cursor=_next_cursor(page) if more else None,
         approx_total=total,
     )
@@ -78,7 +80,7 @@ async def get(pool: AsyncConnectionPool, kek: Kek, who: Principal, job_id: UUID)
         prefs = await default_preferences(conn, kek, who.workspace_id)
     if row is None:
         raise NotFoundError
-    card = _card(row, mine.get(job_id), prefs)
+    card = job_card(row, mine.get(job_id), prefs)
     opened = row["posted_at"] or row["first_seen_at"]
     return JobDetail(
         **card.model_dump(),
@@ -114,7 +116,7 @@ async def capture_job(
         prefs = await default_preferences(conn, kek, who.workspace_id)
     if row is None:
         raise NotFoundError
-    return _card(row, mine.get(job_id), prefs), created
+    return job_card(row, mine.get(job_id), prefs), created
 
 
 def _work_authorization(facts: dict[str, Any]) -> WorkAuthorizationOut:
@@ -128,7 +130,9 @@ def _work_authorization(facts: dict[str, Any]) -> WorkAuthorizationOut:
     )
 
 
-def _card(row: dict[str, Any], mine: MyApplication | None, prefs: dict[str, Any] | None) -> JobCard:
+def job_card(
+    row: dict[str, Any], mine: MyApplication | None, prefs: dict[str, Any] | None
+) -> JobCard:
     facts: dict[str, Any] = row["facts"]
     poster = _fact(facts.get("poster_kind"))
     company = (
@@ -152,6 +156,7 @@ def _card(row: dict[str, Any], mine: MyApplication | None, prefs: dict[str, Any]
         workplace_quote=_fact(facts.get("workplace")).get("quote"),
         employment_type=EmploymentFact(**_list_fact(facts.get("employment_type"), EmploymentType)),
         tax_terms=TaxTermsFact(**_list_fact(facts.get("tax_terms"), None)),
+        level=LevelFact(**_one_of(facts.get("level"), Level)),
         pay=_pay(facts.get("pay")),
         end_client=TextFact(**_fact(facts.get("end_client"))),
         posted_at=row["posted_at"],

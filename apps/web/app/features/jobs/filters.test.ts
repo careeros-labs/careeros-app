@@ -1,0 +1,84 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  type JobFilters,
+  defaultSearchName,
+  describeFilters,
+  hasFilters,
+  readFilters,
+  toggleValue,
+  writeFilters,
+} from "./filters";
+
+describe("job filters in the URL", () => {
+  it("writes every filter to the URL and reads the same filters back", () => {
+    const filters: JobFilters = {
+      q: "python",
+      location: "Austin, TX",
+      workplace: ["remote", "hybrid"],
+      employment_type: ["contract"],
+      tax_terms: ["c2c", "1099"],
+      posted_within: 3,
+    };
+    const url = writeFilters(filters, new URLSearchParams());
+    expect(url.toString()).toBe(
+      "q=python&location=Austin%2C+TX&workplace=remote&workplace=hybrid&employment_type=contract&tax_terms=c2c&tax_terms=1099&posted_within=3",
+    );
+    expect(readFilters(url)).toEqual(filters);
+  });
+
+  it("keeps the view and the open job when the filters change", () => {
+    const url = writeFilters({ tax_terms: ["w2"] }, new URLSearchParams("view=cards&job=j1&q=old"));
+    expect(url.toString()).toBe("view=cards&job=j1&tax_terms=w2");
+  });
+
+  it("drops values it does not know instead of crashing", () => {
+    const url = new URLSearchParams(
+      "tax_terms=bogus&tax_terms=c2c&tax_terms=c2c&workplace=REMOTE&posted_within=5&employment_type=&q=%20%20",
+    );
+    expect(readFilters(url)).toEqual({ tax_terms: ["c2c"] });
+    expect(readFilters(new URLSearchParams("posted_within=abc"))).toEqual({});
+  });
+
+  it("cuts search text to the length the API accepts", () => {
+    const filters = readFilters(
+      new URLSearchParams({ q: "a".repeat(250), location: "b".repeat(150) }),
+    );
+    expect(filters.q).toHaveLength(200);
+    expect(filters.location).toHaveLength(100);
+  });
+
+  it("toggles one value in a list and knows when any filter is on", () => {
+    expect(toggleValue(["c2c"], "w2")).toEqual(["c2c", "w2"]);
+    expect(toggleValue(["c2c", "w2"], "c2c")).toEqual(["w2"]);
+    expect(toggleValue(undefined, "c2c")).toEqual(["c2c"]);
+    expect(hasFilters({})).toBe(false);
+    expect(hasFilters({ tax_terms: [] })).toBe(false);
+    expect(hasFilters({ posted_within: 7 })).toBe(true);
+  });
+
+  it("describes the filters in a few words, for a saved search's name", () => {
+    expect(
+      describeFilters({
+        q: "python",
+        tax_terms: ["c2c"],
+        employment_type: ["contract"],
+        workplace: ["remote", "hybrid"],
+        location: "Austin, TX",
+        posted_within: 7,
+      }),
+    ).toBe("python · C2C · Contract · Remote · Hybrid · Austin, TX · Last 7 days");
+    expect(describeFilters({ posted_within: 1 })).toBe("Last 1 day");
+    expect(describeFilters({})).toBe("All jobs");
+  });
+
+  it("cuts a long default name at a word to fit the API's 100 characters", () => {
+    const q = "senior data engineer python spark airflow ".repeat(5).trim();
+    const name = defaultSearchName({ q, tax_terms: ["c2c"] });
+    expect(name.length).toBeLessThanOrEqual(100);
+    expect(name.endsWith("…")).toBe(true);
+    expect(q.startsWith(name.slice(0, -1))).toBe(true);
+    expect(q[name.length - 1]).toBe(" ");
+    expect(defaultSearchName({ q: "python" })).toBe("python");
+  });
+});

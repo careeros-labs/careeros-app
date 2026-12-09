@@ -1,0 +1,94 @@
+import { useGetContact, useGetMe } from "@careeros/api-client";
+
+import { SecondaryButton } from "../../components/button";
+import { PageHeader } from "../../shell/page-header";
+import { placeById } from "../../shell/places";
+import { useDefaultProfile } from "../../lib/default-profile";
+import { AnswersSection } from "./answers-section";
+import { ContactForm } from "./contact-form";
+import { PreferencesForm } from "./preferences-form";
+import { EMPTY_PREFERENCES } from "./preferences";
+import { ResumesSection } from "./resumes-section";
+
+const me = placeById("me");
+
+function Problem({ retry }: { retry: () => void }) {
+  return (
+    <div role="alert" className="flex flex-col items-start gap-2 py-6">
+      <p>Your profile could not be loaded.</p>
+      <SecondaryButton onClick={retry}>Try again</SecondaryButton>
+    </div>
+  );
+}
+
+function Loading() {
+  return (
+    <div
+      aria-hidden="true"
+      className="h-60 max-w-3xl rounded-card bg-soft opacity-100 transition-opacity delay-300 starting:opacity-0"
+    />
+  );
+}
+
+export function ProfilePage() {
+  const account = useGetMe();
+  const { profiles, profile, preferences } = useDefaultProfile();
+  const contact = useGetContact(profile?.id ?? "", { query: { enabled: !!profile } });
+
+  if (account.data && !account.data.flags.profile) {
+    return <PageHeader title={me.label} purpose="Your profile is not turned on yet." />;
+  }
+
+  let body;
+  if (profiles.isError) body = <Problem retry={() => void profiles.refetch()} />;
+  else if (profile && preferences.isError)
+    body = <Problem retry={() => void preferences.refetch()} />;
+  else if (profiles.isPending || (profile && preferences.isPending)) body = <Loading />;
+  else {
+    body = (
+      <PreferencesForm profileId={profile?.id} initial={preferences.data ?? EMPTY_PREFERENCES} />
+    );
+  }
+
+  let contactBody;
+  if (profiles.isPending) contactBody = <Loading />;
+  else if (!profile) {
+    contactBody = <p>Save what you are looking for first. Then add your contact details here.</p>;
+  } else if (contact.isError) contactBody = <Problem retry={() => void contact.refetch()} />;
+  else if (contact.isPending) contactBody = <Loading />;
+  else contactBody = <ContactForm profileId={profile.id} initial={contact.data} />;
+
+  return (
+    <>
+      <PageHeader title={me.label} purpose={me.purpose} />
+      <section aria-labelledby="preferences-heading" className="flex flex-col gap-4">
+        <h2 id="preferences-heading" className="text-h2 font-semibold">
+          What you are looking for
+        </h2>
+        {body}
+      </section>
+      <section aria-labelledby="contact-heading" className="mt-10 flex flex-col gap-4">
+        <h2 id="contact-heading" className="text-h2 font-semibold">
+          Contact
+        </h2>
+        <p className="text-muted">
+          The browser extension uses these to fill job applications. Only fields you fill are used.
+        </p>
+        {contactBody}
+      </section>
+      <section aria-labelledby="answers-heading" className="mt-10 flex flex-col gap-4">
+        <h2 id="answers-heading" className="text-h2 font-semibold">
+          Answers to form questions
+        </h2>
+        {profile ? (
+          <AnswersSection profileId={profile.id} />
+        ) : (
+          <p>Save what you are looking for first. Then add your answers here.</p>
+        )}
+      </section>
+      <div className="mt-10">
+        <ResumesSection />
+      </div>
+    </>
+  );
+}

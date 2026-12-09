@@ -1,0 +1,144 @@
+import { cleanup, render, screen, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter } from "react-router";
+import type { CompanyOutKind } from "@careeros/api-client";
+import { afterEach, expect, it, vi } from "vitest";
+
+import { JOBS, makeJob, toCard } from "../../mocks/jobs";
+import { JobCard } from "./job-card";
+
+afterEach(cleanup);
+
+function renderCard(job = toCard(makeJob())) {
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter>
+        <JobCard job={job} detailsHref={`/jobs/${job.id}`} />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  return screen.getByRole("article", { name: job.title });
+}
+
+it("shows the job facts, the contract type and the rate with its source", () => {
+  const card = renderCard();
+  for (const text of [
+    "Austin, TX · Remote",
+    "C2C",
+    "W2",
+    "$70–$75/hr · from the posting",
+    "Acme Analytics · Employer",
+  ]) {
+    expect(card.textContent).toContain(text);
+  }
+  expect(within(card).getByRole("button", { name: "Save Senior Data Engineer" })).toBeTruthy();
+});
+
+it("says Pay not stated when the rate is not known", () => {
+  expect(renderCard(toCard(makeJob({ pay: null }))).textContent).toContain("Pay not stated");
+});
+
+it("shows the backend's match number and word, or a preferences hint when there is none", () => {
+  const fit = { score: 86, label: "excellent" as const, reasons: [] };
+  expect(renderCard(toCard(makeJob({ fit }))).textContent).toContain("Match 86 · Excellent");
+  cleanup();
+  const card = renderCard();
+  expect(
+    within(card).getByRole("link", { name: "Set your preferences to see how well jobs fit" }),
+  ).toBeTruthy();
+});
+
+const company = (kind: CompanyOutKind) => ({
+  id: "0193b0a0-0000-7000-8000-00000000c009",
+  name: "Example Bank",
+  kind,
+  kind_quote: null,
+});
+
+it("names every company kind in words, and adds nothing for an unknown kind", () => {
+  const kinds: [CompanyOutKind, string][] = [
+    ["employer", "Example Bank · Employer"],
+    ["staffing_agency", "Example Bank · Staffing agency"],
+    ["consulting", "Example Bank · Consulting"],
+    ["prime_vendor", "Example Bank · Prime vendor"],
+    ["implementation_partner", "Example Bank · Implementation partner"],
+  ];
+  for (const [kind, line] of kinds) {
+    expect(renderCard(toCard(makeJob({ company: company(kind) }))).textContent).toContain(line);
+    cleanup();
+  }
+  const unknown = renderCard(toCard(makeJob({ company: company("unknown") })));
+  expect(within(unknown).getByText("Example Bank").parentElement?.textContent).toBe("Example Bank");
+});
+
+it("shows the company name the page gave when we could not match a company", () => {
+  const company_as_given = {
+    value: "Sam's Tech Staffing",
+    quote: null,
+    source: "source_field",
+    confidence: 1,
+  } as const;
+  const card = renderCard(toCard(makeJob({ company: null, company_as_given })));
+  expect(card.textContent).toContain("Sam's Tech Staffing · Company (as the page says)");
+  cleanup();
+  expect(renderCard(toCard(makeJob({ company: null }))).textContent).toContain(
+    "Company not stated",
+  );
+});
+
+it("warns with an icon and words, louder for high than for check, and never hides the job", () => {
+  const card = renderCard(toCard(JOBS[1]!));
+  const warnings = within(card).getByRole("list", { name: "Warnings" });
+  const [high, check] = within(warnings).getAllByRole("listitem");
+  expect(high?.textContent).toBe("Be careful: Asks for a fee");
+  expect(check?.textContent).toBe("Check: Wants to talk only on a chat app");
+  expect(high?.querySelector("svg")).toBeTruthy();
+  expect(check?.querySelector("svg")).toBeTruthy();
+  expect(high?.className).toContain("text-danger");
+  expect(check?.className).not.toContain("text-danger");
+  expect(card.textContent).not.toMatch(/fraud|scam/i);
+  expect(within(card).getByRole("heading", { name: "Java Backend Developer" })).toBeTruthy();
+});
+
+it("shows no warnings list when the job has no flags", () => {
+  expect(within(renderCard()).queryByRole("list", { name: "Warnings" })).toBeNull();
+});
+
+it("links Apply to the employer's site in a new tab, and only for http(s) addresses", () => {
+  const apply = within(renderCard()).getByRole("link", { name: "Apply to Senior Data Engineer" });
+  expect(apply.getAttribute("href")).toBe("https://jobs.example.com/acme/apply/1");
+  expect(apply.getAttribute("target")).toBe("_blank");
+  expect(apply.getAttribute("rel")).toBe("noopener noreferrer nofollow");
+  cleanup();
+  const card = renderCard(toCard(makeJob({ apply_url: "javascript:alert(1)" })));
+  expect(within(card).queryByRole("link", { name: /Apply/ })).toBeNull();
+  expect(card.textContent).not.toContain("Apply");
+});
+
+it("shows the posting's own workplace words and says where they came from", () => {
+  const card = renderCard(toCard(makeJob({ workplace_quote: "Remote - United States" })));
+  expect(card.textContent).toContain("Austin, TX · Remote - United States · from the posting");
+});
+
+it("shows two warnings with the same code, each once, without a React key clash", () => {
+  const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+  const fee = { code: "asks_fee", level: "high", quote: "" } as const;
+  const card = renderCard(
+    toCard(
+      makeJob({
+        quality_flags: [
+          { ...fee, reason: "Asks for a fee", quote: "Pay $200 to start." },
+          { ...fee, reason: "Asks for a training fee", quote: "Training costs $99." },
+        ],
+      }),
+    ),
+  );
+  const warnings = within(card).getByRole("list", { name: "Warnings" });
+  expect(
+    within(warnings)
+      .getAllByRole("listitem")
+      .map((li) => li.textContent),
+  ).toEqual(["Be careful: Asks for a fee", "Be careful: Asks for a training fee"]);
+  expect(errors.mock.calls.flat().join(" ")).not.toMatch(/same key/);
+  errors.mockRestore();
+});

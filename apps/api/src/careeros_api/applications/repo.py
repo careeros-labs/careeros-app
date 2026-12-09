@@ -9,6 +9,7 @@ from uuid import UUID
 
 from psycopg import AsyncConnection, sql
 from psycopg.rows import dict_row
+from psycopg.types.json import Jsonb
 
 _COLUMNS = sql.SQL(
     "a.id, a.stage, a.stage_changed_at, a.applied_at, a.created_at, a.version,"
@@ -61,6 +62,29 @@ async def get(
             (workspace_id, application_id),
         )
         return await cur.fetchone()
+
+
+async def owner(conn: AsyncConnection, workspace_id: UUID, application_id: UUID) -> UUID | None:
+    """The person whose application it is, or None when this workspace has no such application."""
+    cur = await conn.execute(
+        "SELECT user_id FROM applications WHERE workspace_id = %s AND id = %s",
+        (workspace_id, application_id),
+    )
+    row = await cur.fetchone()
+    return row[0] if row else None
+
+
+async def get_many(
+    conn: AsyncConnection, workspace_id: UUID, application_ids: list[UUID]
+) -> list[dict[str, Any]]:
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(
+            sql.SQL("SELECT {} {} WHERE a.workspace_id = %s AND a.id = ANY(%s)").format(
+                _COLUMNS, _FROM
+            ),
+            (workspace_id, application_ids),
+        )
+        return await cur.fetchall()
 
 
 async def list_page(
@@ -148,3 +172,52 @@ async def _record(
         " VALUES (%s, %s, %s, %s, %s)",
         (workspace_id, application_id, actor, from_stage, to_stage),
     )
+
+
+_EVENT = sql.SQL("id, type, at, actor, from_stage, to_stage, note_enc, data")
+
+
+async def add_event(conn: AsyncConnection, values: dict[str, Any]) -> dict[str, Any] | None:
+    """Adds one timeline row; None when its Idempotency-Key was used before. The log is
+    append-only: the app can never change or delete a row."""
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(
+            sql.SQL(
+                "INSERT INTO application_events"
+                " (id, workspace_id, application_id, actor, type, note_enc, data, idempotency_key)"
+                " VALUES (%(id)s, %(workspace_id)s, %(application_id)s, 'user', %(type)s,"
+                " %(note_enc)s, %(data)s, %(idempotency_key)s)"
+                " ON CONFLICT (workspace_id, idempotency_key) WHERE idempotency_key IS NOT NULL"
+                " DO NOTHING RETURNING {}"
+            ).format(_EVENT),
+            {**values, "data": Jsonb(values["data"]) if values["data"] else None},
+        )
+        return await cur.fetchone()
+
+
+async def event_by_key(
+    conn: AsyncConnection, workspace_id: UUID, key: UUID
+) -> dict[str, Any] | None:
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(
+            sql.SQL(
+                "SELECT {}, application_id FROM application_events"
+                " WHERE workspace_id = %s AND idempotency_key = %s"
+            ).format(_EVENT),
+            (workspace_id, key),
+        )
+        return await cur.fetchone()
+
+
+async def timeline(
+    conn: AsyncConnection, workspace_id: UUID, application_id: UUID
+) -> list[dict[str, Any]]:
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(
+            sql.SQL(
+                "SELECT {} FROM application_events"
+                " WHERE workspace_id = %s AND application_id = %s ORDER BY at DESC, id DESC"
+            ).format(_EVENT),
+            (workspace_id, application_id),
+        )
+        return await cur.fetchall()

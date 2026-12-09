@@ -14,12 +14,13 @@ from dataclasses import dataclass
 from datetime import timedelta
 from urllib.parse import urlencode, urlsplit
 
-from psycopg import AsyncConnection
+from psycopg import AsyncConnection, Rollback
 from psycopg_pool import AsyncConnectionPool
 
 from careeros_api.identity import dpop, repo
 from careeros_api.identity.service import Principal
 from careeros_api.identity.tokens import digest, new_secret
+from careeros_api.platform import legal_log
 from careeros_api.platform.db import scoped_tx
 
 CLIENT_ID = "careeros-extension"
@@ -138,11 +139,11 @@ async def exchange_code(
         raise OAuthError("invalid_request", "code_verifier must be 43-128 characters (RFC 7636).")
     access, refresh = new_secret(), new_secret()
     found = None
-    started = False
+    started = None
     if len(code) <= MAX_TOKEN:
         async with scoped_tx(pool, user_id=None, workspace_id=None) as conn:
-            await _use_proof(conn, proof)
             found = await repo.use_oauth_code(conn, digest(code))
+            await _use_proof(conn, proof, keep=found is not None)
             if (
                 found is not None
                 and found[0] == CLIENT_ID
@@ -153,8 +154,16 @@ async def exchange_code(
                 jkt = proof.jkt if proof else None
                 started = await repo.start_oauth_grant(conn, digest(code), pair, _TTLS, jkt)
     # Refused only after the commit, so a code that failed a check stays spent.
-    if found is None or not started:
+    if found is None or started is None:
         raise OAuthError("invalid_grant", "The code is wrong, used or expired.")
+    await legal_log.record(
+        "oauth.grant",
+        "ok",
+        actor_id=found[4],
+        workspace_id=found[5],
+        object_type="oauth_grant",
+        object_id=started,
+    )
     return Tokens(access, refresh, tuple(found[3]), proof.jkt if proof else None)
 
 
@@ -170,25 +179,42 @@ async def refresh(
         pair = (digest(access), digest(new_refresh))
         old = digest(refresh_token)
         async with scoped_tx(pool, user_id=None, workspace_id=None) as conn:
-            await _use_proof(conn, proof)
             scopes = await repo.refresh_oauth(conn, old, CLIENT_ID, pair, _TTLS, jkt)
+            await _use_proof(conn, proof, keep=scopes is not None)
     # Refused only after the commit, so reuse detection's revoke is kept.
     if scopes is None:
         raise OAuthError("invalid_grant", "The refresh token is wrong, used, expired or revoked.")
     return Tokens(access, new_refresh, tuple(scopes), jkt)
 
 
-async def _use_proof(conn: AsyncConnection, proof: dpop.Proof | None) -> None:
-    """Records the proof's id first: a replayed proof changes nothing (the rollback undoes no
-    work, because none was done yet)."""
-    if proof is not None and not await repo.use_dpop_jti(conn, proof.jti_hash, dpop.REPLAY_TTL):
-        raise OAuthError("invalid_dpop_proof", "This DPoP proof was used before.")
+async def _use_proof(conn: AsyncConnection, proof: dpop.Proof | None, *, keep: bool) -> None:
+    """Refuses a replayed proof, after the code or token lookup: the raise rolls that work back
+    (also a reuse revoke), so a replay changes nothing. The proof's id is kept only when `keep`
+    (the code or token was real); otherwise the check is undone, so strangers cannot fill the
+    replay store."""
+    if proof is None:
+        return
+    async with conn.transaction():  # a savepoint
+        if not await repo.use_dpop_jti(conn, proof.jti_hash, dpop.REPLAY_TTL):
+            raise OAuthError("invalid_dpop_proof", "This DPoP proof was used before.")
+        if not keep:
+            raise Rollback
 
 
 async def revoke(pool: AsyncConnectionPool, token: str) -> None:
     if token and len(token) <= MAX_TOKEN:
         async with scoped_tx(pool, user_id=None, workspace_id=None) as conn:
-            await repo.revoke_oauth(conn, digest(token))
+            ended = await repo.revoke_oauth(conn, digest(token))
+        if ended is not None:
+            grant_id, user_id, workspace_id = ended
+            await legal_log.record(
+                "oauth.revoke",
+                "ok",
+                actor_id=user_id,
+                workspace_id=workspace_id,
+                object_type="oauth_grant",
+                object_id=grant_id,
+            )
 
 
 async def principal_from_token(

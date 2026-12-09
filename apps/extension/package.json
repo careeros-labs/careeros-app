@@ -1,0 +1,29 @@
+{
+  "name": "@careeros/extension",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "wxt",
+    "build": "wxt build",
+    "build:e2e": "wxt build --mode e2e",
+    "test": "vitest run",
+    "typecheck": "wxt prepare && tsc --noEmit",
+    "lint": "oxlint --deny-warnings .",
+    "format:check": "prettier --check .",
+    "e2e": "playwright test"
+  },
+  "dependencies": {
+    "@careeros/fill-core": "workspace:*"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2",
+    "happy-dom": "21.0.4",
+    "oxlint": "1.97.0",
+    "prettier": "3.10.2",
+    "typescript": "6.0.3",
+    "vite": "8.4.2",
+    "vitest": "5.1.2",
+    "wxt": "0.21.5"
+  }
+}

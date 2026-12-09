@@ -1,12 +1,14 @@
 """Sign-in endpoints. The session lives in an HttpOnly cookie; writes also need the CSRF token.
 
 The shared sign-in dependencies below (signed_in, signed_in_write, with_token and the two that mix
-them) also refuse anyone who has not yet accepted the current terms (403 acceptance_required), so
-every route built on them is covered. Only /me, the acceptance itself and sign-out skip that check.
+them) also refuse anyone who has not yet accepted the current terms (403 acceptance_required), then
+count the call against the person's reads or writes per minute (429 rate_limited), so every route
+built on them is covered. Only /me, the acceptance itself and sign-out skip both.
 """
 
 from collections.abc import Awaitable, Callable
 from typing import Annotated
+from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, Request, Response
 from psycopg_pool import AsyncConnectionPool
@@ -38,10 +40,24 @@ def _pool(request: Request) -> AsyncConnectionPool:
 
 
 def _refuse_cross_site(request: Request) -> None:
-    # shortcut: browsers that send no Sec-Fetch-Site are not checked against an Origin allow-list
-    # yet; add that before outside users join.
-    if request.headers.get("sec-fetch-site") == "cross-site":
+    site = request.headers.get("sec-fetch-site")
+    if site == "cross-site":
         raise CsrfFailedError
+    # An older browser sends no Sec-Fetch-Site; its Origin, when sent, must be the web app's own.
+    origin = request.headers.get("origin")
+    public_url = request.app.state.settings.public_url
+    if site is None and origin is not None and origin != web_origin(public_url):
+        raise CsrfFailedError
+
+
+def web_origin(url: str) -> str:
+    """The origin as a browser sends it: lower-case, no default port, no path."""
+    parts = urlsplit(url)
+    scheme, host = parts.scheme.lower(), parts.hostname or ""
+    host = f"[{host}]" if ":" in host else host
+    default = {"http": 80, "https": 443}.get(scheme)
+    port = f":{parts.port}" if parts.port and parts.port != default else ""
+    return f"{scheme}://{host}{port}"
 
 
 async def _session(request: Request) -> Principal:
@@ -64,7 +80,27 @@ async def _session_write(
 
 async def _accepted(request: Request, principal: Principal) -> Principal:
     settings = request.app.state.settings
-    return await service.require_acceptance(_pool(request), settings, principal)
+    principal = await service.require_acceptance(_pool(request), settings, principal)
+    await _count_call(request, principal)
+    return principal
+
+
+async def _count_call(request: Request, principal: Principal) -> None:
+    """Counts the call against the person's reads or writes for this minute (429 when over).
+
+    Runs only after sign-in, CSRF and the terms check passed, so a stranger or a forged request
+    never uses up someone else's count. Cookie and extension token count as the same person.
+    """
+    # Once per request, even if a route ever asks for two of the shared dependencies.
+    if getattr(request.state, "user_limit_counted", False):
+        return
+    request.state.user_limit_counted = True
+    settings = request.app.state.settings
+    if request.method in ("GET", "HEAD"):
+        name, limit = "reads:user", settings.limit_reads_per_user
+    else:
+        name, limit = "writes:user", settings.limit_writes_per_user
+    await limits.enforce(request, name, str(principal.user_id), limit, limits.MINUTE)
 
 
 async def signed_in(request: Request) -> Principal:
@@ -115,8 +151,14 @@ def _resource_proof(request: Request, token: str) -> dpop.Proof:
     proofs = request.headers.getlist("dpop")
     if len(proofs) != 1:
         raise dpop.ProofError("Send exactly one DPoP header.")
-    # The public address, not the one the proxy used to reach us: it is what the extension signed.
-    url = request.app.state.settings.api_url.rstrip("/") + request.url.path
+    # The public address, not the one the proxy used to reach us, and the path as sent (still
+    # %-escaped): that is what the extension signed. raw_path is optional in ASGI; uvicorn sends it.
+    raw: bytes | None = request.scope.get("raw_path")
+    try:
+        path = raw.decode("ascii") if raw else request.url.path
+    except UnicodeDecodeError as exc:
+        raise dpop.ProofError("The request path is not ASCII.") from exc
+    url = request.app.state.settings.api_url.rstrip("/") + path
     return dpop.check(proofs[0], request.method, url, access_token=token)
 
 
@@ -193,7 +235,17 @@ async def sign_out(
 
 
 @router.get("/api/v1/me", operation_id="getMe")
-async def get_me(request: Request, principal: Annotated[Principal, Depends(_session)]) -> MeOut:
+async def get_me(
+    request: Request, response: Response, principal: Annotated[Principal, Depends(_session)]
+) -> MeOut:
+    """Also gives a fresh CSRF cookie when the one sent is missing or no longer valid (for
+    example after the server key changed), so writes work again without a new sign-in."""
+    secret = request.app.state.secret
+    sent = request.cookies.get(CSRF_COOKIE, "")
+    if not csrf_valid(secret, principal.session_hash, sent):
+        _set_cookie(
+            response, CSRF_COOKIE, csrf_token(secret, principal.session_hash), http_only=False
+        )
     return await service.get_me(_pool(request), request.app.state.settings, principal)
 
 

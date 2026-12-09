@@ -1,0 +1,112 @@
+import { useGetMe } from "@careeros/api-client";
+import { useRef } from "react";
+import { useSearchParams } from "react-router";
+
+import { Chip } from "../../components/chip";
+import { SearchBar } from "../../components/search-bar";
+import { PageHeader } from "../../shell/page-header";
+import { placeById } from "../../shell/places";
+import { FilterBar } from "./filter-bar";
+import { type JobFilters, hasFilters, readFilters, writeFilters } from "./filters";
+import { JobDetail } from "./job-detail";
+import { JobResults } from "./job-results";
+import { SaveSearch } from "./save-search";
+import { SearchTips } from "./search-tips";
+import { useWideScreen } from "./use-wide-screen";
+
+const jobs = placeById("jobs");
+
+export function JobsPage() {
+  const me = useGetMe();
+  const [url, setUrl] = useSearchParams();
+  const wide = useWideScreen();
+  const focusRef = useRef(false);
+
+  const filters = readFilters(url);
+  const view = url.get("view") === "cards" ? "cards" : "list";
+  const selected = url.get("job");
+  const split = view === "list" && wide;
+
+  // Merged into the newest URL, so a late debounced edit never undoes a newer click.
+  const change = (changed: JobFilters) =>
+    setUrl((current) => writeFilters({ ...readFilters(current), ...changed }, current));
+
+  function withParam(key: string, value: string | null): URLSearchParams {
+    const next = new URLSearchParams(url);
+    if (value === null) next.delete(key);
+    else next.set(key, value);
+    return next;
+  }
+
+  // Side by side the job opens next to the list; otherwise it is its own page with the same filters.
+  function jobHref(id: string): string {
+    if (split) return `?${withParam("job", id)}`;
+    const query = withParam("job", null).toString();
+    return `/jobs/${id}${query ? `?${query}` : ""}`;
+  }
+
+  if (me.data && !me.data.flags.jobs) {
+    return <PageHeader title={jobs.label} purpose="Jobs is not turned on for your account yet." />;
+  }
+
+  return (
+    <>
+      <PageHeader title={jobs.label} purpose={jobs.purpose} />
+      <div className="flex flex-col gap-3">
+        <SearchBar
+          label="Search jobs"
+          placeholder="Job title, skill or company"
+          value={filters.q ?? ""}
+          onSearch={(q) => change({ q })}
+        />
+        <SearchTips />
+        <FilterBar filters={filters} onChange={change} />
+        <div className="flex flex-wrap items-center gap-2">
+          {hasFilters(filters) && (
+            <button
+              type="button"
+              onClick={() => setUrl(writeFilters({}, url))}
+              className="min-h-8 font-medium text-primary underline"
+            >
+              Clear filters
+            </button>
+          )}
+          <fieldset className="ml-auto flex gap-1.5">
+            <legend className="sr-only">View</legend>
+            <Chip selected={view === "list"} onClick={() => setUrl(withParam("view", null))}>
+              List
+            </Chip>
+            <Chip selected={view === "cards"} onClick={() => setUrl(withParam("view", "cards"))}>
+              Cards
+            </Chip>
+          </fieldset>
+        </div>
+        <SaveSearch filters={filters} />
+      </div>
+      <div className={`mt-4 grid gap-6 ${split ? "grid-cols-[420px_minmax(0,1fr)]" : ""}`}>
+        <JobResults
+          filters={filters}
+          view={view}
+          selected={split ? selected : null}
+          jobHref={jobHref}
+          onPick={() => (focusRef.current = true)}
+          onClear={() => setUrl(writeFilters({}, url))}
+        />
+        {split && (
+          <div className="sticky top-4 max-h-[calc(100dvh-2rem)] self-start overflow-y-auto rounded-card border border-line bg-surface p-6">
+            {selected ? (
+              <JobDetail
+                key={selected}
+                jobId={selected}
+                listHref={`?${withParam("job", null)}`}
+                focusRef={focusRef}
+              />
+            ) : (
+              <p className="text-muted">Pick a job to see its details here.</p>
+            )}
+          </div>
+        )}
+      </div>
+    </>
+  );
+}

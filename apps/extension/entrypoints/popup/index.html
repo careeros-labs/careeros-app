@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>CareerOS</title>
+    <style>
+      body {
+        width: 260px;
+        margin: 12px;
+        font:
+          14px/1.4 system-ui,
+          sans-serif;
+      }
+      button {
+        font: inherit;
+        min-height: 32px;
+        width: 100%;
+        margin-bottom: 8px;
+      }
+      select {
+        font: inherit;
+        width: 100%;
+      }
+      li button {
+        width: auto;
+        min-height: 24px;
+      }
+      dt {
+        font-weight: 600;
+      }
+      dd {
+        margin: 0 0 6px;
+      }
+    </style>
+  </head>
+  <body>
+    <p id="account" aria-live="polite"></p>
+    <button id="auth" type="button" data-action="sign-in">Sign in</button>
+    <div id="fill-tools"></div>
+    <button id="save" type="button">Save this job</button>
+    <div id="status" role="status"></div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

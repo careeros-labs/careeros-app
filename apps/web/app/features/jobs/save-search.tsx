@@ -1,0 +1,131 @@
+import {
+  ApiError,
+  SavedSearchInFrequency,
+  type SearchFilters,
+  getListSavedSearchesQueryKey,
+  useCreateSavedSearch,
+} from "@careeros/api-client";
+import { useQueryClient } from "@tanstack/react-query";
+import { type FormEvent, useState } from "react";
+import { Link } from "react-router";
+
+import { PrimaryButton, SecondaryButton } from "../../components/button";
+import { FREQUENCY_LABELS } from "../../lib/job-labels";
+import { type JobFilters, defaultSearchName } from "./filters";
+
+export const ALERT_CAP_REACHED =
+  "You have 20 email alerts. Turn one off in Saved searches first, or save without email.";
+
+// The URL never gives null lists, but the search type allows them and a saved search does not.
+function savedFilters({
+  workplace,
+  employment_type,
+  tax_terms,
+  level,
+  ...rest
+}: JobFilters): SearchFilters {
+  return {
+    ...rest,
+    workplace: workplace ?? undefined,
+    employment_type: employment_type ?? undefined,
+    tax_terms: tax_terms ?? undefined,
+    level: level ?? undefined,
+  };
+}
+
+export function SaveSearch({ filters }: { filters: JobFilters }) {
+  const queryClient = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const save = useCreateSavedSearch({
+    mutation: {
+      onSuccess: () => {
+        setOpen(false);
+        return queryClient.invalidateQueries({ queryKey: getListSavedSearchesQueryKey() });
+      },
+    },
+  });
+  const summary = defaultSearchName(filters);
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    save.mutate({
+      data: {
+        name: String(form.get("name")).trim() || summary,
+        filters: savedFilters(filters),
+        notify: form.get("notify") === "on",
+        frequency: Object.values(SavedSearchInFrequency).find((f) => f === form.get("frequency")),
+      },
+    });
+  }
+
+  const capReached = save.error instanceof ApiError && save.error.code === "alert_cap_reached";
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <SecondaryButton
+          aria-expanded={open}
+          onClick={() => {
+            save.reset();
+            setOpen(!open);
+          }}
+        >
+          Save this search
+        </SecondaryButton>
+        {save.isSuccess && (
+          <output>
+            Saved.{" "}
+            <Link to="/saved-searches" className="text-primary underline">
+              See your saved searches
+            </Link>
+          </output>
+        )}
+      </div>
+      {open && (
+        // The key gives a fresh default name when the filters change while the form is open.
+        <form
+          key={summary}
+          onSubmit={submit}
+          className="flex max-w-xl flex-col gap-3 rounded-2xl border border-line bg-surface p-4"
+        >
+          <label className="flex flex-col gap-1">
+            <span className="font-medium">Name</span>
+            <input
+              name="name"
+              required
+              maxLength={100}
+              defaultValue={summary}
+              className="min-h-11 rounded-xl border border-line-strong bg-surface px-3"
+            />
+          </label>
+          <label className="flex items-center gap-2">
+            <input type="checkbox" name="notify" className="size-6" />
+            Email me new jobs that match
+          </label>
+          <label className="flex items-center gap-2">
+            How often
+            <select
+              name="frequency"
+              className="min-h-11 rounded-xl border border-line-strong bg-surface px-3"
+            >
+              {Object.values(SavedSearchInFrequency).map((frequency) => (
+                <option key={frequency} value={frequency}>
+                  {FREQUENCY_LABELS[frequency]}
+                </option>
+              ))}
+            </select>
+          </label>
+          {save.isError && (
+            <p role="alert">{capReached ? ALERT_CAP_REACHED : "Could not save. Try again."}</p>
+          )}
+          <div className="flex gap-2">
+            <PrimaryButton type="submit" disabled={save.isPending}>
+              Save
+            </PrimaryButton>
+            <SecondaryButton onClick={() => setOpen(false)}>Cancel</SecondaryButton>
+          </div>
+        </form>
+      )}
+    </div>
+  );
+}

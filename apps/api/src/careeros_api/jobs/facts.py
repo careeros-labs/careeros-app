@@ -3,8 +3,12 @@
 import hashlib
 import json
 import re
+from bisect import bisect_left, bisect_right
+from decimal import Decimal, InvalidOperation
 from typing import Any
 
+from careeros_api.jobs.employment import employment_type
+from careeros_api.jobs.levels import level
 from careeros_api.jobs.pay_text import pay_in_text
 from careeros_api.jobs.poster import poster_kind
 from careeros_api.jobs.quality import quality_flags
@@ -13,7 +17,7 @@ from careeros_api.jobs.text import SENTENCES, clip
 from careeros_api.jobs.work_authorization import work_authorization
 
 SCHEMA_VERSION = 1
-RULES_VERSION = "source-1"
+RULES_VERSION = "source-2"
 UNKNOWN: dict[str, Any] = {"value": "unknown"}
 
 _WORKPLACE = {"remote": "remote", "hybrid": "hybrid", "onsite": "onsite", "on-site": "onsite"}
@@ -54,6 +58,9 @@ _REFUSING = {
 _REFUSE_AFTER = {"not", "cannot", "never"}
 _LIST_WORDS = {"or", "and", "nor", "no", "c2c", "corp", "to", "2", "w", "w2", "1099"}
 # Commas and colons do not end a clause: "Sorry, C2C, 1099 not accepted" is one refusal.
+# Looked for right after one word, never by copying the rest of the clause (that was quadratic).
+_ONLY_NEXT = re.compile(r"\s*only", re.IGNORECASE)
+_PHRASE_END = re.compile(r"\s*(?:[.,;!)]|\Z)")
 _CLAUSES = re.compile(r"[;()\[\]]")
 # Title parts split at dashes, bars, commas and brackets; "/" stays inside "C2C/W2".
 _TITLE_PARTS = re.compile(r"[\u2013\u2014|,()\[\]]|\s-\s")
@@ -65,11 +72,17 @@ _NEGATED = re.compile(r"\b(no|not|non)\b", re.IGNORECASE)
 
 def to_facts(job: RawJob, company: str | None = None) -> dict[str, Any]:
     """company: the name of the company whose own job board listed the job."""
+    tax_terms = _tax_terms("\n".join([*_title_terms(job.title), job.text]))
+    given = _employment(job.employment)
     return {
         "location": _given(list(job.locations)) if job.locations else UNKNOWN,
         "workplace": _workplace(job),
-        "employment_type": _employment(job.employment),
-        "tax_terms": _tax_terms("\n".join([*_title_terms(job.title), job.text])),
+        # The board's own field wins; without one, the title and text may say it.
+        "employment_type": given
+        if given is not UNKNOWN
+        else employment_type(job.title, job.text, tax_terms["value"]),
+        "tax_terms": tax_terms,
+        "level": level(job.title),
         "pay": _pay(job.pay) if job.pay else _pay_from_text(job.text),
         "poster_kind": poster_kind(company, job.text, own_board=company is not None),
         **work_authorization(job.text),
@@ -88,6 +101,44 @@ def content_hash(job: RawJob, company: str | None = None) -> bytes:
         json.dumps(to_facts(job, company), sort_keys=True),
     ]
     return hashlib.sha256("\x1f".join(parts).encode()).digest()
+
+
+def board_fields(facts: dict[str, Any]) -> dict[str, Any]:
+    """The board's own fields (RawJob keyword arguments) read back from facts written earlier: a job
+    row keeps only its title, links and text. A board employment text that no rule knew was never
+    kept, so it stays lost."""
+    given = {
+        name: fact
+        for name, fact in facts.items()
+        if isinstance(fact, dict) and fact.get("source") == "source_field"
+    }
+    fields: dict[str, Any] = {}
+    places = given.get("location", {}).get("value")
+    if isinstance(places, list):
+        fields["locations"] = tuple(str(place) for place in places)
+    if "workplace" in given:
+        fields["workplace"] = given["workplace"].get("value")
+        fields["workplace_quote"] = given["workplace"].get("quote")
+    if "employment_type" in given:
+        fields["employment"] = given["employment_type"].get("quote")
+    pay = given.get("pay", {}).get("value")
+    if isinstance(pay, dict):
+        currency = pay.get("currency")
+        fields["pay"] = Pay(
+            _decimal(pay.get("min")),
+            _decimal(pay.get("max")),
+            None if currency == "unknown" else currency,
+            pay.get("period") or "unknown",
+            pay.get("raw_text") or "",
+        )
+    return fields
+
+
+def _decimal(value: Any) -> Decimal | None:
+    try:
+        return None if value is None else Decimal(str(value))
+    except InvalidOperation:
+        return None
 
 
 def _given(value: Any, quote: str | None = None) -> dict[str, Any]:
@@ -123,8 +174,13 @@ def _tax_terms(text: str) -> dict[str, Any]:
     for sentence in SENTENCES.split(text):
         found = False
         for clause in _CLAUSES.split(sentence):
-            for m in _TAX.finditer(clause):
-                said = _read_term(clause, m)
+            mentions = list(_TAX.finditer(clause))
+            if not mentions:
+                continue
+            # The clause's words are found once, so many mentions cost n log n, not n squared.
+            words = _Words(clause)
+            for m in mentions:
+                said = _read_term(clause, m, words, alone=len(mentions) == 1)
                 if said is not None:
                     (refused if said[0] == "refused" else allowed).add(said[1])
                     found = True
@@ -150,40 +206,68 @@ def _title_terms(title: str) -> list[str]:
     ]
 
 
-def _read_term(clause: str, m: re.Match[str]) -> tuple[str, str] | None:
+class _Words:
+    """The words of one clause, with what _read_term asks about them."""
+
+    def __init__(self, clause: str) -> None:
+        self.found = list(_WORDS.finditer(clause))
+        self.starts = [w.start() for w in self.found]
+        self.ends = [w.end() for w in self.found]
+        self.any_refusing = any(_is(clause, w, _REFUSING) for w in self.found)
+
+    def before(self, clause: str, at: int, count: int) -> list[re.Match[str]]:
+        """The last `count` words that end by `at`; a word cut at `at` counts as its first part."""
+        j = bisect_right(self.ends, at)
+        near = self.found[max(0, j - count) : j]
+        if j < len(self.found) and self.starts[j] < at:
+            cut = _WORDS.match(clause, self.starts[j], at)
+            near = [*near, cut][-count:] if cut else near
+        return near
+
+    def after(self, clause: str, at: int, count: int) -> list[re.Match[str]]:
+        """The first `count` words from `at` on; a word cut at `at` counts as its last part."""
+        k = bisect_left(self.starts, at)
+        near = self.found[k : k + count]
+        cut = _WORDS.match(clause, at)
+        if cut and (k == len(self.found) or self.starts[k] != at):
+            near = [cut, *near][:count]
+        return near
+
+
+def _read_term(
+    clause: str, m: re.Match[str], words: _Words, *, alone: bool
+) -> tuple[str, str] | None:
     """("allowed" or "refused", term) for one mention, or None when the clause is unclear:
     in a clause with any refusing word, only the terms it plainly points at count."""
     term = "c2c" if m["c2c"] else "w2" if m["w2"] else "1099"
-    before = list(_WORDS.finditer(clause, 0, m.start()))
-    after = list(_WORDS.finditer(clause, m.end()))
+    before = words.before(clause, m.start(), _NEAR)
+    after = words.after(clause, m.end(), _NEAR)
     next_to = [w[0].lower() for w in before[-1:] + after[:1]]
     # "Form W-2" is a tax form; "No C2C restrictions" is a double negative we do not guess at.
     if "form" in next_to or {"restriction", "restrictions"} & set(next_to):
         return None
-    near = [w for w in before[-_NEAR:] if _is(clause, w, _REFUSING)]
-    near += [w for w in after[:_NEAR] if _is(clause, w, _REFUSE_AFTER)]
+    near = [w for w in before if _is(clause, w, _REFUSING)]
+    near += [w for w in after if _is(clause, w, _REFUSE_AFTER)]
     # A bare "no" right after a term refuses it only when it ends the phrase ("C2C: No"), not in
     # "C2C, no third-party vendors".
     near += [w for w in after[:1] if w[0].lower() in ("no", "none") and _ends_phrase(clause, w)]
     if any(_points_at(clause, w, m) for w in near):
         return ("refused", term)
-    if any(_is(clause, w, _REFUSING) for w in before + after):
+    if words.any_refusing:
         return None
     # "C2C or W2 only" lists two terms; only a lone W2 with "only" next to it is W2 only.
-    alone = len(_TAX.findall(clause)) == 1
     return ("allowed", "w2_only" if term == "w2" and alone and "only" in next_to else term)
 
 
 def _is(clause: str, word: re.Match[str], refusals: set[str]) -> bool:
     text = word[0].lower()
-    if text == "not" and clause[word.end() :].lstrip().lower().startswith("only"):
+    if text == "not" and _ONLY_NEXT.match(clause, word.end()):
         return False  # "Not only W2 but also C2C" refuses nothing
     return text in refusals or text.endswith("n't")
 
 
 def _ends_phrase(clause: str, word: re.Match[str]) -> bool:
-    rest = clause[word.end() :].lstrip()
-    return not rest or rest[0] in ".,;!)"
+    return _PHRASE_END.match(clause, word.end()) is not None
 
 
 def _points_at(clause: str, word: re.Match[str], term: re.Match[str]) -> bool:

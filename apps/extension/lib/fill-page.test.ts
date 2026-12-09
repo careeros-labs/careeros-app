@@ -1,0 +1,160 @@
+// @vitest-environment happy-dom
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { fillSure, planPage } from "./fill-page";
+import { showPanel } from "./panel";
+import { SAMPLE_LABEL, SAMPLE_PROFILE } from "./sample-profile";
+
+const form = `
+<form>
+  <label for="fn">First name</label><input id="fn">
+  <label for="em">Email</label><input id="em">
+  <label for="trap">Email address</label><input id="trap" data-size="0">
+  <div aria-hidden="true"><label for="t2">Last name</label><input id="t2"></div>
+  <input id="t3" aria-label="Last name" style="display:none">
+  <label for="t4">Family name</label><input id="t4" hidden>
+  <label for="st">State</label><select id="st"><option>Select...</option><option>Texas</option></select>
+  <label for="co">Country</label>
+  <select id="co"><option>Select...</option><option>United States of America</option></select>
+  <label for="auth">Are you authorized to work in the US?</label>
+  <select id="auth"><option></option><option>Yes</option></select>
+  <label for="why">Why us? <img src="x" onerror="alert(1)"></label><textarea id="why"></textarea>
+  <button type="submit">Submit application</button>
+</form>`;
+
+function byId<T extends HTMLElement = HTMLElement>(id: string): T {
+  const el = document.querySelector<T>(`#${id}`);
+  if (!el) throw new Error(`missing #${id}`);
+  return el;
+}
+
+beforeEach(() => {
+  document.body.innerHTML = form;
+  // happy-dom has no layout, so give every field a size except the ones marked as zero-size.
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    return this.dataset.size === "0" ? new DOMRect(0, 0, 0, 0) : new DOMRect(10, 10, 200, 24);
+  });
+});
+afterEach(() => vi.restoreAllMocks());
+
+describe("planPage", () => {
+  it("skips hidden fields that a person cannot see (honeypots)", () => {
+    const ids = planPage(document, SAMPLE_PROFILE).flatMap((item) =>
+      item.elements.map((e) => e.id),
+    );
+    expect(ids).toEqual(["fn", "em", "st", "co", "auth", "why"]);
+  });
+
+  it("rates each field Sure, Check or Unknown", () => {
+    const rated = planPage(document, SAMPLE_PROFILE).map((item) => item.step.confidence);
+    expect(rated).toEqual(["Sure", "Sure", "Sure", "Check", "Unknown", "Unknown"]);
+  });
+});
+
+describe("fillSure (CO-APP-02)", () => {
+  it("fills only Sure fields and tells the page about each change", () => {
+    const typed = vi.fn<() => void>();
+    byId("fn").addEventListener("input", typed);
+    const filled = fillSure(planPage(document, SAMPLE_PROFILE));
+    expect(filled).toBe(3);
+    expect(byId<HTMLInputElement>("fn").value).toBe("Ravi");
+    expect(byId<HTMLInputElement>("em").value).toBe("ravi@example.com");
+    expect(byId<HTMLSelectElement>("st").value).toBe("Texas");
+    expect(typed).toHaveBeenCalled();
+  });
+
+  it("leaves Check, Unknown, legal and hidden fields alone", () => {
+    fillSure(planPage(document, SAMPLE_PROFILE));
+    expect(byId<HTMLSelectElement>("co").selectedIndex).toBe(0);
+    expect(byId<HTMLSelectElement>("auth").selectedIndex).toBe(0);
+    expect(byId<HTMLInputElement>("trap").value).toBe("");
+    expect(byId<HTMLInputElement>("t2").value).toBe("");
+  });
+
+  it("never submits the form or clicks a button", () => {
+    const submitted = vi.fn<(event: Event) => void>((event) => event.preventDefault());
+    const clicked = vi.fn<() => void>();
+    document.querySelector("form")?.addEventListener("submit", submitted);
+    document.querySelector("button")?.addEventListener("click", clicked);
+    fillSure(planPage(document, SAMPLE_PROFILE));
+    expect(submitted).not.toHaveBeenCalled();
+    expect(clicked).not.toHaveBeenCalled();
+  });
+
+  it("does not overwrite what the user typed after the plan was made", () => {
+    const plan = planPage(document, SAMPLE_PROFILE);
+    byId<HTMLInputElement>("fn").value = "Ravindra";
+    fillSure(plan);
+    expect(byId<HTMLInputElement>("fn").value).toBe("Ravindra");
+  });
+});
+
+describe("switches", () => {
+  it("leaves a field empty when the user said never fill", () => {
+    const plan = planPage(document, SAMPLE_PROFILE, { email: "never" });
+    expect(fillSure(plan)).toBe(2);
+    expect(byId<HTMLInputElement>("em").value).toBe("");
+  });
+});
+
+describe("showPanel", () => {
+  it("shows each field with its confidence as a word and fills on click", async () => {
+    const plan = planPage(document, SAMPLE_PROFILE);
+    const root = showPanel(document, plan, SAMPLE_PROFILE, SAMPLE_LABEL);
+    const text = root.textContent ?? "";
+    expect(text).toMatch(/Sure/);
+    expect(text).toMatch(/Check/);
+    expect(text).toMatch(/Unknown/);
+    expect(text).toContain("Sample data (Ravi Kumar), not your profile. Don't submit.");
+    const fill = [...root.querySelectorAll("button")].find((b) => b.textContent === "Fill");
+    fill?.click();
+    // The click first checks the panel is visible, so filling happens a moment later.
+    await vi.waitFor(() => expect(root.textContent).toMatch(/Filled 3 fields/));
+    expect(byId<HTMLInputElement>("fn").value).toBe("Ravi");
+    // The warning stays after filling.
+    expect(root.textContent).toContain("not your profile. Don't submit.");
+  });
+
+  it("shows no sample warning when the profile is the user's own", () => {
+    const root = showPanel(document, planPage(document, SAMPLE_PROFILE), SAMPLE_PROFILE);
+    expect(root.textContent).not.toMatch(/Sample data/);
+  });
+
+  it("shows page text as text, never as HTML", () => {
+    const root = showPanel(document, planPage(document, SAMPLE_PROFILE), SAMPLE_PROFILE);
+    expect(root?.querySelector("img")).toBeNull();
+  });
+
+  it("offers a copy list instead of Fill when nothing is Sure", () => {
+    document.body.innerHTML = `<label for="why">Why us?</label><textarea id="why"></textarea>`;
+    const root = showPanel(document, planPage(document, SAMPLE_PROFILE), SAMPLE_PROFILE);
+    const buttons = [...(root?.querySelectorAll("button") ?? [])].map((b) => b.textContent);
+    expect(buttons).not.toContain("Fill");
+    expect(root?.querySelector("button[aria-label='Copy Email']")).not.toBeNull();
+  });
+
+  it("says 'field' for one and 'fields' for more", async () => {
+    const root = showPanel(
+      document,
+      planPage(document, SAMPLE_PROFILE, { email: "never", state: "never" }),
+      SAMPLE_PROFILE,
+    );
+    [...(root?.querySelectorAll("button") ?? [])].find((b) => b.textContent === "Fill")?.click();
+    await vi.waitFor(() => expect(root?.textContent).toMatch(/Filled 1 field\. /));
+  });
+
+  it("hides the panel from the page's own scripts (closed shadow root)", () => {
+    showPanel(document, planPage(document, SAMPLE_PROFILE), SAMPLE_PROFILE);
+    const host = document.querySelector("careeros-fill-panel");
+    expect(host).not.toBeNull();
+    expect(host?.shadowRoot).toBeNull();
+    expect(document.body.textContent).not.toMatch(/ravi@example.com|Sample profile/i);
+  });
+
+  it("replaces an open panel instead of adding a second one", () => {
+    showPanel(document, planPage(document, SAMPLE_PROFILE), SAMPLE_PROFILE);
+    showPanel(document, planPage(document, SAMPLE_PROFILE), SAMPLE_PROFILE);
+    expect(document.querySelectorAll("careeros-fill-panel")).toHaveLength(1);
+  });
+});

@@ -1,13 +1,23 @@
+import logging
 import secrets
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from pathlib import Path, PurePath
 
 from fastapi import APIRouter, FastAPI
 from pydantic import BaseModel
+from starlette.exceptions import HTTPException
+from starlette.responses import Response
+from starlette.staticfiles import StaticFiles
+from starlette.types import Scope
 
+from careeros_api.account.router import router as account_router
 from careeros_api.applications.router import router as applications_router
+from careeros_api.followups.router import router as followups_router
 from careeros_api.identity.oauth_router import router as oauth_router
 from careeros_api.identity.router import router as identity_router
+from careeros_api.insights.router import router as insights_router
+from careeros_api.interviews.router import router as interviews_router
 from careeros_api.jobs.router import router as jobs_router
 from careeros_api.jobs.saved.router import router as saved_searches_router
 from careeros_api.network.router import router as vendors_router
@@ -15,16 +25,19 @@ from careeros_api.offers.invoice_router import router as invoices_router
 from careeros_api.offers.router import contracts_router, offers_router, reminders_router
 from careeros_api.offers.router import router as rates_router
 from careeros_api.offers.timesheet_router import router as timesheets_router
-from careeros_api.platform import crypto, errors
+from careeros_api.platform import crypto, errors, legal_log
 from careeros_api.platform.db import make_pool
 from careeros_api.platform.logs import drop_query_strings
 from careeros_api.platform.mail import Mailer, mailer_for
 from careeros_api.profile.router import router as profile_router
 from careeros_api.rtr.router import router as rtr_router
+from careeros_api.security_headers import SecurityHeaders
 from careeros_api.settings import Settings, get_settings
 from careeros_api.sources.router import router as sources_router
 from careeros_api.tailor.router import router as tailor_router
+from careeros_api.today.router import router as today_router
 
+log = logging.getLogger(__name__)
 API_PREFIX = "/api/v1"
 VERSION = "0.1.0"
 
@@ -42,6 +55,26 @@ def health() -> Health:
     return Health(status="ok", version=VERSION)
 
 
+class WebApp(StaticFiles):
+    """The built single-page web app. A page path it does not know gets index.html, so the
+    browser router can show it; API paths and missing files stay a real 404."""
+
+    async def get_response(self, path: str, scope: Scope) -> Response:
+        try:
+            return await super().get_response(path, scope)
+        except HTTPException as exc:
+            asked = PurePath(path)
+            is_page = asked.parts[:1] not in (("api",), ("auth",)) and "." not in asked.name
+            if exc.status_code != 404 or not is_page:
+                raise
+            return await super().get_response("index.html", scope)
+
+
+def mount_web(app: FastAPI, web_dir: Path) -> None:
+    # Mount after every API route, so the routes always win.
+    app.mount("/", WebApp(directory=web_dir, html=True), name="web")
+
+
 def create_app(settings: Settings | None = None, mailer: Mailer | None = None) -> FastAPI:
     settings = settings or get_settings()
 
@@ -50,6 +83,11 @@ def create_app(settings: Settings | None = None, mailer: Mailer | None = None) -
         app.state.settings = settings
         if settings.secret_key is None and settings.env != "dev":
             raise RuntimeError("CAREEROS_SECRET_KEY must be set outside dev.")
+        if settings.secret_key is None:
+            log.warning(
+                "CAREEROS_SECRET_KEY is not set: a random key is used, so sign-in cookies stop"
+                " working at every restart. Set it in apps/api/.env."
+            )
         app.state.secret = (
             settings.secret_key.get_secret_value().encode()
             if settings.secret_key
@@ -57,6 +95,7 @@ def create_app(settings: Settings | None = None, mailer: Mailer | None = None) -
         )
         app.state.kek = crypto.load_kek(settings)
         app.state.mailer = mailer or mailer_for(settings)
+        app.state.legal_key = legal_log.load_key(settings)
         app.state.pool = make_pool(settings.database_url)
         await app.state.pool.open()
         try:
@@ -65,31 +104,42 @@ def create_app(settings: Settings | None = None, mailer: Mailer | None = None) -
         finally:
             await app.state.pool.close()
 
+    # Outside dev there is no public contract or docs page (/docs and /redoc need openapi_url).
+    # `make gen` still works: app.openapi() builds the contract either way.
     app = FastAPI(
         title="CareerOS API",
         version=VERSION,
-        openapi_url=f"{API_PREFIX}/openapi.json",
+        openapi_url=f"{API_PREFIX}/openapi.json" if settings.env == "dev" else None,
         lifespan=lifespan,
     )
     errors.install(app)
+    legal_log.install(app)
     drop_query_strings()
     app.include_router(router)
     app.include_router(identity_router)
     app.include_router(oauth_router)
-    app.include_router(jobs_router)
-    app.include_router(saved_searches_router)
-    app.include_router(applications_router)
-    app.include_router(profile_router)
-    app.include_router(tailor_router)
-    app.include_router(sources_router)
-    app.include_router(rtr_router)
-    app.include_router(vendors_router)
-    app.include_router(rates_router)
-    app.include_router(offers_router)
-    app.include_router(contracts_router)
-    app.include_router(reminders_router)
-    app.include_router(invoices_router)
-    app.include_router(timesheets_router)
+    app.include_router(jobs_router, responses=errors.COUNTED)
+    app.include_router(saved_searches_router)  # 429 per route: it also has the public unsubscribe
+    app.include_router(applications_router, responses=errors.COUNTED)
+    app.include_router(interviews_router, responses=errors.COUNTED)
+    app.include_router(followups_router, responses=errors.COUNTED)
+    app.include_router(profile_router, responses=errors.COUNTED)
+    app.include_router(tailor_router, responses=errors.COUNTED)
+    app.include_router(sources_router, responses=errors.COUNTED)
+    app.include_router(insights_router, responses=errors.COUNTED)
+    app.include_router(today_router, responses=errors.COUNTED)
+    app.include_router(account_router, responses=errors.COUNTED)
+    app.include_router(rtr_router, responses=errors.COUNTED)
+    app.include_router(vendors_router, responses=errors.COUNTED)
+    app.include_router(rates_router, responses=errors.COUNTED)
+    app.include_router(offers_router, responses=errors.COUNTED)
+    app.include_router(contracts_router, responses=errors.COUNTED)
+    app.include_router(reminders_router, responses=errors.COUNTED)
+    app.include_router(invoices_router, responses=errors.COUNTED)
+    app.include_router(timesheets_router, responses=errors.COUNTED)
+    app.add_middleware(SecurityHeaders, env=settings.env, web_dir=settings.web_dir)
+    if settings.web_dir is not None:
+        mount_web(app, settings.web_dir)
     return app
 
 

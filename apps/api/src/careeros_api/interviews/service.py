@@ -1,0 +1,191 @@
+"""Interview rounds on applications: add, read, list, change, remove, and the upcoming list.
+
+Who the user meets, where, the meeting link and the notes are sealed together with the data key
+of the application's owner (platform/crypto.py) and opened only here.
+"""
+
+import json
+from datetime import UTC, datetime
+from typing import Any
+from uuid import UUID, uuid7
+
+from psycopg import AsyncConnection
+from psycopg.errors import UniqueViolation
+from psycopg_pool import AsyncConnectionPool
+
+from careeros_api.applications import application_owner, jobs_of, round_added
+from careeros_api.identity import Principal
+from careeros_api.interviews import repo
+from careeros_api.interviews.schemas import (
+    PRIVATE,
+    REQUIRED,
+    InterviewListOut,
+    InterviewOut,
+    RoundIn,
+    RoundListOut,
+    RoundOut,
+    RoundUpdateIn,
+)
+from careeros_api.platform import crypto
+from careeros_api.platform.crypto import Kek
+from careeros_api.platform.db import scoped_tx
+from careeros_api.platform.errors import (
+    AppError,
+    ConflictError,
+    NotFoundError,
+    UrlNotAllowedError,
+)
+from careeros_api.platform.net import check_link
+
+
+class RoundNotValidError(AppError):
+    """Same body as a request validation error, for rules that need more than one field."""
+
+    status = 422
+    code = "validation_failed"
+    message = "Some fields are not valid."
+
+    def __init__(self, field: str, msg: str) -> None:
+        super().__init__(fields=[{"loc": ["body", field], "msg": msg}])
+
+
+async def add(
+    pool: AsyncConnectionPool, kek: Kek, who: Principal, application_id: UUID, body: RoundIn
+) -> tuple[RoundOut, bool]:
+    """Returns the round and whether it is new: the same type at the same moment is one round."""
+    values = body.model_dump()
+    _check(values)
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        owner = await application_owner(conn, who.workspace_id, application_id)
+        if owner is None:
+            raise NotFoundError
+        dek = await crypto.data_key(conn, kek, owner)
+        where = (who.workspace_id, owner, uuid7())
+        values |= {
+            "id": where[2],
+            "workspace_id": who.workspace_id,
+            "user_id": owner,
+            "application_id": application_id,
+            "private_enc": _seal(dek, where, values),
+        }
+        if await repo.insert(conn, values):
+            row = await repo.get(conn, who.workspace_id, where[2])
+            created = True
+            await round_added(conn, who.workspace_id, application_id, where[2])
+        else:
+            row = await repo.find_same(conn, who.workspace_id, values)
+            created = False
+        if row is None:
+            raise RuntimeError("round vanished between insert and select")
+        return await _opened(conn, kek, who.workspace_id, row), created
+
+
+async def get(pool: AsyncConnectionPool, kek: Kek, who: Principal, round_id: UUID) -> RoundOut:
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        row = await repo.get(conn, who.workspace_id, round_id)
+        if row is None:
+            raise NotFoundError
+        return await _opened(conn, kek, who.workspace_id, row)
+
+
+async def for_application(
+    pool: AsyncConnectionPool, kek: Kek, who: Principal, application_id: UUID
+) -> RoundListOut:
+    """Soonest first."""
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        if await application_owner(conn, who.workspace_id, application_id) is None:
+            raise NotFoundError
+        rows = await repo.for_application(conn, who.workspace_id, application_id)
+        return RoundListOut(items=[await _opened(conn, kek, who.workspace_id, r) for r in rows])
+
+
+async def change(
+    pool: AsyncConnectionPool,
+    kek: Kek,
+    who: Principal,
+    round_id: UUID,
+    version: int,
+    body: RoundUpdateIn,
+) -> RoundOut:
+    wanted = body.model_dump(include=body.model_fields_set)
+    for name in REQUIRED:
+        if name in wanted and wanted[name] is None:
+            raise RoundNotValidError(name, "cannot be empty")
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        row = await repo.get(conn, who.workspace_id, round_id, for_update=True)
+        if row is None:
+            raise NotFoundError
+        if row["version"] != version:
+            raise ConflictError
+        current = await _opened(conn, kek, who.workspace_id, row)
+        values = current.model_dump() | wanted
+        _check(values)
+        dek = await crypto.data_key(conn, kek, row["user_id"])
+        values["private_enc"] = _seal(dek, (who.workspace_id, row["user_id"], round_id), values)
+        try:
+            await repo.update(conn, who.workspace_id, values)
+        except UniqueViolation:
+            raise RoundNotValidError(
+                "starts_at", "this application already has this round type at this time"
+            ) from None
+        changed = await repo.get(conn, who.workspace_id, round_id)
+        if changed is None:
+            raise RuntimeError("round vanished during its update")
+        return await _opened(conn, kek, who.workspace_id, changed)
+
+
+async def remove(pool: AsyncConnectionPool, who: Principal, round_id: UUID, version: int) -> None:
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        result = await repo.delete(conn, who.workspace_id, round_id, version)
+    if result == "missing":
+        raise NotFoundError
+    if result == "stale":
+        raise ConflictError
+
+
+async def interviews(
+    pool: AsyncConnectionPool, kek: Kek, who: Principal, upcoming: bool, limit: int
+) -> InterviewListOut:
+    """Across all applications, each with its job: rounds not ended yet (soonest first), or
+    ended ones (latest first)."""
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        rows = await repo.by_time(conn, who.workspace_id, upcoming, limit)
+        jobs = await jobs_of(conn, who.workspace_id, list({r["application_id"] for r in rows}))
+        items = []
+        for row in rows:
+            opened = await _opened(conn, kek, who.workspace_id, row)
+            items.append(InterviewOut(**opened.model_dump(), job=jobs[row["application_id"]]))
+    return InterviewListOut(items=items)
+
+
+def _check(values: dict[str, Any]) -> None:
+    """Rules across fields, for a new round and for a round after a change."""
+    if values["ends_at"] is not None and values["ends_at"] <= values["starts_at"]:
+        raise RoundNotValidError("ends_at", "must be after starts_at")
+    # A result only once the round has started (the old app's rule: no result before attending).
+    if values["outcome"] != "pending" and values["starts_at"] > datetime.now(UTC):
+        raise RoundNotValidError("outcome", "a result can be saved only after the round starts")
+    if values["meeting_link"] is not None:
+        try:
+            check_link(values["meeting_link"])  # no DNS: the link is only stored and shown
+        except UrlNotAllowedError as exc:
+            raise UrlNotAllowedError(field="meeting_link", **exc.details) from None
+
+
+def _seal(dek: bytes, where: tuple[UUID, UUID, UUID], values: dict[str, Any]) -> bytes:
+    private = json.dumps({name: values[name] for name in PRIVATE}).encode()
+    return crypto.seal(dek, private, _ad(*where))
+
+
+async def _opened(
+    conn: AsyncConnection, kek: Kek, workspace_id: UUID, row: dict[str, Any]
+) -> RoundOut:
+    # shortcut: one data-key read per row; fine for a page of rounds, cache it if lists grow.
+    dek = await crypto.data_key(conn, kek, row["user_id"])
+    ad = _ad(workspace_id, row["user_id"], row["id"])
+    private = json.loads(crypto.unseal(dek, row["private_enc"], ad))
+    return RoundOut(**{k: v for k, v in row.items() if k in RoundOut.model_fields}, **private)
+
+
+def _ad(workspace_id: UUID, owner: UUID, round_id: UUID) -> bytes:
+    return crypto.bound_to("interview_rounds", "private_enc", workspace_id, owner, round_id)

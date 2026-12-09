@@ -34,3 +34,17 @@ def test_co_fnd_13_new_ids_are_uuidv7_and_sort_by_creation_time(admin_db: str) -
     values = [row[0] for row in ids if row is not None]
     assert [v.version for v in values] == [7, 7, 7]
     assert values == sorted(values)
+
+
+def test_constraints_added_not_valid_are_validated_later(admin_db: str) -> None:
+    names = (
+        "jobs_requisition_fkey",
+        "jobs_private_never_grouped",
+        "interview_rounds_application_workspace_fkey",
+    )
+    with psycopg.connect(admin_db) as conn:
+        rows = conn.execute(
+            "SELECT conname, convalidated FROM pg_constraint WHERE conname = ANY(%s)",
+            (list(names),),
+        ).fetchall()
+    assert sorted(rows) == sorted((name, True) for name in names)
