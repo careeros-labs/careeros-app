@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 
+import { expectNoSeriousAccessibilityProblems } from "./axe";
+
 test("opens Today, then Jobs from the sidebar", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1, name: "Today" })).toBeVisible();
@@ -7,6 +9,7 @@ test("opens Today, then Jobs from the sidebar", async ({ page }) => {
   await expect(page.getByText("API is ok (version mock).")).toBeVisible();
 
   await expect(page).toHaveTitle("Today · CareerOS");
+  await expectNoSeriousAccessibilityProblems(page);
 
   // Collapsed to icons, the links keep their names for screen readers.
   await page.getByRole("button", { name: "Collapse the sidebar" }).click();
@@ -15,4 +18,5 @@ test("opens Today, then Jobs from the sidebar", async ({ page }) => {
   await expect(page).toHaveTitle("Jobs · CareerOS");
   await expect(page.getByRole("heading", { level: 1, name: "Jobs" })).toBeVisible();
   await expect(page.getByRole("article").first()).toBeVisible();
+  await expectNoSeriousAccessibilityProblems(page);
 });
