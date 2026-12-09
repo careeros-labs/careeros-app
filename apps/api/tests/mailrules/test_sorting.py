@@ -128,20 +128,56 @@ def test_e2_a_vendor_subject_wins_over_interview_words_in_the_body() -> None:
     assert classify(reply).category == "interview"
 
 
-def test_e2_newsletters_are_not_job_mail_whatever_their_body_says() -> None:
-    tips = Message(
-        sender="Career Blog <news@careerblog.example>",
-        subject="5 tips to ace your next technical interview",
-        text="Practise coding interview questions. Unsubscribe",
+def test_e2_newsletters_without_a_job_signal_are_not_job_mail() -> None:
+    masterclass = Message(
+        sender="Code Academy <learn@codeacademy.example>",
+        subject="Masterclass: system design for Senior Engineers",
+        text="Save your seat. Are you open to learning new patterns? Unsubscribe",
         automatic=True,
     )
-    plain = Message(
-        sender="Cloud Weekly <editor@cloudweekly.example>",
-        subject="This week in cloud computing",
-        text="How to prepare for a coding challenge. Unsubscribe",
+    digest = Message(
+        sender="Tech Daily <newsletter@techdaily.example>",
+        subject="Daily digest: top stories for engineers",
+        text="Ten stories you may have missed. Unsubscribe",
         automatic=True,
     )
-    for m in (tips, plain):
+    for m in (masterclass, digest):
         found = classify(m)
         assert found.category == "unknown"
         assert found.reason == "A newsletter or advert, not job mail."
+
+
+@pytest.mark.parametrize(
+    ("sender", "subject", "text", "want"),
+    [
+        (
+            "Tom Berg <tom@examplebank.example>",
+            "Next steps: your offer and onboarding tips",
+            "Hi Ravi, attached is your offer letter. Welcome aboard!",
+            "offer",
+        ),
+        (
+            "Dana Wells <dana@examplebank.example>",
+            "Technical workshop interview - Example Bank",
+            "Your interview is scheduled for Monday at 10 am.",
+            "interview",
+        ),
+        (
+            "Omar Hale <omar@lakeside-health.example>",
+            "Interview tips before Thursday",
+            "Your onsite interview is on Thursday at 2 pm. A few tips to prepare are below.",
+            "interview",
+        ),
+        (
+            "Example Bank Careers <events@examplebank.example>",
+            "Hiring event: meet our data team",
+            "We are hiring data engineers. Join us on Friday to meet the team.",
+            "recruiter_outreach",
+        ),
+    ],
+    ids=["offer with tips", "workshop interview", "interview tips", "events mailbox hiring"],
+)
+def test_e2_job_mail_with_marketing_words_keeps_its_category(
+    sender: str, subject: str, text: str, want: str
+) -> None:
+    assert classify(Message(sender=sender, subject=subject, text=text)).category == want

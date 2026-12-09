@@ -142,8 +142,6 @@ def classify(message: Message) -> Sorted:
         return found
     if is_alert_site(address) and (evidence := _find(_ALERT, subject, body)):
         return Sorted("job_alert", "A job site's alert with a list of jobs.", evidence)
-    if found := _newsletter(message, subject, address):
-        return found
     for category, reason, pattern in _BEFORE_DOCUMENTS:
         if evidence := _find(pattern, subject, body):
             return Sorted(category, reason, evidence)
@@ -155,10 +153,8 @@ def classify(message: Message) -> Sorted:
         return Sorted("document_request", reason, Evidence(where, asks[0].quote))
     if found := _vendor_mail(subject, body):
         return found
-    for category, reason, pattern in _AFTER_DOCUMENTS:
-        if evidence := _find(pattern, subject, body):
-            return Sorted(category, reason, evidence)
-    return _fallback(message, subject, body, address)
+    found = _after_documents(message, subject, body, address)
+    return _newsletter(message, subject, body, address, found)
 
 
 def worth_reading(sender: str, subject: str) -> bool:
@@ -191,13 +187,24 @@ def _not_for_a_person(message: Message, subject: str, body: str, address: str) -
     return None
 
 
-def _newsletter(message: Message, subject: str, address: str) -> Sorted | None:
-    """Newsletters, tips and adverts are not job mail even when they talk about interviews or
-    offers. Only the subject and the mailbox decide: a bulk rejection also says "unsubscribe"."""
-    if is_hiring_system(address) or not is_marketing(message.sender[:MAX_HEADER], subject):
-        return None
-    reason = "A newsletter or advert, not job mail."
-    return Sorted("unknown", reason, Evidence("subject", quote(subject, 0, 0)))
+def _after_documents(message: Message, subject: str, body: str, address: str) -> Sorted:
+    for category, reason, pattern in _AFTER_DOCUMENTS:
+        if evidence := _find(pattern, subject, body):
+            return Sorted(category, reason, evidence)
+    return _fallback(message, subject, body, address)
+
+
+def _newsletter(message: Message, subject: str, body: str, address: str, found: Sorted) -> Sorted:
+    """Checked last, so it never hides an offer, interview, test, rejection or application: only
+    mail from a marketing mailbox with no job word at all, sorted "unknown" or as outreach."""
+    if (
+        found.category not in ("unknown", "recruiter_outreach")
+        or is_hiring_system(address)
+        or _find(_JOB_WORDS, subject, body)
+        or not is_marketing(message.sender[:MAX_HEADER], subject, body)
+    ):
+        return found
+    return Sorted("unknown", "A newsletter or advert, not job mail.", _sender(address))
 
 
 def _vendor_mail(subject: str, body: str) -> Sorted | None:

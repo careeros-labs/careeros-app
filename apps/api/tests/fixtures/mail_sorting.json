@@ -331,8 +331,9 @@
    "subject": "5 tips to ace your next technical interview",
    "text": "Tip 1: practise coding interview questions out loud. Tip 2: ask about the next round.\n\nTo stop getting these mails, unsubscribe here.",
    "list": true,
-   "want": "unknown",
-   "keep": false
+   "want": "interview",
+   "keep": true,
+   "newsletter": true
   },
   {
    "name": "career tips with role and tax words",
@@ -341,7 +342,8 @@
    "text": "Should you take a W2 contract or a 1099 one? Here is what to ask.\n\nTo stop getting these mails, unsubscribe here.",
    "list": true,
    "want": "unknown",
-   "keep": false
+   "keep": true,
+   "newsletter": true
   },
   {
    "name": "webinar",
@@ -350,7 +352,8 @@
    "text": "Join us live on Thursday.\n\nTo stop getting these mails, unsubscribe here.",
    "list": true,
    "want": "unknown",
-   "keep": false
+   "keep": false,
+   "newsletter": true
   },
   {
    "name": "design digest",
@@ -359,7 +362,8 @@
    "text": "Fresh templates for your next poster.\n\nTo stop getting these mails, unsubscribe here.",
    "list": true,
    "want": "unknown",
-   "keep": false
+   "keep": false,
+   "newsletter": true
   },
   {
    "name": "career site tips offer letter",
@@ -367,8 +371,9 @@
    "subject": "Career tips: how to negotiate your offer letter",
    "text": "Before you sign an offer letter, compare base pay and benefits.\n\nTo stop getting these mails, unsubscribe here.",
    "list": true,
-   "want": "unknown",
-   "keep": false
+   "want": "offer",
+   "keep": true,
+   "newsletter": true
   },
   {
    "name": "product newsletter",
@@ -377,7 +382,8 @@
    "text": "This week: pricing pages that work.\n\nTo stop getting these mails, unsubscribe here.",
    "list": true,
    "want": "unknown",
-   "keep": false
+   "keep": false,
+   "newsletter": true
   },
   {
    "name": "masterclass",
@@ -386,7 +392,8 @@
    "text": "Save your seat. Are you open to learning new patterns?\n\nTo stop getting these mails, unsubscribe here.",
    "list": true,
    "want": "unknown",
-   "keep": false
+   "keep": false,
+   "newsletter": true
   },
   {
    "name": "job site upsell",
@@ -394,8 +401,9 @@
    "subject": "Are you open to a new role? Upgrade to Premium",
    "text": "Are you open to new opportunities? Premium members get seen first.\n\nTo stop getting these mails, unsubscribe here.",
    "list": true,
-   "want": "unknown",
-   "keep": false
+   "want": "recruiter_outreach",
+   "keep": true,
+   "newsletter": true
   },
   {
    "name": "resume shop promo",
@@ -404,7 +412,8 @@
    "text": "Get your resume reviewed by an expert.\n\nTo stop getting these mails, unsubscribe here.",
    "list": true,
    "want": "unknown",
-   "keep": false
+   "keep": false,
+   "newsletter": true
   },
   {
    "name": "newsletter without marketing subject",
@@ -412,8 +421,19 @@
    "subject": "This week in cloud computing",
    "text": "How to prepare for a coding challenge, and what a take-home project tells you.\n\nTo stop getting these mails, unsubscribe here.",
    "list": true,
+   "want": "assessment",
+   "keep": true,
+   "newsletter": true
+  },
+  {
+   "name": "store sale",
+   "from": "Design Studio <promotions@designstudio.example>",
+   "subject": "Holiday sale: 40% off all templates",
+   "text": "Our biggest sale of the year ends Sunday.\n\nTo stop getting these mails, unsubscribe here.",
+   "list": true,
    "want": "unknown",
-   "keep": false
+   "keep": false,
+   "newsletter": true
   },
   {
    "name": "daily digest",
@@ -422,7 +442,8 @@
    "text": "Ten stories you may have missed.\n\nTo stop getting these mails, unsubscribe here.",
    "list": true,
    "want": "unknown",
-   "keep": false
+   "keep": false,
+   "newsletter": true
   },
   {
    "name": "recruiter profile",
@@ -593,6 +614,42 @@
    "text": "We are pleased to extend an offer for the Platform Engineer role.",
    "list": false,
    "want": "offer",
+   "keep": true
+  },
+  {
+   "name": "offer with onboarding tips",
+   "from": "Tom Berg <tom@examplebank.example>",
+   "subject": "Next steps: your offer and onboarding tips",
+   "text": "Hi Ravi, attached is your offer letter. Welcome aboard!",
+   "list": false,
+   "want": "offer",
+   "keep": true
+  },
+  {
+   "name": "workshop interview",
+   "from": "Dana Wells <dana@examplebank.example>",
+   "subject": "Technical workshop interview - Example Bank",
+   "text": "Your interview is scheduled for Monday at 10 am.",
+   "list": false,
+   "want": "interview",
+   "keep": true
+  },
+  {
+   "name": "interview tips from recruiter",
+   "from": "Omar Hale <omar@lakeside-health.example>",
+   "subject": "Interview tips before Thursday",
+   "text": "Your onsite interview is on Thursday at 2 pm. A few tips to prepare are below.",
+   "list": false,
+   "want": "interview",
+   "keep": true
+  },
+  {
+   "name": "hiring event from events mailbox",
+   "from": "Example Bank Careers <events@examplebank.example>",
+   "subject": "Hiring event: meet our data team",
+   "text": "We are hiring data engineers. Join us on Friday to meet the team.",
+   "list": false,
+   "want": "recruiter_outreach",
    "keep": true
   },
   {

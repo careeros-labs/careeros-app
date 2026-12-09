@@ -114,7 +114,8 @@ def job_subject(subject: str) -> bool:
 
 def requirement_subject(subject: str) -> bool:
     """A vendor's requirement by the subject's layout alone: parts split by "|" or " - ", a
-    contract word or requisition id, and a role (or both a place and a workplace)."""
+    contract word or requisition id, and a role (or both a place and a workplace); never a
+    subject with a marketing word ("Data Engineer tips - W2 vs 1099")."""
     head = subject[:300]
     return bool(
         _SEPARATOR.search(head)
@@ -124,16 +125,17 @@ def requirement_subject(subject: str) -> bool:
             or _JOB_WORDS.search(head)
             or (_PLACE.search(head) and _WORKPLACE.search(head))
         )
+        and not _MARKETING.search(head)
     )
 
 
-def is_marketing(sender: str, subject: str) -> bool:
-    """A newsletter, tips or an advert: a marketing word in a subject that is not a requirement,
-    or a marketing mailbox (news@, marketing@, ...)."""
-    address = sender_of(sender)[1]
-    return bool(_MARKETING_SENDER.match(address)) or (
-        _MARKETING.search(subject[:300]) is not None and not requirement_subject(subject)
+def is_marketing(sender: str, subject: str, text: str) -> bool:
+    """A newsletter or an advert: a marketing mailbox (news@, events@, ...) whose subject and text
+    name no job. A marketing word in the subject alone ("tips", "workshop") never decides."""
+    names_a_job = any(
+        p.search(part) for p in (_ROLE_NOUN, _VENDOR_WORDS, _JOB_WORDS) for part in (subject, text)
     )
+    return bool(_MARKETING_SENDER.match(sender_of(sender)[1])) and not names_a_job
 
 
 def is_hotlist(msg: Message) -> bool:

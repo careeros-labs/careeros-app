@@ -257,27 +257,15 @@ def test_e6_a_subject_without_a_contract_word_is_not_a_requirement() -> None:
     )
 
 
-def test_e6_newsletters_and_tips_are_never_jobs() -> None:
-    assert (
-        jobs_from_mail(
-            mail(
-                "Career Blog <news@careerblog.example>",
-                "Data Engineer career tips - W2 vs 1099 explained",
-                "Should you take a W2 contract or a 1099 one?",
-            )
+def test_e6_a_marketing_mailbox_with_a_real_requirement_still_gives_the_job() -> None:
+    job = one(
+        mail(
+            "Crestline IT <events@crestline-it.example>",
+            "Java Developer roles near you",
+            "Role: Java Developer\nRate: $60/hr C2C",
         )
-        == []
     )
-    assert (
-        jobs_from_mail(
-            mail(
-                "Jobsite <marketing@jobsite.example>",
-                "Java Developer roles near you",
-                "Role: Java Developer\nRate: $60/hr C2C",
-            )
-        )
-        == []
-    )
+    assert job.job.title == "Java Developer"
 
 
 @pytest.mark.parametrize(

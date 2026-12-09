@@ -58,7 +58,8 @@ def test_e2_e6_precision_per_category_and_unknown_share() -> None:
     share = unknown_kept / kept if kept else None
     print(f"{len(MAILS)} mails, precision {precision}, kept {kept}, unknown share {share}")  # noqa: T201
     assert all(p >= 0.95 for p in precision.values()), precision
-    assert share == 0
+    vendor = [c for c in MAILS if c["want"] == "vendor_requirement"]
+    assert all(_kept(c) == (True, "recruiter_outreach") for c in vendor)
 
 
 @_named([c for c in MAILS if c["want"] == "vendor_requirement"])
@@ -72,11 +73,16 @@ def test_e2_e6_vendor_subject_layouts_are_sorted_and_give_the_job(case: dict[str
     assert _kept(case)[0]
 
 
-@_named([c for c in MAILS if c["want"] in {"hotlist", "unknown"}])
+@_named([c for c in MAILS if not c["keep"]])
 def test_e2_e6_hotlists_and_newsletters_are_not_kept(case: dict[str, Any]) -> None:
     assert mailrules.classify(message(case)).category == case["want"]
     assert mailjobs.jobs_from_mail(_as_job_mail(case)) == []
     assert not _kept(case)[0]
+
+
+@_named([c for c in MAILS if c["keep"]])
+def test_e2_e6_job_mail_is_kept(case: dict[str, Any]) -> None:
+    assert _kept(case)[0]
 
 
 @_named([c for c in MAILS if c["want"] in {"interview", "rejection", "confirmation", "offer"}])

@@ -26,10 +26,10 @@ __all__ = [
 
 def jobs_from_mail(msg: Message) -> list[MailJob]:
     """The jobs in one mail: every job of a board's alert digest, or the one requirement in a
-    vendor mail. A consultant hotlist, a newsletter and any other mail give none."""
+    vendor mail. A consultant hotlist and any other mail give none."""
     if board := board_of(msg.sender):
         return alert_jobs(msg, board)
-    if is_hotlist(msg) or is_marketing(msg.sender, msg.subject):
+    if is_hotlist(msg):
         return []
     job = vendor_job(msg)
     return [job] if job else []
