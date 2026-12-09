@@ -5,12 +5,17 @@ from pathlib import Path
 import pytest
 
 SCRIPT = Path(__file__).parents[3] / "infra" / "backup.sh"
-PLAIN = b"dump-bytes from Example Bank"
+# A real -Fc dump starts with PGDMP, then binary bytes (zeros too) that must pass through unchanged.
+PLAIN = b"PGDMP\x01\x0e\x00\xff fake dump from Example Bank\x00"
+PLAIN_OCTAL = "".join(f"\\{byte:03o}" for byte in PLAIN)
 
-# Stands in for `docker compose exec`: pg_dump prints the fake dump, or fails.
+# Stands in for `docker compose exec`: pg_dump prints the fake dump, fails, or prints garbage.
 FAKE_DOCKER = f"""#!/bin/sh
 case "$*" in
-  *pg_dump*) [ -z "$FAKE_DUMP_FAILS" ] && printf '{PLAIN.decode()}' || exit 1 ;;
+  *pg_dump*)
+    [ -n "$FAKE_DUMP_FAILS" ] && exit 1
+    [ -n "$FAKE_DUMP_GARBAGE" ] && {{ printf 'error: not a dump'; exit 0; }}
+    printf '{PLAIN_OCTAL}' ;;
 esac
 """
 
@@ -79,13 +84,19 @@ def test_backup_is_encrypted_and_keeps_seven_daily_and_four_weekly(
 
 
 @pytest.mark.parametrize(
-    "case", ["pg_dump fails", "age refuses the key", "no key is set"], ids=lambda case: case
+    "case",
+    ["pg_dump fails", "pg_dump prints garbage", "age refuses the key", "no key is set"],
+    ids=lambda case: case,
 )
 def test_a_failed_backup_keeps_every_old_backup(
     tmp_path: Path, backups: Path, key: Path, case: str
 ) -> None:
     env = {
         "pg_dump fails": {"FAKE_DUMP_FAILS": "1", "CAREEROS_BACKUP_AGE_RECIPIENT": recipient(key)},
+        "pg_dump prints garbage": {
+            "FAKE_DUMP_GARBAGE": "1",
+            "CAREEROS_BACKUP_AGE_RECIPIENT": recipient(key),
+        },
         "age refuses the key": {"CAREEROS_BACKUP_AGE_RECIPIENT": "age1notakey"},
         "no key is set": {"CAREEROS_BACKUP_AGE_RECIPIENT": ""},
     }[case]

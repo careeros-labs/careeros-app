@@ -18,9 +18,22 @@ mkdir -p "$backup_dir/daily" "$backup_dir/weekly"
 partial="$backup_dir/daily/.partial-$day"
 trap 'rm -f "$partial"' EXIT
 
+# Passes the stream on only if it starts like a pg_dump -Fc file ("PGDMP"). dd reads exactly 5 bytes,
+# so nothing after them is lost.
+check_dump_header() {
+  local header
+  header="$(dd bs=1 count=5 2>/dev/null)"
+  if [ "$header" != PGDMP ]; then
+    echo "backup stopped: the database dump does not start with PGDMP" >&2
+    return 1
+  fi
+  printf '%s' "$header"
+  cat
+}
+
 # -Fc is pg_dump's own compressed format. The plain dump only ever exists inside this pipe.
 docker compose exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' |
-  age -r "$recipient" >"$partial"
+  check_dump_header | age -r "$recipient" >"$partial"
 [ -s "$partial" ] # pipefail already stopped us if pg_dump or age failed
 mv "$partial" "$backup_dir/daily/careeros-$day.dump.age"
 cp "$backup_dir/daily/careeros-$day.dump.age" "$backup_dir/weekly/careeros-$week.dump.age"
