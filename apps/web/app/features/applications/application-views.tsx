@@ -4,6 +4,7 @@ import { Link } from "react-router";
 
 import { daysAgo } from "../../lib/days-ago";
 import { STAGE_LABELS } from "../../lib/stages";
+import { COLUMNS, type Column } from "./list-settings";
 import { RoundsPanel } from "./rounds-panel";
 import { StageSelect } from "./stage-select";
 
@@ -12,27 +13,72 @@ type ViewProps = {
   onMoved: (updated: ApplicationOut, from: ApplicationOut["stage"]) => void;
 };
 
-export function ApplicationsTable({ items, onMoved }: ViewProps) {
+type TableProps = ViewProps & {
+  columns?: Column[];
+  selection?: ReadonlySet<string>;
+  onSelect?: (next: ReadonlySet<string>) => void;
+};
+
+export function ApplicationsTable({
+  items,
+  onMoved,
+  columns = COLUMNS,
+  selection = new Set(),
+  onSelect,
+}: TableProps) {
   const [now] = useState(() => new Date());
   const [open, setOpen] = useState<string | null>(null);
+  const shows = (column: Column) => columns.includes(column);
+  const allChosen = items.length > 0 && items.every((a) => selection.has(a.id));
+  const toggle = (id: string, on: boolean) => {
+    const next = new Set(selection);
+    if (on) next.add(id);
+    else next.delete(id);
+    onSelect?.(next);
+  };
   return (
     // On a narrow screen the table scrolls inside its own box, never the whole page (WCAG 1.4.10 allows it for tables).
     <div className="overflow-x-auto">
       <table className="w-full border-separate border-spacing-y-1 text-left">
         <thead className="text-small text-muted">
           <tr>
+            {onSelect && (
+              <th className="px-3 py-2">
+                <input
+                  type="checkbox"
+                  aria-label="Select all shown"
+                  checked={allChosen}
+                  onChange={(event) =>
+                    onSelect(new Set(event.target.checked ? items.map((a) => a.id) : []))
+                  }
+                  className="size-5"
+                />
+              </th>
+            )}
             <th className="px-3 py-2 font-medium">Job</th>
-            <th className="px-3 py-2 font-medium">Company</th>
-            <th className="px-3 py-2 font-medium">Stage</th>
-            <th className="px-3 py-2 font-medium">Changed</th>
-            <th className="px-3 py-2 font-medium">Interviews</th>
+            {shows("company") && <th className="px-3 py-2 font-medium">Company</th>}
+            {shows("stage") && <th className="px-3 py-2 font-medium">Stage</th>}
+            {shows("changed") && <th className="px-3 py-2 font-medium">Changed</th>}
+            {shows("tags") && <th className="px-3 py-2 font-medium">Tags</th>}
+            {shows("interviews") && <th className="px-3 py-2 font-medium">Interviews</th>}
           </tr>
         </thead>
         <tbody>
           {items.map((application) => (
             <Fragment key={application.id}>
               <tr className="bg-surface">
-                <td className="rounded-l-2xl px-3 py-2">
+                {onSelect && (
+                  <td className="rounded-l-2xl px-3 py-2">
+                    <input
+                      type="checkbox"
+                      aria-label={`Select ${application.job.title}`}
+                      checked={selection.has(application.id)}
+                      onChange={(event) => toggle(application.id, event.target.checked)}
+                      className="size-5"
+                    />
+                  </td>
+                )}
+                <td className="px-3 py-2 first:rounded-l-2xl">
                   {/* dir="auto" isolates the outside text like <bdi> does. */}
                   <Link
                     to={`/jobs/${application.job.id}`}
@@ -42,16 +88,31 @@ export function ApplicationsTable({ items, onMoved }: ViewProps) {
                     {application.job.title}
                   </Link>
                 </td>
-                <td className="px-3 py-2">
-                  <bdi>{application.job.company_name ?? "Not stated"}</bdi>
-                </td>
-                <td className="px-3 py-2">
-                  <StageSelect application={application} onMoved={onMoved} />
-                </td>
-                <td className="px-3 py-2 text-small text-muted">
-                  {daysAgo(application.stage_changed_at, now)}
-                </td>
-                <td className="rounded-r-2xl px-3 py-2">
+                {shows("company") && (
+                  <td className="px-3 py-2">
+                    <bdi>{application.job.company_name ?? "Not stated"}</bdi>
+                  </td>
+                )}
+                {shows("stage") && (
+                  <td className="px-3 py-2">
+                    <StageSelect application={application} onMoved={onMoved} />
+                  </td>
+                )}
+                {shows("changed") && (
+                  <td className="px-3 py-2 text-small text-muted">
+                    {daysAgo(application.stage_changed_at, now)}
+                  </td>
+                )}
+                {shows("tags") && (
+                  <td className="px-3 py-2 text-small">
+                    {application.tags.map((tag) => (
+                      <bdi key={tag} className="mr-1 inline-block rounded-full bg-soft px-2">
+                        {tag}
+                      </bdi>
+                    ))}
+                  </td>
+                )}
+                <td className="rounded-r-2xl px-3 py-2" hidden={!shows("interviews")}>
                   <button
                     type="button"
                     aria-expanded={open === application.id}
@@ -66,7 +127,7 @@ export function ApplicationsTable({ items, onMoved }: ViewProps) {
               </tr>
               {open === application.id && (
                 <tr id={`rounds-${application.id}`}>
-                  <td colSpan={5} className="px-3">
+                  <td colSpan={8} className="px-3">
                     <RoundsPanel application={application} />
                   </td>
                 </tr>
