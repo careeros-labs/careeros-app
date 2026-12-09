@@ -4,6 +4,7 @@ import type {
   ApplicationOut,
   ApplicationUpdateIn,
   ContactDetails,
+  ExportOut,
   FollowUpOut,
   FollowUpWaits,
   Health,
@@ -47,6 +48,8 @@ const rounds = roundsApi((id) => [...saved.values()].find((a) => a.id === id)?.j
 // Like saved jobs: only in this page's memory.
 let searches: SavedSearchOut[] = [];
 const timeline = timelineApi();
+// Each export is "preparing" the first time it is checked and ready after that.
+const exportsChecked = new Map<string, number>();
 let waits: FollowUpWaits = { follow_up_days: 7, ghost_days: 21 };
 const QUIET = new Set(["follow_up_sent", "reply_received", "follow_up_snoozed"]);
 
@@ -200,6 +203,39 @@ export const worker = setupWorker(
   }),
   ...timeline.handlers,
   http.get("/api/v1/follow-ups", () => HttpResponse.json({ items: followUps() })),
+  http.post("/api/v1/me/export", () => {
+    const id = crypto.randomUUID();
+    exportsChecked.set(id, 0);
+    const requested_at = new Date().toISOString();
+    const job: ExportOut = {
+      id,
+      status: "preparing",
+      requested_at,
+      ready_at: null,
+      expires_at: null,
+    };
+    return HttpResponse.json(job, { status: 202 });
+  }),
+  http.get("/api/v1/me/exports/:id", ({ params }) => {
+    const id = String(params.id);
+    const checks = (exportsChecked.get(id) ?? 0) + 1;
+    exportsChecked.set(id, checks);
+    const now = new Date();
+    const ready = checks > 1;
+    return HttpResponse.json<ExportOut>({
+      id,
+      status: ready ? "ready" : "preparing",
+      requested_at: now.toISOString(),
+      ready_at: ready ? now.toISOString() : null,
+      expires_at: ready ? new Date(now.getTime() + 86_400_000).toISOString() : null,
+    });
+  }),
+  http.get("/api/v1/me/exports/:id/file", () =>
+    HttpResponse.json(
+      { format: "careeros-export", account: { email: "ravi@example.com", name: "Ravi" } },
+      { headers: { "Content-Disposition": 'attachment; filename="careeros-export.json"' } },
+    ),
+  ),
   http.get("/api/v1/follow-ups/settings", () => HttpResponse.json(waits)),
   http.put("/api/v1/follow-ups/settings", async ({ request }) => {
     waits = (await request.json()) as FollowUpWaits;

@@ -1,5 +1,6 @@
 import { FollowUpSettings } from "../features/applications/follow-up-settings";
 import { AccountSection } from "../features/auth/account-section";
+import { YourDataSection } from "../features/auth/your-data";
 import {
   AppearanceSection,
   ComingSoonSections,
@@ -23,6 +24,7 @@ export default function Settings() {
         <ExportSection />
         <JobSourcesSection />
         <AccountSection />
+        <YourDataSection />
         <ComingSoonSections />
       </div>
     </>
