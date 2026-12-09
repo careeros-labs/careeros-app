@@ -88,11 +88,15 @@ def create_app(settings: Settings | None = None, mailer: Mailer | None = None) -
         app.state.kek = crypto.load_kek(settings)
         app.state.mailer = mailer or mailer_for(settings)
         app.state.pool = make_pool(settings.database_url)
+        # Only tailoring queues work from the API; no connection is made until it does.
+        app.state.queue_pool = make_pool(settings.queue_database_url, min_size=0, max_size=2)
         await app.state.pool.open()
+        await app.state.queue_pool.open()
         try:
             await crypto.check_kek(app.state.pool, app.state.kek)
             yield
         finally:
+            await app.state.queue_pool.close()
             await app.state.pool.close()
 
     # Outside dev there is no public contract or docs page (/docs and /redoc need openapi_url).

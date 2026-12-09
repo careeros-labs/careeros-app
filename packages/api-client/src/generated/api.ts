@@ -360,6 +360,7 @@ export interface DocumentOut {
   job_id: string;
   kind: DocumentOutKind;
   lines: DocumentLine[];
+  refused_changes: number;
   resume_id: string;
   sent_at: string | null;
   sent_to: string | null;

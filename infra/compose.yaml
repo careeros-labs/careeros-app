@@ -36,6 +36,8 @@ x-app-env: &app-env
   CAREEROS_TRUSTED_PROXIES: 172.28.0.0/24
   CAREEROS_DATABASE_URL: postgresql://careeros_app:${APP_DB_PASSWORD:?set it in infra/.env}@postgres:5432/${POSTGRES_DB:-careeros}
   CAREEROS_QUEUE_DATABASE_URL: postgresql://careeros_queue:${QUEUE_DB_PASSWORD:?set it in infra/.env}@postgres:5432/${POSTGRES_DB:-careeros}
+  # Optional: without it tailoring answers 503 not_configured.
+  CAREEROS_ANTHROPIC_API_KEY: ${CAREEROS_ANTHROPIC_API_KEY:-}
   CAREEROS_INGEST_DATABASE_URL: postgresql://careeros_ingest:${INGEST_DB_PASSWORD:?set it in infra/.env}@postgres:5432/${POSTGRES_DB:-careeros}
 
 x-app: &app

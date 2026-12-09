@@ -969,6 +969,10 @@
             "title": "Lines",
             "type": "array"
           },
+          "refused_changes": {
+            "title": "Refused Changes",
+            "type": "integer"
+          },
           "resume_id": {
             "format": "uuid",
             "title": "Resume Id",
@@ -1019,6 +1023,7 @@
           "status",
           "version",
           "fact_check",
+          "refused_changes",
           "lines",
           "changes",
           "frozen",
@@ -6660,7 +6665,7 @@
                 }
               }
             },
-            "description": "Too many requests (rate_limited)",
+            "description": "Too many requests (rate_limited), or today's tailorings are used up (usage_limit_reached, details.resets_at)",
             "headers": {
               "Retry-After": {
                 "description": "Seconds to wait first",
@@ -6679,6 +6684,16 @@
               }
             },
             "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "No AI key on the server (not_configured)"
           }
         },
         "summary": "Tailor Resume",

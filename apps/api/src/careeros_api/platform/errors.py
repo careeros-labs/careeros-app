@@ -170,6 +170,20 @@ class RateLimitedError(AppError):
     message = "Too many requests. Please wait a little and try again."
 
 
+class UsageLimitReachedError(AppError):
+    """A daily count limit is used up; details.resets_at says when it starts again."""
+
+    status = 429
+    code = "usage_limit_reached"
+    message = "You have used today's limit for this. It starts again tomorrow."
+
+
+class NotConfiguredError(AppError):
+    status = 503
+    code = "not_configured"
+    message = "This is not switched on on the server yet (it needs an AI key)."
+
+
 RETRY_AFTER = {
     "Retry-After": {"description": "Seconds to wait first", "schema": {"type": "integer"}}
 }

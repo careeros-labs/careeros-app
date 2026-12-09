@@ -5,6 +5,7 @@ description = "CareerOS backend API"
 requires-python = ">=3.14,<3.15"
 dependencies = [
     "alembic>=1.17",
+    "anthropic>=2.18.0",
     "cryptography>=51",
     "fastapi>=0.165.2,<0.166",
     "httpx2>=2.18.1",
