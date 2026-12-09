@@ -5,6 +5,7 @@ import { Chip } from "../../components/chip";
 import { LoadError } from "../../lib/load-error";
 import { STAGE_LABELS } from "../../lib/stages";
 import { SignalOutcomes } from "./signal-outcomes";
+import { ChannelShares } from "./channel-shares";
 import { WhatIf } from "./what-if";
 
 const PERIODS = Object.values(Period);
@@ -149,6 +150,7 @@ export function WeeklyReview() {
       {body}
       <SignalOutcomes days={days} />
       <WhatIf />
+      <ChannelShares />
     </div>
   );
 }
