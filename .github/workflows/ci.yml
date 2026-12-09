@@ -143,3 +143,6 @@ jobs:
           docker inspect -f '{{.State.Health.Status}}' api | grep -qx healthy || { docker logs api; exit 1; }
           curl -fsS http://127.0.0.1:8000/api/v1/health
           curl -fsS http://127.0.0.1:8000/jobs | grep -q '<html'
+          # The CSP allows our own scripts plus the build's inline ones, by hash.
+          curl -fsSI http://127.0.0.1:8000/jobs \
+            | grep -i "^content-security-policy: default-src 'self'; script-src 'self' 'sha256-"
