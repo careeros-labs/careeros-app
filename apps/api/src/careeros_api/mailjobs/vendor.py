@@ -78,6 +78,18 @@ _DURATION = re.compile(r"(\d{1,3})\s*\+?\s*(months?|mos?|years?|yrs?|weeks?|wks?
 _MAX_VALUES = 5
 
 
+_JOB_WORDS = re.compile(
+    r"\b(?:req(?:uirement)?s?|openings?|positions?|roles?|jobs?|hiring|needed|urgent need"
+    r"|immediate need|contract(?:or)?|c2h|full[ -]time)\b",
+    re.IGNORECASE,
+)
+
+
+def job_subject(subject: str) -> bool:
+    head = subject[:300]
+    return any(p.search(head) for p in (_ROLE_NOUN, _VENDOR_WORDS, _JOB_WORDS))
+
+
 def is_hotlist(msg: Message) -> bool:
     return HOTLIST.search(f"{msg.subject[:300]}\n{body_text(msg)}") is not None
 
