@@ -148,17 +148,19 @@ async def thread_application(conn: AsyncConnection, who: Scope, thread_id: str) 
     return row[0] if row else None
 
 
-async def candidates(conn: AsyncConnection, workspace_id: UUID) -> list[Candidate]:
-    """The workspace's applications that moved in the last 90 days, with what a mail about
-    them could name: the job title, the company, its domain, the vendors who mailed the job."""
+async def candidates(conn: AsyncConnection, who: Scope) -> list[Candidate]:
+    """The mail owner's own applications that moved in the last 90 days (never another
+    member's), with what a mail about them could name: the job title, the company, its domain,
+    the vendors who mailed the job."""
     cur = await conn.execute(
         "SELECT a.id, j.title, coalesce(c.name, f.facts->'company_as_given'->>'value'), c.domain,"
         " coalesce((SELECT array_agg(DISTINCT s.sender_email) FROM mail_job_sources s"
         "  WHERE s.job_id = j.id AND s.sender_email IS NOT NULL), '{}')"
         " FROM applications a JOIN jobs j ON j.id = a.job_id"
         " LEFT JOIN companies c ON c.id = j.company_id LEFT JOIN job_facts f ON f.job_id = j.id"
-        " WHERE a.workspace_id = %s AND a.stage_changed_at > now() - interval '90 days'",
-        (workspace_id,),
+        " WHERE a.workspace_id = %s AND a.user_id = %s"
+        " AND a.stage_changed_at > now() - interval '90 days'",
+        (who.workspace_id, who.user_id),
     )
     return [
         Candidate(r[0], r[1], r[2], r[3], tuple(a.lower() for a in r[4]))

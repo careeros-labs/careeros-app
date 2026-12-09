@@ -12,7 +12,9 @@
   time, place, link and organizer come from the mail, so they are stored only sealed (round_enc,
   the person's data key). "link": this mail may be about this application (when two match, the
   person picks). A suggestion is deleted with its mail or its application.
-- The two indexes on mail_messages are built under the ACCESS EXCLUSIVE lock that ALTER TABLE
+- Every link to an application or a mail carries the workspace in its foreign key, so the
+  database refuses another workspace's row even where row-level security is not checked.
+- The indexes on mail_messages are built under the ACCESS EXCLUSIVE lock that ALTER TABLE
   already holds until commit; the table holds at most 90 days of one person's job mail.
 """
 
@@ -33,11 +35,20 @@ ALTER TABLE mail_messages
   ADD COLUMN sender_flags text[] NOT NULL DEFAULT '{}' CHECK (cardinality(sender_flags) <= 10),
   ADD COLUMN document_item text CHECK (length(document_item) <= 40),
   ADD COLUMN application_id uuid;
-ALTER TABLE mail_messages ADD CONSTRAINT mail_messages_application_id_fkey
-  FOREIGN KEY (application_id) REFERENCES applications ON DELETE SET NULL NOT VALID;
+-- With the workspace in the key, the database itself refuses another workspace's application
+-- (foreign keys are checked without row-level security). Deleting the application empties only
+-- application_id.
+ALTER TABLE mail_messages ADD CONSTRAINT mail_messages_application_workspace_fkey
+  FOREIGN KEY (application_id, workspace_id) REFERENCES applications (id, workspace_id)
+  ON DELETE SET NULL (application_id) NOT VALID;
 -- Every value is still empty, so this reads nothing and adds no new lock on mail_messages.
 -- squawk-ignore constraint-missing-not-valid
-ALTER TABLE mail_messages VALIDATE CONSTRAINT mail_messages_application_id_fkey;
+ALTER TABLE mail_messages VALIDATE CONSTRAINT mail_messages_application_workspace_fkey;
+-- The target of mail_suggestions' (mail_id, workspace_id) key.
+-- squawk-ignore require-concurrent-index-creation
+CREATE UNIQUE INDEX mail_messages_id_workspace_key ON mail_messages (id, workspace_id);
+ALTER TABLE mail_messages ADD CONSTRAINT mail_messages_id_workspace_key
+  UNIQUE USING INDEX mail_messages_id_workspace_key;
 -- squawk-ignore require-concurrent-index-creation
 CREATE INDEX mail_messages_thread_idx ON mail_messages (workspace_id, thread_id);
 -- squawk-ignore require-concurrent-index-creation
@@ -50,8 +61,8 @@ CREATE TABLE mail_suggestions (
   id uuid PRIMARY KEY DEFAULT uuidv7(),
   workspace_id uuid NOT NULL REFERENCES workspaces ON DELETE CASCADE,
   user_id uuid NOT NULL REFERENCES users ON DELETE CASCADE,
-  mail_id uuid NOT NULL REFERENCES mail_messages ON DELETE CASCADE,
-  application_id uuid REFERENCES applications ON DELETE CASCADE,
+  mail_id uuid NOT NULL,
+  application_id uuid,
   kind text NOT NULL CHECK (kind IN ('stage', 'round', 'link')),
   proposed_stage text CHECK (proposed_stage IN ('assessment', 'interview', 'offer', 'rejected')),
   round_enc bytea,
@@ -62,7 +73,11 @@ CREATE TABLE mail_suggestions (
   CHECK ((kind = 'round') = (round_enc IS NOT NULL)),
   CHECK ((kind = 'round') = (application_id IS NULL)),
   CHECK ((status = 'proposed') = (decided_at IS NULL)),
-  UNIQUE NULLS NOT DISTINCT (mail_id, kind, application_id)
+  UNIQUE NULLS NOT DISTINCT (mail_id, kind, application_id),
+  FOREIGN KEY (mail_id, workspace_id) REFERENCES mail_messages (id, workspace_id)
+    ON DELETE CASCADE,
+  FOREIGN KEY (application_id, workspace_id) REFERENCES applications (id, workspace_id)
+    ON DELETE CASCADE
 );
 CREATE INDEX mail_suggestions_user_idx ON mail_suggestions (user_id);
 CREATE INDEX mail_suggestions_workspace_idx ON mail_suggestions (workspace_id);

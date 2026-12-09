@@ -582,3 +582,88 @@ async def test_co_ux_11_deleting_mail_data_also_deletes_its_suggestions(
         ).fetchone()
     assert left == (0,)
     assert kept_app.status_code == 200  # the application itself stays
+
+
+async def test_h7_mail_links_only_to_the_mail_owners_own_applications(
+    app_pool: AsyncConnectionPool,
+    ingest_pool: AsyncConnectionPool,
+    connected: Person,
+    gmail: FakeGmail,
+    admin_db: str,
+) -> None:
+    name = company()
+    job_id = await posting(ingest_pool, "Platform Engineer", name)
+    with psycopg.connect(admin_db, autocommit=True) as conn:
+        member = conn.execute(
+            "INSERT INTO users (email, name) VALUES (%s, 'Sam') RETURNING id",
+            (f"sam-{uuid7().hex[-8:]}@example.com",),
+        ).fetchone()
+        assert member is not None
+        conn.execute(
+            "INSERT INTO memberships (workspace_id, user_id, role) VALUES (%s, %s, 'member')",
+            (connected.workspace_id, member[0]),
+        )
+        conn.execute(
+            "INSERT INTO applications (workspace_id, user_id, job_id) VALUES (%s, %s, %s)",
+            (connected.workspace_id, member[0], job_id),
+        )
+    gmail.add(rejection(name))
+    try:
+        await run_sync(app_pool, gmail, connected)
+
+        [row] = stored(admin_db)
+        assert row["application_id"] is None  # Sam's application, not Ravi's: never linked
+        with psycopg.connect(admin_db) as conn:
+            asked = conn.execute(
+                "SELECT count(*) FROM mail_suggestions WHERE mail_id = %s", (row["id"],)
+            ).fetchone()
+        assert asked == (0,)
+    finally:
+        with psycopg.connect(admin_db, autocommit=True) as conn:
+            conn.execute(
+                "DELETE FROM mail_messages WHERE workspace_id = %s", (connected.workspace_id,)
+            )
+            conn.execute("DELETE FROM applications WHERE user_id = %s", (member[0],))
+            conn.execute("DELETE FROM memberships WHERE user_id = %s", (member[0],))
+            conn.execute("DELETE FROM users WHERE id = %s", (member[0],))
+
+
+async def test_h7_the_database_refuses_another_workspaces_application_or_mail(
+    app_pool: AsyncConnectionPool,
+    ingest_pool: AsyncConnectionPool,
+    connected: Person,
+    gmail: FakeGmail,
+    admin_db: str,
+    world: World,
+) -> None:
+    gmail.add(CATEGORY_MAILS["offer"])
+    await run_sync(app_pool, gmail, connected)
+    with signed_in_client("meera@example.com") as meera:
+        theirs = apply_to(meera, await posting(ingest_pool, "Platform Engineer", company()))
+    [mine] = stored(admin_db)
+    with psycopg.connect(admin_db, autocommit=True) as conn:
+        meeras_mail = conn.execute(
+            "INSERT INTO mail_messages (workspace_id, user_id, provider_id, from_address,"
+            " subject, received_at) VALUES (%s, %s, 'm-1', 'a@b.example', 's', now())"
+            " RETURNING id",
+            (world.meera.workspace_id, world.meera.user_id),
+        ).fetchone()
+        assert meeras_mail is not None
+        with pytest.raises(psycopg.errors.ForeignKeyViolation):
+            conn.execute(
+                "UPDATE mail_messages SET application_id = %s WHERE id = %s",
+                (theirs["id"], mine["id"]),
+            )
+        with pytest.raises(psycopg.errors.ForeignKeyViolation):
+            conn.execute(
+                "INSERT INTO mail_suggestions (workspace_id, user_id, mail_id, application_id,"
+                " kind) VALUES (%s, %s, %s, %s, 'link')",
+                (connected.workspace_id, connected.user_id, mine["id"], theirs["id"]),
+            )
+        with pytest.raises(psycopg.errors.ForeignKeyViolation):
+            conn.execute(
+                "INSERT INTO mail_suggestions (workspace_id, user_id, mail_id, kind, round_enc)"
+                " VALUES (%s, %s, %s, 'round', '\\x00')",
+                (connected.workspace_id, connected.user_id, meeras_mail[0]),
+            )
+        conn.execute("DELETE FROM mail_messages WHERE id = %s", (meeras_mail[0],))

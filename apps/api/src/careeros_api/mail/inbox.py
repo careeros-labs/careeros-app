@@ -79,7 +79,7 @@ async def keep(conn: AsyncConnection, kek: Kek, who: Scope, kept: Kept) -> None:
     )
     maybe: list[UUID] = []
     if linked is None:
-        found = signals.matching(await repo.candidates(conn, who.workspace_id), kept.mail.rules)
+        found = signals.matching(await repo.candidates(conn, who), kept.mail.rules)
         linked, maybe = (found[0], []) if len(found) == 1 else (None, found)
     mail_id = await repo.keep(conn, kek, who, kept.mail, kept.jobs, kept.signals, linked)
     if mail_id is None:
