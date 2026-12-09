@@ -1,4 +1,4 @@
-import type { SourceHealth, SystemHealth } from "@careeros/api-client";
+import type { SourceHealth, SourceSuggestion, SystemHealth } from "@careeros/api-client";
 
 // Fictional job boards for the mock API and the tests.
 export const SOURCES: SourceHealth[] = [
@@ -57,3 +57,25 @@ export const SYSTEM_HEALTH: SystemHealth = {
   tasks_failed: 1,
   oldest_waiting_at: "2026-12-09T07:55:00Z",
 };
+
+// Boards we do not read yet that job links point at. The second one only people saved.
+export const SUGGESTIONS: SourceSuggestion[] = [
+  {
+    url: "https://jobs.lever.co/samlabs",
+    reader: "lever",
+    company_guess: "Samlabs",
+    jobs: 3,
+    public_jobs: 2,
+    example_title: "Data Analyst (Contract)",
+    example_url: "https://jobs.lever.co/samlabs/1",
+  },
+  {
+    url: "https://priya.wd5.myworkdayjobs.com/External",
+    reader: "workday",
+    company_guess: "Priya",
+    jobs: 1,
+    public_jobs: 0,
+    example_title: null,
+    example_url: null,
+  },
+];

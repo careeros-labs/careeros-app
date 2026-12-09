@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { NoAccess, isForbidden } from "../../lib/no-access";
 import { AddBoardForm, BoardActions } from "./source-admin";
+import { SuggestedBoards } from "./suggested-boards";
 
 const STATUS = {
   ok: { word: "OK", Icon: CircleCheck, tone: "text-ok" },
@@ -131,6 +132,7 @@ export function JobSourcesSection() {
         row it is paused until the team fixes it.
       </p>
       {isAdmin && <AddBoardForm />}
+      {isAdmin && <SuggestedBoards />}
       {body}
     </section>
   );

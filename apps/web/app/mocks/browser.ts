@@ -4,6 +4,7 @@ import type {
   ApplicationOut,
   ApplicationUpdateIn,
   ContactDetails,
+  DismissIn,
   DeletionOut,
   ExportOut,
   FollowUpOut,
@@ -29,7 +30,7 @@ import { applicationPage, makeApplication } from "./applications";
 import { INSIGHTS } from "./insights";
 import { PROFILE } from "./profile";
 import { roundsApi } from "./rounds";
-import { SOURCES, SYSTEM_HEALTH } from "./sources";
+import { SOURCES, SUGGESTIONS, SYSTEM_HEALTH } from "./sources";
 import { makeSavedSearch } from "./saved-searches";
 import { makeEvent, timelineApi } from "./timeline";
 import { makeToday } from "./today";
@@ -47,6 +48,8 @@ let accepted = localStorage.getItem(NEW_PERSON) !== "1";
 const ADMIN = localStorage.getItem("careeros.mock.admin") === "1";
 // Boards live only in this page's memory; a check reads the board at once.
 let boards: SourceHealth[] = [...SOURCES];
+// A suggestion leaves the list once its board is added or it is dismissed.
+let suggestions = [...SUGGESTIONS];
 // Signed in until Sign out; a reload signs in again.
 let signedIn = true;
 const NOTICE = "draft-2026-12";
@@ -366,6 +369,7 @@ export const worker = setupWorker(
       last_checked_at: null,
     };
     boards = [...boards, board];
+    suggestions = suggestions.filter((s) => s.url !== url);
     return HttpResponse.json(board, { status: 201 });
   }),
   http.patch("/api/v1/admin/sources/:id", async ({ params, request }) => {
@@ -393,6 +397,12 @@ export const worker = setupWorker(
     return HttpResponse.json(before, { status: 202 });
   }),
   http.get("/api/v1/admin/health", () => HttpResponse.json(SYSTEM_HEALTH)),
+  http.get("/api/v1/admin/sources/suggestions", () => HttpResponse.json(suggestions)),
+  http.post("/api/v1/admin/sources/suggestions/dismiss", async ({ request }) => {
+    const { url } = (await request.json()) as DismissIn;
+    suggestions = suggestions.filter((s) => s.url !== url);
+    return new HttpResponse(null, { status: 204 });
+  }),
   ...rounds.handlers,
   http.get("/api/v1/saved-searches", () => HttpResponse.json(searches)),
   http.post("/api/v1/saved-searches", async ({ request }) => {
