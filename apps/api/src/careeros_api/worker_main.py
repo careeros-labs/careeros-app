@@ -1,7 +1,7 @@
 """Background processes.
 
-python -m careeros_api.worker_main worker      # read boards and send alert digests from the queue
-python -m careeros_api.worker_main scheduler   # queue due boards and digests; one leader at a time
+python -m careeros_api.worker_main worker      # boards, digests, account exports and deletions
+python -m careeros_api.worker_main scheduler   # queue all of that when due; one leader at a time
 python -m careeros_api.worker_main add-board https://jobs.lever.co/example --company "Example"
 python -m careeros_api.worker_main add-boards infra/seed/boards.json   # a list of {company, url}
 python -m careeros_api.worker_main read-now    # every board due now (after fact rules change)
@@ -21,6 +21,7 @@ from uuid import UUID
 
 import psycopg
 
+from careeros_api.account import tasks as account_tasks
 from careeros_api.jobs import re_enrich
 from careeros_api.jobs.saved import alerts
 from careeros_api.platform import crypto
@@ -51,6 +52,7 @@ async def run_worker() -> None:
         handlers = {
             service.TASK_KIND: service.make_read_board(ingest_pool),
             alerts.TASK_KIND: send_digest,
+            **account_tasks.handlers(app_pool, crypto.load_kek(settings)),
             re_enrich.TASK_KIND: re_enrich.make_handler(ingest_pool, queue_pool),
         }
         await work(queue_pool, handlers)
@@ -77,6 +79,7 @@ async def run_scheduler() -> None:
                 if leading:
                     await service.enqueue_due_boards(ingest_pool, queue_pool)
                     await alerts.enqueue_due_digests(app_pool, queue_pool)
+                    await account_tasks.enqueue_due(queue_pool)
                     async with queue_pool.connection() as conn:
                         await queue.sweep(conn)
             except (psycopg.Error, OSError) as exc:  # e.g. the database restarts; keep going
