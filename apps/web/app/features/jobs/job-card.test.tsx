@@ -1,58 +1,48 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter } from "react-router";
 import { afterEach, expect, it } from "vitest";
 
-import { JobCard, matchLabel } from "./job-card";
-import type { PreviewJob } from "./preview-jobs";
+import { makeJob, toCard } from "../../mocks/jobs";
+import { JobCard } from "./job-card";
 
 afterEach(cleanup);
 
-const job: PreviewJob = {
-  id: "p1",
-  title: "Data Engineer",
-  company: "Lakeside Talent Partners",
-  companyType: "Staffing agency",
-  city: "Dallas, TX",
-  remote: true,
-  postedDaysAgo: 3,
-  match: 86,
-  skills: ["Python", "Spark"],
-  workType: "C2C",
-  pay: { perHour: 70, source: "the posting" },
-  tone: "mint",
-};
+function renderCard(job = toCard(makeJob())) {
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter>
+        <JobCard job={job} detailsHref={`/jobs/${job.id}`} />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  return screen.getByRole("article", { name: job.title });
+}
 
-it("shows the job facts, the contract type and the rate", () => {
-  render(<JobCard job={job} />);
-  const card = screen.getByRole("article", { name: "Data Engineer" });
+it("shows the job facts, the contract type and the rate with its source", () => {
+  const card = renderCard();
   for (const text of [
-    "Dallas, TX",
-    "Remote",
-    "3 days ago",
+    "Austin, TX · Remote",
     "C2C",
-    "Python",
-    "$70/hr C2C · from the posting",
-    "Staffing agency",
-    "86 · Excellent",
+    "W2",
+    "$70–$75/hr · from the posting",
+    "Acme Analytics · Direct employer",
   ]) {
     expect(card.textContent).toContain(text);
   }
-  expect(screen.getByRole("button", { name: "Apply to Data Engineer" })).toBeTruthy();
+  expect(within(card).getByRole("button", { name: "Save Senior Data Engineer" })).toBeTruthy();
 });
 
 it("says Pay not stated when the rate is not known", () => {
-  render(<JobCard job={{ ...job, pay: undefined }} />);
-  expect(screen.getByRole("article").textContent).toContain("Pay not stated");
+  expect(renderCard(toCard(makeJob({ pay: null }))).textContent).toContain("Pay not stated");
 });
 
-it("names the match: Excellent from 85, Good from 70, Fair from 55, else Low", () => {
-  expect([100, 85, 84, 70, 69, 55, 54, 0].map(matchLabel)).toEqual([
-    "Excellent",
-    "Excellent",
-    "Good",
-    "Good",
-    "Fair",
-    "Fair",
-    "Low",
-    "Low",
-  ]);
+it("shows the backend's match number and word, or a preferences hint when there is none", () => {
+  const fit = { score: 86, label: "excellent" as const, reasons: [] };
+  expect(renderCard(toCard(makeJob({ fit }))).textContent).toContain("Match 86 · Excellent");
+  cleanup();
+  const card = renderCard();
+  expect(
+    within(card).getByRole("link", { name: "Set your preferences to see how well jobs fit" }),
+  ).toBeTruthy();
 });

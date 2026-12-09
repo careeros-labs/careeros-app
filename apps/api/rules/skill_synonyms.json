@@ -1,0 +1,114 @@
+{
+ "_about": "Skill names that mean the same thing, used by fit (matching/skills.py). Lowercase. same: each group is one skill (Postgres = PostgreSQL), both ways. implied_by: a job asking for the general skill is met by any tool listed under it (Terraform is infrastructure as code), never the other way round. never_before: a skill name followed by this text is not that skill (TS/SCI is a clearance, not TypeScript). exact_case: written exactly like this, as a whole word, never joined by a hyphen and never first in a sentence or line (Go the language, not 'go above', 'go-to' or 'Go to the office'). Bare 'rest' and 'node' are left out because they are everyday words. Adapted from Job Hunter resume.py (T107) through the old CareerOS rules/skill_synonyms.json.",
+ "same": [
+  [
+   "postgresql",
+   "postgres"
+  ],
+  [
+   "javascript",
+   "js"
+  ],
+  [
+   "typescript",
+   "ts"
+  ],
+  [
+   "kubernetes",
+   "k8s"
+  ],
+  [
+   "aws",
+   "amazon web services"
+  ],
+  [
+   "gcp",
+   "google cloud",
+   "google cloud platform"
+  ],
+  [
+   "azure",
+   "microsoft azure"
+  ],
+  [
+   "ci/cd",
+   "cicd",
+   "continuous integration"
+  ],
+  [
+   "node.js",
+   "nodejs",
+   "node js"
+  ],
+  [
+   "react",
+   "react.js",
+   "reactjs"
+  ],
+  [
+   "machine learning",
+   "ml"
+  ],
+  [
+   "rest api",
+   "restful",
+   "restful api"
+  ],
+  [
+   "sql server",
+   "mssql",
+   "microsoft sql server"
+  ],
+  [
+   "large language models",
+   "large language model",
+   "llm",
+   "llms"
+  ],
+  [
+   "infrastructure as code",
+   "iac"
+  ],
+  [
+   "containerization",
+   "containerized",
+   "containerize",
+   "containers"
+  ],
+  [
+   "go",
+   "golang"
+  ],
+  [
+   "spark",
+   "apache spark"
+  ],
+  [
+   "airflow",
+   "apache airflow"
+  ],
+  [
+   "kafka",
+   "apache kafka"
+  ]
+ ],
+ "implied_by": {
+  "infrastructure as code": [
+   "terraform",
+   "cloudformation",
+   "aws cdk",
+   "pulumi",
+   "bicep"
+  ],
+  "containerization": [
+   "docker",
+   "podman"
+  ]
+ },
+ "exact_case": [
+  "Go"
+ ],
+ "never_before": [
+  "/sci"
+ ]
+}

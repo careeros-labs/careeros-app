@@ -1,0 +1,206 @@
+"""Fetch outside URLs without letting anyone point our server at our own network (SSRF).
+
+We resolve the host ourselves, refuse it if any address is not public, and connect to the address we
+checked, so a DNS answer that changes between check and connect cannot sneak in. Redirects are
+followed by hand, and each hop is checked again. A POST (Workday's job list) is never redirected:
+the body would go somewhere we did not choose.
+"""
+
+import ipaddress
+import socket
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
+from typing import Any
+
+import anyio
+import httpx2
+
+from careeros_api.platform.errors import (
+    PayloadTooLargeError,
+    UnsupportedMediaTypeError,
+    UpstreamTimeoutError,
+    UrlNotAllowedError,
+)
+
+MAX_REDIRECTS = 3
+TOTAL_SECONDS = 15.0  # the whole fetch, redirects and a slow drip of bytes included
+MAX_BYTES = 5_000_000
+ALLOWED_PORTS = frozenset({80, 443})
+# NAT64 (RFC 6052) carries an IPv4 address in its last 32 bits; the local-use range is never public.
+_NAT64 = ipaddress.ip_network("64:ff9b::/96")
+_NAT64_LOCAL = ipaddress.ip_network("64:ff9b:1::/48")
+READABLE_TYPES = ("text/", "application/json", "application/pdf", "application/xhtml+xml")
+USER_AGENT = "CareerOS/0.1 (+https://careeros.example/bot)"
+
+Resolver = Callable[[str, int], Awaitable[list[str]]]
+
+
+@dataclass(frozen=True)
+class Fetched:
+    url: str
+    status: int
+    content_type: str
+    body: bytes
+    retry_after: str | None = None
+
+
+def make_client() -> httpx2.AsyncClient:
+    return httpx2.AsyncClient(
+        timeout=httpx2.Timeout(15.0, connect=5.0),
+        follow_redirects=False,
+        headers={"User-Agent": USER_AGENT},
+    )
+
+
+async def resolve(host: str, port: int) -> list[str]:
+    infos = await anyio.to_thread.run_sync(socket.getaddrinfo, host, port, 0, socket.SOCK_STREAM)
+    return sorted({str(info[4][0]) for info in infos})
+
+
+def is_public(address: str) -> bool:
+    ip: ipaddress.IPv4Address | ipaddress.IPv6Address = ipaddress.ip_address(
+        address.split("%", 1)[0]
+    )
+    if isinstance(ip, ipaddress.IPv6Address):
+        if ip in _NAT64_LOCAL:
+            return False
+        if ip in _NAT64:
+            ip = ipaddress.IPv4Address(int(ip) & 0xFFFFFFFF)
+        elif ip.ipv4_mapped:
+            ip = ip.ipv4_mapped
+    return ip.is_global and not ip.is_multicast
+
+
+async def safe_fetch(
+    client: httpx2.AsyncClient,
+    url: str,
+    *,
+    max_bytes: int = MAX_BYTES,
+    resolver: Resolver = resolve,
+    total_seconds: float = TOTAL_SECONDS,
+    method: str = "GET",
+    json_body: Any = None,
+) -> Fetched:
+    if method not in ("GET", "POST"):
+        raise UrlNotAllowedError(reason="only GET and POST")
+    try:
+        with anyio.fail_after(total_seconds):
+            return await _fetch(client, url, max_bytes, resolver, method, json_body)
+    except TimeoutError as exc:
+        raise UpstreamTimeoutError(limit_seconds=total_seconds) from exc
+
+
+async def _fetch(
+    client: httpx2.AsyncClient,
+    url: str,
+    max_bytes: int,
+    resolver: Resolver,
+    method: str,
+    json_body: Any,
+) -> Fetched:
+    for _ in range(MAX_REDIRECTS + 1):
+        request = await _pinned_request(client, _parse(url), resolver, method, json_body)
+        response = await client.send(request, stream=True)
+        try:
+            if response.is_redirect:
+                if method != "GET":
+                    raise UrlNotAllowedError(reason="a POST is never redirected")
+                location = response.headers.get("location")
+                if not location:
+                    raise UrlNotAllowedError(reason="redirect without a location")
+                url = str(httpx2.URL(url).join(location))
+                continue
+            content_type = response.headers.get("content-type", "").split(";")[0].strip().lower()
+            if not response.is_success:
+                # Errors are answers, not exceptions; the caller decides. Their bodies are not read.
+                return Fetched(
+                    url=url,
+                    status=response.status_code,
+                    content_type=content_type,
+                    body=b"",
+                    retry_after=response.headers.get("retry-after"),
+                )
+            if not content_type.startswith(READABLE_TYPES):
+                raise UnsupportedMediaTypeError(content_type=content_type)
+            body = await _read_capped(response, max_bytes)
+            return Fetched(
+                url=url, status=response.status_code, content_type=content_type, body=body
+            )
+        finally:
+            await response.aclose()
+    raise UrlNotAllowedError(reason="too many redirects")
+
+
+def _parse(url: str) -> httpx2.URL:
+    try:
+        return httpx2.URL(url)
+    except httpx2.InvalidURL as exc:  # e.g. "0177.0.0.1", an octal trick for 127.0.0.1
+        raise UrlNotAllowedError(reason="not a valid address") from exc
+
+
+def check_link(url: str) -> httpx2.URL:
+    """The checks that need no DNS answer, for links we store now and open later. A host name is
+    only proven public when safe_fetch resolves it."""
+    parsed = _parse(url)
+    _check_shape(parsed)
+    host = parsed.host
+    if host == "localhost" or host.endswith(".localhost") or ("." not in host and ":" not in host):
+        raise UrlNotAllowedError(reason="not a public address")
+    try:
+        ipaddress.ip_address(host)
+    except ValueError:
+        numeric = _old_style_ipv4(host)
+        if numeric is None:
+            return parsed
+        host = numeric
+    if not is_public(host):
+        raise UrlNotAllowedError(reason="not a public address")
+    return parsed
+
+
+def _old_style_ipv4(host: str) -> str | None:
+    """Browsers still open "127.1" and "0x7f.1" as 127.0.0.1; read them the same way, so a stored
+    link can never point at the user's own machine."""
+    try:
+        return str(ipaddress.IPv4Address(socket.inet_aton(host)))
+    except OSError:
+        return None
+
+
+def _check_shape(url: httpx2.URL) -> int:
+    """The port to use, after refusing anything but plain http and https on ports 80 and 443."""
+    if url.scheme not in ("http", "https") or not url.host or url.userinfo:
+        raise UrlNotAllowedError(reason="only plain http and https links")
+    port = url.port or (443 if url.scheme == "https" else 80)
+    if port not in ALLOWED_PORTS:
+        raise UrlNotAllowedError(reason="only ports 80 and 443")
+    return port
+
+
+async def _pinned_request(
+    client: httpx2.AsyncClient, url: httpx2.URL, resolver: Resolver, method: str, json_body: Any
+) -> httpx2.Request:
+    port = _check_shape(url)
+    addresses = await resolver(url.host, port)
+    if not addresses or not all(is_public(a) for a in addresses):
+        raise UrlNotAllowedError(reason="not a public address")
+    host_header = url.host if url.port is None else f"{url.host}:{url.port}"
+    return client.build_request(
+        method,
+        url.copy_with(host=addresses[0]),
+        json=json_body,
+        headers={"Host": host_header},
+        extensions={"sni_hostname": url.host},
+    )
+
+
+async def _read_capped(response: httpx2.Response, max_bytes: int) -> bytes:
+    declared = response.headers.get("content-length")
+    if declared and declared.isdigit() and int(declared) > max_bytes:
+        raise PayloadTooLargeError(limit=max_bytes)
+    body = bytearray()
+    async for chunk in response.aiter_bytes():
+        body += chunk
+        if len(body) > max_bytes:
+            raise PayloadTooLargeError(limit=max_bytes)
+    return bytes(body)

@@ -1,26 +1,25 @@
 import { Ellipsis, PanelLeftClose, PanelLeftOpen } from "lucide-react";
-import { type ReactNode, useState } from "react";
-import { Link, NavLink } from "react-router";
+import type { ReactNode } from "react";
+import { Link, NavLink, useLocation } from "react-router";
 
 import { MORE, PLACES } from "./places";
+import { toggleSidebar, useSidebarFolded } from "./sidebar-state";
 
 type PlaceLinkProps = { to: string; className: string; children: ReactNode };
+
+function placeClass(className: string, isActive: boolean): string {
+  return `${className} relative rounded-full font-medium ${
+    isActive
+      ? "bg-primary-soft font-semibold text-ink before:absolute before:inset-y-2 before:left-0 before:w-0.75 before:rounded-full before:bg-primary"
+      : "text-muted hover:bg-soft hover:text-ink"
+  }`;
+}
 
 function PlaceLink({ to, className, children }: PlaceLinkProps) {
   // NavLink sets aria-current="page" on the active link and on pages inside it (/jobs/J-12);
   // `end` on "/" stops Today from matching every page.
   return (
-    <NavLink
-      to={to}
-      end={to === "/"}
-      className={({ isActive }) =>
-        `${className} relative rounded-full font-medium ${
-          isActive
-            ? "bg-primary-soft font-semibold text-ink before:absolute before:inset-y-2 before:left-0 before:w-0.75 before:rounded-full before:bg-primary"
-            : "text-muted hover:bg-soft hover:text-ink"
-        }`
-      }
-    >
+    <NavLink to={to} end={to === "/"} className={({ isActive }) => placeClass(className, isActive)}>
       {children}
     </NavLink>
   );
@@ -32,8 +31,9 @@ const icon = { size: 20, "aria-hidden": true } as const;
 const collapsedLabel =
   "pointer-events-none absolute left-full z-10 ml-2 rounded-full bg-ink px-3 py-1 whitespace-nowrap text-page opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100";
 
-export function Sidebar() {
-  const [collapsed, setCollapsed] = useState(false);
+// children sit at the bottom of the sidebar (the user menu).
+export function Sidebar({ children }: { children?: ReactNode }) {
+  const collapsed = useSidebarFolded();
   const ToggleIcon = collapsed ? PanelLeftOpen : PanelLeftClose;
   return (
     <div
@@ -50,7 +50,8 @@ export function Sidebar() {
         <button
           type="button"
           aria-label={collapsed ? "Expand the sidebar" : "Collapse the sidebar"}
-          onClick={() => setCollapsed(!collapsed)}
+          aria-keyshortcuts="Meta+B Control+B"
+          onClick={toggleSidebar}
           className="grid size-11 place-items-center rounded-full text-muted hover:bg-soft hover:text-ink"
         >
           <ToggleIcon {...icon} />
@@ -68,33 +69,49 @@ export function Sidebar() {
           ))}
         </ul>
       </nav>
+      {children && <div className="min-w-0 border-t border-line pt-3">{children}</div>}
     </div>
+  );
+}
+
+const MORE_PATHS = [MORE.path, ...PLACES.filter((p) => !p.onPhoneTabBar).map((p) => p.path)];
+const tabClass = "flex min-h-12 flex-col items-center justify-center px-1 text-caption";
+
+// More is current on its own page and on every place it lists (Network, Me, Autopilot, Settings).
+function MoreTab() {
+  const { pathname } = useLocation();
+  const active = MORE_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`));
+  return (
+    <Link
+      to={MORE.path}
+      aria-current={active ? "page" : undefined}
+      className={placeClass(tabClass, active)}
+    >
+      <Ellipsis {...icon} />
+      {MORE.label}
+    </Link>
   );
 }
 
 // Phone: Today, Jobs, Applications, Inbox and More, the rest is on the More page.
 export function PhoneTabBar() {
-  const tabs = [
-    ...PLACES.filter((place) => place.onPhoneTabBar),
-    { id: "more", ...MORE, icon: Ellipsis },
-  ];
   return (
     <nav
       aria-label="Tabs"
       className="fixed inset-x-0 bottom-0 border-t border-line bg-surface p-1 md:hidden"
     >
       <ul className="flex">
-        {tabs.map(({ id, path, label, icon: Icon }) => (
+        {PLACES.filter((place) => place.onPhoneTabBar).map(({ id, path, label, icon: Icon }) => (
           <li key={id} className="flex-1">
-            <PlaceLink
-              to={path}
-              className="flex min-h-12 flex-col items-center justify-center px-1 text-caption"
-            >
+            <PlaceLink to={path} className={tabClass}>
               <Icon {...icon} />
               {label}
             </PlaceLink>
           </li>
         ))}
+        <li className="flex-1">
+          <MoreTab />
+        </li>
       </ul>
     </nav>
   );

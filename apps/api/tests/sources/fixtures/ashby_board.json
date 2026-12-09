@@ -1,0 +1,17 @@
+{"apiVersion": "1", "jobs": [
+  {"id": "f0e1d2c3-0001", "title": "React Engineer", "jobUrl": "https://jobs.ashbyhq.com/examplecorp/f0e1d2c3-0001",
+   "applyUrl": "https://jobs.ashbyhq.com/examplecorp/f0e1d2c3-0001/application", "isListed": true, "isRemote": true,
+   "workplaceType": "Remote", "employmentType": "Contract", "location": "Remote - United States",
+   "secondaryLocations": [{"location": "Canada"}], "publishedAt": "2026-12-05T12:00:00.000+00:00",
+   "descriptionPlain": "Build the customer portal in React and TypeScript.",
+   "compensation": {"compensationTierSummary": "$60 – $75 per hour",
+     "summaryComponents": [{"compensationType": "Salary", "interval": "1 HOUR", "currencyCode": "USD", "minValue": 60, "maxValue": 75},
+                           {"compensationType": "Bonus", "interval": "1 YEAR", "currencyCode": "USD", "minValue": null, "maxValue": null}]}},
+  {"id": "f0e1d2c3-0002", "title": "Hidden Role", "jobUrl": "https://jobs.ashbyhq.com/examplecorp/f0e1d2c3-0002",
+   "isListed": false, "descriptionPlain": "Not public."},
+  {"id": "f0e1d2c3-0003", "title": "Platform Lead", "jobUrl": "https://jobs.ashbyhq.com/examplecorp/f0e1d2c3-0003",
+   "isListed": true, "employmentType": "FullTime", "location": "Berlin", "publishedAt": "2026-12-02T08:00:00Z",
+   "descriptionHtml": "<p>Lead the platform group.</p>",
+   "compensation": {"compensationTierSummary": "€90K – €110K",
+     "summaryComponents": [{"compensationType": "Salary", "interval": "1 YEAR", "currencyCode": "EUR", "minValue": 90000, "maxValue": 110000}]}}
+]}

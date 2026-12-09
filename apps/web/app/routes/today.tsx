@@ -1,46 +1,34 @@
-import { useGetHealth } from "@careeros/api-client";
-
-import { Card, CardFooter } from "../components/card";
+import {
+  WaitingApplications,
+  useWaitingStatus,
+} from "../features/applications/waiting-applications";
+import { TodayJobs, useTodayJobsStatus } from "../features/jobs/today-jobs";
+import { SetupBlock, useSetupStatus } from "../features/profile/setup-block";
 import { PageHeader } from "../shell/page-header";
 import { placeById } from "../shell/places";
 
 const today = placeById("today");
 
-function ApiStatus() {
-  const { data, isPending, isError, refetch } = useGetHealth();
-  if (isPending) return <p className="text-muted">Checking the API…</p>;
-  if (isError)
-    return (
-      <p className="text-warn">
-        The API is not reachable right now.{" "}
-        <button type="button" onClick={() => void refetch()} className="font-medium underline">
-          Try again
-        </button>
-      </p>
-    );
-  return (
-    <p className="text-ok">
-      API is {data.status} (version {data.version}).
-    </p>
-  );
-}
-
+// Each block loads and fails on its own; the page only puts them in order.
 export default function Today() {
+  const done = [useSetupStatus().status, useTodayJobsStatus(), useWaitingStatus()].every(
+    (status) => status === "empty",
+  );
   return (
     <>
       <PageHeader title={today.label} purpose={today.purpose} />
-      <div className="max-w-xl">
-        <Card tone="mint">
-          <div className="p-5">
-            <h2 className="text-h2 font-semibold">Welcome back</h2>
-            <p className="mt-1">
-              Nothing needs you yet. New jobs and things to decide will show here.
-            </p>
-          </div>
-          <CardFooter>
-            <ApiStatus />
-          </CardFooter>
-        </Card>
+      <div className="flex max-w-3xl flex-col gap-8">
+        <SetupBlock />
+        <WaitingApplications />
+        <TodayJobs />
+        {done && (
+          <p className="text-h1 font-semibold">
+            You're done for today.
+            <span className="mt-1 block text-body font-normal text-muted">
+              New jobs collect here until tomorrow.
+            </span>
+          </p>
+        )}
       </div>
     </>
   );

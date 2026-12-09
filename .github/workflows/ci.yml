@@ -14,12 +14,15 @@ jobs:
         image: pgvector/pgvector:pg18
         env:
           POSTGRES_PASSWORD: postgres
+          # The CareerOS login roles have no passwords in CI; only this throwaway container trusts them.
+          POSTGRES_HOST_AUTH_METHOD: trust
           POSTGRES_DB: careeros
         ports: ["5433:5432"]
         options: >-
           --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
     env:
-      CAREEROS_DATABASE_URL: postgresql://postgres:postgres@localhost:5433/careeros
+      CAREEROS_DATABASE_URL: postgresql://careeros_app@localhost:5433/careeros
+      CAREEROS_TEST_ADMIN_URL: postgresql://postgres:postgres@localhost:5433/postgres
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
@@ -132,17 +135,54 @@ jobs:
         run: docker compose -f infra/compose.yaml --env-file infra/.env.example config --quiet
       - name: Build the API image (never pushed)
         run: docker build -f infra/docker/api.Dockerfile -t careeros-api:ci .
-      - name: Run the image read-only and wait for its own healthcheck
+      - name: Check the image finds its rule files and migrations
         run: |
-          docker run -d --name api --read-only --tmpfs /tmp --health-interval 2s \
-            -p 127.0.0.1:8000:8000 careeros-api:ci
-          for _ in $(seq 30); do
-            [ "$(docker inspect -f '{{.State.Health.Status}}' api)" = healthy ] && break
+          docker run --rm careeros-api:ci python -c "
+          from pathlib import Path
+          from careeros_api.matching import eligibility, fit, skills
+          files = [fit.WEIGHTS_FILE, eligibility.RULES_FILE, skills.RULES_FILE, Path('migrations/env.py')]
+          missing = [str(f) for f in files if not f.is_file()]
+          assert not missing, missing"
+      # The real compose stack, read-only containers and all, from infra/.env.example plus test-only secrets
+      # made fresh for this run (never stored). Cloudflared is left out: it needs a real tunnel token.
+      - name: Start postgres, roles, migrations, API, worker and scheduler with compose
+        env:
+          COMPOSE_FILE: infra/compose.yaml
+        run: |
+          cp infra/.env.example infra/.env
+          {
+            echo "API_TAG=ci"
+            echo "CAREEROS_SECRET_KEY=$(openssl rand -hex 32)"
+            echo "CAREEROS_DATA_KEY=$(openssl rand -base64 32)"
+            for name in POSTGRES_PASSWORD APP_DB_PASSWORD MIGRATOR_DB_PASSWORD QUEUE_DB_PASSWORD INGEST_DB_PASSWORD; do
+              echo "$name=$(openssl rand -hex 16)"
+            done
+          } >> infra/.env
+          docker compose up -d --no-build api worker scheduler
+      - name: Wait for the API's own healthcheck, then check it from inside the stack
+        env:
+          COMPOSE_FILE: infra/compose.yaml
+        run: |
+          api=$(docker compose ps -q api)
+          for _ in $(seq 45); do
+            [ "$(docker inspect -f '{{.State.Health.Status}}' "$api")" = healthy ] && break
             sleep 2
           done
-          docker inspect -f '{{.State.Health.Status}}' api | grep -qx healthy || { docker logs api; exit 1; }
-          curl -fsS http://127.0.0.1:8000/api/v1/health
-          curl -fsS http://127.0.0.1:8000/jobs | grep -q '<html'
+          [ "$(docker inspect -f '{{.State.Health.Status}}' "$api")" = healthy ] || { docker compose logs; exit 1; }
           # The CSP allows our own scripts plus the build's inline ones, by hash.
-          curl -fsSI http://127.0.0.1:8000/jobs \
-            | grep -i "^content-security-policy: default-src 'self'; script-src 'self' 'sha256-"
+          docker compose exec -T api python -c "
+          import urllib.request
+          print(urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=5).read().decode())
+          page = urllib.request.urlopen('http://127.0.0.1:8000/jobs', timeout=5)
+          csp = page.headers['content-security-policy']
+          assert b'<html' in page.read(), 'no web app at /jobs'
+          assert csp.startswith(\"default-src 'self'; script-src 'self' 'sha256-\"), csp
+          print('content-security-policy:', csp[:60])"
+          # Migrations ran once and finished; the worker and the scheduler stay up (no restarts).
+          [ "$(docker inspect -f '{{.State.ExitCode}}' "$(docker compose ps -aq migrate)")" = 0 ]
+          sleep 15
+          for name in worker scheduler; do
+            state=$(docker inspect -f '{{.State.Running}} {{.RestartCount}}' "$(docker compose ps -q "$name")")
+            echo "$name: running restarts = $state"
+            [ "$state" = "true 0" ] || { docker compose logs "$name"; exit 1; }
+          done

@@ -1,0 +1,56 @@
+import type { MeOut } from "@careeros/api-client";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, render } from "@testing-library/react";
+import { HttpResponse, http } from "msw";
+import { setupServer } from "msw/node";
+import type { ComponentType } from "react";
+import { createRoutesStub, useLocation } from "react-router";
+import { afterAll, afterEach, beforeAll } from "vitest";
+
+// Fake API for screen tests: Ravi is signed in; each test adds the handlers it needs. Fictional data only.
+const ravi: MeOut = {
+  id: "0193b0a0-0000-7000-8000-000000000001",
+  email: "ravi@example.com",
+  name: "Ravi",
+  role: "member",
+  workspace_id: "0193b0a0-0000-7000-8000-000000000002",
+  flags: { jobs: true, tracker: true, profile: true },
+  needs_acceptance: false,
+};
+export const server = setupServer(
+  http.get("/api/v1/me", () => HttpResponse.json(ravi)),
+  // No profile yet, unless a test says otherwise.
+  http.get("/api/v1/profiles", () => HttpResponse.json([])),
+);
+beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
+afterEach(() => {
+  cleanup();
+  server.resetHandlers();
+});
+afterAll(() => server.close());
+
+function Address() {
+  const { pathname, search } = useLocation();
+  return <output aria-label="Address">{pathname + search}</output>;
+}
+
+/** Renders the screens at `path`, each with an output called "Address" that shows the current URL. */
+export function renderScreens(screens: Record<string, ComponentType>, path: string) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const Stub = createRoutesStub(
+    Object.entries(screens).map(([route, Screen]) => ({
+      path: route,
+      Component: () => (
+        <>
+          <Screen />
+          <Address />
+        </>
+      ),
+    })),
+  );
+  return render(
+    <QueryClientProvider client={client}>
+      <Stub initialEntries={[path]} />
+    </QueryClientProvider>,
+  );
+}

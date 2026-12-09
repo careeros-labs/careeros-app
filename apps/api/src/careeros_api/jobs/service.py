@@ -1,0 +1,253 @@
+"""Job search and job detail for a signed-in user."""
+
+from datetime import UTC, datetime
+from typing import Any, Literal, get_args
+from uuid import UUID
+
+from psycopg_pool import AsyncConnectionPool
+
+from careeros_api.applications import MyApplication, my_applications
+from careeros_api.identity import Principal
+from careeros_api.jobs import capture, repo
+from careeros_api.jobs.repo import JobFilters
+from careeros_api.jobs.schemas import (
+    ActivityOut,
+    Citizenship,
+    CitizenshipFact,
+    Clearance,
+    ClearanceFact,
+    CompanyKind,
+    CompanyOut,
+    EmploymentFact,
+    EmploymentType,
+    ExportControlFact,
+    FitOut,
+    FitReason,
+    JobCaptureIn,
+    JobCard,
+    JobDetail,
+    JobSearchOut,
+    Money,
+    PayOut,
+    PayPeriod,
+    QualityCode,
+    QualityFlagOut,
+    SourceOut,
+    Sponsorship,
+    SponsorshipFact,
+    TaxTermsFact,
+    TextFact,
+    WorkAuthorizationOut,
+    Workplace,
+)
+from careeros_api.matching import score
+from careeros_api.platform.crypto import Kek
+from careeros_api.platform.db import scoped_tx
+from careeros_api.platform.errors import NotBuiltError, NotFoundError, NothingToCaptureError
+from careeros_api.platform.pagination import read_cursor, write_cursor
+from careeros_api.profile import default_preferences
+
+
+async def search(
+    pool: AsyncConnectionPool,
+    kek: Kek,
+    who: Principal,
+    filters: JobFilters,
+    cursor: str | None,
+    limit: int,
+) -> JobSearchOut:
+    after = read_cursor(cursor) if cursor else None
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        rows, total = await repo.search_jobs(conn, filters, after, limit + 1)
+        page = rows[:limit]
+        mine = await my_applications(conn, who.workspace_id, [row["id"] for row in page])
+        prefs = await default_preferences(conn, kek, who.workspace_id)
+    more = len(rows) > limit
+    return JobSearchOut(
+        items=[_card(row, mine.get(row["id"]), prefs) for row in page],
+        next_cursor=_next_cursor(page) if more else None,
+        approx_total=total,
+    )
+
+
+async def get(pool: AsyncConnectionPool, kek: Kek, who: Principal, job_id: UUID) -> JobDetail:
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        row = await repo.get_job(conn, job_id)
+        mine = await my_applications(conn, who.workspace_id, [job_id]) if row else {}
+        prefs = await default_preferences(conn, kek, who.workspace_id)
+    if row is None:
+        raise NotFoundError
+    card = _card(row, mine.get(job_id), prefs)
+    opened = row["posted_at"] or row["first_seen_at"]
+    return JobDetail(
+        **card.model_dump(),
+        description=row["raw_text"],
+        source=SourceOut(name=row["source"], url=row["url"]),
+        activity=ActivityOut(days_open=max(0, (datetime.now(UTC) - opened).days)),
+        work_authorization=_work_authorization(row["facts"]),
+    )
+
+
+async def capture_job(
+    pool: AsyncConnectionPool, kek: Kek, who: Principal, body: JobCaptureIn
+) -> tuple[JobCard, bool]:
+    """The job for a page the person found: a public job with that link, this workspace's earlier
+    capture, or a new private job. Returns the card and whether it is new. Nothing is fetched."""
+    link = capture.canonical_url(body.url)
+    key = capture.source_job_id(who.workspace_id, link)
+    found = capture.read(key, link, body.posting, body.text, datetime.now(UTC))
+    if found is None and (body.posting is not None or body.text is not None):
+        raise NothingToCaptureError
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        job_id = await repo.public_job_with_link(conn, [link, body.url.strip()])
+        job_id = job_id or await repo.captured_job(conn, who.workspace_id, key)
+        created = job_id is None
+        if job_id is None:
+            if found is None:
+                raise NotBuiltError  # only a link: reading the page ourselves comes later
+            job_id = await repo.add_private_job(
+                conn, who.workspace_id, found.job, found.facts, found.raw
+            )
+        row = await repo.get_job(conn, job_id)
+        mine = await my_applications(conn, who.workspace_id, [job_id])
+        prefs = await default_preferences(conn, kek, who.workspace_id)
+    if row is None:
+        raise NotFoundError
+    return _card(row, mine.get(job_id), prefs), created
+
+
+def _work_authorization(facts: dict[str, Any]) -> WorkAuthorizationOut:
+    return WorkAuthorizationOut(
+        citizenship=CitizenshipFact(**_one_of(facts.get("citizenship"), Citizenship)),
+        sponsorship=SponsorshipFact(**_one_of(facts.get("sponsorship"), Sponsorship)),
+        clearance=ClearanceFact(**_one_of(facts.get("clearance"), Clearance)),
+        export_control=ExportControlFact(
+            **_one_of(facts.get("export_control"), Literal["mentioned"])
+        ),
+    )
+
+
+def _card(row: dict[str, Any], mine: MyApplication | None, prefs: dict[str, Any] | None) -> JobCard:
+    facts: dict[str, Any] = row["facts"]
+    poster = _fact(facts.get("poster_kind"))
+    company = (
+        CompanyOut(
+            id=row["company_id"],
+            name=row["company_name"],
+            kind=_allowed(poster.get("value"), CompanyKind) or "unknown",
+            kind_quote=poster.get("quote"),
+        )
+        if row["company_id"]
+        else None
+    )
+    places = _value(facts.get("location"))
+    card = JobCard(
+        id=row["id"],
+        title=row["title"],
+        company=company,
+        company_as_given=TextFact(**_fact(facts.get("company_as_given"))),
+        locations=places if isinstance(places, list) else [],
+        workplace=_allowed(_value(facts.get("workplace")), Workplace),
+        workplace_quote=_fact(facts.get("workplace")).get("quote"),
+        employment_type=EmploymentFact(**_list_fact(facts.get("employment_type"), EmploymentType)),
+        tax_terms=TaxTermsFact(**_list_fact(facts.get("tax_terms"), None)),
+        pay=_pay(facts.get("pay")),
+        end_client=TextFact(**_fact(facts.get("end_client"))),
+        posted_at=row["posted_at"],
+        first_seen_at=row["first_seen_at"],
+        fit=None,
+        closed=row["status"] != "active",
+        my_application=mine,
+        apply_url=row["apply_url"],
+        quality_flags=_quality_flags(facts.get("quality_flags")),
+    )
+    if prefs is None:
+        return card
+    # Fit reads the same facts the card and the job detail show, so a reason never cites something
+    # the user can't see.
+    shown = card.model_dump(mode="json")
+    shown["work_authorization"] = _work_authorization(facts).model_dump(mode="json")
+    result = score(prefs, card.title, row.get("raw_text") or "", shown)
+    card.fit = FitOut(
+        score=result.score,
+        label=result.label,
+        reasons=[FitReason(fact=p.name, status=p.status, text=p.reason) for p in result.parts],
+    )
+    return card
+
+
+def _value(stored: Any) -> Any:
+    """Stored facts say {"value": "unknown"} when there is no proof; the API says null."""
+    if not isinstance(stored, dict):
+        return None
+    value = stored.get("value")
+    return None if value == "unknown" else value
+
+
+def _fact(stored: Any) -> dict[str, Any]:
+    value = _value(stored)
+    if value is None or not isinstance(stored, dict):
+        return {}
+    return {
+        "value": value,
+        "quote": stored.get("quote"),
+        "source": stored.get("source"),
+        "confidence": stored.get("confidence"),
+    }
+
+
+def _list_fact(stored: Any, allowed: Any) -> dict[str, Any]:
+    fact = _fact(stored)
+    if not fact:
+        return {}
+    values = fact["value"] if isinstance(fact["value"], list) else [fact["value"]]
+    known = [v for v in values if allowed is None or v in get_args(allowed)]
+    return {**fact, "value": known} if known else {}
+
+
+def _one_of(stored: Any, allowed: Any) -> dict[str, Any]:
+    """A stored value this API version does not know reads as null, never as an error."""
+    fact = _fact(stored)
+    return fact if fact.get("value") in get_args(allowed) else {}
+
+
+def _allowed(value: Any, choices: Any) -> Any:
+    return value if value in get_args(choices) else None
+
+
+def _quality_flags(stored: Any) -> list[QualityFlagOut]:
+    """Flags whose code and level this API version knows; others are left out, never an error."""
+    if not isinstance(stored, list):
+        return []
+    return [
+        QualityFlagOut.model_validate(f)
+        for f in stored
+        if isinstance(f, dict)
+        and f.get("code") in get_args(QualityCode)
+        and f.get("level") in ("high", "check")
+    ]
+
+
+def _pay(stored: Any) -> PayOut | None:
+    value = _value(stored)
+    if not isinstance(value, dict) or not isinstance(stored, dict):
+        return None
+    currency = value.get("currency") or "unknown"
+    period = _PERIODS.get(str(value.get("period")), "unknown")
+
+    def money(amount: Any) -> Money | None:
+        return Money(amount=str(amount), currency=currency, period=period) if amount else None
+
+    return PayOut(
+        min=money(value.get("min")), max=money(value.get("max")), quote=stored.get("quote")
+    )
+
+
+_PERIODS: dict[str, PayPeriod] = {p: p for p in get_args(PayPeriod)}
+
+
+def _next_cursor(page: list[dict[str, Any]]) -> str | None:
+    if not page:
+        return None
+    last = page[-1]
+    return write_cursor(last["posted_at"] or last["first_seen_at"], last["id"])

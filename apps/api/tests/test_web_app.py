@@ -7,7 +7,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from careeros_api import main
-from careeros_api.settings import get_settings
+from careeros_api.settings import Settings, get_settings
 
 # A full URL: the test client would read "//api/..." alone as a host name, not a path.
 DOUBLE_SLASH = ("http://testserver//api/v1/nope", "http://testserver//auth/nope")
@@ -71,6 +71,6 @@ def test_api_docs_are_off_outside_dev(production_app: FastAPI) -> None:
 
 
 def test_api_docs_are_on_in_dev() -> None:
-    client = TestClient(main.app)
+    client = TestClient(main.create_app(Settings(env="dev")))
     for path in ("/docs", "/redoc", "/api/v1/openapi.json"):
         assert client.get(path).status_code == 200, path

@@ -1,0 +1,105 @@
+"""SQL for boards. Runs as careeros_ingest."""
+
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from uuid import UUID
+
+from psycopg import AsyncConnection
+from psycopg.rows import class_row
+
+
+@dataclass(frozen=True)
+class Board:
+    id: UUID
+    company_id: UUID
+    reader: str
+    url: str
+    tier: str
+    status: str
+    fail_count: int
+    backoff_until: datetime | None
+    last_ok_at: datetime | None
+
+
+async def add_new_board(
+    conn: AsyncConnection, company_id: UUID, reader: str, url: str, host: str, tier: str
+) -> bool:
+    """Only a board we do not have yet; a known (perhaps paused) board is left as it is."""
+    cur = await conn.execute(
+        "INSERT INTO boards (company_id, reader, url, host, tier) VALUES (%s, %s, %s, %s, %s)"
+        " ON CONFLICT (reader, url) DO NOTHING",
+        (company_id, reader, url, host, tier),
+    )
+    return cur.rowcount == 1
+
+
+async def add_board(
+    conn: AsyncConnection, company_id: UUID, reader: str, url: str, host: str, tier: str
+) -> UUID:
+    cur = await conn.execute(
+        "INSERT INTO boards (company_id, reader, url, host, tier) VALUES (%s, %s, %s, %s, %s)"
+        " ON CONFLICT (reader, url) DO UPDATE SET tier = EXCLUDED.tier, status = 'active',"
+        " fail_count = 0, backoff_until = NULL, next_read_at = now()"
+        " RETURNING id",
+        (company_id, reader, url, host, tier),
+    )
+    row = await cur.fetchone()
+    if row is None:
+        raise RuntimeError("board upsert returned no row")
+    id_: UUID = row[0]
+    return id_
+
+
+async def get_board(conn: AsyncConnection, board_id: UUID) -> Board | None:
+    async with conn.cursor(row_factory=class_row(Board)) as cur:
+        await cur.execute(
+            "SELECT id, company_id, reader, url, tier, status, fail_count, backoff_until,"
+            " last_ok_at FROM boards WHERE id = %s",
+            (board_id,),
+        )
+        return await cur.fetchone()
+
+
+async def make_all_due(conn: AsyncConnection) -> int:
+    cur = await conn.execute(
+        "UPDATE boards SET next_read_at = now() WHERE status = 'active' AND next_read_at > now()"
+    )
+    return cur.rowcount
+
+
+async def due_boards(conn: AsyncConnection, limit: int) -> list[UUID]:
+    cur = await conn.execute(
+        "SELECT id FROM boards WHERE status = 'active' AND next_read_at <= now()"
+        " AND (backoff_until IS NULL OR backoff_until <= now())"
+        " ORDER BY next_read_at LIMIT %s",
+        (limit,),
+    )
+    return [row[0] for row in await cur.fetchall()]
+
+
+async def record_ok(
+    conn: AsyncConnection, board_id: UUID, seen_at: datetime, every: timedelta
+) -> None:
+    await conn.execute(
+        "UPDATE boards SET fail_count = 0, backoff_until = NULL, last_error = NULL,"
+        " last_ok_at = %s, next_read_at = %s WHERE id = %s",
+        (seen_at, seen_at + every, board_id),
+    )
+
+
+async def record_failure(
+    conn: AsyncConnection, board_id: UUID, code: str, wait: timedelta, pause_after: int
+) -> None:
+    await conn.execute(
+        "UPDATE boards SET fail_count = fail_count + 1, last_error = %s,"
+        " backoff_until = now() + %s, next_read_at = now() + %s,"
+        " status = CASE WHEN fail_count + 1 >= %s THEN 'paused' ELSE status END"
+        " WHERE id = %s",
+        (code[:100], wait, wait, pause_after, board_id),
+    )
+    # A paused board is no longer checked, so its jobs must not look live in search.
+    await conn.execute(
+        "UPDATE jobs SET status = 'expired' WHERE board_id = %s AND status = 'active'"
+        " AND EXISTS (SELECT 1 FROM boards WHERE id = %s AND status = 'paused')",
+        (board_id, board_id),
+    )

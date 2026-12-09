@@ -1,0 +1,205 @@
+"""Sign-in endpoints. The session lives in an HttpOnly cookie; writes also need the CSRF token.
+
+The shared sign-in dependencies below (signed_in, signed_in_write, with_token and the two that mix
+them) also refuse anyone who has not yet accepted the current terms (403 acceptance_required), so
+every route built on them is covered. Only /me, the acceptance itself and sign-out skip that check.
+"""
+
+from collections.abc import Awaitable, Callable
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Request, Response
+from psycopg_pool import AsyncConnectionPool
+
+from careeros_api.identity import oauth, service
+from careeros_api.identity.schemas import AcceptanceIn, EmailStartIn, EmailVerifyIn, MeOut
+from careeros_api.identity.service import Principal
+from careeros_api.identity.tokens import csrf_token, csrf_valid
+from careeros_api.platform import limits
+from careeros_api.platform.errors import (
+    RATE_LIMITED,
+    CsrfFailedError,
+    ErrorOut,
+    InsufficientScopeError,
+    UnauthenticatedError,
+)
+
+SESSION_COOKIE = "__Host-session"
+CSRF_COOKIE = "__Host-csrf"
+
+router = APIRouter(
+    tags=["identity"], responses={401: {"model": ErrorOut}, 403: {"model": ErrorOut}}
+)
+
+
+def _pool(request: Request) -> AsyncConnectionPool:
+    pool: AsyncConnectionPool = request.app.state.pool
+    return pool
+
+
+def _refuse_cross_site(request: Request) -> None:
+    # shortcut: browsers that send no Sec-Fetch-Site are not checked against an Origin allow-list
+    # yet; add that before outside users join.
+    if request.headers.get("sec-fetch-site") == "cross-site":
+        raise CsrfFailedError
+
+
+async def _session(request: Request) -> Principal:
+    """The cookie session, accepted terms or not."""
+    return await service.principal_from_cookie(_pool(request), request.cookies.get(SESSION_COOKIE))
+
+
+async def _session_write(
+    request: Request, principal: Annotated[Principal, Depends(_session)]
+) -> Principal:
+    """Cookie writes: the CSRF header must match its cookie and be signed for this session."""
+    _refuse_cross_site(request)
+    token = request.headers.get("x-csrf-token", "")
+    if token != request.cookies.get(CSRF_COOKIE) or not csrf_valid(
+        request.app.state.secret, principal.session_hash, token
+    ):
+        raise CsrfFailedError
+    return principal
+
+
+async def _accepted(request: Request, principal: Principal) -> Principal:
+    settings = request.app.state.settings
+    return await service.require_acceptance(_pool(request), settings, principal)
+
+
+async def signed_in(request: Request) -> Principal:
+    return await _accepted(request, await _session(request))
+
+
+async def signed_in_write(request: Request) -> Principal:
+    return await _accepted(request, await _session_write(request, await _session(request)))
+
+
+def with_token(scope: str) -> Callable[[Request], Awaitable[Principal]]:
+    """Bearer sign-in (the browser extension): a live access token that carries `scope`."""
+
+    async def token_principal(request: Request) -> Principal:
+        scheme, _, token = request.headers.get("authorization", "").partition(" ")
+        # A request never carries both a token and the session cookie.
+        if scheme.lower() != "bearer" or not token.strip() or SESSION_COOKIE in request.cookies:
+            raise UnauthenticatedError(headers={"WWW-Authenticate": "Bearer"})
+        found = await oauth.principal_from_token(_pool(request), token.strip())
+        if found is None:
+            raise UnauthenticatedError(headers={"WWW-Authenticate": 'Bearer error="invalid_token"'})
+        principal, scopes = found
+        if scope not in scopes:
+            challenge = f'Bearer error="insufficient_scope", scope="{scope}"'
+            raise InsufficientScopeError(headers={"WWW-Authenticate": challenge})
+        return await _accepted(request, principal)
+
+    return token_principal
+
+
+def signed_in_or_token(scope: str) -> Callable[[Request], Awaitable[Principal]]:
+    """Reads: the cookie session (no CSRF needed to read), or a bearer token with `scope`."""
+    by_token = with_token(scope)
+
+    async def either(request: Request) -> Principal:
+        if "authorization" in request.headers:
+            return await by_token(request)
+        return await signed_in(request)
+
+    return either
+
+
+def signed_in_write_or_token(scope: str) -> Callable[[Request], Awaitable[Principal]]:
+    """Cookie + CSRF as before, or a bearer token with `scope` (no cookie, so no CSRF needed)."""
+    by_token = with_token(scope)
+
+    async def either(request: Request) -> Principal:
+        if "authorization" in request.headers:
+            return await by_token(request)
+        return await signed_in_write(request)
+
+    return either
+
+
+@router.post(
+    "/auth/email/start",
+    operation_id="startEmailSignIn",
+    status_code=202,
+    responses={429: RATE_LIMITED},
+)
+async def start_email_sign_in(body: EmailStartIn, request: Request) -> Response:
+    """Always 202 for any address, so nobody can learn which addresses have an account (an address
+    that asked 3 times this hour gets no more mail, and the same 202). 429 rate_limited with
+    Retry-After when this IP address asked too often."""
+    _refuse_cross_site(request)
+    app = request.app
+    limit = app.state.settings.limit_email_start_per_ip
+    await limits.enforce(request, "email_start:ip", limits.client_ip(request), limit, limits.MINUTE)
+    await service.send_magic_link(_pool(request), app.state.settings, app.state.mailer, body.email)
+    return Response(status_code=202)
+
+
+@router.post("/auth/email/verify", operation_id="verifyEmailSignIn", responses={429: RATE_LIMITED})
+async def verify_email_sign_in(body: EmailVerifyIn, request: Request, response: Response) -> MeOut:
+    """429 rate_limited with Retry-After when this IP address tried too many links."""
+    _refuse_cross_site(request)
+    pool = _pool(request)
+    settings = request.app.state.settings
+    limit = settings.limit_email_verify_per_ip
+    await limits.enforce(
+        request, "email_verify:ip", limits.client_ip(request), limit, limits.MINUTE
+    )
+    new = await service.sign_in_with_link(
+        pool, settings, body.token, request.headers.get("user-agent")
+    )
+    _set_cookie(response, SESSION_COOKIE, new.cookie_value, http_only=True)
+    signed = csrf_token(request.app.state.secret, new.principal.session_hash)
+    _set_cookie(response, CSRF_COOKIE, signed, http_only=False)
+    return await service.get_me(pool, settings, new.principal)
+
+
+@router.post("/auth/logout", operation_id="signOut", status_code=204)
+async def sign_out(
+    request: Request, principal: Annotated[Principal, Depends(_session_write)]
+) -> Response:
+    await service.sign_out(_pool(request), principal)
+    response = Response(status_code=204)
+    for name in (SESSION_COOKIE, CSRF_COOKIE):
+        response.delete_cookie(name, path="/", secure=True)
+    return response
+
+
+@router.get("/api/v1/me", operation_id="getMe")
+async def get_me(request: Request, principal: Annotated[Principal, Depends(_session)]) -> MeOut:
+    return await service.get_me(_pool(request), request.app.state.settings, principal)
+
+
+@router.post("/api/v1/me/acceptance", operation_id="acceptTerms", status_code=204)
+async def accept_terms(
+    body: AcceptanceIn,
+    request: Request,
+    principal: Annotated[Principal, Depends(_session_write)],
+) -> Response:
+    """Sign-up answers: 18 or older, and the current terms and privacy notice versions.
+
+    422 validation_failed when is_18_or_older is not true, or when a version is not the current
+    one (details then name the current terms_version and privacy_version).
+    """
+    await service.accept_terms(
+        _pool(request),
+        request.app.state.settings,
+        principal,
+        body.terms_version,
+        body.privacy_version,
+    )
+    return Response(status_code=204)
+
+
+def _set_cookie(response: Response, name: str, value: str, *, http_only: bool) -> None:
+    response.set_cookie(
+        name,
+        value,
+        max_age=int(service.ABSOLUTE.total_seconds()),
+        path="/",
+        secure=True,
+        httponly=http_only,
+        samesite="lax",
+    )

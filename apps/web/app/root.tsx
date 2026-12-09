@@ -1,11 +1,13 @@
 import type { ReactNode } from "react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { Link, Links, Meta, Outlet, Scripts, ScrollRestoration } from "react-router";
 import "./app.css";
+import { queryClient } from "./features/auth/query-client";
 
 export function Layout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    // data-theme is set before hydration (entry.client.tsx), so React must not warn about it.
+    <html lang="en" suppressHydrationWarning>
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -21,6 +23,12 @@ export function Layout({ children }: { children: ReactNode }) {
   );
 }
 
+// In SPA mode only the root may have this; it shows while a page's loader runs on first load,
+// for example while the sign-in link page checks its link.
+export function HydrateFallback() {
+  return <output className="block p-6 text-muted">Loading CareerOS…</output>;
+}
+
 // Each page sets its own <title> (React moves it into <head>).
 export function ErrorBoundary() {
   return (
@@ -34,9 +42,6 @@ export function ErrorBoundary() {
     </main>
   );
 }
-
-// Shared cache for server data.
-const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000 } } });
 
 export default function App() {
   return (

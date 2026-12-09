@@ -1,0 +1,202 @@
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { HttpResponse, http } from "msw";
+import { describe, expect, it } from "vitest";
+
+import { JOBS, makeJob, searchPage } from "../../mocks/jobs";
+import { openJobs, searchReturns, server } from "./test-setup";
+
+const [acme, lakeside, northwind] = JOBS as [(typeof JOBS)[0], (typeof JOBS)[0], (typeof JOBS)[0]];
+
+function address() {
+  return screen.getByRole("status", { name: "Address" }).textContent ?? "";
+}
+
+function rows() {
+  return within(screen.getByRole("list", { name: "Jobs" })).getAllByRole("link");
+}
+
+function showJob(job: typeof acme) {
+  server.use(http.get(`/api/v1/jobs/${job.id}`, () => HttpResponse.json(job)));
+}
+
+describe("Jobs list", () => {
+  it("lists the jobs as links and tells the screen reader about how many there are", async () => {
+    searchReturns(searchPage(JOBS));
+    openJobs("/jobs");
+
+    expect(await screen.findByText("About 3 jobs")).toBeTruthy();
+    // <output> is a polite live region.
+    expect(screen.getByText("About 3 jobs").tagName).toBe("OUTPUT");
+    expect(rows().map((row) => row.querySelector("bdi")?.textContent)).toEqual([
+      "Senior Data Engineer",
+      "Java Backend Developer",
+      "Analytics Manager",
+    ]);
+  });
+
+  it("shows only facts the API knows on each row", async () => {
+    searchReturns(searchPage(JOBS));
+    openJobs("/jobs");
+    await screen.findByText("About 3 jobs");
+    const [first, second, third] = rows().map((row) => row.textContent ?? "");
+
+    expect(first).toContain("$70–$75/hr · from the posting");
+    expect(first).toContain("Direct employer");
+    expect(first).toContain("C2C");
+    expect(second).toContain("Pay not stated");
+    expect(second).toContain("Staffing agency");
+    expect(second).toContain("Found");
+    // Unknown kind and unknown tax terms show nothing; the match only when there is one.
+    expect(third).not.toContain("Unknown");
+    expect(third).not.toMatch(/C2C|W2|1099/);
+    expect(third).toContain("84 · Good");
+    expect(first).not.toContain("Good");
+    expect(within(rows()[2]!).getByText("Closed")).toBeTruthy();
+    expect(third).toContain("$145k–$160k/yr");
+  });
+
+  it("opens the picked job beside the list, marks the row and moves focus to its title", async () => {
+    searchReturns(searchPage(JOBS));
+    showJob(lakeside);
+    openJobs("/jobs");
+    await screen.findByText("About 3 jobs");
+
+    fireEvent.click(rows()[1]!);
+
+    const heading = await screen.findByRole("heading", { level: 2, name: lakeside.title });
+    expect(address()).toBe(`/jobs?job=${lakeside.id}`);
+    expect(rows()[1]!.getAttribute("aria-current")).toBe("true");
+    expect(rows()[0]!.getAttribute("aria-current")).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(heading));
+    const facts = screen.getByRole("region", { name: "Contract facts" });
+    expect(within(facts).getByText("Pay").nextElementSibling?.textContent).toBe("Not stated");
+  });
+
+  it("puts each pressed filter into the URL and the search", async () => {
+    const asked = searchReturns(searchPage(JOBS));
+    openJobs("/jobs?q=python");
+    await screen.findByText("About 3 jobs");
+
+    const c2c = within(screen.getByRole("group", { name: "Contract" })).getByRole("button", {
+      name: "C2C",
+    });
+    expect(c2c.getAttribute("aria-pressed")).toBe("false");
+    fireEvent.click(c2c);
+    fireEvent.click(screen.getByRole("button", { name: "Remote" }));
+    fireEvent.click(screen.getByRole("button", { name: "3 days" }));
+
+    await waitFor(() =>
+      expect(address()).toBe("/jobs?q=python&workplace=remote&tax_terms=c2c&posted_within=3"),
+    );
+    expect(c2c.getAttribute("aria-pressed")).toBe("true");
+    await waitFor(() =>
+      expect(asked.at(-1)?.toString()).toBe(
+        "q=python&workplace=remote&tax_terms=c2c&posted_within=3&limit=25",
+      ),
+    );
+  });
+
+  it("reads the filters back from the URL after a reload", async () => {
+    searchReturns(searchPage(JOBS));
+    openJobs("/jobs?q=python&tax_terms=w2&employment_type=contract&posted_within=7");
+    await screen.findByText("About 3 jobs");
+
+    expect(screen.getByRole<HTMLInputElement>("searchbox", { name: "Search jobs" }).value).toBe(
+      "python",
+    );
+    for (const name of ["W2", "Contract", "7 days"]) {
+      expect(screen.getByRole("button", { name }).getAttribute("aria-pressed")).toBe("true");
+    }
+  });
+
+  it("ignores filter values it does not know instead of crashing", async () => {
+    const asked = searchReturns(searchPage(JOBS));
+    openJobs("/jobs?tax_terms=bogus&posted_within=5&workplace=moon&view=weird");
+
+    expect(await screen.findByText("About 3 jobs")).toBeTruthy();
+    expect(asked[0]?.toString()).toBe("limit=25");
+  });
+
+  it("searches about 300 ms after typing stops", async () => {
+    const asked = searchReturns(searchPage(JOBS));
+    openJobs("/jobs");
+    await screen.findByText("About 3 jobs");
+
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search jobs" }), {
+      target: { value: "spark" },
+    });
+    expect(address()).toBe("/jobs");
+    await waitFor(() => expect(address()).toBe("/jobs?q=spark"));
+    await waitFor(() => expect(asked.at(-1)?.get("q")).toBe("spark"));
+  });
+
+  it("says no jobs match, and Clear filters removes every filter", async () => {
+    searchReturns(searchPage([]));
+    openJobs("/jobs?tax_terms=c2c&workplace=remote&view=cards");
+
+    expect(await screen.findByText("No jobs match. Try removing a filter.")).toBeTruthy();
+    // The one in the empty state; the filter row has the same button.
+    fireEvent.click(screen.getAllByRole("button", { name: "Clear filters" }).at(-1)!);
+    await waitFor(() => expect(address()).toBe("/jobs?view=cards"));
+    expect(await screen.findByText("Search for a job title or skill.")).toBeTruthy();
+  });
+
+  it("Show more jobs asks for the next_cursor page and stops when it is null", async () => {
+    const second = makeJob({ id: "0193b0a0-0000-7000-8000-00000000a009", title: "Data Analyst" });
+    const asked = searchReturns(
+      { ...searchPage([acme]), next_cursor: "1", approx_total: 2 },
+      searchPage([second]),
+    );
+    openJobs("/jobs");
+    await screen.findByText("About 2 jobs");
+
+    fireEvent.click(screen.getByRole("button", { name: "Show more jobs" }));
+
+    expect(await screen.findByText("Data Analyst")).toBeTruthy();
+    expect(asked.at(-1)?.get("cursor")).toBe("1");
+    expect(rows()).toHaveLength(2);
+    expect(screen.queryByRole("button", { name: "Show more jobs" })).toBeNull();
+  });
+
+  it("says the jobs could not load and tries again", async () => {
+    let calls = 0;
+    server.use(
+      http.get("/api/v1/jobs/search", () => {
+        calls += 1;
+        return calls === 1
+          ? HttpResponse.json({ error: { code: "upstream_unavailable" } }, { status: 503 })
+          : HttpResponse.json(searchPage(JOBS));
+      }),
+    );
+    openJobs("/jobs");
+
+    expect(await screen.findByText("Jobs could not be loaded.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("About 3 jobs")).toBeTruthy();
+  });
+
+  it("shows the same jobs as pastel cards in the Cards view", async () => {
+    searchReturns(searchPage(JOBS));
+    openJobs("/jobs");
+    await screen.findByText("About 3 jobs");
+
+    fireEvent.click(screen.getByRole("button", { name: "Cards" }));
+
+    await waitFor(() => expect(address()).toBe("/jobs?view=cards"));
+    const card = screen.getByRole("article", { name: northwind.title });
+    expect(card.textContent).toContain("Closed");
+    expect(within(card).getByRole("link", { name: `Details for ${northwind.title}` })).toBeTruthy();
+  });
+
+  it("says plainly when the account has no access, without offering a retry", async () => {
+    server.use(
+      http.get("/api/v1/jobs/search", () =>
+        HttpResponse.json({ error: { code: "csrf_failed", message: "" } }, { status: 403 }),
+      ),
+    );
+    openJobs("/jobs");
+
+    expect(await screen.findByText("You don't have access to this.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  });
+});

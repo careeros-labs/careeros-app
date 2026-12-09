@@ -1,0 +1,158 @@
+"""Background processes.
+
+python -m careeros_api.worker_main worker      # read boards and send alert digests from the queue
+python -m careeros_api.worker_main scheduler   # queue due boards and digests; one leader at a time
+python -m careeros_api.worker_main add-board https://jobs.lever.co/example --company "Example"
+python -m careeros_api.worker_main add-boards infra/seed/boards.json   # a list of {company, url}
+python -m careeros_api.worker_main read-now    # every board due now (after fact rules change)
+python -m careeros_api.worker_main encrypt-existing   # seal resumes/work status stored before
+python -m careeros_api.worker_main shred-key <user-id> --yes   # that person's sealed data: gone
+"""
+
+import argparse
+import asyncio
+import json
+import logging
+import sys
+from datetime import timedelta
+from pathlib import Path
+from uuid import UUID
+
+import psycopg
+
+from careeros_api.jobs.saved import alerts
+from careeros_api.platform import crypto
+from careeros_api.platform.db import make_pool, scoped_tx
+from careeros_api.platform.mail import mailer_for
+from careeros_api.platform.worker import queue
+from careeros_api.platform.worker.runner import new_worker_id, work
+from careeros_api.profile.service import encrypt_existing
+from careeros_api.settings import get_settings
+from careeros_api.sources import service
+
+SCHEDULER_EVERY = timedelta(seconds=10)
+LEADER_LEASE = timedelta(seconds=30)
+
+logger = logging.getLogger(__name__)
+
+
+async def run_worker() -> None:
+    settings = get_settings()
+    async with (
+        make_pool(settings.queue_database_url) as queue_pool,
+        make_pool(settings.ingest_database_url) as ingest_pool,
+        make_pool(settings.database_url) as app_pool,
+    ):
+        send_digest = alerts.make_send_digest(
+            app_pool, mailer_for(settings), settings.public_url, settings.api_url
+        )
+        handlers = {
+            service.TASK_KIND: service.make_read_board(ingest_pool),
+            alerts.TASK_KIND: send_digest,
+        }
+        await work(queue_pool, handlers)
+
+
+async def run_scheduler() -> None:
+    """Every 10 s: whoever holds the leader lease queues due boards and digests, and sweeps dead
+    leases."""
+    settings = get_settings()
+    me = new_worker_id()
+    async with (
+        make_pool(settings.queue_database_url) as queue_pool,
+        make_pool(settings.ingest_database_url) as ingest_pool,
+        make_pool(settings.database_url) as app_pool,
+    ):
+        while True:
+            try:
+                async with queue_pool.connection() as conn:
+                    leading = await queue.lead(conn, "scheduler", me, LEADER_LEASE) is not None
+                if leading:
+                    await service.enqueue_due_boards(ingest_pool, queue_pool)
+                    await alerts.enqueue_due_digests(app_pool, queue_pool)
+                    async with queue_pool.connection() as conn:
+                        await queue.sweep(conn)
+            except (psycopg.Error, OSError) as exc:  # e.g. the database restarts; keep going
+                logger.warning("scheduler.loop_error", extra={"error": type(exc).__name__})
+            await asyncio.sleep(SCHEDULER_EVERY.total_seconds())
+
+
+async def run_add_board(url: str, company: str, tier: str) -> None:
+    async with make_pool(get_settings().ingest_database_url, max_size=1) as pool:
+        board_id = await service.add_board(pool, url, company, tier)
+    sys.stdout.write(f"Board added: {board_id}\n")
+
+
+async def run_add_boards(path: str, tier: str) -> None:
+    rows = json.loads(Path(path).read_text())
+    async with make_pool(get_settings().ingest_database_url, max_size=1) as pool:
+        added, skipped = await service.add_boards(pool, rows, tier)
+    sys.stdout.write(
+        f"New boards: {added} (known boards left as they are). Not readable yet: {len(skipped)}\n"
+    )
+    for url in skipped:
+        sys.stdout.write(f"  skipped {url}\n")
+
+
+async def run_read_now() -> None:
+    async with make_pool(get_settings().ingest_database_url, max_size=1) as pool:
+        count = await service.read_all_now(pool)
+    sys.stdout.write(f"Boards due now: {count}\n")
+
+
+async def run_encrypt_existing() -> None:
+    settings = get_settings()
+    kek = crypto.load_kek(settings)
+    async with make_pool(settings.database_url, max_size=1) as pool:
+        await crypto.check_kek(pool, kek)
+        resumes, facts = await encrypt_existing(pool, kek)
+    sys.stdout.write(f"Sealed now: {resumes} resumes, {facts} work-status values.\n")
+
+
+async def run_shred_key(user_id: UUID) -> None:
+    """Crypto-shredding: the person's data key is forgotten, so their sealed data is noise."""
+    async with (
+        make_pool(get_settings().database_url, max_size=1) as pool,
+        scoped_tx(pool, user_id=user_id, workspace_id=None) as conn,
+    ):
+        shredded = await crypto.shred(conn, user_id)
+    sys.stdout.write("Key shredded.\n" if shredded else "No live key for that person.\n")
+
+
+def main() -> None:
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+    parser = argparse.ArgumentParser(prog="careeros-worker")
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("worker", help="read boards from the queue")
+    commands.add_parser("scheduler", help="queue due boards")
+    add = commands.add_parser("add-board", help="add a Greenhouse, Lever, Ashby or Workday board")
+    add.add_argument("url")
+    add.add_argument("--company", required=True)
+    add.add_argument("--tier", default="normal", choices=sorted(service.READ_EVERY))
+    many = commands.add_parser("add-boards", help="add a JSON list of {company, url} boards")
+    many.add_argument("path")
+    many.add_argument("--tier", default="normal", choices=sorted(service.READ_EVERY))
+    commands.add_parser("read-now", help="make every active board due now")
+    commands.add_parser("encrypt-existing", help="seal resumes and work status stored in plain")
+    shred = commands.add_parser("shred-key", help="forget one person's data key (cannot be undone)")
+    shred.add_argument("user_id", type=UUID)
+    shred.add_argument("--yes", action="store_true", required=True, help="I know it is final")
+    args = parser.parse_args()
+    if args.command == "worker":
+        asyncio.run(run_worker())
+    elif args.command == "scheduler":
+        asyncio.run(run_scheduler())
+    elif args.command == "add-boards":
+        asyncio.run(run_add_boards(args.path, args.tier))
+    elif args.command == "read-now":
+        asyncio.run(run_read_now())
+    elif args.command == "encrypt-existing":
+        asyncio.run(run_encrypt_existing())
+    elif args.command == "shred-key":
+        asyncio.run(run_shred_key(args.user_id))
+    else:
+        asyncio.run(run_add_board(args.url, args.company, args.tier))
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,4 @@
+{"total": 3, "jobPostings": [
+  {"title": "Senior Data Engineer", "externalPath": "/job/Austin-TX/Senior-Data-Engineer_R-10231", "locationsText": "Austin, TX", "postedOn": "Posted 2 Days Ago", "bulletFields": ["R-10231"]},
+  {"title": "Platform Engineer (Remote)", "externalPath": "/job/Remote-USA/Platform-Engineer_R-10244", "locationsText": "Remote, USA", "postedOn": "Posted Today", "bulletFields": ["R-10244"]}
+], "facets": [{"facetParameter": "locationMainGroup", "descriptor": "Locations", "values": []}], "userAuthenticated": false}

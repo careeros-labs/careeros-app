@@ -5,15 +5,16 @@ import { SecondaryButton } from "../components/button";
 
 const icon = { size: 16, "aria-hidden": true } as const;
 
-// These controls are disabled and say "Coming soon" until their APIs exist, so nobody believes
+// Search opens the command palette. The other controls are disabled and say "Coming soon" until
+// their APIs exist, so nobody believes
 // that something works (for example that automation is paused) when it does not.
-export function TopBar() {
+export function TopBar({ onSearch }: { onSearch: () => void }) {
   return (
     <header className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-2">
       <Link to="/" className="mr-2 text-h2 font-semibold md:hidden">
         CareerOS
       </Link>
-      <SecondaryButton disabled>
+      <SecondaryButton onClick={onSearch} aria-keyshortcuts="Meta+K Control+K">
         <Search {...icon} />
         Search
         <kbd className="ml-1 hidden text-caption text-muted lg:inline">⌘K</kbd>

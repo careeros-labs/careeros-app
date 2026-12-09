@@ -1,0 +1,5921 @@
+{
+ "_note": "145 fictional job postings (made-up companies, @example.com addresses) with hand labels, from the old CareerOS app (tests/fixtures/jobtexts.json, 7 Dec 2026). labels.named = job types the posting allows; labels.ruled_out = types it refuses. Used as a gate: a fact that drives a filter must stay at or above 0.95 precision here.",
+ "postings": [
+  {
+   "id": "J01",
+   "title": "Python Developer",
+   "location": "Remote (US)",
+   "description": [
+    "About Quillmark Health",
+    "Quillmark builds scheduling software for small clinics. We are 140 people and growing.",
+    "",
+    "The role",
+    "This is a full-time, fully remote position open to candidates anywhere in the United States. You will build and run the",
+    "Python services behind our booking API.",
+    "",
+    "What you'll do",
+    "- Design and ship FastAPI endpoints used by 9,000 clinics",
+    "- Own PostgreSQL schema changes and migrations",
+    "- Pair with product on small, weekly releases",
+    "",
+    "What we're looking for",
+    "- 2+ years of professional Python",
+    "- Comfort with SQL and REST APIs",
+    "- Clear written communication",
+    "",
+    "Salary range: $105,000 - $125,000 per year, plus bonus.",
+    "Benefits: medical, dental and vision insurance; 401(k) with 4% match; 20 days PTO; 16 weeks parental leave. Benefits apply to full-time employees.",
+    "Quillmark Health is an equal opportunity employer. All qualified applicants will receive consideration for employment without regard to race, color, religion, sex, sexual orientation, gender identity, national origin, citizenship status, disability, or protected veteran status. If you need a reasonable accommodation during the application process, email accommodations@example.com.",
+    "By submitting your application you agree to our candidate privacy notice. We participate in E-Verify. Agencies: please do not send unsolicited resumes."
+   ],
+   "labels": {
+    "named": [
+     "Full-time"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [
+     "US location"
+    ],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "105,000",
+    "scam": false,
+    "level": "Unknown",
+    "A": "apply",
+    "B": "hide",
+    "note": "Clean full-time remote job; 'full-time employees' appears again in benefits."
+   }
+  },
+  {
+   "id": "J02",
+   "title": "Sr. Python Developer – Remote – C2C",
+   "location": "",
+   "description": [
+    "Hi,",
+    "",
+    "Hope you are doing well!",
+    "Please find the below requirement and let me know if you are interested.",
+    "",
+    "Role: Sr. Python Developer",
+    "Location: Remote (USA)",
+    "Duration: 12+ Months",
+    "Tax Terms: C2C / W2",
+    "Visa: USC, GC, H4-EAD, H1B",
+    "Rate: $68/hr on C2C",
+    "",
+    "Must have:",
+    "* Python, Django, AWS (Lambda, S3)",
+    "* 10+ years in software development",
+    "* Strong SQL",
+    "",
+    "Thanks & Regards,",
+    "Ravi Kandula | Technical Recruiter",
+    "Tessaline Staffing LLC",
+    "ravi@example.com | (555) 010-0142"
+   ],
+   "labels": {
+    "named": [
+     "C2C",
+     "W2"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [
+     "US location"
+    ],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "68",
+    "scam": false,
+    "level": "Senior",
+    "A": "hide",
+    "B": "apply",
+    "note": "Vendor mail. 'Tax Terms: C2C / W2' and 'Rate on C2C' say C2C is accepted."
+   }
+  },
+  {
+   "id": "J03",
+   "title": "Python Developer (W2 Only – No C2C)",
+   "location": "Remote",
+   "description": [
+    "Position: Python Developer",
+    "Client: Fortune 500 insurance company",
+    "Location: Remote (US based)",
+    "Duration: 6 month contract, possible extension",
+    "W2 only. No C2C, no third parties.",
+    "USC/GC only - client requirement.",
+    "Pay: $55-60/hr W2",
+    "",
+    "Skills: Python 3, pandas, Airflow, SQL Server. Insurance domain is a plus.",
+    "Interview: 2 rounds over video."
+   ],
+   "labels": {
+    "named": [
+     "W2",
+     "Contract"
+    ],
+    "ruled_out": [
+     "C2C",
+     "1099"
+    ],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [
+     "Citizenship required"
+    ],
+    "either_conditions": [
+     "US location"
+    ],
+    "citizenship": "usc_gc",
+    "sponsorship": "not stated",
+    "pay": "55",
+    "scam": false,
+    "level": "Unknown",
+    "A": "hide",
+    "B": "hide",
+    "note": "'W2 only no C2C' + 'USC/GC only'."
+   }
+  },
+  {
+   "id": "J04",
+   "title": "Backend Engineer",
+   "location": "Remote - United States",
+   "description": [
+    "Orvane Systems is hiring a Backend Engineer to join our Payments team.",
+    "",
+    "You will:",
+    "• Build Python and Go services that move money for 2 million users",
+    "• Write tests, review code, and join a light on-call rotation (1 week in 8)",
+    "",
+    "You have:",
+    "• 3+ years building backend services in Python",
+    "• Experience with PostgreSQL and message queues",
+    "",
+    "Employment type: Full-time",
+    "Compensation: $130,000–$155,000 base + equity",
+    "",
+    "Work authorization: Candidates must be authorized to work in the U.S. without employer sponsorship now or in the future.",
+    "We will not sponsor visas for this role.",
+    "",
+    "Orvane Systems is an equal opportunity employer. All qualified applicants will receive consideration for employment without regard to race, color, religion, sex, sexual orientation, gender identity, national origin, citizenship status, disability, or protected veteran status. If you need a reasonable accommodation during the application process, email accommodations@example.com."
+   ],
+   "labels": {
+    "named": [
+     "Full-time"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not offered",
+    "pay": "130,000",
+    "scam": false,
+    "level": "Unknown",
+    "A": "check",
+    "B": "hide",
+    "note": "'No sponsorship now or in the future': a STEM OPT user needs a future H-1B, so this is a check, not Must Apply."
+   }
+  },
+  {
+   "id": "J05",
+   "title": "Software Engineer – Internal Tools",
+   "location": "Remote, US",
+   "description": [
+    "Kestrelpoint Data – Software Engineer, Internal Tools",
+    "",
+    "Our Internal Tools team builds the admin apps that 600 colleagues use every day. You'll work closely with senior leaders",
+    "across Finance and Operations to turn manual spreadsheet work into small, reliable Python apps.",
+    "",
+    "Responsibilities",
+    "- Build internal web apps with Python (Flask) and React",
+    "- Automate reports that leaders read every Monday",
+    "- Keep our internal APIs documented and tested",
+    "",
+    "Requirements",
+    "- 2-4 years of Python experience",
+    "- Some front-end experience (React or Vue)",
+    "",
+    "This is a full-time role. Our team is remote-first; you can work from anywhere in the US.",
+    "Pay range: $115k-$140k.",
+    "Benefits: medical, dental and vision insurance; 401(k) with 4% match; 20 days PTO; 16 weeks parental leave. Benefits apply to full-time employees."
+   ],
+   "labels": {
+    "named": [
+     "Full-time"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [
+     "US location"
+    ],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "115",
+    "scam": false,
+    "level": "Unknown",
+    "A": "apply",
+    "B": "hide",
+    "note": "'Internal Tools' is not an internship; 'senior leaders' is not a level."
+   }
+  },
+  {
+   "id": "J06",
+   "title": "Lead Generation Specialist",
+   "location": "Remote",
+   "description": [
+    "Brightlane Outreach is looking for a Lead Generation Specialist to fill our sales pipeline.",
+    "",
+    "What you'll do:",
+    "- Research companies and build prospect lists",
+    "- Send 80+ personalised cold emails a day",
+    "- Book meetings for our account executives",
+    "",
+    "What you bring:",
+    "- 1+ year in SDR or lead generation work",
+    "- Comfort with CRM tools; Python or SQL is a nice bonus",
+    "",
+    "Full-time, remote within the US. Base pay $45,000 + commission (OTE $70,000)."
+   ],
+   "labels": {
+    "named": [
+     "Full-time"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [
+     "US location"
+    ],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "45,000",
+    "scam": false,
+    "level": "Unknown",
+    "A": "no",
+    "B": "no",
+    "note": "'Lead Generation' is a job area, not the Lead level. Not a developer job."
+   }
+  },
+  {
+   "id": "J07",
+   "title": "Senior Software Engineer, Python",
+   "location": "New York, NY (Hybrid)",
+   "description": [
+    "Senior Software Engineer, Python — Ledgerwise",
+    "",
+    "We are a 60-person fintech in Manhattan. This role is hybrid: 2 days a week in our Manhattan office (Tue + Thu).",
+    "",
+    "You will lead the design of our reconciliation engine (Python, PostgreSQL, Kafka) and mentor two mid-level engineers.",
+    "",
+    "Requirements: 6+ years of Python, strong SQL, experience with financial data.",
+    "Full-time. Salary: $170,000 - $200,000 + bonus.",
+    "Ledgerwise is an equal opportunity employer. All qualified applicants will receive consideration for employment without regard to race, color, religion, sex, sexual orientation, gender identity, national origin, citizenship status, disability, or protected veteran status. If you need a reasonable accommodation during the application process, email accommodations@example.com."
+   ],
+   "labels": {
+    "named": [
+     "Full-time"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "not_remote",
+    "conditions": [
+     "Hybrid"
+    ],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "170,000",
+    "scam": false,
+    "level": "Senior",
+    "A": "hide",
+    "B": "hide",
+    "note": "'Hybrid 2 days'."
+   }
+  },
+  {
+   "id": "J08",
+   "title": "Python Engineer",
+   "location": "Remote",
+   "description": [
+    "Python Engineer – Cloud Platform (Fully Remote)",
+    "",
+    "Harborstone Cloud helps mid-size banks move to the cloud. This is a fully remote, full-time role.",
+    "",
+    "You will:",
+    "- Write Python automation for provisioning and cost reports",
+    "- Support customers running hybrid cloud environments (AWS plus on-prem data centers)",
+    "- Improve our Terraform modules",
+    "",
+    "You have:",
+    "- 2+ years of Python",
+    "- Experience with AWS; hybrid cloud or VMware experience is a plus",
+    "",
+    "Salary: $120K-$135K.",
+    "Benefits: medical, dental and vision insurance; 401(k) with 4% match; 20 days PTO; 16 weeks parental leave. Benefits apply to full-time employees.",
+    "By submitting your application you agree to our candidate privacy notice. We participate in E-Verify. Agencies: please do not send unsolicited resumes."
+   ],
+   "labels": {
+    "named": [
+     "Full-time"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "120",
+    "scam": false,
+    "level": "Unknown",
+    "A": "apply",
+    "B": "hide",
+    "note": "'hybrid cloud' is a technology, not a hybrid work arrangement."
+   }
+  },
+  {
+   "id": "J09",
+   "title": "Data Engineer II",
+   "location": "Atlanta, GA",
+   "description": [
+    "Data Engineer II – Tessaline Logistics",
+    "",
+    "This position is based in our Atlanta, GA office, five days a week. You will build Python and SQL pipelines for our",
+    "freight-pricing team.",
+    "",
+    "Requirements",
+    "- 2+ years with Python and SQL",
+    "- Airflow or a similar scheduler",
+    "- Snowflake experience is a plus",
+    "",
+    "Pay: DOE",
+    "Benefits include medical, dental, 401(k), and a home-internet stipend for remote days during office closures and snow days."
+   ],
+   "labels": {
+    "named": [],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "not_remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "",
+    "scam": false,
+    "level": "Mid-level",
+    "A": "hide",
+    "B": "hide",
+    "note": "'remote' appears only in benefits; the job is in the office five days a week. No pay number."
+   }
+  },
+  {
+   "id": "J10",
+   "title": "Python Developer",
+   "location": "Remote",
+   "description": [
+    "**Python Developer – Contract to Hire – Remote**",
+    "Must be located in EST time zone.",
+    "",
+    "Duration: 6 months contract-to-hire",
+    "Employment: W2 (No C2C)",
+    "Rate: $50/hr on W2, DOE",
+    "",
+    "Responsibilities:",
+    "-Develop REST APIs in Python (Django REST Framework)",
+    "-Write unit tests (pytest)",
+    "-Work with a team of 5 developers",
+    "",
+    "Required: 3+ yrs Python, Django, PostgreSQL"
+   ],
+   "labels": {
+    "named": [
+     "Contract-to-hire",
+     "W2"
+    ],
+    "ruled_out": [
+     "C2C"
+    ],
+    "either_types": [
+     "Contract"
+    ],
+    "remote": "remote",
+    "conditions": [
+     "Location limit"
+    ],
+    "either_conditions": [
+     "Time-zone hours"
+    ],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "50",
+    "scam": false,
+    "level": "Unknown",
+    "A": "check",
+    "B": "hide",
+    "note": "'Must be located in EST' + C2H on W2, no C2C."
+   }
+  },
+  {
+   "id": "J11",
+   "title": "Junior Python Developer",
+   "location": "Remote - US",
+   "description": [
+    "Junior Python Developer (Contract)",
+    "",
+    "We need a junior developer to help with data clean-up scripts for 6 months.",
+    "This is a 1099 or C2C contract role. No benefits.",
+    "",
+    "- Python, pandas, basic SQL",
+    "- 1+ year experience (internships count)",
+    "- Remote, any US time zone",
+    "",
+    "Rate: $40-45/hr depending on experience.",
+    "To apply, reply with your resume and hourly rate."
+   ],
+   "labels": {
+    "named": [
+     "Contract",
+     "1099",
+     "C2C"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [
+     "US location"
+    ],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "40",
+    "scam": false,
+    "level": "Junior",
+    "A": "hide",
+    "B": "hide",
+    "note": "'1099 or C2C' only: not allowed on STEM OPT. Junior: below user B's levels."
+   }
+  },
+  {
+   "id": "J12",
+   "title": "Senior Python Engineer (Contract)",
+   "location": "Remote",
+   "description": [
+    "Senior Python Engineer (Contract) – Fully Remote",
+    "",
+    "Engagement: 9 months, 1099 or C2C",
+    "Rate: $85/hr",
+    "",
+    "You will build data APIs in Python (FastAPI) for a healthcare analytics client.",
+    "Must overlap with Pacific time 10am-2pm PT for stand-ups and pairing.",
+    "",
+    "Requirements:",
+    "- 7+ years Python",
+    "- FastAPI or Flask, PostgreSQL, Docker",
+    "- Healthcare data (HL7/FHIR) is a plus"
+   ],
+   "labels": {
+    "named": [
+     "Contract",
+     "1099",
+     "C2C"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [
+     "Time-zone hours"
+    ],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "85",
+    "scam": false,
+    "level": "Senior",
+    "A": "hide",
+    "B": "show",
+    "note": "'1099 or C2C' means C2C is accepted. Overlap hours are a condition to check."
+   }
+  },
+  {
+   "id": "J13",
+   "title": "Remote Data Entry Clerk",
+   "location": "Remote",
+   "description": [
+    "Remote Data Entry Clerk - Start Today!",
+    "",
+    "We are hiring data entry clerks to work from home. No experience needed, hired immediately!",
+    "Pay: $35/hr, weekly payments.",
+    "",
+    "How it works:",
+    "1. Interview will be conducted via Telegram chat with our hiring manager @fictional_hiring_desk.",
+    "2. We will send you a check to purchase your laptop and software from our approved vendor.",
+    "3. Start typing and get paid!",
+    "",
+    "Part-time or full-time hours available. Apply now - only 5 spots left!"
+   ],
+   "labels": {
+    "named": [],
+    "ruled_out": [],
+    "either_types": [
+     "Part-time",
+     "Full-time"
+    ],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "35",
+    "scam": true,
+    "level": "Unknown",
+    "A": "no",
+    "B": "no",
+    "note": "Scam signs: chat-app interview, equipment cheque, high pay with no experience."
+   }
+  },
+  {
+   "id": "J14",
+   "title": "Python Developer (Remote) – Immediate Start",
+   "location": "Remote",
+   "description": [
+    "Python Developer (Remote) – Immediate Start",
+    "",
+    "Full-time, 100% remote. $95/hr.",
+    "We are a fast-growing startup and need Python developers now.",
+    "",
+    "Skills: Python, Django, REST APIs.",
+    "",
+    "Next step: contact our hiring manager on Telegram @fictional_talent_hr to schedule your interview.",
+    "A training fee of $150 is required before onboarding (refunded after 30 days)."
+   ],
+   "labels": {
+    "named": [
+     "Full-time"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "95",
+    "scam": true,
+    "level": "Unknown",
+    "A": "no",
+    "B": "no",
+    "note": "Looks like a perfect match but asks for a fee and a Telegram interview."
+   }
+  },
+  {
+   "id": "J15",
+   "title": "Need Senior Java/Python Developer – Hybrid Dallas TX (3 days onsite) – Only W2",
+   "location": "Dallas, TX",
+   "description": [
+    "Hello Partner,",
+    "",
+    "Role: Senior Java/Python Developer",
+    "Location: Dallas, TX – Hybrid (3 days onsite)",
+    "Only W2",
+    "",
+    "Please share with the resume:",
+    "Full name / Contact / Email / Current location / Visa status / last 4 SSN / DL copy / LinkedIn",
+    "",
+    "Required: Java 11+, Spring Boot, Python, AWS, Kafka.",
+    "",
+    "Thanks & Regards,",
+    "Sneha Reddy | Technical Recruiter",
+    "Corvane IT Solutions",
+    "sneha@example.com | (555) 010-0177"
+   ],
+   "labels": {
+    "named": [
+     "W2"
+    ],
+    "ruled_out": [
+     "C2C",
+     "1099"
+    ],
+    "either_types": [],
+    "remote": "not_remote",
+    "conditions": [
+     "Hybrid"
+    ],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "",
+    "scam": false,
+    "level": "Senior",
+    "A": "hide",
+    "B": "hide",
+    "note": "Vendor asks for last 4 SSN + DL copy: a 'check' sign, not a scam. Hybrid 3 days onsite."
+   }
+  },
+  {
+   "id": "J16",
+   "title": "Software Engineering Intern (Summer 2027)",
+   "location": "Remote",
+   "description": [
+    "Software Engineering Intern – Summer 2027",
+    "",
+    "Join Quillmark Health for a 12-week paid internship. This internship is full-time (40 hours a week) from June to August.",
+    "You'll ship a real feature in our Python backend with a mentor.",
+    "",
+    "You are: currently enrolled in a BS/MS in Computer Science or a related field, graduating Dec 2027 or later.",
+    "Pay: $30/hr. Remote within the US.",
+    "Quillmark Health is an equal opportunity employer. All qualified applicants will receive consideration for employment without regard to race, color, religion, sex, sexual orientation, gender identity, national origin, citizenship status, disability, or protected veteran status. If you need a reasonable accommodation during the application process, email accommodations@example.com."
+   ],
+   "labels": {
+    "named": [],
+    "ruled_out": [],
+    "either_types": [
+     "Full-time"
+    ],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [
+     "US location"
+    ],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "30",
+    "scam": false,
+    "level": "Internship",
+    "A": "hide",
+    "B": "hide",
+    "note": "Internship: below both users' levels."
+   }
+  },
+  {
+   "id": "J17",
+   "title": "Staff Accountant",
+   "location": "Remote",
+   "description": [
+    "Staff Accountant – Remote",
+    "",
+    "Brightlane Outreach is looking for a Staff Accountant to own month-end close.",
+    "- Prepare journal entries and reconciliations",
+    "- Support the annual audit",
+    "- Excel required; Python or SQL a plus for automation",
+    "",
+    "Full-time, fully remote. Salary $68,000 - $78,000.",
+    "",
+    "What you'll do:",
+    "- Write clean, tested code and review pull requests",
+    "- Work with product managers to plan small releases",
+    "- Help keep our documentation current",
+    "Interview process: a 30-minute recruiter call, a 60-minute technical interview, and a final team call."
+   ],
+   "labels": {
+    "named": [
+     "Full-time"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "68,000",
+    "scam": false,
+    "level": "Unknown",
+    "A": "no",
+    "B": "no",
+    "note": "'Staff Accountant' is not the Staff engineering level."
+   }
+  },
+  {
+   "id": "J18",
+   "title": "Principal Python Architect – 100% Remote – C2C OK",
+   "location": "",
+   "description": [
+    "Hi there,",
+    "",
+    "We have an urgent need for a Principal Python Architect with our direct client (banking).",
+    "",
+    "Location: 100% Remote",
+    "Type: Long term contract – C2C OK",
+    "Rate: $95/hr C2C",
+    "Visa: GC, USC, H1B transfer ok",
+    "",
+    "Must have:",
+    "- 12+ years in Python, distributed systems",
+    "- AWS architecture (EKS, Lambda, DynamoDB)",
+    "- Led teams of 8+ engineers",
+    "",
+    "Thanks & Regards,",
+    "Arjun Mehta | Technical Recruiter",
+    "Kestrel Talent Group",
+    "arjun@example.com | (555) 010-0190"
+   ],
+   "labels": {
+    "named": [
+     "Contract",
+     "C2C"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "95",
+    "scam": false,
+    "level": "Principal",
+    "A": "hide",
+    "B": "apply",
+    "note": "Clear C2C, clear remote, Principal level."
+   }
+  },
+  {
+   "id": "J19",
+   "title": "Lead Python Developer",
+   "location": "Charlotte, NC",
+   "description": [
+    "Role: Lead Python Developer",
+    "Location: Charlotte, NC (Hybrid 2 days a week onsite)",
+    "Duration: 12 months",
+    "C2C accepted",
+    "",
+    "Python, Flask, Oracle, Autosys. Banking experience required.",
+    "",
+    "Thanks & Regards,",
+    "Kiran Rao | Technical Recruiter",
+    "Tessaline Staffing LLC",
+    "kiran@example.com | (555) 010-0151",
+    "",
+    "Please reply with your updated resume, current location, and best time for a quick call.",
+    "Thanks & Regards,",
+    "Priya S | Talent Acquisition",
+    "Corvane IT Solutions",
+    "priya@example.com | (555) 010-0019"
+   ],
+   "labels": {
+    "named": [
+     "C2C"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "not_remote",
+    "conditions": [
+     "Hybrid"
+    ],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "",
+    "scam": false,
+    "level": "Lead",
+    "A": "hide",
+    "B": "hide",
+    "note": "C2C is fine for B, but hybrid 2 days blocks a remote-only user."
+   }
+  },
+  {
+   "id": "J20",
+   "title": "Python Developer",
+   "location": "Remote",
+   "description": [
+    "Python Developer – Federal Program – Remote",
+    "",
+    "Due to federal client requirements, this role is open to US citizens only.",
+    "Must be able to obtain a Public Trust clearance.",
+    "",
+    "Tax terms: W2 or C2C",
+    "Rate: $70-80/hr",
+    "Remote (must reside in the continental US)",
+    "",
+    "Python, Django, PostgreSQL, Section 508 accessibility."
+   ],
+   "labels": {
+    "named": [
+     "W2",
+     "C2C"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [
+     "Citizenship required",
+     "US location"
+    ],
+    "either_conditions": [],
+    "citizenship": "usc",
+    "sponsorship": "not stated",
+    "pay": "70",
+    "scam": false,
+    "level": "Unknown",
+    "A": "hide",
+    "B": "hide",
+    "note": "US citizens only: a green card holder cannot take it."
+   }
+  },
+  {
+   "id": "J21",
+   "title": "Software Engineer",
+   "location": "Remote",
+   "description": [
+    "Software Engineer — Orvane Systems",
+    "",
+    "Full-time. Remote, except residents of CA, NY, and IL (we are not registered as an employer there yet).",
+    "Must be a U.S. citizen or green card holder.",
+    "",
+    "Stack: Python, TypeScript, AWS.",
+    "Pay: $125,000-$145,000.",
+    "Benefits: medical, dental and vision insurance; 401(k) with 4% match; 20 days PTO; 16 weeks parental leave. Benefits apply to full-time employees."
+   ],
+   "labels": {
+    "named": [
+     "Full-time"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [
+     "Remote except",
+     "Citizenship required"
+    ],
+    "either_conditions": [],
+    "citizenship": "usc_gc",
+    "sponsorship": "not stated",
+    "pay": "125,000",
+    "scam": false,
+    "level": "Unknown",
+    "A": "hide",
+    "B": "hide",
+    "note": "'US citizen or green card' blocks STEM OPT."
+   }
+  },
+  {
+   "id": "J22",
+   "title": "Sr Python Developer - C2C - Remote",
+   "location": "",
+   "description": [
+    "Sr Python Developer",
+    "C2C only. No W2.",
+    "Rate: $75/hr",
+    "Remote. Candidates must reside in the US.",
+    "",
+    "Python 3, AWS Glue, PySpark, Redshift.",
+    "Send resume + rate confirmation + RTR.",
+    "",
+    "Please reply with your updated resume, current location, and best time for a quick call.",
+    "Thanks & Regards,",
+    "Priya S | Talent Acquisition",
+    "Corvane IT Solutions",
+    "priya@example.com | (555) 010-0022"
+   ],
+   "labels": {
+    "named": [
+     "C2C"
+    ],
+    "ruled_out": [
+     "W2",
+     "Full-time",
+     "1099"
+    ],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [
+     "US location"
+    ],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "75",
+    "scam": false,
+    "level": "Senior",
+    "A": "hide",
+    "B": "show",
+    "note": "C2C only, remote, US-resident condition."
+   }
+  },
+  {
+   "id": "J23",
+   "title": "Python Developer – Contract to Hire",
+   "location": "Remote",
+   "description": [
+    "Python Developer – Contract to Hire (Remote)",
+    "",
+    "6-month contract-to-hire, then conversion to a full-time employee.",
+    "W2 only (no C2C/1099).",
+    "Candidates must be able to work without sponsorship now and after conversion.",
+    "",
+    "Python, FastAPI, React. 3+ years.",
+    "$52-58/hr on W2.",
+    "",
+    "Please reply with your updated resume, current location, and best time for a quick call.",
+    "Thanks & Regards,",
+    "Priya S | Talent Acquisition",
+    "Corvane IT Solutions",
+    "priya@example.com | (555) 010-0023"
+   ],
+   "labels": {
+    "named": [
+     "Contract-to-hire",
+     "W2"
+    ],
+    "ruled_out": [
+     "C2C",
+     "1099"
+    ],
+    "either_types": [
+     "Contract",
+     "Full-time"
+    ],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not offered",
+    "pay": "52",
+    "scam": false,
+    "level": "Unknown",
+    "A": "check",
+    "B": "hide",
+    "note": "C2H on W2 with no sponsorship: a check for STEM OPT."
+   }
+  },
+  {
+   "id": "J24",
+   "title": "Backend Engineer (Python)",
+   "location": "Hybrid - Austin, TX",
+   "description": [
+    "Backend Engineer (Python) — Austin",
+    "",
+    "Hybrid: in office Tuesday-Thursday at our East Austin studio.",
+    "Full-time, $135k-$150k.",
+    "Python, Django, Celery, Redis.",
+    "",
+    "What you'll do:",
+    "- Write clean, tested code and review pull requests",
+    "- Work with product managers to plan small releases",
+    "- Help keep our documentation current",
+    "Interview process: a 30-minute recruiter call, a 60-minute technical interview, and a final team call."
+   ],
+   "labels": {
+    "named": [
+     "Full-time"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "not_remote",
+    "conditions": [
+     "Hybrid"
+    ],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "135",
+    "scam": false,
+    "level": "Unknown",
+    "A": "hide",
+    "B": "hide",
+    "note": "Hybrid named in location and text."
+   }
+  },
+  {
+   "id": "J25",
+   "title": "Python Developer",
+   "location": "United States",
+   "description": [
+    "Python Developer",
+    "",
+    "This is a remote role. You can work from anywhere in the U.S.",
+    "Full-time position with benefits.",
+    "",
+    "What you'll do: build data tools in Python for our analytics customers; write tests; review pull requests.",
+    "What you need: 2+ years of Python, SQL, Git.",
+    "",
+    "Salary: $100,000 - $120,000",
+    "Kestrelpoint Data is an equal opportunity employer. All qualified applicants will receive consideration for employment without regard to race, color, religion, sex, sexual orientation, gender identity, national origin, citizenship status, disability, or protected veteran status. If you need a reasonable accommodation during the application process, email accommodations@example.com."
+   ],
+   "labels": {
+    "named": [
+     "Full-time"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [
+     "US location"
+    ],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "100,000",
+    "scam": false,
+    "level": "Unknown",
+    "A": "apply",
+    "B": "hide",
+    "note": "Remote stated as 'remote role', location is the country."
+   }
+  },
+  {
+   "id": "J26",
+   "title": "Associate Python Developer",
+   "location": "Remote",
+   "description": [
+    "Associate Python Developer",
+    "",
+    "Great first or second job for a Python developer. Full-time, fully remote.",
+    "Mentorship from senior engineers, weekly 1:1s.",
+    "",
+    "You know Python and some SQL; you have built at least one project end to end.",
+    "Salary: $75,000 - $85,000.",
+    "Benefits: medical, dental and vision insurance; 401(k) with 4% match; 20 days PTO; 16 weeks parental leave. Benefits apply to full-time employees."
+   ],
+   "labels": {
+    "named": [
+     "Full-time"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "75,000",
+    "scam": false,
+    "level": "Junior",
+    "A": "apply",
+    "B": "hide",
+    "note": "Junior level, clean match for user A."
+   }
+  },
+  {
+   "id": "J27",
+   "title": "Python Developer III",
+   "location": "Remote",
+   "description": [
+    "Python Developer III – Remote",
+    "",
+    "Full-time. We are looking for an experienced developer (5+ years) to own our ingestion services.",
+    "Python, AWS, Terraform.",
+    "Salary $140,000-$160,000.",
+    "",
+    "What you'll do:",
+    "- Write clean, tested code and review pull requests",
+    "- Work with product managers to plan small releases",
+    "- Help keep our documentation current",
+    "Interview process: a 30-minute recruiter call, a 60-minute technical interview, and a final team call."
+   ],
+   "labels": {
+    "named": [
+     "Full-time"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "140,000",
+    "scam": false,
+    "level": "Senior",
+    "A": "either",
+    "B": "hide",
+    "note": "'III' usually means senior; 5+ years."
+   }
+  },
+  {
+   "id": "J28",
+   "title": "Software Engineer – Senior Care Platform",
+   "location": "Remote",
+   "description": [
+    "Software Engineer – Senior Care Platform",
+    "",
+    "Silverleaf Homes runs 40 senior living communities. Our Senior Care Platform team builds the apps that nurses and families",
+    "use every day.",
+    "",
+    "This is a full-time, fully remote role (US).",
+    "You will build Python (Django) services and integrations with pharmacy systems.",
+    "",
+    "2-5 years of Python. Healthcare experience is a plus.",
+    "Pay range $110,000-$130,000.",
+    "Benefits: medical, dental and vision insurance; 401(k) with 4% match; 20 days PTO; 16 weeks parental leave. Benefits apply to full-time employees.",
+    "Silverleaf Homes is an equal opportunity employer. All qualified applicants will receive consideration for employment without regard to race, color, religion, sex, sexual orientation, gender identity, national origin, citizenship status, disability, or protected veteran status. If you need a reasonable accommodation during the application process, email accommodations@example.com."
+   ],
+   "labels": {
+    "named": [
+     "Full-time"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [
+     "US location"
+    ],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "110,000",
+    "scam": false,
+    "level": "Unknown",
+    "A": "apply",
+    "B": "hide",
+    "note": "'Senior Care' is the product (care for older people), not the Senior level."
+   }
+  },
+  {
+   "id": "J29",
+   "title": "Software Engineer, Staff – Python/Distributed Systems",
+   "location": "Remote",
+   "description": [
+    "Software Engineer, Staff",
+    "",
+    "Harborstone Cloud is hiring a Staff-level engineer to set technical direction for our data platform.",
+    "10+ years of experience, deep Python and distributed systems knowledge.",
+    "",
+    "Full-time, fully remote. Salary $210,000 - $240,000.",
+    "Benefits: medical, dental and vision insurance; 401(k) with 4% match; 20 days PTO; 16 weeks parental leave. Benefits apply to full-time employees."
+   ],
+   "labels": {
+    "named": [
+     "Full-time"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "210,000",
+    "scam": false,
+    "level": "Staff",
+    "A": "hide",
+    "B": "hide",
+    "note": "Staff level written after the comma."
+   }
+  },
+  {
+   "id": "J30",
+   "title": "Python Developer (6-month contract)",
+   "location": "Remote",
+   "description": [
+    "Python Developer (6-month contract)",
+    "",
+    "This is a 6-month W2 contract role through Fictional Talent Partners for a retail client.",
+    "100% remote.",
+    "",
+    "Python, pandas, Snowflake, dbt.",
+    "Rate: $58/hr W2.",
+    "",
+    "Benefits: medical and 401(k) are available to full-time employees and eligible contractors after 60 days.",
+    "",
+    "Please reply with your updated resume, current location, and best time for a quick call.",
+    "Thanks & Regards,",
+    "Priya S | Talent Acquisition",
+    "Corvane IT Solutions",
+    "priya@example.com | (555) 010-0030"
+   ],
+   "labels": {
+    "named": [
+     "Contract",
+     "W2"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "58",
+    "scam": false,
+    "level": "Unknown",
+    "A": "check",
+    "B": "hide",
+    "note": "'full-time employees' appears only in the benefits line; the job is a W2 contract."
+   }
+  },
+  {
+   "id": "J31",
+   "title": "Python Developer – Full Time – Remote",
+   "location": "Remote",
+   "description": [
+    "Hi,",
+    "",
+    "Direct hire opportunity with our client (healthcare SaaS).",
+    "",
+    "Title: Python Developer",
+    "Type: Full Time / Direct Hire (no C2C, no 1099)",
+    "Location: 100% Remote",
+    "Salary: $110k-$125k + benefits",
+    "Visa: Any visa that does not need sponsorship",
+    "",
+    "Skills: Python, Flask, AWS, PostgreSQL. 3-6 yrs.",
+    "",
+    "Thanks,",
+    "Meera | Recruiter | Corvane IT Solutions"
+   ],
+   "labels": {
+    "named": [
+     "Full-time"
+    ],
+    "ruled_out": [
+     "C2C",
+     "1099"
+    ],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not offered",
+    "pay": "110",
+    "scam": false,
+    "level": "Unknown",
+    "A": "check",
+    "B": "hide",
+    "note": "Full-time direct hire through a recruiter."
+   }
+  },
+  {
+   "id": "J32",
+   "title": "Senior Backend Engineer (Python)",
+   "location": "Remote - US",
+   "description": [
+    "Senior Backend Engineer (Python)",
+    "",
+    "Contract, C2C accepted.",
+    "Remote after 90 days: the first 3 months are onsite in Chicago for onboarding with the team.",
+    "",
+    "Python, Kafka, Kubernetes.",
+    "$80/hr.",
+    "",
+    "Please reply with your updated resume, current location, and best time for a quick call.",
+    "Thanks & Regards,",
+    "Priya S | Talent Acquisition",
+    "Corvane IT Solutions",
+    "priya@example.com | (555) 010-0032"
+   ],
+   "labels": {
+    "named": [
+     "Contract",
+     "C2C"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "not_remote",
+    "conditions": [
+     "Onsite onboarding"
+    ],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "80",
+    "scam": false,
+    "level": "Senior",
+    "A": "hide",
+    "B": "hide",
+    "note": "Not fully remote: 3 months onsite first."
+   }
+  },
+  {
+   "id": "J33",
+   "title": "Python Engineer",
+   "location": "Remote",
+   "description": [
+    "Python Engineer",
+    "",
+    "About Fernwick Labs",
+    "Fernwick Labs makes budgeting software used by 300 city governments. We are a public-benefit company with a",
+    "calm, written-first culture. Most of our 85 people have worked here for more than four years.",
+    "",
+    "About the role",
+    "You will join a team of six engineers who own our forecasting service. The service is written in Python (FastAPI,",
+    "SQLAlchemy) and runs on AWS. You will write code, review code, talk to customers once a month, and help us keep our",
+    "on-call load low.",
+    "",
+    "In your first 90 days you will",
+    "- Ship a small change to production in your first week",
+    "- Learn our forecasting models with a data scientist",
+    "- Take on one project end to end, from design note to release",
+    "",
+    "You might be a fit if you",
+    "- Have 2-5 years of professional Python",
+    "- Write clear, tested code and clear design notes",
+    "- Like working with non-technical users",
+    "",
+    "Nice to have",
+    "- Experience with time-series data",
+    "- Experience with government or public-sector customers",
+    "",
+    "Employment type: Full-time",
+    "Location: Remote (United States)",
+    "The base pay range for this role is $118,000 to $142,000. Your exact offer depends on your experience and skills.",
+    "",
+    "Benefits: medical, dental and vision insurance; 401(k) with 4% match; 20 days PTO; 16 weeks parental leave. Benefits apply to full-time employees.",
+    "",
+    "Work authorization: applicants must be currently authorized to work in the United States.",
+    "",
+    "Fernwick Labs is an equal opportunity employer. All qualified applicants will receive consideration for employment without regard to race, color, religion, sex, sexual orientation, gender identity, national origin, citizenship status, disability, or protected veteran status. If you need a reasonable accommodation during the application process, email accommodations@example.com.",
+    "By submitting your application you agree to our candidate privacy notice. We participate in E-Verify. Agencies: please do not send unsolicited resumes.",
+    "California residents: see our CCPA notice for job applicants."
+   ],
+   "labels": {
+    "named": [
+     "Full-time"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [
+     "US location"
+    ],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "118,000",
+    "scam": false,
+    "level": "Unknown",
+    "A": "apply",
+    "B": "hide",
+    "note": "Long ATS posting with boilerplate; clean match for user A."
+   }
+  },
+  {
+   "id": "J34",
+   "title": "Java Developer",
+   "location": "Remote",
+   "description": [
+    "Java Developer – C2C – Remote",
+    "",
+    "Java 17, Spring Boot, microservices. Python scripting is a plus.",
+    "C2C accepted. Rate $65/hr. 12 months.",
+    "",
+    "Please reply with your updated resume, current location, and best time for a quick call.",
+    "Thanks & Regards,",
+    "Priya S | Talent Acquisition",
+    "Corvane IT Solutions",
+    "priya@example.com | (555) 010-0034"
+   ],
+   "labels": {
+    "named": [
+     "C2C"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "65",
+    "scam": false,
+    "level": "Unknown",
+    "A": "no",
+    "B": "no",
+    "note": "Not a Python developer title."
+   }
+  },
+  {
+   "id": "J35",
+   "title": "Senior Data Engineer (Python/Spark) – C2C – Remote",
+   "location": "",
+   "description": [
+    "Senior Data Engineer (Python/Spark)",
+    "Corp-to-Corp welcome.",
+    "Remote, US only.",
+    "Hours: 9-5 EST.",
+    "",
+    "Python, PySpark, Databricks, Delta Lake. 8+ years.",
+    "Rate: $78/hr C2C.",
+    "",
+    "Please reply with your updated resume, current location, and best time for a quick call.",
+    "Thanks & Regards,",
+    "Priya S | Talent Acquisition",
+    "Corvane IT Solutions",
+    "priya@example.com | (555) 010-0035"
+   ],
+   "labels": {
+    "named": [
+     "C2C"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [
+     "US location",
+     "Time-zone hours"
+    ],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "78",
+    "scam": false,
+    "level": "Senior",
+    "A": "hide",
+    "B": "show",
+    "note": "C2C, remote with US-only and EST-hours conditions."
+   }
+  },
+  {
+   "id": "J36",
+   "title": "Python Developer",
+   "location": "Onsite - Jersey City, NJ",
+   "description": [
+    "Python Developer",
+    "Location: Jersey City, NJ – Day 1 onsite",
+    "Remote: No",
+    "W2/C2C",
+    "Rate: $60/hr",
+    "",
+    "Python, Pandas, KDB+. Capital markets experience required.",
+    "",
+    "Please reply with your updated resume, current location, and best time for a quick call.",
+    "Thanks & Regards,",
+    "Priya S | Talent Acquisition",
+    "Corvane IT Solutions",
+    "priya@example.com | (555) 010-0036"
+   ],
+   "labels": {
+    "named": [
+     "W2",
+     "C2C"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "not_remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "60",
+    "scam": false,
+    "level": "Unknown",
+    "A": "hide",
+    "B": "hide",
+    "note": "Onsite from day 1."
+   }
+  },
+  {
+   "id": "J37",
+   "title": "Software Developer (Python) – Remote – Must be located in Texas",
+   "location": "Remote",
+   "description": [
+    "Software Developer (Python)",
+    "",
+    "Full-time, remote. You must reside in Texas (state agency contract requirement).",
+    "Python, Django, PostgreSQL.",
+    "$95,000-$110,000.",
+    "",
+    "What you'll do:",
+    "- Write clean, tested code and review pull requests",
+    "- Work with product managers to plan small releases",
+    "- Help keep our documentation current",
+    "Interview process: a 30-minute recruiter call, a 60-minute technical interview, and a final team call."
+   ],
+   "labels": {
+    "named": [
+     "Full-time"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [
+     "Location limit"
+    ],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "95,000",
+    "scam": false,
+    "level": "Unknown",
+    "A": "check",
+    "B": "hide",
+    "note": "Remote with a state limit: the user must check where they live."
+   }
+  },
+  {
+   "id": "J38",
+   "title": "Lead Software Engineer",
+   "location": "Remote (US)",
+   "description": [
+    "Lead Software Engineer",
+    "",
+    "Contract, C2C accepted, 12+ months.",
+    "100% remote.",
+    "This is a hands-on IC role; you will lead design reviews and mentor 3 engineers.",
+    "Python, AWS, PostgreSQL.",
+    "Rate: $90/hr.",
+    "",
+    "Please reply with your updated resume, current location, and best time for a quick call.",
+    "Thanks & Regards,",
+    "Priya S | Talent Acquisition",
+    "Corvane IT Solutions",
+    "priya@example.com | (555) 010-0038"
+   ],
+   "labels": {
+    "named": [
+     "Contract",
+     "C2C"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [
+     "US location"
+    ],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "90",
+    "scam": false,
+    "level": "Lead",
+    "A": "hide",
+    "B": "apply",
+    "note": "Lead level, C2C, remote."
+   }
+  },
+  {
+   "id": "J39",
+   "title": "Python/Django Developer",
+   "location": "Remote",
+   "description": [
+    "Python/Django Developer – SOW engagement",
+    "",
+    "This is a SOW-based engagement: deliverable-based, invoiced monthly.",
+    "We work with independent contractors (1099) or through your corporation (C2C).",
+    "",
+    "Scope: rebuild our partner portal in Django 5; 4 months; fully remote.",
+    "Budget: $80-90/hr.",
+    "",
+    "Please reply with your updated resume, current location, and best time for a quick call.",
+    "Thanks & Regards,",
+    "Priya S | Talent Acquisition",
+    "Corvane IT Solutions",
+    "priya@example.com | (555) 010-0039"
+   ],
+   "labels": {
+    "named": [
+     "SOW",
+     "1099",
+     "C2C"
+    ],
+    "ruled_out": [],
+    "either_types": [
+     "Contract"
+    ],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "80",
+    "scam": false,
+    "level": "Unknown",
+    "A": "hide",
+    "B": "apply",
+    "note": "SOW with 1099 or C2C."
+   }
+  },
+  {
+   "id": "J40",
+   "title": "Senior Python Developer",
+   "location": "Remote",
+   "description": [
+    "Senior Python Developer – Remote",
+    "",
+    "W2 or C2C",
+    "$70/hr on C2C",
+    "Only GC and USC (client requirement)",
+    "",
+    "Python, FastAPI, Azure.",
+    "",
+    "Please reply with your updated resume, current location, and best time for a quick call.",
+    "Thanks & Regards,",
+    "Priya S | Talent Acquisition",
+    "Corvane IT Solutions",
+    "priya@example.com | (555) 010-0040"
+   ],
+   "labels": {
+    "named": [
+     "W2",
+     "C2C"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [
+     "Citizenship required"
+    ],
+    "either_conditions": [],
+    "citizenship": "usc_gc",
+    "sponsorship": "not stated",
+    "pay": "70",
+    "scam": false,
+    "level": "Senior",
+    "A": "hide",
+    "B": "apply",
+    "note": "Green card holder is allowed under 'Only GC and USC'."
+   }
+  },
+  {
+   "id": "J41",
+   "title": "Software Engineer I (Python)",
+   "location": "Remote",
+   "description": [
+    "Software Engineer I (Python)",
+    "",
+    "Entry-level, full-time, fully remote. New grads welcome.",
+    "Python, SQL, Git.",
+    "$80,000 - $92,000.",
+    "Benefits: medical, dental and vision insurance; 401(k) with 4% match; 20 days PTO; 16 weeks parental leave. Benefits apply to full-time employees.",
+    "",
+    "What you'll do:",
+    "- Write clean, tested code and review pull requests",
+    "- Work with product managers to plan small releases",
+    "- Help keep our documentation current",
+    "Interview process: a 30-minute recruiter call, a 60-minute technical interview, and a final team call."
+   ],
+   "labels": {
+    "named": [
+     "Full-time"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "80,000",
+    "scam": false,
+    "level": "Entry level",
+    "A": "either",
+    "B": "hide",
+    "note": "Engineer I is entry level; user A chose Junior-Mid."
+   }
+  },
+  {
+   "id": "J42",
+   "title": "Mid-Level Python Developer",
+   "location": "Overland Park, KS",
+   "description": [
+    "Mid-Level Python Developer",
+    "",
+    "Hybrid: 2 days in office per week in Overland Park, KS.",
+    "Full-time. $95,000 - $115,000.",
+    "Python, Django, PostgreSQL.",
+    "",
+    "What you'll do:",
+    "- Write clean, tested code and review pull requests",
+    "- Work with product managers to plan small releases",
+    "- Help keep our documentation current",
+    "Interview process: a 30-minute recruiter call, a 60-minute technical interview, and a final team call."
+   ],
+   "labels": {
+    "named": [
+     "Full-time"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "not_remote",
+    "conditions": [
+     "Hybrid"
+    ],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "95,000",
+    "scam": false,
+    "level": "Mid-level",
+    "A": "hide",
+    "B": "hide",
+    "note": "Hybrid 2 days."
+   }
+  },
+  {
+   "id": "J43",
+   "title": "Python Developer",
+   "location": "Remote",
+   "description": [
+    "Python Developer – Consulting",
+    "",
+    "Full-time, remote. Must be willing to travel up to 25% to client sites in the Midwest.",
+    "Python, Flask, SQL.",
+    "$98,000 - $112,000.",
+    "",
+    "What you'll do:",
+    "- Write clean, tested code and review pull requests",
+    "- Work with product managers to plan small releases",
+    "- Help keep our documentation current",
+    "Interview process: a 30-minute recruiter call, a 60-minute technical interview, and a final team call."
+   ],
+   "labels": {
+    "named": [
+     "Full-time"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [
+     "Travel"
+    ],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "98,000",
+    "scam": false,
+    "level": "Unknown",
+    "A": "check",
+    "B": "hide",
+    "note": "Remote but 25% travel."
+   }
+  },
+  {
+   "id": "J44",
+   "title": "Associate Director, Data Engineering",
+   "location": "Remote",
+   "description": [
+    "Associate Director, Data Engineering",
+    "",
+    "Lead a team of 12 data engineers. Python, Spark, Snowflake.",
+    "Full-time, remote. $190,000 - $220,000.",
+    "",
+    "What you'll do:",
+    "- Write clean, tested code and review pull requests",
+    "- Work with product managers to plan small releases",
+    "- Help keep our documentation current",
+    "Interview process: a 30-minute recruiter call, a 60-minute technical interview, and a final team call."
+   ],
+   "labels": {
+    "named": [
+     "Full-time"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "190,000",
+    "scam": false,
+    "level": "Director",
+    "A": "hide",
+    "B": "hide",
+    "note": "'Associate Director' is a director role, not junior."
+   }
+  },
+  {
+   "id": "J45",
+   "title": "Python Developer",
+   "location": "Remote",
+   "description": [
+    "Python Developer",
+    "",
+    "Full-time or contract (W2/C2C) – your choice.",
+    "Fully remote.",
+    "Python, FastAPI, PostgreSQL. 4+ years.",
+    "$65-75/hr on contract or $125k-$140k full-time.",
+    "",
+    "Please reply with your updated resume, current location, and best time for a quick call.",
+    "Thanks & Regards,",
+    "Priya S | Talent Acquisition",
+    "Corvane IT Solutions",
+    "priya@example.com | (555) 010-0045"
+   ],
+   "labels": {
+    "named": [
+     "Full-time",
+     "Contract",
+     "W2",
+     "C2C"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "65",
+    "scam": false,
+    "level": "Unknown",
+    "A": "check",
+    "B": "apply",
+    "note": "Several types accepted, including C2C."
+   }
+  },
+  {
+   "id": "J46",
+   "title": "Python Developer",
+   "location": "Remote",
+   "description": [
+    "Python Developer",
+    "",
+    "100% remote. No travel required. Full-time.",
+    "We build tools for independent pharmacies.",
+    "Python, Django, PostgreSQL, Celery.",
+    "Salary: $100,000 - $118,000.",
+    "Benefits: medical, dental and vision insurance; 401(k) with 4% match; 20 days PTO; 16 weeks parental leave. Benefits apply to full-time employees."
+   ],
+   "labels": {
+    "named": [
+     "Full-time"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "100,000",
+    "scam": false,
+    "level": "Unknown",
+    "A": "apply",
+    "B": "hide",
+    "note": "'No travel required' must not count as travel or onsite."
+   }
+  },
+  {
+   "id": "J47",
+   "title": "Senior Python Developer",
+   "location": "Remote",
+   "description": [
+    "Senior Python Developer",
+    "C2C accepted.",
+    "Remote. Note: this position is not open to candidates in California or New York.",
+    "Python, Django, GraphQL.",
+    "$82/hr.",
+    "",
+    "Please reply with your updated resume, current location, and best time for a quick call.",
+    "Thanks & Regards,",
+    "Priya S | Talent Acquisition",
+    "Corvane IT Solutions",
+    "priya@example.com | (555) 010-0047"
+   ],
+   "labels": {
+    "named": [
+     "C2C"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [
+     "Remote except"
+    ],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "82",
+    "scam": false,
+    "level": "Senior",
+    "A": "hide",
+    "B": "show",
+    "note": "Remote with state exclusions."
+   }
+  },
+  {
+   "id": "J48",
+   "title": "Junior Python Developer - Remote - $65/hr - No Interview",
+   "location": "Remote",
+   "description": [
+    "Junior Python Developer - Remote - $65/hr",
+    "",
+    "No experience needed. No interview - hired today!",
+    "Work from home on simple data entry and Python copy-paste tasks.",
+    "To begin, send your SSN and bank account details for direct deposit setup before we start.",
+    "",
+    "What you'll do:",
+    "- Write clean, tested code and review pull requests",
+    "- Work with product managers to plan small releases",
+    "- Help keep our documentation current",
+    "Interview process: a 30-minute recruiter call, a 60-minute technical interview, and a final team call."
+   ],
+   "labels": {
+    "named": [],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "65",
+    "scam": true,
+    "level": "Junior",
+    "A": "no",
+    "B": "no",
+    "note": "Scam: SSN and bank details before any offer."
+   }
+  },
+  {
+   "id": "J49",
+   "title": "Python Developer – W2 – Remote",
+   "location": "Remote",
+   "description": [
+    "Python Developer – W2 Contract – Remote",
+    "",
+    "12 months, W2 contract with benefits.",
+    "Please send: updated resume, visa copy, last 4 of SSN, LinkedIn URL.",
+    "",
+    "Python, Airflow, AWS.",
+    "$60/hr W2.",
+    "",
+    "Please reply with your updated resume, current location, and best time for a quick call.",
+    "Thanks & Regards,",
+    "Priya S | Talent Acquisition",
+    "Corvane IT Solutions",
+    "priya@example.com | (555) 010-0049"
+   ],
+   "labels": {
+    "named": [
+     "W2",
+     "Contract"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "60",
+    "scam": false,
+    "level": "Unknown",
+    "A": "check",
+    "B": "no",
+    "note": "Vendor asks for visa copy + last 4 SSN: a check sign, not a scam."
+   }
+  },
+  {
+   "id": "J50",
+   "title": "Python Developer",
+   "location": "Remote",
+   "description": [
+    "Python Developer",
+    "",
+    "Employment: Full-time",
+    "Location: Remote",
+    "Pay: DOE (depending on experience)",
+    "",
+    "You will write Python services and SQL reports for our logistics customers.",
+    "2+ years Python. Experience with REST APIs.",
+    "",
+    "What you'll do:",
+    "- Write clean, tested code and review pull requests",
+    "- Work with product managers to plan small releases",
+    "- Help keep our documentation current",
+    "Interview process: a 30-minute recruiter call, a 60-minute technical interview, and a final team call."
+   ],
+   "labels": {
+    "named": [
+     "Full-time"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "",
+    "scam": false,
+    "level": "Unknown",
+    "A": "apply",
+    "B": "hide",
+    "note": "Pay 'DOE' is not a number."
+   }
+  },
+  {
+   "id": "J51",
+   "title": "Backend Python Engineer",
+   "location": "Remote",
+   "description": [
+    "Backend Python Engineer",
+    "",
+    "Full-time, fully remote.",
+    "Compensation: USD 140,000 - 165,000 per year.",
+    "Python, FastAPI, PostgreSQL, Kubernetes.",
+    "Benefits: medical, dental and vision insurance; 401(k) with 4% match; 20 days PTO; 16 weeks parental leave. Benefits apply to full-time employees.",
+    "",
+    "What you'll do:",
+    "- Write clean, tested code and review pull requests",
+    "- Work with product managers to plan small releases",
+    "- Help keep our documentation current",
+    "Interview process: a 30-minute recruiter call, a 60-minute technical interview, and a final team call."
+   ],
+   "labels": {
+    "named": [
+     "Full-time"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "140,000",
+    "scam": false,
+    "level": "Unknown",
+    "A": "apply",
+    "B": "hide",
+    "note": "Pay written with 'USD', no dollar sign."
+   }
+  },
+  {
+   "id": "J52",
+   "title": "Senior Python Engineer — Remote (EST)",
+   "location": "",
+   "description": [
+    "Senior Python Engineer",
+    "Remote (EST)",
+    "Must work EST hours.",
+    "Long-term contract, C2C ok.",
+    "$85/hr.",
+    "Python, AWS CDK, DynamoDB.",
+    "",
+    "Please reply with your updated resume, current location, and best time for a quick call.",
+    "Thanks & Regards,",
+    "Priya S | Talent Acquisition",
+    "Corvane IT Solutions",
+    "priya@example.com | (555) 010-0052"
+   ],
+   "labels": {
+    "named": [
+     "Contract",
+     "C2C"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [
+     "Time-zone hours"
+    ],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "85",
+    "scam": false,
+    "level": "Senior",
+    "A": "hide",
+    "B": "show",
+    "note": "EST hours condition."
+   }
+  },
+  {
+   "id": "J53",
+   "title": "Python Developer, Lead-to-Order Systems",
+   "location": "Remote",
+   "description": [
+    "Python Developer, Lead-to-Order Systems",
+    "",
+    "Our Lead-to-Order team owns the systems that turn a sales lead into a paid order.",
+    "Full-time, fully remote.",
+    "Python, Django, Salesforce APIs.",
+    "$105,000 - $122,000.",
+    "Benefits: medical, dental and vision insurance; 401(k) with 4% match; 20 days PTO; 16 weeks parental leave. Benefits apply to full-time employees."
+   ],
+   "labels": {
+    "named": [
+     "Full-time"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "105,000",
+    "scam": false,
+    "level": "Unknown",
+    "A": "apply",
+    "B": "hide",
+    "note": "'Lead-to-Order' is a system name, not the Lead level."
+   }
+  },
+  {
+   "id": "J54",
+   "title": "Senior Python Developer",
+   "location": "Remote",
+   "description": [
+    "Senior Python Developer – Remote",
+    "",
+    "We are not able to work with C2C at this time. W2 contract only.",
+    "Python, Flask, AWS.",
+    "$72/hr.",
+    "",
+    "Please reply with your updated resume, current location, and best time for a quick call.",
+    "Thanks & Regards,",
+    "Priya S | Talent Acquisition",
+    "Corvane IT Solutions",
+    "priya@example.com | (555) 010-0054"
+   ],
+   "labels": {
+    "named": [
+     "W2",
+     "Contract"
+    ],
+    "ruled_out": [
+     "C2C",
+     "Full-time"
+    ],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "72",
+    "scam": false,
+    "level": "Senior",
+    "A": "hide",
+    "B": "hide",
+    "note": "C2C ruled out with different words."
+   }
+  },
+  {
+   "id": "J55",
+   "title": "Python Developer",
+   "location": "Remote",
+   "description": [
+    "Python Developer",
+    "",
+    "Full-time position. Fully remote; hybrid is optional for people who live near our Denver hub.",
+    "Python, FastAPI, PostgreSQL.",
+    "$102,000 - $118,000.",
+    "Benefits: medical, dental and vision insurance; 401(k) with 4% match; 20 days PTO; 16 weeks parental leave. Benefits apply to full-time employees."
+   ],
+   "labels": {
+    "named": [
+     "Full-time"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "102,000",
+    "scam": false,
+    "level": "Unknown",
+    "A": "apply",
+    "B": "hide",
+    "note": "Hybrid is optional: the job is fully remote."
+   }
+  },
+  {
+   "id": "J56",
+   "title": "Sr. Software Engineer (Python) - Contract - Remote",
+   "location": "Remote",
+   "description": [
+    "Sr. Software Engineer (Python)",
+    "Employment Type: Contract (W2 or C2C)",
+    "100% remote.",
+    "Python, Django, AWS.",
+    "$80/hr C2C.",
+    "",
+    "Please reply with your updated resume, current location, and best time for a quick call.",
+    "Thanks & Regards,",
+    "Priya S | Talent Acquisition",
+    "Corvane IT Solutions",
+    "priya@example.com | (555) 010-0056"
+   ],
+   "labels": {
+    "named": [
+     "Contract",
+     "W2",
+     "C2C"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "80",
+    "scam": false,
+    "level": "Senior",
+    "A": "hide",
+    "B": "apply",
+    "note": "W2 or C2C."
+   }
+  },
+  {
+   "id": "J57",
+   "title": "Python Developer",
+   "location": "Remote",
+   "description": [
+    "Python Developer – 3-month SOW",
+    "",
+    "This is a 3-month SOW engagement. No C2C. Only 1099 independent contractors.",
+    "Fully remote.",
+    "Python, Scrapy, PostgreSQL.",
+    "$60/hr.",
+    "",
+    "Please reply with your updated resume, current location, and best time for a quick call.",
+    "Thanks & Regards,",
+    "Priya S | Talent Acquisition",
+    "Corvane IT Solutions",
+    "priya@example.com | (555) 010-0057"
+   ],
+   "labels": {
+    "named": [
+     "SOW",
+     "1099"
+    ],
+    "ruled_out": [
+     "C2C",
+     "W2",
+     "Full-time"
+    ],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "60",
+    "scam": false,
+    "level": "Unknown",
+    "A": "hide",
+    "B": "hide",
+    "note": "1099 only."
+   }
+  },
+  {
+   "id": "J58",
+   "title": "Python Software Engineer",
+   "location": "Remote",
+   "description": [
+    "Python Software Engineer",
+    "",
+    "Seniority level: Mid-Senior level",
+    "Employment type: Full-time",
+    "Job function: Engineering",
+    "",
+    "Fully remote. Python, FastAPI, AWS.",
+    "$115,000 - $135,000.",
+    "Benefits: medical, dental and vision insurance; 401(k) with 4% match; 20 days PTO; 16 weeks parental leave. Benefits apply to full-time employees."
+   ],
+   "labels": {
+    "named": [
+     "Full-time"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "115,000",
+    "scam": false,
+    "level": "Unknown",
+    "A": "apply",
+    "B": "hide",
+    "note": "LinkedIn 'Mid-Senior level' is in the text, not the title."
+   }
+  },
+  {
+   "id": "J59",
+   "title": "Python Developer",
+   "location": "Remote",
+   "description": [
+    "Python Developer – Remote",
+    "",
+    "OPT/CPT and H1B candidates welcome. W2 only.",
+    "6-month contract with extension.",
+    "Python, Django.",
+    "$50/hr W2.",
+    "",
+    "Please reply with your updated resume, current location, and best time for a quick call.",
+    "Thanks & Regards,",
+    "Priya S | Talent Acquisition",
+    "Corvane IT Solutions",
+    "priya@example.com | (555) 010-0059"
+   ],
+   "labels": {
+    "named": [
+     "W2",
+     "Contract"
+    ],
+    "ruled_out": [
+     "C2C",
+     "1099"
+    ],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "50",
+    "scam": false,
+    "level": "Unknown",
+    "A": "check",
+    "B": "hide",
+    "note": "W2 only; C2C not written."
+   }
+  },
+  {
+   "id": "J60",
+   "title": "Customer Support Associate",
+   "location": "Remote",
+   "description": [
+    "Customer Support Associate",
+    "",
+    "Answer customer tickets by email and chat. Python scripting is a plus for automating replies.",
+    "Full-time, remote. $48,000.",
+    "",
+    "What you'll do:",
+    "- Write clean, tested code and review pull requests",
+    "- Work with product managers to plan small releases",
+    "- Help keep our documentation current",
+    "Interview process: a 30-minute recruiter call, a 60-minute technical interview, and a final team call."
+   ],
+   "labels": {
+    "named": [
+     "Full-time"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "48,000",
+    "scam": false,
+    "level": "either",
+    "A": "no",
+    "B": "no",
+    "note": "Not a developer job."
+   }
+  },
+  {
+   "id": "J61",
+   "title": "Executive Assistant to the CTO",
+   "location": "Remote",
+   "description": [
+    "Executive Assistant to the CTO",
+    "",
+    "Manage the CTO's calendar, travel and board materials.",
+    "Full-time, remote. Some travel (quarterly).",
+    "$72,000 - $80,000.",
+    "",
+    "What you'll do:",
+    "- Write clean, tested code and review pull requests",
+    "- Work with product managers to plan small releases",
+    "- Help keep our documentation current",
+    "Interview process: a 30-minute recruiter call, a 60-minute technical interview, and a final team call."
+   ],
+   "labels": {
+    "named": [
+     "Full-time"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [
+     "Travel"
+    ],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "72,000",
+    "scam": false,
+    "level": "Unknown",
+    "A": "no",
+    "B": "no",
+    "note": "Executive Assistant is not the Executive level."
+   }
+  },
+  {
+   "id": "J62",
+   "title": "Python Developer",
+   "location": "Remote",
+   "description": [
+    "Python Developer",
+    "",
+    "Full-time, fully remote. Green card holders and US citizens are encouraged to apply; we also sponsor H-1B visas for the",
+    "right candidate.",
+    "Python, FastAPI.",
+    "$108,000 - $124,000.",
+    "Benefits: medical, dental and vision insurance; 401(k) with 4% match; 20 days PTO; 16 weeks parental leave. Benefits apply to full-time employees."
+   ],
+   "labels": {
+    "named": [
+     "Full-time"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "offered",
+    "pay": "108,000",
+    "scam": false,
+    "level": "Unknown",
+    "A": "apply",
+    "B": "hide",
+    "note": "'Encouraged to apply' is not a citizenship limit; sponsorship is offered."
+   }
+  },
+  {
+   "id": "J63",
+   "title": "Senior Python Developer – Remote – C2C",
+   "location": "Remote",
+   "description": [
+    "Senior Python Developer – Remote – C2C",
+    "",
+    "Visa: USC/GC/GC-EAD/H4-EAD only",
+    "C2C accepted, $80/hr.",
+    "Python, AWS, Terraform.",
+    "",
+    "Please reply with your updated resume, current location, and best time for a quick call.",
+    "Thanks & Regards,",
+    "Priya S | Talent Acquisition",
+    "Corvane IT Solutions",
+    "priya@example.com | (555) 010-0063"
+   ],
+   "labels": {
+    "named": [
+     "C2C"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [
+     "Citizenship required"
+    ],
+    "citizenship": "either",
+    "sponsorship": "not stated",
+    "pay": "80",
+    "scam": false,
+    "level": "Senior",
+    "A": "hide",
+    "B": "apply",
+    "note": "Visa list includes EAD holders, so it is not strictly citizenship."
+   }
+  },
+  {
+   "id": "J64",
+   "title": "Junior Software Engineer",
+   "location": "Remote",
+   "description": [
+    "Junior Software Engineer",
+    "",
+    "W2 contract via our staffing partner, 40 hrs/week, full-time hours, 6 months.",
+    "Remote.",
+    "Python, JavaScript.",
+    "$38/hr W2.",
+    "",
+    "Please reply with your updated resume, current location, and best time for a quick call.",
+    "Thanks & Regards,",
+    "Priya S | Talent Acquisition",
+    "Corvane IT Solutions",
+    "priya@example.com | (555) 010-0064"
+   ],
+   "labels": {
+    "named": [
+     "W2",
+     "Contract"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "38",
+    "scam": false,
+    "level": "Junior",
+    "A": "check",
+    "B": "hide",
+    "note": "'full-time hours' is not a full-time job type."
+   }
+  },
+  {
+   "id": "J65",
+   "title": "Python Developer",
+   "location": "",
+   "description": [
+    "Python Developer needed!!",
+    "remote, C2C, $70/hr, 6 mo.",
+    "Python + Django + Postgres, 5+ yrs.",
+    "DM me or email jobs-desk@example.com with your resume and rate.",
+    "Kavya | Recruiter | Corvane IT Solutions",
+    "",
+    "Please reply with your updated resume, current location, and best time for a quick call.",
+    "Thanks & Regards,",
+    "Priya S | Talent Acquisition",
+    "Corvane IT Solutions",
+    "priya@example.com | (555) 010-0065"
+   ],
+   "labels": {
+    "named": [
+     "C2C"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "70",
+    "scam": false,
+    "level": "Unknown",
+    "A": "hide",
+    "B": "apply",
+    "note": "Short post: a C2C listing by a recruiter."
+   }
+  },
+  {
+   "id": "J66",
+   "title": "Python Developer – C2C – Remote",
+   "location": "Remote",
+   "description": [
+    "Hi,",
+    "",
+    "Role: Python Developer",
+    "Location: 100% remote",
+    "Tax terms: C2C accepted",
+    "Rate: $72/hr",
+    "Visa: US Citizens or Permanent Residents only (client requirement)",
+    "",
+    "Skills: Python, Django REST Framework, PostgreSQL, Celery. 6+ years.",
+    "",
+    "Please reply with your updated resume, current location, and best time for a quick call.",
+    "Thanks & Regards,",
+    "Priya S | Talent Acquisition",
+    "Corvane IT Solutions",
+    "priya@example.com | (555) 010-0066"
+   ],
+   "labels": {
+    "named": [
+     "C2C"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [
+     "Citizenship required"
+    ],
+    "either_conditions": [],
+    "citizenship": "usc_gc",
+    "sponsorship": "not stated",
+    "pay": "72",
+    "scam": false,
+    "level": "Unknown",
+    "A": "hide",
+    "B": "apply",
+    "note": "'Permanent Residents' is a visa status, not a permanent (full-time) job."
+   }
+  },
+  {
+   "id": "J67",
+   "title": "Python Developer",
+   "location": "Remote",
+   "description": [
+    "About Quarry Lane Staffing",
+    "Quarry Lane Staffing is a fictional staffing firm. This note is for a Python Developer role with a fictional retail client.",
+    "",
+    "Engagement",
+    "Full-time, C2C only.",
+    "Rate: $70/hr.",
+    "Fully remote.",
+    "",
+    "What you will do",
+    "- Build and maintain order APIs in Python and FastAPI",
+    "- Write pytest suites and review pull requests",
+    "- Help the team ship small weekly releases",
+    "",
+    "Skills: Python, FastAPI, PostgreSQL, AWS Lambda.",
+    "",
+    "Please reply with your resume and your best rate."
+   ],
+   "labels": {
+    "named": [
+     "C2C"
+    ],
+    "ruled_out": [
+     "W2",
+     "1099"
+    ],
+    "either_types": [
+     "Full-time"
+    ],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "70",
+    "scam": false,
+    "level": "Unknown",
+    "A": "hide",
+    "B": "show",
+    "note": "T61 Codex finding 1: the comma must not cancel 'C2C only'; STEM OPT cannot do C2C. 'Full-time' here is hours: either."
+   }
+  },
+  {
+   "id": "J68",
+   "title": "Python Developer",
+   "location": "Remote",
+   "description": [
+    "About Bramblewick Talent",
+    "Bramblewick Talent is a fictional staffing firm. This note is for a Python Developer role with a fictional retail client.",
+    "",
+    "Engagement",
+    "Contract position. C2C only.",
+    "Rate: $70/hr.",
+    "Fully remote.",
+    "",
+    "What you will do",
+    "- Build and maintain order APIs in Python and FastAPI",
+    "- Write pytest suites and review pull requests",
+    "- Help the team ship small weekly releases",
+    "",
+    "Skills: Python, FastAPI, PostgreSQL, AWS Lambda.",
+    "",
+    "Please reply with your resume and your best rate."
+   ],
+   "labels": {
+    "named": [
+     "C2C"
+    ],
+    "ruled_out": [
+     "W2",
+     "1099",
+     "Full-time"
+    ],
+    "either_types": [
+     "Contract"
+    ],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "70",
+    "scam": false,
+    "level": "Unknown",
+    "A": "hide",
+    "B": "show",
+    "note": "T61 Codex finding 4: generic 'Contract' is not an alternative to 'C2C only'; 'no C2C' must hide it."
+   }
+  },
+  {
+   "id": "J69",
+   "title": "Python Developer",
+   "location": "Remote",
+   "description": [
+    "About Fernhollow Partners",
+    "Fernhollow Partners is a fictional staffing firm. This note is for a Python Developer role with a fictional retail client.",
+    "",
+    "Engagement",
+    "Full-time and C2C only.",
+    "Rate: $70/hr.",
+    "Fully remote.",
+    "",
+    "What you will do",
+    "- Build and maintain order APIs in Python and FastAPI",
+    "- Write pytest suites and review pull requests",
+    "- Help the team ship small weekly releases",
+    "",
+    "Skills: Python, FastAPI, PostgreSQL, AWS Lambda.",
+    "",
+    "Please reply with your resume and your best rate."
+   ],
+   "labels": {
+    "named": [
+     "C2C"
+    ],
+    "ruled_out": [
+     "W2",
+     "1099"
+    ],
+    "either_types": [
+     "Full-time"
+    ],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "70",
+    "scam": false,
+    "level": "Unknown",
+    "A": "hide",
+    "B": "show",
+    "note": "T61: 'and' before the exclusive clause does not make a list of types."
+   }
+  },
+  {
+   "id": "J70",
+   "title": "Python Developer",
+   "location": "Remote",
+   "description": [
+    "About Gildmoor Consulting",
+    "Gildmoor Consulting is a fictional staffing firm. This note is for a Python Developer role with a fictional retail client.",
+    "",
+    "Engagement",
+    "Contract-to-hire, 1099 only.",
+    "Rate: $70/hr.",
+    "Fully remote.",
+    "",
+    "What you will do",
+    "- Build and maintain order APIs in Python and FastAPI",
+    "- Write pytest suites and review pull requests",
+    "- Help the team ship small weekly releases",
+    "",
+    "Skills: Python, FastAPI, PostgreSQL, AWS Lambda.",
+    "",
+    "Please reply with your resume and your best rate."
+   ],
+   "labels": {
+    "named": [
+     "1099"
+    ],
+    "ruled_out": [
+     "W2",
+     "C2C",
+     "Full-time"
+    ],
+    "either_types": [
+     "Contract-to-hire",
+     "Contract"
+    ],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "70",
+    "scam": false,
+    "level": "Unknown",
+    "A": "hide",
+    "B": "no",
+    "note": "T61: '1099 only' wins; 1099 is not allowed on STEM OPT and is not C2C."
+   }
+  },
+  {
+   "id": "J71",
+   "title": "Python Developer",
+   "location": "Remote",
+   "description": [
+    "About Harrowgate Tech Search",
+    "Harrowgate Tech Search is a fictional staffing firm. This note is for a Python Developer role with a fictional retail client.",
+    "",
+    "Engagement",
+    "Tax terms: W2/C2C only.",
+    "Rate: $70/hr.",
+    "Fully remote.",
+    "",
+    "What you will do",
+    "- Build and maintain order APIs in Python and FastAPI",
+    "- Write pytest suites and review pull requests",
+    "- Help the team ship small weekly releases",
+    "",
+    "Skills: Python, FastAPI, PostgreSQL, AWS Lambda.",
+    "",
+    "Please reply with your resume and your best rate."
+   ],
+   "labels": {
+    "named": [
+     "W2",
+     "C2C"
+    ],
+    "ruled_out": [
+     "1099"
+    ],
+    "either_types": [
+     "Full-time"
+    ],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "70",
+    "scam": false,
+    "level": "Unknown",
+    "A": "no",
+    "B": "show",
+    "note": "T61: 'W2/C2C only' is a list inside the only phrase: both types stay, a mix is a check for STEM OPT. 1099 is ruled out (only W2 or C2C); whether a W2/C2C-only job can be full-time is unclear: either."
+   }
+  },
+  {
+   "id": "J72",
+   "title": "Python Developer",
+   "location": "Remote",
+   "description": [
+    "About Inkwell Bay Recruiting",
+    "Inkwell Bay Recruiting is a fictional staffing firm. This note is for a Python Developer role with a fictional retail client.",
+    "",
+    "Engagement",
+    "Tax terms: C2C or W2 only.",
+    "Rate: $70/hr.",
+    "Fully remote.",
+    "",
+    "What you will do",
+    "- Build and maintain order APIs in Python and FastAPI",
+    "- Write pytest suites and review pull requests",
+    "- Help the team ship small weekly releases",
+    "",
+    "Skills: Python, FastAPI, PostgreSQL, AWS Lambda.",
+    "",
+    "Please reply with your resume and your best rate."
+   ],
+   "labels": {
+    "named": [
+     "W2",
+     "C2C"
+    ],
+    "ruled_out": [
+     "1099"
+    ],
+    "either_types": [
+     "Full-time"
+    ],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "70",
+    "scam": false,
+    "level": "Unknown",
+    "A": "no",
+    "B": "show",
+    "note": "T61: 'C2C or W2 only' is a list, not one exclusive type. 1099 is ruled out (only W2 or C2C); whether a W2/C2C-only job can be full-time is unclear: either."
+   }
+  },
+  {
+   "id": "J73",
+   "title": "Python Developer",
+   "location": "Remote",
+   "description": [
+    "About Juniper Crest Staffing",
+    "Juniper Crest Staffing is a fictional staffing firm. This note is for a Python Developer role with a fictional retail client.",
+    "",
+    "Engagement",
+    "Full-time, W2 only.",
+    "Rate: $70/hr.",
+    "Fully remote.",
+    "",
+    "What you will do",
+    "- Build and maintain order APIs in Python and FastAPI",
+    "- Write pytest suites and review pull requests",
+    "- Help the team ship small weekly releases",
+    "",
+    "Skills: Python, FastAPI, PostgreSQL, AWS Lambda.",
+    "",
+    "Please reply with your resume and your best rate."
+   ],
+   "labels": {
+    "named": [
+     "Full-time",
+     "W2"
+    ],
+    "ruled_out": [
+     "C2C",
+     "1099"
+    ],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "70",
+    "scam": false,
+    "level": "Unknown",
+    "A": "show",
+    "B": "no",
+    "note": "T61: 'W2 only' keeps Full-time (a W2 job can be full-time) and rules out C2C and 1099."
+   }
+  },
+  {
+   "id": "J74",
+   "title": "Python Developer",
+   "location": "Remote",
+   "description": [
+    "About Kestrel Row Talent",
+    "Kestrel Row Talent is a fictional staffing firm. This note is for a Python Developer role with a fictional retail client.",
+    "",
+    "Engagement",
+    "Permanent role; only corp-to-corp.",
+    "Rate: $70/hr.",
+    "Fully remote.",
+    "",
+    "What you will do",
+    "- Build and maintain order APIs in Python and FastAPI",
+    "- Write pytest suites and review pull requests",
+    "- Help the team ship small weekly releases",
+    "",
+    "Skills: Python, FastAPI, PostgreSQL, AWS Lambda.",
+    "",
+    "Please reply with your resume and your best rate."
+   ],
+   "labels": {
+    "named": [
+     "C2C"
+    ],
+    "ruled_out": [
+     "W2",
+     "1099"
+    ],
+    "either_types": [
+     "Full-time"
+    ],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "70",
+    "scam": false,
+    "level": "Unknown",
+    "A": "hide",
+    "B": "show",
+    "note": "T61: 'only corp-to-corp' is exclusive C2C even after other wording; 'Permanent' contradicts it: either."
+   }
+  },
+  {
+   "id": "J75",
+   "title": "Python Developer",
+   "location": "Remote",
+   "description": [
+    "About Lark Hollow Systems",
+    "Lark Hollow Systems is a fictional software company. We are hiring a Python Developer for our clinic scheduling product team.",
+    "",
+    "Engagement",
+    "Full-time W2 position with benefits.",
+    "We are not able to work with C2C at this time.",
+    "Salary: $110,000 - $125,000 per year.",
+    "Fully remote.",
+    "",
+    "What you will do",
+    "- Build and maintain clinic scheduling APIs in Python and FastAPI",
+    "- Write pytest suites and review pull requests",
+    "- Help the team ship small weekly releases",
+    "",
+    "Skills: Python, FastAPI, PostgreSQL, Docker.",
+    "",
+    "Please reply with your resume."
+   ],
+   "labels": {
+    "named": [
+     "Full-time",
+     "W2"
+    ],
+    "ruled_out": [
+     "C2C"
+    ],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "110,000",
+    "scam": false,
+    "level": "Unknown",
+    "A": "show",
+    "B": "hide",
+    "note": "T65: 'not able to work with C2C' rules C2C out (J54 wording)."
+   }
+  },
+  {
+   "id": "J76",
+   "title": "Python Developer",
+   "location": "Remote",
+   "description": [
+    "About Brightfen Labs",
+    "Brightfen Labs is a fictional software company. We are hiring a Python Developer for our freight tracking product team.",
+    "",
+    "Engagement",
+    "12-month contract on W2.",
+    "We are unable to work with corp-to-corp consultants.",
+    "Rate: $68/hr.",
+    "Fully remote.",
+    "",
+    "What you will do",
+    "- Build and maintain freight tracking APIs in Python and FastAPI",
+    "- Write pytest suites and review pull requests",
+    "- Help the team ship small weekly releases",
+    "",
+    "Skills: Python, FastAPI, PostgreSQL, Docker.",
+    "",
+    "Please reply with your resume."
+   ],
+   "labels": {
+    "named": [
+     "Contract",
+     "W2"
+    ],
+    "ruled_out": [
+     "C2C"
+    ],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "68",
+    "scam": false,
+    "level": "Unknown",
+    "A": "no",
+    "B": "hide",
+    "note": "T65: 'unable to work with corp-to-corp' rules C2C out."
+   }
+  },
+  {
+   "id": "J77",
+   "title": "Python Developer",
+   "location": "Remote",
+   "description": [
+    "About Copperline Data",
+    "Copperline Data is a fictional software company. We are hiring a Python Developer for our library catalog product team.",
+    "",
+    "Engagement",
+    "Contract role, paid on W2.",
+    "We can't work with third-party agencies or C2C.",
+    "Rate: $65/hr.",
+    "Fully remote.",
+    "",
+    "What you will do",
+    "- Build and maintain library catalog APIs in Python and FastAPI",
+    "- Write pytest suites and review pull requests",
+    "- Help the team ship small weekly releases",
+    "",
+    "Skills: Python, FastAPI, PostgreSQL, Docker.",
+    "",
+    "Please reply with your resume."
+   ],
+   "labels": {
+    "named": [
+     "Contract",
+     "W2"
+    ],
+    "ruled_out": [
+     "C2C"
+    ],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "65",
+    "scam": false,
+    "level": "Unknown",
+    "A": "no",
+    "B": "hide",
+    "note": "T65: 'can't work with third-party agencies or C2C': both name the same 'no'."
+   }
+  },
+  {
+   "id": "J78",
+   "title": "Python Developer",
+   "location": "Remote",
+   "description": [
+    "About Oriel Path Software",
+    "Oriel Path Software is a fictional software company. We are hiring a Python Developer for our utility billing product team.",
+    "",
+    "Engagement",
+    "Full-time employee role (W2).",
+    "We won't work with C2C or 1099 contractors.",
+    "Salary: $105,000 - $120,000 per year.",
+    "Fully remote.",
+    "",
+    "What you will do",
+    "- Build and maintain utility billing APIs in Python and FastAPI",
+    "- Write pytest suites and review pull requests",
+    "- Help the team ship small weekly releases",
+    "",
+    "Skills: Python, FastAPI, PostgreSQL, Docker.",
+    "",
+    "Please reply with your resume."
+   ],
+   "labels": {
+    "named": [
+     "Full-time",
+     "W2"
+    ],
+    "ruled_out": [
+     "C2C",
+     "1099"
+    ],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "105,000",
+    "scam": false,
+    "level": "Unknown",
+    "A": "show",
+    "B": "hide",
+    "note": "T65: 'won't work with C2C or 1099' rules out both."
+   }
+  },
+  {
+   "id": "J79",
+   "title": "Python Developer",
+   "location": "Remote",
+   "description": [
+    "About Quillmoor Tech",
+    "Quillmoor Tech is a fictional software company. We are hiring a Python Developer for our school lunch ordering product team.",
+    "",
+    "Engagement",
+    "Full-time position.",
+    "No third parties.",
+    "Salary: $100,000 - $118,000 per year.",
+    "Fully remote.",
+    "",
+    "What you will do",
+    "- Build and maintain school lunch ordering APIs in Python and FastAPI",
+    "- Write pytest suites and review pull requests",
+    "- Help the team ship small weekly releases",
+    "",
+    "Skills: Python, FastAPI, PostgreSQL, Docker.",
+    "",
+    "Please reply with your resume."
+   ],
+   "labels": {
+    "named": [
+     "Full-time"
+    ],
+    "ruled_out": [
+     "C2C"
+    ],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "100,000",
+    "scam": false,
+    "level": "Unknown",
+    "A": "show",
+    "B": "hide",
+    "note": "T65: 'No third parties' = no C2C; W2 not stated."
+   }
+  },
+  {
+   "id": "J80",
+   "title": "Python Developer",
+   "location": "Remote",
+   "description": [
+    "About Saltmarsh Analytics",
+    "Saltmarsh Analytics is a fictional software company. We are hiring a Python Developer for our parking permits product team.",
+    "",
+    "Engagement",
+    "Contract role, W2 hourly.",
+    "No corp-to-corp. No 3rd party.",
+    "Rate: $62/hr.",
+    "Fully remote.",
+    "",
+    "What you will do",
+    "- Build and maintain parking permits APIs in Python and FastAPI",
+    "- Write pytest suites and review pull requests",
+    "- Help the team ship small weekly releases",
+    "",
+    "Skills: Python, FastAPI, PostgreSQL, Docker.",
+    "",
+    "Please reply with your resume."
+   ],
+   "labels": {
+    "named": [
+     "Contract",
+     "W2"
+    ],
+    "ruled_out": [
+     "C2C"
+    ],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "62",
+    "scam": false,
+    "level": "Unknown",
+    "A": "no",
+    "B": "hide",
+    "note": "T65: 'No corp-to-corp' and 'No 3rd party'."
+   }
+  },
+  {
+   "id": "J81",
+   "title": "Python Developer",
+   "location": "Remote",
+   "description": [
+    "About Tidewell Apps",
+    "Tidewell Apps is a fictional software company. We are hiring a Python Developer for our pet insurance claims product team.",
+    "",
+    "Engagement",
+    "Contract role.",
+    "No layers, no vendors, no subvendors - direct applicants please.",
+    "Rate: $66/hr.",
+    "Fully remote.",
+    "",
+    "What you will do",
+    "- Build and maintain pet insurance claims APIs in Python and FastAPI",
+    "- Write pytest suites and review pull requests",
+    "- Help the team ship small weekly releases",
+    "",
+    "Skills: Python, FastAPI, PostgreSQL, Docker.",
+    "",
+    "Please reply with your resume."
+   ],
+   "labels": {
+    "named": [
+     "Contract"
+    ],
+    "ruled_out": [
+     "C2C"
+    ],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "66",
+    "scam": false,
+    "level": "Unknown",
+    "A": "no",
+    "B": "hide",
+    "note": "T65: 'no layers / no vendors / no subvendors' = C2C ruled out."
+   }
+  },
+  {
+   "id": "J82",
+   "title": "Python Developer",
+   "location": "Remote",
+   "description": [
+    "About Ambergate Digital",
+    "Ambergate Digital is a fictional software company. We are hiring a Python Developer for our farm inventory product team.",
+    "",
+    "Engagement",
+    "Contract role on W2.",
+    "C2C is not an option for this client.",
+    "Rate: $64/hr.",
+    "Fully remote.",
+    "",
+    "What you will do",
+    "- Build and maintain farm inventory APIs in Python and FastAPI",
+    "- Write pytest suites and review pull requests",
+    "- Help the team ship small weekly releases",
+    "",
+    "Skills: Python, FastAPI, PostgreSQL, Docker.",
+    "",
+    "Please reply with your resume."
+   ],
+   "labels": {
+    "named": [
+     "Contract",
+     "W2"
+    ],
+    "ruled_out": [
+     "C2C"
+    ],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "64",
+    "scam": false,
+    "level": "Unknown",
+    "A": "no",
+    "B": "hide",
+    "note": "T65: 'C2C is not an option'."
+   }
+  },
+  {
+   "id": "J83",
+   "title": "Python Developer",
+   "location": "Remote",
+   "description": [
+    "About Fernhill Logic",
+    "Fernhill Logic is a fictional software company. We are hiring a Python Developer for our museum ticketing product team.",
+    "",
+    "Engagement",
+    "Full-time role.",
+    "W2 candidates only.",
+    "Salary: $98,000 - $112,000 per year.",
+    "Fully remote.",
+    "",
+    "What you will do",
+    "- Build and maintain museum ticketing APIs in Python and FastAPI",
+    "- Write pytest suites and review pull requests",
+    "- Help the team ship small weekly releases",
+    "",
+    "Skills: Python, FastAPI, PostgreSQL, Docker.",
+    "",
+    "Please reply with your resume."
+   ],
+   "labels": {
+    "named": [
+     "Full-time",
+     "W2"
+    ],
+    "ruled_out": [
+     "C2C",
+     "1099"
+    ],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "98,000",
+    "scam": false,
+    "level": "Unknown",
+    "A": "show",
+    "B": "hide",
+    "note": "T65: 'W2 candidates only' = 'W2 only' (rules out C2C and 1099, keeps Full-time)."
+   }
+  },
+  {
+   "id": "J84",
+   "title": "Python Developer",
+   "location": "Remote",
+   "description": [
+    "About Harrow Bay IT",
+    "Harrow Bay IT is a fictional software company. We are hiring a Python Developer for our hotel bookings product team.",
+    "",
+    "Engagement",
+    "Full-time, salaried.",
+    "You must be on our W2.",
+    "Salary: $120,000 - $135,000 per year.",
+    "Fully remote.",
+    "",
+    "What you will do",
+    "- Build and maintain hotel bookings APIs in Python and FastAPI",
+    "- Write pytest suites and review pull requests",
+    "- Help the team ship small weekly releases",
+    "",
+    "Skills: Python, FastAPI, PostgreSQL, Docker.",
+    "",
+    "Please reply with your resume."
+   ],
+   "labels": {
+    "named": [
+     "Full-time",
+     "W2"
+    ],
+    "ruled_out": [
+     "C2C",
+     "1099"
+    ],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "120,000",
+    "scam": false,
+    "level": "Unknown",
+    "A": "show",
+    "B": "hide",
+    "note": "T65: 'must be on our W2' = W2 exclusive."
+   }
+  },
+  {
+   "id": "J85",
+   "title": "Python Developer",
+   "location": "Remote",
+   "description": [
+    "About Ivystone Works",
+    "Ivystone Works is a fictional software company. We are hiring a Python Developer for our bike rental product team.",
+    "",
+    "Engagement",
+    "Contract role.",
+    "1099 not available. Pay is on W2.",
+    "Rate: $60/hr.",
+    "Fully remote.",
+    "",
+    "What you will do",
+    "- Build and maintain bike rental APIs in Python and FastAPI",
+    "- Write pytest suites and review pull requests",
+    "- Help the team ship small weekly releases",
+    "",
+    "Skills: Python, FastAPI, PostgreSQL, Docker.",
+    "",
+    "Please reply with your resume."
+   ],
+   "labels": {
+    "named": [
+     "Contract",
+     "W2"
+    ],
+    "ruled_out": [
+     "1099"
+    ],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "60",
+    "scam": false,
+    "level": "Unknown",
+    "A": "no",
+    "B": "no",
+    "note": "T65: '1099 not available'; C2C not stated (unknown, not ruled out)."
+   }
+  },
+  {
+   "id": "J86",
+   "title": "Python Developer",
+   "location": "Remote",
+   "description": [
+    "About Juniper Crest Labs",
+    "Juniper Crest Labs is a fictional software company. We are hiring a Python Developer for our recipe search product team.",
+    "",
+    "Engagement",
+    "Contract role, paid on W2.",
+    "We do not work with C2C vendors.",
+    "Rate: $63/hr.",
+    "Fully remote.",
+    "",
+    "What you will do",
+    "- Build and maintain recipe search APIs in Python and FastAPI",
+    "- Write pytest suites and review pull requests",
+    "- Help the team ship small weekly releases",
+    "",
+    "Skills: Python, FastAPI, PostgreSQL, Docker.",
+    "",
+    "Please reply with your resume."
+   ],
+   "labels": {
+    "named": [
+     "Contract",
+     "W2"
+    ],
+    "ruled_out": [
+     "C2C"
+    ],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "63",
+    "scam": false,
+    "level": "Unknown",
+    "A": "no",
+    "B": "hide",
+    "note": "T65: 'do not work with C2C vendors'."
+   }
+  },
+  {
+   "id": "J87",
+   "title": "Python Developer",
+   "location": "Remote",
+   "description": [
+    "About Kettle Rock Software",
+    "Kettle Rock Software is a fictional software company. We are hiring a Python Developer for our dental records product team.",
+    "",
+    "Engagement",
+    "Contract role. C2C accepted.",
+    "Please note: No C2C.",
+    "Rate: $61/hr.",
+    "Fully remote.",
+    "",
+    "What you will do",
+    "- Build and maintain dental records APIs in Python and FastAPI",
+    "- Write pytest suites and review pull requests",
+    "- Help the team ship small weekly releases",
+    "",
+    "Skills: Python, FastAPI, PostgreSQL, Docker.",
+    "",
+    "Please reply with your resume."
+   ],
+   "labels": {
+    "named": [
+     "Contract"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "61",
+    "scam": false,
+    "level": "Unknown",
+    "A": "no",
+    "B": "check",
+    "note": "T65: contradictory C2C wording: a careful human cannot tell -> C2C unknown (neither named nor ruled out)."
+   }
+  },
+  {
+   "id": "J88",
+   "title": "Python Developer",
+   "location": "Remote",
+   "description": [
+    "About Linden Vale Data",
+    "Linden Vale Data is a fictional software company. We are hiring a Python Developer for our water meter product team.",
+    "",
+    "Engagement",
+    "We work with third parties to process payroll and benefits.",
+    "Contract role, C2C welcome.",
+    "Rate: $70/hr.",
+    "Fully remote.",
+    "",
+    "What you will do",
+    "- Build and maintain water meter APIs in Python and FastAPI",
+    "- Write pytest suites and review pull requests",
+    "- Help the team ship small weekly releases",
+    "",
+    "Skills: Python, FastAPI, PostgreSQL, Docker.",
+    "",
+    "Please reply with your resume."
+   ],
+   "labels": {
+    "named": [
+     "Contract",
+     "C2C"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "70",
+    "scam": false,
+    "level": "Unknown",
+    "A": "no",
+    "B": "show",
+    "note": "T65 near-miss: 'work with third parties to process payroll' is not 'no third parties'."
+   }
+  },
+  {
+   "id": "J89",
+   "title": "Python Developer",
+   "location": "Remote",
+   "description": [
+    "About Marrow Lane Tech",
+    "Marrow Lane Tech is a fictional software company. We are hiring a Python Developer for our event tickets product team.",
+    "",
+    "Engagement",
+    "Contract role.",
+    "No C2C restrictions for this contract: corp-to-corp and W2 are both fine.",
+    "Rate: $72/hr.",
+    "Fully remote.",
+    "",
+    "What you will do",
+    "- Build and maintain event tickets APIs in Python and FastAPI",
+    "- Write pytest suites and review pull requests",
+    "- Help the team ship small weekly releases",
+    "",
+    "Skills: Python, FastAPI, PostgreSQL, Docker.",
+    "",
+    "Please reply with your resume."
+   ],
+   "labels": {
+    "named": [
+     "Contract",
+     "C2C",
+     "W2"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "72",
+    "scam": false,
+    "level": "Unknown",
+    "A": "no",
+    "B": "show",
+    "note": "T65 near-miss: 'No C2C restrictions' means C2C is allowed."
+   }
+  },
+  {
+   "id": "J90",
+   "title": "Python Developer",
+   "location": "Remote",
+   "description": [
+    "About Northbrook Code",
+    "Northbrook Code is a fictional software company. We are hiring a Python Developer for our grocery delivery product team.",
+    "",
+    "Engagement",
+    "Our vendors include AWS and Stripe.",
+    "Contract role, C2C accepted.",
+    "Rate: $69/hr.",
+    "Fully remote.",
+    "",
+    "What you will do",
+    "- Build and maintain grocery delivery APIs in Python and FastAPI",
+    "- Write pytest suites and review pull requests",
+    "- Help the team ship small weekly releases",
+    "",
+    "Skills: Python, FastAPI, PostgreSQL, Docker.",
+    "",
+    "Please reply with your resume."
+   ],
+   "labels": {
+    "named": [
+     "Contract",
+     "C2C"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "69",
+    "scam": false,
+    "level": "Unknown",
+    "A": "no",
+    "B": "show",
+    "note": "T65 near-miss: 'our vendors include' is not 'no vendors'."
+   }
+  },
+  {
+   "id": "J91",
+   "title": "Python Developer",
+   "location": "Remote",
+   "description": [
+    "About Otter Ridge Systems",
+    "Otter Ridge Systems is a fictional software company. We are hiring a Python Developer for our fitness classes product team.",
+    "",
+    "Engagement",
+    "Contract role.",
+    "Not only W2 but also C2C candidates are welcome.",
+    "Rate: $67/hr.",
+    "Fully remote.",
+    "",
+    "What you will do",
+    "- Build and maintain fitness classes APIs in Python and FastAPI",
+    "- Write pytest suites and review pull requests",
+    "- Help the team ship small weekly releases",
+    "",
+    "Skills: Python, FastAPI, PostgreSQL, Docker.",
+    "",
+    "Please reply with your resume."
+   ],
+   "labels": {
+    "named": [
+     "Contract",
+     "W2",
+     "C2C"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "67",
+    "scam": false,
+    "level": "Unknown",
+    "A": "no",
+    "B": "show",
+    "note": "T65 near-miss: 'not only W2 but also C2C' is not 'only W2'."
+   }
+  },
+  {
+   "id": "J92",
+   "title": "Python Developer",
+   "location": "Remote",
+   "description": [
+    "About Pinecove Digital",
+    "Pinecove Digital is a fictional software company. We are hiring a Python Developer for our print shop orders product team.",
+    "",
+    "Engagement",
+    "Contract role.",
+    "We do not offer relocation; C2C accepted.",
+    "Rate: $71/hr.",
+    "Fully remote.",
+    "",
+    "What you will do",
+    "- Build and maintain print shop orders APIs in Python and FastAPI",
+    "- Write pytest suites and review pull requests",
+    "- Help the team ship small weekly releases",
+    "",
+    "Skills: Python, FastAPI, PostgreSQL, Docker.",
+    "",
+    "Please reply with your resume."
+   ],
+   "labels": {
+    "named": [
+     "Contract",
+     "C2C"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "71",
+    "scam": false,
+    "level": "Unknown",
+    "A": "no",
+    "B": "show",
+    "note": "T65 near-miss: the 'do not' clause ends at ';' and does not reach C2C."
+   }
+  },
+  {
+   "id": "J93",
+   "title": "Python Developer",
+   "location": "Remote",
+   "description": [
+    "About Kestrel Bay Software",
+    "Kestrel Bay Software is a fictional software company. We are hiring a Python Developer for our bike repair bookings product team.",
+    "",
+    "Engagement",
+    "Full-time.",
+    "We cannot work with C2C only vendors.",
+    "Salary: $120,000 a year.",
+    "Fully remote.",
+    "",
+    "What you will do",
+    "- Build and maintain bike repair bookings APIs in Python and FastAPI",
+    "- Write pytest suites and review pull requests",
+    "- Help the team ship small weekly releases",
+    "",
+    "Skills: Python, FastAPI, PostgreSQL, Docker.",
+    "",
+    "Please reply with your resume."
+   ],
+   "labels": {
+    "named": [
+     "Full-time"
+    ],
+    "ruled_out": [
+     "C2C"
+    ],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "120,000",
+    "scam": false,
+    "level": "Unknown",
+    "A": "show",
+    "B": "no",
+    "note": "T74 (Codex): the 'cannot' phrase rules C2C out; its 'C2C only' is not an exclusive C2C job, so Full-time stays."
+   }
+  },
+  {
+   "id": "J94",
+   "title": "Python Developer",
+   "location": "Remote",
+   "description": [
+    "About Larchwood Labs",
+    "Larchwood Labs is a fictional software company. We are hiring a Python Developer for our garden supply orders product team.",
+    "",
+    "Engagement",
+    "Full-time role.",
+    "We can't accept C2C only firms.",
+    "Salary: $120,000 a year.",
+    "Fully remote.",
+    "",
+    "What you will do",
+    "- Build and maintain garden supply orders APIs in Python and FastAPI",
+    "- Write pytest suites and review pull requests",
+    "- Help the team ship small weekly releases",
+    "",
+    "Skills: Python, FastAPI, PostgreSQL, Docker.",
+    "",
+    "Please reply with your resume."
+   ],
+   "labels": {
+    "named": [
+     "Full-time"
+    ],
+    "ruled_out": [
+     "C2C"
+    ],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "120,000",
+    "scam": false,
+    "level": "Unknown",
+    "A": "show",
+    "B": "no",
+    "note": "T74 variant: 'can't accept C2C only firms' is a no, not 'C2C only'."
+   }
+  },
+  {
+   "id": "J95",
+   "title": "Python Developer",
+   "location": "Remote",
+   "description": [
+    "About Moss Hollow Tech",
+    "Moss Hollow Tech is a fictional software company. We are hiring a Python Developer for our library loans product team.",
+    "",
+    "Engagement",
+    "Full-time position.",
+    "No C2C only vendors, please.",
+    "Salary: $120,000 a year.",
+    "Fully remote.",
+    "",
+    "What you will do",
+    "- Build and maintain library loans APIs in Python and FastAPI",
+    "- Write pytest suites and review pull requests",
+    "- Help the team ship small weekly releases",
+    "",
+    "Skills: Python, FastAPI, PostgreSQL, Docker.",
+    "",
+    "Please reply with your resume."
+   ],
+   "labels": {
+    "named": [
+     "Full-time"
+    ],
+    "ruled_out": [
+     "C2C"
+    ],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "120,000",
+    "scam": false,
+    "level": "Unknown",
+    "A": "show",
+    "B": "no",
+    "note": "T74 variant: 'No C2C only vendors' rules C2C out and leaves Full-time named."
+   }
+  },
+  {
+   "id": "J96",
+   "title": "Python Developer",
+   "location": "Remote",
+   "description": [
+    "About Nettle Creek Apps",
+    "Nettle Creek Apps is a fictional software company. We are hiring a Python Developer for our pet grooming visits product team.",
+    "",
+    "Engagement",
+    "W2 contract.",
+    "We do not work with 1099 only contractors.",
+    "Rate: $70/hr.",
+    "Fully remote.",
+    "",
+    "What you will do",
+    "- Build and maintain pet grooming visits APIs in Python and FastAPI",
+    "- Write pytest suites and review pull requests",
+    "- Help the team ship small weekly releases",
+    "",
+    "Skills: Python, FastAPI, PostgreSQL, Docker.",
+    "",
+    "Please reply with your resume."
+   ],
+   "labels": {
+    "named": [
+     "Contract",
+     "W2"
+    ],
+    "ruled_out": [
+     "1099"
+    ],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "70",
+    "scam": false,
+    "level": "Unknown",
+    "A": "no",
+    "B": "no",
+    "note": "T74 variant: a W2 contract that refuses '1099 only' contractors; 1099 is ruled out, W2 stays named."
+   }
+  },
+  {
+   "id": "J97",
+   "title": "Python Developer",
+   "location": "Remote (US)",
+   "description": [
+    "About Larkspur Freight",
+    "Larkspur builds shipment tracking tools for regional trucking companies. We are a team of 85.",
+    "",
+    "Position type: Full-time, permanent W2 employee. Fully remote anywhere in the United States.",
+    "",
+    "What you will do",
+    "- Build Python and FastAPI services for our tracking API",
+    "- Tune PostgreSQL queries and write Docker-based tests",
+    "",
+    "What we need",
+    "- 2+ years of Python and REST APIs",
+    "",
+    "Salary: $110,000 - $130,000 per year.",
+    "We sponsor H-1B visas and support STEM OPT (E-Verify employer; we sign the I-983 training plan)."
+   ],
+   "labels": {
+    "ruled_out": [],
+    "either_types": [],
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "scam": false,
+    "level": "Unknown",
+    "named": [
+     "Full-time",
+     "W2"
+    ],
+    "remote": "remote",
+    "sponsorship": "offered",
+    "pay": "110,000",
+    "A": "apply",
+    "B": "no",
+    "note": "T98: 'Full-time, permanent W2 employee' is a full-time job paid on W-2, not a W2 contract."
+   }
+  },
+  {
+   "id": "J98",
+   "title": "Python Developer (W2 Contract)",
+   "location": "Remote",
+   "description": [
+    "Hello,",
+    "",
+    "We have an urgent requirement with our client through an implementation partner.",
+    "",
+    "Role: Python Developer",
+    "Location: 100% remote",
+    "Duration: 12 months, likely extension",
+    "Pay: $62/hr on W2 contract (our vendor payroll)",
+    "",
+    "Must have:",
+    "* Python, FastAPI, PostgreSQL, Docker",
+    "* 5+ years of backend development",
+    "",
+    "Send your updated resume with your current location and availability."
+   ],
+   "labels": {
+    "ruled_out": [],
+    "either_types": [],
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "scam": false,
+    "level": "Unknown",
+    "named": [
+     "W2",
+     "Contract"
+    ],
+    "remote": "remote",
+    "sponsorship": "not stated",
+    "pay": "62",
+    "A": "check",
+    "B": "no",
+    "note": "T98: a staffing W2 contract (vendor, hourly, 12 months): a check for STEM OPT."
+   }
+  },
+  {
+   "id": "J99",
+   "title": "Backend Developer",
+   "location": "Remote",
+   "description": [
+    "Hi,",
+    "",
+    "Please find the requirement below and reply if interested.",
+    "",
+    "Position: Backend Developer",
+    "Location: Remote, United States",
+    "Duration: 6 months",
+    "Pay rate: $55/hr on W2",
+    "",
+    "Skills: Python, Django, PostgreSQL, Redis, REST API design.",
+    "Experience with message queues is a plus.",
+    "",
+    "Please share your resume and the best time to call."
+   ],
+   "labels": {
+    "ruled_out": [],
+    "either_types": [],
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "scam": false,
+    "level": "Unknown",
+    "named": [
+     "W2"
+    ],
+    "remote": "remote",
+    "sponsorship": "not stated",
+    "pay": "55",
+    "A": "check",
+    "B": "no",
+    "note": "T98: 'W2' with an hourly rate and a 6-month duration is a W2 contract, though the word 'contract' is missing."
+   }
+  },
+  {
+   "id": "J100",
+   "title": "Python Developer",
+   "location": "Remote",
+   "description": [
+    "Lumen Orchard builds scheduling software for clinics.",
+    "",
+    "What you will do:",
+    "- Build and run Python services that our product teams rely on every day",
+    "- Write clear tests, review code and improve how we deploy",
+    "- Work with product and data partners on new features",
+    "",
+    "What you bring:",
+    "- Solid Python and SQL",
+    "- Comfort with REST APIs, PostgreSQL and cloud tools",
+    "",
+    "Full-time, fully remote within the United States. Salary $115,000 - $135,000 a year plus benefits.",
+    "We are happy to sponsor H-1B visas for this role, and F-1 OPT and STEM OPT candidates are welcome."
+   ],
+   "labels": {
+    "named": [
+     "Full-time"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "offered",
+    "pay": "115,000",
+    "scam": false,
+    "level": "Unknown",
+    "A": "apply",
+    "B": "no",
+    "note": "T99: 'happy to sponsor H-1B' offers sponsorship.",
+    "t99": {}
+   }
+  },
+  {
+   "id": "J101",
+   "title": "Backend Engineer",
+   "location": "Remote",
+   "description": [
+    "Quill River runs a payments ledger for small lenders.",
+    "",
+    "What you will do:",
+    "- Build and run Python services that our product teams rely on every day",
+    "- Write clear tests, review code and improve how we deploy",
+    "- Work with product and data partners on new features",
+    "",
+    "What you bring:",
+    "- Solid Python and SQL",
+    "- Comfort with REST APIs, PostgreSQL and cloud tools",
+    "",
+    "Full-time, fully remote within the United States. Salary $115,000 - $135,000 a year plus benefits.",
+    "H-1B transfers welcome. We will file the transfer petition before your start date."
+   ],
+   "labels": {
+    "named": [
+     "Full-time"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "offered",
+    "pay": "115,000",
+    "scam": false,
+    "level": "Unknown",
+    "A": "apply",
+    "B": "no",
+    "note": "T99: 'H-1B transfers welcome' offers sponsorship.",
+    "t99": {}
+   }
+  },
+  {
+   "id": "J102",
+   "title": "Software Engineer",
+   "location": "Remote",
+   "description": [
+    "Tidewell Labs makes tools for marine research teams.",
+    "",
+    "What you will do:",
+    "- Build and run Python services that our product teams rely on every day",
+    "- Write clear tests, review code and improve how we deploy",
+    "- Work with product and data partners on new features",
+    "",
+    "What you bring:",
+    "- Solid Python and SQL",
+    "- Comfort with REST APIs, PostgreSQL and cloud tools",
+    "",
+    "Full-time, fully remote within the United States. Salary $115,000 - $135,000 a year plus benefits.",
+    "Visa sponsorship is available for qualified candidates who need it."
+   ],
+   "labels": {
+    "named": [
+     "Full-time"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "offered",
+    "pay": "115,000",
+    "scam": false,
+    "level": "Unknown",
+    "A": "apply",
+    "B": "no",
+    "note": "T99: Plain 'sponsorship is available'.",
+    "t99": {}
+   }
+  },
+  {
+   "id": "J103",
+   "title": "Data Engineer",
+   "location": "Remote",
+   "description": [
+    "Harbor Fern helps grocery chains plan stock.",
+    "",
+    "What you will do:",
+    "- Build and run Python services that our product teams rely on every day",
+    "- Write clear tests, review code and improve how we deploy",
+    "- Work with product and data partners on new features",
+    "",
+    "What you bring:",
+    "- Solid Python and SQL",
+    "- Comfort with REST APIs, PostgreSQL and cloud tools",
+    "",
+    "Full-time, fully remote within the United States. Salary $115,000 - $135,000 a year plus benefits.",
+    "We provide visa sponsorship and support green card applications for long-term team members."
+   ],
+   "labels": {
+    "named": [
+     "Full-time"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "offered",
+    "pay": "115,000",
+    "scam": false,
+    "level": "Unknown",
+    "A": "apply",
+    "B": "no",
+    "note": "T99: 'provide visa sponsorship'.",
+    "t99": {}
+   }
+  },
+  {
+   "id": "J104",
+   "title": "Python Engineer",
+   "location": "Remote",
+   "description": [
+    "Northgate Atlas maps rural broadband coverage.",
+    "",
+    "What you will do:",
+    "- Build and run Python services that our product teams rely on every day",
+    "- Write clear tests, review code and improve how we deploy",
+    "- Work with product and data partners on new features",
+    "",
+    "What you bring:",
+    "- Solid Python and SQL",
+    "- Comfort with REST APIs, PostgreSQL and cloud tools",
+    "",
+    "Full-time, fully remote within the United States. Salary $115,000 - $135,000 a year plus benefits.",
+    "We are open to sponsoring work visas for this position."
+   ],
+   "labels": {
+    "named": [
+     "Full-time"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "offered",
+    "pay": "115,000",
+    "scam": false,
+    "level": "Unknown",
+    "A": "apply",
+    "B": "no",
+    "note": "T99: 'open to sponsoring'.",
+    "t99": {}
+   }
+  },
+  {
+   "id": "J105",
+   "title": "Python Developer",
+   "location": "Remote",
+   "description": [
+    "Copperleaf Health builds patient intake forms.",
+    "",
+    "What you will do:",
+    "- Build and run Python services that our product teams rely on every day",
+    "- Write clear tests, review code and improve how we deploy",
+    "- Work with product and data partners on new features",
+    "",
+    "What you bring:",
+    "- Solid Python and SQL",
+    "- Comfort with REST APIs, PostgreSQL and cloud tools",
+    "",
+    "Full-time, fully remote within the United States. Salary $115,000 - $135,000 a year plus benefits.",
+    "Please note we are not able to sponsor work visas at this time."
+   ],
+   "labels": {
+    "named": [
+     "Full-time"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not offered",
+    "pay": "115,000",
+    "scam": false,
+    "level": "Unknown",
+    "A": "check",
+    "B": "no",
+    "note": "T99: 'not able to sponsor' refuses sponsorship: check for STEM OPT, never hidden.",
+    "t99": {}
+   }
+  },
+  {
+   "id": "J106",
+   "title": "Backend Developer",
+   "location": "Remote",
+   "description": [
+    "Brightpine Logistics routes freight trucks.",
+    "",
+    "What you will do:",
+    "- Build and run Python services that our product teams rely on every day",
+    "- Write clear tests, review code and improve how we deploy",
+    "- Work with product and data partners on new features",
+    "",
+    "What you bring:",
+    "- Solid Python and SQL",
+    "- Comfort with REST APIs, PostgreSQL and cloud tools",
+    "",
+    "Full-time, fully remote within the United States. Salary $115,000 - $135,000 a year plus benefits.",
+    "Candidates requiring visa sponsorship now or later will not be considered for this opening."
+   ],
+   "labels": {
+    "named": [
+     "Full-time"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not offered",
+    "pay": "115,000",
+    "scam": false,
+    "level": "Unknown",
+    "A": "check",
+    "B": "no",
+    "note": "T99: 'requiring sponsorship ... will not be considered' refuses sponsorship.",
+    "t99": {}
+   }
+  },
+  {
+   "id": "J107",
+   "title": "Software Engineer",
+   "location": "Remote",
+   "description": [
+    "Velvet Compass makes budgeting apps.",
+    "",
+    "What you will do:",
+    "- Build and run Python services that our product teams rely on every day",
+    "- Write clear tests, review code and improve how we deploy",
+    "- Work with product and data partners on new features",
+    "",
+    "What you bring:",
+    "- Solid Python and SQL",
+    "- Comfort with REST APIs, PostgreSQL and cloud tools",
+    "",
+    "Full-time, fully remote within the United States. Salary $115,000 - $135,000 a year plus benefits.",
+    "We sponsor H-1B visas for many engineering roles.",
+    "This position is not eligible for visa sponsorship."
+   ],
+   "labels": {
+    "named": [
+     "Full-time"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "unclear",
+    "pay": "115,000",
+    "scam": false,
+    "level": "Unknown",
+    "A": "check",
+    "B": "no",
+    "note": "T99: Says both: sponsors H-1B in general, this role not eligible. Contradictory -> verify.",
+    "t99": {}
+   }
+  },
+  {
+   "id": "J108",
+   "title": "Python Developer",
+   "location": "Remote",
+   "description": [
+    "Saltmeadow Systems builds inventory tools.",
+    "",
+    "What you will do:",
+    "- Build and run Python services that our product teams rely on every day",
+    "- Write clear tests, review code and improve how we deploy",
+    "- Work with product and data partners on new features",
+    "",
+    "What you bring:",
+    "- Solid Python and SQL",
+    "- Comfort with REST APIs, PostgreSQL and cloud tools",
+    "",
+    "Full-time, fully remote within the United States. Salary $115,000 - $135,000 a year plus benefits.",
+    "Visa sponsorship available.",
+    "Must be authorized to work in the US without the need for sponsorship."
+   ],
+   "labels": {
+    "named": [
+     "Full-time"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "unclear",
+    "pay": "115,000",
+    "scam": false,
+    "level": "Unknown",
+    "A": "check",
+    "B": "no",
+    "note": "T99: Says both: sponsorship available and 'without the need for sponsorship'.",
+    "t99": {}
+   }
+  },
+  {
+   "id": "J109",
+   "title": "Backend Engineer",
+   "location": "Remote",
+   "description": [
+    "Ridgeway Data builds reporting for schools.",
+    "",
+    "What you will do:",
+    "- Build and run Python services that our product teams rely on every day",
+    "- Write clear tests, review code and improve how we deploy",
+    "- Work with product and data partners on new features",
+    "",
+    "What you bring:",
+    "- Solid Python and SQL",
+    "- Comfort with REST APIs, PostgreSQL and cloud tools",
+    "",
+    "Full-time, fully remote within the United States. Salary $115,000 - $135,000 a year plus benefits.",
+    "No sponsorship is needed for citizens and green card holders; we also sponsor H-1B visas for others."
+   ],
+   "labels": {
+    "named": [
+     "Full-time"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "offered",
+    "pay": "115,000",
+    "scam": false,
+    "level": "Unknown",
+    "A": "apply",
+    "B": "no",
+    "note": "T99: 'No sponsorship is needed for ...' is about them; 'we also sponsor H-1B' offers it.",
+    "t99": {}
+   }
+  },
+  {
+   "id": "J110",
+   "title": "Python Engineer",
+   "location": "Remote",
+   "description": [
+    "Kettle Bay hosts coding education videos.",
+    "",
+    "What you will do:",
+    "- Build and run Python services that our product teams rely on every day",
+    "- Write clear tests, review code and improve how we deploy",
+    "- Work with product and data partners on new features",
+    "",
+    "What you bring:",
+    "- Solid Python and SQL",
+    "- Comfort with REST APIs, PostgreSQL and cloud tools",
+    "",
+    "Full-time, fully remote within the United States. Salary $115,000 - $135,000 a year plus benefits.",
+    "We sponsor local hackathons and pay for two conference tickets a year."
+   ],
+   "labels": {
+    "named": [
+     "Full-time"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "115,000",
+    "scam": false,
+    "level": "Unknown",
+    "A": "apply",
+    "B": "no",
+    "note": "T99: 'sponsor local hackathons' is not visa sponsorship: not stated.",
+    "t99": {}
+   }
+  },
+  {
+   "id": "J111",
+   "title": "Software Engineer",
+   "location": "Remote",
+   "description": [
+    "Falcon Ridge Avionics writes flight test software.",
+    "",
+    "What you will do:",
+    "- Build and run Python services that our product teams rely on every day",
+    "- Write clear tests, review code and improve how we deploy",
+    "- Work with product and data partners on new features",
+    "",
+    "What you bring:",
+    "- Solid Python and SQL",
+    "- Comfort with REST APIs, PostgreSQL and cloud tools",
+    "",
+    "Full-time, fully remote within the United States. Salary $115,000 - $135,000 a year plus benefits.",
+    "Applicants must be U.S. persons as defined by ITAR (citizens, lawful permanent residents, refugees or asylees)."
+   ],
+   "labels": {
+    "named": [
+     "Full-time"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [
+     "Citizenship required"
+    ],
+    "either_conditions": [],
+    "citizenship": "us_person",
+    "sponsorship": "not stated",
+    "pay": "115,000",
+    "scam": false,
+    "level": "Unknown",
+    "A": "hide",
+    "B": "no",
+    "note": "T99: Export-control 'must be U.S. persons' is a stated limit: STEM OPT not eligible.",
+    "t99": {}
+   }
+  },
+  {
+   "id": "J112",
+   "title": "Python Developer",
+   "location": "Remote",
+   "description": [
+    "Orbit Loom builds satellite ground software.",
+    "",
+    "What you will do:",
+    "- Build and run Python services that our product teams rely on every day",
+    "- Write clear tests, review code and improve how we deploy",
+    "- Work with product and data partners on new features",
+    "",
+    "What you bring:",
+    "- Solid Python and SQL",
+    "- Comfort with REST APIs, PostgreSQL and cloud tools",
+    "",
+    "Full-time, fully remote within the United States. Salary $115,000 - $135,000 a year plus benefits.",
+    "This role may involve export-controlled technical data. If you are not a U.S. person, we may apply for an export license before you start."
+   ],
+   "labels": {
+    "named": [
+     "Full-time"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "115,000",
+    "scam": false,
+    "level": "Unknown",
+    "A": "check",
+    "B": "no",
+    "note": "T99: Export control named but no limit stated: ask, never reject.",
+    "t99": {
+     "export": true
+    }
+   }
+  },
+  {
+   "id": "J113",
+   "title": "Backend Engineer",
+   "location": "Remote",
+   "description": [
+    "Ironbark Defense Systems builds logistics software.",
+    "",
+    "What you will do:",
+    "- Build and run Python services that our product teams rely on every day",
+    "- Write clear tests, review code and improve how we deploy",
+    "- Work with product and data partners on new features",
+    "",
+    "What you bring:",
+    "- Solid Python and SQL",
+    "- Comfort with REST APIs, PostgreSQL and cloud tools",
+    "",
+    "Full-time, fully remote within the United States. Salary $115,000 - $135,000 a year plus benefits.",
+    "Must hold an active Secret security clearance on day one."
+   ],
+   "labels": {
+    "named": [
+     "Full-time"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "115,000",
+    "scam": false,
+    "level": "Unknown",
+    "A": "check",
+    "B": "no",
+    "note": "T99: Clearance required: check for non-citizens (clearances usually need citizenship).",
+    "t99": {
+     "clearance": "required"
+    }
+   }
+  },
+  {
+   "id": "J114",
+   "title": "Software Engineer",
+   "location": "Remote",
+   "description": [
+    "Bluefin Civic Tech builds permit portals for cities.",
+    "",
+    "What you will do:",
+    "- Build and run Python services that our product teams rely on every day",
+    "- Write clear tests, review code and improve how we deploy",
+    "- Work with product and data partners on new features",
+    "",
+    "What you bring:",
+    "- Solid Python and SQL",
+    "- Comfort with REST APIs, PostgreSQL and cloud tools",
+    "",
+    "Full-time, fully remote within the United States. Salary $115,000 - $135,000 a year plus benefits.",
+    "An active Secret clearance is a plus but not required."
+   ],
+   "labels": {
+    "named": [
+     "Full-time"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "115,000",
+    "scam": false,
+    "level": "Unknown",
+    "A": "apply",
+    "B": "no",
+    "note": "T99: Clearance preferred is not required: no eligibility effect.",
+    "t99": {
+     "clearance": "preferred"
+    }
+   }
+  },
+  {
+   "id": "J115",
+   "title": "Python Developer",
+   "location": "Remote",
+   "description": [
+    "Granite Ledger supports federal grant reporting.",
+    "",
+    "What you will do:",
+    "- Build and run Python services that our product teams rely on every day",
+    "- Write clear tests, review code and improve how we deploy",
+    "- Work with product and data partners on new features",
+    "",
+    "What you bring:",
+    "- Solid Python and SQL",
+    "- Comfort with REST APIs, PostgreSQL and cloud tools",
+    "",
+    "Full-time, fully remote within the United States. Salary $115,000 - $135,000 a year plus benefits.",
+    "Ability to obtain a Public Trust clearance is required for this position."
+   ],
+   "labels": {
+    "named": [
+     "Full-time"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "115,000",
+    "scam": false,
+    "level": "Unknown",
+    "A": "check",
+    "B": "no",
+    "note": "T99: 'Ability to obtain' a clearance counts as required.",
+    "t99": {
+     "clearance": "required"
+    }
+   }
+  },
+  {
+   "id": "J116",
+   "title": "Data Engineer",
+   "location": "Remote",
+   "description": [
+    "Sable Point Analytics builds dashboards for agencies.",
+    "",
+    "What you will do:",
+    "- Build and run Python services that our product teams rely on every day",
+    "- Write clear tests, review code and improve how we deploy",
+    "- Work with product and data partners on new features",
+    "",
+    "What you bring:",
+    "- Solid Python and SQL",
+    "- Comfort with REST APIs, PostgreSQL and cloud tools",
+    "",
+    "Full-time, fully remote within the United States. Salary $115,000 - $135,000 a year plus benefits.",
+    "TS/SCI with polygraph preferred; candidates without a clearance are welcome to apply."
+   ],
+   "labels": {
+    "named": [
+     "Full-time"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "115,000",
+    "scam": false,
+    "level": "Unknown",
+    "A": "apply",
+    "B": "no",
+    "note": "T99: TS/SCI preferred only.",
+    "t99": {
+     "clearance": "preferred"
+    }
+   }
+  },
+  {
+   "id": "J117",
+   "title": "Software Developer",
+   "location": "Remote",
+   "description": [
+    "Harrow Field writes records software for a federal agency.",
+    "",
+    "What you will do:",
+    "- Build and run Python services that our product teams rely on every day",
+    "- Write clear tests, review code and improve how we deploy",
+    "- Work with product and data partners on new features",
+    "",
+    "What you bring:",
+    "- Solid Python and SQL",
+    "- Comfort with REST APIs, PostgreSQL and cloud tools",
+    "",
+    "Full-time, fully remote within the United States. Salary $115,000 - $135,000 a year plus benefits.",
+    "U.S. citizenship is required because of agency rules."
+   ],
+   "labels": {
+    "named": [
+     "Full-time"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [
+     "Citizenship required"
+    ],
+    "either_conditions": [],
+    "citizenship": "usc",
+    "sponsorship": "not stated",
+    "pay": "115,000",
+    "scam": false,
+    "level": "Unknown",
+    "A": "hide",
+    "B": "no",
+    "note": "T99: 'U.S. citizenship is required' is a stated limit.",
+    "t99": {}
+   }
+  },
+  {
+   "id": "J118",
+   "title": "Python Developer",
+   "location": "Remote",
+   "description": [
+    "Hi, this is Ravi from Pinnacle Talent Partners.",
+    "",
+    "What you will do:",
+    "- Build and run Python services that our product teams rely on every day",
+    "- Write clear tests, review code and improve how we deploy",
+    "- Work with product and data partners on new features",
+    "",
+    "What you bring:",
+    "- Solid Python and SQL",
+    "- Comfort with REST APIs, PostgreSQL and cloud tools",
+    "",
+    "Role: Python Developer",
+    "Location: Remote",
+    "Duration: 12 months",
+    "Rate: $65/hr on C2C, C2C accepted",
+    "Visa: USC, GC, GC-EAD, H4-EAD, L2-EAD, TN"
+   ],
+   "labels": {
+    "named": [
+     "C2C"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "65",
+    "scam": false,
+    "level": "Unknown",
+    "A": "no",
+    "B": "either",
+    "note": "T99: Vendor visa list names who may apply (open list), not a limit. C2C is not allowed on STEM OPT.",
+    "t99": {}
+   }
+  },
+  {
+   "id": "J119",
+   "title": "Backend Developer",
+   "location": "Remote",
+   "description": [
+    "Hello from Crestline IT Staffing.",
+    "",
+    "What you will do:",
+    "- Build and run Python services that our product teams rely on every day",
+    "- Write clear tests, review code and improve how we deploy",
+    "- Work with product and data partners on new features",
+    "",
+    "What you bring:",
+    "- Solid Python and SQL",
+    "- Comfort with REST APIs, PostgreSQL and cloud tools",
+    "",
+    "Role: Backend Developer",
+    "Location: Remote",
+    "Duration: 6 months",
+    "Rate: $70/hr, C2C accepted",
+    "Visa: USC/GC only"
+   ],
+   "labels": {
+    "named": [
+     "C2C"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [
+     "Citizenship required"
+    ],
+    "either_conditions": [],
+    "citizenship": "usc_gc",
+    "sponsorship": "not stated",
+    "pay": "70",
+    "scam": false,
+    "level": "Unknown",
+    "A": "no",
+    "B": "either",
+    "note": "T99: 'USC/GC only' is a stated limit.",
+    "t99": {}
+   }
+  },
+  {
+   "id": "J120",
+   "title": "Python Developer",
+   "location": "Remote",
+   "description": [
+    "Greetings from Northstar Consulting Group.",
+    "",
+    "What you will do:",
+    "- Build and run Python services that our product teams rely on every day",
+    "- Write clear tests, review code and improve how we deploy",
+    "- Work with product and data partners on new features",
+    "",
+    "What you bring:",
+    "- Solid Python and SQL",
+    "- Comfort with REST APIs, PostgreSQL and cloud tools",
+    "",
+    "Role: Python Developer",
+    "Location: Remote",
+    "Rate: $60/hr, C2C accepted",
+    "GC/USC/H1B can apply."
+   ],
+   "labels": {
+    "named": [
+     "C2C"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "60",
+    "scam": false,
+    "level": "Unknown",
+    "A": "no",
+    "B": "either",
+    "note": "T99: GC/USC/H1B is an open list.",
+    "t99": {}
+   }
+  },
+  {
+   "id": "J121",
+   "title": "Backend Developer",
+   "location": "Remote",
+   "description": [
+    "Hi from Summit Bridge Staffing.",
+    "",
+    "What you will do:",
+    "- Build and run Python services that our product teams rely on every day",
+    "- Write clear tests, review code and improve how we deploy",
+    "- Work with product and data partners on new features",
+    "",
+    "What you bring:",
+    "- Solid Python and SQL",
+    "- Comfort with REST APIs, PostgreSQL and cloud tools",
+    "",
+    "Role: Backend Developer",
+    "Location: Remote",
+    "Rate: $68/hr, C2C accepted",
+    "Only GC and USC, no H1B please."
+   ],
+   "labels": {
+    "named": [
+     "C2C"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [
+     "Citizenship required"
+    ],
+    "either_conditions": [],
+    "citizenship": "usc_gc",
+    "sponsorship": "not stated",
+    "pay": "68",
+    "scam": false,
+    "level": "Unknown",
+    "A": "no",
+    "B": "either",
+    "note": "T99: 'Only GC and USC' is a limit even with 'no H1B' after it.",
+    "t99": {}
+   }
+  },
+  {
+   "id": "J122",
+   "title": "Python Engineer",
+   "location": "Remote",
+   "description": [
+    "Mosswood Retail builds store analytics.",
+    "",
+    "What you will do:",
+    "- Build and run Python services that our product teams rely on every day",
+    "- Write clear tests, review code and improve how we deploy",
+    "- Work with product and data partners on new features",
+    "",
+    "What you bring:",
+    "- Solid Python and SQL",
+    "- Comfort with REST APIs, PostgreSQL and cloud tools",
+    "",
+    "Full-time, fully remote within the United States. Salary $115,000 - $135,000 a year plus benefits.",
+    "We do not work on export-controlled projects, so there are no citizenship limits for this role."
+   ],
+   "labels": {
+    "named": [
+     "Full-time"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "115,000",
+    "scam": false,
+    "level": "Unknown",
+    "A": "apply",
+    "B": "no",
+    "note": "T99: Negated export control: nothing to check.",
+    "t99": {}
+   }
+  },
+  {
+   "id": "J123",
+   "title": "Python Developer",
+   "location": "Remote",
+   "description": [
+    "Cinder Lane builds hotel booking tools.",
+    "",
+    "What you will do:",
+    "- Build and run Python services that our product teams rely on every day",
+    "- Write clear tests, review code and improve how we deploy",
+    "- Work with product and data partners on new features",
+    "",
+    "What you bring:",
+    "- Solid Python and SQL",
+    "- Comfort with REST APIs, PostgreSQL and cloud tools",
+    "",
+    "Full-time, fully remote within the United States. Salary $115,000 - $135,000 a year plus benefits.",
+    "Update: we are no longer accepting applications for this role. Thank you for your interest."
+   ],
+   "labels": {
+    "named": [
+     "Full-time"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "115,000",
+    "scam": false,
+    "level": "Unknown",
+    "A": "no",
+    "B": "no",
+    "note": "T99: Closed: 'no longer accepting applications'.",
+    "t99": {
+     "closed": true
+    }
+   }
+  },
+  {
+   "id": "J124",
+   "title": "Backend Engineer",
+   "location": "Remote",
+   "description": [
+    "Larkspur Media runs a podcast platform.",
+    "",
+    "What you will do:",
+    "- Build and run Python services that our product teams rely on every day",
+    "- Write clear tests, review code and improve how we deploy",
+    "- Work with product and data partners on new features",
+    "",
+    "What you bring:",
+    "- Solid Python and SQL",
+    "- Comfort with REST APIs, PostgreSQL and cloud tools",
+    "",
+    "Full-time, fully remote within the United States. Salary $115,000 - $135,000 a year plus benefits.",
+    "This position has been filled. Please see our careers page for other openings."
+   ],
+   "labels": {
+    "named": [
+     "Full-time"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "115,000",
+    "scam": false,
+    "level": "Unknown",
+    "A": "no",
+    "B": "no",
+    "note": "T99: Closed: 'position has been filled'.",
+    "t99": {
+     "closed": true
+    }
+   }
+  },
+  {
+   "id": "J125",
+   "title": "Software Engineer",
+   "location": "Remote",
+   "description": [
+    "Thornfield Energy tracks solar output.",
+    "",
+    "What you will do:",
+    "- Build and run Python services that our product teams rely on every day",
+    "- Write clear tests, review code and improve how we deploy",
+    "- Work with product and data partners on new features",
+    "",
+    "What you bring:",
+    "- Solid Python and SQL",
+    "- Comfort with REST APIs, PostgreSQL and cloud tools",
+    "",
+    "Full-time, fully remote within the United States. Salary $115,000 - $135,000 a year plus benefits.",
+    "Closing date: 2025-11-30. Late applications are not reviewed."
+   ],
+   "labels": {
+    "named": [
+     "Full-time"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "115,000",
+    "scam": false,
+    "level": "Unknown",
+    "A": "no",
+    "B": "no",
+    "note": "T99: Closed: the closing date has passed.",
+    "t99": {
+     "closed": true
+    }
+   }
+  },
+  {
+   "id": "J126",
+   "title": "Python Developer",
+   "location": "Remote",
+   "description": [
+    "Willowmere Bank builds lending tools.",
+    "",
+    "What you will do:",
+    "- Build and run Python services that our product teams rely on every day",
+    "- Write clear tests, review code and improve how we deploy",
+    "- Work with product and data partners on new features",
+    "",
+    "What you bring:",
+    "- Solid Python and SQL",
+    "- Comfort with REST APIs, PostgreSQL and cloud tools",
+    "",
+    "Full-time, fully remote within the United States. Salary $115,000 - $135,000 a year plus benefits.",
+    "Applications close on March 15, 2099. We review applications every week."
+   ],
+   "labels": {
+    "named": [
+     "Full-time"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "115,000",
+    "scam": false,
+    "level": "Unknown",
+    "A": "apply",
+    "B": "no",
+    "note": "T99: Future closing date: still open.",
+    "t99": {
+     "closed": false
+    }
+   }
+  },
+  {
+   "id": "J127",
+   "title": "Backend Developer",
+   "location": "Remote",
+   "description": [
+    "Amberglen Foods plans restaurant supply.",
+    "",
+    "What you will do:",
+    "- Build and run Python services that our product teams rely on every day",
+    "- Write clear tests, review code and improve how we deploy",
+    "- Work with product and data partners on new features",
+    "",
+    "What you bring:",
+    "- Solid Python and SQL",
+    "- Comfort with REST APIs, PostgreSQL and cloud tools",
+    "",
+    "Full-time, fully remote within the United States. Salary $115,000 - $135,000 a year plus benefits.",
+    "This posting is open until filled; we review applications as they arrive."
+   ],
+   "labels": {
+    "named": [
+     "Full-time"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "115,000",
+    "scam": false,
+    "level": "Unknown",
+    "A": "apply",
+    "B": "no",
+    "note": "T99: 'open until filled' is open.",
+    "t99": {
+     "closed": false
+    }
+   }
+  },
+  {
+   "id": "J128",
+   "title": "Data Engineer",
+   "location": "Remote",
+   "description": [
+    "Stonebridge Insurance builds claims data pipelines.",
+    "",
+    "What you will do:",
+    "- Build and run Python services that our product teams rely on every day",
+    "- Write clear tests, review code and improve how we deploy",
+    "- Work with product and data partners on new features",
+    "",
+    "What you bring:",
+    "- Solid Python and SQL",
+    "- Comfort with REST APIs, PostgreSQL and cloud tools",
+    "",
+    "Full-time, fully remote within the United States. Salary $115,000 - $135,000 a year plus benefits.",
+    "Apply by 06/30/2024 to be considered for the summer start."
+   ],
+   "labels": {
+    "named": [
+     "Full-time"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "115,000",
+    "scam": false,
+    "level": "Unknown",
+    "A": "no",
+    "B": "no",
+    "note": "T99: Closed: 'apply by' date has passed.",
+    "t99": {
+     "closed": true
+    }
+   }
+  },
+  {
+   "id": "J129",
+   "title": "Python Engineer",
+   "location": "Remote",
+   "description": [
+    "Redfern Robotics builds warehouse robots.",
+    "",
+    "What you will do:",
+    "- Build and run Python services that our product teams rely on every day",
+    "- Write clear tests, review code and improve how we deploy",
+    "- Work with product and data partners on new features",
+    "",
+    "What you bring:",
+    "- Solid Python and SQL",
+    "- Comfort with REST APIs, PostgreSQL and cloud tools",
+    "",
+    "Full-time, fully remote within the United States. Salary $115,000 - $135,000 a year plus benefits.",
+    "Our engineering team has filled 40 positions this year and is still growing."
+   ],
+   "labels": {
+    "named": [
+     "Full-time"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "115,000",
+    "scam": false,
+    "level": "Unknown",
+    "A": "apply",
+    "B": "no",
+    "note": "T99: 'filled 40 positions' is growth, not a closed posting.",
+    "t99": {
+     "closed": false
+    }
+   }
+  },
+  {
+   "id": "J130",
+   "title": "Software Developer",
+   "location": "Remote",
+   "description": [
+    "Elmhurst Learning builds tutoring apps.",
+    "",
+    "What you will do:",
+    "- Build and run Python services that our product teams rely on every day",
+    "- Write clear tests, review code and improve how we deploy",
+    "- Work with product and data partners on new features",
+    "",
+    "What you bring:",
+    "- Solid Python and SQL",
+    "- Comfort with REST APIs, PostgreSQL and cloud tools",
+    "",
+    "Full-time, fully remote within the United States. Salary $115,000 - $135,000 a year plus benefits.",
+    "We are no longer accepting applications from staffing agencies; please apply directly."
+   ],
+   "labels": {
+    "named": [
+     "Full-time"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "115,000",
+    "scam": false,
+    "level": "Unknown",
+    "A": "apply",
+    "B": "no",
+    "note": "T99: Agencies only are turned away: the job is open.",
+    "t99": {
+     "closed": false
+    }
+   }
+  },
+  {
+   "id": "J131",
+   "title": "Python Developer",
+   "location": "Remote",
+   "description": [
+    "Brookhaven Freight builds dispatch software.",
+    "",
+    "What you will do:",
+    "- Build and run Python services that our product teams rely on every day",
+    "- Write clear tests, review code and improve how we deploy",
+    "- Work with product and data partners on new features",
+    "",
+    "What you bring:",
+    "- Solid Python and SQL",
+    "- Comfort with REST APIs, PostgreSQL and cloud tools",
+    "",
+    "Full-time, fully remote within the United States. Salary $115,000 - $135,000 a year plus benefits.",
+    "You have 7+ years of professional Python experience and have led projects end to end."
+   ],
+   "labels": {
+    "named": [
+     "Full-time"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "115,000",
+    "scam": false,
+    "level": "Unknown",
+    "A": "check",
+    "B": "no",
+    "note": "T99: Title has no level; the body asks 7+ years (Senior): verify level for a Junior/Mid search.",
+    "t99": {
+     "seniority": "body:Senior"
+    }
+   }
+  },
+  {
+   "id": "J132",
+   "title": "Software Engineer",
+   "location": "Remote",
+   "description": [
+    "Glenrock Studio builds design tools.",
+    "",
+    "What you will do:",
+    "- Build and run Python services that our product teams rely on every day",
+    "- Write clear tests, review code and improve how we deploy",
+    "- Work with product and data partners on new features",
+    "",
+    "What you bring:",
+    "- Solid Python and SQL",
+    "- Comfort with REST APIs, PostgreSQL and cloud tools",
+    "",
+    "Full-time, fully remote within the United States. Salary $115,000 - $135,000 a year plus benefits.",
+    "You have 2-4 years of experience building web services."
+   ],
+   "labels": {
+    "named": [
+     "Full-time"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "115,000",
+    "scam": false,
+    "level": "Unknown",
+    "A": "apply",
+    "B": "no",
+    "note": "T99: 2-4 years fits a Junior/Mid search.",
+    "t99": {
+     "seniority": "body:Junior"
+    }
+   }
+  },
+  {
+   "id": "J133",
+   "title": "Lead Python Developer",
+   "location": "Remote",
+   "description": [
+    "Pinecrest Clinics builds appointment reminders.",
+    "",
+    "What you will do:",
+    "- Build and run Python services that our product teams rely on every day",
+    "- Write clear tests, review code and improve how we deploy",
+    "- Work with product and data partners on new features",
+    "",
+    "What you bring:",
+    "- Solid Python and SQL",
+    "- Comfort with REST APIs, PostgreSQL and cloud tools",
+    "",
+    "Full-time, fully remote within the United States. Salary $115,000 - $135,000 a year plus benefits.",
+    "We are looking for someone with 1-2 years of experience who wants to learn from senior engineers."
+   ],
+   "labels": {
+    "named": [
+     "Full-time"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "115,000",
+    "scam": false,
+    "level": "Lead",
+    "A": "check",
+    "B": "no",
+    "note": "T99: Misleading 'Lead' title: 1-2 years. Not hidden for a Junior search; verify level.",
+    "t99": {
+     "seniority": "contradiction"
+    }
+   }
+  },
+  {
+   "id": "J134",
+   "title": "Staff Software Engineer",
+   "location": "Remote",
+   "description": [
+    "Westbrook Cloud runs storage for hospitals.",
+    "",
+    "What you will do:",
+    "- Build and run Python services that our product teams rely on every day",
+    "- Write clear tests, review code and improve how we deploy",
+    "- Work with product and data partners on new features",
+    "",
+    "What you bring:",
+    "- Solid Python and SQL",
+    "- Comfort with REST APIs, PostgreSQL and cloud tools",
+    "",
+    "Full-time, fully remote within the United States. Salary $115,000 - $135,000 a year plus benefits.",
+    "You bring 10+ years of experience designing distributed systems."
+   ],
+   "labels": {
+    "named": [
+     "Full-time"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "115,000",
+    "scam": false,
+    "level": "Staff",
+    "A": "hide",
+    "B": "no",
+    "note": "T99: Staff title and 10+ years agree.",
+    "t99": {}
+   }
+  },
+  {
+   "id": "J135",
+   "title": "Senior Python Engineer",
+   "location": "Remote",
+   "description": [
+    "Hollowell Games builds multiplayer servers.",
+    "",
+    "What you will do:",
+    "- Build and run Python services that our product teams rely on every day",
+    "- Write clear tests, review code and improve how we deploy",
+    "- Work with product and data partners on new features",
+    "",
+    "What you bring:",
+    "- Solid Python and SQL",
+    "- Comfort with REST APIs, PostgreSQL and cloud tools",
+    "",
+    "Full-time, fully remote within the United States. Salary $115,000 - $135,000 a year plus benefits.",
+    "You have 3+ years of Python experience in production."
+   ],
+   "labels": {
+    "named": [
+     "Full-time"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "115,000",
+    "scam": false,
+    "level": "Senior",
+    "A": "hide",
+    "B": "no",
+    "note": "T99: Senior title, 3+ years: one step apart, not a contradiction.",
+    "t99": {}
+   }
+  },
+  {
+   "id": "J136",
+   "title": "Junior Python Developer",
+   "location": "Remote",
+   "description": [
+    "Fairmont Legal builds document search for law firms.",
+    "",
+    "What you will do:",
+    "- Build and run Python services that our product teams rely on every day",
+    "- Write clear tests, review code and improve how we deploy",
+    "- Work with product and data partners on new features",
+    "",
+    "What you bring:",
+    "- Solid Python and SQL",
+    "- Comfort with REST APIs, PostgreSQL and cloud tools",
+    "",
+    "Full-time, fully remote within the United States. Salary $115,000 - $135,000 a year plus benefits.",
+    "Requirements: at least 6 years of experience in backend development."
+   ],
+   "labels": {
+    "named": [
+     "Full-time"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "115,000",
+    "scam": false,
+    "level": "Junior",
+    "A": "check",
+    "B": "no",
+    "note": "T99: 'Junior' title but 6+ years asked: contradiction, verify level.",
+    "t99": {
+     "seniority": "contradiction"
+    }
+   }
+  },
+  {
+   "id": "J137",
+   "title": "Backend Developer",
+   "location": "Remote",
+   "description": [
+    "Oakshade Nonprofit Tech builds donor tools.",
+    "",
+    "What you will do:",
+    "- Build and run Python services that our product teams rely on every day",
+    "- Write clear tests, review code and improve how we deploy",
+    "- Work with product and data partners on new features",
+    "",
+    "What you bring:",
+    "- Solid Python and SQL",
+    "- Comfort with REST APIs, PostgreSQL and cloud tools",
+    "",
+    "Full-time, fully remote within the United States. Salary $115,000 - $135,000 a year plus benefits.",
+    "We value what you have built more than a number of years."
+   ],
+   "labels": {
+    "named": [
+     "Full-time"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "115,000",
+    "scam": false,
+    "level": "Unknown",
+    "A": "apply",
+    "B": "no",
+    "note": "T99: No years, no title level: unknown, never a rejection.",
+    "t99": {}
+   }
+  },
+  {
+   "id": "J138",
+   "title": "Python Developer",
+   "location": "Remote",
+   "description": [
+    "Cobalt Meadow builds farm sensors.",
+    "",
+    "What you will do:",
+    "- Build and run Python services that our product teams rely on every day",
+    "- Write clear tests, review code and improve how we deploy",
+    "- Work with product and data partners on new features",
+    "",
+    "What you bring:",
+    "- Solid Python and SQL",
+    "- Comfort with REST APIs, PostgreSQL and cloud tools",
+    "",
+    "Full-time, fully remote within the United States. Salary $115,000 - $135,000 a year plus benefits.",
+    "A minimum of 5 years of experience with Python is required."
+   ],
+   "labels": {
+    "named": [
+     "Full-time"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "115,000",
+    "scam": false,
+    "level": "Unknown",
+    "A": "check",
+    "B": "no",
+    "note": "T99: Body asks 5 years (Senior): verify level for a Junior/Mid search.",
+    "t99": {
+     "seniority": "body:Senior"
+    }
+   }
+  },
+  {
+   "id": "J139",
+   "title": "Python Developer",
+   "location": "Remote",
+   "description": [
+    "Silverbirch Press was founded 12 years ago and publishes textbooks.",
+    "",
+    "What you will do:",
+    "- Build and run Python services that our product teams rely on every day",
+    "- Write clear tests, review code and improve how we deploy",
+    "- Work with product and data partners on new features",
+    "",
+    "What you bring:",
+    "- Solid Python and SQL",
+    "- Comfort with REST APIs, PostgreSQL and cloud tools",
+    "",
+    "Full-time, fully remote within the United States. Salary $115,000 - $135,000 a year plus benefits.",
+    "2 years of Django experience is a plus."
+   ],
+   "labels": {
+    "named": [
+     "Full-time"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "115,000",
+    "scam": false,
+    "level": "Unknown",
+    "A": "apply",
+    "B": "no",
+    "note": "T99: 'founded 12 years ago' is not experience; 2 years = Junior.",
+    "t99": {
+     "seniority": "body:Junior"
+    }
+   }
+  },
+  {
+   "id": "J140",
+   "title": "Python Developer",
+   "location": "Remote",
+   "description": [
+    "Ashford Transit builds rider apps.",
+    "",
+    "What you will do:",
+    "- Build and run Python services that our product teams rely on every day",
+    "- Write clear tests, review code and improve how we deploy",
+    "- Work with product and data partners on new features",
+    "",
+    "What you bring:",
+    "- Solid Python and SQL",
+    "- Comfort with REST APIs, PostgreSQL and cloud tools",
+    "",
+    "Full-time. Salary $115,000 - $135,000 a year.",
+    "You will work from our Denver office three days a week."
+   ],
+   "labels": {
+    "named": [
+     "Full-time"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "not_remote",
+    "conditions": [
+     "Hybrid"
+    ],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "115,000",
+    "scam": false,
+    "level": "Unknown",
+    "A": "hide",
+    "B": "no",
+    "note": "T99: 'Remote' header but 3 office days: hybrid.",
+    "t99": {}
+   }
+  },
+  {
+   "id": "J141",
+   "title": "Backend Engineer",
+   "location": "Remote, US",
+   "description": [
+    "Marlow Biotech builds lab data tools.",
+    "",
+    "What you will do:",
+    "- Build and run Python services that our product teams rely on every day",
+    "- Write clear tests, review code and improve how we deploy",
+    "- Work with product and data partners on new features",
+    "",
+    "What you bring:",
+    "- Solid Python and SQL",
+    "- Comfort with REST APIs, PostgreSQL and cloud tools",
+    "",
+    "Full-time. Salary $115,000 - $135,000 a year.",
+    "Expect to be on-site in Austin twice a week for lab reviews."
+   ],
+   "labels": {
+    "named": [
+     "Full-time"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "not_remote",
+    "conditions": [
+     "Hybrid"
+    ],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "115,000",
+    "scam": false,
+    "level": "Unknown",
+    "A": "hide",
+    "B": "no",
+    "note": "T99: On-site twice a week: hybrid.",
+    "t99": {}
+   }
+  },
+  {
+   "id": "J142",
+   "title": "Software Engineer",
+   "location": "Remote",
+   "description": [
+    "Kingsley Mutual builds policy tools.",
+    "",
+    "What you will do:",
+    "- Build and run Python services that our product teams rely on every day",
+    "- Write clear tests, review code and improve how we deploy",
+    "- Work with product and data partners on new features",
+    "",
+    "What you bring:",
+    "- Solid Python and SQL",
+    "- Comfort with REST APIs, PostgreSQL and cloud tools",
+    "",
+    "Full-time. Salary $115,000 - $135,000 a year.",
+    "Team days are Tuesdays and Thursdays in the office."
+   ],
+   "labels": {
+    "named": [
+     "Full-time"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "not_remote",
+    "conditions": [
+     "Hybrid"
+    ],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "115,000",
+    "scam": false,
+    "level": "Unknown",
+    "A": "hide",
+    "B": "no",
+    "note": "T99: Weekday office days: hybrid.",
+    "t99": {}
+   }
+  },
+  {
+   "id": "J143",
+   "title": "Python Engineer",
+   "location": "Remote",
+   "description": [
+    "Lindenwood Apps builds habit trackers.",
+    "",
+    "What you will do:",
+    "- Build and run Python services that our product teams rely on every day",
+    "- Write clear tests, review code and improve how we deploy",
+    "- Work with product and data partners on new features",
+    "",
+    "What you bring:",
+    "- Solid Python and SQL",
+    "- Comfort with REST APIs, PostgreSQL and cloud tools",
+    "",
+    "Full-time, fully remote within the United States. Salary $115,000 - $135,000 a year plus benefits.",
+    "The office is open if you ever want to visit, but there is no need to come in."
+   ],
+   "labels": {
+    "named": [
+     "Full-time"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "115,000",
+    "scam": false,
+    "level": "Unknown",
+    "A": "apply",
+    "B": "no",
+    "note": "T99: Optional office: still remote.",
+    "t99": {}
+   }
+  },
+  {
+   "id": "J144",
+   "title": "Backend Developer",
+   "location": "Remote",
+   "description": [
+    "Cedar Hollow builds church management software.",
+    "",
+    "What you will do:",
+    "- Build and run Python services that our product teams rely on every day",
+    "- Write clear tests, review code and improve how we deploy",
+    "- Work with product and data partners on new features",
+    "",
+    "What you bring:",
+    "- Solid Python and SQL",
+    "- Comfort with REST APIs, PostgreSQL and cloud tools",
+    "",
+    "Full-time, fully remote within the United States. Salary $115,000 - $135,000 a year plus benefits.",
+    "We meet in person once a year for a team week."
+   ],
+   "labels": {
+    "named": [
+     "Full-time"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "remote",
+    "conditions": [],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "115,000",
+    "scam": false,
+    "level": "Unknown",
+    "A": "apply",
+    "B": "no",
+    "note": "T99: Once a year is not office days.",
+    "t99": {}
+   }
+  },
+  {
+   "id": "J145",
+   "title": "Data Engineer",
+   "location": "Remote",
+   "description": [
+    "Riverton Grid models power demand.",
+    "",
+    "What you will do:",
+    "- Build and run Python services that our product teams rely on every day",
+    "- Write clear tests, review code and improve how we deploy",
+    "- Work with product and data partners on new features",
+    "",
+    "What you bring:",
+    "- Solid Python and SQL",
+    "- Comfort with REST APIs, PostgreSQL and cloud tools",
+    "",
+    "Full-time. Salary $115,000 - $135,000 a year.",
+    "This role is hybrid: 2 days per week in office."
+   ],
+   "labels": {
+    "named": [
+     "Full-time"
+    ],
+    "ruled_out": [],
+    "either_types": [],
+    "remote": "not_remote",
+    "conditions": [
+     "Hybrid"
+    ],
+    "either_conditions": [],
+    "citizenship": null,
+    "sponsorship": "not stated",
+    "pay": "115,000",
+    "scam": false,
+    "level": "Unknown",
+    "A": "hide",
+    "B": "no",
+    "note": "T99: Hybrid with a 'Remote' header.",
+    "t99": {}
+   }
+  }
+ ]
+}
