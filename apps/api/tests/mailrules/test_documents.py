@@ -134,3 +134,46 @@ def test_e4_idioms_and_spellings_still_count_as_requests(text: str, item: str) -
 def test_e4_a_negation_of_the_ask_itself_is_not_a_request(text: str) -> None:
     m = Message(sender="Raj <raj@techsmart.example>", subject="Profile", text=text)
     assert find_document_requests(m) == []
+
+
+ROUTED_ELSEWHERE = [
+    "No need to send your SSN, just enter it in the secure form.",
+    "Never email your SSN; key it into Workday.",
+    "No need to send your passport. A photo of it in the HR form works.",
+    "Do not send your SSN. Our HR team will call you to collect it.",
+    "Do not send your SSN here. Use the form: https://x.example/f",
+    "Don't send your SSN; the vendor collects it.",
+]
+REAL_NEGATIONS = [
+    "We do not need your SSN.",
+    "We never ask for your SSN.",
+    "We never ask for your bank details.",
+    "No need to send your SSN.",
+    "Do not send your passport copy.",
+    "We do not require your passport.",
+]
+
+
+@pytest.mark.parametrize("line", ROUTED_ELSEWHERE + REAL_NEGATIONS)
+def test_e4_any_mention_of_an_id_item_means_no_draft(line: str) -> None:
+    m = Message(
+        sender="Priya <priya@quickhire.example>",
+        subject="Data Engineer opportunity",
+        text=f"I came across your profile. Are you open to a Data Engineer role? {line}",
+    )
+    allowed, reason = may_draft(m)
+    assert allowed is False
+    assert "mentions your" in reason
+    assert "answer this one yourself" in reason
+
+
+@pytest.mark.parametrize(
+    "line", ["Work authorization: USC/GC only.", "Share your social media profile if you like."]
+)
+def test_e4_words_that_are_not_id_items_still_get_a_draft(line: str) -> None:
+    m = Message(
+        sender="Priya <priya@quickhire.example>",
+        subject="Data Engineer opportunity",
+        text=f"I came across your profile. Are you open to a Data Engineer role? {line}",
+    )
+    assert may_draft(m)[0] is True

@@ -114,22 +114,45 @@ class DocumentRequest:
 def find_document_requests(message: Message) -> list[DocumentRequest]:
     """Every kind of paper the mail asks for, once each, with a quote. Reads the subject, the
     plain and HTML bodies, hidden parts and quoted history, with look-alike letters folded."""
+    return _scan(message)[0]
+
+
+def find_document_mentions(message: Message) -> list[DocumentRequest]:
+    """Every kind of paper the mail names at all, asked for or not ("we never ask for your
+    SSN" names it too). A status word alone ("Visa: USC/GC") is not a mention of a paper."""
+    return _scan(message)[1]
+
+
+# Words that name a work status as often as a paper: a mention only with an ask or a copy word.
+_STATUS_WORDS = frozenset({"visa", "green_card", "ead"})
+
+
+def _scan(message: Message) -> tuple[list[DocumentRequest], list[DocumentRequest]]:
     original = all_text(message)
     text = original.translate(_NORMAL)
-    found: dict[str, DocumentRequest] = {}
+    requests: dict[str, DocumentRequest] = {}
+    mentions: dict[str, DocumentRequest] = {}
     for m in _ITEMS.finditer(text):
         item = str(m.lastgroup)
-        if item not in found and _is_request(text, m, item in _WITH_ASK):
-            found[item] = DocumentRequest(item, quote(original, m.start(), m.end()))
-    return list(found.values())
+        if item in requests:
+            continue
+        before = _lead_in(text, m.start())
+        asked = item in _ALWAYS or _asked_for(text, m, before)
+        found = DocumentRequest(item, quote(original, m.start(), m.end()))
+        if asked or item not in _STATUS_WORDS:
+            mentions.setdefault(item, found)
+        if asked and not _cancelled(text, m, before):
+            requests[item] = found
+    return list(requests.values()), list(mentions.values())
 
 
-def _is_request(text: str, m: re.Match[str], needs_ask: bool) -> bool:
-    before = _lead_in(text, m.start())
-    if _negated(_CLAUSE_MARK.split(before)[-1]) or _NEGATED_AFTER.match(text, m.end()):
-        return _asked_again(text, m, before)
-    if not needs_ask:
-        return True
+def _cancelled(text: str, m: re.Match[str], before: str) -> bool:
+    negated = _negated(_CLAUSE_MARK.split(before)[-1]) or _NEGATED_AFTER.match(text, m.end())
+    return bool(negated) and not _asked_again(text, m, before)
+
+
+def _asked_for(text: str, m: re.Match[str], before: str) -> bool:
+    """An ask word in the sentence, or a copy word next to the item."""
     low = max(0, m.start() - 30)
     line_start = max(text.rfind("\n", low, m.start()) + 1, low)
     line_end = text.find("\n", m.end(), m.end() + 30)
