@@ -23,5 +23,20 @@
       "act": null,
       "source": "Your school's DSO"
     }
+  },
+  "unemployment": {
+    "opt_limit": 90,
+    "total_limit": 150,
+    "warn_before": [
+      30,
+      15,
+      5
+    ],
+    "not_work_on_stem": [
+      "c2c",
+      "1099"
+    ],
+    "source": "CareerOS book idea/people.md (Indiana University OIS and Boston University ISSO STEM OPT pages); not re-read 2026-12-09",
+    "note": "Your estimate, counted from the contracts in Money. Your DSO's SEVIS count is official: type it here and it wins."
   }
 }

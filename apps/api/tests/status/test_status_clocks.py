@@ -130,3 +130,118 @@ def test_l1_a_typed_sevis_count_wins_and_only_later_days_are_added() -> None:
     # The DSO said 30 days as of 30 Jun; 1 to 10 Jul adds 10 more.
     sevis = (30, date(2027, 6, 30))
     assert clocks.days_without_work(start, date(2027, 7, 10), worked=[], sevis=sevis) == 40
+
+
+UNEMPLOYMENT = f"{URL}/unemployment"
+
+
+def opt_from(client, days_ago: int, **extra: object):  # type: ignore[no-untyped-def]
+    start = today() - timedelta(days=days_ago)
+    body = {"opt_start": start.isoformat(), "consent": True, **extra}
+    return client.put(UNEMPLOYMENT, json=body)
+
+
+def contract(client, tax_term: str, starts: date):  # type: ignore[no-untyped-def]
+    offer = client.post(
+        "/api/v1/offers",
+        json={
+            "tax_term": tax_term,
+            "rate_amount": "70",
+            "start_date": starts.isoformat(),
+            "duration_months": 6,
+        },
+    ).json()
+    made = client.post(
+        f"/api/v1/offers/{offer['id']}/accept", json={}, headers={"Idempotency-Key": str(uuid7())}
+    )
+    assert made.status_code == 201, made.text
+
+
+def test_l1_the_opt_counter_needs_the_ok_and_counts_from_the_start_day(world: World) -> None:
+    with signed_in_client(fresh_email()) as client:
+        refused = client.put(
+            UNEMPLOYMENT, json={"opt_start": today().isoformat(), "consent": False}
+        )
+        saved = opt_from(client, 9)
+        counter = client.get(URL).json()["unemployment"]
+    assert refused.status_code == 422
+    assert saved.status_code == 200, saved.text
+    assert (counter["days_used"], counter["limit"], counter["days_left"]) == (10, 90, 80)
+    assert counter["from_sevis"] is False
+    assert counter["warning"] is None
+    assert counter["note"].startswith("Your estimate")
+
+
+def test_l1_stem_opt_raises_the_limit_to_150_and_the_dso_count_wins(world: World) -> None:
+    with signed_in_client(fresh_email()) as client:
+        later = (today() + timedelta(days=500)).isoformat()
+        client.put(f"{URL}/stem_opt_end", json={"ends_on": later, "consent": True})
+        yesterday = (today() - timedelta(days=1)).isoformat()
+        opt_from(client, 40, sevis_days=30, sevis_as_of=yesterday)
+        counter = client.get(URL).json()["unemployment"]
+        half = client.put(
+            UNEMPLOYMENT,
+            json={"opt_start": yesterday, "sevis_days": 3, "consent": True},
+        )
+    assert (counter["days_used"], counter["limit"], counter["from_sevis"]) == (31, 150, True)
+    assert half.status_code == 422  # a DSO count needs its "as of" date
+
+
+def test_l1_w2_work_counts_but_c2c_does_not_on_stem_opt(world: World) -> None:
+    with signed_in_client(fresh_email()) as client:
+        opt_end = today() - timedelta(days=15)
+        client.put(f"{URL}/opt_end", json={"ends_on": opt_end.isoformat(), "consent": True})
+        later = (today() + timedelta(days=500)).isoformat()
+        client.put(f"{URL}/stem_opt_end", json={"ends_on": later, "consent": True})
+        opt_from(client, 29)  # 30 days so far
+        contract(client, "c2c", today() - timedelta(days=19))
+        with_c2c = client.get(URL).json()["unemployment"]
+        contract(client, "w2", today() - timedelta(days=4))
+        with_w2 = client.get(URL).json()["unemployment"]
+    # C2C from day 11: counts as work only up to the OPT end (day 15), not on STEM OPT.
+    # 30 days - 5 C2C days on OPT = 25; a W2 job for the last 5 days takes off 5 more.
+    assert with_c2c["days_used"] == 25
+    assert with_w2["days_used"] == 20
+
+
+def test_l1_the_counter_warns_from_day_60_of_90(world: World) -> None:
+    with signed_in_client(fresh_email()) as client:
+        opt_from(client, 64)
+        counter = client.get(URL).json()["unemployment"]
+    assert counter["days_used"] == 65
+    assert counter["warning"] == "Day 65 of 90 without a job. Talk to your DSO now."
+
+
+def test_l1_the_counter_can_be_deleted_alone_or_with_everything(world: World) -> None:
+    with signed_in_client(fresh_email()) as client:
+        opt_from(client, 3)
+        alone = client.delete(UNEMPLOYMENT)
+        after_one = client.get(URL).json()["unemployment"]
+        opt_from(client, 3)
+        everything = client.delete(URL)
+        after_all = client.get(URL).json()["unemployment"]
+    assert (alone.status_code, everything.status_code) == (204, 204)
+    assert after_one is None
+    assert after_all is None
+
+
+def test_l1_the_opt_start_and_the_dso_count_are_sealed(world: World, admin_db: str) -> None:
+    with signed_in_client(fresh_email()) as client:
+        saved = client.put(
+            UNEMPLOYMENT,
+            json={
+                "opt_start": "2027-06-01",
+                "sevis_days": 42,
+                "sevis_as_of": "2027-07-01",
+                "consent": True,
+            },
+        )
+    assert saved.status_code == 200, saved.text
+    with psycopg.connect(admin_db, autocommit=True) as conn:
+        row = conn.execute(
+            "SELECT opt_start_enc, sevis_enc FROM status_unemployment WHERE id = %s",
+            (saved.json()["id"],),
+        ).fetchone()
+    assert row is not None
+    assert b"2027" not in bytes(row[0])
+    assert b"days" not in bytes(row[1])

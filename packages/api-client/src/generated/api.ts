@@ -2924,6 +2924,28 @@ export interface StatusDateIn {
 }
 
 /**
+ * Worked out on read. An estimate from the contracts in Money unless a DSO count was typed.
+ */
+export interface UnemploymentOut {
+  confirmed_at: string;
+  days_left: number;
+  days_used: number;
+  from_sevis: boolean;
+  id: string;
+  /** 90 on OPT; 150 in total once a STEM OPT end date is stored */
+  limit: number;
+  needs_confirm: boolean;
+  note: string;
+  opt_start: string;
+  sevis_as_of: string | null;
+  sevis_days: number | null;
+  source: string;
+  version: number;
+  /** From 30, 15 and 5 days before the limit */
+  warning: string | null;
+}
+
+/**
  * Worked out on read from the person's own dates; nothing here is stored.
  */
 export interface StatusOut {
@@ -2934,6 +2956,7 @@ export interface StatusOut {
   note: string;
   /** The rules were checked over 90 days ago */
   rules_may_have_changed: boolean;
+  unemployment?: UnemploymentOut | null;
 }
 
 export type TailorInStrength = typeof TailorInStrength[keyof typeof TailorInStrength];
@@ -3234,6 +3257,15 @@ export interface TokenOut {
   refresh_token: string;
   scope: string;
   token_type: string;
+}
+
+export interface UnemploymentIn {
+  consent: boolean;
+  opt_start: string;
+  /** The date that count is from */
+  sevis_as_of?: string | null;
+  /** Days without work as your DSO's SEVIS record says */
+  sevis_days?: number | null;
 }
 
 export type VendorDetailKind = typeof VendorDetailKind[keyof typeof VendorDetailKind] | null;
@@ -10212,6 +10244,156 @@ export function useGetStatusClocks<TData = Awaited<ReturnType<typeof getStatusCl
 
 
 
+
+export const getDeleteOptUnemploymentUrl = () => {
+
+
+
+
+  return `/api/v1/me/status/unemployment`
+}
+
+/**
+ * @summary Delete Unemployment
+ */
+export const deleteOptUnemployment = async ( options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getDeleteOptUnemploymentUrl(),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteOptUnemploymentMutationKey = () => ['deleteOptUnemployment'] as const;
+
+export const getDeleteOptUnemploymentMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteOptUnemployment>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteOptUnemployment>>, TError,void, TContext> => {
+
+const mutationKey = getDeleteOptUnemploymentMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteOptUnemployment>>, void> = () => {
+
+
+          return  deleteOptUnemployment(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteOptUnemploymentMutationResult = NonNullable<Awaited<ReturnType<typeof deleteOptUnemployment>>>
+
+    export type DeleteOptUnemploymentMutationError = ErrorOut
+
+
+    /** @summary Delete Unemployment */
+export const useDeleteOptUnemployment = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteOptUnemployment>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteOptUnemployment>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getDeleteOptUnemploymentMutationOptions(options), queryClient);
+    }
+
+export const getPutOptUnemploymentUrl = () => {
+
+
+
+
+  return `/api/v1/me/status/unemployment`
+}
+
+/**
+ * The OPT start date, and optionally the days-without-work count from your DSO with its date
+ * (it wins over the estimate). 422 consent_required unless consent is true.
+ * @summary Put Unemployment
+ */
+export const putOptUnemployment = async (unemploymentIn: UnemploymentIn, options?: Parameters<typeof apiFetch>[1]): Promise<UnemploymentOut> => {
+
+  return apiFetch<UnemploymentOut>(getPutOptUnemploymentUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(unemploymentIn)
+  }
+);}
+
+
+
+
+
+export const getPutOptUnemploymentMutationKey = () => ['putOptUnemployment'] as const;
+
+export const getPutOptUnemploymentMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putOptUnemployment>>, TError,PutOptUnemploymentMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof putOptUnemployment>>, TError,PutOptUnemploymentMutationVariables, TContext> => {
+
+const mutationKey = getPutOptUnemploymentMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof putOptUnemployment>>, PutOptUnemploymentMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  putOptUnemployment(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PutOptUnemploymentMutationResult = NonNullable<Awaited<ReturnType<typeof putOptUnemployment>>>
+    export type PutOptUnemploymentMutationBody = UnemploymentIn
+    export type PutOptUnemploymentMutationError = ErrorOut
+    export type PutOptUnemploymentMutationVariables = {data: UnemploymentIn}
+
+    /**
+ * The OPT start date, and optionally the days-without-work count from your DSO with its date
+ * (it wins over the estimate). 422 consent_required unless consent is true.
+ * @summary Put Unemployment
+ */
+export const usePutOptUnemployment = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putOptUnemployment>>, TError,PutOptUnemploymentMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof putOptUnemployment>>,
+        TError,
+        PutOptUnemploymentMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPutOptUnemploymentMutationOptions(options), queryClient);
+    }
 
 export const getDeleteStatusDateUrl = (kind: 'ead_end' | 'opt_end' | 'stem_opt_end',) => {
 
