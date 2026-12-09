@@ -11,7 +11,7 @@ import {
 import { type FormEvent, useId, useState } from "react";
 
 import { PrimaryButton, SecondaryButton } from "../../components/button";
-import { dateText, dollarText, serverReason, useReloadMoney } from "./words";
+import { dateText, moneyText, serverReason, useReloadMoney } from "./words";
 
 type Kind = PolicyOut["kind"];
 const input = "min-h-9 rounded-xl border border-line-strong bg-surface px-3";
@@ -67,7 +67,7 @@ function Requirement({ contractId, need }: { contractId: string; need: Requireme
   return (
     <li aria-labelledby={id} className="flex flex-wrap items-center gap-2">
       <span id={id} className="font-medium">
-        {KIND_LABELS[need.kind]}: at least {dollarText(need.minimum_amount)}
+        {KIND_LABELS[need.kind]}: at least {moneyText(need.minimum_amount)}
       </span>
       <span className="rounded-full bg-soft px-2 text-small font-medium">
         {NEED_STATUS[need.status]}
@@ -77,7 +77,8 @@ function Requirement({ contractId, need }: { contractId: string; need: Requireme
         disabled={remove.isPending}
         onClick={() => remove.mutate({ contractId, requirementId: need.id })}
       >
-        Remove
+        <span aria-hidden="true">Remove</span>
+        <span className="sr-only">Remove the {KIND_LABELS[need.kind]} requirement</span>
       </SecondaryButton>
       {remove.isError && (
         <span role="alert" className="text-small text-danger">
@@ -181,23 +182,44 @@ function PolicyForm() {
 
 function PolicyRow({ policy }: { policy: PolicyOut }) {
   const reload = useReloadMoney();
+  // One policy covers every contract, and its sealed number is gone for good, so it is asked twice.
+  const [asking, setAsking] = useState(false);
   const remove = useDeletePolicy({ mutation: { onSettled: reload } });
   return (
     <li className="flex flex-wrap items-center gap-2">
       <span>
-        <bdi>{policy.insurer}</bdi> · {KIND_LABELS[policy.kind]} · {dollarText(policy.limit_amount)}{" "}
+        <bdi>{policy.insurer}</bdi> · {KIND_LABELS[policy.kind]} · {moneyText(policy.limit_amount)}{" "}
         · until {dateText(policy.expires_on)}
       </span>
       <span className="rounded-full bg-soft px-2 text-small font-medium">
         {POLICY_STATUS[policy.status]}
       </span>
-      <SecondaryButton
-        disabled={remove.isPending}
-        onClick={() => remove.mutate({ policyId: policy.id })}
-      >
-        <span aria-hidden="true">Delete</span>
-        <span className="sr-only">Delete the {policy.insurer} policy</span>
-      </SecondaryButton>
+      {asking ? (
+        <fieldset className="flex flex-wrap items-center gap-2 rounded-xl bg-soft p-2">
+          <legend className="text-small font-medium">
+            Delete the <bdi>{policy.insurer}</bdi> policy? Every contract uses it.
+          </legend>
+          <SecondaryButton
+            disabled={remove.isPending}
+            onClick={() =>
+              remove.mutate({ policyId: policy.id }, { onSuccess: () => setAsking(false) })
+            }
+          >
+            Yes, delete
+          </SecondaryButton>
+          <SecondaryButton onClick={() => setAsking(false)}>Keep it</SecondaryButton>
+        </fieldset>
+      ) : (
+        <SecondaryButton onClick={() => setAsking(true)}>
+          <span aria-hidden="true">Delete</span>
+          <span className="sr-only">Delete the {policy.insurer} policy</span>
+        </SecondaryButton>
+      )}
+      {remove.isError && (
+        <span role="alert" className="w-full text-small text-danger">
+          {serverReason(remove.error, "The policy was not deleted. Try again.")}
+        </span>
+      )}
     </li>
   );
 }
@@ -219,6 +241,11 @@ export function InsuranceSection({ contractId }: { contractId: string }) {
         Clients and vendors often ask a C2C consultant for a certificate of insurance. Add what this
         contract asks for, and the policies you hold.
       </p>
+      {(needs.isPending || policies.isPending) && (
+        <p aria-busy="true" className="text-muted">
+          Loading insurance
+        </p>
+      )}
       {needs.isError && <p role="alert">The required cover could not be loaded.</p>}
       {needs.isSuccess && items.length === 0 && <p>No required cover written down yet.</p>}
       {items.length > 0 && (
