@@ -218,7 +218,7 @@ async def _pinned_request(
 
 async def _read_capped(response: httpx2.Response, max_bytes: int) -> bytes:
     declared = response.headers.get("content-length")
-    if declared and declared.isdigit() and int(declared) > max_bytes:
+    if declared and declared.isascii() and declared.isdigit() and int(declared) > max_bytes:
         raise PayloadTooLargeError(limit=max_bytes)
     body = bytearray()
     async for chunk in response.aiter_bytes():

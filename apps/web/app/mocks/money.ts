@@ -23,6 +23,7 @@ import { HttpResponse, http } from "msw";
 export function makeContract(overrides: Partial<ContractOut> = {}): ContractOut {
   return {
     id: "0193b0a0-0000-7000-8000-0000000000d1",
+    version: 1,
     offer_id: null,
     application_id: null,
     client: "Example Bank",
@@ -71,6 +72,7 @@ function termsOut(contractId: string, marks: Record<string, string>): TermsOut {
   }));
   return {
     contract_id: contractId,
+    version: 1,
     items,
     checked: items.filter((i) => i.state !== "unchecked").length,
     to_ask: items.filter((i) => i.state === "ask").length,
@@ -123,6 +125,7 @@ export function makeOffer(overrides: Partial<OfferOut> = {}): OfferOut {
 function contractFrom(offer: OfferOut): ContractOut {
   return {
     id: crypto.randomUUID(),
+    version: 1,
     offer_id: offer.id,
     application_id: offer.application_id,
     client: offer.end_client,
@@ -336,6 +339,7 @@ export function moneyApi(start: OfferOut[] = [], startContracts: ContractOut[] =
         return error(409, "conflict");
       const sheet: TimesheetOut = {
         id: crypto.randomUUID(),
+        version: 1,
         contract_id: body.contract_id,
         week_start: body.week_start,
         hours: Number(body.hours).toFixed(2),

@@ -15,6 +15,7 @@ from careeros_api.platform.errors import (
     UrlNotAllowedError,
 )
 from careeros_api.platform.net.fetch import (
+    _read_capped,
     is_public,
     make_client,
     resolve,
@@ -275,3 +276,20 @@ def test_site_links_come_back_as_the_browser_will_read_them() -> None:
         == "https://www.linkedin.com/in/ravi"
     )
     assert site_link("https://bücher.example/x", "website_url") == "https://xn--bcher-kva.example/x"
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("declared", [b"\xb2", b"\xb3", b"\xb9"])
+async def test_a_non_ascii_digit_content_length_is_not_a_number(declared: bytes) -> None:
+    """The byte 0xB2 arrives as "²": str.isdigit() says yes, int() fails; a read must go on."""
+    headers = [(b"Content-Length", declared)]
+    response = httpx2.Response(200, headers=headers, stream=_Stream(b"ok"))
+    assert await _read_capped(response, 100) == b"ok"
+
+
+class _Stream(httpx2.AsyncByteStream):
+    def __init__(self, body: bytes) -> None:
+        self.body = body
+
+    async def __aiter__(self) -> AsyncIterator[bytes]:
+        yield self.body
