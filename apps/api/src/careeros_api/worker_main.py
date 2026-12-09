@@ -3,14 +3,17 @@
 python -m careeros_api.worker_main worker      # read boards and send alert digests from the queue
 python -m careeros_api.worker_main scheduler   # queue due boards and digests; one leader at a time
 python -m careeros_api.worker_main add-board https://jobs.lever.co/example --company "Example"
+python -m careeros_api.worker_main add-boards infra/seed/boards.json   # a list of {company, url}
 python -m careeros_api.worker_main read-now    # every board due now (after fact rules change)
 """
 
 import argparse
 import asyncio
+import json
 import logging
 import sys
 from datetime import timedelta
+from pathlib import Path
 
 import psycopg
 
@@ -75,6 +78,17 @@ async def run_add_board(url: str, company: str, tier: str) -> None:
     sys.stdout.write(f"Board added: {board_id}\n")
 
 
+async def run_add_boards(path: str, tier: str) -> None:
+    rows = json.loads(Path(path).read_text())
+    async with make_pool(get_settings().ingest_database_url, max_size=1) as pool:
+        added, skipped = await service.add_boards(pool, rows, tier)
+    sys.stdout.write(
+        f"New boards: {added} (known boards left as they are). Not readable yet: {len(skipped)}\n"
+    )
+    for url in skipped:
+        sys.stdout.write(f"  skipped {url}\n")
+
+
 async def run_read_now() -> None:
     async with make_pool(get_settings().ingest_database_url, max_size=1) as pool:
         count = await service.read_all_now(pool)
@@ -91,12 +105,17 @@ def main() -> None:
     add.add_argument("url")
     add.add_argument("--company", required=True)
     add.add_argument("--tier", default="normal", choices=sorted(service.READ_EVERY))
+    many = commands.add_parser("add-boards", help="add a JSON list of {company, url} boards")
+    many.add_argument("path")
+    many.add_argument("--tier", default="normal", choices=sorted(service.READ_EVERY))
     commands.add_parser("read-now", help="make every active board due now")
     args = parser.parse_args()
     if args.command == "worker":
         asyncio.run(run_worker())
     elif args.command == "scheduler":
         asyncio.run(run_scheduler())
+    elif args.command == "add-boards":
+        asyncio.run(run_add_boards(args.path, args.tier))
     elif args.command == "read-now":
         asyncio.run(run_read_now())
     else:

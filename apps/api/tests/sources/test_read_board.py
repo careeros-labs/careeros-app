@@ -118,6 +118,29 @@ async def test_co_ing_04_scheduler_queues_each_due_board_once(
     assert rows == (1,)
 
 
+async def test_co_src_04_a_board_list_is_added_once_and_unknown_sites_are_skipped(
+    ingest_pool: AsyncConnectionPool, admin_db: str
+) -> None:
+    slug = f"listco{uuid7().hex[-8:]}"
+    rows = [
+        {"company": "List Co", "url": f"https://boards.greenhouse.io/{slug}"},
+        {"company": "List Co", "url": f"https://boards.greenhouse.io/{slug}/"},
+        {"company": "Other Co", "url": "https://apply.workable.com/otherco"},
+        {"company": "", "url": f"https://jobs.lever.co/{slug}"},
+    ]
+    added, skipped = await service.add_boards(ingest_pool, rows, "normal")
+    with psycopg.connect(admin_db) as conn:
+        conn.execute("UPDATE boards SET status = 'paused' WHERE url LIKE %s", (f"%{slug}%",))
+    again, _ = await service.add_boards(ingest_pool, rows[:1], "normal")
+    with psycopg.connect(admin_db) as conn:
+        stored = conn.execute(
+            "SELECT count(*), min(status) FROM boards WHERE url LIKE %s", (f"%{slug}%",)
+        ).fetchone()
+    assert (added, again) == (1, 0)
+    assert skipped == ["https://apply.workable.com/otherco", f"https://jobs.lever.co/{slug}"]
+    assert stored == (1, "paused")  # one board, and a re-run does not wake a paused board
+
+
 async def test_co_ing_04_read_now_makes_every_active_board_due(
     ingest_pool: AsyncConnectionPool, admin_db: str
 ) -> None:

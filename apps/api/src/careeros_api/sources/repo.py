@@ -21,6 +21,18 @@ class Board:
     last_ok_at: datetime | None
 
 
+async def add_new_board(
+    conn: AsyncConnection, company_id: UUID, reader: str, url: str, host: str, tier: str
+) -> bool:
+    """Only a board we do not have yet; a known (perhaps paused) board is left as it is."""
+    cur = await conn.execute(
+        "INSERT INTO boards (company_id, reader, url, host, tier) VALUES (%s, %s, %s, %s, %s)"
+        " ON CONFLICT (reader, url) DO NOTHING",
+        (company_id, reader, url, host, tier),
+    )
+    return cur.rowcount == 1
+
+
 async def add_board(
     conn: AsyncConnection, company_id: UUID, reader: str, url: str, host: str, tier: str
 ) -> UUID:
