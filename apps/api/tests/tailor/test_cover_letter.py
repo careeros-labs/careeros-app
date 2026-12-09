@@ -231,6 +231,27 @@ async def test_h1_a_job_sentence_never_claims_anything_about_the_person(
     assert '"I", "my" or "me"' in model.calls[0].system
 
 
+async def test_h1_a_job_sentence_never_names_the_person_in_the_third_person(
+    pools: Pools, world: World
+) -> None:
+    about_them = [
+        says("Your next Data Engineer knows Kafka."),
+        says("This candidate has built Spark pipelines."),
+        # The person's name (the resume's first line), even when the posting names them too.
+        says("Ravi Kumar knows Kafka."),
+    ]
+    about_the_job = [says("Your team builds Kafka pipelines."), says("The role needs Spark.")]
+    model = FakeModel([[*GOOD, *about_them, *about_the_job]])
+    posting = (
+        "Airflow and SQL. Data Engineer work on Kafka pipelines and Spark. Ravi Kumar referred."
+    )
+    with signed_in_client("ravi@example.com", **KEY) as client:
+        _, document = await write(client, pools, model, job_text=posting)
+    assert document is not None
+    assert texts(document) == [*(s["text"] for s in GOOD), *(s["text"] for s in about_the_job)]
+    assert document["refused_changes"] == 3
+
+
 LONG = [*GOOD[:3], says("Thank you " + "very " * 250 + "much.")]
 
 

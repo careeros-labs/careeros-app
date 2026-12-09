@@ -44,6 +44,12 @@ _FIRST_PERSON = re.compile(
     r"(?<![\w'\u2019])(?:i(?:['\u2019](?:m|ve|d|ll))?|my|me|myself|mine)(?![\w'\u2019])",
     re.IGNORECASE,
 )
+# The same claim in the third person: "This candidate has built ...", "Your next Data Engineer
+# knows ...".
+_THIRD_PERSON = re.compile(
+    r"\b(?:candidates?|applicants?|the (?:writer|author|person|hire)|your (?:new hire|next \w+))\b",
+    re.IGNORECASE,
+)
 # Words that often start a letter sentence and never name anything. The shared check reads any
 # first word that is not a verb as a name (a resume bullet starts with a verb; a letter does not).
 _OPENERS = frozenset(
@@ -178,6 +184,8 @@ def _holds(s: Sentence, lines: list[str], job: str) -> bool:
         return (
             not s.evidence
             and _FIRST_PERSON.search(clean(text)) is None
+            and _THIRD_PERSON.search(clean(text)) is None
+            and not _names_the_person(text, lines)
             and re.search(r"\d", text) is None
             and not names_a_credential(text)
             and supported_by(_as_later_words(text), job)
@@ -194,3 +202,11 @@ def _as_later_words(text: str) -> str:
     when capitalised, unless it is a common opener ("At", "Thank")."""
     first, _, rest = text.partition(" ")
     return f"I {first.lower() if first.lower() in _OPENERS else first} {rest}"
+
+
+def _names_the_person(text: str, lines: list[str]) -> bool:
+    """A word of the person's name, taken as the resume's first line.
+    shortcut: the first line is usually the name; use the profile's name once the letter code
+    reads the profile."""
+    name = {w.lower() for w in re.findall(r"[^\W\d_]{2,}", clean(lines[0]))} if lines else set()
+    return any(w.lower() in name for w in re.findall(r"[^\W\d_]+", clean(text)))
