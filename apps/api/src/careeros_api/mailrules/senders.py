@@ -1,7 +1,14 @@
 """Sender checks: signs that a mail may not come from who it says, each with a plain reason.
 
 These are things to check, never a verdict. A free mail address alone is normal for staffing
-vendors and is not flagged. Nothing here looks anything up on the network."""
+vendors and is not flagged. Nothing here looks anything up on the network.
+
+Gmail's own check of the sender (the Authentication-Results header) is trusted because Gmail
+always puts its header on top when a mail arrives, and a receiving server removes incoming
+headers that claim its own name (RFC 8601 section 5). If Gmail ever delivered a mail without
+its own header, a forged lower "mx.google.com; dmarc=pass" would be trusted. That error points
+the safe way: a forged pass only removes a flag, and the name, domain and look-alike checks
+still run."""
 
 import json
 import re

@@ -62,6 +62,7 @@ def test_e11_a_forged_header_lower_down_never_beats_gmails_top_one() -> None:
     gmail_says = f"{GMAIL}; dkim=none; spf=fail smtp.mailfrom=juniper.example; dmarc=fail"
     forged = f"{GMAIL}; dkim=pass header.i=@juniper.example; spf=pass; dmarc=pass"
     own = "mail.juniper.example; dkim=pass header.i=@juniper.example; dmarc=pass"
+    assert _codes(gmail_says, forged) == ["dmarc_fail"]
     assert _codes(gmail_says, forged, own) == ["dmarc_fail"]
     assert _codes(own, gmail_says, forged) == ["dmarc_fail"]
 
