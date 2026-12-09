@@ -66,6 +66,8 @@ BOARDS: dict[str, tuple[tuple[str, ...], str, str, bool]] = {
         False,
     ),
 }
+# The hosts of the rebuilt links: the only places an alert job's page may be read from.
+BOARD_HOSTS = frozenset(urlsplit(spec[2]).hostname or "" for spec in BOARDS.values())
 _PATTERNS = {board: re.compile(spec[1] + ".*", re.DOTALL) for board, spec in BOARDS.items()}
 _POSTED = re.compile(
     r"^(?:posted\b.{0,30}|just posted|new|today|yesterday"

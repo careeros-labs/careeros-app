@@ -27,6 +27,7 @@ import psycopg
 from careeros_api.account import tasks as account_tasks
 from careeros_api.jobs import re_enrich
 from careeros_api.jobs.saved import alerts
+from careeros_api.mail import pages as alert_pages
 from careeros_api.mail import sync as mail_sync
 from careeros_api.platform import clock, crypto, legal_log
 from careeros_api.platform.db import make_pool, scoped_tx
@@ -64,6 +65,7 @@ async def run_worker() -> None:
             **account_tasks.handlers(app_pool, crypto.load_kek(settings), google_http),
             re_enrich.TASK_KIND: re_enrich.make_handler(ingest_pool, queue_pool),
             mail_sync.TASK_KIND: sync_mail,
+            alert_pages.TASK_KIND: alert_pages.make_read_alert_pages(app_pool),
         }
         try:
             await work(queue_pool, handlers)
@@ -96,6 +98,7 @@ async def run_scheduler() -> None:
                     await account_tasks.enqueue_due(queue_pool)
                     await mail_sync.forget_old(queue_pool)
                     await mail_sync.enqueue_due_syncs(queue_pool, settings.mail_sync_minutes)
+                    await alert_pages.enqueue_due(queue_pool)
                     async with queue_pool.connection() as conn:
                         await queue.sweep(conn)
                         await queue.beat(conn, "scheduler")

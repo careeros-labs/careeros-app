@@ -2,7 +2,8 @@
 
 We resolve the host ourselves, refuse it if any address is not public, and connect to the address we
 checked, so a DNS answer that changes between check and connect cannot sneak in. Redirects are
-followed by hand, and each hop is checked again. A POST (Workday's job list) is never redirected:
+followed by hand, and each hop is checked again (and, when the caller names hosts, must stay on
+them). A POST (Workday's job list) is never redirected:
 the body would go somewhere we did not choose.
 """
 
@@ -83,12 +84,14 @@ async def safe_fetch(
     total_seconds: float = TOTAL_SECONDS,
     method: str = "GET",
     json_body: Any = None,
+    hosts: frozenset[str] | None = None,
 ) -> Fetched:
+    """hosts: when given, every hop must go to one of these, so a redirect never leaves them."""
     if method not in ("GET", "POST"):
         raise UrlNotAllowedError(reason="only GET and POST")
     try:
         with anyio.fail_after(total_seconds):
-            return await _fetch(client, url, max_bytes, resolver, method, json_body)
+            return await _fetch(client, url, max_bytes, resolver, method, json_body, hosts)
     except TimeoutError as exc:
         raise UpstreamTimeoutError(limit_seconds=total_seconds) from exc
 
@@ -100,9 +103,13 @@ async def _fetch(
     resolver: Resolver,
     method: str,
     json_body: Any,
+    hosts: frozenset[str] | None,
 ) -> Fetched:
     for _ in range(MAX_REDIRECTS + 1):
-        request = await _pinned_request(client, _parse(url), resolver, method, json_body)
+        parsed = _parse(url)
+        if hosts is not None and parsed.host not in hosts:
+            raise UrlNotAllowedError(reason="not one of the allowed sites")
+        request = await _pinned_request(client, parsed, resolver, method, json_body)
         response = await client.send(request, stream=True)
         try:
             if response.is_redirect:

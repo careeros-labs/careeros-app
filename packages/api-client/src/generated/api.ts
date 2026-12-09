@@ -1324,6 +1324,17 @@ export interface FormQuestion {
 }
 
 /**
+ * An alert job's own board page: read (its text and facts are in), or not_readable (gone, blocked or not a job page; not tried again). Null until then
+ */
+export type FromMailOutPage = typeof FromMailOutPage[keyof typeof FromMailOutPage] | null;
+
+
+export const FromMailOutPage = {
+  read: 'read',
+  not_readable: 'not_readable',
+} as const;
+
+/**
  * A private job read from the person's own job mail (a vendor requirement or a board alert).
  */
 export interface FromMailOut {
@@ -1331,6 +1342,8 @@ export interface FromMailOut {
   alert_only: boolean;
   /** When the first of these mails arrived */
   first_arrived_at: string;
+  /** An alert job's own board page: read (its text and facts are in), or not_readable (gone, blocked or not a job page; not tried again). Null until then */
+  page?: FromMailOutPage;
   /** The vendors' names as their mail gave them */
   vendor_names: string[];
   /** How many vendors sent this requirement (0 for alert mail) */

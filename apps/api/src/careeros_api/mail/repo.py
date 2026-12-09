@@ -458,3 +458,60 @@ def unseal(dek: bytes, sealed: bytes, who: Scope, table: str, column: str, row_i
 
 def _bound(who: Scope, table: str, column: str, row_id: UUID) -> bytes:
     return crypto.bound_to(table, column, who.workspace_id, who.user_id, row_id)
+
+
+@dataclass(frozen=True)
+class AlertPage:
+    """An alert job whose board page is due to be read."""
+
+    id: UUID
+    key: str
+    url: str
+    title: str
+    tries: int
+    facts: dict[str, Any]
+
+
+async def due_alert_pages(conn: AsyncConnection, workspace_id: UUID, limit: int) -> list[AlertPage]:
+    """Never read, or due again after a failure; oldest first."""
+    cur = await conn.execute(
+        "SELECT j.id, j.source_job_id, j.url, j.title, j.page_tries, coalesce(f.facts, '{}')"
+        " FROM jobs j LEFT JOIN job_facts f ON f.job_id = j.id"
+        " WHERE j.owner_workspace_id = %s AND j.source = %s"
+        " AND EXISTS (SELECT 1 FROM mail_job_sources s WHERE s.job_id = j.id"
+        "  AND s.kind = 'job_alert')"
+        " AND ((j.page_state IS NULL AND j.page_next_at IS NULL) OR j.page_next_at <= now())"
+        " ORDER BY j.first_seen_at, j.id LIMIT %s",
+        (workspace_id, MAIL_SOURCE, limit),
+    )
+    return [AlertPage(*row) for row in await cur.fetchall()]
+
+
+async def set_alert_page(
+    conn: AsyncConnection,
+    workspace_id: UUID,
+    job_id: UUID,
+    state: str,
+    tries: int,
+    next_at: datetime | None,
+) -> None:
+    """next_at None: never asked again. A page that is gone closes its job."""
+    await conn.execute(
+        "UPDATE jobs SET page_state = %s, page_tries = %s, page_next_at = %s,"
+        " status = CASE WHEN %s = 'gone' THEN 'expired' ELSE status END"
+        " WHERE id = %s AND owner_workspace_id = %s AND source = %s",
+        (state, tries, next_at, state, job_id, workspace_id, MAIL_SOURCE),
+    )
+
+
+async def rest_alert_host(
+    conn: AsyncConnection, workspace_id: UUID, host: str, until: datetime
+) -> None:
+    """No page of this host is asked for before `until`; read and given-up jobs stay as they are."""
+    await conn.execute(
+        "UPDATE jobs SET page_next_at = %s"
+        " WHERE owner_workspace_id = %s AND source = %s AND split_part(url, '/', 3) = %s"
+        " AND (page_state IS NULL OR page_next_at IS NOT NULL)"
+        " AND (page_next_at IS NULL OR page_next_at < %s)",
+        (until, workspace_id, MAIL_SOURCE, host, until),
+    )

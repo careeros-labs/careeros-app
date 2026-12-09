@@ -1,9 +1,13 @@
-import type { FromMailOut } from "@careeros/api-client";
+import type { FromMailOut, FromMailOutPage } from "@careeros/api-client";
 import { useEffect, useState } from "react";
 
 import { daysAgo } from "../../lib/days-ago";
 
 const MINUTE_MS = 60_000;
+const PAGE_WORDS: Record<NonNullable<FromMailOutPage>, string> = {
+  read: "page read",
+  not_readable: "page not readable",
+};
 
 /** "just now", "12 min ago", "3 h ago", then "yesterday", "3 days ago". */
 export function arrivedAgo(when: string, now: Date): string {
@@ -29,9 +33,11 @@ export function FromMailLine({ fromMail }: { fromMail: FromMailOut | null | unde
   const now = useNow();
   if (!fromMail) return null;
   const arrived = `arrived ${arrivedAgo(fromMail.first_arrived_at, now)}`;
-  const parts = fromMail.alert_only
-    ? ["From a job alert mail", arrived]
-    : ["From mail", `${fromMail.vendors} vendor${fromMail.vendors === 1 ? "" : "s"}`, arrived];
+  const page = fromMail.page ? PAGE_WORDS[fromMail.page] : null;
+  const parts =
+    fromMail.alert_only || page
+      ? ["From a job alert mail", ...(page ? [page] : []), arrived]
+      : ["From mail", `${fromMail.vendors} vendor${fromMail.vendors === 1 ? "" : "s"}`, arrived];
   const names = fromMail.vendor_names.join(", ");
   return (
     <span className="text-small text-muted" title={names ? `Sent by ${names}` : undefined}>
