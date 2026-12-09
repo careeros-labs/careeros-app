@@ -42,6 +42,8 @@ for _limit in ("JOB_CAPTURE_PER_USER", "READS_PER_USER", "WRITES_PER_USER"):
     os.environ.setdefault(f"CAREEROS_LIMIT_{_limit}", "100000")
 # The master key (KEK) for this run only: made here, so no real key is ever in code or logs.
 DATA_KEY = SecretStr(base64.b64encode(secrets.token_bytes(32)).decode())
+# The legal log's own key, separate from the master key, also made here for this run only.
+LEGAL_LOG_KEY = SecretStr(base64.b64encode(secrets.token_bytes(32)).decode())
 
 
 def as_role(role: str) -> str:

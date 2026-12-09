@@ -4,6 +4,7 @@ import { SecondaryButton } from "../../components/button";
 import { PageHeader } from "../../shell/page-header";
 import { placeById } from "../../shell/places";
 import { useDefaultProfile } from "../../lib/default-profile";
+import { AnswersSection } from "./answers-section";
 import { ContactForm } from "./contact-form";
 import { PreferencesForm } from "./preferences-form";
 import { EMPTY_PREFERENCES } from "./preferences";
@@ -74,6 +75,16 @@ export function ProfilePage() {
           The browser extension uses these to fill job applications. Only fields you fill are used.
         </p>
         {contactBody}
+      </section>
+      <section aria-labelledby="answers-heading" className="mt-10 flex flex-col gap-4">
+        <h2 id="answers-heading" className="text-h2 font-semibold">
+          Answers to form questions
+        </h2>
+        {profile ? (
+          <AnswersSection profileId={profile.id} />
+        ) : (
+          <p>Save what you are looking for first. Then add your answers here.</p>
+        )}
       </section>
       <div className="mt-10">
         <ResumesSection />
