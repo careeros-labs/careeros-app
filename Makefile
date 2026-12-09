@@ -1,0 +1,42 @@
+# One set of commands for both founders. `make check` is the gate before every commit.
+API := apps/api
+WEB := apps/web
+UV := env -u VIRTUAL_ENV uv --directory $(API)
+PG_PORT ?= 5433
+
+.PHONY: setup db api web gen check check-api check-web check-contract
+
+setup:            ## install everything
+	$(UV) sync
+	pnpm install
+
+db:               ## create the local dev database (Homebrew Postgres 18 on port 5433)
+	createdb -p $(PG_PORT) careeros 2>/dev/null || true
+	psql -p $(PG_PORT) -d careeros -qc "create extension if not exists vector"
+
+api:              ## run the API on :8000
+	$(UV) run uvicorn careeros_api.main:app --reload --port 8000
+
+web:              ## run the web app on :5173 (proxies /api to :8000)
+	pnpm --dir $(WEB) dev
+
+gen:              ## write the API contract from FastAPI
+	$(UV) run python -m careeros_api.export_openapi ../../packages/schema/openapi.json
+
+check: check-api check-web check-contract   ## the gate: must pass before every commit
+
+check-api:
+	$(UV) run ruff check .
+	$(UV) run ruff format --check .
+	$(UV) run mypy
+	$(UV) run pytest
+
+check-web:
+	pnpm --dir $(WEB) lint
+	pnpm --dir $(WEB) typecheck
+	pnpm --dir $(WEB) format:check
+	pnpm --dir $(WEB) build
+
+check-contract:   ## fails if packages/schema/openapi.json is out of date
+	$(MAKE) gen
+	git diff --exit-code packages/schema/openapi.json

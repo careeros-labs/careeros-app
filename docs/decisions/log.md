@@ -1,0 +1,9 @@
+# Decision log
+
+One dated line per decision. Bigger decisions get an ADR file next to this log. The full decision list lives in the
+architecture book: careeros-labs/careeros-architecture, plan/decisions.md.
+
+- 2026-12-09 Owner: start the new repo careeros-app (monorepo: apps/api, apps/web, packages/schema). Old repo stays as history; old code may be ported only when it meets a requirement, with tests (O-9DEC-3).
+- 2026-12-09 Owner: frontend = React 19 + React Router v8 in SPA mode, served by FastAPI on one origin (D15).
+- 2026-12-09 Local dev database = Homebrew PostgreSQL 18 on port 5433 (no Docker on the founders' Macs yet); CI uses a Postgres 18 + pgvector container.
+- 2026-12-09 Dependencies (why): fastapi + uvicorn (API, D15/stack), pydantic-settings (config from env), httpx (tests + outbound HTTP), pytest (tests), ruff (lint + format), mypy (types); react, react-router, vite, typescript (web, D15).

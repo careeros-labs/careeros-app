@@ -1,0 +1,13 @@
+# Backend: Achyuth. Frontend: Phanindra. Contract and generated client: both must approve.
+/apps/api/            @achyuth-pothuganti
+/infra/               @achyuth-pothuganti
+/apps/web/            @phanindrachowdaryborra
+/apps/admin/          @phanindrachowdaryborra
+/apps/extension/      @phanindrachowdaryborra
+/packages/ui/         @phanindrachowdaryborra
+/packages/config/     @phanindrachowdaryborra
+/packages/schema/     @achyuth-pothuganti @phanindrachowdaryborra
+/packages/api-client/ @achyuth-pothuganti @phanindrachowdaryborra
+/AGENTS.md            @phanindrachowdaryborra
+/.github/             @achyuth-pothuganti @phanindrachowdaryborra
+/docs/decisions/      @achyuth-pothuganti @phanindrachowdaryborra

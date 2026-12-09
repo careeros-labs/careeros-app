@@ -1,0 +1,8 @@
+# For machines with Docker. The founders' Macs use Homebrew Postgres 18 on port 5433 instead (see README).
+services:
+  postgres:
+    image: pgvector/pgvector:pg18
+    environment:
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: careeros
+    ports: ["5433:5432"]
