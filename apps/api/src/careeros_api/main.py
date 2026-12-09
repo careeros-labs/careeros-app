@@ -7,6 +7,7 @@ from fastapi import APIRouter, FastAPI
 from pydantic import BaseModel
 
 from careeros_api.identity.router import router as identity_router
+from careeros_api.jobs.router import router as jobs_router
 from careeros_api.platform import errors
 from careeros_api.platform.db import make_pool
 from careeros_api.platform.mail import FileMailer, Mailer, SmtpMailer
@@ -59,6 +60,7 @@ def create_app(settings: Settings | None = None, mailer: Mailer | None = None) -
     errors.install(app)
     app.include_router(router)
     app.include_router(identity_router)
+    app.include_router(jobs_router)
     return app
 
 
