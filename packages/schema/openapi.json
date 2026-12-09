@@ -247,6 +247,13 @@
             "title": "Code Challenge Methods Supported",
             "type": "array"
           },
+          "dpop_signing_alg_values_supported": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Dpop Signing Alg Values Supported",
+            "type": "array"
+          },
           "grant_types_supported": {
             "items": {
               "type": "string"
@@ -298,7 +305,8 @@
           "code_challenge_methods_supported",
           "token_endpoint_auth_methods_supported",
           "scopes_supported",
-          "authorization_response_iss_parameter_supported"
+          "authorization_response_iss_parameter_supported",
+          "dpop_signing_alg_values_supported"
         ],
         "title": "AuthServerMetadata",
         "type": "object"
@@ -6773,7 +6781,7 @@
     },
     "/oauth/token": {
       "post": {
-        "description": "RFC 6749 token endpoint: grant_type authorization_code (with code_verifier) or\nrefresh_token (each use gives a new refresh token; an old one used again ends the sign-in).\n429 with error slow_down and Retry-After when this IP address asked too often. There is no\nlimit shared by all callers: the extension is one public client for everyone, so a shared\ncount would let one attacker block every person's token refresh.",
+        "description": "RFC 6749 token endpoint: grant_type authorization_code (with code_verifier) or\nrefresh_token (each use gives a new refresh token; an old one used again ends the sign-in).\nDPoP (RFC 9449): a `DPoP` proof header (ES256) on the code swap binds the sign-in to that key\nand the answer's token_type is DPoP; each refresh then needs a fresh proof by the same key.\n400 invalid_dpop_proof for a bad or reused proof, or none when the server requires DPoP.\n429 with error slow_down and Retry-After when this IP address asked too often. There is no\nlimit shared by all callers: the extension is one public client for everyone, so a shared\ncount would let one attacker block every person's token refresh.",
         "operationId": "getOAuthToken",
         "requestBody": {
           "content": {

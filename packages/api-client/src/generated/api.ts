@@ -124,6 +124,7 @@ export interface AuthServerMetadata {
   authorization_endpoint: string;
   authorization_response_iss_parameter_supported: boolean;
   code_challenge_methods_supported: string[];
+  dpop_signing_alg_values_supported: string[];
   grant_types_supported: string[];
   issuer: string;
   response_types_supported: string[];
@@ -4799,6 +4800,9 @@ export const getGetOAuthTokenUrl = () => {
 /**
  * RFC 6749 token endpoint: grant_type authorization_code (with code_verifier) or
  * refresh_token (each use gives a new refresh token; an old one used again ends the sign-in).
+ * DPoP (RFC 9449): a `DPoP` proof header (ES256) on the code swap binds the sign-in to that key
+ * and the answer's token_type is DPoP; each refresh then needs a fresh proof by the same key.
+ * 400 invalid_dpop_proof for a bad or reused proof, or none when the server requires DPoP.
  * 429 with error slow_down and Retry-After when this IP address asked too often. There is no
  * limit shared by all callers: the extension is one public client for everyone, so a shared
  * count would let one attacker block every person's token refresh.
@@ -4871,6 +4875,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     /**
  * RFC 6749 token endpoint: grant_type authorization_code (with code_verifier) or
  * refresh_token (each use gives a new refresh token; an old one used again ends the sign-in).
+ * DPoP (RFC 9449): a `DPoP` proof header (ES256) on the code swap binds the sign-in to that key
+ * and the answer's token_type is DPoP; each refresh then needs a fresh proof by the same key.
+ * 400 invalid_dpop_proof for a bad or reused proof, or none when the server requires DPoP.
  * 429 with error slow_down and Retry-After when this IP address asked too often. There is no
  * limit shared by all callers: the extension is one public client for everyone, so a shared
  * count would let one attacker block every person's token refresh.
