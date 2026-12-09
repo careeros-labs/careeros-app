@@ -1,0 +1,194 @@
+"""safe_fetch refuses every way of reaching our own network, and pins the address it checked."""
+
+import os
+from collections.abc import AsyncIterator
+from dataclasses import dataclass, field
+
+import anyio
+import httpx2
+import pytest
+
+from careeros_api.platform.errors import (
+    PayloadTooLargeError,
+    UnsupportedMediaTypeError,
+    UpstreamTimeoutError,
+    UrlNotAllowedError,
+)
+from careeros_api.platform.net.fetch import is_public, make_client, resolve, safe_fetch
+
+pytestmark = pytest.mark.anyio
+
+PUBLIC_IP = "93.184.216.34"
+
+
+@dataclass
+class FakeDns:
+    answers: dict[str, list[str]]
+    asked: list[str] = field(default_factory=list)
+
+    async def __call__(self, host: str, port: int) -> list[str]:
+        self.asked.append(host)
+        return self.answers[host]
+
+
+@dataclass
+class FakeWeb:
+    """Answers by path; records the host each request was sent to and its Host header."""
+
+    pages: dict[str, httpx2.Response]
+    seen: list[tuple[str, str]] = field(default_factory=list)
+
+    def handle(self, request: httpx2.Request) -> httpx2.Response:
+        self.seen.append((request.url.host, request.headers["host"]))
+        return self.pages[request.url.path]
+
+    def client(self) -> httpx2.AsyncClient:
+        return httpx2.AsyncClient(transport=httpx2.MockTransport(self.handle))
+
+
+def page(body: str = "<p>job</p>", content_type: str = "text/html") -> httpx2.Response:
+    return httpx2.Response(200, text=body, headers={"content-type": content_type})
+
+
+def redirect(to: str) -> httpx2.Response:
+    return httpx2.Response(302, headers={"location": to})
+
+
+async def test_fetches_a_public_page_through_the_checked_address() -> None:
+    web = FakeWeb({"/jobs": page()})
+    fetched = await safe_fetch(
+        web.client(),
+        "https://boards.example.com/jobs",
+        resolver=FakeDns({"boards.example.com": [PUBLIC_IP]}),
+    )
+    assert fetched.body == b"<p>job</p>"
+    assert web.seen == [(PUBLIC_IP, "boards.example.com")]
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://169.254.169.254/latest/meta-data/",
+        "http://[::ffff:169.254.169.254]/",
+        "http://[::1]/",
+        "http://2130706433/",
+        "http://0177.0.0.1/",
+        "http://10.0.0.5/",
+        "http://100.64.0.1/",
+    ],
+)
+async def test_internal_addresses_are_refused(url: str) -> None:
+    web = FakeWeb({})
+    with pytest.raises(UrlNotAllowedError):
+        await safe_fetch(web.client(), url, resolver=resolve)
+    assert web.seen == []
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "file:///etc/passwd",
+        "ftp://example.com/x",
+        "http://user:pw@example.com/",
+        "http://example.com:8080/",
+    ],
+)
+async def test_odd_schemes_ports_and_passwords_are_refused(url: str) -> None:
+    with pytest.raises(UrlNotAllowedError):
+        await safe_fetch(FakeWeb({}).client(), url, resolver=FakeDns({"example.com": [PUBLIC_IP]}))
+
+
+async def test_a_name_that_points_inside_is_refused() -> None:
+    dns = FakeDns({"sneaky.example.com": [PUBLIC_IP, "192.168.1.10"]})
+    with pytest.raises(UrlNotAllowedError):
+        await safe_fetch(FakeWeb({}).client(), "https://sneaky.example.com/", resolver=dns)
+
+
+async def test_a_redirect_to_an_internal_address_is_refused() -> None:
+    web = FakeWeb({"/go": redirect("http://127.0.0.1/admin")})
+    dns = FakeDns({"jobs.example.com": [PUBLIC_IP], "127.0.0.1": ["127.0.0.1"]})
+    with pytest.raises(UrlNotAllowedError):
+        await safe_fetch(web.client(), "https://jobs.example.com/go", resolver=dns)
+    assert len(web.seen) == 1
+
+
+async def test_each_hop_is_resolved_once_and_never_again() -> None:
+    """A DNS answer that changes after the check cannot be used: we connect to the checked IP."""
+    web = FakeWeb({"/a": redirect("/b"), "/b": page()})
+    dns = FakeDns({"jobs.example.com": [PUBLIC_IP]})
+    await safe_fetch(web.client(), "https://jobs.example.com/a", resolver=dns)
+    assert dns.asked == ["jobs.example.com", "jobs.example.com"]
+    assert {host for host, _ in web.seen} == {PUBLIC_IP}
+
+
+async def test_more_than_three_redirects_are_refused() -> None:
+    web = FakeWeb({"/a": redirect("/a")})
+    with pytest.raises(UrlNotAllowedError):
+        await safe_fetch(
+            web.client(),
+            "https://jobs.example.com/a",
+            resolver=FakeDns({"jobs.example.com": [PUBLIC_IP]}),
+        )
+    assert len(web.seen) == 4
+
+
+async def test_large_bodies_and_unreadable_types_are_refused() -> None:
+    dns = FakeDns({"jobs.example.com": [PUBLIC_IP]})
+    big = FakeWeb({"/": page("x" * 101)})
+    with pytest.raises(PayloadTooLargeError):
+        await safe_fetch(big.client(), "https://jobs.example.com/", max_bytes=100, resolver=dns)
+    binary = FakeWeb({"/": page("MZ", content_type="application/octet-stream")})
+    with pytest.raises(UnsupportedMediaTypeError):
+        await safe_fetch(binary.client(), "https://jobs.example.com/", resolver=dns)
+
+
+@pytest.mark.parametrize(
+    ("address", "public"),
+    [
+        ("8.8.8.8", True),
+        ("2606:4700::1111", True),
+        ("224.0.0.1", False),
+        ("fe80::1%en0", False),
+        ("fc00::1", False),
+    ],
+)
+def test_is_public(address: str, public: bool) -> None:
+    assert is_public(address) is public
+
+
+async def test_error_answers_come_back_with_their_status_and_retry_after() -> None:
+    busy = httpx2.Response(429, text="<h1>slow down</h1>", headers={"retry-after": "120"})
+    fetched = await safe_fetch(
+        FakeWeb({"/": busy}).client(),
+        "https://jobs.example.com/",
+        resolver=FakeDns({"jobs.example.com": [PUBLIC_IP]}),
+    )
+    assert (fetched.status, fetched.body, fetched.retry_after) == (429, b"", "120")
+
+
+async def test_a_slow_drip_of_bytes_is_cut_off_by_the_total_limit() -> None:
+    async def drip() -> AsyncIterator[bytes]:
+        for _ in range(20):
+            await anyio.sleep(0.1)
+            yield b"x"
+
+    web = FakeWeb(
+        {"/": httpx2.Response(200, content=drip(), headers={"content-type": "text/html"})}
+    )
+    with pytest.raises(UpstreamTimeoutError):
+        await safe_fetch(
+            web.client(),
+            "https://jobs.example.com/",
+            resolver=FakeDns({"jobs.example.com": [PUBLIC_IP]}),
+            total_seconds=0.5,
+        )
+
+
+@pytest.mark.skipif(not os.environ.get("CAREEROS_LIVE_TESTS"), reason="uses the network; opt in")
+async def test_live_greenhouse_answers_through_the_pinned_address() -> None:
+    """Proves the pinned-IP + TLS name path against a real site. Run with CAREEROS_LIVE_TESTS=1."""
+    async with make_client() as client:
+        fetched = await safe_fetch(
+            client, "https://boards-api.greenhouse.io/v1/boards/greenhouse/jobs"
+        )
+    assert fetched.status == 200

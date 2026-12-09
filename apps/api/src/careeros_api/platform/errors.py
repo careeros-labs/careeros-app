@@ -59,6 +59,30 @@ class CsrfFailedError(AppError):
     message = "This request was blocked for your safety. Reload the page and try again."
 
 
+class UrlNotAllowedError(AppError):
+    status = 422
+    code = "url_not_allowed"
+    message = "We can't open that link. Check that it is a normal public web address."
+
+
+class PayloadTooLargeError(AppError):
+    status = 413
+    code = "payload_too_large"
+    message = "That is too large."
+
+
+class UpstreamTimeoutError(AppError):
+    status = 504
+    code = "upstream_timeout"
+    message = "The other site took too long to answer."
+
+
+class UnsupportedMediaTypeError(AppError):
+    status = 415
+    code = "unsupported_media_type"
+    message = "We can't read that kind of file."
+
+
 def error_response(status: int, code: str, message: str, details: dict[str, Any]) -> JSONResponse:
     body = ErrorBody(code=code, message=message, details=details, request_id=f"req_{uuid7().hex}")
     return JSONResponse(ErrorOut(error=body).model_dump(), status_code=status)
