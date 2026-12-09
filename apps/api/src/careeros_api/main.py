@@ -8,6 +8,7 @@ from pydantic import BaseModel
 from careeros_api.applications.router import router as applications_router
 from careeros_api.identity.oauth_router import router as oauth_router
 from careeros_api.identity.router import router as identity_router
+from careeros_api.insights.router import router as insights_router
 from careeros_api.interviews.router import router as interviews_router
 from careeros_api.jobs.router import router as jobs_router
 from careeros_api.jobs.saved.router import router as saved_searches_router
@@ -78,6 +79,7 @@ def create_app(settings: Settings | None = None, mailer: Mailer | None = None) -
     app.include_router(profile_router)
     app.include_router(tailor_router)
     app.include_router(sources_router)
+    app.include_router(insights_router)
     return app
 
 

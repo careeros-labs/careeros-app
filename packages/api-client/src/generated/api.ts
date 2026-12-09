@@ -138,6 +138,38 @@ export interface BodyUploadResume {
   file: Blob | File;
 }
 
+export type RateMaturity = typeof RateMaturity[keyof typeof RateMaturity];
+
+
+export const RateMaturity = {
+  final: 'final',
+  still_open: 'still_open',
+} as const;
+
+/**
+ * numerator of denominator, shown by one small-number rule: under 5 only "x of n"; 5 to 29
+ * "x of n" with the 95% Wilson range; 30 or more the percent with the range. rate is null below
+ * 30 (enough_data false); the range is null below 5. maturity is final once every counted
+ * application is old enough for most answers to have come (30 days; offers 60).
+ */
+export interface Rate {
+  denominator: number;
+  enough_data: boolean;
+  maturity: RateMaturity;
+  numerator: number;
+  rate: number | null;
+  text: string;
+  wilson_high: number | null;
+  wilson_low: number | null;
+}
+
+export interface Breakdown {
+  applied: number;
+  applied_to_interview: Rate;
+  applied_to_reply: Rate;
+  key: string;
+}
+
 /**
  * The page's JobPosting fields (schema.org JSON-LD) as the browser extension read them.
  */
@@ -503,6 +535,63 @@ export interface Health {
   version: string;
 }
 
+/**
+ * Of the applications sent at least `day` days ago, how many had a reply within `day` days.
+ */
+export interface ReplyByDay {
+  day: number;
+  rate: Rate;
+}
+
+export type StageCountStage = typeof StageCountStage[keyof typeof StageCountStage];
+
+
+export const StageCountStage = {
+  saved: 'saved',
+  applied: 'applied',
+  submitted_by_vendor: 'submitted_by_vendor',
+  screening: 'screening',
+  assessment: 'assessment',
+  interview: 'interview',
+  offer: 'offer',
+  negotiating: 'negotiating',
+  accepted: 'accepted',
+  rejected: 'rejected',
+  withdrawn: 'withdrawn',
+  ghosted: 'ghosted',
+} as const;
+
+export interface StageCount {
+  count: number;
+  stage: StageCountStage;
+}
+
+/**
+ * Applications sent in the week (Monday to Sunday, UTC) that starts on week_start.
+ */
+export interface WeekCount {
+  applied: number;
+  week_start: string;
+}
+
+export interface InsightsOut {
+  applied: number;
+  applied_to_interview: Rate;
+  applied_to_reply: Rate;
+  by_poster_kind: Breakdown[];
+  by_source: Breakdown[];
+  by_tax_term: Breakdown[];
+  days: number;
+  interview_to_offer: Rate;
+  median_days_to_first_reply: number | null;
+  replied_by_day: ReplyByDay[];
+  saved: number;
+  since: string;
+  stages: StageCount[];
+  timed_replies: number;
+  weekly: WeekCount[];
+}
+
 export type InterviewOutFormat = typeof InterviewOutFormat[keyof typeof InterviewOutFormat] | null;
 
 
@@ -831,6 +920,18 @@ export interface OAuthErrorOut {
   error: string;
   error_description: string;
 }
+
+/**
+ * Days. An enum (not Literal) so the query string "30" is read as the number 30.
+ */
+export type Period = typeof Period[keyof typeof Period];
+
+
+export const Period = {
+  NUMBER_7: 7,
+  NUMBER_30: 30,
+  NUMBER_90: 90,
+} as const;
 
 /**
  * Days. An enum (not Literal) so the query string "3" is read as the number 3.
@@ -1448,6 +1549,10 @@ export type ListApplicationsParams = {
    */
   limit?: number;
   cursor?: string | null;
+};
+
+export type GetInsightsParams = {
+  days?: Period;
 };
 
 export type ListInterviewsParams = {
@@ -2688,6 +2793,137 @@ export function useGetHealth<TData = Awaited<ReturnType<typeof getHealth>>, TErr
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetHealthQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetInsightsUrl = (params?: GetInsightsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/insights?${stringifiedParams}` : `/api/v1/insights`
+}
+
+/**
+ * Your own numbers for the last 7, 30 or 90 days. Rates count applications sent in the
+ * period (by the day they were sent); `saved` counts jobs saved in it. A rate is a percent only
+ * from 30 applications, with a 95% range from 5; below that only "x of n".
+ * @summary Get Insights
+ */
+export const getInsights = async (params?: GetInsightsParams, options?: Parameters<typeof apiFetch>[1]): Promise<InsightsOut> => {
+
+  return apiFetch<InsightsOut>(getGetInsightsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetInsightsQueryKey = (params?: GetInsightsParams,) => {
+    return [
+    `/api/v1/insights`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetInsightsQueryOptions = <TData = Awaited<ReturnType<typeof getInsights>>, TError = ErrorOut>(params?: GetInsightsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInsights>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetInsightsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getInsights>>> = ({ signal }) => getInsights(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getInsights>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetInsightsQueryResult = NonNullable<Awaited<ReturnType<typeof getInsights>>>
+export type GetInsightsQueryError = ErrorOut
+
+
+/**
+ * Your own numbers for the last 7, 30 or 90 days. Rates count applications sent in the
+ * period (by the day they were sent); `saved` counts jobs saved in it. A rate is a percent only
+ * from 30 applications, with a 95% range from 5; below that only "x of n".
+ * @summary Get Insights
+ */
+export function useGetInsights<TData = Awaited<ReturnType<typeof getInsights>>, TError = ErrorOut>(
+ params: undefined |  GetInsightsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInsights>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getInsights>>,
+          TError,
+          Awaited<ReturnType<typeof getInsights>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Your own numbers for the last 7, 30 or 90 days. Rates count applications sent in the
+ * period (by the day they were sent); `saved` counts jobs saved in it. A rate is a percent only
+ * from 30 applications, with a 95% range from 5; below that only "x of n".
+ * @summary Get Insights
+ */
+export function useGetInsights<TData = Awaited<ReturnType<typeof getInsights>>, TError = ErrorOut>(
+ params?: GetInsightsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInsights>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getInsights>>,
+          TError,
+          Awaited<ReturnType<typeof getInsights>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Your own numbers for the last 7, 30 or 90 days. Rates count applications sent in the
+ * period (by the day they were sent); `saved` counts jobs saved in it. A rate is a percent only
+ * from 30 applications, with a 95% range from 5; below that only "x of n".
+ * @summary Get Insights
+ */
+export function useGetInsights<TData = Awaited<ReturnType<typeof getInsights>>, TError = ErrorOut>(
+ params?: GetInsightsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInsights>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Your own numbers for the last 7, 30 or 90 days. Rates count applications sent in the
+ * period (by the day they were sent); `saved` counts jobs saved in it. A rate is a percent only
+ * from 30 applications, with a 95% range from 5; below that only "x of n".
+ * @summary Get Insights
+ */
+export function useGetInsights<TData = Awaited<ReturnType<typeof getInsights>>, TError = ErrorOut>(
+ params?: GetInsightsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInsights>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetInsightsQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
