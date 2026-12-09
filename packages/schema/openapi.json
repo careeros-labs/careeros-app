@@ -4275,6 +4275,159 @@
         "title": "TextFact",
         "type": "object"
       },
+      "TodayApplication": {
+        "properties": {
+          "company_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company Name"
+          },
+          "days_waiting": {
+            "description": "Whole days since then",
+            "title": "Days Waiting",
+            "type": "integer"
+          },
+          "id": {
+            "description": "The application",
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "job_id": {
+            "format": "uuid",
+            "title": "Job Id",
+            "type": "string"
+          },
+          "job_title": {
+            "title": "Job Title",
+            "type": "string"
+          },
+          "next_step": {
+            "description": "One suggested next step, in plain words",
+            "title": "Next Step",
+            "type": "string"
+          },
+          "stage": {
+            "enum": [
+              "saved",
+              "applied",
+              "submitted_by_vendor",
+              "screening",
+              "assessment",
+              "interview",
+              "offer",
+              "negotiating",
+              "accepted",
+              "rejected",
+              "withdrawn",
+              "ghosted"
+            ],
+            "title": "Stage",
+            "type": "string"
+          },
+          "waiting_since": {
+            "description": "When the stage last changed",
+            "format": "date-time",
+            "title": "Waiting Since",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "job_id",
+          "job_title",
+          "company_name",
+          "stage",
+          "waiting_since",
+          "days_waiting",
+          "next_step"
+        ],
+        "title": "TodayApplication",
+        "type": "object"
+      },
+      "TodayCounts": {
+        "description": "How many items each list has before its cap.",
+        "properties": {
+          "follow_ups_due": {
+            "title": "Follow Ups Due",
+            "type": "integer"
+          },
+          "interviews_soon": {
+            "title": "Interviews Soon",
+            "type": "integer"
+          },
+          "new_matches": {
+            "title": "New Matches",
+            "type": "integer"
+          },
+          "saved_not_applied": {
+            "title": "Saved Not Applied",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "follow_ups_due",
+          "new_matches",
+          "saved_not_applied",
+          "interviews_soon"
+        ],
+        "title": "TodayCounts",
+        "type": "object"
+      },
+      "TodayOut": {
+        "properties": {
+          "counts": {
+            "$ref": "#/components/schemas/TodayCounts"
+          },
+          "follow_ups_due": {
+            "description": "Applied, submitted by a vendor or screening, no change for 7 days; oldest first; at most 7",
+            "items": {
+              "$ref": "#/components/schemas/TodayApplication"
+            },
+            "title": "Follow Ups Due",
+            "type": "array"
+          },
+          "interviews_soon": {
+            "description": "Interview rounds not ended yet that start within 7 days; soonest first; at most 7",
+            "items": {
+              "$ref": "#/components/schemas/InterviewOut"
+            },
+            "title": "Interviews Soon",
+            "type": "array"
+          },
+          "new_matches": {
+            "description": "Open jobs first seen in the last 24 hours with an excellent or good fit, not saved yet; best first; at most 5. Empty until the person has a profile",
+            "items": {
+              "$ref": "#/components/schemas/JobCard"
+            },
+            "title": "New Matches",
+            "type": "array"
+          },
+          "saved_not_applied": {
+            "description": "Saved 3 or more days ago and still saved; oldest first; at most 7",
+            "items": {
+              "$ref": "#/components/schemas/TodayApplication"
+            },
+            "title": "Saved Not Applied",
+            "type": "array"
+          }
+        },
+        "required": [
+          "follow_ups_due",
+          "new_matches",
+          "saved_not_applied",
+          "interviews_soon",
+          "counts"
+        ],
+        "title": "TodayOut",
+        "type": "object"
+      },
       "TokenOut": {
         "properties": {
           "access_token": {
@@ -8194,6 +8347,38 @@
         "summary": "Get Task",
         "tags": [
           "tailor"
+        ]
+      }
+    },
+    "/api/v1/today": {
+      "get": {
+        "description": "What to do today, in one answer: follow-ups due, new strong matches and saved jobs\nwaiting, each list capped, with the full counts. Only this workspace's own data.",
+        "operationId": "getToday",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TodayOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          }
+        },
+        "summary": "Get Today",
+        "tags": [
+          "today"
         ]
       }
     },

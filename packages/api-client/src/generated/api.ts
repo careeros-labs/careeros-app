@@ -1533,6 +1533,61 @@ export interface TaskStarted {
   task_id: string;
 }
 
+export type TodayApplicationStage = typeof TodayApplicationStage[keyof typeof TodayApplicationStage];
+
+
+export const TodayApplicationStage = {
+  saved: 'saved',
+  applied: 'applied',
+  submitted_by_vendor: 'submitted_by_vendor',
+  screening: 'screening',
+  assessment: 'assessment',
+  interview: 'interview',
+  offer: 'offer',
+  negotiating: 'negotiating',
+  accepted: 'accepted',
+  rejected: 'rejected',
+  withdrawn: 'withdrawn',
+  ghosted: 'ghosted',
+} as const;
+
+export interface TodayApplication {
+  company_name: string | null;
+  /** Whole days since then */
+  days_waiting: number;
+  /** The application */
+  id: string;
+  job_id: string;
+  job_title: string;
+  /** One suggested next step, in plain words */
+  next_step: string;
+  stage: TodayApplicationStage;
+  /** When the stage last changed */
+  waiting_since: string;
+}
+
+/**
+ * How many items each list has before its cap.
+ */
+export interface TodayCounts {
+  follow_ups_due: number;
+  interviews_soon: number;
+  new_matches: number;
+  saved_not_applied: number;
+}
+
+export interface TodayOut {
+  counts: TodayCounts;
+  /** Applied, submitted by a vendor or screening, no change for 7 days; oldest first; at most 7 */
+  follow_ups_due: TodayApplication[];
+  /** Interview rounds not ended yet that start within 7 days; soonest first; at most 7 */
+  interviews_soon: InterviewOut[];
+  /** Open jobs first seen in the last 24 hours with an excellent or good fit, not saved yet; best first; at most 5. Empty until the person has a profile */
+  new_matches: JobCard[];
+  /** Saved 3 or more days ago and still saved; oldest first; at most 7 */
+  saved_not_applied: TodayApplication[];
+}
+
 export interface TokenOut {
   access_token: string;
   expires_in: number;
@@ -5582,6 +5637,125 @@ export function useGetTask<TData = Awaited<ReturnType<typeof getTask>>, TError =
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetTaskQueryOptions(taskId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetTodayUrl = () => {
+
+
+
+
+  return `/api/v1/today`
+}
+
+/**
+ * What to do today, in one answer: follow-ups due, new strong matches and saved jobs
+ * waiting, each list capped, with the full counts. Only this workspace's own data.
+ * @summary Get Today
+ */
+export const getToday = async ( options?: Parameters<typeof apiFetch>[1]): Promise<TodayOut> => {
+
+  return apiFetch<TodayOut>(getGetTodayUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetTodayQueryKey = () => {
+    return [
+    `/api/v1/today`
+    ] as const;
+    }
+
+
+export const getGetTodayQueryOptions = <TData = Awaited<ReturnType<typeof getToday>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getToday>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetTodayQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getToday>>> = ({ signal }) => getToday({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getToday>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetTodayQueryResult = NonNullable<Awaited<ReturnType<typeof getToday>>>
+export type GetTodayQueryError = ErrorOut
+
+
+/**
+ * What to do today, in one answer: follow-ups due, new strong matches and saved jobs
+ * waiting, each list capped, with the full counts. Only this workspace's own data.
+ * @summary Get Today
+ */
+export function useGetToday<TData = Awaited<ReturnType<typeof getToday>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getToday>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getToday>>,
+          TError,
+          Awaited<ReturnType<typeof getToday>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * What to do today, in one answer: follow-ups due, new strong matches and saved jobs
+ * waiting, each list capped, with the full counts. Only this workspace's own data.
+ * @summary Get Today
+ */
+export function useGetToday<TData = Awaited<ReturnType<typeof getToday>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getToday>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getToday>>,
+          TError,
+          Awaited<ReturnType<typeof getToday>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * What to do today, in one answer: follow-ups due, new strong matches and saved jobs
+ * waiting, each list capped, with the full counts. Only this workspace's own data.
+ * @summary Get Today
+ */
+export function useGetToday<TData = Awaited<ReturnType<typeof getToday>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getToday>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * What to do today, in one answer: follow-ups due, new strong matches and saved jobs
+ * waiting, each list capped, with the full counts. Only this workspace's own data.
+ * @summary Get Today
+ */
+export function useGetToday<TData = Awaited<ReturnType<typeof getToday>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getToday>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetTodayQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

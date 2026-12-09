@@ -1,0 +1,303 @@
+"""Today: follow-ups due, new strong matches and saved jobs waiting, for one workspace only."""
+
+from datetime import UTC, datetime, timedelta
+from uuid import uuid7
+
+import psycopg
+import pytest
+from fastapi.testclient import TestClient
+from psycopg_pool import AsyncConnectionPool
+
+from careeros_api.jobs import repo
+from careeros_api.jobs.schemas import RawJob
+from careeros_api.main import create_app
+from careeros_api.platform.db import scoped_tx
+from careeros_api.platform.mail import MemoryMailer
+from careeros_api.settings import Settings
+from tests.conftest import DATA_KEY, World, as_role
+from tests.support.client import signed_in_client
+
+pytestmark = pytest.mark.anyio
+
+TODAY = "/api/v1/today"
+EXCELLENT = {"text": "C2C only.", "employment": "Contract", "workplace": "remote"}
+
+
+def fresh_email() -> str:
+    return f"today-{uuid7().hex[-10:]}@example.com"
+
+
+async def post_jobs(
+    ingest_pool: AsyncConnectionPool, marker: str, jobs: dict[str, tuple[dict[str, str], float]]
+) -> None:
+    """Public jobs titled "Zebra Keeper <marker> <name>" (or kind["title"] instead of Zebra
+    Keeper), each first seen `hours` ago. The marker is also the skill the fit looks for."""
+    now = datetime.now(UTC)
+    async with scoped_tx(ingest_pool, user_id=None, workspace_id=None) as conn:
+        company = await repo.ensure_company(conn, f"Zebra Park {marker}")
+        cur = await conn.execute(
+            "INSERT INTO boards (company_id, reader, url, host)"
+            " VALUES (%s, 'lever', %s, 'x') RETURNING id",
+            (company, f"https://jobs.lever.co/{marker}"),
+        )
+        board = await cur.fetchone()
+        assert board is not None
+        for name, (kind, hours) in jobs.items():
+            job = RawJob(
+                source_job_id=f"{marker}-{name}",
+                title=f"{kind.get('title', 'Zebra Keeper')} {marker} {name}",
+                url=f"https://jobs.example.com/{marker}/{name}",
+                text=f"{marker} {kind.get('text', '')}",
+                workplace=kind.get("workplace"),
+                employment=kind.get("employment"),
+            )
+            await repo.upsert_postings(
+                conn, (board[0], company, f"lever-{marker}"), [job], now - timedelta(hours=hours)
+            )
+
+
+def job_ids(client: TestClient, marker: str) -> dict[str, str]:
+    items = client.get("/api/v1/jobs/search", params={"q": marker, "limit": 50}).json()["items"]
+    return {item["title"].split()[-1]: item["id"] for item in items}
+
+
+def track(client: TestClient, admin_db: str, job_id: str, stage: str, age: timedelta) -> str:
+    """An application in `stage` that has not changed for `age`."""
+    app = client.post("/api/v1/applications", json={"job_id": job_id}).json()
+    if stage != "saved":
+        moved = client.patch(
+            f"/api/v1/applications/{app['id']}",
+            json={"stage": stage},
+            headers={"If-Match": f'"{app["version"]}"'},
+        )
+        assert moved.status_code == 200, moved.text
+    with psycopg.connect(admin_db, autocommit=True) as conn:
+        conn.execute(
+            "UPDATE applications SET stage_changed_at = now() - %s WHERE id = %s",
+            (age, app["id"]),
+        )
+    application_id: str = app["id"]
+    return application_id
+
+
+def wants_zebra_jobs(client: TestClient, marker: str) -> None:
+    profile = client.post("/api/v1/profiles", json={"name": "Zebra"}).json()
+    prefs = {
+        "titles": [f"{marker} Keeper"],  # both words: other tests also post Zebra Keepers
+        "skills": [marker],
+        "employment_types": ["contract"],
+        "tax_terms": ["c2c"],
+        "workplace": "remote_only",
+    }
+    saved = client.put(f"/api/v1/profiles/{profile['id']}/preferences", json=prefs)
+    assert saved.status_code == 200, saved.text
+
+
+def days(n: int, minutes: int = 0) -> timedelta:
+    return timedelta(days=n, minutes=minutes)
+
+
+async def test_co_trk_04_follow_ups_are_due_after_7_days_oldest_first(
+    ingest_pool: AsyncConnectionPool, world: World, admin_db: str
+) -> None:
+    marker = f"zq{uuid7().hex[-10:]}"
+    names = ["ten", "seven", "almost", "screen", "vendor", "interview", "closed", "meera"]
+    await post_jobs(ingest_pool, marker, {name: ({}, 30) for name in names})
+    with signed_in_client("meera@example.com") as meera:
+        ids = job_ids(meera, marker)
+        meeras = track(meera, admin_db, ids["meera"], "applied", days(10))
+    with signed_in_client(fresh_email()) as client:
+        apps = {
+            "ten": track(client, admin_db, ids["ten"], "applied", days(10)),
+            "seven": track(client, admin_db, ids["seven"], "applied", days(7, 1)),
+            "almost": track(client, admin_db, ids["almost"], "applied", days(7, -60)),
+            "screen": track(client, admin_db, ids["screen"], "screening", days(8)),
+            "vendor": track(client, admin_db, ids["vendor"], "submitted_by_vendor", days(9)),
+            "interview": track(client, admin_db, ids["interview"], "interview", days(20)),
+            "closed": track(client, admin_db, ids["closed"], "applied", days(30)),
+        }
+        with psycopg.connect(admin_db, autocommit=True) as conn:
+            conn.execute("UPDATE jobs SET status = 'expired' WHERE id = %s", (ids["closed"],))
+        response = client.get(TODAY)
+    assert response.status_code == 200, response.text
+    body = response.json()
+    due = body["follow_ups_due"]
+    assert [item["id"] for item in due] == [apps[n] for n in ("ten", "vendor", "screen", "seven")]
+    assert meeras not in [item["id"] for item in due]
+    assert [item["days_waiting"] for item in due] == [10, 9, 8, 7]
+    assert [item["stage"] for item in due] == [
+        "applied",
+        "submitted_by_vendor",
+        "screening",
+        "applied",
+    ]
+    first = due[0]
+    assert first["job_id"] == ids["ten"]
+    assert first["job_title"] == f"Zebra Keeper {marker} ten"
+    assert first["company_name"] == f"Zebra Park {marker}"
+    assert f"Zebra Park {marker}" in first["next_step"]
+    assert all(item["next_step"] for item in due)
+    assert body["counts"]["follow_ups_due"] == 4
+    assert body["new_matches"] == []  # no profile yet: no fit, so nothing is called a match
+    assert body["saved_not_applied"] == []
+
+
+async def test_co_trk_04_saved_jobs_wait_after_3_days_oldest_first(
+    ingest_pool: AsyncConnectionPool, world: World, admin_db: str
+) -> None:
+    marker = f"zq{uuid7().hex[-10:]}"
+    names = ["five", "three", "almost", "applied", "closed"]
+    await post_jobs(ingest_pool, marker, {name: ({}, 30) for name in names})
+    with signed_in_client(fresh_email()) as client:
+        ids = job_ids(client, marker)
+        apps = {
+            "five": track(client, admin_db, ids["five"], "saved", days(5)),
+            "three": track(client, admin_db, ids["three"], "saved", days(3, 1)),
+            "almost": track(client, admin_db, ids["almost"], "saved", days(3, -60)),
+            "applied": track(client, admin_db, ids["applied"], "applied", days(5)),
+            "closed": track(client, admin_db, ids["closed"], "saved", days(9)),
+        }
+        with psycopg.connect(admin_db, autocommit=True) as conn:
+            conn.execute("UPDATE jobs SET status = 'expired' WHERE id = %s", (ids["closed"],))
+        body = client.get(TODAY).json()
+    waiting = body["saved_not_applied"]
+    assert [item["id"] for item in waiting] == [apps["five"], apps["three"]]
+    assert [item["days_waiting"] for item in waiting] == [5, 3]
+    assert {item["stage"] for item in waiting} == {"saved"}
+    assert all(item["next_step"] for item in waiting)
+    assert body["counts"]["saved_not_applied"] == 2
+    assert body["follow_ups_due"] == []  # applied 5 days ago is not due yet
+
+
+async def test_s08_lists_are_capped_and_counts_tell_the_rest(
+    ingest_pool: AsyncConnectionPool, world: World, admin_db: str
+) -> None:
+    marker = f"zq{uuid7().hex[-10:]}"
+    names = [f"a{n}" for n in range(8)] + [f"s{n}" for n in range(8)]
+    await post_jobs(ingest_pool, marker, {name: ({}, 30) for name in names})
+    with signed_in_client(fresh_email()) as client:
+        ids = job_ids(client, marker)
+        applied = [track(client, admin_db, ids[f"a{n}"], "applied", days(20 - n)) for n in range(8)]
+        saved = [track(client, admin_db, ids[f"s{n}"], "saved", days(20 - n)) for n in range(8)]
+        body = client.get(TODAY).json()
+    assert [item["id"] for item in body["follow_ups_due"]] == applied[:7]
+    assert [item["id"] for item in body["saved_not_applied"]] == saved[:7]
+    assert body["counts"]["follow_ups_due"] == 8
+    assert body["counts"]["saved_not_applied"] == 8
+
+
+async def test_co_srch_04_new_strong_matches_of_the_last_day_best_first(
+    ingest_pool: AsyncConnectionPool, world: World, admin_db: str
+) -> None:
+    marker = f"zq{uuid7().hex[-10:]}"
+    await post_jobs(
+        ingest_pool,
+        marker,
+        {
+            "best": (EXCELLENT, 1),
+            "older": (EXCELLENT, 20),
+            "good": ({}, 2),
+            "fair": ({"title": "Llama Groomer"}, 1),
+            "yesterday": (EXCELLENT, 25),
+            "saved": (EXCELLENT, 1),
+        },
+    )
+    with psycopg.connect(admin_db, autocommit=True) as conn:
+        # A job the other workspace captured: never shown to anyone else.
+        conn.execute(
+            "INSERT INTO jobs (source, source_job_id, url, title, raw_text, raw_json, content_hash,"
+            " first_seen_at, last_seen_at, owner_workspace_id)"
+            " VALUES ('paste', %s, 'https://x.example', %s, %s, '{}', '\\x00', now(), now(), %s)",
+            (marker, f"Zebra Keeper {marker} meera", marker, world.meera.workspace_id),
+        )
+    with signed_in_client(fresh_email()) as client:
+        wants_zebra_jobs(client, marker)
+        ids = job_ids(client, marker)
+        track(client, admin_db, ids["saved"], "saved", days(0))
+        mine = client.post(
+            "/api/v1/jobs/capture",
+            json={
+                "url": f"https://careers.example.com/{marker}",
+                "posting": {"title": f"Zebra Keeper {marker} mine", "description": marker},
+            },
+        )
+        assert mine.status_code == 201, mine.text
+        body = client.get(TODAY).json()
+    matches = body["new_matches"]
+    shown = [item["title"].split()[-1] for item in matches]
+    assert shown[:2] == ["best", "older"]  # same score: the newer one first
+    assert sorted(shown[2:]) == ["good", "mine"]  # good, and the workspace's own capture
+    assert [item["fit"]["label"] for item in matches[:2]] == ["excellent", "excellent"]
+    assert {item["fit"]["label"] for item in matches[2:]} == {"good"}
+    assert matches[0]["id"] == ids["best"]
+    assert body["counts"]["new_matches"] == 4
+
+
+async def test_s08_at_most_5_new_matches(
+    ingest_pool: AsyncConnectionPool, world: World, admin_db: str
+) -> None:
+    marker = f"zq{uuid7().hex[-10:]}"
+    await post_jobs(ingest_pool, marker, {f"e{n}": (EXCELLENT, n + 1) for n in range(6)})
+    with signed_in_client(fresh_email()) as client:
+        wants_zebra_jobs(client, marker)
+        body = client.get(TODAY).json()
+    assert [item["title"].split()[-1] for item in body["new_matches"]] == [
+        f"e{n}" for n in range(5)
+    ]
+    assert body["counts"]["new_matches"] == 6
+
+
+async def test_co_int_01_interviews_of_the_coming_week_soonest_first(
+    ingest_pool: AsyncConnectionPool, world: World, admin_db: str
+) -> None:
+    marker = f"zq{uuid7().hex[-10:]}"
+    await post_jobs(ingest_pool, marker, {"one": ({}, 30)})
+    now = datetime.now(UTC)
+    with signed_in_client(fresh_email()) as client:
+        app = track(client, admin_db, job_ids(client, marker)["one"], "interview", days(1))
+        for when, kind in (
+            (days(2), "client_manager"),
+            (days(1), "vendor_screen"),
+            (days(10), "hr_final"),
+            (-days(2), "client_technical"),
+        ):
+            made = client.post(
+                f"/api/v1/applications/{app}/rounds",
+                json={
+                    "round_type": kind,
+                    "starts_at": (now + when).isoformat(),
+                    "other_tz": "America/Chicago",
+                },
+            )
+            assert made.status_code == 201, made.text
+        body = client.get(TODAY).json()
+    kinds = [item["round_type"] for item in body["interviews_soon"]]
+    assert kinds == ["vendor_screen", "client_manager"]  # not next week's, not last week's
+    assert body["interviews_soon"][0]["job"]["title"].endswith(f"{marker} one")
+    assert body["counts"]["interviews_soon"] == 2
+
+
+def test_g40_an_empty_account_gets_empty_lists(world: World) -> None:
+    with signed_in_client(fresh_email()) as client:
+        response = client.get(TODAY)
+    assert response.status_code == 200
+    assert response.json() == {
+        "follow_ups_due": [],
+        "new_matches": [],
+        "saved_not_applied": [],
+        "interviews_soon": [],
+        "counts": {
+            "follow_ups_due": 0,
+            "new_matches": 0,
+            "saved_not_applied": 0,
+            "interviews_soon": 0,
+        },
+    }
+
+
+def test_g40_not_signed_in_is_401(world: World) -> None:
+    settings = Settings(env="dev", database_url=as_role("careeros_app"), data_key=DATA_KEY)
+    with TestClient(create_app(settings, MemoryMailer()), base_url="https://testserver") as client:
+        response = client.get(TODAY)
+    assert response.status_code == 401
+    assert response.json()["error"]["code"] == "unauthenticated"

@@ -20,6 +20,7 @@ from careeros_api.profile.router import router as profile_router
 from careeros_api.settings import Settings, get_settings
 from careeros_api.sources.router import router as sources_router
 from careeros_api.tailor.router import router as tailor_router
+from careeros_api.today.router import router as today_router
 
 API_PREFIX = "/api/v1"
 VERSION = "0.1.0"
@@ -80,6 +81,7 @@ def create_app(settings: Settings | None = None, mailer: Mailer | None = None) -
     app.include_router(tailor_router)
     app.include_router(sources_router)
     app.include_router(insights_router)
+    app.include_router(today_router)
     return app
 
 
