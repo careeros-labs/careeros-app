@@ -105,3 +105,28 @@ def test_l1_rules_older_than_90_days_say_they_may_have_changed() -> None:
     checked = date(2026, 12, 9)
     assert clocks.rules_may_have_changed(checked, date(2027, 3, 9)) is False
     assert clocks.rules_may_have_changed(checked, date(2027, 3, 10)) is True
+
+
+# The OPT counter, as a pure function first. Book: idea/people.md (Lina).
+def test_l1_day_90_is_29_aug_2027_when_opt_starts_1_jun_with_no_job() -> None:
+    start = date(2027, 6, 1)
+    assert clocks.days_without_work(start, date(2027, 8, 29), worked=[]) == 90
+    assert clocks.days_without_work(start, date(2027, 6, 1), worked=[]) == 1
+    assert clocks.days_without_work(start, date(2027, 5, 31), worked=[]) == 0
+
+
+def test_l1_worked_days_do_not_count_and_overlaps_count_once() -> None:
+    start = date(2027, 6, 1)
+    worked = [
+        (date(2027, 6, 11), date(2027, 6, 20)),
+        (date(2027, 6, 15), date(2027, 6, 30)),  # overlaps the first: counted once
+    ]
+    # 1 Jun to 10 Jul is 40 days; 11 to 30 Jun (20 days) were worked.
+    assert clocks.days_without_work(start, date(2027, 7, 10), worked=worked) == 20
+
+
+def test_l1_a_typed_sevis_count_wins_and_only_later_days_are_added() -> None:
+    start = date(2027, 6, 1)
+    # The DSO said 30 days as of 30 Jun; 1 to 10 Jul adds 10 more.
+    sevis = (30, date(2027, 6, 30))
+    assert clocks.days_without_work(start, date(2027, 7, 10), worked=[], sevis=sevis) == 40

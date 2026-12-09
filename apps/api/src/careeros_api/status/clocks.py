@@ -162,3 +162,24 @@ async def _log(who: Principal, action: str, row_id: UUID) -> None:
         object_type="status_dates",
         object_id=row_id,
     )
+
+
+def days_without_work(
+    opt_start: date,
+    today: date,
+    worked: list[tuple[date, date]],
+    sevis: tuple[int, date] | None = None,
+) -> int:
+    """Days on OPT without a job, counting the start day as day 1 (book: day 90 of an OPT that
+    starts 1 Jun 2027 is 29 Aug 2027). A count the person typed from their DSO (days, as of a
+    date) wins: only the days after it are added. Overlapping work counts once."""
+    first = opt_start if sevis is None else max(opt_start, sevis[1] + timedelta(days=1))
+    base = 0 if sevis is None else sevis[0]
+    # shortcut: one step per day; at most a few hundred days per person.
+    count = 0
+    day = first
+    while day <= today:
+        if not any(start <= day <= end for start, end in worked):
+            count += 1
+        day += timedelta(days=1)
+    return base + count
