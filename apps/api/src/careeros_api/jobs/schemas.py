@@ -8,6 +8,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 
 from careeros_api.applications import MyApplication
+from careeros_api.apply_source.schemas import ApplyAtSourceOut
 from careeros_api.matching.fit import Fact as FitFact
 
 
@@ -247,6 +248,11 @@ class JobDetail(JobCard):
     source: SourceOut
     activity: ActivityOut
     work_authorization: WorkAuthorizationOut
+    apply_at_source: ApplyAtSourceOut | None = Field(
+        default=None,
+        description="For a job from an agency or a captured page: the same opening on the"
+        " employer's own board, with the evidence; null when none is found",
+    )
 
 
 class JobSearchOut(BaseModel):
