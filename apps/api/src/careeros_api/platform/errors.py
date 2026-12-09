@@ -184,6 +184,8 @@ RATE_LIMITED: dict[str, Any] = {
     "description": "Too many requests (rate_limited)",
     "headers": RETRY_AFTER,
 }
+# For signed-in routes: each call counts toward the person's reads or writes for the minute.
+COUNTED: dict[int | str, dict[str, Any]] = {429: RATE_LIMITED}
 
 
 class UnsupportedMediaTypeError(AppError):
