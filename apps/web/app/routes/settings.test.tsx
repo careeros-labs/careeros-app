@@ -377,6 +377,7 @@ describe("AI use", () => {
     expect(await within(section).findByText(/AI runs today: 2 of 5\. More from /)).toBeTruthy();
     expect(within(section).getByText(/AI runs this month: 7 of 100\. More from /)).toBeTruthy();
     expect(section.textContent).not.toMatch(/credit|\$|token/i);
+    expect(section.textContent).toMatch(/Runs stopped before the AI was called do not count\./);
   });
 
   it("pauses and resumes AI with the switch", async () => {

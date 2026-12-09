@@ -21,7 +21,7 @@ from psycopg_pool import AsyncConnectionPool
 
 from careeros_api.identity import Principal
 from careeros_api.jobs.repo import get_job
-from careeros_api.platform import crypto, limits
+from careeros_api.platform import crypto
 from careeros_api.platform.crypto import Kek
 from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.errors import (
@@ -56,7 +56,6 @@ from careeros_api.tailor.schemas import (
 )
 
 TASK_KIND = "tailor"
-DAY = 86_400
 # The second try only closes a run whose worker died (see _tailor), so a run calls the AI at
 # most twice: one draft, one check.
 MAX_ATTEMPTS = 2
@@ -70,6 +69,7 @@ ERRORS = {
     "upstream_unavailable": "The AI service did not answer. Try again in a few minutes.",
     "not_found": "The resume or the job is gone.",
     "internal": "Something went wrong on our side, so nothing was changed.",
+    "not_started": "Something went wrong on our side before the run started. Try again.",
 }
 logger = logging.getLogger(__name__)
 
@@ -105,17 +105,18 @@ async def start(
             raise NotFoundError
         if await repo.ai_paused(conn, who.user_id):
             raise AiPausedError
-        _, month, next_month = _periods(datetime.now(UTC))
-        if await repo.runs_since(conn, who.user_id, month) >= settings.limit_ai_runs_per_month:
-            left = int((next_month - datetime.now(UTC)).total_seconds()) + 1
-            headers = {"Retry-After": str(left)}
-            raise UsageLimitReachedError(headers=headers, resets_at=next_month.isoformat())
-        wait = await limits.over_limit(
-            request, "tailor", str(who.user_id), settings.limit_tailorings_per_day, DAY
+        # Counted from the runs themselves, in this locked transaction: a start that fails
+        # later rolls back or ends "not_started", so it never uses a slot.
+        day, month, next_month = _periods(datetime.now(UTC))
+        caps = (
+            (month, settings.limit_ai_runs_per_month, next_month),
+            (day, settings.limit_tailorings_per_day, day + timedelta(days=1)),
         )
-        if wait is not None:
-            resets_at = (datetime.now(UTC) + timedelta(seconds=wait)).isoformat()
-            raise UsageLimitReachedError(headers={"Retry-After": str(wait)}, resets_at=resets_at)
+        for since, cap, resets in caps:
+            if await repo.runs_since(conn, who.user_id, since) >= cap:
+                left = int((resets - datetime.now(UTC)).total_seconds()) + 1
+                headers = {"Retry-After": str(left)}
+                raise UsageLimitReachedError(headers=headers, resets_at=resets.isoformat())
         run_id = await repo.add_run(conn, row)
         if run_id is None:
             raise ConflictError
@@ -131,7 +132,7 @@ async def start(
             await queue.enqueue(queue_conn, task)
     except Exception:
         async with _tx(state.pool, who) as conn:
-            await repo.end_run(conn, run_id, None, ("internal", ERRORS["internal"]))
+            await repo.end_run(conn, run_id, None, ("not_started", ERRORS["not_started"]))
         raise
     return TaskStarted(task_id=run_id, state="queued")
 

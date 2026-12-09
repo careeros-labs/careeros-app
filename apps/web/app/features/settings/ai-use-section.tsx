@@ -59,6 +59,7 @@ export function AiUseSection() {
       </h2>
       <p className="text-muted">
         Each tailored resume is one AI run. The limits keep the free service running for everyone.
+        Runs stopped before the AI was called do not count.
       </p>
       {body}
     </section>

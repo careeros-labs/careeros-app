@@ -8,10 +8,11 @@ from uuid import uuid7
 import psycopg
 import pytest
 
+from careeros_api.platform.worker import queue
 from tests.conftest import World
 from tests.support.client import signed_in_client
 from tests.tailor.test_cover_letter import start as start_letter
-from tests.tailor.test_tailoring import GOOD, KEY, fake, setup, start, work
+from tests.tailor.test_tailoring import GOOD, KEY, FakeModel, fake, setup, start, work
 
 pytestmark = pytest.mark.anyio
 
@@ -112,3 +113,48 @@ def test_k4_usage_needs_a_session_and_pausing_needs_csrf(world: World) -> None:
     assert (no_csrf.status_code, no_csrf.json()["error"]["code"]) == (403, "csrf_failed")
     assert bad.status_code == 422
     assert [a.status_code for a in no_session] == [401, 401]
+
+
+async def test_k4_a_start_that_fails_after_the_limit_check_uses_no_daily_slot(
+    pools: Any, world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    real = queue.enqueue
+    tries: list[int] = []
+
+    async def queue_down_once(*args: Any) -> None:
+        tries.append(1)
+        if len(tries) == 1:
+            raise RuntimeError("queue is down")
+        await real(*args)
+
+    monkeypatch.setattr(queue, "enqueue", queue_down_once)
+    with signed_in_client("arjun.queue@example.com", limit_tailorings_per_day=1, **KEY) as client:
+        s = await setup(client, pools[0])
+        with pytest.raises(RuntimeError):
+            start(client, s)
+        after = start(client, s)
+        usage = client.get("/api/v1/usage").json()
+        refused = start(client, s)
+    assert after.status_code == 202
+    assert usage["items"][0]["used"] == 1
+    assert (refused.status_code, refused.json()["error"]["code"]) == (429, "usage_limit_reached")
+    resets_at = datetime.fromisoformat(refused.json()["error"]["details"]["resets_at"])
+    assert resets_at == _starts()[1]
+    assert int(refused.headers["Retry-After"]) > 0
+
+
+async def test_k4_runs_stopped_before_the_ai_was_called_do_not_count(
+    pools: Any, world: World
+) -> None:
+    await work(pools[1], pools[2], fake(GOOD))  # other tests' waiting runs, so only ours is left
+    with signed_in_client("sam.pause@example.com", **KEY) as client:
+        s = await setup(client, pools[0])
+        assert [start(client, s).status_code for _ in range(3)] == [202] * 3
+        client.patch("/api/v1/usage", json={"ai_paused": True})
+        await work(pools[1], pools[2], fake(GOOD))
+        client.patch("/api/v1/usage", json={"ai_paused": False})
+        # The AI was called here, so a failed answer still counts.
+        assert start(client, s).status_code == 202
+        await work(pools[1], pools[2], FakeModel(draft="not json"))
+        items = client.get("/api/v1/usage").json()["items"]
+    assert [(i["period"], i["used"]) for i in items] == [("day", 1), ("month", 1)]

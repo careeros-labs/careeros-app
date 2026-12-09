@@ -165,11 +165,19 @@ async def set_ai_paused(conn: AsyncConnection, user_id: UUID, paused: bool) -> N
     )
 
 
+# Runs that ended with one of these never called the AI, so they use no daily or monthly slot.
+# A failed run with any other code may have called it (internal also covers a worker that died
+# mid-run), so it counts.
+NEVER_CALLED_AI = ["ai_paused", "not_configured", "not_started"]
+
+
 async def runs_since(conn: AsyncConnection, user_id: UUID, since: datetime) -> int:
-    """The person's own runs; RLS is per workspace, so filter by user too."""
+    """The person's own runs that may have used the AI; RLS is per workspace, so filter by user
+    too."""
     cur = await conn.execute(
-        "SELECT count(*) FROM tailor_runs WHERE user_id = %s AND created_at >= %s",
-        (user_id, since),
+        "SELECT count(*) FROM tailor_runs WHERE user_id = %s AND created_at >= %s"
+        " AND NOT (state = 'failed' AND error_code = ANY(%s))",
+        (user_id, since, NEVER_CALLED_AI),
     )
     found = await cur.fetchone()
     return found[0] if found else 0
