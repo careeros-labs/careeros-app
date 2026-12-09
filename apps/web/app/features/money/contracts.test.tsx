@@ -191,8 +191,19 @@ describe("Contracts", () => {
     fireEvent.click(within(extend).getByRole("button", { name: "Save extension" }));
     expect(await within(extend).findByRole("alert")).toHaveProperty(
       "textContent",
-      "This changed in another tab or device. Reload to see the latest.",
+      "This changed in another tab or device. The latest is shown now; check it and try again.",
     );
     expect(contract.end_date).toBe("2027-07-31");
+  });
+
+  it("waits for one term to save before taking the next change", async () => {
+    const fake = api();
+    openContract();
+    const terms = await screen.findByRole("region", { name: "Contract terms" });
+    fireEvent.change(within(terms).getByLabelText("renewal"), { target: { value: "ask" } });
+    fireEvent.change(within(terms).getByLabelText("insurance"), { target: { value: "ask" } });
+    expect(await within(terms).findByText(/1 of 11 checked/)).toBeTruthy();
+    expect(within(terms).queryByRole("alert")).toBeNull();
+    expect(fake.terms.get(bank.id)).toEqual({ renewal: "ask" });
   });
 });

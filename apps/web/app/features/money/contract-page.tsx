@@ -35,6 +35,8 @@ const ENDINGS: NonNullable<ContractPatch["status"]>[] = ["ended", "cut_early", "
 function TermsSection({ contractId, version }: { contractId: string; version: number }) {
   const terms = useGetContractTerms(contractId);
   const reload = useReloadMoney();
+  // Set at once (isPending only turns true a moment later), so a fast second change waits.
+  const saving = useRef(false);
   const update = useUpdateContractTerms({
     request: { headers: ifMatch(version) },
     mutation: { onSettled: reload },
@@ -64,12 +66,19 @@ function TermsSection({ contractId, version }: { contractId: string; version: nu
               id={`term-${term.item}`}
               aria-describedby={`term-${term.item}-hint`}
               value={term.state}
-              onChange={(e) =>
-                update.mutate({
-                  contractId,
-                  data: { items: { [term.item]: e.target.value as TermOut["state"] } },
-                })
-              }
+              // One change at a time: the next one must carry the version the first one makes.
+              aria-disabled={update.isPending}
+              onChange={(e) => {
+                if (saving.current) return;
+                saving.current = true;
+                update.mutate(
+                  {
+                    contractId,
+                    data: { items: { [term.item]: e.target.value as TermOut["state"] } },
+                  },
+                  { onSettled: () => (saving.current = false) },
+                );
+              }}
               className={`${input} self-start`}
             >
               {STATES.map((s) => (

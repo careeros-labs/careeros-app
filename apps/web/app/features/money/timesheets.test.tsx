@@ -122,7 +122,7 @@ describe("Timesheets", () => {
     fireEvent.click(within(row).getByRole("button", { name: "Mark submitted" }));
     expect(await within(row).findByRole("alert")).toHaveProperty(
       "textContent",
-      "This changed in another tab or device. Reload to see the latest.",
+      "This changed in another tab or device. The latest is shown now; check it and try again.",
     );
     expect(sheet.submitted_on).toBeNull();
   });

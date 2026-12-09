@@ -78,7 +78,9 @@ const day = new Intl.DateTimeFormat("en-GB", {
 });
 export const dateText = (iso: string) => day.format(new Date(iso));
 
-export const CHANGED_ELSEWHERE = "This changed in another tab or device. Reload to see the latest.";
+// The list reloads after a clash, so the screen already shows the latest when this is read.
+export const CHANGED_ELSEWHERE =
+  "This changed in another tab or device. The latest is shown now; check it and try again.";
 
 /** "3" -> the If-Match header that says which version this screen loaded. */
 export const ifMatch = (version: number) => ({ "If-Match": `"${version}"` });
