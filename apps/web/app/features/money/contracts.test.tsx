@@ -1,4 +1,5 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
 
 import { makeContract, moneyApi } from "../../mocks/money";
@@ -86,9 +87,65 @@ describe("Contracts", () => {
     fireEvent.change(within(end).getByLabelText("Reason (optional)"), {
       target: { value: "Budget cut." },
     });
-    fireEvent.click(within(end).getByRole("button", { name: "Save" }));
+    fireEvent.click(within(end).getByRole("button", { name: "End the contract" }));
+    expect(fake.contracts[0]?.status).toBe("active"); // nothing is sent before the person confirms
+    const confirm = within(end).getByRole("group", {
+      name: /End the contract with Example Bank/,
+    });
+    fireEvent.click(within(confirm).getByRole("button", { name: "Yes, end it" }));
     await waitFor(() => expect(fake.contracts[0]?.status).toBe("cut_early"));
     expect(await screen.findByText("Cut early")).toBeTruthy();
     expect(screen.queryByRole("form", { name: "Extend the contract" })).toBeNull();
+    expect(screen.getByText(/Planned end 31 Jul 2027/)).toBeTruthy();
+  });
+
+  it("can keep a contract open after asking to end it", async () => {
+    const fake = api();
+    openContract();
+    const end = await screen.findByRole("form", { name: "End the contract" });
+    fireEvent.click(within(end).getByRole("button", { name: "End the contract" }));
+    fireEvent.click(within(end).getByRole("button", { name: "Keep it open" }));
+    expect(within(end).queryByRole("button", { name: "Yes, end it" })).toBeNull();
+    expect(fake.contracts[0]?.status).toBe("active");
+  });
+
+  it("shows the server's reason when an extension is refused", async () => {
+    api();
+    server.use(
+      http.post("/api/v1/contracts/:id/extensions", () =>
+        HttpResponse.json(
+          {
+            error: {
+              code: "validation_failed",
+              message: "x",
+              details: { fields: [{ loc: ["body", "end_date"], msg: "This contract has ended." }] },
+              request_id: "r",
+            },
+          },
+          { status: 422 },
+        ),
+      ),
+    );
+    openContract();
+    const extend = await screen.findByRole("form", { name: "Extend the contract" });
+    fireEvent.change(within(extend).getByLabelText("New end date"), {
+      target: { value: "2027-12-31" },
+    });
+    fireEvent.click(within(extend).getByRole("button", { name: "Save extension" }));
+    expect(await within(extend).findByRole("alert")).toHaveProperty(
+      "textContent",
+      "This contract has ended.",
+    );
+  });
+
+  it("says when there are no contracts, and when they cannot be loaded", async () => {
+    server.use(...moneyApi().handlers);
+    const first = openTab();
+    expect(await screen.findByText(/No contracts yet/)).toBeTruthy();
+    first.unmount();
+    server.use(http.get("/api/v1/contracts", () => HttpResponse.json({}, { status: 500 })));
+    openTab();
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
   });
 });

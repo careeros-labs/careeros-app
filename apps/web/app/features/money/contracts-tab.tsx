@@ -4,7 +4,7 @@ import { Link } from "react-router";
 
 import { SecondaryButton } from "../../components/button";
 import { NoAccess, isForbidden } from "../../lib/no-access";
-import { CONTRACT_STATUS_LABELS, dateText, payText } from "./words";
+import { CONTRACT_STATUS_LABELS, dateText, endText, payText } from "./words";
 
 const pill = "rounded-full bg-soft px-2 text-small font-medium";
 
@@ -14,7 +14,7 @@ function ContractCard({ contract }: { contract: ContractOut }) {
   const rate = contract.rate_history.at(-1);
   const dates = [
     contract.start_date && `Started ${dateText(contract.start_date)}`,
-    contract.end_date && `Ends ${dateText(contract.end_date)}`,
+    endText(contract),
   ].filter(Boolean);
   return (
     <article
@@ -46,8 +46,13 @@ export function ContractsTab() {
   const contracts = useListContracts();
   const reminders = useListReminders();
   let list;
-  if (contracts.isPending) list = <div aria-hidden="true" className="h-40 rounded-card bg-soft" />;
-  else if (isForbidden(contracts.error)) list = <NoAccess />;
+  if (contracts.isPending) {
+    list = (
+      <div aria-busy="true" className="h-40 rounded-card bg-soft">
+        <span className="sr-only">Loading contracts</span>
+      </div>
+    );
+  } else if (isForbidden(contracts.error)) list = <NoAccess />;
   else if (contracts.isError) {
     list = (
       <div role="alert" className="flex flex-col items-start gap-2 py-6">

@@ -11,14 +11,17 @@ import {
 import { type FormEvent, useId, useState } from "react";
 import { Link, useParams } from "react-router";
 
-import { PrimaryButton } from "../../components/button";
+import { PrimaryButton, SecondaryButton } from "../../components/button";
 import { NoAccess, isForbidden } from "../../lib/no-access";
 import { PageHeader } from "../../shell/page-header";
 import {
   CONTRACT_STATUS_LABELS,
+  OVER_STATUSES,
   TERM_STATE_LABELS,
   dateText,
+  endText,
   payText,
+  serverReason,
   useReloadMoney,
 } from "./words";
 
@@ -26,7 +29,6 @@ const input = "min-h-9 rounded-xl border border-line-strong bg-surface px-3";
 const box = "flex flex-col gap-3 rounded-2xl border border-line p-4";
 const STATES = Object.keys(TERM_STATE_LABELS) as TermOut["state"][];
 const ENDINGS: NonNullable<ContractPatch["status"]>[] = ["ended", "cut_early", "converted"];
-const OVER: ContractOut["status"][] = ENDINGS;
 
 function TermsSection({ contractId }: { contractId: string }) {
   const terms = useGetContractTerms(contractId);
@@ -57,7 +59,6 @@ function TermsSection({ contractId }: { contractId: string }) {
               id={`term-${term.item}`}
               aria-describedby={`term-${term.item}-hint`}
               value={term.state}
-              disabled={update.isPending}
               onChange={(e) =>
                 update.mutate({
                   contractId,
@@ -138,7 +139,7 @@ function ExtendForm({ contract }: { contract: ContractOut }) {
       </label>
       {extend.isError && (
         <p role="alert" className="text-danger">
-          Not saved. The new end date must be after the current one.
+          {serverReason(extend.error, "Not saved. Try again.")}
         </p>
       )}
       <PrimaryButton type="submit" disabled={extend.isPending}>
@@ -153,6 +154,8 @@ function EndForm({ contract }: { contract: ContractOut }) {
   const reload = useReloadMoney();
   const [status, setStatus] = useState<(typeof ENDINGS)[number]>("ended");
   const [reason, setReason] = useState("");
+  // Ending cannot be undone (an ended contract cannot be extended), so it is asked twice.
+  const [confirming, setConfirming] = useState(false);
   const update = useUpdateContract({ mutation: { onSettled: reload } });
   function save(event: FormEvent) {
     event.preventDefault();
@@ -183,12 +186,25 @@ function EndForm({ contract }: { contract: ContractOut }) {
       </label>
       {update.isError && (
         <p role="alert" className="text-danger">
-          Not saved. Try again.
+          {serverReason(update.error, "Not saved. Try again.")}
         </p>
       )}
-      <PrimaryButton type="submit" disabled={update.isPending}>
-        Save
-      </PrimaryButton>
+      {confirming ? (
+        <fieldset className="flex flex-col gap-2 rounded-xl bg-soft p-3">
+          <legend className="font-medium">
+            End the contract with <bdi>{contract.client ?? "this client"}</bdi>? You cannot extend
+            it after.
+          </legend>
+          <div className="flex gap-2">
+            <PrimaryButton type="submit" disabled={update.isPending}>
+              Yes, end it
+            </PrimaryButton>
+            <SecondaryButton onClick={() => setConfirming(false)}>Keep it open</SecondaryButton>
+          </div>
+        </fieldset>
+      ) : (
+        <SecondaryButton onClick={() => setConfirming(true)}>End the contract</SecondaryButton>
+      )}
     </form>
   );
 }
@@ -197,16 +213,22 @@ function EndForm({ contract }: { contract: ContractOut }) {
 export function ContractPage() {
   const { contractId = "" } = useParams();
   const contract = useGetContract(contractId);
-  if (contract.isPending) return <div aria-hidden="true" className="h-40 rounded-card bg-soft" />;
+  if (contract.isPending) {
+    return (
+      <div aria-busy="true" className="h-40 rounded-card bg-soft">
+        <span className="sr-only">Loading the contract</span>
+      </div>
+    );
+  }
   if (isForbidden(contract.error)) return <NoAccess />;
   if (contract.isError) return <p role="alert">This contract could not be loaded.</p>;
   const c = contract.data;
   const rate = c.rate_history.at(-1);
-  const over = OVER.includes(c.status);
+  const over = OVER_STATUSES.includes(c.status);
   const facts = [
     c.vendor_chain.length ? c.vendor_chain.join(" → ") : null,
     c.start_date && `Started ${dateText(c.start_date)}`,
-    c.end_date && `Ends ${dateText(c.end_date)}`,
+    endText(c),
     rate && payText(rate.amount, rate.period),
     c.net_days != null && `paid net ${c.net_days}`,
   ].filter(Boolean);
