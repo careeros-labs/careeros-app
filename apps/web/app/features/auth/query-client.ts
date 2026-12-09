@@ -1,5 +1,5 @@
 import { ApiError, getGetMeQueryKey } from "@careeros/api-client";
-import { MutationCache, QueryCache, QueryClient } from "@tanstack/react-query";
+import { MutationCache, type Query, QueryCache, QueryClient } from "@tanstack/react-query";
 
 /** The API error code, or undefined when the request never got an answer (offline, CORS, ...). */
 export function errorCode(error: unknown): string | undefined {
@@ -9,16 +9,17 @@ export function errorCode(error: unknown): string | undefined {
 const [meUrl] = getGetMeQueryKey();
 
 // Any 401 means the session ended: ask /me again so the sign-in guard sends the user to /sign-in.
-// The /me query itself is left out, or its own 401 would ask again forever.
-function onSessionEnded(error: unknown, queryKey?: readonly unknown[]) {
-  if (errorCode(error) === "unauthenticated" && queryKey?.[0] !== meUrl) {
-    void queryClient.invalidateQueries({ queryKey: getGetMeQueryKey() });
-  }
+// When /me itself answers 401, drop its old answer (a failed refetch keeps it), so no screen still
+// thinks the user is signed in; asking /me again here would ask forever.
+function onSessionEnded(error: unknown, query?: Query<unknown, unknown>) {
+  if (errorCode(error) !== "unauthenticated") return;
+  if (query?.queryKey[0] === meUrl) query.setState({ data: undefined, dataUpdatedAt: 0 });
+  else void queryClient.invalidateQueries({ queryKey: getGetMeQueryKey() });
 }
 
 // Shared cache for server data, also used by route loaders outside React.
 export const queryClient = new QueryClient({
-  queryCache: new QueryCache({ onError: (error, query) => onSessionEnded(error, query.queryKey) }),
+  queryCache: new QueryCache({ onError: (error, query) => onSessionEnded(error, query) }),
   mutationCache: new MutationCache({ onError: (error) => onSessionEnded(error) }),
   defaultOptions: {
     queries: {

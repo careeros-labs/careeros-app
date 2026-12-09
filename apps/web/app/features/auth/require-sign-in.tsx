@@ -9,10 +9,11 @@ export function RequireSignIn({ children }: { children: ReactNode }) {
   const me = useGetMe();
   const { pathname, search } = useLocation();
 
-  if (me.data) return children;
+  // First: a failed refetch keeps the old answer in me.data, and a 401 must still win over it.
   if (errorCode(me.error) === "unauthenticated") {
     return <Navigate to={`/sign-in?next=${encodeURIComponent(pathname + search)}`} replace />;
   }
+  if (me.data) return children;
   if (me.isError) {
     return (
       <main className="p-6">
