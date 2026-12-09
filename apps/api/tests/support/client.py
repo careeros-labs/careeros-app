@@ -1,0 +1,35 @@
+"""A signed-in test client for API tests."""
+
+import re
+from collections.abc import Iterator
+from contextlib import contextmanager
+
+import psycopg
+from fastapi.testclient import TestClient
+from psycopg.conninfo import make_conninfo
+from pydantic import SecretStr
+
+from careeros_api.main import create_app
+from careeros_api.platform.mail import MemoryMailer
+from careeros_api.settings import Settings
+from tests.conftest import ADMIN_URL, TEST_DB, as_role
+
+
+@contextmanager
+def signed_in_client(email: str) -> Iterator[TestClient]:
+    mailer = MemoryMailer()
+    settings = Settings(
+        env="dev",
+        database_url=as_role("careeros_app"),
+        secret_key=SecretStr("test-only-secret"),
+        allowed_emails=email,
+    )
+    # Many tests sign in as the same person; clear old links so the 3-an-hour limit never bites.
+    with psycopg.connect(make_conninfo(ADMIN_URL, dbname=TEST_DB), autocommit=True) as conn:
+        conn.execute("DELETE FROM magic_link_tokens WHERE email = %s", (email,))
+    with TestClient(create_app(settings, mailer), base_url="https://testserver") as client:
+        client.post("/auth/email/start", json={"email": email})
+        token = re.search(r"#token=(\S+)", mailer.sent[-1].body)
+        assert token is not None
+        assert client.post("/auth/email/verify", json={"token": token.group(1)}).status_code == 200
+        yield client

@@ -59,6 +59,12 @@ class CsrfFailedError(AppError):
     message = "This request was blocked for your safety. Reload the page and try again."
 
 
+class InvalidCursorError(AppError):
+    status = 422
+    code = "validation_failed"
+    message = "This page link is not valid any more. Start the list again."
+
+
 class UrlNotAllowedError(AppError):
     status = 422
     code = "url_not_allowed"
