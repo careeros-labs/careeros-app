@@ -20,7 +20,7 @@ from careeros_api.jobs import repo as jobs_repo
 from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.errors import AppError
 from careeros_api.platform.net import make_client, safe_fetch
-from careeros_api.platform.net.fetch import Fetched, Resolver, resolve
+from careeros_api.platform.net.fetch import Fetched, OffSiteRedirectError, Resolver, resolve
 from careeros_api.platform.worker import queue
 from careeros_api.platform.worker.queue import NewTask, Task
 from careeros_api.sources import repo
@@ -58,6 +58,8 @@ CODE_WORDS = {
     "payload_too_large": UNREADABLE,
     "unsupported_media_type": UNREADABLE,
     "BadExtractionError": UNREADABLE,
+    "redirect_off_site": "the site sent CareerOS to another site",
+    "crawl_delay": "the site asks for a longer wait between requests than one read can take",
 }
 
 logger = logging.getLogger(__name__)
@@ -152,7 +154,7 @@ def make_read_board(
         if reader.paged is not None:
             async with scoped_tx(ingest_pool, user_id=None, workspace_id=None) as conn:
                 known = await jobs_repo.board_job_ids(conn, board.id, reader.reread_textless)
-        fetch = _fetcher(http, resolver, reader.max_bytes, pause)
+        fetch = _fetcher(http, resolver, reader.max_bytes, pause, reader.same_host)
         try:
             # No transaction is open while we wait on the network.
             if reader.paged is not None:
@@ -217,7 +219,13 @@ def retry_after(value: str | None, now: datetime) -> timedelta | None:
     return min(max(when - now, timedelta(0)), MAX_WAIT)
 
 
-def _fetcher(http: httpx2.AsyncClient, resolver: Resolver, max_bytes: int, pause: float) -> Fetch:
+def _fetcher(
+    http: httpx2.AsyncClient,
+    resolver: Resolver,
+    max_bytes: int,
+    pause: float,
+    same_host: bool = False,
+) -> Fetch:
     """One read's requests: each through safe_fetch, at most MAX_REQUESTS within READ_SECONDS."""
     sent = 0
     deadline = anyio.current_time() + READ_SECONDS
@@ -229,9 +237,18 @@ def _fetcher(http: httpx2.AsyncClient, resolver: Resolver, max_bytes: int, pause
         if sent:
             await anyio.sleep(pause)
         sent += 1
-        fetched = await safe_fetch(
-            http, url, max_bytes=max_bytes, resolver=resolver, method=method, json_body=body
-        )
+        try:
+            fetched = await safe_fetch(
+                http,
+                url,
+                max_bytes=max_bytes,
+                resolver=resolver,
+                method=method,
+                json_body=body,
+                same_host=same_host,
+            )
+        except OffSiteRedirectError as exc:
+            raise BoardReadError("redirect_off_site") from exc
         return _body(fetched)
 
     return fetch

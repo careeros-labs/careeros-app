@@ -46,9 +46,10 @@ def sitemap(*paths: str, index: bool = False) -> bytes:
 
 
 class FakeSite:
-    """Answers by address: bytes = 200, an int = that status, a missing address = 404."""
+    """Answers by address: bytes = 200, an int = that status, a text = that error code, a missing
+    address = 404."""
 
-    def __init__(self, pages: dict[str, bytes | int], budget: int = 1_000) -> None:
+    def __init__(self, pages: dict[str, bytes | int | str], budget: int = 1_000) -> None:
         self.pages = pages
         self.asked: list[str] = []
         self.budget = budget
@@ -60,14 +61,16 @@ class FakeSite:
         answer = self.pages.get(url, 404)
         if isinstance(answer, int):
             raise BoardReadError(f"http_{answer}")
+        if isinstance(answer, str):
+            raise BoardReadError(answer)
         return answer
 
 
 ROBOTS = f"Sitemap: {ROOT}/sitemap.xml".encode()
 
 
-def simple_site(*jobs: int, robots: bytes | int = ROBOTS) -> FakeSite:
-    pages: dict[str, bytes | int] = {
+def simple_site(*jobs: int, robots: bytes | int | str = ROBOTS) -> FakeSite:
+    pages: dict[str, bytes | int | str] = {
         f"{ROOT}/robots.txt": robots,
         f"{ROOT}/sitemap.xml": sitemap("/about", *(f"/jobs/{n}" for n in jobs)),
         f"{ROOT}/about": b"<html>About us</html>",
@@ -121,6 +124,39 @@ async def test_c2_a_refused_or_failing_robots_file_stops_the_read(status: int) -
     with pytest.raises(BoardReadError):
         await site.read(fake, ROOT, frozenset(), NOW)
     assert fake.asked == [f"{ROOT}/robots.txt"]
+
+
+async def test_c2_robots_crawl_delay_is_kept_between_requests(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    waits: list[float] = []
+
+    async def wait(seconds: float) -> None:
+        waits.append(seconds)
+
+    monkeypatch.setattr(site, "_wait", wait)
+    robots = b"User-agent: *\nCrawl-delay: 5\nSitemap: " + ROOT.encode() + b"/sitemap.xml"
+    got = await site.read(simple_site(1, 2, robots=robots), ROOT, frozenset(), NOW)
+    assert len(got.postings) == 2
+    assert waits == [5.0, 5.0, 5.0]  # before the sitemap and each page, not before robots.txt
+
+
+async def test_c2_a_crawl_delay_longer_than_a_read_can_wait_skips_the_site() -> None:
+    robots = b"User-agent: *\nCrawl-delay: 120\n"
+    fake = simple_site(1, robots=robots)
+    with pytest.raises(BoardReadError, match="crawl_delay"):
+        await site.read(fake, ROOT, frozenset(), NOW)
+    assert fake.asked == [f"{ROOT}/robots.txt"]
+
+
+async def test_c2_a_job_page_that_moves_to_another_site_is_skipped() -> None:
+    fake = simple_site(1, 2)
+    fake.pages[f"{ROOT}/jobs/1"] = "redirect_off_site"
+    got = await site.read(fake, ROOT, frozenset(), NOW)
+    assert [j.source_job_id for j in got.postings] == [f"{ROOT}/jobs/2"]
+    off_site_robots = simple_site(1, robots="redirect_off_site")
+    with pytest.raises(BoardReadError, match="redirect_off_site"):
+        await site.read(off_site_robots, ROOT, frozenset(), NOW)
 
 
 async def test_c2_a_sitemap_index_is_followed() -> None:
@@ -210,15 +246,22 @@ async def test_c2_a_careers_site_board_is_added_and_read_end_to_end(
     root = f"https://{host}"
     pages = {
         f"{root}/robots.txt": b"User-agent: *\nAllow: /\n",
-        f"{root}/sitemap.xml": f"<urlset><url><loc>{root}/jobs/1</loc></url></urlset>".encode(),
+        f"{root}/sitemap.xml": (
+            f"<urlset><url><loc>{root}/jobs/1</loc></url>"
+            f"<url><loc>{root}/jobs/2</loc></url></urlset>"
+        ).encode(),
         f"{root}/jobs/1": job_page(1),
     }
 
     kinds = {".txt": "text/plain", ".xml": "application/xml; charset=utf-8"}
+    asked: list[str] = []
 
     def answer(request: httpx2.Request) -> httpx2.Response:
         # safe_fetch connects to the checked address and names the site in the Host header.
         path = request.url.raw_path.decode()
+        asked.append(request.headers["host"])
+        if path == "/jobs/2":  # this job moved to an ATS on another site
+            return httpx2.Response(302, headers={"location": "https://boards.example.net/x/2"})
         body = pages.get(f"https://{request.headers['host']}{path}")
         if body is None:
             return httpx2.Response(404)
@@ -239,3 +282,4 @@ async def test_c2_a_careers_site_board_is_added_and_read_end_to_end(
         ).fetchall()
     assert board == ("careers_site", root, host, 0)
     assert jobs == [(f"{root}/jobs/1", "Data Engineer 1")]
+    assert set(asked) == {host}  # the other site was never asked

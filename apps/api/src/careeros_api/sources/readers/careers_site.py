@@ -8,9 +8,13 @@ reads only see it listed again.
 
 import ipaddress
 import re
+from collections.abc import Awaitable, Callable
 from dataclasses import replace
 from datetime import datetime
+from typing import Any
 from urllib.parse import urlsplit
+
+import anyio
 
 from careeros_api.jobs.schemas import RawJob
 from careeros_api.sources.readers.common import (
@@ -38,6 +42,9 @@ _JOB_PATH = re.compile(
 )
 _LABEL = re.compile(r"[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?")
 _GONE = ("http_404", "http_410")
+_SKIPPED = (*_GONE, "redirect_off_site")  # a job page that moved to an ATS is not ours to read
+MAX_CRAWL_DELAY = 30.0  # seconds; a site asking for more is not read
+_wait: Callable[[float], Awaitable[None]] = anyio.sleep
 
 
 def site_root(url: str) -> str:
@@ -66,6 +73,9 @@ def _is_ip(host: str) -> bool:
 
 async def read(fetch: Fetch, root: str, known: frozenset[str], now: datetime) -> BoardRead:
     robots = await _robots(fetch, root)
+    if robots.delay() > MAX_CRAWL_DELAY:
+        raise BoardReadError("crawl_delay")
+    fetch = _slowed(fetch, robots.delay())
     pages, walked_all = await _job_pages(fetch, root, robots)
     if not pages:
         raise BadExtractionError("no job pages in the sitemaps")
@@ -78,7 +88,7 @@ async def read(fetch: Fetch, root: str, known: frozenset[str], now: datetime) ->
             try:
                 body = await fetch("GET", page, None)
             except BoardReadError as exc:
-                if exc.code in _GONE:  # closed since the sitemap was written
+                if exc.code in _SKIPPED:  # closed since the sitemap was written, or moved away
                     continue
                 raise
             found = parse_job_postings(body, page, now)
@@ -87,6 +97,18 @@ async def read(fetch: Fetch, root: str, known: frozenset[str], now: datetime) ->
     except ReadBudgetSpentError:
         read_all = False
     return BoardRead(postings, seen, complete=walked_all and read_all)
+
+
+def _slowed(fetch: Fetch, seconds: float) -> Fetch:
+    """Waits the site's Crawl-delay before each request (on top of the read's own pause)."""
+    if not seconds:
+        return fetch
+
+    async def slowed(method: str, url: str, body: dict[str, Any] | None) -> bytes:
+        await _wait(seconds)
+        return await fetch(method, url, body)
+
+    return slowed
 
 
 async def _robots(fetch: Fetch, root: str) -> Robots:
@@ -131,4 +153,4 @@ def _one_answer_is_not_enough(body: bytes, root: str) -> list[RawJob]:
     raise BadExtractionError("a careers site is read page by page")
 
 
-READER = Reader(NAME, "", lambda root: root, _one_answer_is_not_enough, paged=read)
+READER = Reader(NAME, "", lambda root: root, _one_answer_is_not_enough, paged=read, same_host=True)

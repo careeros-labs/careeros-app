@@ -35,6 +35,15 @@ class Robots:
     def allows(self, url: str) -> bool:
         return self.parser is None or self.parser.can_fetch(USER_AGENT, url)
 
+    def delay(self) -> float:
+        """The Crawl-delay for our user agent, in seconds; 0 when none is set."""
+        found = self.parser.crawl_delay(USER_AGENT) if self.parser else None
+        try:
+            seconds = float(found or 0)
+        except ValueError:
+            return 0.0
+        return seconds if 0 < seconds < float("inf") else 0.0
+
 
 def parse_robots(body: bytes, site: str) -> Robots:
     lines = body.decode("utf-8", errors="replace").splitlines()[:MAX_ROBOTS_LINES]
