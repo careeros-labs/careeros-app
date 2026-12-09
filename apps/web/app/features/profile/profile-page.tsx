@@ -1,5 +1,7 @@
 import { useGetContact, useGetMe } from "@careeros/api-client";
 
+import { Link } from "react-router";
+
 import { SecondaryButton } from "../../components/button";
 import { PageHeader } from "../../shell/page-header";
 import { placeById } from "../../shell/places";
@@ -107,6 +109,11 @@ export function ProfilePage() {
       <div className="mt-10">
         <LinkedInCheck />
       </div>
+      <p className="mt-10">
+        <Link to="/evidence" className="font-medium text-primary underline">
+          Your evidence bank: true stories that prove your skills →
+        </Link>
+      </p>
     </>
   );
 }
