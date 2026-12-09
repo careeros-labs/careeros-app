@@ -1,0 +1,6 @@
+# Squawk settings for tools/lint_migrations.py.
+pg_version = "18"
+# Alembic runs every migration inside one transaction.
+assume_in_transaction = true
+# Small counters such as tasks.attempts are int on purpose.
+excluded_rules = ["prefer-bigint-over-int"]

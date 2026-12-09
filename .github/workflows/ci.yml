@@ -61,6 +61,17 @@ jobs:
           tar xzf "$RUNNER_TEMP/oasdiff.tgz" -C "$RUNNER_TEMP" oasdiff
           PATH="$RUNNER_TEMP:$PATH" tools/check_contract.sh "origin/${{ github.base_ref }}"
       - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
+      - name: Lint changed migrations with Squawk
+        if: github.event_name == 'pull_request'
+        env:
+          SQUAWK_VERSION: 2.75.0
+          SQUAWK_SHA256: def514307e277cb4cd3a9de2c5c7b8eb1b600d02466afe45266b55737a2d6cc0
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/squawk" \
+            "https://github.com/sbdchd/squawk/releases/download/v${SQUAWK_VERSION}/squawk-linux-x64"
+          echo "$SQUAWK_SHA256  $RUNNER_TEMP/squawk" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/squawk"
+          cd apps/api && PATH="$RUNNER_TEMP:$PATH" uv run python ../../tools/lint_migrations.py "origin/${{ github.base_ref }}"
       - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:

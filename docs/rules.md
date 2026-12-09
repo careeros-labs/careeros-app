@@ -52,6 +52,8 @@ NOW = checked by `make check` today. NEXT = added later, each as its own small P
 - MUST: RLS `ENABLE` + `FORCE` on every per-user table; unique keys include `workspace_id`; tests run as the app role.
   Every endpoint: an auth-required test + a cross-user test (Meera gets 404 on Ravi's row).
 - MUST: migrations forward-only, numbered SQL, never drop user data, squawk-clean; expand → migrate → contract.
+- MUST: each migration keeps all its hand-written SQL in one module-level `SQL` string run by `op.execute(SQL)`;
+  `tools/lint_migrations.py` feeds that string to Squawk and fails a migration without one.
 - SHOULD: functions ≤ ~40 lines, complexity ≤ 10, ≤ 5 args (routes excepted); rules are pure functions.
 - MUST: FastAPI upgrades are their own PR (0.x minors break things).
 

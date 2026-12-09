@@ -46,4 +46,10 @@ describe("apiFetch", () => {
     expect(error).toBeInstanceOf(ApiError);
     expect(error).toMatchObject({ status: 502, code: "unknown_error" });
   });
+
+  it("returns undefined for an empty body, such as 202 Accepted", async () => {
+    vi.stubGlobal("document", { cookie: "" });
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 202 })));
+    await expect(apiFetch("/auth/email/start", { method: "POST" })).resolves.toBeUndefined();
+  });
 });
