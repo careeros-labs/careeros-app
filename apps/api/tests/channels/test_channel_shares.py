@@ -1,5 +1,6 @@
 """J4b channel shares: measured per channel, a suggestion only, and changes only once approved."""
 
+import random
 from uuid import uuid7
 
 import pytest
@@ -135,3 +136,47 @@ async def test_j4b_applications_are_counted_by_the_channel_of_their_job(
     # The company's own board lists these jobs, so they come from the direct employer.
     assert (rows["direct_employer"]["applications"], rows["direct_employer"]["answers"]) == (5, 1)
     assert rows["direct_employer"]["rate"]["text"].startswith("1 of 5")
+
+
+def test_j4b_a_small_pool_never_gives_a_negative_share() -> None:
+    # Found by the reviewer: 4 judged channels share only 14%, less than 4 floors of 5%.
+    now = {
+        "direct_employer": 2,
+        "staffing_vendor": 1,
+        "vendor_mail": 86,
+        "referral": 1,
+        "other": 10,
+    }
+    counts = {
+        "direct_employer": (24, 19),
+        "staffing_vendor": (36, 10),
+        "vendor_mail": (3, 0),
+        "referral": (18, 1),
+        "other": (37, 3),
+    }
+    suggested, _ = plan.suggest(now, counts)
+    assert suggested is not None
+    assert min(suggested.values()) >= 0
+    assert sum(suggested.values()) == 100
+
+
+def test_j4b_any_split_and_counts_keep_the_rules() -> None:
+    rng = random.Random(20261209)
+    channels = list(NOW)
+    for _ in range(5000):
+        cuts = sorted(rng.randint(0, 100) for _ in range(len(channels) - 1))
+        parts = [b - a for a, b in zip([0, *cuts], [*cuts, 100], strict=True)]
+        now = dict(zip(channels, parts, strict=True))
+        counts = {}
+        for c in channels:
+            n = rng.randint(0, 40)
+            counts[c] = (n, rng.randint(0, n))
+        suggested, _ = plan.suggest(now, counts)
+        if suggested is None:
+            continue
+        judged = [c for c in channels if counts[c][0] >= 5]
+        assert sum(suggested.values()) == 100
+        assert min(suggested.values()) >= 0
+        assert all(suggested[c] == now[c] for c in channels if c not in judged)
+        if sum(now[c] for c in judged) >= 5 * len(judged):
+            assert all(suggested[c] >= 5 for c in judged)

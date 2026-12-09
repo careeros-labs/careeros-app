@@ -62,16 +62,18 @@ def suggest(
     pool = sum(now[k] for k in judged)
     rate = {k: (a + 1) / (n + 2) for k, (n, a) in judged.items()}  # 0 of 5 is not "never"
     # Unlike the old app, the floor holds after scaling: floored channels get exactly the floor
-    # and the rest is shared again among the others.
+    # and the rest is shared again among the others. When the pool is too small for every judged
+    # channel to keep the floor, there is no floor: the pool is shared by rate alone.
     fixed: dict[str, float] = {}
+    floor = cfg["floor"] if pool >= cfg["floor"] * len(judged) else 0
     while True:
         free = {k: r for k, r in rate.items() if k not in fixed}
         left = pool - sum(fixed.values())
         share = {k: left * r / sum(free.values()) for k, r in free.items()}
-        low = [k for k, v in share.items() if v < cfg["floor"]]
+        low = [k for k, v in share.items() if v < floor]
         if not low or len(low) == len(free):
             break
-        fixed.update((k, float(cfg["floor"])) for k in low)
+        fixed.update((k, float(floor)) for k in low)
     new = dict(now) | _round(fixed | share, pool)
     why = [
         f"{LABELS[k]}: {a} answer{'' if a == 1 else 's'} from {n} applications"
