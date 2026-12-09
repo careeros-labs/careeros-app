@@ -119,3 +119,17 @@ class MailMessageDetailOut(MailMessageOut):
         description="The mail as plain text (a job alert: its short preview). Untrusted: show it"
         " as text, never as HTML, and never turn its addresses into links"
     )
+
+
+class MailDraftIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    interested: bool = Field(True, description="False: a polite no that shares nothing else")
+
+
+class MailDraftOut(BaseModel):
+    """A reply to copy; CareerOS never sends it and does not keep it. Plain text."""
+
+    text: str = Field(
+        description='Gaps the person must fill read "[please fill: ...]"; nothing is guessed'
+    )
+    used: list[str] = Field(description="What was filled in from the person's data, in plain words")
