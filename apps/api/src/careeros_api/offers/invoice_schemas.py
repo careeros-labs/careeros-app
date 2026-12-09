@@ -5,6 +5,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
+from careeros_api.platform.sensitive import NoSensitive
+
 InvoiceStatus = Literal["draft", "open", "overdue", "paid", "short_paid"]
 # No control characters: the number goes into a reminder's subject line, where a line break could
 # add mail headers the day a draft is ever sent.
@@ -13,6 +15,7 @@ Number = Annotated[
     StringConstraints(
         strip_whitespace=True, min_length=1, max_length=50, pattern=r"^[^\x00-\x1f\x7f]+$"
     ),
+    NoSensitive,
 ]
 Money = Annotated[Decimal, Field(gt=0, le=10_000_000, decimal_places=2)]
 

@@ -53,3 +53,4 @@ signed off by both founders in the PR.
 - 2026-12-09 Invoice numbers may not hold control characters (line breaks, tabs): 422 validation_failed. The schema shows the pattern.
 - 2026-12-09 `OfferFlag` gains `below_rate_floor` (compareOffers): the offer's rate is under the user's own rate floor for the same tax type (salary uses the full_time floor), compared only in the same currency and period. Not emitted yet.
 - 2026-12-09 compareOffers now emits `below_rate_floor` from the default profile's rate floors. No shape change.
+- 2026-12-09 Sensitive numbers refused (CO-CTR-04): the free-text fields of RTRs, vendor records, offers, contracts (end_reason) and invoices (number) answer 422 validation_failed when they hold an SSN, ITIN, bank routing number (ABA checksum), full EIN or a labelled bank account number; the message names the kind, never the number. Narrower input on these new endpoints; no shape change.

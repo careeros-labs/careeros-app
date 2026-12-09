@@ -5,6 +5,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
+from careeros_api.platform.sensitive import NoSensitive
+
 # 1099 and C2C use the same maths (self-employed); both are listed so a screen can name either.
 TaxType = Literal["c2c", "1099", "w2", "salary"]
 Label = Literal["fact", "guess", "company_claim"]
@@ -77,7 +79,9 @@ OfferFlag = Literal[
     "client_unknown",
     "below_rate_floor",
 ]
-OfferName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+OfferName = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200), NoSensitive
+]
 
 
 class OfferIn(BaseModel):
@@ -98,7 +102,7 @@ class OfferIn(BaseModel):
     start_date: date | None = None
     duration_months: Annotated[int | None, Field(ge=1, le=60)] = None
     reply_by: date | None = None
-    notes: Annotated[str | None, Field(max_length=4000)] = None
+    notes: Annotated[str | None, Field(max_length=4000), NoSensitive] = None
 
 
 class OfferPatch(BaseModel):
@@ -115,7 +119,7 @@ class OfferPatch(BaseModel):
     duration_months: Annotated[int | None, Field(ge=1, le=60)] = None
     reply_by: date | None = None
     status: OfferStatus | None = None
-    notes: Annotated[str | None, Field(max_length=4000)] = None
+    notes: Annotated[str | None, Field(max_length=4000), NoSensitive] = None
 
 
 class OfferOut(BaseModel):
@@ -225,7 +229,7 @@ class ContractPatch(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
     status: Literal["ended", "cut_early", "converted"] | None = None
-    end_reason: Annotated[str | None, Field(max_length=500)] = None
+    end_reason: Annotated[str | None, Field(max_length=500), NoSensitive] = None
 
 
 class ReminderOut(BaseModel):
