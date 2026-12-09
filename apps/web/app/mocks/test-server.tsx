@@ -7,6 +7,8 @@ import type { ComponentType } from "react";
 import { createRoutesStub, useLocation } from "react-router";
 import { afterAll, afterEach, beforeAll } from "vitest";
 
+import { makePlan } from "./plan";
+
 // Fake API for screen tests: Ravi is signed in; each test adds the handlers it needs. Fictional data only.
 const ravi: MeOut = {
   id: "0193b0a0-0000-7000-8000-000000000001",
@@ -43,6 +45,7 @@ export const server = setupServer(
     HttpResponse.json({ follow_up_days: 7, ghost_days: 21 }),
   ),
   http.get("/api/v1/sources/health", () => HttpResponse.json([])),
+  http.get("/api/v1/plan", () => HttpResponse.json(makePlan())),
   // No account deletion waiting.
   http.get("/api/v1/me/deletion", () => HttpResponse.json(null)),
   http.get("/api/v1/mail/status", () => HttpResponse.json(NO_MAILBOX)),

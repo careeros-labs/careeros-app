@@ -1403,6 +1403,81 @@
         "title": "CoverLetterIn",
         "type": "object"
       },
+      "DayOut": {
+        "properties": {
+          "applied": {
+            "description": "Applications sent today",
+            "title": "Applied",
+            "type": "integer"
+          },
+          "day": {
+            "description": "Today, in your time zone",
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "minutes": {
+            "anyOf": [
+              {
+                "enum": [
+                  15,
+                  30,
+                  60,
+                  120
+                ],
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Your daily time budget",
+            "title": "Minutes"
+          },
+          "summary": {
+            "description": "What got done today, in one plain sentence",
+            "title": "Summary",
+            "type": "string"
+          },
+          "tasks": {
+            "description": "Today's tasks; empty on a new day",
+            "items": {
+              "$ref": "#/components/schemas/DayTask"
+            },
+            "title": "Tasks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "day",
+          "minutes",
+          "tasks",
+          "applied",
+          "summary"
+        ],
+        "title": "DayOut",
+        "type": "object"
+      },
+      "DayTask": {
+        "properties": {
+          "done": {
+            "default": false,
+            "title": "Done",
+            "type": "boolean"
+          },
+          "text": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "DayTask",
+        "type": "object"
+      },
       "DeletionOut": {
         "description": "A pending account deletion: everything is erased at due_at unless it is cancelled first.",
         "properties": {
@@ -2191,6 +2266,64 @@
           "rate_expectation"
         ],
         "title": "FillSnapshot",
+        "type": "object"
+      },
+      "FindableIn": {
+        "properties": {
+          "action": {
+            "description": "done = you refreshed your Dice and LinkedIn profiles; snooze = ask again in 7 days",
+            "enum": [
+              "done",
+              "snooze"
+            ],
+            "title": "Action",
+            "type": "string"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "title": "FindableIn",
+        "type": "object"
+      },
+      "FindableOut": {
+        "properties": {
+          "due": {
+            "description": "Never done, or done 14 or more days ago, and not snoozed",
+            "title": "Due",
+            "type": "boolean"
+          },
+          "last_done_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Done At"
+          },
+          "snoozed_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Snoozed Until"
+          }
+        },
+        "required": [
+          "due",
+          "last_done_at",
+          "snoozed_until"
+        ],
+        "title": "FindableOut",
         "type": "object"
       },
       "FitOut": {
@@ -4864,6 +4997,102 @@
         ],
         "title": "Period",
         "type": "integer"
+      },
+      "PlanIn": {
+        "description": "The whole plan; a field left out is cleared. Tasks are for today in your time zone.",
+        "properties": {
+          "applications_target": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Applications Target"
+          },
+          "day_minutes": {
+            "anyOf": [
+              {
+                "enum": [
+                  15,
+                  30,
+                  60,
+                  120
+                ],
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Day Minutes"
+          },
+          "messages_target": {
+            "anyOf": [
+              {
+                "maximum": 50.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Messages Target"
+          },
+          "tasks": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/DayTask"
+            },
+            "maxItems": 5,
+            "title": "Tasks",
+            "type": "array"
+          }
+        },
+        "title": "PlanIn",
+        "type": "object"
+      },
+      "PlanOut": {
+        "properties": {
+          "day": {
+            "$ref": "#/components/schemas/DayOut"
+          },
+          "findable": {
+            "$ref": "#/components/schemas/FindableOut"
+          },
+          "rejection_line": {
+            "description": "A calm line about silence and rejections",
+            "title": "Rejection Line",
+            "type": "string"
+          },
+          "time_zone": {
+            "title": "Time Zone",
+            "type": "string"
+          },
+          "week": {
+            "$ref": "#/components/schemas/WeekOut"
+          },
+          "weekly_summary": {
+            "description": "Plain text to copy and share; nothing is sent",
+            "title": "Weekly Summary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "time_zone",
+          "week",
+          "day",
+          "findable",
+          "rejection_line",
+          "weekly_summary"
+        ],
+        "title": "PlanOut",
+        "type": "object"
       },
       "PostedWithin": {
         "description": "Days. An enum (not Literal) so the query string \"3\" is read as the number 3.",
@@ -8839,6 +9068,64 @@
           "applied"
         ],
         "title": "WeekCount",
+        "type": "object"
+      },
+      "WeekOut": {
+        "properties": {
+          "applications_target": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Applications Target"
+          },
+          "applied": {
+            "description": "Applications sent since Monday",
+            "title": "Applied",
+            "type": "integer"
+          },
+          "interviews": {
+            "description": "Applications that reached an interview since Monday",
+            "title": "Interviews",
+            "type": "integer"
+          },
+          "messages_target": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "CareerOS does not count sent messages yet",
+            "title": "Messages Target"
+          },
+          "replies": {
+            "description": "Applications that got a first reply since Monday",
+            "title": "Replies",
+            "type": "integer"
+          },
+          "week_start": {
+            "description": "This week's Monday, in your time zone",
+            "format": "date",
+            "title": "Week Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "week_start",
+          "applications_target",
+          "messages_target",
+          "applied",
+          "replies",
+          "interviews"
+        ],
+        "title": "WeekOut",
         "type": "object"
       },
       "WorkAuthorizationOut": {
@@ -15408,6 +15695,273 @@
         "summary": "Undo Accept Offer",
         "tags": [
           "offers"
+        ]
+      }
+    },
+    "/api/v1/plan": {
+      "get": {
+        "description": "Your weekly targets against applications really sent since Monday, today's time budget\nand tasks, the \"be findable\" reminder, a calm line about silence and rejections, and a weekly\nsummary to copy. `tz` (an IANA name such as America/Chicago) sets when your week and day\nstart.",
+        "operationId": "getPlan",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "default": "UTC",
+              "maxLength": 64,
+              "title": "Tz",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Plan",
+        "tags": [
+          "plan"
+        ]
+      },
+      "put": {
+        "description": "Replaces the whole plan. Tasks are saved for today in `tz`; a new day starts empty.",
+        "operationId": "putPlan",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "default": "UTC",
+              "maxLength": 64,
+              "title": "Tz",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Put Plan",
+        "tags": [
+          "plan"
+        ]
+      }
+    },
+    "/api/v1/plan/findable": {
+      "post": {
+        "description": "done: you refreshed your job-board profiles; the reminder comes back in 14 days.\nsnooze: ask again in 7 days.",
+        "operationId": "markFindable",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "default": "UTC",
+              "maxLength": 64,
+              "title": "Tz",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FindableIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Mark Findable",
+        "tags": [
+          "plan"
         ]
       }
     },
