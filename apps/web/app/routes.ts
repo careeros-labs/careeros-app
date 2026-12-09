@@ -27,6 +27,7 @@ export default [
       route("jobs/:jobId", "routes/job.tsx"),
       route("saved-searches", "routes/saved-searches.tsx"),
       route("applications", "routes/applications.tsx"),
+      route("network/contacts", "routes/contacts.tsx"),
       route("me", "routes/me.tsx"),
       route("settings", "routes/settings.tsx"),
       route("autopilot", "routes/autopilot.tsx"),
