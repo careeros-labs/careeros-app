@@ -354,6 +354,10 @@ export interface BenchCase {
   yearly_value: string;
 }
 
+export interface BodyAddFileReceipt {
+  file: Blob | File;
+}
+
 export interface BodyUploadResume {
   file: Blob | File;
 }
@@ -2383,6 +2387,41 @@ export interface RateConvertOut {
   note: string;
 }
 
+export type ReceiptOutKind = typeof ReceiptOutKind[keyof typeof ReceiptOutKind];
+
+
+export const ReceiptOutKind = {
+  posting: 'posting',
+  confirmation_text: 'confirmation_text',
+  file: 'file',
+} as const;
+
+export interface ReceiptOut {
+  /** The posting copy taken when the application was applied */
+  automatic: boolean;
+  content_type: string;
+  created_at: string;
+  happened_at: string;
+  id: string;
+  kind: ReceiptOutKind;
+  size_bytes: number;
+}
+
+export interface ReceiptListOut {
+  /** Newest first */
+  items: ReceiptOut[];
+}
+
+export interface ReceiptTextIn {
+  /** Default: now */
+  happened_at?: string | null;
+  /**
+     * @minLength 1
+     * @maxLength 20000
+     */
+  text: string;
+}
+
 export interface ReminderDraftOut {
   body: string;
   note?: string;
@@ -4369,6 +4408,524 @@ export const useAddApplicationEvent = <TError = ErrorOut,
       > => {
       return useMutation(getAddApplicationEventMutationOptions(options), queryClient);
     }
+
+export const getListReceiptsUrl = (applicationId: string,) => {
+
+
+
+
+  return `/api/v1/applications/${applicationId}/receipts`
+}
+
+/**
+ * @summary List Receipts
+ */
+export const listReceipts = async (applicationId: string, options?: Parameters<typeof apiFetch>[1]): Promise<ReceiptListOut> => {
+
+  return apiFetch<ReceiptListOut>(getListReceiptsUrl(applicationId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListReceiptsQueryKey = (applicationId: string,) => {
+    return [
+    `/api/v1/applications/${applicationId}/receipts`
+    ] as const;
+    }
+
+
+export const getListReceiptsQueryOptions = <TData = Awaited<ReturnType<typeof listReceipts>>, TError = ErrorOut>(applicationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listReceipts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListReceiptsQueryKey(applicationId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listReceipts>>> = ({ signal }) => listReceipts(applicationId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: applicationId !== null && applicationId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listReceipts>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListReceiptsQueryResult = NonNullable<Awaited<ReturnType<typeof listReceipts>>>
+export type ListReceiptsQueryError = ErrorOut
+
+
+/** @summary List Receipts */
+export function useListReceipts<TData = Awaited<ReturnType<typeof listReceipts>>, TError = ErrorOut>(
+ applicationId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listReceipts>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listReceipts>>,
+          TError,
+          Awaited<ReturnType<typeof listReceipts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Receipts */
+export function useListReceipts<TData = Awaited<ReturnType<typeof listReceipts>>, TError = ErrorOut>(
+ applicationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listReceipts>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listReceipts>>,
+          TError,
+          Awaited<ReturnType<typeof listReceipts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Receipts */
+export function useListReceipts<TData = Awaited<ReturnType<typeof listReceipts>>, TError = ErrorOut>(
+ applicationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listReceipts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Receipts */
+export function useListReceipts<TData = Awaited<ReturnType<typeof listReceipts>>, TError = ErrorOut>(
+ applicationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listReceipts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListReceiptsQueryOptions(applicationId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getAddFileReceiptUrl = (applicationId: string,) => {
+
+
+
+
+  return `/api/v1/applications/${applicationId}/receipts/files`
+}
+
+/**
+ * A screenshot (PNG, JPEG, WebP) or a PDF up to 10 MB, sealed with your key; the type is read
+ * from the file itself. 415 for other files, 413 when too large.
+ * @summary Add File
+ */
+export const addFileReceipt = async (applicationId: string,
+    bodyAddFileReceipt: BodyAddFileReceipt, options?: Parameters<typeof apiFetch>[1]): Promise<ReceiptOut> => {
+    const formData = new FormData();
+formData.append(`file`, bodyAddFileReceipt.file);
+
+  return apiFetch<ReceiptOut>(getAddFileReceiptUrl(applicationId),
+  {
+    ...options,
+    method: 'POST'
+    ,
+    body: formData
+  }
+);}
+
+
+
+
+
+export const getAddFileReceiptMutationKey = () => ['addFileReceipt'] as const;
+
+export const getAddFileReceiptMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addFileReceipt>>, TError,AddFileReceiptMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof addFileReceipt>>, TError,AddFileReceiptMutationVariables, TContext> => {
+
+const mutationKey = getAddFileReceiptMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addFileReceipt>>, AddFileReceiptMutationVariables> = (props) => {
+          const {applicationId,data} = props ?? {};
+
+          return  addFileReceipt(applicationId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AddFileReceiptMutationResult = NonNullable<Awaited<ReturnType<typeof addFileReceipt>>>
+    export type AddFileReceiptMutationBody = BodyAddFileReceipt
+    export type AddFileReceiptMutationError = ErrorOut
+    export type AddFileReceiptMutationVariables = {applicationId: string;data: BodyAddFileReceipt}
+
+    /**
+ * A screenshot (PNG, JPEG, WebP) or a PDF up to 10 MB, sealed with your key; the type is read
+ * from the file itself. 415 for other files, 413 when too large.
+ * @summary Add File
+ */
+export const useAddFileReceipt = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addFileReceipt>>, TError,AddFileReceiptMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof addFileReceipt>>,
+        TError,
+        AddFileReceiptMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAddFileReceiptMutationOptions(options), queryClient);
+    }
+
+export const getSavePostingReceiptUrl = (applicationId: string,) => {
+
+
+
+
+  return `/api/v1/applications/${applicationId}/receipts/posting`
+}
+
+/**
+ * Copy the job posting as it is now (never fetched). 200 when the same text is kept already.
+ * @summary Save Posting
+ */
+export const savePostingReceipt = async (applicationId: string, options?: Parameters<typeof apiFetch>[1]): Promise<ReceiptOut> => {
+
+  return apiFetch<ReceiptOut>(getSavePostingReceiptUrl(applicationId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getSavePostingReceiptMutationKey = () => ['savePostingReceipt'] as const;
+
+export const getSavePostingReceiptMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof savePostingReceipt>>, TError,SavePostingReceiptMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof savePostingReceipt>>, TError,SavePostingReceiptMutationVariables, TContext> => {
+
+const mutationKey = getSavePostingReceiptMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof savePostingReceipt>>, SavePostingReceiptMutationVariables> = (props) => {
+          const {applicationId} = props ?? {};
+
+          return  savePostingReceipt(applicationId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SavePostingReceiptMutationResult = NonNullable<Awaited<ReturnType<typeof savePostingReceipt>>>
+
+    export type SavePostingReceiptMutationError = ErrorOut
+    export type SavePostingReceiptMutationVariables = {applicationId: string}
+
+    /**
+ * Copy the job posting as it is now (never fetched). 200 when the same text is kept already.
+ * @summary Save Posting
+ */
+export const useSavePostingReceipt = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof savePostingReceipt>>, TError,SavePostingReceiptMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof savePostingReceipt>>,
+        TError,
+        SavePostingReceiptMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSavePostingReceiptMutationOptions(options), queryClient);
+    }
+
+export const getAddTextReceiptUrl = (applicationId: string,) => {
+
+
+
+
+  return `/api/v1/applications/${applicationId}/receipts/text`
+}
+
+/**
+ * A pasted confirmation, sealed with your key. 200 when the same text is kept already.
+ * @summary Add Text
+ */
+export const addTextReceipt = async (applicationId: string,
+    receiptTextIn: ReceiptTextIn, options?: Parameters<typeof apiFetch>[1]): Promise<ReceiptOut> => {
+
+  return apiFetch<ReceiptOut>(getAddTextReceiptUrl(applicationId),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(receiptTextIn)
+  }
+);}
+
+
+
+
+
+export const getAddTextReceiptMutationKey = () => ['addTextReceipt'] as const;
+
+export const getAddTextReceiptMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addTextReceipt>>, TError,AddTextReceiptMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof addTextReceipt>>, TError,AddTextReceiptMutationVariables, TContext> => {
+
+const mutationKey = getAddTextReceiptMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addTextReceipt>>, AddTextReceiptMutationVariables> = (props) => {
+          const {applicationId,data} = props ?? {};
+
+          return  addTextReceipt(applicationId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AddTextReceiptMutationResult = NonNullable<Awaited<ReturnType<typeof addTextReceipt>>>
+    export type AddTextReceiptMutationBody = ReceiptTextIn
+    export type AddTextReceiptMutationError = ErrorOut
+    export type AddTextReceiptMutationVariables = {applicationId: string;data: ReceiptTextIn}
+
+    /**
+ * A pasted confirmation, sealed with your key. 200 when the same text is kept already.
+ * @summary Add Text
+ */
+export const useAddTextReceipt = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addTextReceipt>>, TError,AddTextReceiptMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof addTextReceipt>>,
+        TError,
+        AddTextReceiptMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAddTextReceiptMutationOptions(options), queryClient);
+    }
+
+export const getDeleteReceiptUrl = (applicationId: string,
+    receiptId: string,) => {
+
+
+
+
+  return `/api/v1/applications/${applicationId}/receipts/${receiptId}`
+}
+
+/**
+ * @summary Delete
+ */
+export const deleteReceipt = async (applicationId: string,
+    receiptId: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getDeleteReceiptUrl(applicationId,receiptId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteReceiptMutationKey = () => ['deleteReceipt'] as const;
+
+export const getDeleteReceiptMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteReceipt>>, TError,DeleteReceiptMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteReceipt>>, TError,DeleteReceiptMutationVariables, TContext> => {
+
+const mutationKey = getDeleteReceiptMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteReceipt>>, DeleteReceiptMutationVariables> = (props) => {
+          const {applicationId,receiptId} = props ?? {};
+
+          return  deleteReceipt(applicationId,receiptId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteReceiptMutationResult = NonNullable<Awaited<ReturnType<typeof deleteReceipt>>>
+
+    export type DeleteReceiptMutationError = ErrorOut
+    export type DeleteReceiptMutationVariables = {applicationId: string;receiptId: string}
+
+    /** @summary Delete */
+export const useDeleteReceipt = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteReceipt>>, TError,DeleteReceiptMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteReceipt>>,
+        TError,
+        DeleteReceiptMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteReceiptMutationOptions(options), queryClient);
+    }
+
+export const getDownloadReceiptUrl = (applicationId: string,
+    receiptId: string,) => {
+
+
+
+
+  return `/api/v1/applications/${applicationId}/receipts/${receiptId}/download`
+}
+
+/**
+ * @summary Download
+ */
+export const downloadReceipt = async (applicationId: string,
+    receiptId: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getDownloadReceiptUrl(applicationId,receiptId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getDownloadReceiptQueryKey = (applicationId: string,
+    receiptId: string,) => {
+    return [
+    `/api/v1/applications/${applicationId}/receipts/${receiptId}/download`
+    ] as const;
+    }
+
+
+export const getDownloadReceiptQueryOptions = <TData = Awaited<ReturnType<typeof downloadReceipt>>, TError = ErrorOut>(applicationId: string,
+    receiptId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadReceipt>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getDownloadReceiptQueryKey(applicationId,receiptId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof downloadReceipt>>> = ({ signal }) => downloadReceipt(applicationId,receiptId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: applicationId !== null && applicationId !== undefined && receiptId !== null && receiptId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof downloadReceipt>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type DownloadReceiptQueryResult = NonNullable<Awaited<ReturnType<typeof downloadReceipt>>>
+export type DownloadReceiptQueryError = ErrorOut
+
+
+/** @summary Download */
+export function useDownloadReceipt<TData = Awaited<ReturnType<typeof downloadReceipt>>, TError = ErrorOut>(
+ applicationId: string,
+    receiptId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadReceipt>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof downloadReceipt>>,
+          TError,
+          Awaited<ReturnType<typeof downloadReceipt>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Download */
+export function useDownloadReceipt<TData = Awaited<ReturnType<typeof downloadReceipt>>, TError = ErrorOut>(
+ applicationId: string,
+    receiptId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadReceipt>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof downloadReceipt>>,
+          TError,
+          Awaited<ReturnType<typeof downloadReceipt>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Download */
+export function useDownloadReceipt<TData = Awaited<ReturnType<typeof downloadReceipt>>, TError = ErrorOut>(
+ applicationId: string,
+    receiptId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadReceipt>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Download */
+export function useDownloadReceipt<TData = Awaited<ReturnType<typeof downloadReceipt>>, TError = ErrorOut>(
+ applicationId: string,
+    receiptId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadReceipt>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getDownloadReceiptQueryOptions(applicationId,receiptId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getListInterviewRoundsUrl = (applicationId: string,) => {
 
