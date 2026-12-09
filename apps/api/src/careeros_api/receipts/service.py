@@ -266,8 +266,8 @@ async def export_receipts(
             await cur.execute(
                 "SELECT id, application_id, kind, content_type, size_bytes, automatic, happened_at,"
                 " created_at, body, sealed, user_id FROM application_receipts"
-                " WHERE workspace_id = %s ORDER BY happened_at, id",
-                (who.workspace_id,),
+                " WHERE workspace_id = %s AND user_id = %s ORDER BY happened_at, id",
+                (who.workspace_id, who.user_id),
             )
             rows = await cur.fetchall()
         dek = await crypto.data_key(conn, kek, who.user_id) if rows else b""
