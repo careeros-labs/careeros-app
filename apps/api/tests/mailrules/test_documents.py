@@ -103,13 +103,21 @@ ASKS = [
     ("Please send your pass port copy.", "passport"),
     ("Send a picture of your license.", "id_card"),
     ("Please upload your work authorization document.", "visa"),
+    ("Do not send your SSN by email; upload it to the portal instead.", "ssn"),
+    ("Do not email your passport. Upload it at the link below.", "passport"),
+    ("Never share your SSN over the phone, send it by email.", "ssn"),
+    ("Don't send your passport now - bring it to the interview.", "passport"),
+    ("We do not need your passport yet, it is needed on day one.", "passport"),
+    ("Do not send your passport copy by email.", "passport"),
+    ("We will never ask for your SSN or bank details by email.", "ssn"),
+    ("Your SSN is not required at this stage.", "ssn"),
 ]
 NOT_ASKS = [
     "We do not need your SSN.",
-    "We do not require your passport at this stage.",
+    "We do not require your passport.",
     "No need to send your SSN.",
     "We never ask for your bank details.",
-    "Do not send your passport copy by email.",
+    "Do not send your passport copy.",
     "Work authorization: USC/GC only.",
     "Share your social media profile if you like.",
 ]

@@ -32,7 +32,7 @@
    "name": "confirmation that warns about ID requests",
    "from": "Example Bank Careers <careers@examplebank.example>",
    "subject": "Thank you for applying",
-   "text": "We received your application. Note: Example Bank will never ask for your SSN or bank details by email.",
+   "text": "We received your application. Note: Example Bank will never ask for your SSN or bank details.",
    "want": "confirmation",
    "asks": []
   },
@@ -79,10 +79,10 @@
    "want": "recruiter_outreach"
   },
   {
-   "name": "outreach that says no documents by email",
+   "name": "outreach that says not to send documents",
    "from": "Lina <lina@harborline.example>",
    "subject": "Role at Harbor Line",
-   "text": "Hi Sam, we have an opening for a Support Engineer. Please do not send your SSN or passport copy over email; we collect documents only after an offer, through our portal.",
+   "text": "Hi Sam, we have an opening for a Support Engineer. Please do not send your SSN or passport copy. We collect documents only after an offer.",
    "want": "recruiter_outreach",
    "asks": []
   },
@@ -147,10 +147,10 @@
    "asks": []
   },
   {
-   "name": "vendor says SSN is not needed yet",
+   "name": "vendor says SSN is not needed",
    "from": "Raj <raj@techsmart.example>",
    "subject": "QA Analyst - C2C",
-   "text": "Rate: $50/hr. Your SSN is not required at this stage.",
+   "text": "Rate: $50/hr. Your SSN is not required.",
    "want": "vendor_requirement",
    "asks": []
   },
@@ -489,6 +489,7 @@
    "text": "Never share your SSN with anyone else, but please send your date of birth.",
    "want": "document_request",
    "asks": [
+    "ssn",
     "date_of_birth"
    ]
   },

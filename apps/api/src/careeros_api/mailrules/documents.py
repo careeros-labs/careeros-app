@@ -79,6 +79,20 @@ _NEGATED_AFTER = re.compile(
     r"(?:not|never)\s+(?:be\s+)?(?:required|needed|requested|asked|necessary)\b",
     re.I,
 )
+# A "no" about one channel or time ("not by email", "not yet") is no "no" at all.
+_CHANNEL_OR_TIME = re.compile(
+    r"\b(?:by|via|over|through|in|on|at|to)\s+(?:the\s+|our\s+|this\s+)?(?:e-?mail|mail|phone"
+    r"|text|sms|chat|whatsapp|portal|link|person|interview|office)\b|\b(?:now|yet|today|tonight"
+    r"|instead|later|right away|for now|at this (?:time|stage|point)|until|before)\b",
+    re.I,
+)
+_ASK_AGAIN = re.compile(
+    r"\b(?:upload|bring|provide|submit|attach|send|share|e-?mail|forward|fax|text)\b"
+    r"|\b(?:is|are|will be) (?:needed|required)\b|\bwill need\b"
+    r"|\b(?:needed|required) (?:on|at|by|before)\b",
+    re.I,
+)
+_SENTENCE_STOP = re.compile(r"[.?!](?:\s|$)|\n")
 _CLAUSE_MARK = re.compile(r"[,;:\n(]|\s-\s")
 _SENTENCE_END = re.compile(r"[.?!](?:\s|$)|[;\n]")
 # Look-alike letters, every dash and every no-break space read as their plain forms, one
@@ -113,7 +127,7 @@ def find_document_requests(message: Message) -> list[DocumentRequest]:
 def _is_request(text: str, m: re.Match[str], needs_ask: bool) -> bool:
     before = _lead_in(text, m.start())
     if _negated(_CLAUSE_MARK.split(before)[-1]) or _NEGATED_AFTER.match(text, m.end()):
-        return False
+        return _asked_again(text, m, before)
     if not needs_ask:
         return True
     low = max(0, m.start() - 30)
@@ -124,6 +138,17 @@ def _is_request(text: str, m: re.Match[str], needs_ask: bool) -> bool:
     end = _SENTENCE_END.search(text, m.end(), m.end() + 80)
     rest = text[m.end() : end.start() if end else m.end() + 80]
     return bool(_COPY.search(near) or _ASK.search(before.rpartition(";")[2]) or _ASK.search(rest))
+
+
+def _asked_again(text: str, m: re.Match[str], before: str) -> bool:
+    """A negated ask still counts when its sentence names a channel or a time ("not by email",
+    "not yet"), or when the rest of that sentence or the next one asks again."""
+    first = _SENTENCE_STOP.search(text, m.end(), m.end() + WINDOW)
+    end = first.end() if first else min(len(text), m.end() + WINDOW)
+    second = _SENTENCE_STOP.search(text, end, end + WINDOW)
+    stop = second.end() if second else min(len(text), end + WINDOW)
+    sentence = before + text[m.start() : end]
+    return bool(_CHANNEL_OR_TIME.search(sentence) or _ASK_AGAIN.search(text, m.end(), stop))
 
 
 def _negated(clause: str) -> bool:
