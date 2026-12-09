@@ -1,4 +1,10 @@
-import type { ContractOut, OfferComparedFlagsItem, OfferOut, TermOut } from "@careeros/api-client";
+import {
+  ApiError,
+  type ContractOut,
+  type OfferComparedFlagsItem,
+  type OfferOut,
+  type TermOut,
+} from "@careeros/api-client";
 import { useQueryClient } from "@tanstack/react-query";
 
 // Record<...> makes the compiler fail when the API adds a value we have no words for.
@@ -71,3 +77,21 @@ const day = new Intl.DateTimeFormat("en-GB", {
   timeZone: "UTC",
 });
 export const dateText = (iso: string) => day.format(new Date(iso));
+
+/** The server's own reason for a refused field (a 422), else the plain fallback. */
+export function serverReason(error: unknown, fallback: string): string {
+  if (error instanceof ApiError && error.code === "validation_failed") {
+    const fields = (error.details as { fields?: { msg?: string }[] } | undefined)?.fields;
+    if (fields?.[0]?.msg) return fields[0].msg;
+  }
+  return fallback;
+}
+
+export const OVER_STATUSES: ContractOut["status"][] = ["ended", "cut_early", "converted"];
+
+/** "Ends 31 Jul 2027", or "Planned end 31 Jul 2027" once the contract is over. */
+export function endText(contract: ContractOut): string | null {
+  if (!contract.end_date) return null;
+  const word = OVER_STATUSES.includes(contract.status) ? "Planned end" : "Ends";
+  return `${word} ${dateText(contract.end_date)}`;
+}

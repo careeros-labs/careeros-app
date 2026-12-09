@@ -21,6 +21,7 @@ function savedFilters({
   workplace,
   employment_type,
   tax_terms,
+  level,
   ...rest
 }: JobFilters): SearchFilters {
   return {
@@ -28,6 +29,7 @@ function savedFilters({
     workplace: workplace ?? undefined,
     employment_type: employment_type ?? undefined,
     tax_terms: tax_terms ?? undefined,
+    level: level ?? undefined,
   };
 }
 

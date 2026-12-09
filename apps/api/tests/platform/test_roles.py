@@ -14,6 +14,7 @@ from careeros_api.platform.db.roles import (
     NOLOGIN_ROLES,
     NOTIFY_ROLE,
     OWNER_ROLE,
+    QUEUE_FUNCTIONS,
     TABLE_GRANTS,
 )
 from tests.conftest import as_role
@@ -79,7 +80,9 @@ def test_co_adm_01_email_is_unique_ignoring_case(admin_db: str) -> None:
         conn.execute("INSERT INTO users (email) VALUES ('RAVI@example.com')")
 
 
-def test_nfr_09_only_the_app_role_may_run_owner_functions(admin_db: str) -> None:
+def test_nfr_09_each_owner_function_runs_for_exactly_one_role(admin_db: str) -> None:
+    """The app's functions for the app alone; the scheduler's (every person's IDs) for the queue
+    role alone."""
     with psycopg.connect(admin_db) as conn:
         rows = conn.execute(
             "SELECT p.proname, has_function_privilege('careeros_app', p.oid, 'EXECUTE'),"
@@ -88,8 +91,9 @@ def test_nfr_09_only_the_app_role_may_run_owner_functions(admin_db: str) -> None
             " FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace"
             " WHERE n.nspname = 'public' AND p.prosecdef"
         ).fetchall()
-    assert {r[0]: r[3] for r in rows} == APP_FUNCTIONS
-    assert all(app and not other for _, app, other, _ in rows)
+    assert {r[0]: r[3] for r in rows} == APP_FUNCTIONS | QUEUE_FUNCTIONS
+    for name, app, queue, _ in rows:
+        assert (app, queue) == ((False, True) if name in QUEUE_FUNCTIONS else (True, False)), name
     with psycopg.connect(admin_db) as conn:
         for role in (AUTH_ROLE, FENCE_ROLE, NOTIFY_ROLE, KEYS_ROLE, LIMITS_ROLE):
             kept = conn.execute("SELECT has_schema_privilege(%s, 'public', 'CREATE')", (role,))

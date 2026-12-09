@@ -1,10 +1,15 @@
 """Fit: parts, the employment-type cap, unknowns halfway, labels, and keyword weight."""
 
+from datetime import UTC, datetime
 from typing import Any
+from uuid import uuid7
 
 import pytest
 from psycopg_pool import AsyncConnectionPool
 
+from careeros_api.jobs.facts import to_facts
+from careeros_api.jobs.schemas import RawJob
+from careeros_api.jobs.service import job_card
 from careeros_api.matching import score
 from careeros_api.matching.fit import weights
 from tests.conftest import World
@@ -18,6 +23,8 @@ PREFS: dict[str, Any] = {
     "tax_terms": ["c2c"],
     "workplace": "remote_preferred",
     "work_status": "green_card",
+    "level_floor": "mid_level",
+    "level_ceiling": "senior",
     "rate_floors": [
         {"tax_term": "c2c", "amount": "75.00", "currency": "USD", "period": "hour"},
         {"tax_term": "w2", "amount": "62.00", "currency": "USD", "period": "hour"},
@@ -27,6 +34,7 @@ JAVA_FACTS: dict[str, Any] = {
     "employment_type": {"value": ["contract"]},
     "tax_terms": {"value": ["c2c", "w2"]},
     "workplace": "remote",
+    "level": {"value": "senior"},
     "pay": {"min": None, "max": {"amount": "85", "currency": "USD", "period": "hour"}},
 }
 
@@ -55,8 +63,9 @@ def test_co_fit_01_unknown_facts_score_halfway_and_say_check() -> None:
         "workplace": "check",
         "pay": "check",
         "eligibility": "check",
+        "level": "check",
     }
-    assert result.score == 70
+    assert result.score == 69
 
 
 def test_co_fit_01_an_excluded_employment_type_caps_the_score() -> None:
@@ -93,6 +102,77 @@ def test_co_fit_01_each_part_reads_the_facts(facts: dict[str, Any], part: str, s
 def test_co_fit_01_remote_only_misses_an_onsite_job() -> None:
     prefs = PREFS | {"workplace": "remote_only"}
     assert reasons(prefs, JAVA_FACTS | {"workplace": "onsite"})["workplace"] == "miss"
+
+
+def level_part(prefs: dict[str, Any], level: str | None) -> tuple[str, str]:
+    result = score(prefs, "Engineer", "", JAVA_FACTS | {"level": {"value": level}})
+    part = next(p for p in result.parts if p.name == "level")
+    return part.status, part.reason
+
+
+@pytest.mark.parametrize(
+    ("level", "status", "reason"),
+    [
+        ("mid_level", "match", "Level mid level is in your range: mid level to senior."),
+        ("senior", "match", "Level senior is in your range: mid level to senior."),
+        ("junior", "check", "Level junior is 1 step below your range: mid level to senior."),
+        (
+            "entry_level",
+            "miss",
+            "Level entry level is 2 steps below your range: mid level to senior.",
+        ),
+        ("staff", "check", "Level staff is 1 step above your range: mid level to senior."),
+        ("principal", "miss", "Level principal is 2 steps above your range: mid level to senior."),
+        (None, "check", "The title does not state a level."),
+        (
+            "manager",
+            "check",
+            "Manager is on another track than the internship-to-principal ladder;"
+            " check it against your range: mid level to senior.",
+        ),
+    ],
+)
+def test_co_prof_05_level_range_in_below_above_and_unknown(
+    level: str | None, status: str, reason: str
+) -> None:
+    assert level_part(PREFS, level) == (status, reason)
+
+
+def test_co_prof_05_level_one_step_out_hurts_less_than_three() -> None:
+    def points(level: str) -> int:
+        return score(PREFS, "Engineer", "", JAVA_FACTS | {"level": {"value": level}}).score
+
+    assert points("senior") > points("junior") > points("internship")
+
+
+@pytest.mark.parametrize(
+    ("prefs", "level", "expected"),
+    [
+        ({"level_floor": "senior", "level_ceiling": None}, "principal", ("match", "senior and up")),
+        ({"level_floor": None, "level_ceiling": "junior"}, "internship", ("match", "up to junior")),
+        ({"level_floor": "senior", "level_ceiling": "senior"}, "staff", ("check", ": senior.")),
+    ],
+)
+def test_co_prof_05_level_range_may_be_open_or_unset(
+    prefs: dict[str, Any], level: str, expected: tuple[str, str]
+) -> None:
+    status, reason = level_part(PREFS | prefs, level)
+    assert status == expected[0]
+    assert expected[1] in reason
+
+
+def test_co_prof_05_an_unset_level_range_leaves_the_score_unchanged() -> None:
+    unset = PREFS | {"level_floor": None, "level_ceiling": None}
+    facts = {"level": {"value": "internship"}}
+    with_level = score(unset, "Engineer", "", facts)
+    without = score(unset, "Engineer", "", {})
+    assert "level" not in {p.name for p in with_level.parts}
+    assert with_level.score == without.score
+
+
+def test_co_fit_01_every_part_has_a_weight() -> None:
+    parts = {p.name for p in score(PREFS, "Engineer", "", {}).parts}
+    assert parts == set(weights()["parts"])  # PREFS sets a level range
 
 
 def test_co_fit_01_keywords_weigh_under_20_percent() -> None:
@@ -201,3 +281,27 @@ def test_co_ing_12_fit_reads_other_names_of_a_skill(
         if p.name == "skills"
     )
     assert (part.status, part.reason) == (status, reason)
+
+
+def test_co_ing_10_a_contract_job_without_a_board_field_now_matches_a_contract_preference() -> None:
+    # Greenhouse has no employment field: the type comes from the text alone.
+    text = "Build Java services. This is a 6-month contract role."
+    facts = to_facts(
+        RawJob(source_job_id="1", title="Java Developer", url="https://e.x", text=text)
+    )
+    row = {
+        "id": uuid7(),
+        "title": "Java Developer",
+        "company_id": None,
+        "facts": facts,
+        "posted_at": None,
+        "first_seen_at": datetime.now(UTC),
+        "status": "active",
+        "apply_url": None,
+        "requisition_id": None,
+        "raw_text": text,
+    }
+    card = job_card(row, None, PREFS)
+    assert card.fit is not None
+    part = next(r for r in card.fit.reasons if r.fact == "employment_type")
+    assert (part.status, part.text) == ("match", "Employment type: contract.")

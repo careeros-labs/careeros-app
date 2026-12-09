@@ -11,14 +11,19 @@ from careeros_api.jobs.schemas import Pay, RawJob
 from careeros_api.platform.db import scoped_tx
 
 
-async def seed(ingest_pool: AsyncConnectionPool, java_text: str = "Spring Boot. C2C or W2.") -> str:
+async def seed(
+    ingest_pool: AsyncConnectionPool,
+    java_text: str = "Spring Boot. C2C or W2.",
+    analyst_text: str = "SQL.",
+    java_title: str = "Java Developer",
+) -> str:
     """Three public jobs on a fresh board; returns a word only these jobs contain."""
     marker = f"zq{uuid7().hex[-10:]}"
     now = datetime.now(UTC)
     jobs = [
         RawJob(
             source_job_id=f"{marker}-1",
-            title=f"Java Developer {marker}",
+            title=f"{java_title} {marker}",
             url=f"https://jobs.example.com/{marker}/1",
             apply_url=f"https://jobs.example.com/{marker}/1/apply",
             text=java_text,
@@ -41,7 +46,7 @@ async def seed(ingest_pool: AsyncConnectionPool, java_text: str = "Spring Boot. 
             source_job_id=f"{marker}-3",
             title=f"Data Analyst {marker}",
             url=f"https://jobs.example.com/{marker}/3",
-            text="SQL.",
+            text=analyst_text,
             posted_at=now - timedelta(hours=3),
         ),
     ]

@@ -8,6 +8,7 @@ built on them is covered. Only /me, the acceptance itself and sign-out skip both
 
 from collections.abc import Awaitable, Callable
 from typing import Annotated
+from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, Request, Response
 from psycopg_pool import AsyncConnectionPool
@@ -39,10 +40,24 @@ def _pool(request: Request) -> AsyncConnectionPool:
 
 
 def _refuse_cross_site(request: Request) -> None:
-    # shortcut: browsers that send no Sec-Fetch-Site are not checked against an Origin allow-list
-    # yet; add that before outside users join.
-    if request.headers.get("sec-fetch-site") == "cross-site":
+    site = request.headers.get("sec-fetch-site")
+    if site == "cross-site":
         raise CsrfFailedError
+    # An older browser sends no Sec-Fetch-Site; its Origin, when sent, must be the web app's own.
+    origin = request.headers.get("origin")
+    public_url = request.app.state.settings.public_url
+    if site is None and origin is not None and origin != web_origin(public_url):
+        raise CsrfFailedError
+
+
+def web_origin(url: str) -> str:
+    """The origin as a browser sends it: lower-case, no default port, no path."""
+    parts = urlsplit(url)
+    scheme, host = parts.scheme.lower(), parts.hostname or ""
+    host = f"[{host}]" if ":" in host else host
+    default = {"http": 80, "https": 443}.get(scheme)
+    port = f":{parts.port}" if parts.port and parts.port != default else ""
+    return f"{scheme}://{host}{port}"
 
 
 async def _session(request: Request) -> Principal:
@@ -220,7 +235,17 @@ async def sign_out(
 
 
 @router.get("/api/v1/me", operation_id="getMe")
-async def get_me(request: Request, principal: Annotated[Principal, Depends(_session)]) -> MeOut:
+async def get_me(
+    request: Request, response: Response, principal: Annotated[Principal, Depends(_session)]
+) -> MeOut:
+    """Also gives a fresh CSRF cookie when the one sent is missing or no longer valid (for
+    example after the server key changed), so writes work again without a new sign-in."""
+    secret = request.app.state.secret
+    sent = request.cookies.get(CSRF_COOKIE, "")
+    if not csrf_valid(secret, principal.session_hash, sent):
+        _set_cookie(
+            response, CSRF_COOKIE, csrf_token(secret, principal.session_hash), http_only=False
+        )
     return await service.get_me(_pool(request), request.app.state.settings, principal)
 
 

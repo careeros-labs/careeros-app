@@ -11,8 +11,8 @@ row. request_mac is a keyed hash of the request body, to spot a reused Idempoten
 
 from alembic import op
 
-revision = "0030"
-down_revision = "0019"  # TEMP: local link until careeros-5c renumbers this to 0024 after 0023
+revision = "0024"
+down_revision = "0023"
 
 SQL = """
 SET LOCAL lock_timeout = '5s';
