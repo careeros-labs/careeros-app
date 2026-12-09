@@ -1,3 +1,5 @@
+import { letterKeysOn } from "../lib/letter-keys";
+
 type Actions = { openPalette: () => void; foldSidebar: () => void; go: (path: string) => void };
 
 const GO_TO: Record<string, string> = { t: "/", j: "/jobs", a: "/applications", m: "/me" };
@@ -24,8 +26,7 @@ export function createShortcuts(actions: Actions, now: () => number = Date.now) 
       event.preventDefault();
       return;
     }
-    if (typing) return;
-    if (event.altKey) return;
+    if (typing || event.altKey || !letterKeysOn()) return;
     if (key === "g") {
       gPressedAt = now();
       return;

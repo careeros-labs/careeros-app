@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 
+import { letterKeysOn } from "../lib/letter-keys";
 import { isTyping } from "./shortcuts";
 
 type ItemAction = (id: string, item: HTMLElement) => void;
@@ -7,7 +8,8 @@ type ItemAction = (id: string, item: HTMLElement) => void;
 const MOVES: Record<string, number> = { j: 1, k: -1 };
 
 function onListKey(event: KeyboardEvent, actions: Record<string, ItemAction>) {
-  if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+  if (!letterKeysOn() || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey)
+    return;
   // An open dialog (the palette, Add a job) owns the keys.
   if (isTyping(event.target) || document.querySelector("dialog[open]")) return;
   // shortcut: one list per page, so the whole page is searched; give the hook a container if a page gets two.

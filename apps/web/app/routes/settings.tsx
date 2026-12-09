@@ -5,6 +5,7 @@ import {
   AppearanceSection,
   ComingSoonSections,
   ExportSection,
+  KeyboardSection,
   PayEstimatesSection,
 } from "../features/settings/settings-sections";
 import { JobSourcesSection } from "../features/settings/job-sources";
@@ -19,6 +20,7 @@ export default function Settings() {
       <PageHeader title={settings.label} purpose={settings.purpose} />
       <div className="flex max-w-2xl flex-col gap-8">
         <AppearanceSection />
+        <KeyboardSection />
         <PayEstimatesSection />
         <FollowUpSettings />
         <ExportSection />

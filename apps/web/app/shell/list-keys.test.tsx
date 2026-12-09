@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { setLetterKeys } from "../lib/letter-keys";
 import { useListKeys } from "./list-keys";
 
 const save = vi.fn<(id: string) => void>();
@@ -85,6 +86,14 @@ describe("list keys", () => {
       </>,
     );
     press("j");
+    expect(focused()).not.toBe("Senior Data Engineer");
+  });
+
+  it("does nothing when single-letter keys are off in Settings", () => {
+    setLetterKeys(false);
+    render(<List />);
+    press("j");
+    setLetterKeys(true);
     expect(focused()).not.toBe("Senior Data Engineer");
   });
 });

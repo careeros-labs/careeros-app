@@ -3,6 +3,7 @@ import { useId, useState } from "react";
 
 import { SecondaryButton } from "../../components/button";
 import { rateExample } from "../../lib/rate-example";
+import { setLetterKeys, useLetterKeys } from "../../lib/letter-keys";
 import { readGap, resetGap, saveGap, useGap } from "../../lib/rate-gap";
 import { DEFAULT_GAP } from "../../lib/rates";
 import { type Theme, setTheme, useTheme } from "../../lib/theme";
@@ -34,6 +35,33 @@ export function AppearanceSection() {
           </label>
         ))}
       </fieldset>
+    </section>
+  );
+}
+
+export function KeyboardSection() {
+  const on = useLetterKeys();
+  return (
+    <section aria-labelledby="keyboard-heading" className="flex flex-col gap-2">
+      <h2 id="keyboard-heading" className="text-h2 font-semibold">
+        Keyboard
+      </h2>
+      <p className="text-muted">
+        J / K, O, S, A, E and G then a letter, on this device. ⌘K and ⌘B always work.
+      </p>
+      <label className="inline-flex min-h-6 items-center gap-2">
+        <input
+          type="checkbox"
+          role="switch"
+          checked={on}
+          aria-checked={on}
+          onChange={(event) => setLetterKeys(event.target.checked)}
+        />
+        Single-letter keyboard shortcuts
+        <span aria-hidden="true" className="font-medium">
+          {on ? "On" : "Off"}
+        </span>
+      </label>
     </section>
   );
 }
