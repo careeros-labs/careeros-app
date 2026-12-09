@@ -7,10 +7,11 @@ import { placeById } from "../../shell/places";
 import { ContractsTab } from "./contracts-tab";
 import { InvoicesTab } from "./invoices-tab";
 import { OffersTab } from "./offers-tab";
+import { SubmitCard } from "./submit-card";
 
 const money = placeById("money");
 
-/** Money: offers, contracts and invoices, one tab each, the tab in the URL. */
+/** Money: offers, contracts, invoices and the submit card, one tab each, the tab in the URL. */
 export function MoneyPage() {
   const [url, setUrl] = useSearchParams();
   const tab = url.get("tab") ?? "offers";
@@ -29,6 +30,9 @@ export function MoneyPage() {
           <Chip selected={tab === "invoices"} onClick={() => setUrl({ tab: "invoices" })}>
             Invoices
           </Chip>
+          <Chip selected={tab === "card"} onClick={() => setUrl({ tab: "card" })}>
+            Submit card
+          </Chip>
         </fieldset>
         <div className="ml-auto">
           <ComparePay />
@@ -38,6 +42,8 @@ export function MoneyPage() {
         <ContractsTab />
       ) : tab === "invoices" ? (
         <InvoicesTab />
+      ) : tab === "card" ? (
+        <SubmitCard />
       ) : (
         <OffersTab />
       )}

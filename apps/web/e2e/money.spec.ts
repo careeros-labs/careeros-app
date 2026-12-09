@@ -101,3 +101,20 @@ test("Ravi bills a contract and marks the invoice sent", async ({ page }) => {
   await expect(page.getByRole("table", { name: "Money by month" })).toBeVisible();
   await expectNoSeriousAccessibilityProblems(page);
 });
+
+test("Ravi fills in a rate on his profile, then copies his submit card", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/money?tab=card");
+  await page.getByRole("link", { name: "Fill in your profile" }).click();
+  await page.getByRole("textbox", { name: "C2C lowest pay" }).fill("65");
+  await page.getByRole("combobox", { name: "C2C pay per" }).selectOption("hour");
+  await page.getByRole("button", { name: "Save preferences" }).click();
+  await expect(page.getByText("Saved. Jobs now show how well they fit you.")).toBeVisible();
+
+  await page.goBack();
+  const card = page.getByRole("region", { name: "Your submit card" });
+  await expect(card).toContainText("Rate: $65/hr C2C");
+  await expect(page.getByRole("checkbox")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Copy card" })).toBeEnabled();
+  await expectNoSeriousAccessibilityProblems(page);
+});
