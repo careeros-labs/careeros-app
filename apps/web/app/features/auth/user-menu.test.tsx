@@ -1,5 +1,5 @@
 import { getGetMeQueryKey } from "@careeros/api-client";
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { useLocation } from "react-router";
 import { describe, expect, it } from "vitest";
@@ -17,7 +17,12 @@ describe("UserMenu", () => {
   it("Sign out POSTs logout, clears the cache and shows /sign-in", async () => {
     let loggedOut = 0;
     server.use(
-      http.get("/api/v1/me", () => HttpResponse.json(ravi)),
+      // Like the real API: after logout the session is gone, so /me answers 401.
+      http.get("/api/v1/me", () =>
+        loggedOut === 0
+          ? HttpResponse.json(ravi)
+          : HttpResponse.json({ error: { code: "unauthenticated", message: "" } }, { status: 401 }),
+      ),
       http.post("/auth/logout", () => {
         loggedOut += 1;
         return new HttpResponse(null, { status: 204 });
@@ -36,6 +41,7 @@ describe("UserMenu", () => {
 
     expect(await screen.findByText("At /sign-in?signed-out")).toBeTruthy();
     expect(loggedOut).toBe(1);
-    expect(queryClient.getQueryData(getGetMeQueryKey())).toBeUndefined();
+    // The menu leaves the page first and empties the cache after, so wait for that last step.
+    await waitFor(() => expect(queryClient.getQueryData(getGetMeQueryKey())).toBeUndefined());
   });
 });
