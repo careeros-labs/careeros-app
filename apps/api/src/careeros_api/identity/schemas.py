@@ -44,3 +44,9 @@ class MeOut(BaseModel):
     # True until the person accepts the current terms and privacy notice; most routes answer 403
     # acceptance_required until then.
     needs_acceptance: bool
+
+
+class AuthOptionsOut(BaseModel):
+    """Which sign-in ways this server offers, for the sign-in page (no sign-in needed)."""
+
+    google: bool

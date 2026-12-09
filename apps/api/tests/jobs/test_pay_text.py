@@ -130,6 +130,7 @@ def test_co_ing_11_gold_set_finds_no_pay_where_there_is_none() -> None:
     "text", ["$" * 200_000, "$70 - " * 40_000, "70/hr " * 33_000, "1" * 200_000, "$1,000," * 28_000]
 )
 def test_co_ing_11_hostile_text_is_read_quickly(text: str) -> None:
-    started = time.perf_counter()
+    # CPU time, not wall time: a busy machine must not fail this; slow backtracking still does.
+    started = time.process_time()
     pay_in_text(text)
-    assert time.perf_counter() - started < 0.5
+    assert time.process_time() - started < 0.5

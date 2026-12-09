@@ -15,6 +15,7 @@ from datetime import datetime, timedelta
 from typing import Any
 from uuid import UUID
 
+import httpx2
 from psycopg_pool import AsyncConnectionPool
 
 from careeros_api.account import repo
@@ -24,6 +25,7 @@ from careeros_api.followups import get_waits
 from careeros_api.identity import Principal, account_of
 from careeros_api.interviews import rounds_of_application
 from careeros_api.jobs.saved import list_searches
+from careeros_api.mail import revoke_grant
 from careeros_api.platform import crypto
 from careeros_api.platform.crypto import Kek
 from careeros_api.platform.db import scoped_tx
@@ -193,9 +195,23 @@ async def cancel_deletion(pool: AsyncConnectionPool, who: Principal) -> None:
             raise NotFoundError
 
 
-async def erase_account(pool: AsyncConnectionPool, deletion_id: UUID, user_id: UUID) -> bool:
-    """Shreds the key and erases the person, together or not at all. False = not due, cancelled
-    or already done."""
+async def erase_account(
+    pool: AsyncConnectionPool,
+    kek: Kek,
+    google_http: httpx2.AsyncClient,
+    deletion_id: UUID,
+    user_id: UUID,
+) -> bool:
+    """Asks Google to forget the person's mail grant while the token can still be opened, then
+    shreds the key and erases the person, together or not at all. False = not due, cancelled or
+    already done."""
+    async with scoped_tx(pool, user_id=user_id, workspace_id=None) as conn:
+        workspace_id = await repo.due_deletion_workspace(conn, deletion_id)
+    if workspace_id is None:
+        return False
+    # Outside any transaction: a slow Google must not hold the deletion row locked.
+    who = Principal(user_id=user_id, workspace_id=workspace_id, session_hash=b"")
+    await revoke_grant(pool, kek, google_http, who)
     async with scoped_tx(pool, user_id=user_id, workspace_id=None) as conn:
         if not await repo.lock_due_deletion(conn, deletion_id):
             return False

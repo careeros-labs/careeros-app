@@ -129,6 +129,17 @@ async def lock_due_deletion(conn: AsyncConnection, deletion_id: UUID) -> bool:
     return await cur.fetchone() is not None
 
 
+async def due_deletion_workspace(conn: AsyncConnection, deletion_id: UUID) -> UUID | None:
+    """The workspace of a request that is due and still open, read without a lock."""
+    cur = await conn.execute(
+        "SELECT workspace_id FROM account_deletions WHERE id = %s AND cancelled_at IS NULL"
+        " AND done_at IS NULL AND due_at <= now()",
+        (deletion_id,),
+    )
+    row = await cur.fetchone()
+    return row[0] if row else None
+
+
 async def revoke_grants(conn: AsyncConnection) -> None:
     await conn.execute("SELECT account_revoke_grants()")
 

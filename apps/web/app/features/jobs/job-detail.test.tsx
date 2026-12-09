@@ -3,6 +3,7 @@ import { HttpResponse, type JsonBodyType, delay, http } from "msw";
 import { describe, expect, it } from "vitest";
 
 import { JOBS, makeJob } from "../../mocks/jobs";
+import { RATE_CONVERSION } from "../../mocks/network";
 import { openJobs, server } from "./test-setup";
 
 const job = makeJob({
@@ -253,5 +254,22 @@ describe("Company, warnings and work authorization", () => {
     expect(within(panel).getByText("Clearance").nextElementSibling?.textContent).toBe(
       "public_trustFrom the posting: “Must hold a Public Trust.”",
     );
+  });
+
+  it("opens Compare pay with the job's pay filled in, and hides it when the pay is unknown", async () => {
+    showJob(job);
+    server.use(http.post("/api/v1/rates/convert", () => HttpResponse.json(RATE_CONVERSION)));
+    const { unmount } = openJobs(`/jobs/${job.id}`);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Compare pay" }));
+    const dialog = screen.getByRole("dialog", { name: "Compare pay" });
+    expect(within(dialog).getByLabelText<HTMLInputElement>("Amount").value).toBe("70");
+    expect(within(dialog).getByLabelText<HTMLSelectElement>("Pay type").value).toBe("c2c");
+    unmount();
+
+    showJob({ ...job, pay: null });
+    openJobs(`/jobs/${job.id}`);
+    expect(await screen.findByRole("heading", { name: job.title })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Compare pay" })).toBeNull();
   });
 });

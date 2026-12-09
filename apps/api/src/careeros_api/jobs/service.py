@@ -23,6 +23,7 @@ from careeros_api.jobs.schemas import (
     ExportControlFact,
     FitOut,
     FitReason,
+    FromMailOut,
     JobCaptureIn,
     JobCard,
     JobDetail,
@@ -214,6 +215,7 @@ def job_card(
         passed=PassedOut(reason=row["passed_reason"], note=row["passed_note"], at=row["passed_at"])
         if row.get("passed_at")  # rows built elsewhere carry no pass
         else None,
+        from_mail=FromMailOut.model_validate(row["from_mail"]) if row.get("from_mail") else None,
     )
     if prefs is None:
         return card

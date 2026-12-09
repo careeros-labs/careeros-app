@@ -189,7 +189,7 @@ def retry_after(value: str | None, now: datetime) -> timedelta | None:
     """Retry-After as seconds or an HTTP date, capped at 24 hours."""
     if not value:
         return None
-    if value.strip().isdigit():
+    if value.strip().isascii() and value.strip().isdigit():
         # Cap the number first: a huge value would overflow timedelta.
         return timedelta(seconds=min(int(value), int(MAX_WAIT.total_seconds())))
     try:
@@ -261,7 +261,7 @@ def plain_reason(code: str | None) -> str | None:
     if code is None:
         return None
     status = code.removeprefix("http_")
-    if code.startswith("http_") and status.isdigit() and len(status) == 3:
+    if code.startswith("http_") and status.isascii() and status.isdigit() and len(status) == 3:
         n = int(status)
         words = HTTP_WORDS.get(n) or (
             "the site had a problem on its side" if n >= 500 else "the site answered with an error"

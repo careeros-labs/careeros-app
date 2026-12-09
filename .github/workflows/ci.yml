@@ -8,7 +8,7 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25  # make check plus e2e takes 7-13 min; a slow runner hit 15 twice
     services:
       postgres:
         image: pgvector/pgvector:pg18
@@ -154,6 +154,7 @@ jobs:
             echo "API_TAG=ci"
             echo "CAREEROS_SECRET_KEY=$(openssl rand -hex 32)"
             echo "CAREEROS_DATA_KEY=$(openssl rand -base64 32)"
+            echo "CAREEROS_LEGAL_LOG_KEY=$(openssl rand -base64 32)"
             for name in POSTGRES_PASSWORD APP_DB_PASSWORD MIGRATOR_DB_PASSWORD QUEUE_DB_PASSWORD INGEST_DB_PASSWORD; do
               echo "$name=$(openssl rand -hex 16)"
             done

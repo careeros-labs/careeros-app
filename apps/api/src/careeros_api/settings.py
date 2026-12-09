@@ -25,6 +25,9 @@ class Settings(BaseSettings):
     # The master key (KEK) that locks each person's data key: 32 random bytes, base64. Required,
     # dev too; changing it makes stored resumes and work status unreadable (platform/crypto.py).
     data_key: SecretStr | None = None
+    # The legal log's own key (32 random bytes, base64), never the same as data_key: it seals the
+    # caller's IP address in each legal-log row. Required outside dev (platform/legal_log.py).
+    legal_log_key: SecretStr | None = None
     # Public address of the web app, used in emailed links.
     public_url: str = "http://localhost:5173"
     # Public address of this API, used where a mail program calls it (one-click unsubscribe).
@@ -43,6 +46,11 @@ class Settings(BaseSettings):
     # true = the extension must sign in with DPoP (RFC 9449): plain Bearer grants are refused.
     # false = a sign-in with a DPoP proof is key-bound, one without stays Bearer (older extensions).
     oauth_require_dpop: bool = False
+    # Sign in with Google (web app). Both unset = the button's start address answers 503.
+    google_client_id: str | None = None
+    google_client_secret: SecretStr | None = None
+    # Who may connect Gmail (comma list). Empty = nobody. For now only the founders.
+    gmail_allowed_emails: str = ""
     # The terms and privacy notice people accept at sign-up. A new version asks everyone again.
     terms_version: str = "draft-2026-12"
     privacy_version: str = "draft-2026-12"
@@ -56,9 +64,14 @@ class Settings(BaseSettings):
     limit_writes_per_user: PositiveInt = 30
     limit_email_start_per_ip: PositiveInt = 10
     limit_email_verify_per_ip: PositiveInt = 10
+    limit_google_callback_per_ip: PositiveInt = 10
     limit_oauth_token_per_ip: PositiveInt = 30
     limit_job_capture_per_user: PositiveInt = 30
     limit_account_export_per_user: PositiveInt = 3
+    # "Sync now" presses per person a minute.
+    limit_mail_sync_per_user: PositiveInt = 1
+    # How often the scheduler syncs each connected mailbox, in minutes.
+    mail_sync_minutes: PositiveInt = 15
 
     @field_validator("trusted_proxies")
     @classmethod
@@ -71,7 +84,15 @@ class Settings(BaseSettings):
 
     @property
     def allowed_email_set(self) -> frozenset[str]:
-        return frozenset(e.strip().lower() for e in self.allowed_emails.split(",") if e.strip())
+        return _emails(self.allowed_emails)
+
+    @property
+    def gmail_allowed_set(self) -> frozenset[str]:
+        return _emails(self.gmail_allowed_emails)
+
+    @property
+    def google_sign_in(self) -> bool:
+        return bool(self.google_client_id and self.google_client_secret)
 
     @property
     def extension_redirect_set(self) -> frozenset[str]:
@@ -91,3 +112,7 @@ def _networks(value: str) -> tuple[ipaddress.IPv4Network | ipaddress.IPv6Network
 @lru_cache
 def get_settings() -> Settings:
     return Settings()
+
+
+def _emails(value: str) -> frozenset[str]:
+    return frozenset(e.strip().lower() for e in value.split(",") if e.strip())

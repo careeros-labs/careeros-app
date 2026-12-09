@@ -1,4 +1,4 @@
-import type { MeOut } from "@careeros/api-client";
+import type { MailStatusOut, MeOut } from "@careeros/api-client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
@@ -17,10 +17,25 @@ const ravi: MeOut = {
   flags: { jobs: true, tracker: true, profile: true },
   needs_acceptance: false,
 };
+// No mailbox connected, and this person may not connect one, unless a test says otherwise.
+export const NO_MAILBOX: MailStatusOut = {
+  connected: false,
+  can_connect: false,
+  provider: null,
+  address: null,
+  scopes: [],
+  connected_at: null,
+  last_sync_at: null,
+  needs_reconnect: false,
+  paused: false,
+  last_run: null,
+  counts: { messages: 0, jobs: 0, by_category: [] },
+};
 export const server = setupServer(
   http.get("/api/v1/me", () => HttpResponse.json(ravi)),
   // No profile yet, unless a test says otherwise.
   http.get("/api/v1/profiles", () => HttpResponse.json([])),
+  http.get("/api/v1/profiles/:id/answers", () => HttpResponse.json({ items: [] })),
   // No interviews, follow-ups or job boards, unless a test says otherwise.
   http.get("/api/v1/interviews", () => HttpResponse.json({ items: [] })),
   http.get("/api/v1/follow-ups", () => HttpResponse.json({ items: [] })),
@@ -30,6 +45,7 @@ export const server = setupServer(
   http.get("/api/v1/sources/health", () => HttpResponse.json([])),
   // No account deletion waiting.
   http.get("/api/v1/me/deletion", () => HttpResponse.json(null)),
+  http.get("/api/v1/mail/status", () => HttpResponse.json(NO_MAILBOX)),
 );
 beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 afterEach(() => {
