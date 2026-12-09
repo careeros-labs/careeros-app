@@ -15,11 +15,16 @@ ROOT = Path(__file__).resolve().parents[1]
 OUR_PACKAGES = {"careeros-api"}
 # \bGPL does not match LGPL; the phrase check skips "GNU Lesser General Public".
 BLOCKED = re.compile(r"\bA?GPL|GNU (Affero )?General Public", re.IGNORECASE)
+# What pnpm and old setuptools write when a package states no licence.
+NO_LICENCE = {"unknown", "unlicensed"}
 
 
 def allowed(licence: str) -> bool:
     choices = [part.strip(" ()") for part in re.split(r"\s+OR\s+", licence)]
-    return any(choice and not BLOCKED.search(choice) for choice in choices)
+    return any(
+        choice and choice.lower() not in NO_LICENCE and not BLOCKED.search(choice)
+        for choice in choices
+    )
 
 
 def python_licences() -> dict[str, str]:
@@ -53,6 +58,7 @@ def main() -> int:
     assert allowed("GNU Lesser General Public License v3 (LGPLv3)") and allowed("MIT OR GPL-3.0")
     assert not allowed("GPL-3.0-or-later") and not allowed("AGPL-3.0") and not allowed("")
     assert not allowed("GNU General Public License v2 (GPLv2)")
+    assert not allowed("Unknown") and not allowed("UNKNOWN") and not allowed("UNLICENSED")
 
     bad = {
         name: licence or "unknown"
