@@ -1,0 +1,18 @@
+{
+ "offset": 0,
+ "limit": 100,
+ "totalFound": 2,
+ "content": [
+  {"id": "743999000000001", "name": "Senior Data Engineer", "refNumber": "REQ-1",
+   "company": {"identifier": "Fictional", "name": "Fictional Robotics"},
+   "releasedDate": "2026-11-01T12:00:00.000Z",
+   "location": {"city": "Austin", "region": "Texas", "country": "us", "remote": true},
+   "typeOfEmployment": {"id": "permanent", "label": "Full-time"},
+   "ref": "https://api.smartrecruiters.com/v1/companies/Fictional/postings/743999000000001"},
+  {"id": "743999000000002", "name": "<Engineer>", "refNumber": "REQ-2",
+   "company": {"identifier": "Fictional", "name": "Fictional Robotics"},
+   "location": {"city": "Denver", "region": "Colorado", "country": "us", "remote": false},
+   "typeOfEmployment": {"id": "contract", "label": "Contract"},
+   "ref": "https://api.smartrecruiters.com/v1/companies/Fictional/postings/743999000000002"}
+ ]
+}
