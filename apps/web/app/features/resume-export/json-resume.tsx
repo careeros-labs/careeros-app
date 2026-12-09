@@ -1,4 +1,4 @@
-import type { ContactDetails, PreferencesOutput } from "@careeros/api-client";
+import type { CaseStudyOut, ContactDetails, PreferencesOutput } from "@careeros/api-client";
 
 /** Keeps only the keys that hold something, so the file has no empty fields. */
 function filled<T extends Record<string, unknown>>(value: T): Partial<T> {
@@ -15,6 +15,7 @@ export function toJsonResume(
   email: string,
   contact: ContactDetails | undefined,
   preferences: PreferencesOutput | undefined,
+  caseStudies: CaseStudyOut[] = [],
 ) {
   const name = [contact?.first_name, contact?.last_name].filter(Boolean).join(" ");
   const location = filled({ city: contact?.city, region: contact?.state });
@@ -35,19 +36,31 @@ export function toJsonResume(
     ? [filled({ name: contact.current_company, position: contact.current_title })]
     : [];
   const skills = (preferences?.skills ?? []).map((skill) => ({ name: skill }));
-  return filled({ basics, work, skills });
+  // Case studies are built from confirmed stories only, so they can stand as projects.
+  const projects = caseStudies.map((study) =>
+    filled({
+      name: study.title,
+      description: study.problem,
+      highlights: [study.built, study.result, study.learned].filter((v): v is string => !!v),
+      keywords: study.skills ?? [],
+      url: study.url,
+    }),
+  );
+  return filled({ basics, work, skills, projects });
 }
 
 export function JsonResumeLink({
   email,
   contact,
   preferences,
+  caseStudies = [],
 }: {
   email: string;
   contact: ContactDetails | undefined;
   preferences: PreferencesOutput | undefined;
+  caseStudies?: CaseStudyOut[];
 }) {
-  const json = JSON.stringify(toJsonResume(email, contact, preferences), null, 2);
+  const json = JSON.stringify(toJsonResume(email, contact, preferences, caseStudies), null, 2);
   return (
     // A data link: the browser saves the file; nothing is sent anywhere.
     <a

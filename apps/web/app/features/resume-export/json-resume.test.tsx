@@ -40,4 +40,33 @@ describe("JSON Resume", () => {
     const json = JSON.parse(decodeURIComponent(href.split(",").slice(1).join(",")));
     expect(json.basics.name).toBe("Ravi Kumar");
   });
+
+  it("lists case studies as projects", () => {
+    const resume = toJsonResume("ravi@example.com", undefined, undefined, [
+      {
+        id: "0193b0a0-0000-7000-8000-0000000000c1",
+        title: "Faster nightly loads",
+        problem: "Nightly loads took 6 hours.",
+        approach: null,
+        built: "Rewrote the joins in Spark.",
+        result: "Loads finish in 40 minutes.",
+        learned: null,
+        skills: ["Spark"],
+        url: "https://example.com/loads",
+        evidence_ids: [],
+        version: 1,
+        created_at: "2026-12-09T12:00:00Z",
+        updated_at: "2026-12-09T12:00:00Z",
+      },
+    ]);
+    expect(resume.projects).toEqual([
+      {
+        name: "Faster nightly loads",
+        description: "Nightly loads took 6 hours.",
+        highlights: ["Rewrote the joins in Spark.", "Loads finish in 40 minutes."],
+        keywords: ["Spark"],
+        url: "https://example.com/loads",
+      },
+    ]);
+  });
 });
