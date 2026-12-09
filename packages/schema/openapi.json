@@ -1070,6 +1070,27 @@
         "title": "CoverLetterIn",
         "type": "object"
       },
+      "DeletionOut": {
+        "description": "A pending account deletion: everything is erased at due_at unless it is cancelled first.",
+        "properties": {
+          "due_at": {
+            "format": "date-time",
+            "title": "Due At",
+            "type": "string"
+          },
+          "requested_at": {
+            "format": "date-time",
+            "title": "Requested At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "requested_at",
+          "due_at"
+        ],
+        "title": "DeletionOut",
+        "type": "object"
+      },
       "DocumentLine": {
         "properties": {
           "n": {
@@ -1339,6 +1360,51 @@
         "title": "ErrorOut",
         "type": "object"
       },
+      "EventIn": {
+        "additionalProperties": false,
+        "description": "A note, a follow-up you sent, a reply you got, or \"remind me on\" a later day.",
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "remind_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remind On"
+          },
+          "type": {
+            "enum": [
+              "note",
+              "follow_up_sent",
+              "reply_received",
+              "follow_up_snoozed"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "EventIn",
+        "type": "object"
+      },
       "ExportControlFact": {
         "properties": {
           "confidence": {
@@ -1394,6 +1460,63 @@
           }
         },
         "title": "ExportControlFact",
+        "type": "object"
+      },
+      "ExportOut": {
+        "properties": {
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "ready_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ready At"
+          },
+          "requested_at": {
+            "format": "date-time",
+            "title": "Requested At",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "preparing",
+              "ready",
+              "expired",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "requested_at",
+          "ready_at",
+          "expires_at"
+        ],
+        "title": "ExportOut",
         "type": "object"
       },
       "FillSnapshot": {
@@ -1619,6 +1742,16 @@
       "FitReason": {
         "properties": {
           "fact": {
+            "enum": [
+              "title",
+              "skills",
+              "employment_type",
+              "tax_terms",
+              "workplace",
+              "pay",
+              "eligibility",
+              "level"
+            ],
             "title": "Fact",
             "type": "string"
           },
@@ -1642,6 +1775,102 @@
           "text"
         ],
         "title": "FitReason",
+        "type": "object"
+      },
+      "FollowUpListOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/FollowUpOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "FollowUpListOut",
+        "type": "object"
+      },
+      "FollowUpOut": {
+        "properties": {
+          "application_id": {
+            "format": "uuid",
+            "title": "Application Id",
+            "type": "string"
+          },
+          "due_on": {
+            "format": "date",
+            "title": "Due On",
+            "type": "string"
+          },
+          "job": {
+            "$ref": "#/components/schemas/ApplicationJobOut"
+          },
+          "last_activity_at": {
+            "format": "date-time",
+            "title": "Last Activity At",
+            "type": "string"
+          },
+          "reason": {
+            "enum": [
+              "follow_up",
+              "maybe_ghosted"
+            ],
+            "title": "Reason",
+            "type": "string"
+          },
+          "stage": {
+            "enum": [
+              "saved",
+              "applied",
+              "submitted_by_vendor",
+              "screening",
+              "assessment",
+              "interview",
+              "offer",
+              "negotiating",
+              "accepted",
+              "rejected",
+              "withdrawn",
+              "ghosted"
+            ],
+            "title": "Stage",
+            "type": "string"
+          }
+        },
+        "required": [
+          "application_id",
+          "stage",
+          "job",
+          "reason",
+          "due_on",
+          "last_activity_at"
+        ],
+        "title": "FollowUpOut",
+        "type": "object"
+      },
+      "FollowUpWaits": {
+        "additionalProperties": false,
+        "description": "Days of silence before a follow-up is due, and before \"maybe ghosted\" is suggested.",
+        "properties": {
+          "follow_up_days": {
+            "default": 7,
+            "maximum": 60.0,
+            "minimum": 1.0,
+            "title": "Follow Up Days",
+            "type": "integer"
+          },
+          "ghost_days": {
+            "default": 21,
+            "maximum": 90.0,
+            "minimum": 7.0,
+            "title": "Ghost Days",
+            "type": "integer"
+          }
+        },
+        "title": "FollowUpWaits",
         "type": "object"
       },
       "HTTPValidationError": {
@@ -2048,6 +2277,9 @@
             "title": "Id",
             "type": "string"
           },
+          "level": {
+            "$ref": "#/components/schemas/LevelFact"
+          },
           "locations": {
             "items": {
               "type": "string"
@@ -2149,6 +2381,7 @@
           "workplace_quote",
           "employment_type",
           "tax_terms",
+          "level",
           "pay",
           "end_client",
           "posted_at",
@@ -2224,6 +2457,9 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "level": {
+            "$ref": "#/components/schemas/LevelFact"
           },
           "locations": {
             "items": {
@@ -2332,6 +2568,7 @@
           "workplace_quote",
           "employment_type",
           "tax_terms",
+          "level",
           "pay",
           "end_client",
           "posted_at",
@@ -2380,6 +2617,76 @@
           "approx_total"
         ],
         "title": "JobSearchOut",
+        "type": "object"
+      },
+      "LevelFact": {
+        "properties": {
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
+          "quote": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quote"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "enum": [
+                  "source_field",
+                  "rules",
+                  "ai",
+                  "user"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "enum": [
+                  "internship",
+                  "entry_level",
+                  "junior",
+                  "mid_level",
+                  "senior",
+                  "staff",
+                  "principal",
+                  "lead",
+                  "architect",
+                  "manager",
+                  "director",
+                  "executive"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "title": "LevelFact",
         "type": "object"
       },
       "MeOut": {
@@ -2626,6 +2933,46 @@
             "title": "Employment Types",
             "type": "array"
           },
+          "level_ceiling": {
+            "anyOf": [
+              {
+                "enum": [
+                  "internship",
+                  "entry_level",
+                  "junior",
+                  "mid_level",
+                  "senior",
+                  "staff",
+                  "principal"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level Ceiling"
+          },
+          "level_floor": {
+            "anyOf": [
+              {
+                "enum": [
+                  "internship",
+                  "entry_level",
+                  "junior",
+                  "mid_level",
+                  "senior",
+                  "staff",
+                  "principal"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level Floor"
+          },
           "places": {
             "default": [],
             "items": {
@@ -2750,6 +3097,46 @@
             "maxItems": 6,
             "title": "Employment Types",
             "type": "array"
+          },
+          "level_ceiling": {
+            "anyOf": [
+              {
+                "enum": [
+                  "internship",
+                  "entry_level",
+                  "junior",
+                  "mid_level",
+                  "senior",
+                  "staff",
+                  "principal"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level Ceiling"
+          },
+          "level_floor": {
+            "anyOf": [
+              {
+                "enum": [
+                  "internship",
+                  "entry_level",
+                  "junior",
+                  "mid_level",
+                  "senior",
+                  "staff",
+                  "principal"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level Floor"
           },
           "places": {
             "default": [],
@@ -4126,6 +4513,29 @@
             "title": "Employment Type",
             "type": "array"
           },
+          "level": {
+            "default": [],
+            "items": {
+              "enum": [
+                "internship",
+                "entry_level",
+                "junior",
+                "mid_level",
+                "senior",
+                "staff",
+                "principal",
+                "lead",
+                "architect",
+                "manager",
+                "director",
+                "executive"
+              ],
+              "type": "string"
+            },
+            "maxItems": 12,
+            "title": "Level",
+            "type": "array"
+          },
           "location": {
             "anyOf": [
               {
@@ -4705,6 +5115,150 @@
           }
         },
         "title": "TextFact",
+        "type": "object"
+      },
+      "TimelineEventOut": {
+        "properties": {
+          "actor": {
+            "title": "Actor",
+            "type": "string"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "from_stage": {
+            "anyOf": [
+              {
+                "enum": [
+                  "saved",
+                  "applied",
+                  "submitted_by_vendor",
+                  "screening",
+                  "assessment",
+                  "interview",
+                  "offer",
+                  "negotiating",
+                  "accepted",
+                  "rejected",
+                  "withdrawn",
+                  "ghosted"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Stage"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "remind_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remind On"
+          },
+          "round_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Round Id"
+          },
+          "to_stage": {
+            "anyOf": [
+              {
+                "enum": [
+                  "saved",
+                  "applied",
+                  "submitted_by_vendor",
+                  "screening",
+                  "assessment",
+                  "interview",
+                  "offer",
+                  "negotiating",
+                  "accepted",
+                  "rejected",
+                  "withdrawn",
+                  "ghosted"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To Stage"
+          },
+          "type": {
+            "enum": [
+              "stage_changed",
+              "round_added",
+              "note",
+              "follow_up_sent",
+              "reply_received",
+              "follow_up_snoozed"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "at",
+          "actor",
+          "from_stage",
+          "to_stage",
+          "note",
+          "remind_on",
+          "round_id"
+        ],
+        "title": "TimelineEventOut",
+        "type": "object"
+      },
+      "TimelineOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TimelineEventOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "TimelineOut",
         "type": "object"
       },
       "TodayApplication": {
@@ -5577,6 +6131,135 @@
         ]
       }
     },
+    "/api/v1/applications/{application_id}/events": {
+      "post": {
+        "description": "Add a note, \"I sent a follow-up\", \"they replied\", or \"remind me on\" a day (follow_up_snoozed\nwith remind_on, at most 60 days ahead). Never changes the stage: that is updateApplication.\nOptional Idempotency-Key (a UUID): the same key again gives the first row, 200 and\nIdempotent-Replayed: true; the same key with another request is 422 idempotency_key_reused.",
+        "operationId": "addApplicationEvent",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Application Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EventIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimelineEventOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Add Event",
+        "tags": [
+          "applications"
+        ]
+      }
+    },
     "/api/v1/applications/{application_id}/rounds": {
       "get": {
         "description": "All rounds of one application, soonest first.",
@@ -5786,6 +6469,108 @@
         "summary": "Create Round",
         "tags": [
           "interviews"
+        ]
+      }
+    },
+    "/api/v1/applications/{application_id}/timeline": {
+      "get": {
+        "description": "Every row of the application's history, newest first: stage changes, notes, follow-ups\nsent, replies, snoozes and interview rounds added. Rows are never changed or removed.",
+        "operationId": "getApplicationTimeline",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Application Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimelineOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Timeline",
+        "tags": [
+          "applications"
         ]
       }
     },
@@ -6858,6 +7643,223 @@
         ]
       }
     },
+    "/api/v1/follow-ups": {
+      "get": {
+        "description": "Applications to follow up on today, oldest due first. reason follow_up: applied, submitted\nby vendor or screening, quiet for follow_up_days, and no follow-up sent or reply since the\nstage began. reason maybe_ghosted: applied through interview, quiet for ghost_days; only a\nsuggestion, the stage changes only when the person moves it (updateApplication). Mark one done\nor snooze it with addApplicationEvent (follow_up_sent, follow_up_snoozed).",
+        "operationId": "listFollowUps",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowUpListOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "List Follow Ups",
+        "tags": [
+          "follow-ups"
+        ]
+      }
+    },
+    "/api/v1/follow-ups/settings": {
+      "get": {
+        "description": "The person's own waits; 7 and 21 days until changed.",
+        "operationId": "getFollowUpSettings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowUpWaits"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Settings",
+        "tags": [
+          "follow-ups"
+        ]
+      },
+      "put": {
+        "operationId": "putFollowUpSettings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FollowUpWaits"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowUpWaits"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Put Settings",
+        "tags": [
+          "follow-ups"
+        ]
+      }
+    },
     "/api/v1/health": {
       "get": {
         "operationId": "getHealth",
@@ -7189,6 +8191,7 @@
         "operationId": "searchJobs",
         "parameters": [
           {
+            "description": "Words, or a search language: \"exact phrase\", a OR b (capital OR), -word to leave out, company:, title:, skill: (a whole word); a field takes a quoted value too (company:\"Example Bank\"). Plain words are one text, as before. Text it cannot read (an unclosed quote, company: alone) is searched as plain text.",
             "in": "query",
             "name": "q",
             "required": false,
@@ -7202,6 +8205,7 @@
                   "type": "null"
                 }
               ],
+              "description": "Words, or a search language: \"exact phrase\", a OR b (capital OR), -word to leave out, company:, title:, skill: (a whole word); a field takes a quoted value too (company:\"Example Bank\"). Plain words are one text, as before. Text it cannot read (an unclosed quote, company: alone) is searched as plain text.",
               "title": "Q"
             }
           },
@@ -7301,6 +8305,40 @@
                 }
               ],
               "title": "Tax Terms"
+            }
+          },
+          {
+            "in": "query",
+            "name": "level",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "enum": [
+                      "internship",
+                      "entry_level",
+                      "junior",
+                      "mid_level",
+                      "senior",
+                      "staff",
+                      "principal",
+                      "lead",
+                      "architect",
+                      "manager",
+                      "director",
+                      "executive"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 12,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Level"
             }
           },
           {
@@ -7796,6 +8834,74 @@
       }
     },
     "/api/v1/me": {
+      "delete": {
+        "description": "Everything you own is erased at due_at (30 days from now) unless you cancel first. Asking\nagain returns the same request. Needs a sign-in from the last 10 minutes (403\nreauth_required).",
+        "operationId": "deleteAccount",
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeletionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Delete Account",
+        "tags": [
+          "account"
+        ]
+      },
       "get": {
         "description": "Also gives a fresh CSRF cookie when the one sent is missing or no longer valid (for\nexample after the server key changed), so writes work again without a new sign-in.",
         "operationId": "getMe",
@@ -7889,6 +8995,389 @@
         "summary": "Accept Terms",
         "tags": [
           "identity"
+        ]
+      }
+    },
+    "/api/v1/me/deletion": {
+      "delete": {
+        "description": "Keeps the account; 404 when no deletion is waiting.",
+        "operationId": "cancelAccountDeletion",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Cancel Deletion",
+        "tags": [
+          "account"
+        ]
+      },
+      "get": {
+        "description": "The open deletion request, or null when there is none.",
+        "operationId": "getAccountDeletion",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/DeletionOut"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Getaccountdeletion"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Deletion",
+        "tags": [
+          "account"
+        ]
+      }
+    },
+    "/api/v1/me/export": {
+      "post": {
+        "description": "Starts a JSON file of everything you own; poll getAccountExport until it is ready. Needs a\nsign-in from the last 10 minutes (403 reauth_required). A few a day per person (429).",
+        "operationId": "requestAccountExport",
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Request Export",
+        "tags": [
+          "account"
+        ]
+      }
+    },
+    "/api/v1/me/exports/{export_id}": {
+      "get": {
+        "operationId": "getAccountExport",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "export_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Export Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Export",
+        "tags": [
+          "account"
+        ]
+      }
+    },
+    "/api/v1/me/exports/{export_id}/file": {
+      "get": {
+        "operationId": "downloadAccountExport",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "export_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Export Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Everything you own as one JSON file (for 24 hours after it is ready)"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Download Export",
+        "tags": [
+          "account"
         ]
       }
     },

@@ -1,5 +1,5 @@
 {
-  "version": "fit-2",
+  "version": "fit-3",
   "parts": {
     "title": 30,
     "skills": 15,
@@ -7,7 +7,8 @@
     "tax_terms": 10,
     "workplace": 15,
     "pay": 15,
-    "eligibility": 10
+    "eligibility": 10,
+    "level": 10
   },
   "blocked_cap": 40,
   "labels": {"excellent": 85, "good": 70, "fair": 55}

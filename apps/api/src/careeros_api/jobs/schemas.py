@@ -8,6 +8,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 
 from careeros_api.applications import MyApplication
+from careeros_api.matching.fit import Fact as FitFact
 
 
 @dataclass(frozen=True)
@@ -44,6 +45,21 @@ class RawJob:
 Workplace = Literal["remote", "hybrid", "onsite"]
 EmploymentType = Literal[
     "full_time", "part_time", "contract", "contract_to_hire", "temporary", "internship"
+]
+# From the title only; null when the title names no level.
+Level = Literal[
+    "internship",
+    "entry_level",
+    "junior",
+    "mid_level",
+    "senior",
+    "staff",
+    "principal",
+    "lead",
+    "architect",
+    "manager",
+    "director",
+    "executive",
 ]
 TaxTerm = Literal["w2", "c2c", "1099", "w2_only", "no_c2c", "corp_to_corp_ok"]
 PayPeriod = Literal["hour", "day", "week", "month", "year", "unknown"]
@@ -91,6 +107,10 @@ class TextFact(Fact):
 
 class EmploymentFact(Fact):
     value: list[EmploymentType] | None = None
+
+
+class LevelFact(Fact):
+    value: Level | None = None
 
 
 class TaxTermsFact(Fact):
@@ -152,7 +172,7 @@ class QualityFlagOut(BaseModel):
 
 
 class FitReason(BaseModel):
-    fact: str  # which part: title, skills, employment_type, tax_terms, workplace, pay, eligibility
+    fact: FitFact
     status: Literal["match", "miss", "check"]
     text: str
 
@@ -184,6 +204,7 @@ class JobCard(BaseModel):
     workplace_quote: str | None  # the posting's words for it; None when the board gave a flag
     employment_type: EmploymentFact
     tax_terms: TaxTermsFact
+    level: LevelFact
     pay: PayOut | None
     end_client: TextFact
     posted_at: datetime | None

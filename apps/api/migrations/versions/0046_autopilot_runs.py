@@ -8,7 +8,7 @@ again on its own. Settings have no defaults here; the API's settings model holds
 from alembic import op
 
 revision = "0046"
-down_revision = "0019"
+down_revision = "0021"
 
 SQL = """
 SET LOCAL lock_timeout = '5s';
