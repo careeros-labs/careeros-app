@@ -8,13 +8,13 @@ default or none, so Postgres changes only the catalog, never the rows.
 archived switch, sort and columns, as checked JSON. A view belongs to one person, so its policy
 checks the person as well as the workspace. One name per person: saving it again replaces it.
 
-Numbers 0020-0034 belong to other branches: renumber at merge if needed.
+Numbers 0022-0034 belong to other branches: renumber at merge if needed.
 """
 
 from alembic import op
 
 revision = "0035"
-down_revision = "0019"
+down_revision = "0021"
 
 SQL = """
 SET LOCAL lock_timeout = '5s';

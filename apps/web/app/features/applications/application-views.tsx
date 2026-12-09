@@ -7,6 +7,7 @@ import { STAGE_LABELS } from "../../lib/stages";
 import { COLUMNS, type Column } from "./list-settings";
 import { RoundsPanel } from "./rounds-panel";
 import { StageSelect } from "./stage-select";
+import { TimelinePanel } from "./timeline-panel";
 
 type ViewProps = {
   items: ApplicationOut[];
@@ -36,6 +37,7 @@ export function ApplicationsTable({
     else next.delete(id);
     onSelect?.(next);
   };
+  const [timeline, setTimeline] = useState<string | null>(null);
   return (
     // On a narrow screen the table scrolls inside its own box, never the whole page (WCAG 1.4.10 allows it for tables).
     <div className="overflow-x-auto">
@@ -61,6 +63,7 @@ export function ApplicationsTable({
             {shows("changed") && <th className="px-3 py-2 font-medium">Changed</th>}
             {shows("tags") && <th className="px-3 py-2 font-medium">Tags</th>}
             {shows("interviews") && <th className="px-3 py-2 font-medium">Interviews</th>}
+            <th className="px-3 py-2 font-medium">History</th>
           </tr>
         </thead>
         <tbody>
@@ -112,7 +115,7 @@ export function ApplicationsTable({
                     ))}
                   </td>
                 )}
-                <td className="rounded-r-2xl px-3 py-2" hidden={!shows("interviews")}>
+                <td className="px-3 py-2" hidden={!shows("interviews")}>
                   <button
                     type="button"
                     aria-expanded={open === application.id}
@@ -124,11 +127,30 @@ export function ApplicationsTable({
                     Rounds
                   </button>
                 </td>
+                <td className="rounded-r-2xl px-3 py-2">
+                  <button
+                    type="button"
+                    aria-expanded={timeline === application.id}
+                    aria-controls={`timeline-${application.id}`}
+                    aria-label={`Timeline for ${application.job.title}`}
+                    onClick={() => setTimeline(timeline === application.id ? null : application.id)}
+                    className="min-h-6 font-medium underline"
+                  >
+                    Timeline
+                  </button>
+                </td>
               </tr>
               {open === application.id && (
                 <tr id={`rounds-${application.id}`}>
                   <td colSpan={8} className="px-3">
                     <RoundsPanel application={application} />
+                  </td>
+                </tr>
+              )}
+              {timeline === application.id && (
+                <tr id={`timeline-${application.id}`}>
+                  <td colSpan={8} className="px-3">
+                    <TimelinePanel application={application} />
                   </td>
                 </tr>
               )}

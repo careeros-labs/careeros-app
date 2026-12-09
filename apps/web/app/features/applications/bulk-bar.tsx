@@ -11,7 +11,7 @@ import { useRef, useState } from "react";
 import { SecondaryButton } from "../../components/button";
 import { STAGE_LABELS } from "../../lib/stages";
 import { STAGES, knownStage } from "./stage-groups";
-import { cacheApplication } from "./stage-select";
+import { cacheApplication, reloadTracker } from "./stage-select";
 
 const UNDO_MS = 10_000;
 
@@ -91,8 +91,13 @@ export function BulkBar({ selected, archived, onClear }: BulkBarProps) {
   const hideTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   function settle(results: BulkResult[]) {
-    changedRows(results).forEach((r) => cacheApplication(queryClient, r.application));
-    return queryClient.invalidateQueries({ queryKey: getListApplicationsQueryKey() });
+    const changed = changedRows(results);
+    changed.forEach((r) => cacheApplication(queryClient, r.application));
+    // Follow-ups and timelines change with the stage too.
+    return Promise.all([
+      queryClient.invalidateQueries({ queryKey: getListApplicationsQueryKey() }),
+      ...changed.map((r) => reloadTracker(queryClient, r.id)),
+    ]);
   }
 
   const change = useMutation({

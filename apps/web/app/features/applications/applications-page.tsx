@@ -18,10 +18,11 @@ import { placeById } from "../../shell/places";
 import { ApplicationsBoard, ApplicationsTable } from "./application-views";
 import { BulkBar } from "./bulk-bar";
 import { InterviewsTab } from "./interviews-tab";
+import { FollowUps } from "./follow-ups";
 import { type ListSettings, readSettings } from "./list-settings";
 import { ListFilters } from "./list-filters";
 import { SavedViews } from "./saved-views";
-import { cacheApplication } from "./stage-select";
+import { cacheApplication, reloadTracker } from "./stage-select";
 import { type Tab, stagesIn } from "./stage-groups";
 
 const applications = placeById("applications");
@@ -77,7 +78,7 @@ export function ApplicationsPage() {
         cacheApplication(queryClient, updated);
       },
       onError: () => restartHideTimer(),
-      onSettled: () => queryClient.invalidateQueries({ queryKey: getListApplicationsQueryKey() }),
+      onSettled: (_data, _error, { applicationId }) => reloadTracker(queryClient, applicationId),
     },
   });
 
@@ -171,6 +172,7 @@ export function ApplicationsPage() {
           </span>
         )}
       </output>
+      {!interviews && tab === "active" && <FollowUps onMoved={showMoved} />}
       {interviews ? (
         <InterviewsTab />
       ) : pages.isPending ? (

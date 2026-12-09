@@ -2,7 +2,9 @@ import {
   ApiError,
   type ApplicationListOut,
   type ApplicationOut,
+  getGetApplicationTimelineQueryKey,
   getListApplicationsQueryKey,
+  getListFollowUpsQueryKey,
   useUpdateApplication,
 } from "@careeros/api-client";
 import { type InfiniteData, type QueryClient, useQueryClient } from "@tanstack/react-query";
@@ -38,10 +40,19 @@ export function cacheApplication(queryClient: QueryClient, updated: ApplicationO
   );
 }
 
+/** After a change to one application: the lists, the follow-ups and its timeline load again. */
+export function reloadTracker(queryClient: QueryClient, applicationId: string) {
+  return Promise.all([
+    queryClient.invalidateQueries({ queryKey: getListApplicationsQueryKey() }),
+    queryClient.invalidateQueries({ queryKey: getListFollowUpsQueryKey() }),
+    queryClient.invalidateQueries({ queryKey: getGetApplicationTimelineQueryKey(applicationId) }),
+  ]);
+}
+
 /** The Stage dropdown on every row and card. It shows the new stage at once and goes back on an error. */
 export function StageSelect({ application, onMoved }: StageSelectProps) {
   const queryClient = useQueryClient();
-  const reload = () => queryClient.invalidateQueries({ queryKey: getListApplicationsQueryKey() });
+  const reload = () => reloadTracker(queryClient, application.id);
   const move = useUpdateApplication({
     // The server only changes the version we loaded; an older one gets 409.
     request: { headers: { "If-Match": `"${application.version}"` } },

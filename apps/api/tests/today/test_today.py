@@ -88,6 +88,7 @@ def wants_zebra_jobs(client: TestClient, marker: str) -> None:
         "employment_types": ["contract"],
         "tax_terms": ["c2c"],
         "workplace": "remote_only",
+        "level_floor": "senior",
     }
     saved = client.put(f"/api/v1/profiles/{profile['id']}/preferences", json=prefs)
     assert saved.status_code == 200, saved.text
@@ -196,7 +197,8 @@ async def test_co_srch_04_new_strong_matches_of_the_last_day_best_first(
         {
             "best": (EXCELLENT, 1),
             "older": (EXCELLENT, 20),
-            "good": ({}, 2),
+            # Only title, skills and level known: good.
+            "good": ({"title": "Senior Zebra Keeper"}, 2),
             "fair": ({"title": "Llama Groomer"}, 1),
             "yesterday": (EXCELLENT, 25),
             "saved": (EXCELLENT, 1),
@@ -218,7 +220,7 @@ async def test_co_srch_04_new_strong_matches_of_the_last_day_best_first(
             "/api/v1/jobs/capture",
             json={
                 "url": f"https://careers.example.com/{marker}",
-                "posting": {"title": f"Zebra Keeper {marker} mine", "description": marker},
+                "posting": {"title": f"Senior Zebra Keeper {marker} mine", "description": marker},
             },
         )
         assert mine.status_code == 201, mine.text
