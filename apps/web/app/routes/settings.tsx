@@ -1,4 +1,6 @@
+import { FollowUpSettings } from "../features/applications/follow-up-settings";
 import { AccountSection } from "../features/auth/account-section";
+import { YourDataSection } from "../features/auth/your-data";
 import {
   AppearanceSection,
   ComingSoonSections,
@@ -19,10 +21,12 @@ export default function Settings() {
       <div className="flex max-w-2xl flex-col gap-8">
         <AppearanceSection />
         <PayEstimatesSection />
+        <FollowUpSettings />
         <ExportSection />
         <JobSourcesSection />
         <MailSection />
         <AccountSection />
+        <YourDataSection />
         <ComingSoonSections />
       </div>
     </>
