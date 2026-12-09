@@ -14,7 +14,13 @@ from careeros_api.platform.errors import (
     UpstreamTimeoutError,
     UrlNotAllowedError,
 )
-from careeros_api.platform.net.fetch import is_public, make_client, resolve, safe_fetch
+from careeros_api.platform.net.fetch import (
+    _read_capped,
+    is_public,
+    make_client,
+    resolve,
+    safe_fetch,
+)
 
 pytestmark = pytest.mark.anyio
 
@@ -246,3 +252,20 @@ async def test_live_greenhouse_answers_through_the_pinned_address() -> None:
             client, "https://boards-api.greenhouse.io/v1/boards/greenhouse/jobs"
         )
     assert fetched.status == 200
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("declared", [b"\xb2", b"\xb3", b"\xb9"])
+async def test_a_non_ascii_digit_content_length_is_not_a_number(declared: bytes) -> None:
+    """The byte 0xB2 arrives as "²": str.isdigit() says yes, int() fails; a read must go on."""
+    headers = [(b"Content-Length", declared)]
+    response = httpx2.Response(200, headers=headers, stream=_Stream(b"ok"))
+    assert await _read_capped(response, 100) == b"ok"
+
+
+class _Stream(httpx2.AsyncByteStream):
+    def __init__(self, body: bytes) -> None:
+        self.body = body
+
+    async def __aiter__(self) -> AsyncIterator[bytes]:
+        yield self.body
