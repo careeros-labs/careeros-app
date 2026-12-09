@@ -1,0 +1,47 @@
+import { fillSure, type PlannedField } from "./fill-page";
+
+const TAG = "careeros-fill-panel";
+const STYLE = `
+:host { all: initial; position: fixed; top: 16px; right: 16px; z-index: 2147483647; }
+section { width: 320px; max-height: 70vh; overflow: auto; background: #fff; color: #111;
+  font: 14px/1.4 system-ui, sans-serif; border: 1px solid #888; border-radius: 8px; padding: 12px; }
+li { margin: 4px 0; } b { display: inline-block; min-width: 64px; }
+.Sure b { color: #0a6b2f; } .Check b { color: #8a5a00; } .Unknown b { color: #555; }
+button { font: inherit; min-height: 32px; margin-right: 8px; }
+`;
+
+function el<K extends keyof HTMLElementTagNameMap>(doc: Document, tag: K, text = "") {
+  const node = doc.createElement(tag);
+  node.textContent = text;
+  return node;
+}
+
+/** The plan in a small panel; page text is only ever set with textContent. */
+export function showPanel(doc: Document, plan: PlannedField[]): HTMLElement {
+  doc.querySelector(TAG)?.remove();
+  const host = doc.createElement(TAG);
+  const root = host.attachShadow({ mode: "open" });
+  const style = el(doc, "style", STYLE);
+  const box = el(doc, "section");
+  box.setAttribute("aria-label", "CareerOS fill plan");
+  const list = el(doc, "ul");
+  for (const { step } of plan) {
+    const row = el(doc, "li");
+    row.className = step.confidence;
+    const question = step.field.label || step.field.ariaLabel || step.field.name || "Question";
+    row.append(el(doc, "b", step.confidence), ` ${question.slice(0, 80)}: ${step.reason}`);
+    list.append(row);
+  }
+  const status = el(doc, "p", "Uses a sample profile (Ravi Kumar) until sign-in is ready.");
+  status.setAttribute("role", "status");
+  const fill = el(doc, "button", "Fill");
+  fill.addEventListener("click", () => {
+    status.textContent = `Filled ${fillSure(plan)} fields. Check the page, then submit it yourself.`;
+  });
+  const close = el(doc, "button", "Close");
+  close.addEventListener("click", () => host.remove());
+  box.append(el(doc, "h2", "Fill this page"), list, status, fill, close);
+  root.append(style, box);
+  doc.body.append(host);
+  return host;
+}
