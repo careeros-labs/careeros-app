@@ -15,6 +15,7 @@ from careeros_api.platform.db import make_pool
 from careeros_api.platform.logs import drop_query_strings
 from careeros_api.platform.mail import Mailer, mailer_for
 from careeros_api.profile.router import router as profile_router
+from careeros_api.rtr.router import router as rtr_router
 from careeros_api.settings import Settings, get_settings
 from careeros_api.sources.router import router as sources_router
 from careeros_api.tailor.router import router as tailor_router
@@ -76,6 +77,7 @@ def create_app(settings: Settings | None = None, mailer: Mailer | None = None) -
     app.include_router(profile_router)
     app.include_router(tailor_router)
     app.include_router(sources_router)
+    app.include_router(rtr_router)
     return app
 
 

@@ -1,0 +1,80 @@
+"""The RTR ledger contract. The web app is built against it now; every call answers 501 until the
+ledger behind it is built."""
+
+from typing import Annotated
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, Header, Query
+
+from careeros_api.identity import Principal, signed_in, signed_in_write
+from careeros_api.platform.errors import ErrorOut, IdempotencyKeyRequiredError, NotBuiltError
+from careeros_api.platform.pagination import DEFAULT_LIMIT, MAX_LIMIT
+from careeros_api.rtr.schemas import (
+    RtrCheckIn,
+    RtrCheckOut,
+    RtrIn,
+    RtrListOut,
+    RtrOut,
+    RtrPatch,
+    RtrStatus,
+)
+
+router = APIRouter(
+    prefix="/api/v1/rtr",
+    tags=["rtr"],
+    responses={
+        400: {"model": ErrorOut},
+        401: {"model": ErrorOut},
+        403: {"model": ErrorOut},
+        404: {"model": ErrorOut},
+        409: {"model": ErrorOut},
+        422: {"model": ErrorOut},
+        501: {"model": ErrorOut},
+    },
+)
+
+Reader = Annotated[Principal, Depends(signed_in)]
+Writer = Annotated[Principal, Depends(signed_in_write)]
+# A repeated click with the same key logs nothing new and gets the same answer.
+IdempotencyKey = Annotated[UUID | None, Header(alias="Idempotency-Key")]
+
+
+@router.get("", operation_id="listRtrs")
+async def list_rtrs(
+    who: Reader,
+    status: Annotated[RtrStatus | None, Query()] = None,
+    vendor: Annotated[str | None, Query(max_length=200)] = None,
+    end_client: Annotated[str | None, Query(max_length=200)] = None,
+    limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = DEFAULT_LIMIT,
+    cursor: Annotated[str | None, Query(max_length=300)] = None,
+) -> RtrListOut:
+    """Newest signed first. vendor and end_client match whole names, ignoring case and Inc/LLC."""
+    raise NotBuiltError
+
+
+@router.post("", operation_id="createRtr", status_code=201)
+async def create_rtr(body: RtrIn, who: Writer, idempotency_key: IdempotencyKey = None) -> RtrOut:
+    """409 rtr_conflict (details: rtr_id, vendor, end_client, signed_at) when another vendor holds
+    an active RTR for the same job, the same opening, or the same end client with a similar title;
+    send override_reason to log it anyway. The same Idempotency-Key again returns the first RTR."""
+    if idempotency_key is None:
+        raise IdempotencyKeyRequiredError
+    raise NotBuiltError
+
+
+@router.post("/check", operation_id="checkRtr")
+async def check_rtr(body: RtrCheckIn, who: Reader) -> RtrCheckOut:
+    """Before signing: which other vendors already hold this opening, and is the end client
+    unknown. Changes nothing."""
+    raise NotBuiltError
+
+
+@router.get("/{rtr_id}", operation_id="getRtr")
+async def get_rtr(rtr_id: UUID, who: Reader) -> RtrOut:
+    raise NotBuiltError
+
+
+@router.patch("/{rtr_id}", operation_id="updateRtr")
+async def update_rtr(rtr_id: UUID, body: RtrPatch, who: Writer) -> RtrOut:
+    """Withdraw it or change the notes. There is no delete: the ledger is the user's proof."""
+    raise NotBuiltError
