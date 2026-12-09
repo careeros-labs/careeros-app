@@ -837,6 +837,16 @@ async def test_co_mail_05_undo_never_needs_a_fresh_sign_in(
     assert rows(admin_db)[0]["status"] == "undone"
 
 
+async def test_co_mail_05_off_the_founders_list_an_old_sign_in_still_gets_not_allowed(
+    app_pool: AsyncConnectionPool, on: Person, gmail: SendGmail, admin_db: str
+) -> None:
+    with signed_in_client("ravi@example.com", auto_reply_allowed_emails="") as ravi:
+        signed_in_long_ago(admin_db, on)
+        answer = ravi.patch("/api/v1/mail", json={"auto_reply_types": ["ask_details"]})
+    assert answer.status_code == 403
+    assert answer.json()["error"]["code"] == "not_allowed"
+
+
 # Notice and log after an automatic reply
 
 
@@ -939,3 +949,25 @@ async def test_co_mail_07_an_undone_or_refused_reply_adds_nothing(
     assert (listed["status"], listed["notice"]) == (ending, None)
     assert gmail.sent == []
     assert notes(admin_db, application_id) == []
+
+
+async def test_co_mail_07_a_failed_timeline_note_keeps_the_sent_mark_and_its_log(
+    app_pool: AsyncConnectionPool,
+    ingest_pool: AsyncConnectionPool,
+    queue_pool: AsyncConnectionPool,
+    on: Person,
+    gmail: SendGmail,
+    admin_db: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def broken(conn: Any, *_: Any) -> None:
+        await conn.execute("SELECT 1 / 0")  # a database error inside the note's own step
+
+    monkeypatch.setattr(outbox, "system_note", broken)
+    provider_id = await arrives(app_pool, gmail, on)
+    link(admin_db, provider_id, await an_application(ingest_pool))
+    due_now(admin_db)
+    await send_due(app_pool, queue_pool, gmail, on)
+    [done] = rows(admin_db)
+    assert (done["status"], len(gmail.sent)) == ("sent", 1)
+    assert ("ok", str(done["id"])) in logged(admin_db, "mail.auto_reply_sent")

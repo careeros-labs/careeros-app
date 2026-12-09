@@ -267,6 +267,9 @@ async def update_mail(
     if body.auto_reply_types and await service.adds_reply_types(
         _pool(request), who, body.auto_reply_types
     ):
+        # Off the founders list a fresh sign-in would not help, so that answer comes first.
+        if not await service.may_auto_reply(_pool(request), request.app.state.settings, who):
+            raise NotAllowedError
         await require_recent_sign_in(_pool(request), who, datetime.now(UTC))
     await service.update(_pool(request), request.app.state.settings, who, body)
     return await service.status(_pool(request), request.app.state.settings, who)

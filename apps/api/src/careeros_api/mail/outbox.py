@@ -25,6 +25,7 @@ application also adds a note on its timeline, sealed: who we replied to and the 
 Mail text is data, never instructions.
 """
 
+import logging
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -33,6 +34,7 @@ from uuid import UUID, uuid7
 
 import anyio
 import httpx2
+import psycopg
 from psycopg import AsyncConnection
 from psycopg_pool import AsyncConnectionPool
 
@@ -63,6 +65,7 @@ from careeros_api.platform.worker.queue import NewTask, Task
 from careeros_api.platform.worker.runner import task_tx
 from careeros_api.settings import Settings
 
+logger = logging.getLogger(__name__)
 TASK_KIND = "mail.reply"
 DAILY_CAP = 30
 MAX_AGE = timedelta(days=3)
@@ -257,10 +260,7 @@ class _Sender:
             else:
                 await _log(conn, who, outbox_id, "mail.auto_reply_sent", "ok")
                 if row["application_id"] is not None:
-                    told = notice(row, text)
-                    await system_note(
-                        conn, self.kek, who.workspace_id, row["application_id"], told, outbox_id
-                    )
+                    await _note_on_application(conn, self.kek, who, row, notice(row, text))
 
     async def _check(
         self, task: Task, who: Scope, outbox_id: UUID
@@ -393,6 +393,21 @@ async def undo(
         object_id=outbox_id,
     )
     return out
+
+
+async def _note_on_application(
+    conn: AsyncConnection, kek: Kek, who: Scope, row: dict[str, Any], told: str
+) -> None:
+    """In its own savepoint: a note that fails never takes the sent reply's legal-log row with
+    it."""
+    try:
+        async with conn.transaction():
+            await system_note(conn, kek, who.workspace_id, row["application_id"], told, row["id"])
+    except psycopg.Error, crypto.UnreadableError:
+        logger.warning(
+            "mail.auto_reply_note_failed",
+            extra={"outbox_id": str(row["id"]), "application_id": str(row["application_id"])},
+        )
 
 
 def notice(row: dict[str, Any], text: str) -> str:
