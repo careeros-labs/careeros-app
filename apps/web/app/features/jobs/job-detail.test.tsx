@@ -3,6 +3,7 @@ import { HttpResponse, type JsonBodyType, delay, http } from "msw";
 import { describe, expect, it } from "vitest";
 
 import { JOBS, makeJob } from "../../mocks/jobs";
+import { RATE_CONVERSION } from "../../mocks/network";
 import { openJobs, server } from "./test-setup";
 
 const job = makeJob({
@@ -235,6 +236,53 @@ describe("Company, warnings and work authorization", () => {
     );
   });
 
+  it("warns on a US-citizens-only job that is not a clearance job, and only then", async () => {
+    const usc = { value: "usc", quote: "US citizens only.", source: "rules", confidence: 0.9 };
+    const cleared = {
+      value: "required",
+      quote: "Active Secret clearance.",
+      source: "rules",
+      confidence: 0.9,
+    };
+    const withFacts = (citizenship: object, clearance: object) => ({
+      ...staffing,
+      work_authorization: { ...staffing.work_authorization, citizenship, clearance },
+    });
+    const warning = /asks for no security clearance/;
+
+    server.use(
+      http.get(`/api/v1/jobs/${staffing.id}`, () =>
+        HttpResponse.json(withFacts(usc, staffing.work_authorization.clearance)),
+      ),
+    );
+    const { unmount } = openJobs(`/jobs/${staffing.id}`);
+    const panel = await screen.findByRole("region", { name: "Work authorization" });
+    expect(within(panel).getByRole("note").textContent).toBe(
+      "US citizens only, and the post asks for no security clearance. US law protects many green card holders, refugees and asylees from being turned away for not being citizens, unless a law, regulation, executive order or government contract requires it. Treat this as a warning sign. Your rights (US Justice Department)",
+    );
+    expect(within(panel).getByText(warning)).toBeTruthy();
+    const rights = within(panel).getByRole("link", { name: /rights/ });
+    expect(rights.getAttribute("href")).toBe(
+      "https://www.justice.gov/crt/lawful-permanent-residents-employment-rights-under-immigration-and-nationality-act",
+    );
+    expect(rights.getAttribute("target")).toBe("_blank");
+    expect(rights.getAttribute("rel")).toContain("noreferrer");
+    expect(document.body.textContent).not.toMatch(/illegal/i);
+    unmount();
+
+    server.use(
+      http.get(`/api/v1/jobs/${staffing.id}`, () => HttpResponse.json(withFacts(usc, cleared))),
+    );
+    const second = openJobs(`/jobs/${staffing.id}`);
+    await screen.findByRole("region", { name: "Work authorization" });
+    expect(screen.queryByText(warning)).toBeNull();
+    second.unmount();
+
+    showOther(staffing);
+    await screen.findByRole("region", { name: "Work authorization" });
+    expect(screen.queryByText(warning)).toBeNull();
+  });
+
   it("shows a value this screen has no words for as it came, never as Not stated", async () => {
     const newer = { quote: "Must hold a Public Trust.", source: "rules", confidence: 0.9 };
     server.use(
@@ -253,5 +301,22 @@ describe("Company, warnings and work authorization", () => {
     expect(within(panel).getByText("Clearance").nextElementSibling?.textContent).toBe(
       "public_trustFrom the posting: “Must hold a Public Trust.”",
     );
+  });
+
+  it("opens Compare pay with the job's pay filled in, and hides it when the pay is unknown", async () => {
+    showJob(job);
+    server.use(http.post("/api/v1/rates/convert", () => HttpResponse.json(RATE_CONVERSION)));
+    const { unmount } = openJobs(`/jobs/${job.id}`);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Compare pay" }));
+    const dialog = screen.getByRole("dialog", { name: "Compare pay" });
+    expect(within(dialog).getByLabelText<HTMLInputElement>("Amount").value).toBe("70");
+    expect(within(dialog).getByLabelText<HTMLSelectElement>("Pay type").value).toBe("c2c");
+    unmount();
+
+    showJob({ ...job, pay: null });
+    openJobs(`/jobs/${job.id}`);
+    expect(await screen.findByRole("heading", { name: job.title })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Compare pay" })).toBeNull();
   });
 });

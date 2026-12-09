@@ -2,18 +2,22 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Query, Request, Response
+from pydantic import BeforeValidator
 
 from careeros_api.identity import Principal, signed_in, signed_in_write
 from careeros_api.interviews import service
+from careeros_api.interviews.prep import Minutes
 from careeros_api.interviews.schemas import (
     InterviewListOut,
+    PrepOut,
     RoundIn,
     RoundListOut,
     RoundOut,
     RoundUpdateIn,
 )
-from careeros_api.platform.errors import ErrorOut, InvalidVersionError
+from careeros_api.platform.errors import ErrorOut
 from careeros_api.platform.pagination import DEFAULT_LIMIT, MAX_LIMIT
+from careeros_api.platform.versions import required_version
 
 router = APIRouter(
     prefix="/api/v1",
@@ -61,6 +65,22 @@ async def get_round(round_id: UUID, request: Request, response: Response, who: R
     return _with_etag(response, await service.get(state.pool, state.kek, who, round_id))
 
 
+@router.get("/rounds/{round_id}/prep", operation_id="getInterviewPrep")
+async def get_prep(
+    round_id: UUID,
+    request: Request,
+    who: Reader,
+    minutes: Annotated[
+        Minutes,
+        BeforeValidator(int),
+        Query(description="The time you have to prepare: 10, 30, 60 or 180"),
+    ],
+) -> PrepOut:
+    """Fixed prep steps that add up to the time chosen, and questions to ask them, by round type.
+    Empty with `hidden` while the round is on."""
+    return await service.prep_plan(request.app.state.pool, who, round_id, minutes)
+
+
 @router.patch("/rounds/{round_id}", operation_id="updateInterviewRound")
 async def update_round(
     round_id: UUID,
@@ -72,13 +92,15 @@ async def update_round(
 ) -> RoundOut:
     """Only the fields sent change. outcome other than pending needs a round that has started."""
     state = request.app.state
-    changed = await service.change(state.pool, state.kek, who, round_id, _version(if_match), body)
+    changed = await service.change(
+        state.pool, state.kek, who, round_id, required_version(if_match), body
+    )
     return _with_etag(response, changed)
 
 
 @router.delete("/rounds/{round_id}", operation_id="deleteInterviewRound", status_code=204)
 async def delete_round(round_id: UUID, request: Request, who: Writer, if_match: IfMatch) -> None:
-    await service.remove(request.app.state.pool, who, round_id, _version(if_match))
+    await service.remove(request.app.state.pool, who, round_id, required_version(if_match))
 
 
 @router.get("/interviews", operation_id="listInterviews")
@@ -93,14 +115,6 @@ async def list_interviews(
     first."""
     state = request.app.state
     return await service.interviews(state.pool, state.kek, who, upcoming, limit)
-
-
-def _version(if_match: str) -> int:
-    """Reads "3", W/"3" or 3, like the applications endpoints."""
-    tag = if_match.strip().removeprefix("W/").strip('"')
-    if not tag.isdigit():
-        raise InvalidVersionError
-    return int(tag)
 
 
 def _with_etag(response: Response, round_out: RoundOut) -> RoundOut:

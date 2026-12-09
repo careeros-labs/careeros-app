@@ -21,11 +21,12 @@ from careeros_api.applications.schemas import (
     TimelineOut,
 )
 from careeros_api.identity import Principal
-from careeros_api.platform import crypto
+from careeros_api.platform import crypto, legal_log
 from careeros_api.platform.crypto import Kek
 from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.errors import ConflictError, IdempotencyKeyReusedError, NotFoundError
 from careeros_api.platform.pagination import read_cursor, write_cursor
+from careeros_api.platform.spreadsheet import safe_cell
 
 
 async def save_job(
@@ -87,20 +88,25 @@ CSV_HEADER = (
     "Job link",
     "Apply link",
 )
-# Excel runs a cell that starts with one of these as a formula, even in a CSV file.
-_FORMULA_START = ("=", "+", "-", "@", "\t", "\r", "\n")
 
 
 async def export_csv(pool: AsyncConnectionPool, who: Principal) -> str:
     """Every application of the workspace as CSV text for Excel: a BOM first, CRLF line ends."""
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         found = await repo.export_rows(conn, who.workspace_id)
+    await legal_log.record(
+        "data.export",
+        "ok",
+        actor_id=who.user_id,
+        workspace_id=who.workspace_id,
+        object_type="applications",
+    )
     out = io.StringIO()
     writer = csv.writer(out, lineterminator="\r\n")
     writer.writerow(CSV_HEADER)
     for row in found:
         writer.writerow(
-            _cell(value)
+            safe_cell(value)
             for value in (
                 row["job_title"],
                 row["company_name"],
@@ -116,11 +122,6 @@ async def export_csv(pool: AsyncConnectionPool, who: Principal) -> str:
             )
         )
     return "\ufeff" + out.getvalue()
-
-
-def _cell(value: str | None) -> str:
-    text = value or ""
-    return "'" + text if text.startswith(_FORMULA_START) else text
 
 
 def _when(at: datetime | None) -> str:
@@ -170,6 +171,13 @@ async def jobs_of(
     """application id → its job (title, company, workplace), for lists of things on applications."""
     rows = await repo.get_many(conn, workspace_id, application_ids)
     return {row["id"]: _out(row).job for row in rows}
+
+
+async def applications_by_id(
+    conn: AsyncConnection, workspace_id: UUID, application_ids: list[UUID]
+) -> dict[UUID, ApplicationOut]:
+    rows = await repo.get_many(conn, workspace_id, application_ids)
+    return {row["id"]: _out(row) for row in rows}
 
 
 async def _load(conn: AsyncConnection, workspace_id: UUID, application_id: UUID) -> ApplicationOut:
@@ -249,6 +257,22 @@ async def add_event(
         ):
             raise IdempotencyKeyReusedError
         return out, False
+
+
+async def mark_applied(
+    conn: AsyncConnection, workspace_id: UUID, user_id: UUID, job_id: UUID
+) -> None:
+    """For autopilot's "I applied": no application or a saved one becomes applied, with its
+    version and timeline row like a move; applied or any later stage stays as it is."""
+    application_id, _ = await repo.create(conn, workspace_id, user_id, job_id)
+    row = await repo.get(conn, workspace_id, application_id)
+    if row is None or row["stage"] != "saved":
+        return
+    if await repo.change_stage(conn, workspace_id, application_id, row["version"], "applied") in (
+        "stale",
+        "missing",
+    ):
+        raise ConflictError
 
 
 async def round_added(
