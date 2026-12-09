@@ -1,6 +1,9 @@
 import { expect, test } from "@playwright/test";
 
 import { expectNoSeriousAccessibilityProblems } from "./axe";
+import { skipWelcome } from "./welcome";
+
+test.beforeEach(({ page }) => skipWelcome(page));
 
 test("Ravi sets a C2C floor of $65/hr and Jobs then shows why each job fits", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });

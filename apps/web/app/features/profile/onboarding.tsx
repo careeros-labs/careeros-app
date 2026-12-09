@@ -1,0 +1,207 @@
+import type { PreferencesOutput } from "@careeros/api-client";
+import { type ReactNode, useRef, useState } from "react";
+import { Link, useSearchParams } from "react-router";
+
+import { PrimaryButton, SecondaryButton } from "../../components/button";
+import { useDefaultProfile } from "./default-profile";
+import {
+  CONTRACT_JOB_TYPES,
+  JobTypesField,
+  PlacesField,
+  RateFloorsField,
+  STUDENT_JOB_TYPES,
+  SkillsField,
+  TaxTermsField,
+  TitlesField,
+  WorkplaceField,
+} from "./preference-fields";
+import { type Draft, EMPTY_PREFERENCES, checkDraft, toDraft } from "./preferences";
+import { ResumesSection } from "./resumes-section";
+import { useSavePreferences } from "./use-save-preferences";
+
+const STEPS = 6;
+type Path = "contractor" | "student";
+
+const QUESTIONS: Record<number, string> = {
+  1: "Which kind of job are you looking for?",
+  2: "Which job titles fit you?",
+  3: "Where do you want to work?",
+  4: "Which jobs and pay will you take?",
+  5: "What are your skills?",
+  6: "Your first matches",
+};
+
+function readStep(value: string | null): number {
+  const step = Number(value);
+  return Number.isInteger(step) && step >= 1 && step <= STEPS ? step : 1;
+}
+
+type StepsProps = {
+  profileId: string | undefined;
+  initial: PreferencesOutput;
+  matches: ReactNode;
+};
+
+function Steps({ profileId, initial, matches }: StepsProps) {
+  const [url, setUrl] = useSearchParams();
+  const step = readStep(url.get("step"));
+  const [draft, setDraft] = useState(() => toDraft(initial));
+  const [path, setPath] = useState<Path | null>(null);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [message, setMessage] = useState("");
+  const { save, saving } = useSavePreferences(profileId);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const fields = {
+    draft,
+    errors,
+    onChange: (changed: Partial<Draft>) => setDraft((current) => ({ ...current, ...changed })),
+  };
+
+  function goTo(next: number) {
+    setErrors({});
+    setMessage("");
+    // A new history entry per step, so the browser's Back button also steps back.
+    setUrl({ step: String(next) });
+    // Each step is a new screen for a screen reader: start reading at its question.
+    requestAnimationFrame(() => heading.current?.focus());
+  }
+
+  async function finish() {
+    const result = await save(draft);
+    if (result.ok) goTo(6);
+    else {
+      setErrors(result.errors);
+      setMessage(result.message);
+    }
+  }
+
+  function nextFromStep4() {
+    const found = checkDraft(draft);
+    if (Object.keys(found).length > 0) setErrors(found);
+    else goTo(5);
+  }
+
+  const student = path === "student";
+  return (
+    <div className="flex flex-col gap-6">
+      <p className="text-small font-medium text-muted">
+        Step {step} of {STEPS}
+      </p>
+      <h1 ref={heading} tabIndex={-1} className="text-h1 font-semibold">
+        {QUESTIONS[step]}
+      </h1>
+
+      {step === 1 && (
+        <div className="flex flex-col gap-3">
+          {(
+            [
+              ["contractor", "I look for contracts (C2C, W2, 1099)"],
+              ["student", "I am a student or new grad"],
+            ] as const
+          ).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={path === value}
+              onClick={() => {
+                setPath(value);
+                goTo(2);
+              }}
+              className={`min-h-14 rounded-card border px-5 text-left text-body-l font-medium ${
+                path === value ? "border-primary bg-primary-soft" : "border-line-strong bg-surface"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+          <p className="text-small text-muted">
+            Both? Pick contracts; you can add more job types later.
+          </p>
+        </div>
+      )}
+      {step === 2 && <TitlesField {...fields} />}
+      {step === 3 && (
+        <>
+          <PlacesField {...fields} />
+          <WorkplaceField {...fields} />
+        </>
+      )}
+      {step === 4 &&
+        (student ? (
+          <JobTypesField {...fields} choices={STUDENT_JOB_TYPES} />
+        ) : (
+          <>
+            <JobTypesField {...fields} choices={CONTRACT_JOB_TYPES} />
+            <TaxTermsField {...fields} />
+            <RateFloorsField {...fields} />
+          </>
+        ))}
+      {step === 5 && (
+        <>
+          <SkillsField {...fields} />
+          <p className="text-muted">
+            A resume is optional. With one, we read your skills and dates for you.
+          </p>
+          <ResumesSection />
+        </>
+      )}
+      {step === 6 && (
+        <>
+          {matches}
+          <div className="flex flex-wrap gap-3">
+            <Link to="/" className="font-medium text-primary underline">
+              Go to Today
+            </Link>
+            <Link to="/jobs" className="font-medium text-primary underline">
+              See all jobs
+            </Link>
+          </div>
+        </>
+      )}
+
+      {step < 6 && (
+        <div className="flex flex-wrap items-center gap-3">
+          {step > 1 && <SecondaryButton onClick={() => goTo(step - 1)}>Back</SecondaryButton>}
+          {step > 1 && step < 4 && (
+            <PrimaryButton onClick={() => goTo(step + 1)}>Next</PrimaryButton>
+          )}
+          {step === 4 && <PrimaryButton onClick={nextFromStep4}>Next</PrimaryButton>}
+          {step === 5 && (
+            <PrimaryButton disabled={saving} onClick={() => void finish()}>
+              {saving ? "Saving…" : "Save and see my matches"}
+            </PrimaryButton>
+          )}
+          <Link to="/" className="ml-auto text-small text-muted underline">
+            Skip for now
+          </Link>
+          <output className="basis-full">{message}</output>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** The welcome steps; `matches` is the last step's list of jobs. */
+export function Onboarding({ matches }: { matches: ReactNode }) {
+  const { profiles, profile, preferences } = useDefaultProfile();
+  if (profiles.isError || (profile && preferences.isError)) {
+    return (
+      <p role="alert">
+        We could not load your profile.{" "}
+        <Link to="/" className="underline">
+          Go to Today
+        </Link>
+      </p>
+    );
+  }
+  if (profiles.isPending || (profile && preferences.isPending)) {
+    return <p className="text-muted">Loading…</p>;
+  }
+  return (
+    <Steps
+      profileId={profile?.id}
+      initial={preferences.data ?? EMPTY_PREFERENCES}
+      matches={matches}
+    />
+  );
+}

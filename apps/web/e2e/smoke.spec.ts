@@ -1,6 +1,9 @@
 import { expect, test } from "@playwright/test";
 
 import { expectNoSeriousAccessibilityProblems } from "./axe";
+import { skipWelcome } from "./welcome";
+
+test.beforeEach(({ page }) => skipWelcome(page));
 
 test("opens Today, then Jobs from the sidebar", async ({ page }) => {
   await page.goto("/");

@@ -1,0 +1,121 @@
+import type { PreferencesInput } from "@careeros/api-client";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { HttpResponse, http } from "msw";
+import { beforeEach, describe, expect, it } from "vitest";
+
+import { JOBS, searchPage } from "../mocks/jobs";
+import { PROFILE } from "../mocks/profile";
+import { renderScreens, server } from "../mocks/test-server";
+import Welcome from "./welcome";
+
+let saved: PreferencesInput | undefined;
+
+beforeEach(() => {
+  saved = undefined;
+  let made = false;
+  server.use(
+    http.get("/api/v1/profiles", () => HttpResponse.json(made ? [PROFILE] : [])),
+    http.post("/api/v1/profiles", () => {
+      made = true;
+      return HttpResponse.json(PROFILE, { status: 201 });
+    }),
+    http.put(`/api/v1/profiles/${PROFILE.id}/preferences`, async ({ request }) => {
+      saved = (await request.json()) as PreferencesInput;
+      return HttpResponse.json(saved);
+    }),
+    http.get(`/api/v1/profiles/${PROFILE.id}/preferences`, () => HttpResponse.json(saved)),
+    http.get("/api/v1/resumes", () => HttpResponse.json([])),
+    http.get("/api/v1/jobs/search", () => HttpResponse.json(searchPage(JOBS))),
+  );
+});
+
+function open(path = "/welcome") {
+  return renderScreens({ "/welcome": Welcome, "/": () => <h1>Today</h1> }, path);
+}
+
+function address() {
+  return screen.getByRole("status", { name: "Address" }).textContent;
+}
+
+const next = () => fireEvent.click(screen.getByRole("button", { name: "Next" }));
+
+describe("Welcome", () => {
+  it("keeps the step in the URL and the answers when going back", async () => {
+    open();
+    expect(await screen.findByText("Step 1 of 6")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: /I look for contracts/ }));
+    await waitFor(() => expect(address()).toBe("/welcome?step=2"));
+    expect(screen.getByText("Step 2 of 6")).toBeTruthy();
+    const add = screen.getByRole("textbox", { name: "Add a job title" });
+    fireEvent.change(add, { target: { value: "Data Engineer" } });
+    fireEvent.keyDown(add, { key: "Enter" });
+    next();
+    await waitFor(() => expect(address()).toBe("/welcome?step=3"));
+
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+
+    await waitFor(() => expect(address()).toBe("/welcome?step=2"));
+    expect(screen.getByRole("button", { name: "Remove Data Engineer" })).toBeTruthy();
+  });
+
+  it("asks a contractor for tax terms and pay floors, a student only for job types", async () => {
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: /I look for contracts/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(await screen.findByText("Step 4 of 6")).toBeTruthy();
+    expect(screen.getByRole("textbox", { name: "C2C lowest pay" })).toBeTruthy();
+    expect(screen.getByRole("group", { name: "Tax terms" })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    fireEvent.click(await screen.findByRole("button", { name: /I am a student or new grad/ }));
+    next();
+    next();
+    expect(await screen.findByText("Step 4 of 6")).toBeTruthy();
+    expect(screen.queryByRole("textbox", { name: "C2C lowest pay" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Internship" })).toBeTruthy();
+  });
+
+  it("saves the answers after step 5 and shows the first matches", async () => {
+    open("/welcome?step=4");
+    fireEvent.change(await screen.findByRole("textbox", { name: "C2C lowest pay" }), {
+      target: { value: "65" },
+    });
+    next();
+    expect(await screen.findByText("Step 5 of 6")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Resumes" })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Save and see my matches" }));
+
+    expect(await screen.findByText("Step 6 of 6")).toBeTruthy();
+    expect(saved?.rate_floors).toEqual([
+      { tax_term: "c2c", amount: "65", currency: "USD", period: "hour" },
+    ]);
+    const matches = await screen.findByRole("region", { name: "Your first matches" });
+    expect(within(matches).getAllByRole("article")).toHaveLength(3);
+  });
+
+  it("stops at step 4 when a pay floor is not a number", async () => {
+    open("/welcome?step=4");
+    fireEvent.change(await screen.findByRole("textbox", { name: "W2 lowest pay" }), {
+      target: { value: "lots" },
+    });
+    next();
+    expect(await screen.findByText("Use a number like 65 or 65.50.")).toBeTruthy();
+    expect(address()).toBe("/welcome?step=4");
+  });
+
+  it("Skip for now goes to Today", async () => {
+    open("/welcome?step=3");
+    fireEvent.click(await screen.findByRole("link", { name: "Skip for now" }));
+    expect(await screen.findByRole("heading", { name: "Today" })).toBeTruthy();
+  });
+
+  it("treats a bad step in the URL as step 1", async () => {
+    open("/welcome?step=99");
+    expect(await screen.findByText("Step 1 of 6")).toBeTruthy();
+  });
+});

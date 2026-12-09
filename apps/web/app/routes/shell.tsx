@@ -1,12 +1,14 @@
 import { Outlet } from "react-router";
 
 import { UserMenu } from "../features/auth/user-menu";
+import { WelcomeRedirect } from "../features/profile/welcome-redirect";
 import { PhoneTabBar, Sidebar } from "../shell/nav";
 import { TopBar } from "../shell/top-bar";
 
 export default function Shell() {
   return (
     <>
+      <WelcomeRedirect />
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-10 focus:rounded-full focus:bg-surface focus:px-4 focus:py-2"

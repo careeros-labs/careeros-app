@@ -9,6 +9,7 @@ export default [
   route("sign-in/link", "routes/sign-in-link.tsx"),
   // Every app page sits inside this layout, which only lets signed-in users through.
   layout("routes/app-layout.tsx", [
+    route("welcome", "routes/welcome.tsx"),
     layout("routes/shell.tsx", [
       index("routes/today.tsx"),
       route("jobs", "routes/jobs.tsx"),

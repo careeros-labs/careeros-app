@@ -1,6 +1,9 @@
 import { expect, test } from "@playwright/test";
 
 import { expectNoSeriousAccessibilityProblems } from "./axe";
+import { skipWelcome } from "./welcome";
+
+test.beforeEach(({ page }) => skipWelcome(page));
 
 test("Ravi searches, filters C2C and opens a job beside the list", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });

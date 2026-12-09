@@ -1,6 +1,9 @@
 import { expect, test } from "@playwright/test";
 
 import { expectNoSeriousAccessibilityProblems } from "./axe";
+import { skipWelcome } from "./welcome";
+
+test.beforeEach(({ page }) => skipWelcome(page));
 
 test("Ravi saves a job, sees it in Applications, moves it to Applied and undoes", async ({
   page,
