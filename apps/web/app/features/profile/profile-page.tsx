@@ -1,8 +1,9 @@
-import { useGetMe, useGetPreferences, useListProfiles } from "@careeros/api-client";
+import { useGetMe } from "@careeros/api-client";
 
 import { SecondaryButton } from "../../components/button";
 import { PageHeader } from "../../shell/page-header";
 import { placeById } from "../../shell/places";
+import { useDefaultProfile } from "./default-profile";
 import { PreferencesForm } from "./preferences-form";
 import { EMPTY_PREFERENCES } from "./preferences";
 import { ResumesSection } from "./resumes-section";
@@ -29,9 +30,7 @@ function Loading() {
 
 export function ProfilePage() {
   const account = useGetMe();
-  const profiles = useListProfiles();
-  const profile = profiles.data?.find((p) => p.is_default) ?? profiles.data?.[0];
-  const preferences = useGetPreferences(profile?.id ?? "", { query: { enabled: !!profile } });
+  const { profiles, profile, preferences } = useDefaultProfile();
 
   if (account.data && !account.data.flags.profile) {
     return <PageHeader title={me.label} purpose="Your profile is not turned on yet." />;

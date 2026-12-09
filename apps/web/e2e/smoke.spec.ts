@@ -5,8 +5,9 @@ import { expectNoSeriousAccessibilityProblems } from "./axe";
 test("opens Today, then Jobs from the sidebar", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1, name: "Today" })).toBeVisible();
-  // The mock worker answers the health check, so no API server is needed.
-  await expect(page.getByText("API is ok (version mock).")).toBeVisible();
+  // The mock worker answers the API, so no API server is needed; a new user is asked to set up first.
+  await expect(page.getByRole("heading", { name: "Finish setting up" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Applications waiting on you" })).toBeVisible();
 
   await expect(page).toHaveTitle("Today · CareerOS");
   await expectNoSeriousAccessibilityProblems(page);

@@ -1,0 +1,136 @@
+import type { JobDetail } from "@careeros/api-client";
+import { screen, within } from "@testing-library/react";
+import { HttpResponse, http } from "msw";
+import { describe, expect, it } from "vitest";
+
+import { applicationPage, makeApplication } from "../mocks/applications";
+import { makeJob, searchPage } from "../mocks/jobs";
+import { PREFERENCES, PROFILE } from "../mocks/profile";
+import { renderScreens, server } from "../mocks/test-server";
+import Today from "./today";
+
+const fit = (score: number, label: "excellent" | "good" | "fair" | "low") => ({
+  score,
+  label,
+  reasons: [],
+});
+
+function job(n: number, overrides: Partial<JobDetail>) {
+  return makeJob({
+    id: `0193b0a0-0000-7000-8000-00000000b00${n}`,
+    title: `Job ${n}`,
+    ...overrides,
+  });
+}
+
+/** The API answers; each part can be swapped. Returns the query strings asked. */
+function api({
+  profiles = [PROFILE],
+  jobs = [] as JobDetail[],
+  applications = [] as ReturnType<typeof makeApplication>[],
+  searchStatus = 200,
+} = {}) {
+  const asked: Record<string, URLSearchParams> = {};
+  server.use(
+    http.get("/api/v1/profiles", () => HttpResponse.json(profiles)),
+    http.get(`/api/v1/profiles/${PROFILE.id}/preferences`, () => HttpResponse.json(PREFERENCES)),
+    http.get("/api/v1/jobs/search", ({ request }) => {
+      asked.search = new URL(request.url).searchParams;
+      return searchStatus === 200
+        ? HttpResponse.json(searchPage(jobs))
+        : HttpResponse.json({ error: { code: "x", message: "" } }, { status: searchStatus });
+    }),
+    http.get("/api/v1/applications", ({ request }) => {
+      asked.applications = new URL(request.url).searchParams;
+      return HttpResponse.json(applicationPage(applications));
+    }),
+  );
+  return asked;
+}
+
+function open() {
+  return renderScreens({ "/": Today }, "/");
+}
+
+describe("Today", () => {
+  it("asks a new user to finish setting up and explains why jobs have no fit yet", async () => {
+    api({ profiles: [], jobs: [job(1, { fit: null })] });
+    open();
+
+    const setup = await screen.findByRole("region", { name: "Finish setting up" });
+    expect(within(setup).getByRole("link").getAttribute("href")).toBe("/me");
+    expect(
+      await screen.findByRole("link", { name: "Set your preferences to see how well jobs fit" }),
+    ).toBeTruthy();
+    expect(screen.queryByText("You're done for today.")).toBeNull();
+  });
+
+  it("shows the top 5 new jobs that fit well, best first, each with Save", async () => {
+    const asked = api({
+      jobs: [
+        job(1, { fit: fit(72, "good") }),
+        job(2, { fit: fit(40, "low") }),
+        job(3, { fit: fit(91, "excellent") }),
+        job(4, { fit: fit(60, "fair") }),
+        job(5, { fit: fit(80, "good") }),
+        job(6, { fit: fit(75, "good") }),
+        job(7, { fit: fit(88, "excellent") }),
+        job(8, { fit: fit(71, "good") }),
+      ],
+    });
+    open();
+
+    const block = await screen.findByRole("region", { name: "New jobs that fit you" });
+    const list = await within(block).findByRole("list", { name: "New jobs" });
+    const titles = [...list.children].map((li) => li.querySelector("bdi")?.textContent);
+    expect(titles).toEqual(["Job 3", "Job 7", "Job 5", "Job 6", "Job 1"]);
+    expect(within(block).getAllByRole("button", { name: /^Save Job/ })).toHaveLength(5);
+    expect(asked.search?.get("posted_within")).toBe("3");
+  });
+
+  it("lists applications waiting on the user with the next step in plain words", async () => {
+    const asked = api({
+      applications: [
+        makeApplication(),
+        makeApplication({
+          id: "0193b0a0-0000-7000-8000-0000000000f3",
+          stage: "interview",
+          job: {
+            id: "0193b0a0-0000-7000-8000-00000000a003",
+            title: "ML Engineer",
+            company_name: "Acme Analytics",
+          },
+        }),
+      ],
+    });
+    open();
+
+    const block = await screen.findByRole("region", { name: "Applications waiting on you" });
+    expect(await within(block).findByText("Apply next")).toBeTruthy();
+    expect(within(block).getByText("Get ready for the interview")).toBeTruthy();
+    expect(asked.applications?.getAll("stage")).toEqual([
+      "saved",
+      "interview",
+      "offer",
+      "negotiating",
+    ]);
+  });
+
+  it("says Done for today when nothing is left", async () => {
+    api({ jobs: [job(1, { fit: fit(30, "low") })] });
+    open();
+
+    expect(await screen.findByText("You're done for today.")).toBeTruthy();
+  });
+
+  it("keeps the other blocks when one of them fails", async () => {
+    api({ searchStatus: 500, applications: [makeApplication()] });
+    open();
+
+    const jobs = await screen.findByRole("region", { name: "New jobs that fit you" });
+    expect(await within(jobs).findByText("New jobs could not be loaded.")).toBeTruthy();
+    expect(within(jobs).getByRole("button", { name: "Try again" })).toBeTruthy();
+    expect(await screen.findByText("Apply next")).toBeTruthy();
+    expect(screen.queryByText("You're done for today.")).toBeNull();
+  });
+});
