@@ -161,7 +161,7 @@ def test_j4b_a_small_pool_never_gives_a_negative_share() -> None:
 
 
 def test_j4b_any_split_and_counts_keep_the_rules() -> None:
-    rng = random.Random(20261209)
+    rng = random.Random(20261209)  # noqa: S311 (test data, not security)
     channels = list(NOW)
     for _ in range(5000):
         cuts = sorted(rng.randint(0, 100) for _ in range(len(channels) - 1))
