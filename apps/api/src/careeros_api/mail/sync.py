@@ -5,12 +5,13 @@ mail_sync_minutes), right after it is connected, when the person presses "Sync n
 at once while ids are left over. Paused mailboxes are skipped. A sync:
 1. opens the sealed refresh token and asks Google for an access token; a refused grant marks the
    mailbox "needs reconnect" and it is not synced again until the person connects it again;
-2. when nothing is left over from the last run, lists new mail: Gmail's history since the last
-   sync, or the last 12 months, received and sent, the first time (and when Gmail no longer has
-   history that old). The ids are saved oldest first with the history id they lead to, and a
-   12-month listing also saves how many it listed, so Settings can show how far the reading of
-   older mail has got. Drafts are never listed;
-3. reads at most `cap` of the saved ids, oldest first, so a year is read over many runs: the From,
+2. finds new mail: the history ids left over from the last run, else Gmail's history since the
+   last sync. The first time (and when Gmail no longer has history that old) it takes Gmail's
+   current history id, then lists the last 12 months, received and sent, as older mail to read
+   (backfill ids, oldest first, with how many were listed, so Settings can show how far it has
+   got). Drafts are never listed;
+3. reads at most `cap` ids, new mail first, then older mail, oldest first, so new mail never
+   waits for a year to be read and a year is read over many runs: the From,
    To and Subject lines first, the whole mail only when those look like job mail, or the sender
    or the thread is one the person already has job mail from. The whole mail goes to the
    mail-to-jobs parser and the mail rules. Only job mail is kept (sealed, with its category and its
@@ -19,7 +20,7 @@ at once while ids are left over. Paused mailboxes are skipped. A sync:
    got job mail before (or a company they applied to), is in a job thread, or its subject looks
    like job mail; it is kept, with no text at all, when the rules agree, and it never makes jobs.
    A mail that cannot be read or parsed is skipped and counted (its id only). The history id moves
-   only when no ids are left.
+   once no new mail is left, while older mail may still be left.
 No network call happens inside a database transaction, and no link in a mail is ever opened.
 Kept job mail stays until the person deletes it. Someone who chose a keep time (90 days or 1
 year) has older mail deleted by the scheduler (mail_forget_old()): the rows, their suggestions,
@@ -137,8 +138,9 @@ def make_sync_mail(
             return
         try:
             gmail = Gmail(http, await access_token(settings, http, account.refresh_token), sleep)
-            ids, next_history_id, listed = await _to_read(gmail, account)
-            run = await _read(gmail, app_pool, task, who, ids[:cap])
+            new, next_history_id, backfill, listed = await _to_read(gmail, account)
+            first = new[:cap]
+            run = await _read(gmail, app_pool, task, who, first + backfill[: cap - len(first)])
         except ReconnectNeededError:
             async with task_tx(app_pool, task) as conn:
                 await repo.needs_reconnect(
@@ -151,13 +153,15 @@ def make_sync_mail(
             for kept in run.kept:
                 await inbox.keep(conn, kek, who, kept)
             finished = run.stopped is None
+            new_done = min(run.done, len(first))
             streak = await repo.progress(
                 conn,
                 who,
-                ids[run.done :],
+                new[new_done:],
                 next_history_id,
                 run.record(),
                 finished=finished,
+                backfill=backfill[run.done - new_done :],
                 listed=listed,
             )
         _alert_on_repeated_skips(run, who, streak, settings.mail_skip_alert_runs)
@@ -181,17 +185,22 @@ def _alert_on_repeated_skips(run: Run, who: Scope, streak: int, threshold: int) 
         )
 
 
-async def _to_read(gmail: Gmail, account: repo.Account) -> tuple[list[str], str, int | None]:
-    """The ids left over from the last run, or a new listing; the history id they lead to; and
-    how many a new 12-month listing found (None for leftovers and history)."""
+async def _to_read(
+    gmail: Gmail, account: repo.Account
+) -> tuple[list[str], str, list[str], int | None]:
+    """New mail (history ids left over from the last run, or history since the last sync) and
+    the history id it leads to; older mail still to read; and how many a new 12-month listing
+    found (None when nothing was listed). A listing replaces older mail left from before."""
     if account.pending_ids:
-        return account.pending_ids, account.pending_history_id or account.history_id or "", None
+        history_id = account.pending_history_id or account.history_id or ""
+        return account.pending_ids, history_id, account.backfill_ids, None
     found = await gmail.added_since(account.history_id) if account.history_id else None
     if found is not None:
-        return *found, None
+        return *found, account.backfill_ids, None
+    # Taken before listing, so mail that arrives meanwhile comes in through history next run.
     history_id = await gmail.history_id()
     ids = await gmail.recent()
-    return ids, history_id, len(ids)
+    return [], history_id, ids, len(ids)
 
 
 async def _read(
