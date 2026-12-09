@@ -14,6 +14,7 @@ import { PrimaryButton, SecondaryButton } from "../../components/button";
 import { LoadError } from "../../lib/load-error";
 import { PageHeader } from "../../shell/page-header";
 import { serverReason } from "../money/words";
+import { CaseStudies } from "./case-studies";
 
 const box = "rounded-2xl border border-line-strong bg-surface p-2";
 
@@ -245,6 +246,7 @@ export function EvidencePage() {
           )}
         </section>
         <AddStory />
+        <CaseStudies stories={stories} />
       </>
     );
   }

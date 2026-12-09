@@ -24,4 +24,16 @@ test("Ravi brings a resume line in as a draft, confirms it, and adds a story", a
   await form.getByRole("button", { name: "Save story" }).click();
   await expect(stories).toContainText("Moved reports to Snowflake.");
   await expectNoSeriousAccessibilityProblems(page);
+
+  const make = page.getByRole("form", { name: "Make a case study" });
+  await make.getByLabel("Title").fill("Faster nightly loads");
+  await make
+    .getByRole("checkbox", { name: "Built nightly pipelines in Spark for 40 teams." })
+    .check();
+  await make.getByRole("button", { name: "Make case study" }).click();
+  await expect(page.getByRole("article", { name: "Faster nightly loads" })).toContainText(
+    "What I built: Built nightly pipelines in Spark",
+  );
+  await expect(page.getByRole("link", { name: "Download case studies as JSON" })).toBeVisible();
+  await expectNoSeriousAccessibilityProblems(page);
 });

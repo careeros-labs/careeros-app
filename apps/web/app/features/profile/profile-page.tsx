@@ -1,4 +1,4 @@
-import { useGetContact, useGetMe } from "@careeros/api-client";
+import { useGetContact, useGetMe, useListCaseStudies } from "@careeros/api-client";
 
 import { Link } from "react-router";
 
@@ -38,6 +38,7 @@ export function ProfilePage() {
   const account = useGetMe();
   const { profiles, profile, preferences } = useDefaultProfile();
   const contact = useGetContact(profile?.id ?? "", { query: { enabled: !!profile } });
+  const caseStudies = useListCaseStudies();
 
   if (account.data && !account.data.flags.profile) {
     return <PageHeader title={me.label} purpose="Your profile is not turned on yet." />;
@@ -79,12 +80,13 @@ export function ProfilePage() {
           The browser extension uses these to fill job applications. Only fields you fill are used.
         </p>
         {contactBody}
-        {account.data && contact.data && preferences.isSuccess && (
+        {account.data && contact.data && preferences.isSuccess && caseStudies.isSuccess && (
           <p className="text-small">
             <JsonResumeLink
               email={account.data.email}
               contact={contact.data}
               preferences={preferences.data}
+              caseStudies={caseStudies.data?.items}
             />{" "}
             <span className="text-muted">
               Your name, contact links, title and skills in a standard file; never your work status

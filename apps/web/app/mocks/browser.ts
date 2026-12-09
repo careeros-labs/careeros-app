@@ -123,6 +123,7 @@ const receiptsOf = (applicationId: string) => receipts.get(applicationId) ?? [];
 let channelPlan: Record<string, number> | null = null;
 type DemoEvidence = { id: string; verified: boolean; version: number } & Record<string, unknown>;
 let evidence: DemoEvidence[] = [];
+let caseStudies: { id: string }[] = [];
 function evidenceItem(over: Record<string, unknown>): DemoEvidence {
   const now = new Date().toISOString();
   return {
@@ -663,6 +664,42 @@ export const worker = setupWorker(
       note: "Rules only, no AI: dated job lines are compared by employer. Nothing you paste is stored. Advice only: change your resume or LinkedIn yourself.",
     }),
   ),
+  // Case studies: kept in this page only; filled from the stories like the API.
+  http.get("/api/v1/case-studies", () => HttpResponse.json({ items: caseStudies })),
+  http.post("/api/v1/case-studies", async ({ request }) => {
+    const body = (await request.json()) as { title: string; evidence_ids: string[] };
+    const used = evidence.filter((e) => body.evidence_ids.includes(e.id));
+    const now = new Date().toISOString();
+    const study = {
+      id: crypto.randomUUID(),
+      title: body.title,
+      problem: used.map((e) => e.situation).find(Boolean) ?? null,
+      approach: null,
+      built:
+        used
+          .map((e) => e.action ?? e.built)
+          .filter(Boolean)
+          .join("\n") || null,
+      result:
+        used
+          .map((e) => e.result)
+          .filter(Boolean)
+          .join("\n") || null,
+      learned: null,
+      skills: [],
+      url: null,
+      evidence_ids: body.evidence_ids,
+      version: 1,
+      created_at: now,
+      updated_at: now,
+    };
+    caseStudies.push(study);
+    return HttpResponse.json(study, { status: 201 });
+  }),
+  http.delete("/api/v1/case-studies/:id", ({ params }) => {
+    caseStudies = caseStudies.filter((c) => c.id !== params.id);
+    return new HttpResponse(null, { status: 204 });
+  }),
   // Evidence bank: kept in this page only.
   http.get("/api/v1/evidence", () =>
     HttpResponse.json({
