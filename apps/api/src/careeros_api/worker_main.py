@@ -1,6 +1,6 @@
 """Background processes.
 
-python -m careeros_api.worker_main worker      # boards, mail sync, digests, account exports and deletions
+python -m careeros_api.worker_main worker      # boards, mail, digests, account exports, deletions
 python -m careeros_api.worker_main scheduler   # queue all of that when due; one leader at a time
 python -m careeros_api.worker_main add-board https://jobs.lever.co/example --company "Example"
 python -m careeros_api.worker_main add-boards infra/seed/boards.json   # a list of {company, url}

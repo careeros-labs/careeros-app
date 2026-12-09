@@ -14,8 +14,8 @@ from careeros_api.identity import Principal, signed_in, signed_in_write
 from careeros_api.identity.google import FLOW_SECONDS, GoogleError, identity_in, swap_code
 from careeros_api.mail import gmail, service
 from careeros_api.mail.schemas import MailConnectOut, MailPauseIn, MailStatusOut
-from careeros_api.platform.crypto import UnreadableError
 from careeros_api.platform import limits
+from careeros_api.platform.crypto import UnreadableError
 from careeros_api.platform.errors import (
     AppError,
     ErrorOut,
