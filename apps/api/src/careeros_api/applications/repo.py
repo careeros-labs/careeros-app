@@ -1,0 +1,135 @@
+"""SQL for applications. Runs as careeros_app inside the user's workspace.
+
+Every query also filters on workspace_id; row-level security is the backstop, not the only wall.
+"""
+
+from datetime import datetime
+from typing import Any
+from uuid import UUID
+
+from psycopg import AsyncConnection, sql
+from psycopg.rows import dict_row
+
+_COLUMNS = sql.SQL(
+    "a.id, a.stage, a.stage_changed_at, a.applied_at, a.created_at, a.version,"
+    " j.id AS job_id, j.title AS job_title, c.name AS company_name"
+)
+_FROM = sql.SQL(
+    "FROM applications a JOIN jobs j ON j.id = a.job_id"
+    " LEFT JOIN companies c ON c.id = j.company_id"
+)
+
+
+async def job_is_visible(conn: AsyncConnection, job_id: UUID) -> bool:
+    """The foreign key ignores row-level security, so check the job is one this user may see."""
+    cur = await conn.execute("SELECT 1 FROM jobs WHERE id = %s", (job_id,))
+    return await cur.fetchone() is not None
+
+
+async def create(
+    conn: AsyncConnection, workspace_id: UUID, user_id: UUID, job_id: UUID
+) -> tuple[UUID, bool]:
+    """Returns (application id, created). One application per job per workspace."""
+    cur = await conn.execute(
+        "INSERT INTO applications (workspace_id, user_id, job_id) VALUES (%s, %s, %s)"
+        " ON CONFLICT (workspace_id, job_id) DO NOTHING RETURNING id",
+        (workspace_id, user_id, job_id),
+    )
+    row = await cur.fetchone()
+    if row is not None:
+        await _record(conn, workspace_id, row[0], None, "saved")
+        return row[0], True
+    cur = await conn.execute(
+        "SELECT id FROM applications WHERE workspace_id = %s AND job_id = %s",
+        (workspace_id, job_id),
+    )
+    existing = await cur.fetchone()
+    if existing is None:
+        raise RuntimeError("application vanished between insert and select")
+    return existing[0], False
+
+
+async def get(
+    conn: AsyncConnection, workspace_id: UUID, application_id: UUID
+) -> dict[str, Any] | None:
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(
+            sql.SQL("SELECT {} {} WHERE a.workspace_id = %s AND a.id = %s").format(_COLUMNS, _FROM),
+            (workspace_id, application_id),
+        )
+        return await cur.fetchone()
+
+
+async def list_page(
+    conn: AsyncConnection,
+    workspace_id: UUID,
+    stages: tuple[str, ...],
+    after: tuple[datetime, UUID] | None,
+    limit: int,
+) -> list[dict[str, Any]]:
+    parts: list[sql.Composable] = [sql.SQL("a.workspace_id = %s")]
+    params: list[object] = [workspace_id]
+    if stages:
+        parts.append(sql.SQL("a.stage = ANY(%s)"))
+        params.append(list(stages))
+    if after is not None:
+        parts.append(sql.SQL("(a.stage_changed_at, a.id) < (%s, %s)"))
+        params += [after[0], after[1]]
+    query = sql.SQL(
+        "SELECT {} {} WHERE {} ORDER BY a.stage_changed_at DESC, a.id DESC LIMIT %s"
+    ).format(_COLUMNS, _FROM, sql.SQL(" AND ").join(parts))
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(query, [*params, limit])
+        return await cur.fetchall()
+
+
+async def change_stage(
+    conn: AsyncConnection, workspace_id: UUID, application_id: UUID, version: int, stage: str
+) -> str:
+    """Returns "changed", "same", "stale" (version is old) or "missing"."""
+    cur = await conn.execute(
+        "SELECT stage, version FROM applications WHERE workspace_id = %s AND id = %s FOR UPDATE",
+        (workspace_id, application_id),
+    )
+    row = await cur.fetchone()
+    if row is None:
+        return "missing"
+    current, current_version = row
+    if current_version != version:
+        return "stale"
+    if current == stage:
+        return "same"
+    await conn.execute(
+        "UPDATE applications SET stage = %s, stage_changed_at = now(), version = version + 1,"
+        " applied_at = coalesce(applied_at, CASE WHEN %s = 'applied' THEN now() END)"
+        " WHERE workspace_id = %s AND id = %s",
+        (stage, stage, workspace_id, application_id),
+    )
+    await _record(conn, workspace_id, application_id, current, stage)
+    return "changed"
+
+
+async def stages_for_jobs(
+    conn: AsyncConnection, workspace_id: UUID, job_ids: list[UUID]
+) -> dict[UUID, tuple[UUID, str]]:
+    """job id → (application id, stage), for the jobs this workspace has saved or applied to."""
+    cur = await conn.execute(
+        "SELECT job_id, id, stage FROM applications WHERE workspace_id = %s AND job_id = ANY(%s)",
+        (workspace_id, job_ids),
+    )
+    return {row[0]: (row[1], row[2]) for row in await cur.fetchall()}
+
+
+async def _record(
+    conn: AsyncConnection,
+    workspace_id: UUID,
+    application_id: UUID,
+    from_stage: str | None,
+    to_stage: str,
+    actor: str = "user",
+) -> None:
+    await conn.execute(
+        "INSERT INTO application_events (workspace_id, application_id, actor, from_stage, to_stage)"
+        " VALUES (%s, %s, %s, %s, %s)",
+        (workspace_id, application_id, actor, from_stage, to_stage),
+    )
