@@ -1,4 +1,5 @@
 import { fireEvent, screen, within } from "@testing-library/react";
+import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
 
 import { makeContract, moneyApi } from "../../mocks/money";
@@ -73,5 +74,39 @@ describe("Timesheets", () => {
       "textContent",
       "A week starts on a Monday.",
     );
+  });
+
+  it("undoes an approval, and deletes a week after asking", async () => {
+    const fake = api();
+    open();
+    const section = await addWeek("2027-03-01");
+    const row = await within(section).findByRole("row", { name: /1 Mar 2027/ });
+    fireEvent.click(within(row).getByRole("button", { name: "Mark submitted" }));
+    fireEvent.click(await within(row).findByRole("button", { name: "Mark approved" }));
+    fireEvent.click(await within(row).findByRole("button", { name: "Undo approval" }));
+    expect(await within(row).findByText("Submitted")).toBeTruthy();
+    expect(fake.timesheets[0]?.approved_on).toBeNull();
+
+    fireEvent.click(within(row).getByRole("button", { name: "Delete" }));
+    fireEvent.click(
+      within(row).getByRole("button", { name: "Yes, delete the week of 1 Mar 2027" }),
+    );
+    expect(await within(section).findByText("No weeks yet.")).toBeTruthy();
+    expect(fake.timesheets).toHaveLength(0);
+  });
+
+  it("says when a week is already there, and when weeks cannot be loaded", async () => {
+    api();
+    const first = open();
+    await addWeek("2027-03-01");
+    const section = await addWeek("2027-03-01");
+    expect(await within(section).findByRole("alert")).toHaveProperty(
+      "textContent",
+      "This contract already has a timesheet for that week.",
+    );
+    first.unmount();
+    server.use(http.get("/api/v1/timesheets", () => HttpResponse.json({}, { status: 500 })));
+    open();
+    expect(await screen.findByText("Timesheets could not be loaded.")).toBeTruthy();
   });
 });

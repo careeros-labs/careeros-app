@@ -336,6 +336,12 @@ export function moneyApi(start: OfferOut[] = [], startContracts: ContractOut[] =
       timesheets[at] = next;
       return json(next);
     }),
+    http.delete("/api/v1/timesheets/:id", ({ params }) => {
+      const at = timesheets.findIndex((t) => t.id === params.id);
+      if (at < 0) return error(404, "not_found");
+      timesheets.splice(at, 1);
+      return new HttpResponse(null, { status: 204 });
+    }),
   ];
   return { handlers, offers, contracts, accepted, undone, terms, reminders, timesheets };
 }

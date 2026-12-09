@@ -2,13 +2,14 @@ import {
   ApiError,
   type TimesheetOut,
   useCreateTimesheet,
+  useDeleteTimesheet,
   useListTimesheets,
   useUpdateTimesheet,
 } from "@careeros/api-client";
 import { type FormEvent, useId, useState } from "react";
 
 import { PrimaryButton, SecondaryButton } from "../../components/button";
-import { dateText, useReloadMoney } from "./words";
+import { dateText, serverReason, useReloadMoney } from "./words";
 
 const input = "min-h-9 rounded-xl border border-line-strong bg-surface px-3";
 const STATUS: Record<TimesheetOut["status"], string> = {
@@ -22,12 +23,10 @@ const STATUS: Record<TimesheetOut["status"], string> = {
 const todayUtc = () => new Date().toISOString().slice(0, 10);
 
 function problem(error: unknown): string {
-  if (error instanceof ApiError) {
-    const fields = (error.details as { fields?: { msg?: string }[] } | undefined)?.fields;
-    if (error.code === "validation_failed" && fields?.[0]?.msg) return fields[0].msg;
-    if (error.code === "conflict") return "This contract already has a timesheet for that week.";
+  if (error instanceof ApiError && error.code === "conflict") {
+    return "This contract already has a timesheet for that week.";
   }
-  return "That did not work. Try again.";
+  return serverReason(error, "That did not work. Try again.");
 }
 
 function statusText(sheet: TimesheetOut): string {
@@ -38,22 +37,26 @@ function statusText(sheet: TimesheetOut): string {
 
 function WeekRow({ sheet }: { sheet: TimesheetOut }) {
   const reload = useReloadMoney();
+  const [deleting, setDeleting] = useState(false);
   const update = useUpdateTimesheet({ mutation: { onSettled: reload } });
-  const mark = (data: { submitted_on?: string; approved_on?: string }) =>
+  const remove = useDeleteTimesheet({ mutation: { onSettled: reload } });
+  const mark = (data: { submitted_on?: string | null; approved_on?: string | null }) =>
     update.mutate({ timesheetId: sheet.id, data });
+  const week = dateText(sheet.week_start);
+  const failed = update.error ?? remove.error;
   return (
     <tr>
-      <th scope="row">Week of {dateText(sheet.week_start)}</th>
+      <th scope="row">Week of {week}</th>
       <td>{Number(sheet.hours)} hours</td>
       <td>
         {statusText(sheet)}
-        {update.isError && (
+        {failed && (
           <span role="alert" className="block text-small text-danger">
-            {problem(update.error)}
+            {problem(failed)}
           </span>
         )}
       </td>
-      <td>
+      <td className="flex flex-wrap gap-2">
         {!sheet.submitted_on && (
           <SecondaryButton
             disabled={update.isPending}
@@ -63,12 +66,39 @@ function WeekRow({ sheet }: { sheet: TimesheetOut }) {
           </SecondaryButton>
         )}
         {sheet.submitted_on && !sheet.approved_on && (
-          <SecondaryButton
-            disabled={update.isPending}
-            onClick={() => mark({ approved_on: todayUtc() })}
-          >
-            Mark approved
+          <>
+            <SecondaryButton
+              disabled={update.isPending}
+              onClick={() => mark({ approved_on: todayUtc() })}
+            >
+              Mark approved
+            </SecondaryButton>
+            <SecondaryButton
+              disabled={update.isPending}
+              onClick={() => mark({ submitted_on: null })}
+            >
+              Undo submit
+            </SecondaryButton>
+          </>
+        )}
+        {sheet.approved_on && (
+          <SecondaryButton disabled={update.isPending} onClick={() => mark({ approved_on: null })}>
+            Undo approval
           </SecondaryButton>
+        )}
+        {deleting ? (
+          <>
+            <SecondaryButton
+              disabled={remove.isPending}
+              onClick={() => remove.mutate({ timesheetId: sheet.id })}
+            >
+              <span aria-hidden="true">Yes, delete</span>
+              <span className="sr-only">Yes, delete the week of {week}</span>
+            </SecondaryButton>
+            <SecondaryButton onClick={() => setDeleting(false)}>Keep it</SecondaryButton>
+          </>
+        ) : (
+          <SecondaryButton onClick={() => setDeleting(true)}>Delete</SecondaryButton>
         )}
       </td>
     </tr>
@@ -107,7 +137,13 @@ export function TimesheetsSection({ contractId }: { contractId: string }) {
       <p className="text-muted">
         A week waiting more than 3 working days for approval is marked, so you know to ask.
       </p>
+      {sheets.isPending && (
+        <p aria-busy="true" className="text-muted">
+          Loading timesheets
+        </p>
+      )}
       {sheets.isError && <p role="alert">Timesheets could not be loaded.</p>}
+      {sheets.isSuccess && items.length === 0 && <p>No weeks yet.</p>}
       {items.length > 0 && (
         <table className="w-full text-left">
           <caption className="sr-only">Weeks</caption>
