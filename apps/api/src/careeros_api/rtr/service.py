@@ -18,6 +18,7 @@ from psycopg_pool import AsyncConnectionPool
 
 from careeros_api.identity import Principal
 from careeros_api.jobs.requisitions import norm_company, norm_title
+from careeros_api.network import repo as vendors
 from careeros_api.platform import crypto
 from careeros_api.platform.crypto import Kek
 from careeros_api.platform.db import scoped_tx
@@ -174,6 +175,12 @@ async def create_rtr(
                 "signed_at": signed_at,
                 "expires_on": want.expires_on or (signed_at.date() + timedelta(DEFAULT_DAYS)),
             },
+        )
+        await vendors.ensure(
+            conn,
+            who.workspace_id,
+            who.user_id,
+            {"name": want.vendor, "vendor_key": norm_company(want.vendor)},
         )
         saved = await repo.get(conn, who.workspace_id, row["id"])
         if saved is None:
