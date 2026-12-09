@@ -13,7 +13,7 @@ from psycopg import AsyncConnection
 from psycopg.errors import UniqueViolation
 from psycopg_pool import AsyncConnectionPool
 
-from careeros_api.applications import application_owner, jobs_of
+from careeros_api.applications import application_owner, jobs_of, round_added
 from careeros_api.identity import Principal
 from careeros_api.interviews import repo
 from careeros_api.interviews.schemas import (
@@ -71,6 +71,7 @@ async def add(
         if await repo.insert(conn, values):
             row = await repo.get(conn, who.workspace_id, where[2])
             created = True
+            await round_added(conn, who.workspace_id, application_id, where[2])
         else:
             row = await repo.find_same(conn, who.workspace_id, values)
             created = False

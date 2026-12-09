@@ -8,7 +8,7 @@ person's own, so the policy checks the user as well as the workspace.
 from alembic import op
 
 revision = "0037"
-down_revision = "0019"
+down_revision = "0021"
 
 SQL = """
 SET LOCAL lock_timeout = '5s';
