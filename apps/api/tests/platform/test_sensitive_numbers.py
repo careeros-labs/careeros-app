@@ -8,7 +8,7 @@ from uuid import uuid7
 
 import pytest
 
-from careeros_api.platform.sensitive import find
+from careeros_api.platform.sensitive import find, refuse_sensitive
 from tests.conftest import World
 from tests.support.client import signed_in_client
 
@@ -70,7 +70,11 @@ def test_co_ctr_04_every_money_record_refuses_them(world: World) -> None:
         )
         offer = client.post(
             "/api/v1/offers",
-            json={"tax_term": "c2c", "rate_amount": "80", "vendor_chain": ["Apex 021000021"]},
+            json={
+                "tax_term": "c2c",
+                "rate_amount": "80",
+                "vendor_chain": ["Apex routing 021000021"],
+            },
         )
         fine = client.post("/api/v1/offers", json={"tax_term": "c2c", "rate_amount": "80"}).json()
         note = client.patch(f"/api/v1/offers/{fine['id']}", json={"notes": "routing 021000021"})
@@ -86,7 +90,7 @@ def test_co_ctr_04_every_money_record_refuses_them(world: World) -> None:
             "/api/v1/invoices",
             json={
                 "contract_id": contract["id"],
-                "number": "021000021",
+                "number": "ABA 021000021",
                 "period_start": "2027-02-01",
                 "period_end": "2027-02-28",
                 "amount": "1.00",
@@ -98,3 +102,29 @@ def test_co_ctr_04_every_money_record_refuses_them(world: World) -> None:
     refused(note, ["notes"])
     refused(reason, ["end_reason"])
     refused(invoice, ["number"])
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Requisition 021000021",
+        "Order 021000021 shipped",
+        "PO number 011000015",
+        "Req 031000053 at Example Bank",  # a bank name later in the text is not "before" it
+    ],
+)
+def test_co_ctr_04_a_nine_digit_id_without_bank_words_passes(text: str) -> None:
+    assert find(text) is None
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["routing 021000021", "Bank: 011000015", "ACH transit no. 021000021", "wire to 021000021"],
+)
+def test_co_ctr_04_a_routing_number_next_to_bank_words_is_found(text: str) -> None:
+    assert find(text) == "a bank routing number"
+
+
+def test_co_ctr_04_the_ssn_message_says_how_to_write_an_id() -> None:
+    with pytest.raises(ValueError, match="without dashes"):
+        refuse_sensitive("Req ID 123-45-6789")

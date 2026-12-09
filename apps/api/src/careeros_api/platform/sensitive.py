@@ -1,10 +1,11 @@
 """Numbers CareerOS never keeps: Social Security numbers, ITINs, bank routing numbers, full EINs and
 bank account numbers. A field holding one is refused with a plain message that never repeats it.
 
-Tuned so ordinary text passes: an SSN must be written 3-2-4 with dashes or spaces (9 loose digits
-are too often an order or reference number), a routing number must pass the ABA checksum, and an
-account number needs the word "account" (or acct, a/c) right before it. Passport and visa numbers
-have no reliable shape, so they are not looked for.
+Tuned so ordinary text passes: an SSN must be written 3-2-4 with dashes or spaces; a routing
+number needs a bank word (routing, ABA, transit, bank, ACH, wire...) just before it and must pass
+the ABA checksum, because about 1 in 30 ordinary 9-digit requisition numbers passes the checksum
+alone; an account number needs the word "account" (or acct, a/c) right before it. Passport and
+visa numbers have no reliable shape, so they are not looked for.
 """
 
 import re
@@ -13,7 +14,10 @@ from typing import Annotated, Any
 from pydantic import AfterValidator
 
 _SSN = re.compile(r"(?<![\d-])(\d{3})[- ](\d{2})[- ](\d{4})(?![\d-])")
-_NINE = re.compile(r"(?<![\d-])\d{9}(?![\d-])")
+_ROUTING = re.compile(
+    r"\b(?:routing|aba|rtn|transit|bank|ach|wire|swift)\b[^\d\n]{0,20}(?<![\d-])(\d{9})(?![\d-])",
+    re.IGNORECASE,
+)
 _EIN = re.compile(r"(?<![\d-])\d{2}-\d{7}(?![\d-])")
 _ACCOUNT = re.compile(
     r"\b(?:account|acct|a/c)\b\.?\s{0,3}(?:no\.?|number|num|#)?\s{0,3}[:#]?\s{0,3}\d[\d -]{4,20}\d",
@@ -39,7 +43,7 @@ def find(text: str) -> str | None:
                 return "an ITIN"
         elif area not in ("000", "666") and group != "00" and serial != "0000":
             return "a Social Security number"
-    if any(_routing(m) for m in _NINE.findall(text)):
+    if any(_routing(m) for m in _ROUTING.findall(text)):
         return "a bank routing number"
     if _EIN.search(text):
         return "a full EIN"
@@ -53,8 +57,14 @@ def refuse_sensitive(value: Any) -> Any:
     for text in value if isinstance(value, list) else [value]:
         kind = find(text) if isinstance(text, str) else None
         if kind:
+            hint = (
+                " If it is not, write it without dashes."
+                if "Social" in kind or "ITIN" in kind
+                else ""
+            )
             raise ValueError(
-                f"This looks like {kind}. CareerOS never keeps these numbers; please remove it."
+                f"This looks like {kind}. CareerOS never keeps these numbers;"
+                f" please remove it.{hint}"
             )
     return value
 
