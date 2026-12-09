@@ -1,0 +1,98 @@
+import base64
+import hashlib
+from pathlib import Path
+
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
+from careeros_api import main
+from careeros_api.security_headers import SecurityHeaders
+
+INLINE_SCRIPT = "window.__reactRouterContext = {};"
+RULES = (
+    "default-src 'self'",
+    "style-src 'self'",
+    "img-src 'self' data:",
+    "connect-src 'self'",
+    "frame-ancestors 'none'",
+    "base-uri 'none'",
+    "form-action 'self'",
+    "object-src 'none'",
+)
+PAGES = ("/", "/jobs/123", "/api/v1/health", "/api/v1/nope", "/assets/app.js", "/assets/nope.js")
+
+
+def csp_directives(csp: str) -> set[str]:
+    return {part.strip() for part in csp.split(";")}
+
+
+def make_client(web_dir: Path, env: str) -> TestClient:
+    (web_dir / "index.html").write_text(
+        f'<html><script>{INLINE_SCRIPT}</script><script src="/assets/app.js"></script></html>'
+    )
+    (web_dir / "assets").mkdir()
+    (web_dir / "assets" / "app.js").write_text("console.log(1)")
+    app = FastAPI()
+    app.include_router(main.router)
+    main.mount_web(app, web_dir)
+    app.add_middleware(SecurityHeaders, env=env, web_dir=web_dir)
+    return TestClient(app)
+
+
+@pytest.fixture
+def client(tmp_path: Path) -> TestClient:
+    return make_client(tmp_path, "dev")
+
+
+def test_every_answer_gets_the_security_headers(client: TestClient) -> None:
+    for path in PAGES:
+        headers = client.get(path).headers
+        directives = csp_directives(headers["content-security-policy"])
+        for rule in RULES:
+            assert rule in directives, (path, rule)
+        assert headers["x-content-type-options"] == "nosniff", path
+        assert headers["x-frame-options"] == "DENY", path
+        assert headers["referrer-policy"] == "strict-origin-when-cross-origin", path
+        assert headers["permissions-policy"] == "camera=(), microphone=(), geolocation=()", path
+        assert headers["cross-origin-opener-policy"] == "same-origin", path
+
+
+def test_scripts_only_from_our_origin_plus_the_inline_ones_in_index_html(
+    client: TestClient,
+) -> None:
+    digest = base64.b64encode(hashlib.sha256(INLINE_SCRIPT.encode()).digest()).decode()
+    csp = client.get("/").headers["content-security-policy"]
+    assert f"script-src 'self' 'sha256-{digest}'" in csp_directives(csp)
+    assert "unsafe" not in csp
+
+
+def test_hsts_only_outside_dev(client: TestClient, tmp_path: Path) -> None:
+    assert "strict-transport-security" not in client.get("/").headers
+    (tmp_path / "production").mkdir()
+    production = make_client(tmp_path / "production", "production")
+    for path in PAGES:
+        assert production.get(path).headers["strict-transport-security"] == "max-age=31536000"
+
+
+def test_cache_rules(client: TestClient) -> None:
+    def cache(path: str) -> str:
+        return client.get(path).headers["cache-control"]
+
+    assert cache("/api/v1/health") == "no-store"
+    assert cache("/api/v1/nope") == "no-store"
+    assert cache("/auth/nope") == "no-store"
+    assert cache("/assets/app.js") == "public, max-age=31536000, immutable"
+    assert cache("/assets/nope.js") == "no-cache"  # a missing file is never cached for a year
+    assert cache("/") == "no-cache"
+    assert cache("/jobs/123") == "no-cache"
+
+
+def test_the_real_app_sends_the_headers() -> None:
+    headers = TestClient(main.app).get("/api/v1/health").headers
+    assert headers["content-security-policy"].startswith("default-src 'self'")
+    assert headers["cache-control"] == "no-store"
+
+
+def test_dev_api_docs_page_keeps_working_without_the_csp() -> None:
+    assert "content-security-policy" not in TestClient(main.app).get("/docs").headers

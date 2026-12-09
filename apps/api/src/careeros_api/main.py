@@ -7,6 +7,7 @@ from starlette.responses import Response
 from starlette.staticfiles import StaticFiles
 from starlette.types import Scope
 
+from careeros_api.security_headers import SecurityHeaders
 from careeros_api.settings import get_settings
 
 API_PREFIX = "/api/v1"
@@ -54,5 +55,6 @@ app = FastAPI(
     openapi_url=f"{API_PREFIX}/openapi.json" if settings.env == "dev" else None,
 )
 app.include_router(router)
+app.add_middleware(SecurityHeaders, env=settings.env, web_dir=settings.web_dir)
 if settings.web_dir is not None:
     mount_web(app, settings.web_dir)
