@@ -3938,6 +3938,383 @@
         "title": "ValidationError",
         "type": "object"
       },
+      "VendorDetail": {
+        "properties": {
+          "avoid": {
+            "title": "Avoid",
+            "type": "boolean"
+          },
+          "avoid_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avoid Reason"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "prime_vendor",
+                  "staffing_agency",
+                  "implementation_partner",
+                  "consulting_firm"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "rtrs": {
+            "description": "Every RTR with this vendor, newest signed first",
+            "items": {
+              "$ref": "#/components/schemas/RtrOut"
+            },
+            "title": "Rtrs",
+            "type": "array"
+          },
+          "scorecard": {
+            "$ref": "#/components/schemas/VendorScorecard"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "notes",
+          "avoid",
+          "avoid_reason",
+          "created_at",
+          "scorecard",
+          "rtrs"
+        ],
+        "title": "VendorDetail",
+        "type": "object"
+      },
+      "VendorIn": {
+        "additionalProperties": false,
+        "properties": {
+          "avoid": {
+            "default": false,
+            "title": "Avoid",
+            "type": "boolean"
+          },
+          "avoid_reason": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avoid Reason"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "prime_vendor",
+                  "staffing_agency",
+                  "implementation_partner",
+                  "consulting_firm"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "VendorIn",
+        "type": "object"
+      },
+      "VendorListOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/VendorOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "VendorListOut",
+        "type": "object"
+      },
+      "VendorOut": {
+        "properties": {
+          "avoid": {
+            "title": "Avoid",
+            "type": "boolean"
+          },
+          "avoid_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avoid Reason"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "prime_vendor",
+                  "staffing_agency",
+                  "implementation_partner",
+                  "consulting_firm"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "scorecard": {
+            "$ref": "#/components/schemas/VendorScorecard"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "notes",
+          "avoid",
+          "avoid_reason",
+          "created_at",
+          "scorecard"
+        ],
+        "title": "VendorOut",
+        "type": "object"
+      },
+      "VendorPatch": {
+        "additionalProperties": false,
+        "description": "Send only what changes; send null to clear kind, notes or avoid_reason.",
+        "properties": {
+          "avoid": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avoid"
+          },
+          "avoid_reason": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avoid Reason"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "prime_vendor",
+                  "staffing_agency",
+                  "implementation_partner",
+                  "consulting_firm"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          }
+        },
+        "title": "VendorPatch",
+        "type": "object"
+      },
+      "VendorScorecard": {
+        "description": "Counted from the user's own RTR ledger; facts, never a verdict.",
+        "properties": {
+          "active_rtrs": {
+            "title": "Active Rtrs",
+            "type": "integer"
+          },
+          "end_clients": {
+            "description": "Distinct end clients named, newest first, max 10",
+            "items": {
+              "type": "string"
+            },
+            "title": "End Clients",
+            "type": "array"
+          },
+          "first_rtr_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Rtr At"
+          },
+          "last_rtr_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Rtr At"
+          },
+          "max_rate_per_hour": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Rate Per Hour"
+          },
+          "min_rate_per_hour": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Rate Per Hour"
+          },
+          "rtrs": {
+            "title": "Rtrs",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "rtrs",
+          "active_rtrs",
+          "first_rtr_at",
+          "last_rtr_at",
+          "end_clients",
+          "min_rate_per_hour",
+          "max_rate_per_hour"
+        ],
+        "title": "VendorScorecard",
+        "type": "object"
+      },
       "WorkAuthorizationOut": {
         "description": "What the posting says about who may be hired. null = the posting does not say.",
         "properties": {
@@ -5574,6 +5951,350 @@
         "summary": "Accept Terms",
         "tags": [
           "identity"
+        ]
+      }
+    },
+    "/api/v1/network/vendors": {
+      "get": {
+        "description": "Every vendor the user added or gave an RTR to, the newest RTR first, then by name.",
+        "operationId": "listVendors",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "avoid",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Avoid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VendorListOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "summary": "List Vendors",
+        "tags": [
+          "network"
+        ]
+      },
+      "post": {
+        "description": "201 new; 200 with the existing record when the name matches one (ignoring case and Inc/LLC).\nLogging an RTR adds its vendor here by itself.",
+        "operationId": "createVendor",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VendorIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VendorOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "summary": "Create Vendor",
+        "tags": [
+          "network"
+        ]
+      }
+    },
+    "/api/v1/network/vendors/{vendor_id}": {
+      "get": {
+        "operationId": "getVendor",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "vendor_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Vendor Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VendorDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "summary": "Get Vendor",
+        "tags": [
+          "network"
+        ]
+      },
+      "patch": {
+        "operationId": "updateVendor",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "vendor_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Vendor Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VendorPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VendorOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "summary": "Update Vendor",
+        "tags": [
+          "network"
         ]
       }
     },

@@ -1,0 +1,63 @@
+from datetime import datetime
+from decimal import Decimal
+from typing import Annotated, Literal
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+
+from careeros_api.rtr.schemas import RtrOut
+
+Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+VendorKind = Literal["prime_vendor", "staffing_agency", "implementation_partner", "consulting_firm"]
+Notes = Annotated[str | None, Field(max_length=4000)]
+Reason = Annotated[str | None, Field(max_length=500)]
+
+
+class VendorIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: Name
+    kind: VendorKind | None = None
+    notes: Notes = None
+    avoid: bool = False
+    avoid_reason: Reason = None
+
+
+class VendorPatch(BaseModel):
+    """Send only what changes; send null to clear kind, notes or avoid_reason."""
+
+    model_config = ConfigDict(extra="forbid")
+    kind: VendorKind | None = None
+    notes: Notes = None
+    avoid: bool | None = None
+    avoid_reason: Reason = None
+
+
+class VendorScorecard(BaseModel):
+    """Counted from the user's own RTR ledger; facts, never a verdict."""
+
+    rtrs: int
+    active_rtrs: int
+    first_rtr_at: datetime | None
+    last_rtr_at: datetime | None
+    end_clients: list[str] = Field(description="Distinct end clients named, newest first, max 10")
+    min_rate_per_hour: Decimal | None
+    max_rate_per_hour: Decimal | None
+
+
+class VendorOut(BaseModel):
+    id: UUID
+    name: str
+    kind: VendorKind | None
+    notes: str | None
+    avoid: bool
+    avoid_reason: str | None
+    created_at: datetime
+    scorecard: VendorScorecard
+
+
+class VendorListOut(BaseModel):
+    items: list[VendorOut]
+
+
+class VendorDetail(VendorOut):
+    rtrs: list[RtrOut] = Field(description="Every RTR with this vendor, newest signed first")
