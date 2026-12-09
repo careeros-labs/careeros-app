@@ -53,7 +53,6 @@ check-packages:   ## shared TypeScript packages that are not part of the web bui
 
 check-extension:  ## builds the extension first, so its tests check what would really ship
 	$(EXT_API) pnpm --dir $(EXT) build
-	pnpm --dir $(EXT) build:e2e
 	$(EXT_API) pnpm --dir $(EXT) test
 	pnpm --dir $(EXT) lint
 	$(EXT_API) pnpm --dir $(EXT) typecheck

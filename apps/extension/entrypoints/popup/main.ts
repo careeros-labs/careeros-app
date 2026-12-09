@@ -20,13 +20,6 @@ authButton?.addEventListener("click", () => {
   void askAuth(authButton.dataset.action === "sign-out" ? "sign-out" : "sign-in");
 });
 
-// MODE is fixed at build time: filling still uses a sample person, so production leaves it out.
-if (fillTools && status) {
-  if (import.meta.env.MODE === "production")
-    fillTools.textContent = "Filling forms comes soon. Saving jobs works now.";
-  else showFillTools(fillTools, status);
-}
-
 document.querySelector("#save")?.addEventListener("click", () => {
   void previewJob();
 });
@@ -89,9 +82,17 @@ async function askAuth(type: string) {
     account.textContent = [who, reply.error ?? ""].filter(Boolean).join(". ");
     authButton.textContent = reply.signedIn ? "Sign out" : "Sign in";
     authButton.dataset.action = reply.signedIn ? "sign-out" : "sign-in";
+    showFill(reply.signedIn);
   } catch {
     account.textContent = "CareerOS could not be reached. Check your connection and try again.";
   } finally {
     authButton.disabled = false;
   }
+}
+
+// Development builds fill with a labelled sample person, so they need no sign-in.
+function showFill(signedIn: boolean) {
+  if (!fillTools || !status) return;
+  if (signedIn || import.meta.env.MODE === "development") showFillTools(fillTools, status);
+  else fillTools.textContent = "Sign in to fill forms";
 }

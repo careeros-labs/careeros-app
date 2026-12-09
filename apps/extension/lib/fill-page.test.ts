@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fillSure, planPage } from "./fill-page";
 import { showPanel } from "./panel";
-import { SAMPLE_PROFILE } from "./sample-profile";
+import { SAMPLE_LABEL, SAMPLE_PROFILE } from "./sample-profile";
 
 const form = `
 <form>
@@ -100,7 +100,8 @@ describe("switches", () => {
 
 describe("showPanel", () => {
   it("shows each field with its confidence as a word and fills on click", () => {
-    const root = showPanel(document, planPage(document, SAMPLE_PROFILE));
+    const plan = planPage(document, SAMPLE_PROFILE);
+    const root = showPanel(document, plan, SAMPLE_PROFILE, SAMPLE_LABEL);
     const text = root.textContent ?? "";
     expect(text).toMatch(/Sure/);
     expect(text).toMatch(/Check/);
@@ -114,14 +115,19 @@ describe("showPanel", () => {
     expect(root.textContent).toContain("not your profile. Don't submit.");
   });
 
+  it("shows no sample warning when the profile is the user's own", () => {
+    const root = showPanel(document, planPage(document, SAMPLE_PROFILE), SAMPLE_PROFILE);
+    expect(root.textContent).not.toMatch(/Sample data/);
+  });
+
   it("shows page text as text, never as HTML", () => {
-    const root = showPanel(document, planPage(document, SAMPLE_PROFILE));
+    const root = showPanel(document, planPage(document, SAMPLE_PROFILE), SAMPLE_PROFILE);
     expect(root?.querySelector("img")).toBeNull();
   });
 
   it("offers a copy list instead of Fill when nothing is Sure", () => {
     document.body.innerHTML = `<label for="why">Why us?</label><textarea id="why"></textarea>`;
-    const root = showPanel(document, planPage(document, SAMPLE_PROFILE));
+    const root = showPanel(document, planPage(document, SAMPLE_PROFILE), SAMPLE_PROFILE);
     const buttons = [...(root?.querySelectorAll("button") ?? [])].map((b) => b.textContent);
     expect(buttons).not.toContain("Fill");
     expect(root?.querySelector("button[aria-label='Copy Email']")).not.toBeNull();
@@ -131,13 +137,14 @@ describe("showPanel", () => {
     const root = showPanel(
       document,
       planPage(document, SAMPLE_PROFILE, { email: "never", state: "never" }),
+      SAMPLE_PROFILE,
     );
     [...(root?.querySelectorAll("button") ?? [])].find((b) => b.textContent === "Fill")?.click();
     expect(root?.textContent).toMatch(/Filled 1 field\. /);
   });
 
   it("hides the panel from the page's own scripts (closed shadow root)", () => {
-    showPanel(document, planPage(document, SAMPLE_PROFILE));
+    showPanel(document, planPage(document, SAMPLE_PROFILE), SAMPLE_PROFILE);
     const host = document.querySelector("careeros-fill-panel");
     expect(host).not.toBeNull();
     expect(host?.shadowRoot).toBeNull();
@@ -145,8 +152,8 @@ describe("showPanel", () => {
   });
 
   it("replaces an open panel instead of adding a second one", () => {
-    showPanel(document, planPage(document, SAMPLE_PROFILE));
-    showPanel(document, planPage(document, SAMPLE_PROFILE));
+    showPanel(document, planPage(document, SAMPLE_PROFILE), SAMPLE_PROFILE);
+    showPanel(document, planPage(document, SAMPLE_PROFILE), SAMPLE_PROFILE);
     expect(document.querySelectorAll("careeros-fill-panel")).toHaveLength(1);
   });
 });

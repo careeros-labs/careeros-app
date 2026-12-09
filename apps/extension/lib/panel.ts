@@ -1,6 +1,6 @@
+import type { ProfileSnapshot } from "@careeros/fill-core";
 import { copyList } from "./copy-list";
 import { fillSure, type PlannedField } from "./fill-page";
-import { SAMPLE_LABEL, SAMPLE_PROFILE } from "./sample-profile";
 
 const TAG = "careeros-fill-panel";
 const STYLE = `
@@ -21,8 +21,14 @@ function el<K extends keyof HTMLElementTagNameMap>(doc: Document, tag: K, text =
 /**
  * The plan in a small panel; page text is only ever set with textContent. The shadow root is closed,
  * so the job page's scripts cannot read the profile values shown in it; only we hold the root.
+ * `label` warns when the profile is a made-up sample (development builds).
  */
-export function showPanel(doc: Document, plan: PlannedField[]): ShadowRoot {
+export function showPanel(
+  doc: Document,
+  plan: PlannedField[],
+  profile: ProfileSnapshot,
+  label?: string,
+): ShadowRoot {
   doc.querySelector(TAG)?.remove();
   const host = doc.createElement(TAG);
   const root = host.attachShadow({ mode: "closed" });
@@ -47,12 +53,14 @@ export function showPanel(doc: Document, plan: PlannedField[]): ShadowRoot {
   });
   const close = el(doc, "button", "Close");
   close.addEventListener("click", () => host.remove());
-  box.append(el(doc, "h2", "Fill this page"), el(doc, "p", SAMPLE_LABEL), list, status);
+  box.append(el(doc, "h2", "Fill this page"));
+  if (label) box.append(el(doc, "p", label));
+  box.append(list, status);
   if (plan.some(({ step }) => step.confidence === "Sure")) box.append(fill);
   else
     box.append(
       el(doc, "p", "Nothing here is Sure, so nothing is filled. Copy your answers and paste them:"),
-      copyList(doc, SAMPLE_PROFILE),
+      copyList(doc, profile),
     );
   box.append(close);
   root.append(style, box);

@@ -4,7 +4,7 @@ import path from "node:path";
 // The build that would ship (`pnpm build`), not the test build.
 const EXTENSION = path.resolve(import.meta.dirname, "../.output/chrome-mv3");
 
-test("the shipped popup offers saving only, and says filling comes later", async ({
+test("the shipped popup has no sample person and asks to sign in before filling", async ({
   playwright,
 }) => {
   const context = await playwright.chromium.launchPersistentContext("", {
@@ -18,7 +18,7 @@ test("the shipped popup offers saving only, and says filling comes later", async
   const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent("serviceworker"));
   const popup = await context.newPage();
   await popup.goto(`chrome-extension://${new URL(worker.url()).host}/popup.html`);
-  await expect(popup.getByText("Filling forms comes soon. Saving jobs works now.")).toBeVisible();
+  await expect(popup.getByText("Sign in to fill forms")).toBeVisible();
   await expect(popup.getByRole("button", { name: "Save this job" })).toBeVisible();
   await expect(popup.getByRole("button", { name: "Sign in" })).toBeVisible();
   await expect(popup.getByRole("button", { name: "Fill this page" })).toHaveCount(0);
