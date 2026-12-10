@@ -130,7 +130,7 @@ export const KEYWORD_CHECK: KeywordCheckOut = {
       need: "listed",
       quote: "Snowflake is a plus.",
       status: "missing_with_evidence",
-      proof: "mentioned",
+      proof: "proven",
       stories: 1,
     },
   ],

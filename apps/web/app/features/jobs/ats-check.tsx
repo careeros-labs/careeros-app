@@ -15,6 +15,9 @@ import { SecondaryButton } from "../../components/button";
 import { LoadError } from "../../lib/load-error";
 import { Questions } from "../evidence/interview";
 
+// Defined once (not inline), so React focuses the heading only when it first appears.
+const focusOnArrival = (element: HTMLElement | null) => element?.focus();
+
 const STATUS = {
   shown: "shown",
   missing_with_evidence: "missing, you have proof",
@@ -135,7 +138,7 @@ function Panel({
       aria-labelledby={id}
       className="flex flex-col gap-3 rounded-card border border-line p-3"
     >
-      <h5 id={id} className="font-semibold">
+      <h5 id={id} tabIndex={-1} ref={focusOnArrival} className="font-semibold">
         What an ATS reads
       </h5>
       {view.isPending ? (

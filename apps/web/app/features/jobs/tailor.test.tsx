@@ -407,7 +407,11 @@ describe("What an ATS reads (CO-ATS-01..04)", () => {
     await openDraft();
     expect(views).toHaveLength(0);
 
-    await openCheck();
+    const panel = await openCheck();
+    // The button goes away, so focus moves to the panel's heading, not to the page.
+    expect(document.activeElement).toBe(
+      within(panel).getByRole("heading", { name: "What an ATS reads" }),
+    );
     await waitFor(() => expect(views).toHaveLength(1));
     await waitFor(() => expect(checks).toHaveLength(1));
   });
