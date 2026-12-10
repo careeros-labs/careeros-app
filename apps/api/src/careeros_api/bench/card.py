@@ -13,6 +13,7 @@ from typing import Any
 from careeros_api.bench.schemas import BenchCardOut, CardLink
 from careeros_api.evidence.schemas import CaseStudyOut, SkillProof
 from careeros_api.platform.sensitive import find
+from careeros_api.profile.schemas import EngagementConfirmedOut
 
 STATUS = {
     "citizen": "US citizen",
@@ -28,6 +29,7 @@ WORKPLACE = {
     "remote_preferred": "Remote preferred",
     "remote_only": "Remote only",
 }
+TAX = {"w2": "W2", "c2c": "C2C", "1099": "1099"}
 LINKS = (("linkedin_url", "LinkedIn"), ("github_url", "GitHub"), ("website_url", "Website"))
 MAX_SKILLS = 8
 MAX_HIGHLIGHTS = 3
@@ -62,6 +64,7 @@ def build(
     answers: dict[str, Any],
     proof: list[SkillProof],
     studies: list[CaseStudyOut],
+    current: EngagementConfirmedOut | None = None,
 ) -> BenchCardOut:
     first, last = _clean(contact.get("first_name")), _clean(contact.get("last_name"))
     name = " ".join(p for p in (first, last) if p) or None
@@ -120,4 +123,7 @@ def build(
         highlights=highlights,
         links=links,
         missing=missing,
+        current_client=_clean(current.client) if current else None,
+        employer_of_record=_clean(current.employer_of_record) if current else None,
+        tax_type=TAX.get(current.tax_type or "") if current else None,
     )

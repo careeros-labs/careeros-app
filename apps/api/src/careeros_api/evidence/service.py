@@ -97,23 +97,28 @@ def proof_levels(items: list[EvidenceOut], profile_skills: list[str]) -> list[Sk
     for skill in [*profile_skills, *(s for item in items for s in item.skills)]:
         if skill.strip() and skill.casefold() not in {s.casefold() for s in skills}:
             skills.append(skill.strip())
-    out = []
-    for skill in skills:
-        named = [
-            item
-            for item in items
-            if skill.casefold() in {s.casefold() for s in item.skills}
-            or names_skill(skill, _story_text(item))
-        ]
-        level: ProofLevel
-        if any(item.verified for item in named):
-            level = "proven"
-        elif named or skill.casefold() in {s.casefold() for s in profile_skills}:
-            level = "mentioned"
-        else:
-            level = "none"
-        out.append(SkillProof(skill=skill, level=level))
-    return out
+    return [SkillProof(skill=s, level=proof_for([s], items, profile_skills)[0]) for s in skills]
+
+
+def proof_for(
+    words: list[str], items: list[EvidenceOut], profile_skills: list[str]
+) -> tuple[ProofLevel, int]:
+    """The best proof any of these names has, and how many confirmed stories show one."""
+    named = [
+        item
+        for item in items
+        if any(
+            w.casefold() in {s.casefold() for s in item.skills} or names_skill(w, _story_text(item))
+            for w in words
+        )
+    ]
+    stories = sum(item.verified for item in named)
+    if stories:
+        return "proven", stories
+    listed = {s.casefold() for s in profile_skills}
+    if named or any(w.casefold() in listed for w in words):
+        return "mentioned", 0
+    return "none", 0
 
 
 async def list_evidence(pool: AsyncConnectionPool, kek: Kek, who: Principal) -> EvidenceListOut:

@@ -21,7 +21,7 @@ from careeros_api.jobs.schemas import JobCard
 from careeros_api.jobs.service import job_card
 from careeros_api.platform.crypto import Kek
 from careeros_api.platform.db import scoped_tx
-from careeros_api.profile import default_preferences
+from careeros_api.profile import default_preferences, work_status_waiting
 
 SHORT_TERM = {
     "contract": "Contract",
@@ -111,6 +111,10 @@ async def bridge_work(pool: AsyncConnectionPool, kek: Kek, who: Principal) -> Br
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         prefs = await default_preferences(conn, kek, who.workspace_id)
         if not prefs or not prefs.get("work_status"):
+            if await work_status_waiting(conn, who.workspace_id):
+                return BridgeWorkOut(
+                    items=[], work_status_set=True, legal_reconfirm_due=True, note=NOTE
+                )
             return BridgeWorkOut(items=[], work_status_set=False, note=NOTE)
         rows = await repo.short_term_jobs(
             conn, who.workspace_id, list(SHORT_TERM), list(CONTRACT_PAY), CANDIDATES
