@@ -35,7 +35,8 @@ _FIRST_SENTENCE = re.compile(r"(?<=[.!?])\s")
 # What only an employer may ask for, and only after an offer (I-9 time), never a vendor.
 _PRIVATE = re.compile(
     r"\b(born|birth|d\.?o\.?b|passport|visa\s+(no|num|number)|i-94|a-number|alien\s+(no|number)"
-    r"|driver'?s\s+licen[cs]e|ssn|social\s+security)\b",
+    r"|green\s+card\s+(no|num|number|#)|ead|receipt\s+(no|num|number|#)"
+    r"|driver'?s?\s+licen[cs]e|ssn|social\s+security)(?!\w)",
     re.IGNORECASE,
 )
 

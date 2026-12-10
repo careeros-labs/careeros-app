@@ -34,6 +34,26 @@ def test_f10_a_line_with_a_private_number_never_reaches_the_card() -> None:
     assert card.highlights == ["Loads: Took 40 minutes."]
 
 
+def test_f10_immigration_and_id_numbers_never_reach_the_card() -> None:
+    lines = [
+        "Green card # A123-456-789",
+        "EAD card number IOE0912345678",
+        "USCIS case EAC2190012345",
+        "Driver license D1234567",
+        "My EAD expires soon",
+        "Alien number on file",
+        "Receipt number pending",
+    ]
+    card = build(
+        prefs={"skills": []},
+        contact={},
+        answers={},
+        proof=[],
+        studies=[_study("Paperwork", line) for line in lines] + [_study("Loads", "Took 40 min.")],
+    )
+    assert card.highlights == ["Loads: Took 40 min."]
+
+
 def test_f10_the_card_comes_from_the_persons_own_records(world: World) -> None:
     with signed_in_client(fresh_email()) as client:
         profile = client.post("/api/v1/profiles", json={"name": "Main"}).json()

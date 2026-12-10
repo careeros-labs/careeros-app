@@ -1,11 +1,13 @@
-"""Numbers CareerOS never keeps: Social Security numbers, ITINs, bank routing numbers, full EINs and
-bank account numbers. A field holding one is refused with a plain message that never repeats it.
+"""Numbers CareerOS never keeps: Social Security numbers, ITINs, bank routing numbers, full EINs,
+bank account numbers, USCIS A-numbers and USCIS receipt numbers. A field holding one is refused
+with a plain message that never repeats it.
 
 Tuned so ordinary text passes: an SSN must be written 3-2-4 with dashes or spaces; a routing
 number needs a bank word (routing, ABA, transit, bank, ACH, wire...) just before it and must pass
 the ABA checksum, because about 1 in 30 ordinary 9-digit requisition numbers passes the checksum
-alone; an account number needs the word "account" (or acct, a/c) right before it. Passport and
-visa numbers have no reliable shape, so they are not looked for.
+alone; an account number needs the word "account" (or acct, a/c) right before it. An A-number is
+a capital A and 8 or 9 digits (A123-456-789); a receipt number is a USCIS office code and 10 digits
+(EAC2190012345). Passport and visa numbers have no reliable shape, so they are not looked for.
 """
 
 import re
@@ -23,6 +25,8 @@ _ACCOUNT = re.compile(
     r"\b(?:account|acct|a/c)\b\.?\s{0,3}(?:no\.?|number|num|#)?\s{0,3}[:#]?\s{0,3}\d[\d -]{4,20}\d",
     re.IGNORECASE,
 )
+_A_NUMBER = re.compile(r"(?<![A-Za-z0-9])A[- ]?\d{3}[- ]?\d{3}[- ]?\d{2,3}(?!\d)")
+_RECEIPT = re.compile(r"\b(?:EAC|WAC|LIN|SRC|NBC|MSC|IOE|YSC)\d{10}\b", re.IGNORECASE)
 # First two digits a US routing number may start with (Federal Reserve districts and thrifts).
 _ROUTING_PREFIX = {*range(0, 13), *range(21, 33), *range(61, 73), 80}
 # ITIN middle groups (IRS): 50-65, 70-88, 90-92, 94-99.
@@ -49,6 +53,10 @@ def find(text: str) -> str | None:
         return "a full EIN"
     if _ACCOUNT.search(text):
         return "a bank account number"
+    if _A_NUMBER.search(text):
+        return "an A-number"
+    if _RECEIPT.search(text):
+        return "a USCIS receipt number"
     return None
 
 
