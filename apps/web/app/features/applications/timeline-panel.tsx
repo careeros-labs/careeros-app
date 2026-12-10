@@ -38,6 +38,7 @@ export function TimelinePanel({ application }: { application: ApplicationOut }) 
                 {whenText(event.at)}
               </time>
             </span>
+            {event.reason && <p className="text-small text-muted">{event.reason}</p>}
             {event.note && (
               <p dir="auto" className="whitespace-pre-wrap">
                 {event.note}

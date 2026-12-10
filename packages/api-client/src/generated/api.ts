@@ -2593,6 +2593,53 @@ export const MailMessageDetailOutKind = {
   job_alert: 'job_alert',
 } as const;
 
+export type MailMoveOutFromStage = typeof MailMoveOutFromStage[keyof typeof MailMoveOutFromStage];
+
+
+export const MailMoveOutFromStage = {
+  saved: 'saved',
+  applied: 'applied',
+  submitted_by_vendor: 'submitted_by_vendor',
+  screening: 'screening',
+  assessment: 'assessment',
+  interview: 'interview',
+  offer: 'offer',
+  negotiating: 'negotiating',
+  accepted: 'accepted',
+  rejected: 'rejected',
+  withdrawn: 'withdrawn',
+  ghosted: 'ghosted',
+} as const;
+
+export type MailMoveOutToStage = typeof MailMoveOutToStage[keyof typeof MailMoveOutToStage];
+
+
+export const MailMoveOutToStage = {
+  saved: 'saved',
+  applied: 'applied',
+  submitted_by_vendor: 'submitted_by_vendor',
+  screening: 'screening',
+  assessment: 'assessment',
+  interview: 'interview',
+  offer: 'offer',
+  negotiating: 'negotiating',
+  accepted: 'accepted',
+  rejected: 'rejected',
+  withdrawn: 'withdrawn',
+  ghosted: 'ghosted',
+} as const;
+
+/**
+ * A stage move CareerOS made from this mail; Undo within 30 days, while it is still the
+ * application's last move.
+ */
+export interface MailMoveOut {
+  at: string;
+  event_id: string;
+  from_stage: MailMoveOutFromStage;
+  to_stage: MailMoveOutToStage;
+}
+
 export type MailSuggestionOutKind = typeof MailSuggestionOutKind[keyof typeof MailSuggestionOutKind];
 
 
@@ -2647,6 +2694,8 @@ export interface MailMessageDetailOut {
   interview_unclear?: string | null;
   /** Set when the mail held jobs: a vendor's requirement or a job site's alert */
   kind: MailMessageDetailOutKind;
+  /** The stage move this mail made on its own, while it can still be undone */
+  moved: MailMoveOut | null;
   /** Why the rules sorted it so, written by CareerOS */
   reason: string | null;
   /** When Gmail got it */
@@ -2698,6 +2747,8 @@ export interface MailMessageOut {
   id: string;
   /** Set when the mail held jobs: a vendor's requirement or a job site's alert */
   kind: MailMessageOutKind;
+  /** The stage move this mail made on its own, while it can still be undone */
+  moved: MailMoveOut | null;
   /** Why the rules sorted it so, written by CareerOS */
   reason: string | null;
   /** When Gmail got it */
@@ -2714,8 +2765,13 @@ export interface MailMessageListOut {
   next_cursor: string | null;
 }
 
+/**
+ * Either or both; a field left out stays as it is.
+ */
 export interface MailPauseIn {
-  paused: boolean;
+  /** Move stages automatically when sure: needs no mailbox to change */
+  auto_move?: boolean | null;
+  paused?: boolean | null;
 }
 
 /**
@@ -2748,6 +2804,8 @@ export interface MailRunOut {
 export interface MailStatusOut {
   /** The connected mailbox */
   address: string | null;
+  /** Move stages automatically when sure (off by default): a receipt, interview, offer or rejection in a thread already linked to an application, from a sender with no warnings, moves it forward with an Undo; anything else stays a suggestion */
+  auto_move: boolean;
   /** This server has a Google client and this person may connect Gmail */
   can_connect: boolean;
   connected: boolean;
@@ -4548,6 +4606,8 @@ export interface TimelineEventOut {
   from_stage: TimelineEventOutFromStage;
   id: string;
   note: string | null;
+  /** Why CareerOS moved the stage on its own, e.g. "Moved by mail from no-reply@hire.lever.co on 4 Dec 2026: rejection" */
+  reason: string | null;
   remind_on: string | null;
   round_id: string | null;
   to_stage: TimelineEventOutToStage;
@@ -13501,8 +13561,9 @@ export const getUpdateMailUrl = () => {
 }
 
 /**
- * Pause or resume mail reading (cookie + CSRF). Paused: no syncs, and Sync now answers 409
- * mail_paused. 409 mail_not_connected without a mailbox.
+ * Pause or resume mail reading, and turn moving stages by mail on or off (cookie + CSRF).
+ * Paused: no syncs, and Sync now answers 409 mail_paused. Pausing without a mailbox is 409
+ * mail_not_connected.
  * @summary Update Mail
  */
 export const updateMail = async (mailPauseIn: MailPauseIn, options?: Parameters<typeof apiFetch>[1]): Promise<MailStatusOut> => {
@@ -13555,8 +13616,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type UpdateMailMutationVariables = {data: MailPauseIn}
 
     /**
- * Pause or resume mail reading (cookie + CSRF). Paused: no syncs, and Sync now answers 409
- * mail_paused. 409 mail_not_connected without a mailbox.
+ * Pause or resume mail reading, and turn moving stages by mail on or off (cookie + CSRF).
+ * Paused: no syncs, and Sync now answers 409 mail_paused. Pausing without a mailbox is 409
+ * mail_not_connected.
  * @summary Update Mail
  */
 export const useUpdateMail = <TError = ErrorOut | HTTPValidationError,
@@ -14219,6 +14281,88 @@ export const useDraftMailReply = <TError = ErrorOut | HTTPValidationError,
         TContext
       > => {
       return useMutation(getDraftMailReplyMutationOptions(options), queryClient);
+    }
+
+export const getUndoMailMoveUrl = (eventId: string,) => {
+
+
+
+
+  return `/api/v1/mail/moves/${eventId}/undo`
+}
+
+/**
+ * Undo a stage move a mail made on its own (cookie + CSRF): the application goes back to
+ * the stage it had. Needs If-Match (422 without, 409 conflict when the application changed);
+ * 404 not_found when the move is not yours, is older than 30 days, or is no longer the
+ * application's last move. Returns the mail as it is now.
+ * @summary Undo Mail Move
+ */
+export const undoMailMove = async (eventId: string, options?: Parameters<typeof apiFetch>[1]): Promise<MailMessageOut> => {
+
+  return apiFetch<MailMessageOut>(getUndoMailMoveUrl(eventId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getUndoMailMoveMutationKey = () => ['undoMailMove'] as const;
+
+export const getUndoMailMoveMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof undoMailMove>>, TError,UndoMailMoveMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof undoMailMove>>, TError,UndoMailMoveMutationVariables, TContext> => {
+
+const mutationKey = getUndoMailMoveMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof undoMailMove>>, UndoMailMoveMutationVariables> = (props) => {
+          const {eventId} = props ?? {};
+
+          return  undoMailMove(eventId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UndoMailMoveMutationResult = NonNullable<Awaited<ReturnType<typeof undoMailMove>>>
+
+    export type UndoMailMoveMutationError = ErrorOut
+    export type UndoMailMoveMutationVariables = {eventId: string}
+
+    /**
+ * Undo a stage move a mail made on its own (cookie + CSRF): the application goes back to
+ * the stage it had. Needs If-Match (422 without, 409 conflict when the application changed);
+ * 404 not_found when the move is not yours, is older than 30 days, or is no longer the
+ * application's last move. Returns the mail as it is now.
+ * @summary Undo Mail Move
+ */
+export const useUndoMailMove = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof undoMailMove>>, TError,UndoMailMoveMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof undoMailMove>>,
+        TError,
+        UndoMailMoveMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUndoMailMoveMutationOptions(options), queryClient);
     }
 
 export const getGetMailStatusUrl = () => {

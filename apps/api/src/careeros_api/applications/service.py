@@ -348,4 +348,12 @@ def _event_out(row: dict[str, Any], note: str | None) -> TimelineEventOut:
         note=note,
         remind_on=data.get("remind_on"),
         round_id=data.get("round_id"),
+        reason=_by_mail(row, data["category"]) if "category" in data else None,
     )
+
+
+def _by_mail(row: dict[str, Any], category: str) -> str:
+    if row.get("mail_from") is None:
+        return f"Moved by mail: {category}"
+    at = row["mail_at"]
+    return f"Moved by mail from {row['mail_from']} on {at.day} {at:%b %Y}: {category}"

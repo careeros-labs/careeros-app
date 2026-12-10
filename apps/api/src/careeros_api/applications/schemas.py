@@ -100,6 +100,10 @@ class TimelineEventOut(BaseModel):
     note: str | None
     remind_on: date | None
     round_id: UUID | None
+    reason: str | None = Field(
+        description='Why CareerOS moved the stage on its own, e.g. "Moved by mail from'
+        ' no-reply@hire.lever.co on 4 Dec 2026: rejection"',
+    )
 
 
 class TimelineOut(BaseModel):

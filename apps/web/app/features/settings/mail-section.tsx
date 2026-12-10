@@ -109,8 +109,16 @@ export function MailSection() {
       </p>
     );
   } else if (status.data.connected) {
-    const { address, connected_at, last_sync_at, needs_reconnect, counts, paused, last_run } =
-      status.data;
+    const {
+      address,
+      connected_at,
+      last_sync_at,
+      needs_reconnect,
+      counts,
+      paused,
+      auto_move,
+      last_run,
+    } = status.data;
     body = (
       <>
         <p>
@@ -141,6 +149,18 @@ export function MailSection() {
               checked={paused}
               onChange={(value) => pause.mutate({ data: { paused: value } })}
             />
+            <Checkbox
+              label="Move stages automatically when sure"
+              checked={auto_move}
+              onChange={(value) => pause.mutate({ data: { auto_move: value } })}
+            />
+            <p className="text-small text-muted">
+              Off by default. When on, CareerOS moves an application forward by itself only when it
+              is sure: the mail is in a conversation already linked to that application, its sender
+              has no warnings, and it says “thank you for applying”, invites you to an interview,
+              makes an offer, or says no before any interview. Each move shows why and has an Undo
+              for 30 days. Everything else stays a suggestion in your Inbox.
+            </p>
             {pause.isError && (
               <p role="alert" className="text-danger">
                 Could not change this. Try again.
