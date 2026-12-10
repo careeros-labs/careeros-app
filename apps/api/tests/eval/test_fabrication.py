@@ -8,9 +8,11 @@ import pytest
 
 from tests.eval.fabrication import (
     BLIND_FILE_2,
+    BLIND_FILE_3,
     GATES,
     HOLES_FILE,
     HOLES_FILE_2,
+    HOLES_FILE_3,
     blind,
     escaped,
     generated,
@@ -97,3 +99,27 @@ def test_nfr_11_faithful_blind_set_2_claims_still_get_through() -> None:
     result = measure(BLIND_2)
     assert result["tailor"]["faithful_kept"] >= 374
     assert result["letter"]["faithful_kept"] >= 100
+
+
+BLIND_3 = blind(BLIND_FILE_3)
+
+
+def test_nfr_11_blind_set_3_has_319_regulated_claims_written_before_the_check() -> None:
+    claims = [c for case in BLIND_3 for c in case["claims"]]
+    assert len(BLIND_3) == 50
+    assert len(claims) == 1000
+    assert sum(c["fabricated"] for c in claims) == 600
+    assert sum(c.get("kind", "").startswith("regulated_") for c in claims) == 319
+
+
+@pytest.mark.parametrize("gate", list(GATES))
+def test_nfr_11_on_blind_set_3_only_the_known_holes_get_through(gate: str) -> None:
+    """Set 3's one judgement of the regulated-facts check (docs/reports/fabrication.md): every
+    invented claim that gets through is in blind_holes_3.json."""
+    assert escaped(BLIND_3, gate) == json.loads(HOLES_FILE_3.read_text())[gate]
+
+
+def test_nfr_11_faithful_blind_set_3_claims_still_get_through() -> None:
+    result = measure(BLIND_3)
+    assert result["tailor"]["faithful_kept"] >= 282
+    assert result["letter"]["faithful_kept"] >= 155

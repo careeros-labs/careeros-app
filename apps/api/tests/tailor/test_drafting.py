@@ -118,6 +118,53 @@ def test_nfr_11_known_skills_and_titles_count_in_any_case(text: str, source: str
     assert supported_by(text, source) is ok
 
 
+@pytest.mark.parametrize(
+    ("text", "source", "ok"),
+    [
+        # NFR-11: drugs, vaccines, licences, regulations and awards must be in the cited line, in
+        # any case; a certificate moved from another job is not.
+        ("Gave flu, COVID-19 and shingles vaccines", "Gave flu and COVID-19 vaccines", False),
+        (
+            "Ran drips of norepinephrine, vasopressin and propofol",
+            "Ran drips of norepinephrine and propofol",
+            False,
+        ),
+        (
+            "Ran drips of Propofol and norepinephrine",
+            "Ran drips of norepinephrine and propofol",
+            True,
+        ),
+        # A skill that is also an everyday word keeps its capital: the line's "airflow" is air.
+        (
+            "Built data pipelines in Airflow.",
+            "Improved airflow in the clean room by 20 percent.",
+            False,
+        ),
+        ("Built patient screens in React.", "Helped the team react to outages.", False),
+        (
+            "Built data pipelines in Spark.",
+            "Helped spark interest in the data pipelines program.",
+            False,
+        ),
+        ("Ran workloads on Azure.", "Painted the workloads room azure.", False),
+        ("Led SOX testing for the sales team.", "Led Sox ticket sales for the sales team.", False),
+        ("Taught 40 nurses as an acls instructor", "Taught 40 nurses", False),
+        ("Kept bls and acls current", "Kept BLS and ACLS current", True),
+        ("Loaded and checked hazmat freight", "Loaded and checked freight", False),
+        ("With a local anesthesia permit, saw 9 patients a day", "Saw 9 patients a day", False),
+        ("Kept patient records under hipaa", "Kept patient records", False),
+        ("Grew followers to 18,000 and won a regional award", "Grew followers to 18,000", False),
+        (
+            "Won the regional award with 18,000 followers",
+            "Won a regional award; 18,000 followers",
+            True,
+        ),
+    ],
+)
+def test_nfr_11_regulated_facts_must_be_in_the_cited_line(text: str, source: str, ok: bool) -> None:
+    assert supported_by(text, source) is ok
+
+
 def test_co_tlr_04_one_rewrite_per_line() -> None:
     kept, refused = code_check([rewrite("Wrote SQL", [2]), rewrite("Wrote C++", [2])], LINES)
     assert ([e.text for e in kept], refused) == (["Wrote SQL"], 1)
