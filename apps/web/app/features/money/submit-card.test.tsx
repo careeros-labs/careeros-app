@@ -149,6 +149,40 @@ describe("Submit card", () => {
     expect(card()).toContain("Work status: Green card holder");
   });
 
+  it("names the current job only after the person turns it on, and records that choice", async () => {
+    const writeText = vi.fn<(text: string) => Promise<void>>(() => Promise.resolve());
+    vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
+    person(PREFERENCES, {
+      current_client: "Client A Bank",
+      employer_of_record: "Ravi Tech LLC",
+      tax_type: "C2C",
+    });
+    const sent = sharing();
+    open();
+    await waitFor(() => expect(card()).toContain("Ravi Kumar"));
+    // Many consultants must not name their client: off each time, card by card.
+    expect(card()).not.toContain("Client A Bank");
+    const box = screen.getByRole("checkbox", {
+      name: "Show my current job on this card (client, who pays me, tax type)",
+    });
+    expect((box as HTMLInputElement).checked).toBe(false);
+
+    fireEvent.click(box);
+    expect(card()).toContain("Current job: Client A Bank · paid by Ravi Tech LLC · C2C");
+    forWhom("Apex Staffing");
+    fireEvent.click(screen.getByRole("button", { name: "Copy card" }));
+
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]?.body).toMatchObject({ grantee: "Apex Staffing", shows_current_job: true });
+  });
+
+  it("offers no current-job line when no confirmed job is current", async () => {
+    person();
+    open();
+    await waitFor(() => expect(card()).toContain("Ravi Kumar"));
+    expect(screen.queryByRole("checkbox", { name: /current job/ })).toBeNull();
+  });
+
   it("copies exactly the card text and sends nothing", async () => {
     const writeText = vi.fn<(text: string) => Promise<void>>(() => Promise.resolve());
     vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });

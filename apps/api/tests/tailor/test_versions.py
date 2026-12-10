@@ -363,3 +363,26 @@ def test_co_tlr_09_consultant_word_file_drops_control_characters_too() -> None:
         "Ran Kafka jobs",
         "Environment: Kafka",
     ]
+
+
+async def test_co_parse_02_a_confirmed_client_settles_the_consultant_heading(
+    pools: Pools, world: World
+) -> None:
+    role = "Bank Systems Analyst, Example Bank, 2021 - 2024"  # a company word in the title
+    lines = (*RESUME[:3], role, *RESUME[4:])
+    with signed_in_client("ravi@example.com", **KEY) as client:
+        s = await setup(client, pools[0], f"Airflow and SQL. End client: {client_name()}.", lines)
+        version = await approved(client, pools, s)
+        url = f"/api/v1/documents/{version['id']}/docx"
+        before = client.get(url, params={"layout": "consultant"})
+        confirmed = client.put(
+            f"/api/v1/resumes/{s.resume_id}/engagements/4", json={"client": "Example Bank"}
+        )
+        after = client.get(url, params={"layout": "consultant"})
+    assert confirmed.status_code == 200, confirmed.text
+    texts = [
+        [p.text for p in docx.Document(io.BytesIO(a.content)).paragraphs] for a in (before, after)
+    ]
+    assert role in texts[0]
+    assert "Example Bank | Bank Systems Analyst | 2021 - 2024" in texts[1]
+    assert role not in texts[1]

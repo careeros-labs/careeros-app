@@ -124,3 +124,44 @@ def test_co_tlr_09_work_authorization_line_only_when_given() -> None:
 def test_co_tlr_09_a_title_word_in_a_company_name_keeps_the_line_as_written() -> None:
     lines = [*RESUME[:3], "SAP FICO, Assistant Bank, 2018-2020", "Ran Kafka jobs"]
     assert layout(lines, [*KNOWN_SKILLS], None)[3] == ("SAP FICO, Assistant Bank, 2018-2020", True)
+
+
+@pytest.mark.parametrize(
+    ("role", "client", "expected"),
+    [
+        # The person confirmed the client (CO-PARSE-02), so a company word in the title is fine.
+        (
+            ["Bank Systems Analyst, Example Bank, 2021 - 2024"],
+            "Example Bank",
+            "Example Bank | Bank Systems Analyst | 2021 - 2024",
+        ),
+        (
+            ["SAP FICO Consultant, Assistant Bank, 2018-2020"],
+            "assistant bank",
+            "Assistant Bank | SAP FICO Consultant | 2018-2020",
+        ),
+        # Still never a guess: the other piece must name a role, and the client must be written.
+        (["Example Health, Vendor Y Staffing, 2021 - 2024"], "Example Health", None),
+        (["Bank Systems Analyst, Example Bank, 2021 - 2024"], "Other Bank", None),
+    ],
+    ids=["company-word-in-title", "two-title-words", "no-role-piece", "client-not-written"],
+)
+def test_co_parse_02_a_confirmed_client_settles_which_piece_is_the_client(
+    role: list[str], client: str, expected: str | None
+) -> None:
+    assert heading(role, client) == expected
+
+
+def test_co_parse_02_layout_takes_confirmed_clients_by_the_job_line() -> None:
+    resume = [
+        "Ravi Kumar",
+        "Experience",
+        "Bank Systems Analyst, Example Bank, 2021 - 2024",
+        "- Built",
+    ]
+    plain = layout(resume, [], None)
+    known = layout(
+        resume, [], None, {"Bank Systems Analyst, Example Bank, 2021 - 2024": "Example Bank"}
+    )
+    assert ("Bank Systems Analyst, Example Bank, 2021 - 2024", True) in plain
+    assert ("Example Bank | Bank Systems Analyst | 2021 - 2024", True) in known

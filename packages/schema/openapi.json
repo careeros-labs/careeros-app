@@ -1158,6 +1158,30 @@
             ],
             "title": "Available From"
           },
+          "current_client": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The client of the one job the person confirmed whose line says Present (CO-PARSE-02); never guessed",
+            "title": "Current Client"
+          },
+          "employer_of_record": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who pays the person on that job, as they confirmed it",
+            "title": "Employer Of Record"
+          },
           "highlights": {
             "description": "At most 3, from case studies with confirmed sources",
             "items": {
@@ -1232,6 +1256,18 @@
             },
             "title": "Skills",
             "type": "array"
+          },
+          "tax_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "W2, C2C or 1099 on that job",
+            "title": "Tax Type"
           },
           "title": {
             "anyOf": [
@@ -12722,6 +12758,12 @@
             ],
             "title": "How",
             "type": "string"
+          },
+          "shows_current_job": {
+            "default": false,
+            "description": "The card also names the current client, employer of record and tax type (CO-PARSE-02); off unless the person ticks it, as many must not name their client",
+            "title": "Shows Current Job",
+            "type": "boolean"
           }
         },
         "required": [
@@ -12798,6 +12840,11 @@
             "format": "date-time",
             "title": "Shared At",
             "type": "string"
+          },
+          "shows_current_job": {
+            "default": false,
+            "title": "Shows Current Job",
+            "type": "boolean"
           },
           "withdrawn_at": {
             "anyOf": [
