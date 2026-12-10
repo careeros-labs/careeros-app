@@ -14,12 +14,25 @@ from careeros_api.profile import answers
 from careeros_api.profile.schemas import EngagementIn, FormQuestion, MatchItem
 
 _DIRECT_TAX = {"w2", None}
-# "Have you worked for TechVendor Inc?": the company the question names, when it names one.
+# "Have you worked for TechVendor Inc?": ANY words after "worked for/at/by/with" or "employed
+# at/by" name a company ("google", "iRobot" too), unless they only mean this company.
 _NAMED = re.compile(
-    r"\b(?:worked|employed)\s+(?:for|at|by|with)\s+([A-Z][\w&.,' -]{1,80}?)"
-    r"\s*(?:\?|$|\bbefore\b|\bin\b)"
+    r"\b(?:worked|employed)\s+(?:for|at|by|with)\s+(.{1,80}?)"
+    r"\s*(?:\?|$|\(|\bbefore\b|\bin\b|\bor\b|\bpreviously\b|\bever\b)",
+    re.IGNORECASE,
 )
-_THIS = {"this company", "us", "our company", "this employer", "the company"}
+_THIS = {
+    "us",
+    "here",
+    "this company",
+    "our company",
+    "the company",
+    "this employer",
+    "this organization",
+    "this organisation",
+    "our organization",
+    "the organization",
+}
 
 
 def worked_before(
@@ -32,8 +45,8 @@ def worked_before(
     """`poster`: the job's own company; `client`: the end client its posting names (as written);
     `entries`: (line, confirmed entry)."""
     named = _named(question.text)
-    if named and poster and norm_company(named) != norm_company(poster):
-        poster = None  # the question asks about another company: never filled for it
+    if named and not (poster and norm_company(named) == norm_company(poster)):
+        poster = None  # it names a company that is not this one (or not surely): never filled
     for line, e in entries:
         eor = e.employer_of_record
         if not (eor and e.tax_type in _DIRECT_TAX and not e.vendor):

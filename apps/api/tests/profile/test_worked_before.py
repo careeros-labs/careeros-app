@@ -158,3 +158,55 @@ def test_co_ans_06_a_saved_answer_is_kept_and_only_gets_a_check() -> None:
     assert (item.status, item.value) == ("filled", "No")
     assert item.proof is not None
     assert item.proof.startswith("Check:")
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Have you previously worked for google?",
+        "Were you ever employed at iRobot?",
+        "Have you worked with eBay before?",
+        "Have you ever worked for n8n in any role?",
+    ],
+)
+def test_co_ans_06_any_other_company_name_is_never_filled(text: str) -> None:
+    from careeros_api.profile.schemas import EngagementIn, FormQuestion, MatchItem
+    from careeros_api.profile.worked_before import worked_before
+
+    q = FormQuestion(text=text, field_type="radio", options=["Yes", "No"])
+    base = MatchItem(
+        key="worked_here_before",
+        status="needs_answer",
+        value=None,
+        legal=False,
+        reason="never_filled",
+    )
+    entry = [(4, EngagementIn(employer_of_record="Acme Corp", tax_type="w2"))]
+    assert worked_before(base, q, "Acme Corp", None, entry).status == "needs_answer"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Have you previously worked for Acme Corp?",
+        "Have you worked for us before?",
+        "Have you ever worked for this company before?",
+        "Were you employed by Acme Corporation?",
+        "Previously employed here? (Acme Corp, LLC)",
+        "Have you worked for Acme Corp or any of its subsidiaries?",
+    ],
+)
+def test_co_ans_06_this_company_by_any_name_is_filled(text: str) -> None:
+    from careeros_api.profile.schemas import EngagementIn, FormQuestion, MatchItem
+    from careeros_api.profile.worked_before import worked_before
+
+    q = FormQuestion(text=text, field_type="radio", options=["Yes", "No"])
+    base = MatchItem(
+        key="worked_here_before",
+        status="needs_answer",
+        value=None,
+        legal=False,
+        reason="never_filled",
+    )
+    entry = [(4, EngagementIn(employer_of_record="Acme Corp", tax_type="w2"))]
+    assert worked_before(base, q, "Acme Corp", None, entry).value == "Yes"
