@@ -1,11 +1,10 @@
 """Skill synonyms and one-way implied skills (rules/skill_synonyms.json).
 Ported from the old CareerOS tests/jobs/test_skill_synonyms.py. Fictional text only."""
 
-import time
-
 import pytest
 
 from careeros_api.matching.skills import mentions, synonyms
+from tests.support.timing import best_cpu_seconds
 
 
 @pytest.mark.parametrize(
@@ -61,7 +60,4 @@ def test_co_ing_12_rules_file_shape() -> None:
     "text", ["postgres " * 22_000, "a" * 200_000, "Go. " * 50_000, " " * 199_999 + "Go"]
 )
 def test_co_ing_12_hostile_long_text_is_fast(skill: str, text: str) -> None:
-    # CPU time, not wall time: a busy machine must not fail this; slow backtracking still does.
-    started = time.process_time()
-    mentions(skill, text)
-    assert time.process_time() - started < 0.5
+    assert best_cpu_seconds(lambda: mentions(skill, text)) < 0.5
