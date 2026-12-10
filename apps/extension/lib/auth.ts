@@ -225,11 +225,15 @@ export function createAuth(deps: AuthDeps) {
   const validAccess = () =>
     access && Date.now() < access.expiresAt - EARLY_MS ? Promise.resolve(access) : refreshOnce();
 
-  async function withToken(path: string, used: Access, json: unknown): Promise<Response> {
+  async function withToken(
+    path: string,
+    used: Access,
+    json: unknown,
+    method: string,
+  ): Promise<Response> {
     const headers: Record<string, string> = { Authorization: `${used.type} ${used.token}` };
     // A new proof for every request, a retry included: the server refuses one it has seen.
     if (isDpop(used.type)) {
-      const method = json === undefined ? "GET" : "POST";
       const url = `${deps.api}${path}`;
       headers["DPoP"] = await dpopProof(await keyPair(), method, url, used.token);
     }
@@ -238,7 +242,7 @@ export function createAuth(deps: AuthDeps) {
       json === undefined
         ? { headers }
         : {
-            method: "POST",
+            method,
             headers: { ...headers, "Content-Type": "application/json" },
             body: JSON.stringify(json),
           },
@@ -249,13 +253,18 @@ export function createAuth(deps: AuthDeps) {
    * A request to the API with the access token: a GET, or a JSON POST when `json` is given.
    * On a 401 it refreshes and tries once more; a second 401 ends the sign-in.
    */
-  async function apiFetch(path: string, json?: unknown): Promise<Response> {
+  /** GET without `json`; POST with it, unless `method` says PUT. */
+  async function apiFetch(
+    path: string,
+    json?: unknown,
+    method = json === undefined ? "GET" : "POST",
+  ): Promise<Response> {
     const used = await validAccess();
-    const first = await withToken(path, used, json);
+    const first = await withToken(path, used, json, method);
     if (first.status !== 401) return first;
     // Another request may have refreshed already; only throw away the token that failed.
     if (access === used) access = null;
-    const second = await withToken(path, await validAccess(), json);
+    const second = await withToken(path, await validAccess(), json, method);
     if (second.status !== 401) return second;
     await forget();
     throw new SignInError(MESSAGES.ended);
