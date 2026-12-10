@@ -8,7 +8,10 @@ from careeros_api.status.schemas import H1bGraceOut
 GRACE_DAYS = 60
 
 
-def grace(last_work_day: date, i94_end: date | None, today: date) -> H1bGraceOut:
+def grace(last_work_day: date, i94_end: date | None, today: date) -> H1bGraceOut | None:
+    """None when the last work day is still ahead: work has not ended, so there is no clock."""
+    if last_work_day > today:
+        return None
     ends_on = last_work_day + timedelta(days=GRACE_DAYS)
     if i94_end is not None:
         ends_on = min(ends_on, i94_end)

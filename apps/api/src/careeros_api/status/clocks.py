@@ -108,7 +108,8 @@ async def status(pool: AsyncConnectionPool, kek: Kek, who: Principal) -> StatusO
     if prefs and prefs.work_status == "h1b" and prefs.h1b_last_work_day:
         rule = rules()["h1b_grace"]
         h1b = grace(prefs.h1b_last_work_day, prefs.h1b_i94_end, datetime.now(UTC).date())
-        h1b = h1b.model_copy(update={"note": rule["note"], "source": rule["source"]})
+        if h1b:
+            h1b = h1b.model_copy(update={"note": rule["note"], "source": rule["source"]})
     checked = date.fromisoformat(rules()["checked"])
     return StatusOut(
         clocks=clocks,
