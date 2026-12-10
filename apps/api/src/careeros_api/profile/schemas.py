@@ -293,6 +293,15 @@ class MatchItem(BaseModel):
     reason: (
         Literal["unknown_question", "never_filled", "no_saved_answer", "no_matching_option"] | None
     )
+    # CO-ANS-09: a saved legal answer the person has not confirmed for 90 days (or since a new
+    # work status); it is not used until they tap "still true" (confirmLegalCore).
+    needs_reconfirm: bool = False
+
+
+class LegalReconfirmOut(BaseModel):
+    """The legal facts waiting for "still true", as plain questions; empty when all are fresh."""
+
+    items: list[str]
 
 
 class MatchOut(BaseModel):

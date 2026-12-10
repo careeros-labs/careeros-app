@@ -39,9 +39,11 @@ export function BridgeWork() {
           </ul>
         ) : (
           <p>
-            {data.work_status_set
-              ? "No saved contract, temporary or part-time job passes all your choices right now."
-              : "Add your work status in your profile first. CareerOS never guesses it."}
+            {data.legal_reconfirm_due
+              ? "Your work status waits for you to tap Still true on Today. Until then nothing shows here."
+              : data.work_status_set
+                ? "No saved contract, temporary or part-time job passes all your choices right now."
+                : "Add your work status in your profile first. CareerOS never guesses it."}
           </p>
         )}
         <p className="text-small text-muted">{data.note}</p>

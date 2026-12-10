@@ -86,6 +86,11 @@ class PrepareOut(BaseModel):
     still_looking_due: bool = Field(
         default=False, description="Stopped as paused until 'still looking?' is answered"
     )
+    legal_reconfirm_due: bool = Field(
+        default=False,
+        description="Stopped as paused until the person confirms their legal answers are still"
+        " true (CO-ANS-09, confirmLegalCore)",
+    )
 
 
 class RunUpdateIn(BaseModel):

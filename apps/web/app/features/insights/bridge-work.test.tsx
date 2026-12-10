@@ -44,6 +44,16 @@ describe("Bridge work", () => {
     ).toBeTruthy();
   });
 
+  it("says the saved work status waits for Still true, instead of asking to set it", async () => {
+    fake({ items: [], work_status_set: true, legal_reconfirm_due: true, note: NOTE });
+    open();
+    expect(
+      await screen.findByText(
+        "Your work status waits for you to tap Still true on Today. Until then nothing shows here.",
+      ),
+    ).toBeTruthy();
+  });
+
   it("says so when nothing passes", async () => {
     fake({ items: [], work_status_set: true, note: NOTE });
     open();
