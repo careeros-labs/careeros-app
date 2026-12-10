@@ -57,10 +57,11 @@ def _signals(row: dict[str, Any], prefs: dict[str, Any] | None) -> dict[str, str
     card = job_card(row, None, prefs)
     sponsorship = (row["facts"].get("sponsorship") or {}).get("value")
     return {
-        "fit": card.fit.label
-        if card.fit
-        else "not_open"
+        # A not-open job keeps a capped Low fit, so its own group is checked first.
+        "fit": "not_open"
         if card.open_to_you and card.open_to_you.state == "not_open"
+        else card.fit.label
+        if card.fit
         else "none",
         "sponsorship": sponsorship if sponsorship in WORDS["sponsorship"] else "unknown",
         "poster": card.company.kind if card.company else "unknown",
