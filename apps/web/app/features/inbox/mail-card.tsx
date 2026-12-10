@@ -153,8 +153,10 @@ export function MailCard({
               </p>
             )}
             <p className="text-muted">
-              From <bdi>{mail.from_address}</bdi>
+              {mail.direction === "sent" ? "To" : "From"} <bdi>{mail.from_address}</bdi>
               {mail.reason && ` · ${mail.reason}`}
+              {mail.last_contact_at !== mail.received_at &&
+                ` · Last contact ${shownTime(mail.last_contact_at)}`}
             </p>
             {app && <p>Stage: {STAGE_LABELS[app.stage]}</p>}
           </div>
