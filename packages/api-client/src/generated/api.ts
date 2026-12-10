@@ -921,6 +921,26 @@ export interface MyApplication {
   stage: MyApplicationStage;
 }
 
+export type OpenToYouOutState = typeof OpenToYouOutState[keyof typeof OpenToYouOutState];
+
+
+export const OpenToYouOutState = {
+  open: 'open',
+  check: 'check',
+  not_open: 'not_open',
+} as const;
+
+/**
+ * Can YOU take this job, from your saved work status and the posting's own words (the same
+ * rules as the fit's eligibility part; general information, never legal advice). Absent when you
+ * have not saved a work status.
+ */
+export interface OpenToYouOut {
+  quote: string | null;
+  reason: string;
+  state: OpenToYouOutState;
+}
+
 export type PassedOutReason = typeof PassedOutReason[keyof typeof PassedOutReason] | null;
 
 
@@ -1091,6 +1111,7 @@ export interface JobCard {
   level: LevelFact;
   locations: string[];
   my_application: MyApplication | null;
+  open_to_you?: OpenToYouOut | null;
   passed?: PassedOut | null;
   pay: PayOut | null;
   posted_at: string | null;
@@ -3054,6 +3075,7 @@ export interface JobDetail {
   level: LevelFact;
   locations: string[];
   my_application: MyApplication | null;
+  open_to_you?: OpenToYouOut | null;
   passed?: PassedOut | null;
   pay: PayOut | null;
   posted_at: string | null;
@@ -3177,6 +3199,8 @@ export interface JobRubricOut {
 export interface JobSearchOut {
   /** Jobs that match, counted up to 1,000: 1,000 means that many or more. */
   approx_total: number;
+  /** With hide_not_open: jobs left out because they are not open to your work status, found among the newest 1,000 matches only (a lower bound). 0 otherwise. */
+  hidden_not_open?: number;
   items: JobCard[];
   next_cursor: string | null;
 }
@@ -6424,6 +6448,8 @@ export type SearchJobsParams = {
   hide_ghost?: boolean;
   /** Hide jobs you already applied to */
   hide_applied?: boolean;
+  /** Hide jobs whose posting clearly refuses your work status (open_to_you not_open); needs a saved work status. JobSearchOut.hidden_not_open counts them among the newest 1,000 matches (a lower bound). */
+  hide_not_open?: boolean;
   /** last_visit: only jobs first seen after you last looked at the jobs list before this visit (the `since` of visitJobs); none on a first visit. */
   since?: 'last_visit' | null;
   /** newest (the default): newest first. quality: best job quality first (JobCard.quality.score), then newest, among the newest 1,000 jobs that match; a page link from one sort does not work in the other. */

@@ -63,6 +63,8 @@ def check(card: JobCard, prefs: dict[str, Any] | None) -> tuple[bool, str]:
         return False, "Not in a place you chose."
     if "pay" in parts and parts["pay"].status == "miss":
         return False, parts["pay"].text
+    if card.open_to_you and card.open_to_you.state == "not_open":  # a not_open card has no fit
+        return False, card.open_to_you.reason
     if not prefs.get("work_status") or "eligibility" not in parts:
         return False, "Set your work status first; CareerOS does not guess it."
     if parts["eligibility"].status != "match":

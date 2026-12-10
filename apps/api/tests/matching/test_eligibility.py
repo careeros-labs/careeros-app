@@ -278,10 +278,9 @@ async def test_job_cards_read_the_postings_citizenship_limit(
         cards = client.get("/api/v1/jobs/search", params={"q": marker}).json()["items"]
     assert saved.json()["work_status"] == "green_card"
     java = next(card for card in cards if card["title"].startswith("Java Developer"))
-    by_fact = {reason["fact"]: reason for reason in java["fit"]["reasons"]}
-    assert by_fact["eligibility"]["status"] == "miss"
-    assert "US citizens only" in by_fact["eligibility"]["text"]
-    assert java["fit"]["score"] <= 40
+    assert java["open_to_you"]["state"] == "not_open"  # no score for a job you cannot take
+    assert "US citizens only" in java["open_to_you"]["reason"]
+    assert java["fit"] is None
 
 
 @pytest.mark.parametrize(

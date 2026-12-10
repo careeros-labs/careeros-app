@@ -7536,6 +7536,16 @@
               }
             ]
           },
+          "open_to_you": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OpenToYouOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "passed": {
             "anyOf": [
               {
@@ -7761,6 +7771,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/MyApplication"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "open_to_you": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OpenToYouOut"
               },
               {
                 "type": "null"
@@ -8059,6 +8079,12 @@
           "approx_total": {
             "description": "Jobs that match, counted up to 1,000: 1,000 means that many or more.",
             "title": "Approx Total",
+            "type": "integer"
+          },
+          "hidden_not_open": {
+            "default": 0,
+            "description": "With hide_not_open: jobs left out because they are not open to your work status, found among the newest 1,000 matches only (a lower bound). 0 otherwise.",
+            "title": "Hidden Not Open",
             "type": "integer"
           },
           "items": {
@@ -10247,6 +10273,42 @@
           "yearly_value"
         ],
         "title": "OfferValue",
+        "type": "object"
+      },
+      "OpenToYouOut": {
+        "description": "Can YOU take this job, from your saved work status and the posting's own words (the same\nrules as the fit's eligibility part; general information, never legal advice). Absent when you\nhave not saved a work status.",
+        "properties": {
+          "quote": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quote"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "open",
+              "check",
+              "not_open"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "reason",
+          "quote"
+        ],
+        "title": "OpenToYouOut",
         "type": "object"
       },
       "OpeningCopyOut": {
@@ -29113,6 +29175,18 @@
               "default": false,
               "description": "Hide jobs you already applied to",
               "title": "Hide Applied",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Hide jobs whose posting clearly refuses your work status (open_to_you not_open); needs a saved work status. JobSearchOut.hidden_not_open counts them among the newest 1,000 matches (a lower bound).",
+            "in": "query",
+            "name": "hide_not_open",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Hide jobs whose posting clearly refuses your work status (open_to_you not_open); needs a saved work status. JobSearchOut.hidden_not_open counts them among the newest 1,000 matches (a lower bound).",
+              "title": "Hide Not Open",
               "type": "boolean"
             }
           },

@@ -89,6 +89,14 @@ async def search_jobs(
         bool, Query(description="Hide likely ghost jobs (talent pools, general applications)")
     ] = False,
     hide_applied: Annotated[bool, Query(description="Hide jobs you already applied to")] = False,
+    hide_not_open: Annotated[
+        bool,
+        Query(
+            description="Hide jobs whose posting clearly refuses your work status (open_to_you"
+            " not_open); needs a saved work status. JobSearchOut.hidden_not_open counts them among"
+            f" the newest {COUNT_CAP:,} matches (a lower bound)."
+        ),
+    ] = False,
     since: Annotated[
         Since | None,
         Query(
@@ -122,6 +130,7 @@ async def search_jobs(
         hide_staffing=hide_staffing,
         hide_ghost=hide_ghost,
         hide_applied=hide_applied,
+        hide_not_open=hide_not_open,
     )
     return await service.search(
         _pool(request),
