@@ -24,7 +24,7 @@ Example: a table holds 1 bad row. The migration's `count(*)` returns **0**, a fo
 |---|---|---|---|---|
 | 0018 | `jobs_requisition_fkey`: a job's `requisition_id` points at a real requisition | 0004 | **Yes** | **No.** 0016 added the column empty and the key at the same time, so every later value was checked on insert. Nothing old could break it. |
 | 0018 | `jobs_private_never_grouped` (CHECK) | 0004 | No | No: CHECK constraints are not blind. |
-| 0019 | `interview_rounds_application_workspace_fkey`: a round sits in the same workspace as its application | 0017 | **Yes** | **Yes, in theory:** rounds saved between 0017 and 0018 were never checked. The test seeds one such round and shows 0019 marked the key valid. |
+| 0019 | `interview_rounds_application_workspace_fkey`: a round sits in the same workspace as its application | 0017 | **Yes** | **Was possible, now closed:** rounds saved between 0017 and 0018 were never checked (the test seeds one and shows 0019 marked the key valid). 0163 (#272) then validated `interview_rounds_application_person_fkey` on (application, workspace, person) **with FORCE off**, so any such round would have stopped it; it ran clean on the owner's live database on 10 Dec. |
 | 0021, 0111, 0137, 0142 | CHECK constraints | — | No | No. |
 | 0042 | `mail_messages_application_workspace_fkey` | 0040 | **Yes** | **No.** The column was new and all empty when it was validated. |
 | 0119 | `jobs_captured_by_fkey` and the backfill of `captured_by` | 0004 | No | No: 0119 switches FORCE off for that transaction, as it should. |
@@ -47,7 +47,7 @@ Run it as a superuser, so row security hides nothing:
 psql -X -v ON_ERROR_STOP=1 -d careeros -f tools/revalidate_constraints.sql
 ```
 
-Every `broken_rows` should be **0**. The only realistic non-zero is `interview_rounds_application_workspace_fkey`, which counts rounds from before 0018. If a count is above 0, fix those rows before trusting the key. This audit did **not** run the script on any real database.
+Every `broken_rows` should be **0**. The one known exposure (0019) is already closed on the owner's database by 0163, so running the script is optional: a full re-check of all the other links. It refuses to start unless it runs as a superuser or a BYPASSRLS role, and it limits each run to 10 minutes; run it off-peak. If a count is above 0, fix those rows before trusting the key. This audit did **not** run the script on any real database.
 
 Two constraints are left `NOT VALID` **on purpose** and show in part 2: `resumes_plain_or_sealed` and `profile_facts_sealed_value_is_null` (0011). Rows from before encryption stay plain until `worker_main encrypt-existing` seals them; a migration cannot, because SQL has no key.
 

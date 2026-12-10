@@ -5,7 +5,8 @@
 -- marked valid without looking. CHECK constraints are not affected (Postgres reads the table
 -- itself for them). See docs/reports/migration-blind-checks.md.
 --
--- Run it as a superuser, so row security hides nothing:
+-- Run it as a superuser (or a BYPASSRLS role), so row security hides nothing; it stops at once
+-- otherwise, because every count would read 0. Run it off-peak: each count reads a whole table.
 --   psql -X -v ON_ERROR_STOP=1 -d careeros -f tools/revalidate_constraints.sql
 -- It prints counts only, never row contents, and changes nothing: the transaction is read-only
 -- (any write would fail) and is rolled back at the end.
@@ -15,6 +16,16 @@
 -- be 0. A row above 0 is a link a migration let through; fix the data before trusting the key.
 
 BEGIN READ ONLY;
+-- One statement counts every key; it stops after 10 minutes, and waits at most 5 s for a lock.
+SET LOCAL statement_timeout = '10min';
+SET LOCAL lock_timeout = '5s';
+
+DO $$
+BEGIN
+  IF NOT (SELECT rolsuper OR rolbypassrls FROM pg_roles WHERE rolname = current_user) THEN
+    RAISE EXCEPTION 'run as a superuser or a BYPASSRLS role, or every count reads 0';
+  END IF;
+END $$;
 
 -- revalidate: foreign keys
 SELECT * FROM (

@@ -11,6 +11,7 @@ from typing import Any
 from uuid import uuid7
 
 import psycopg
+import pytest
 from alembic import command
 from alembic.config import Config
 from psycopg import sql
@@ -129,3 +130,12 @@ def test_the_revalidate_script_finds_nothing_on_a_clean_database_and_changes_not
     text = SCRIPT.read_text()
     assert "BEGIN READ ONLY;" in text
     assert text.rstrip().endswith("ROLLBACK;")
+
+
+def test_the_revalidate_script_refuses_a_role_that_row_security_hides_rows_from(
+    admin_db: str,
+) -> None:
+    with psycopg.connect(admin_db, autocommit=True) as conn:
+        conn.execute("SET ROLE careeros_owner")
+        with pytest.raises(psycopg.errors.RaiseException, match="superuser or a BYPASSRLS role"):
+            conn.execute(SCRIPT.read_text().encode())
