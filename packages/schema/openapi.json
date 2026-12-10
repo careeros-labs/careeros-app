@@ -22243,7 +22243,7 @@
     },
     "/api/v1/applications/{application_id}/vendor-resume-check": {
       "post": {
-        "description": "The vendor's copy of your resume (PDF or DOCX up to 10 MB), compared with the version you\nsent for this job (or `version_id`): lines they added, dates and titles they changed, jobs\nleft out. Rules only; the file is read and forgotten, never stored. 422 when no version is\nlinked and none is given.",
+        "description": "The vendor's copy of your resume (PDF or DOCX up to 10 MB), compared with `version_id`,\nelse with the newest version you sent or approved for this job: lines they added, dates and\ntitles they changed, jobs left out. Rules only; the file is read and forgotten, never stored.\n422 when no version is given and none is linked.",
         "operationId": "checkVendorResume",
         "parameters": [
           {

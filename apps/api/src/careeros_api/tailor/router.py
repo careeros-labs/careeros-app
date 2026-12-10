@@ -217,10 +217,10 @@ async def check_vendor_resume(
     request: Request,
     version_id: Annotated[UUID | None, Form()] = None,
 ) -> VendorResumeCheckOut:
-    """The vendor's copy of your resume (PDF or DOCX up to 10 MB), compared with the version you
-    sent for this job (or `version_id`): lines they added, dates and titles they changed, jobs
-    left out. Rules only; the file is read and forgotten, never stored. 422 when no version is
-    linked and none is given."""
+    """The vendor's copy of your resume (PDF or DOCX up to 10 MB), compared with `version_id`,
+    else with the newest version you sent or approved for this job: lines they added, dates and
+    titles they changed, jobs left out. Rules only; the file is read and forgotten, never stored.
+    422 when no version is given and none is linked."""
     body = await file.read(MAX_UPLOAD + 1)
     if len(body) > MAX_UPLOAD:
         raise PayloadTooLargeError(limit=MAX_UPLOAD)

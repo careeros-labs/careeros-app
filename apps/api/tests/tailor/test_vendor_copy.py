@@ -3,7 +3,6 @@ the person sent: added skill lines with their proof, changed dates, changed or r
 Rules only, and the vendor's file is never kept. Fictional people and files only."""
 
 import time
-from datetime import date
 from typing import Any
 from uuid import uuid7
 
@@ -23,7 +22,6 @@ from tests.tailor.test_versions import approved, client_name, job
 pytestmark = pytest.mark.anyio
 
 Pools = tuple[AsyncConnectionPool, AsyncConnectionPool, AsyncConnectionPool]
-TODAY = date(2026, 12, 10)
 SENT = [
     "Ravi Kumar",
     "ravi@example.com | 555-0100",
@@ -36,6 +34,7 @@ SENT = [
     "Python, SQL, Airflow, Postgres",
 ]
 LEVELS = {"airflow": "proven", "docker": "mentioned"}
+SKILLS = ["Kubernetes", "Docker", "Airflow", "Python"]
 
 
 def proof(skill: str) -> Any:
@@ -43,7 +42,7 @@ def proof(skill: str) -> Any:
 
 
 def check(vendor: list[str]) -> Any:
-    return vendor_copy.compare(SENT, vendor, proof, ["Kubernetes", "Docker", "Airflow"], TODAY)
+    return vendor_copy.compare(SENT, vendor, proof, SKILLS)
 
 
 def test_n2_layout_and_wording_only_shows_nothing() -> None:
@@ -111,6 +110,122 @@ def test_n2_hostile_text_is_fast_and_cut_short() -> None:
     assert time.process_time() - started < 0.5
     assert found.partial is True
     assert len(found.added) <= vendor_copy.MAX_ADDED
+    started = time.process_time()
+    found = vendor_copy.compare(
+        ["Example Bank 2010 - 2011"] * 1600, ["2010 - 2011"] * 4000, proof, SKILLS
+    )
+    assert time.process_time() - started < 0.5
+    assert len(found.roles_changed) <= vendor_copy.MAX_ADDED
+
+
+LINA = [
+    "Lina Example",
+    "lina@example.com",
+    "Experience",
+    "Senior Engineer",
+    "Example Bank",
+    "Jan 2019 - Dec 2023",
+    "Software Engineer",
+    "Example Shop",
+    "2016 - 2019",
+    "Skills",
+    "Python, SQL",
+]
+LAYOUTS = {
+    "company, then title and dates": [
+        "Lina Example",
+        "Experience",
+        "Example Bank",
+        "Senior Engineer, Jan 2019 - Dec 2023",
+        "Example Shop",
+        "Software Engineer, 2016 - 2019",
+    ],
+    "company, city and dates, then title": [
+        "Lina Example",
+        "Experience",
+        "Example Bank | Dallas | Jan 2019 - Dec 2023",
+        "Senior Engineer",
+        "Built nightly data pipelines for reporting",
+        "Example Shop | Austin | 2016 - 2019",
+        "Software Engineer",
+        "Built the store's order services",
+    ],
+    "company, city, title, dates": [
+        "Lina Example",
+        "Experience",
+        "Example Bank",
+        "Dallas",
+        "Senior Engineer",
+        "Jan 2019 - Dec 2023",
+        "Example Shop",
+        "Austin",
+        "Software Engineer",
+        "2016 - 2019",
+    ],
+    "two jobs in one city": [
+        "Professional Experience",
+        "Example Bank, Dallas, Jan 2019 - Dec 2023",
+        "Senior Engineer",
+        "Example Shop, Dallas, 2016 - 2019",
+        "Software Engineer",
+    ],
+}
+
+
+@pytest.mark.parametrize("layout", LAYOUTS)
+def test_n2_common_vendor_layouts_show_no_false_job_and_no_moved_dates(layout: str) -> None:
+    found = vendor_copy.compare(LINA, LAYOUTS[layout], proof, SKILLS)
+    assert (found.added, found.dates_changed, found.roles_changed) == ([], [], [])
+    assert found.draft is None
+
+
+def test_n2_dates_changed_on_one_job_stay_on_that_job() -> None:
+    vendor = [
+        line.replace("Jan 2019", "Jan 2018") for line in LAYOUTS["company, city, title, dates"]
+    ]
+    found = vendor_copy.compare(LINA, vendor, proof, SKILLS)
+    assert [(d.employer, d.yours, d.theirs) for d in found.dates_changed] == [
+        ("Example Bank", "2019-01 to 2023-12", "2018-01 to 2023-12")
+    ]
+    assert found.roles_changed == []
+
+
+def test_n2_a_job_left_out_is_named_by_its_employer_not_its_city() -> None:
+    sent = LAYOUTS["two jobs in one city"]
+    found = vendor_copy.compare(sent, sent[:3], proof, SKILLS)
+    assert found.roles_changed == ["Example Shop is in your resume but not in the vendor's copy."]
+    assert found.dates_changed == []
+
+
+def test_n2_years_count_per_skill() -> None:
+    sent = [*SENT, "8 years of software experience, 2 years with Python"]
+    vendor = [*sent, "8 years of Python."]
+    found = vendor_copy.compare(sent, vendor, proof, SKILLS)
+    assert [(a.text, a.skills) for a in found.added] == [("8 years of Python.", ["Python"])]
+
+
+def test_n2_long_lines_are_read_whole() -> None:
+    long = "Ran the data platform team " + "and its many reports " * 20
+    sent = [*SENT, long + "on Kubernetes"]
+    vendor = [*SENT, long + "on Kubernetes", long + "with Docker, 6 years"]
+    found = vendor_copy.compare(sent, vendor, proof, SKILLS)
+    assert [(a.skills, a.evidence) for a in found.added] == [(["Docker"], "mentioned")]
+    assert len(found.added[0].text) == vendor_copy.MAX_LINE
+    assert found.partial is False
+
+
+def test_n2_nothing_is_flagged_as_added_when_the_sent_version_was_cut() -> None:
+    sent = [*SENT, *(["Kept the nightly jobs running"] * 2000)]
+    found = vendor_copy.compare(sent, [*SENT, "Kubernetes, 5 years"], proof, SKILLS)
+    assert (found.added, found.partial) == ([], True)
+
+
+def test_n2_lists_and_draft_are_capped() -> None:
+    fake = [f"Engineer, Example Co {n}, 2010 - 2011" for n in range(13000)]
+    found = vendor_copy.compare(SENT, [*SENT[:7], *fake], proof, SKILLS)
+    assert 0 < len(found.roles_changed) <= vendor_copy.MAX_ADDED
+    asks = [line for line in (found.draft or "").splitlines() if line.startswith("- ")]
+    assert 0 < len(asks) <= vendor_copy.MAX_ADDED
 
 
 # --- the endpoint, end to end ---------------------------------------------------------------
@@ -201,3 +316,47 @@ async def test_n2_owner_checks_sign_in_csrf_and_no_version(pools: Pools, world: 
     assert no_csrf.json()["error"]["code"] == "csrf_failed"
     assert signed_out.status_code == 401
     assert (theirs.status_code, their_version.status_code, missing.status_code) == (404, 404, 404)
+
+
+async def test_h7_a_teammates_application_and_version_are_never_used(
+    pools: Pools, world: World, admin_db: str
+) -> None:
+    """Sam shares Ravi's workspace (made by the admin; every workspace is personal today)."""
+    file = {"file": ("v.docx", as_docx(VENDOR), "x/y")}
+    with signed_in_client("sam@example.com", **KEY):
+        pass  # Sam exists as a person
+    with signed_in_client("ravi@example.com", **KEY) as client:
+        s = await job(client, pools, client_name())
+        version = await approved(client, pools, s)
+        s2 = await job(client, pools, client_name())
+        mine = client.post("/api/v1/applications", json={"job_id": s2.job_id}).json()
+    with psycopg.connect(admin_db, autocommit=True) as conn:
+        sam = conn.execute("SELECT id FROM users WHERE email = 'sam@example.com'").fetchone()
+        assert sam is not None
+        where = (world.ravi.workspace_id, sam[0])
+        app = conn.execute(
+            "INSERT INTO applications (workspace_id, user_id, job_id) VALUES (%s, %s, %s)"
+            " RETURNING id",
+            (*where, s.job_id),
+        ).fetchone()
+        # Sam's sent resume for the job of Ravi's application (a copy of Ravi's version's row).
+        doc = conn.execute(
+            "INSERT INTO documents (workspace_id, user_id, job_id, resume_id, kind, status,"
+            " fact_check, lines_enc, prompt_version) SELECT %s, %s, %s, resume_id, kind, 'sent',"
+            " fact_check, lines_enc, prompt_version FROM documents WHERE id = %s RETURNING id",
+            (*where, s2.job_id, version["id"]),
+        ).fetchone()
+        assert app is not None
+        assert doc is not None
+        try:
+            with signed_in_client("ravi@example.com", **KEY) as client:
+                their_app = client.post(url(str(app[0])), files=file)
+                their_version = client.post(
+                    url(mine["id"]), files=file, data={"version_id": str(doc[0])}
+                )
+                no_fallback = client.post(url(mine["id"]), files=file)
+        finally:
+            conn.execute("DELETE FROM documents WHERE id = %s", (doc[0],))
+            conn.execute("DELETE FROM applications WHERE id = %s", (app[0],))
+    assert (their_app.status_code, their_version.status_code) == (404, 404)
+    assert no_fallback.status_code == 422, no_fallback.text

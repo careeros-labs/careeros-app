@@ -4,8 +4,9 @@ bank's proof), changed dates and titles, and jobs left out or added. Re-wording 
 not shown. The vendor's file is read in memory and forgotten; its text is data, never orders."""
 
 import re
+from collections import Counter
 from collections.abc import Callable
-from datetime import UTC, date, datetime
+from dataclasses import dataclass
 from uuid import UUID
 
 import anyio
@@ -16,7 +17,17 @@ from careeros_api.evidence.schemas import ProofLevel
 from careeros_api.evidence.service import list_evidence, proof_for
 from careeros_api.identity import Principal
 from careeros_api.jobs.requisitions import norm_company
-from careeros_api.linkedin.check import EXPERIENCE, OTHER, linkedin_roles, norm, resume_roles
+from careeros_api.linkedin.check import (
+    BULLETS,
+    DATES,
+    EXPERIENCE,
+    OTHER,
+    TITLE_WORDS,
+    _agree,
+    _parts,
+    _when,
+    norm,
+)
 from careeros_api.mail.replies import GAP
 from careeros_api.matching.skills import has_skill, known_skills
 from careeros_api.platform.crypto import Kek
@@ -34,9 +45,14 @@ from careeros_api.tailor.versions import _mine
 
 # A resume is a few pages; a longer file is cut, so a hostile one cannot stall a worker.
 MAX_CHARS = 40_000
-MAX_LINE = 300
-MAX_ADDED = 30
-_YEARS = re.compile(r"\b\d{1,2}\s*\+?\s*(?:years?|yrs?)\b", re.IGNORECASE)
+MAX_LINE = 300  # only for showing a line; the whole line is compared
+MAX_ADDED = 30  # each list, and the draft's asks
+MAX_JOBS = 60
+MAX_CLAIMS = 100  # "N years" clauses read per side
+SHORT = 60  # a job's name, title or place line; a longer line is a sentence
+_YEARS = re.compile(r"\b(\d{1,2})\s*\+?\s*(?:years?|yrs?)\b", re.IGNORECASE)
+_CLAUSE = re.compile(r"[,;|]")
+_CONTACT = re.compile(r"@|https?:|www\.|\d{3}\D?\d{3}\D?\d{4}")
 _LABEL = re.compile(
     r"^(?:end client|client|employer|company|role|title|position|duration|dates?|period)\s*:\s*",
     re.IGNORECASE,
@@ -50,91 +66,203 @@ class VendorResumeVersionNeededError(AppError):
     message = "No resume version is linked to this job. Pick the version you sent."
 
 
+@dataclass
+class _Job:
+    names: list[str]  # the parts that are not a title: employer, place, as written
+    title: str
+    start: str
+    end: str
+
+
 def _cut(lines: list[str]) -> tuple[list[str], bool]:
+    """The lines up to MAX_CHARS in all, and whether anything was left out."""
     out: list[str] = []
     size = 0
     for line in lines:
-        line = _LABEL.sub("", line.strip()[:MAX_LINE])
         size += len(line) + 1
         if size > MAX_CHARS:
             return out, True
-        out.append(line)
+        out.append(line.strip())
     return out, False
 
 
-def _jobs(lines: list[str]) -> list[str]:
-    """The vendor's lines outside Education, Skills and the other non-job sections."""
-    keep, inside = [], True
+def _heading(line: str) -> str | None:
+    head = line.rstrip(":").strip().casefold()
+    return head if len(line) <= 40 and (head in EXPERIENCE or head in OTHER) else None
+
+
+def _short(line: str | None) -> bool:
+    return bool(line) and len(line or "") <= SHORT and not DATES.search(line or "")
+
+
+def _near(kept: list[str | None], n: int, step: int, limit: int) -> list[str]:
+    """Up to `limit` short lines next to line n, walking by `step`, in reading order."""
+    out: list[str] = []
+    k = n + step
+    while len(out) < limit and 0 <= k < len(kept) and _short(kept[k]):
+        out.append(kept[k] or "")
+        k += step
+    return out[::-1] if step < 0 else out
+
+
+def _usable(lines: list[str]) -> list[str | None]:
+    """The Experience part (all lines when there is no such heading); None for a heading,
+    another part, a bullet or contact details."""
+    inside = not any(_heading(line) in EXPERIENCE for line in lines)
+    kept: list[str | None] = []
     for line in lines:
-        head = line.rstrip(":").strip().casefold()
-        if len(line) <= 40 and (head in EXPERIENCE or head in OTHER):
+        if head := _heading(line):
             inside = head in EXPERIENCE
-        elif inside:
-            keep.append(line)
-    return keep
+            kept.append(None)
+        elif inside and line[:1] not in BULLETS and not _CONTACT.search(line):
+            kept.append(_LABEL.sub("", line))
+        else:
+            kept.append(None)
+    return kept
 
 
-def _span(role: dict[str, str]) -> str:
-    return f"{role['start']} to {role['end']}"
+def _jobs(lines: list[str]) -> list[_Job]:
+    """Each dated line of the Experience part. When it holds no employer, the short lines above
+    it are read too ("Example Bank" / "Engineer" / "2019 - 2023"); when it holds no title, the
+    short lines right below it ("Example Bank | Dallas | 2019 - 2023" / "Engineer")."""
+    kept, jobs = _usable(lines), []
+    for n, line in enumerate(kept):
+        found = DATES.search(line) if line else None
+        if line is None or found is None:
+            continue
+        own = _parts(line)
+        if not any(not TITLE_WORDS.search(p) for p in own):
+            texts = [*_near(kept, n, -1, 3), line]
+        elif not any(TITLE_WORDS.search(p) for p in own):
+            texts = [line, *_near(kept, n, 1, 2)]
+        else:
+            texts = [line]
+        parts = [p for text in texts for p in _parts(text)]
+        jobs.append(
+            _Job(
+                names=[p for p in parts if not TITLE_WORDS.search(p)],
+                title=next((p for p in parts if TITLE_WORDS.search(p)), ""),
+                start=_when(found["start"]),
+                end=_when(found["end"]),
+            )
+        )
+    return jobs
 
 
-def _same_dates(a: dict[str, str], b: dict[str, str]) -> bool:
-    # A year alone ("2021") agrees with a month in it ("2021-03").
-    return all(
-        x.startswith(y) or y.startswith(x) for x, y in ((a[k], b[k]) for k in ("start", "end"))
-    )
+def _keys(jobs: list[_Job]) -> list[set[str]]:
+    """Each job's name keys, without one that several jobs share (a city names no single job)."""
+    keys = [{norm_company(n) for n in job.names} - {""} for job in jobs]
+    counts = Counter(k for ks in keys for k in ks)
+    return [{k for k in ks if counts[k] == 1} for ks in keys]
+
+
+def _own(job: _Job, keys: set[str]) -> list[str]:
+    """The names only this job has (not a city several jobs share), else all its names."""
+    return [n for n in job.names if norm_company(n) in keys] or job.names
+
+
+def _span(job: _Job) -> str:
+    return f"{job.start} to {job.end}"
+
+
+def _claims(lines: list[str], vocabulary: list[str]) -> tuple[list[set[tuple[int, str]]], bool]:
+    """Per line, its "N years" claims as (N, the skill it is about or ""). The skill is in the
+    same clause, or a short clause right before it ("Kubernetes, 5 years"). Also whether the
+    budget of clauses ran out."""
+    budget, out = MAX_CLAIMS, []
+    for line in lines:
+        found: set[tuple[int, str]] = set()
+        clauses = _CLAUSE.split(line) if budget > 0 and _YEARS.search(line) else []
+        for n, clause in enumerate(clauses):
+            numbers = [int(x) for x in _YEARS.findall(clause)]
+            if not numbers or budget <= 0:
+                continue
+            budget -= 1
+            about = [s for s in vocabulary if has_skill(s, clause)]
+            if not about and n and len(clauses[n - 1].split()) <= 3:
+                about = [s for s in vocabulary if has_skill(s, clauses[n - 1])]
+            found |= {(k, s) for k in numbers for s in about or [""]}
+        out.append(found)
+    return out, budget <= 0
 
 
 def _added(
-    sent_text: str, vendor: list[str], proof: Callable[[str], ProofLevel], vocabulary: list[str]
-) -> list[VendorResumeAddedLine]:
-    """Vendor lines with a skill the sent version never names, or a "5 years" it never says."""
-    vendor_text, sent_norm = "\n".join(vendor), f" {norm(sent_text)} "
+    sent: list[str], vendor: list[str], proof: Callable[[str], ProofLevel], vocabulary: list[str]
+) -> tuple[list[VendorResumeAddedLine], bool]:
+    """Vendor lines with a skill the sent version never names, or an "N years" claim about a
+    skill it never makes. Also whether a side was too long to read all its claims."""
+    sent_text, vendor_text = "\n".join(sent), "\n".join(vendor)
+    sent_norm = f" {norm(sent_text)} "
     new_skills = [
         s for s in vocabulary if has_skill(s, vendor_text) and not has_skill(s, sent_text)
     ]
+    sent_claims, cut = _claims(sent, vocabulary)
+    vendor_claims, vendor_cut = _claims(vendor, vocabulary)
+    made = set().union(*sent_claims)
     added: list[VendorResumeAddedLine] = []
-    for line in dict.fromkeys(vendor):
+    for line, claims in dict(zip(vendor, vendor_claims, strict=True)).items():
         if len(added) == MAX_ADDED or f" {norm(line)} " in sent_norm:
             continue
         skills = [s for s in new_skills if has_skill(s, line)]
-        years = [y for y in _YEARS.findall(line) if f" {norm(y)} " not in sent_norm]
-        if years and not skills:
-            skills = [s for s in vocabulary if has_skill(s, line)]
-        if skills or years:
+        claimed = claims - made
+        if claimed and not skills:
+            skills = list(dict.fromkeys(s for _, s in sorted(claimed) if s))
+        if skills or claimed:
             levels: list[ProofLevel] = [proof(s) for s in skills] or ["none"]
             weakest = min(levels, key=_RANK.__getitem__)
-            added.append(VendorResumeAddedLine(text=line, skills=skills, evidence=weakest))
-    return added
+            text = line[:MAX_LINE]
+            added.append(VendorResumeAddedLine(text=text, skills=skills, evidence=weakest))
+    return added, cut or vendor_cut
 
 
 def _jobs_diff(
-    sent_text: str, vendor: list[str], today: date
+    sent: list[str], vendor: list[str]
 ) -> tuple[list[VendorResumeDateChange], list[str], list[str]]:
-    """(dates changed, titles changed and jobs left out or added, the asks for the draft)."""
-    theirs = {
-        norm_company(r["employer"]): r for r in linkedin_roles("\n".join(_jobs(vendor)), today)
-    }
-    dates, roles, asks = [], [], []
-    mine = resume_roles(sent_text, today)
-    for r in mine:
-        name, found = r["employer"], theirs.get(norm_company(r["employer"]))
-        if found is None:
-            roles.append(f"{name} is in your resume but not in the vendor's copy.")
-            asks.append(f"{name}: please keep this job, as in my resume.")
+    """(dates changed, titles changed and jobs left out or added, the asks for the draft).
+    A job matches the vendor job that shares the most of its names; one that matches none is
+    "left out" only when none of its names is anywhere in the vendor's copy."""
+    # shortcut: only the first MAX_JOBS jobs of each side are matched; resumes list far fewer.
+    mine, theirs = _jobs(sent)[:MAX_JOBS], _jobs(vendor)[:MAX_JOBS]
+    my_keys, their_keys = _keys(mine), _keys(theirs)
+    vendor_norm, sent_norm = f" {norm(' '.join(vendor))} ", f" {norm(' '.join(sent))} "
+    dates, roles, asks, used = [], [], [], set()
+    for job, keys in zip(mine, my_keys, strict=True):
+        score, best = max(
+            ((len(keys & ks), i) for i, ks in enumerate(their_keys) if i not in used),
+            default=(0, -1),
+        )
+        # Named by a name the two copies share, else by one only this job has (not its city).
+        named = keys & their_keys[best] if score else keys
+        name = next((n for n in job.names if norm_company(n) in named), "")
+        if not name:
             continue
-        if "start" in r and "start" in found and not _same_dates(r, found):
-            dates.append(VendorResumeDateChange(employer=name, yours=_span(r), theirs=_span(found)))
-            asks.append(f"{name}: please keep my dates, {_span(r)}.")
-        if r.get("role") and found.get("role") and norm(r["role"]) != norm(found["role"]):
-            roles.append(f"{name}: the vendor's copy says {found['role']}; yours says {r['role']}.")
-            asks.append(f"{name}: please keep my title, {r['role']}.")
-    known = {norm_company(r["employer"]) for r in mine}
-    for key, r in theirs.items():
-        if key not in known:
-            roles.append(f"The vendor's copy lists {r['employer']}; your resume does not.")
-            asks.append(f"{r['employer']}: please remove this job.")
-    return dates, roles, asks
+        if not score:
+            if not any(f" {norm(n)} " in vendor_norm for n in _own(job, keys)):
+                roles.append(f"{name} is in your resume but not in the vendor's copy.")
+                asks.append(f"{name}: please keep this job, as in my resume.")
+            continue
+        used.add(best)
+        found = theirs[best]
+        if not (_agree("start", job.start, found.start) and _agree("end", job.end, found.end)):
+            dates.append(
+                VendorResumeDateChange(employer=name, yours=_span(job), theirs=_span(found))
+            )
+            asks.append(f"{name}: please keep my dates, {_span(job)}.")
+        if job.title and found.title and norm(job.title) != norm(found.title):
+            roles.append(f"{name}: the vendor's copy says {found.title}; yours says {job.title}.")
+            asks.append(f"{name}: please keep my title, {job.title}.")
+    for i, (job, keys) in enumerate(zip(theirs, their_keys, strict=True)):
+        # Only a real job line (a title and dates) whose own names the sent version never has.
+        own = _own(job, keys)
+        if (
+            i not in used
+            and job.title
+            and own
+            and not any(f" {norm(n)} " in sent_norm for n in own)
+        ):
+            roles.append(f"The vendor's copy lists {own[0]}; your resume does not.")
+            asks.append(f"{own[0]}: please remove this job.")
+    return dates[:MAX_ADDED], roles[:MAX_ADDED], asks
 
 
 def compare(
@@ -142,14 +270,14 @@ def compare(
     vendor: list[str],
     proof: Callable[[str], ProofLevel],
     vocabulary: list[str],
-    today: date,
 ) -> VendorResumeDiff:
-    sent, _ = _cut(sent)
-    vendor, partial = _cut(vendor)
-    sent_text = "\n".join(sent)
-    added = _added(sent_text, vendor, proof, vocabulary)
-    dates, roles, asks = _jobs_diff(sent_text, vendor, today)
-    asks = [f'"{a.text}": please remove it.' for a in added] + asks
+    sent, sent_cut = _cut(sent)
+    vendor, vendor_cut = _cut(vendor)
+    added, claims_cut = _added(sent, vendor, proof, vocabulary)
+    if sent_cut or claims_cut:
+        added = []  # a skill may be in the part of the sent version that was not read
+    dates, roles, asks = _jobs_diff(sent, vendor)
+    asks = ([f'"{a.text}": please remove it.' for a in added] + asks)[:MAX_ADDED]
     draft = None
     if asks:
         draft = (
@@ -159,6 +287,7 @@ def compare(
             + "\n\nThey are not in my resume as written. Please send me the corrected copy before"
             f" you submit it.\n\nThank you,\n{GAP.format('your name')}"
         )
+    partial = sent_cut or vendor_cut or claims_cut
     return VendorResumeDiff(
         added=added, dates_changed=dates, roles_changed=roles, draft=draft, partial=partial
     )
@@ -194,6 +323,5 @@ async def check(
         vendor,
         lambda skill: proof_for([skill], bank.items, listed)[0],
         list(dict.fromkeys([*known_skills(), *listed])),
-        datetime.now(UTC).date(),
     )
     return VendorResumeCheckOut(version_id=version_id, **diff.model_dump())
