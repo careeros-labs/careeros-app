@@ -38,10 +38,11 @@ KNOWN_SKILLS = (
 )
 # NFR-11: these count in any case ("kafka" is Kafka), so writing one lowercase is no way in.
 _CASE_BLIND = tuple(dict.fromkeys((*KNOWN_SKILLS, *known_skills())))
-_TITLE_WORDS = re.compile(
-    r"\b(?:lead|architect|manager|director|principal|head|chief|supervisor|senior|vp)\b",
-    re.IGNORECASE,
-)
+_TITLES = "lead|architect|manager|director|principal|head|chief|supervisor|senior|vp"
+_TITLE_WORDS = re.compile(rf"\b(?:{_TITLES})\b", re.IGNORECASE)
+# In the source a plural counts too ("7 directors" backs "a 7-director committee"); not in the
+# claim, where "50 leads" is sales, not a title.
+_SOURCE_TITLES = re.compile(rf"\b({_TITLES})s?\b", re.IGNORECASE)
 # Short forms people write in titles ("Sr. Data Engineer"): the same word as the long one.
 _SHORT_TITLES = {"sr": "senior", "mgr": "manager", "dir": "director"}
 _SHORT_TITLE = re.compile(r"\b(sr|mgr|dir)\b\.?", re.IGNORECASE)
@@ -315,7 +316,7 @@ def _vp(m: re.Match[str]) -> str:
 
 def _new_skill_or_role(text: str, source: str) -> bool:
     """A known skill, a title word or an "as <role>," the source does not state, in any case."""
-    titles = {w.lower() for w in _TITLE_WORDS.findall(source)}
+    titles = {w.lower() for w in _SOURCE_TITLES.findall(source)}
     if any(w.lower() not in titles for w in _TITLE_WORDS.findall(text)):
         return True
     words = set(re.findall(r"\w+", source.lower()))
