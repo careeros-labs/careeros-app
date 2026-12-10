@@ -3,7 +3,8 @@ felt weak 1, 3, 7 and 14 days after it (the old app's review days, careeros/inte
 Worked out on each request from the person's own debriefs; nothing is scheduled or stored apart.
 """
 
-from datetime import UTC, date, datetime, timedelta
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from careeros_api.interviews.schemas import REVIEW_DAYS, InterviewOut, QuestionReview, RoundOut
 
@@ -22,12 +23,13 @@ def asks_for_questions(one: RoundOut, now: datetime) -> bool:
     return _end(one) + ASK_AFTER <= now < _end(one) + ASK_FOR
 
 
-def reviews_due(rounds: list[InterviewOut], today: date) -> list[QuestionReview]:
-    """Weak questions whose next review day has come, oldest due first. A missed day stays due."""
+def reviews_due(rounds: list[InterviewOut], now: datetime, zone: ZoneInfo) -> list[QuestionReview]:
+    """Weak questions whose next review day has come on the person's own clock, oldest due first.
+    A missed day stays due."""
+    today = now.astimezone(zone).date()
     found = []
     for one in rounds:
-        # shortcut: review days are counted in UTC, like follow-ups; use the person's zone later.
-        day = _end(one).astimezone(UTC).date()
+        day = _end(one).astimezone(zone).date()
         for mark in one.debrief.marks if one.debrief else []:
             if not mark.weak or mark.reviews >= len(REVIEW_DAYS):
                 continue

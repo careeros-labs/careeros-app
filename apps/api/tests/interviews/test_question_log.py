@@ -2,8 +2,9 @@
 interviewer, a reminder 2 hours after the round ends, and weak questions back for review after
 1, 3, 7 and 14 days. All of it sealed with the round. Fictional people and jobs."""
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import psycopg
 import pytest
@@ -172,11 +173,23 @@ def interview(days_ago: int, reviews: int, weak: bool = True) -> InterviewOut:
     ],
 )
 def test_co_int_04_review_days(days_ago: int, reviews: int, weak: bool, due: bool) -> None:
-    today = NOW.date()
-    found = reviews_due([interview(days_ago, reviews, weak)], today)
+    found = reviews_due([interview(days_ago, reviews, weak)], NOW, ZoneInfo("UTC"))
     assert bool(found) is due
     if found:
-        assert found[0].due_on <= today
+        assert found[0].due_on <= NOW.date()
+
+
+def test_co_int_04_review_days_follow_the_persons_own_clock() -> None:
+    chicago = ZoneInfo("America/Chicago")
+    one = interview(0, 0)
+    one.ends_at = datetime(2026, 1, 5, 10, 0, tzinfo=chicago)  # 16:00 UTC
+    one.starts_at = one.ends_at - timedelta(hours=1)
+    evening = datetime(2026, 1, 5, 19, 0, tzinfo=chicago)  # already 6 Jan in UTC
+    morning = datetime(2026, 1, 6, 8, 0, tzinfo=chicago)
+    assert reviews_due([one], evening, chicago) == []
+    assert [q.due_on for q in reviews_due([one], morning, chicago)] == [date(2026, 1, 6)]
+    # Without a saved zone the day is UTC's, as before.
+    assert reviews_due([one], evening, ZoneInfo("UTC")) != []
 
 
 def test_co_int_04_the_reminder_waits_2_hours_and_stops_after_a_week() -> None:

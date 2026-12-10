@@ -9,6 +9,7 @@ show: there is nothing left to do for them.
 
 from datetime import UTC, datetime, timedelta
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from psycopg_pool import AsyncConnectionPool
 
@@ -66,7 +67,9 @@ async def today(pool: AsyncConnectionPool, kek: Kek, who: Principal) -> TodayOut
     past = (await interviews(pool, kek, who, upcoming=False, limit=PAST_ROUNDS)).items
     now = datetime.now(UTC)
     ask = [item for item in past if asks_for_questions(item, now)]
-    reviews = reviews_due(past, now.date())
+    # shortcut: users.time_zone is not on main yet (branch feature/time-zone); pass
+    # clock.person_zone(conn, who.user_id) here when it lands.
+    reviews = reviews_due(past, now, ZoneInfo("UTC"))
     return TodayOut(
         follow_ups_due=[_item(row) for row in due],
         new_matches=matches[:MAX_MATCHES],
