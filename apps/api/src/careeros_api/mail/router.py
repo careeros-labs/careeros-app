@@ -240,7 +240,7 @@ async def update_mail(
     keep_mail 90_days or 1_year deletes kept mail that long after CareerOS stored it;
     until_deleted (the default) never deletes it. Pausing or keep_mail without a mailbox is 409
     mail_not_connected."""
-    if body.paused is not None or body.keep_mail is not None:
+    if any(v is not None for v in (body.paused, body.keep_mail, body.drafts_enabled)):
         await service.update(_pool(request), who, body)
     if body.auto_move is not None:
         await service.set_auto_move(_pool(request), who, body.auto_move)
