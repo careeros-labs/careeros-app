@@ -7104,6 +7104,12 @@
             "title": "Approx Total",
             "type": "integer"
           },
+          "hidden_below_floor": {
+            "default": 0,
+            "description": "With min_rate: jobs the other filters keep that min_rate hides because their stated pay is below it, counted up to 1,000. 0 without min_rate.",
+            "title": "Hidden Below Floor",
+            "type": "integer"
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/JobCard"
@@ -23576,6 +23582,45 @@
               "description": "Hide jobs you already applied to",
               "title": "Hide Applied",
               "type": "boolean"
+            }
+          },
+          {
+            "description": "Minimum pay. Hides only jobs whose stated USD pay (its top figure) is below it, compared per hour or per year (2,080 hours a year). A job with no stated pay, another currency or a per-day/week/month figure stays; hidden_below_floor counts the ones hidden. The tax term is not compared: pass the floor you chose.",
+            "in": "query",
+            "name": "min_rate",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "exclusiveMaximum": 10000000.0,
+                  "exclusiveMinimum": 0.0,
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Minimum pay. Hides only jobs whose stated USD pay (its top figure) is below it, compared per hour or per year (2,080 hours a year). A job with no stated pay, another currency or a per-day/week/month figure stays; hidden_below_floor counts the ones hidden. The tax term is not compared: pass the floor you chose.",
+              "title": "Min Rate"
+            }
+          },
+          {
+            "description": "Whether min_rate is per hour or per year",
+            "in": "query",
+            "name": "min_rate_unit",
+            "required": false,
+            "schema": {
+              "default": "hour",
+              "description": "Whether min_rate is per hour or per year",
+              "enum": [
+                "hour",
+                "year"
+              ],
+              "title": "Min Rate Unit",
+              "type": "string"
             }
           },
           {

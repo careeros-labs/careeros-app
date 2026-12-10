@@ -3,7 +3,7 @@ import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 
 import { SecondaryButton } from "../../components/button";
 import { NoAccess, isForbidden } from "../../lib/no-access";
-import { type JobFilters, hasFilters } from "./filters";
+import { type JobFilters, hasFilters, rateText } from "./filters";
 import { JobCard } from "./job-card";
 import { JobRow } from "./job-row";
 import { PassButton } from "./pass-button";
@@ -44,6 +44,8 @@ type JobResultsProps = {
   jobHref: (id: string) => string;
   onPick: () => void;
   onClear: () => void;
+  /** Stop hiding jobs below the minimum pay. */
+  onShowBelow: () => void;
 };
 
 export function JobResults({
@@ -55,6 +57,7 @@ export function JobResults({
   jobHref,
   onPick,
   onClear,
+  onShowBelow,
 }: JobResultsProps) {
   const pages = useJobPages(filters, onlyNew, newSince !== undefined);
   const since = newSince ? Date.parse(newSince) : null;
@@ -74,10 +77,22 @@ export function JobResults({
 
   const jobs = pages.data.pages.flatMap((page) => page.items);
   const total = pages.data.pages[0]?.approx_total ?? 0;
+  const hidden = pages.data.pages[0]?.hidden_below_floor ?? 0;
+  // Only stated pay below the floor hides a job; "pay not stated" jobs are never counted here.
+  const hiddenLine = hidden > 0 && filters.min_rate && (
+    <p className="text-small text-muted">
+      Hiding {hidden >= 1000 ? "1,000 or more" : hidden} {hidden === 1 ? "job" : "jobs"} below{" "}
+      {rateText(filters.min_rate, filters.min_rate_unit)} ·{" "}
+      <button type="button" onClick={onShowBelow} className="font-medium text-primary underline">
+        Show them
+      </button>
+    </p>
+  );
   if (jobs.length === 0) {
     return hasFilters(filters) ? (
       <div className="flex flex-col items-start gap-2 py-6">
         <output>No jobs match. Try removing a filter.</output>
+        {hiddenLine}
         <SecondaryButton onClick={onClear}>Clear filters</SecondaryButton>
       </div>
     ) : (
@@ -90,6 +105,7 @@ export function JobResults({
       <output className="block text-small text-muted">
         About {total} {total === 1 ? "job" : "jobs"}
       </output>
+      {hiddenLine}
       {view === "cards" ? (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {jobs.map((job) => (
