@@ -28,7 +28,7 @@ import { HttpResponse, http } from "msw";
 import { setupWorker } from "msw/browser";
 
 import { ANSWER_KEYS } from "../features/profile/answers";
-import { applicationPage, makeApplication } from "./applications";
+import { applicationPage, importHandlers, makeApplication } from "./applications";
 import { autopilotApi } from "./autopilot";
 import { INSIGHTS } from "./insights";
 import { moneyApi } from "./money";
@@ -326,6 +326,7 @@ export const worker = setupWorker(
     );
     return HttpResponse.json(applicationPage(items));
   }),
+  ...importHandlers,
   http.get("/api/v1/applications/:id", ({ params }) => {
     const current = [...saved.values()].find((a) => a.id === params.id);
     return current
@@ -664,6 +665,32 @@ export const worker = setupWorker(
       history: channelPlan ? [{ shares: channelPlan, approved_at: new Date().toISOString() }] : [],
     }),
   ),
+  // Submit card: built from the demo profile, like the API (no work status, no private numbers).
+  http.get("/api/v1/me/bench-card", () => {
+    const name = [contact.first_name, contact.last_name].filter(Boolean).join(" ") || null;
+    const place = [contact.city, contact.state].filter(Boolean).join(", ") || null;
+    return HttpResponse.json({
+      name,
+      title: contact.current_title ?? preferences?.titles?.[0] ?? null,
+      years_experience: contact.years_experience ?? null,
+      work_status: null,
+      available_from: null,
+      notice: null,
+      location: place,
+      workplace: preferences?.workplace === "remote_only" ? "Remote only" : null,
+      relocate: null,
+      skills: (preferences?.skills ?? [])
+        .slice(0, 8)
+        .map((skill) => ({ skill, level: "mentioned" })),
+      highlights: [],
+      links: contact.linkedin_url ? [{ label: "LinkedIn", url: contact.linkedin_url }] : [],
+      missing: [
+        ...(name ? [] : ["your name"]),
+        "your start date (answer bank)",
+        "a confirmed story for a skill (Evidence)",
+      ],
+    });
+  }),
   // Interview prep: a fixed demo plan that adds up to the time chosen; the API fills it from records.
   http.get("/api/v1/rounds/:id/prep", ({ request }) => {
     const minutes = Number(new URL(request.url).searchParams.get("minutes"));
@@ -700,6 +727,18 @@ export const worker = setupWorker(
         { name: "O*NET OnLine: occupation details", url: "https://www.onetonline.org/" },
         { name: "BLS Occupational Outlook Handbook", url: "https://www.bls.gov/ooh/" },
       ],
+    }),
+  ),
+  http.get("/api/v1/bridge-work", () =>
+    HttpResponse.json({
+      items: [
+        {
+          job: toCard(CONTRACT_JOB),
+          why: "Contract, C2C, remote. Your work status (Green card) fits this job's terms: C2C.",
+        },
+      ],
+      work_status_set: true,
+      note: "Based on the work status you gave and the posting's own words. General information, not legal advice: check with your DSO or an immigration attorney.",
     }),
   ),
   http.post("/api/v1/insights/channels/plan", async ({ request }) => {

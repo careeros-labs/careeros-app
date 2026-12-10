@@ -62,6 +62,24 @@ export const server = setupServer(
       note: "Fit is scored with your profile as it is now, not as it was when you applied.",
     }),
   ),
+  // An empty submit card, unless a test says otherwise.
+  http.get("/api/v1/me/bench-card", () =>
+    HttpResponse.json({
+      name: null,
+      title: null,
+      years_experience: null,
+      work_status: null,
+      available_from: null,
+      notice: null,
+      location: null,
+      workplace: null,
+      relocate: null,
+      skills: [],
+      highlights: [],
+      links: [],
+      missing: [],
+    }),
+  ),
   // No project briefs yet, unless a test says otherwise.
   http.get("/api/v1/projects/briefs", () => HttpResponse.json({ items: [] })),
   // No stories and no tracked jobs yet, unless a test says otherwise.
@@ -71,6 +89,10 @@ export const server = setupServer(
       best: null,
       sources: [],
     }),
+  ),
+  // No work status yet, unless a test says otherwise.
+  http.get("/api/v1/bridge-work", () =>
+    HttpResponse.json({ items: [], work_status_set: false, note: "Not legal advice." }),
   ),
   // The default split and no answers yet, unless a test says otherwise.
   http.get("/api/v1/insights/channels", () =>

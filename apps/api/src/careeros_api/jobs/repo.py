@@ -471,6 +471,31 @@ async def fresh_jobs(
         return await cur.fetchall()
 
 
+async def short_term_jobs(
+    conn: AsyncConnection,
+    workspace_id: UUID,
+    employment_types: list[str],
+    tax_terms: list[str],
+    limit: int,
+) -> list[dict[str, Any]]:
+    """Open jobs whose facts name one of `employment_types` or `tax_terms` and that the person has
+    not passed, newest first (as in search)."""
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(
+            sql.SQL(
+                "SELECT {cols} {frm} WHERE j.status = 'active'"
+                " AND (j.owner_workspace_id IS NULL OR j.owner_workspace_id = %s)"
+                " AND p.job_id IS NULL"
+                " AND (f.facts->'employment_type'->'value' ?| %s"
+                "  OR (jsonb_typeof(f.facts->'tax_terms'->'value') = 'array'"
+                "   AND f.facts->'tax_terms'->'value' ?| %s))"
+                " ORDER BY coalesce(j.posted_at, j.first_seen_at) DESC, j.id DESC LIMIT %s"
+            ).format(cols=sql.SQL(_CARD_COLUMNS), frm=sql.SQL(_FROM)),
+            (workspace_id, employment_types, tax_terms, limit),
+        )
+        return await cur.fetchall()
+
+
 async def jobs_to_apply(
     conn: AsyncConnection,
     workspace_id: UUID,
