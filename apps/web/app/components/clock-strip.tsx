@@ -1,13 +1,19 @@
 import { Link } from "react-router";
 
-export type Clock = { name: string; daysLeft?: number; totalDays: number; href: string };
+export type Clock = {
+  name: string;
+  daysLeft?: number;
+  totalDays: number;
+  href: string;
+  missing?: string;
+};
 
 /** One slim, calm line for a real clock (contract end, OPT, H-1B grace). Never red; nothing when there is no clock. */
 export function ClockStrip({ clock }: { clock?: Clock }) {
   if (!clock) return null;
   const known = clock.daysLeft !== undefined;
   const text = `${clock.name}: ${known ? clock.daysLeft : "?"} of ${clock.totalDays} days left · ${
-    known ? "estimate" : "add your start date"
+    known ? "estimate" : (clock.missing ?? "add your start date")
   }`;
   return (
     <Link

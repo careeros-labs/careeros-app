@@ -1,3 +1,4 @@
+import "./foundation.css";
 import { useCountdown } from "./use-countdown";
 
 /**

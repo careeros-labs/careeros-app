@@ -73,12 +73,21 @@ export default function DevFoundation() {
             job={{ ...job, pay: undefined, match: undefined, cities: ["Austin, TX"], taxTag: "W2" }}
           />
           <FoundationJobCard job={{ ...job, closedReason: "US citizens only" }} />
+          <FoundationJobCard job={{ ...job, taxTag: "1099", application: "applied" }} />
+          <FoundationJobCard job={{ ...job, application: "not_selected" }} />
         </Section>
         <Section title="ClockStrip: known, unknown">
           <ClockStrip
             clock={{ name: "H-1B grace", daysLeft: 15, totalDays: 60, href: "/me/status" }}
           />
-          <ClockStrip clock={{ name: "H-1B grace", totalDays: 60, href: "/me/status" }} />
+          <ClockStrip
+            clock={{
+              name: "H-1B grace",
+              totalDays: 60,
+              href: "/me/status",
+              missing: "add your last work day",
+            }}
+          />
         </Section>
         <Section title="Seven places">
           <ol className="flex flex-wrap gap-2">

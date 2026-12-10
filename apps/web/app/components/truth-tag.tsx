@@ -8,9 +8,10 @@ const STYLE: Record<Truth, string> = {
 };
 
 /** "Sure" only for the person's own data; public facts are "Fairly sure"; estimates say so. */
-export function certaintyWord(kind: Truth, ownData = false): string {
+export function certaintyWord(kind: Truth, ownData = false, unsure = false): string {
   if (kind === "estimate") return "estimate";
   if (kind === "unknown") return "not stated";
+  if (unsure) return "Check";
   return ownData ? "Sure" : "Fairly sure";
 }
 
