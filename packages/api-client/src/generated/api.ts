@@ -3548,6 +3548,17 @@ export interface MailSuggestionOut {
   proposed_stage: MailSuggestionOutProposedStage;
 }
 
+/**
+ * What the vendor-mail reader read from a requirement, each fact with the mail's own words
+ * (quote). Read by rules, not AI; the mail stays untrusted text.
+ */
+export interface MailUnderstoodOut {
+  /** The client the mail names, if any */
+  end_client: TextFact | null;
+  pay: PayOut | null;
+  tax_terms: TaxTermsFact;
+}
+
 export interface MailMessageDetailOut {
   /** The application this mail is about */
   application: ApplicationOut | null;
@@ -3573,6 +3584,8 @@ export interface MailMessageDetailOut {
   subject: string;
   /** Open suggestions, oldest first */
   suggestions: MailSuggestionOut[];
+  /** A vendor requirement only: its tax terms, pay and client as the reader saw them */
+  understood?: MailUnderstoodOut | null;
 }
 
 export type MailMessageOutCategory = typeof MailMessageOutCategory[keyof typeof MailMessageOutCategory];
@@ -3626,6 +3639,8 @@ export interface MailMessageOut {
   subject: string;
   /** Open suggestions, oldest first */
   suggestions: MailSuggestionOut[];
+  /** A vendor requirement only: its tax terms, pay and client as the reader saw them */
+  understood?: MailUnderstoodOut | null;
 }
 
 export interface MailMessageListOut {

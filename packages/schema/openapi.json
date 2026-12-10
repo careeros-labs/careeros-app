@@ -8935,6 +8935,17 @@
             },
             "title": "Suggestions",
             "type": "array"
+          },
+          "understood": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MailUnderstoodOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A vendor requirement only: its tax terms, pay and client as the reader saw them"
           }
         },
         "required": [
@@ -9098,6 +9109,17 @@
             },
             "title": "Suggestions",
             "type": "array"
+          },
+          "understood": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MailUnderstoodOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A vendor requirement only: its tax terms, pay and client as the reader saw them"
           }
         },
         "required": [
@@ -9475,6 +9497,42 @@
           "interview"
         ],
         "title": "MailSuggestionOut",
+        "type": "object"
+      },
+      "MailUnderstoodOut": {
+        "description": "What the vendor-mail reader read from a requirement, each fact with the mail's own words\n(quote). Read by rules, not AI; the mail stays untrusted text.",
+        "properties": {
+          "end_client": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TextFact"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The client the mail names, if any"
+          },
+          "pay": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PayOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tax_terms": {
+            "$ref": "#/components/schemas/TaxTermsFact"
+          }
+        },
+        "required": [
+          "tax_terms",
+          "pay",
+          "end_client"
+        ],
+        "title": "MailUnderstoodOut",
         "type": "object"
       },
       "MatchIn": {
