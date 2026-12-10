@@ -359,6 +359,51 @@ export function moneyApi(start: OfferOut[] = [], startContracts: ContractOut[] =
       return json(termsOut(id, terms.get(id) ?? {}, contract.version + 1));
     }),
     http.get("/api/v1/reminders", () => json({ items: reminders })),
+    http.get("/api/v1/contracts/:id/runway", ({ params }) => {
+      const contract = contracts.find((c) => c.id === params.id);
+      if (!contract) return error(404, "not_found");
+      const end = contract.end_date;
+      const base = { contract_id: contract.id, end_date: end, estimates: [] };
+      if (!end) {
+        return json({
+          ...base,
+          state: "no_end_date",
+          weeks_left: null,
+          days_left: null,
+          this_week_steps: 0,
+          steps: [],
+          note: "Add the end date of this contract and the plan will appear. Nothing is guessed.",
+        });
+      }
+      const days = Math.round(
+        (Date.parse(end) - Date.parse(new Date().toISOString().slice(0, 10))) / 864e5,
+      );
+      const weeks = Math.ceil(days / 7);
+      const step = (key: string, title: string, from: number, to: number) => ({
+        key,
+        title,
+        why: `Why ${key}.`,
+        path: "/jobs",
+        from_weeks: from,
+        to_weeks: to,
+        when:
+          weeks > from ? ("later" as const) : weeks < to ? ("earlier" as const) : ("now" as const),
+      });
+      const steps = [
+        step("tell_vendor", "Tell your vendor you are looking", 8, 6),
+        step("warm_contacts", "Write to people who helped you before", 6, 4),
+        step("interviews", "Keep interviews moving", 4, 2),
+      ];
+      return json({
+        ...base,
+        state: "running",
+        weeks_left: weeks,
+        days_left: days,
+        this_week_steps: steps.filter((x) => x.when === "now").length,
+        steps,
+        note: null,
+      });
+    }),
     http.get("/api/v1/contracts/:id/warm-contacts", ({ params }) => {
       const contract = contracts.find((c) => c.id === params.id);
       if (!contract) return error(404, "not_found");

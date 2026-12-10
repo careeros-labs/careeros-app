@@ -12764,6 +12764,156 @@
         "title": "RunUpdateIn",
         "type": "object"
       },
+      "RunwayOut": {
+        "properties": {
+          "contract_id": {
+            "format": "uuid",
+            "title": "Contract Id",
+            "type": "string"
+          },
+          "days_left": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days Left"
+          },
+          "end_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Date"
+          },
+          "estimates": {
+            "description": "Keys of steps whose number is an estimate",
+            "items": {
+              "type": "string"
+            },
+            "title": "Estimates",
+            "type": "array"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Shown when there is no plan, in plain words",
+            "title": "Note"
+          },
+          "state": {
+            "enum": [
+              "no_end_date",
+              "running",
+              "ended"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/RunwayStepOut"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "this_week_steps": {
+            "title": "This Week Steps",
+            "type": "integer"
+          },
+          "weeks_left": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whole weeks to the end, rounded up",
+            "title": "Weeks Left"
+          }
+        },
+        "required": [
+          "contract_id",
+          "state",
+          "end_date",
+          "weeks_left",
+          "days_left",
+          "this_week_steps",
+          "steps",
+          "estimates",
+          "note"
+        ],
+        "title": "RunwayOut",
+        "type": "object"
+      },
+      "RunwayStepOut": {
+        "properties": {
+          "from_weeks": {
+            "description": "The first weeks_left value this step is for",
+            "title": "From Weeks",
+            "type": "integer"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "path": {
+            "description": "The screen that does it, an in-app path",
+            "title": "Path",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "to_weeks": {
+            "description": "The last weeks_left value this step is for",
+            "title": "To Weeks",
+            "type": "integer"
+          },
+          "when": {
+            "description": "now: for this week; later: not yet; earlier: its weeks have passed",
+            "enum": [
+              "later",
+              "now",
+              "earlier"
+            ],
+            "title": "When",
+            "type": "string"
+          },
+          "why": {
+            "description": "One plain line: why this step now",
+            "title": "Why",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "title",
+          "why",
+          "path",
+          "from_weeks",
+          "to_weeks",
+          "when"
+        ],
+        "title": "RunwayStepOut",
+        "type": "object"
+      },
       "SavedSearchIn": {
         "additionalProperties": false,
         "properties": {
@@ -19594,6 +19744,98 @@
           }
         },
         "summary": "Extend Contract",
+        "tags": [
+          "offers"
+        ]
+      }
+    },
+    "/api/v1/contracts/{contract_id}/runway": {
+      "get": {
+        "description": "Weeks left and a week-by-week plan to line up the next contract, from fixed rules. With no\nend date it asks for one; for an ended contract it has no steps. Read only.",
+        "operationId": "getContractRunway",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "contract_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Contract Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunwayOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Contract Runway",
         "tags": [
           "offers"
         ]

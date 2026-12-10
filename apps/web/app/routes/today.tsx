@@ -5,6 +5,7 @@ import {
 } from "../features/applications/waiting-applications";
 import { TodayJobs, useTodayJobsStatus } from "../features/jobs/today-jobs";
 import { LegalReconfirm, useLegalReconfirmStatus } from "../features/profile/legal-reconfirm";
+import { RunwayLine } from "../features/money/runway";
 import { SetupBlock, useSetupStatus } from "../features/profile/setup-block";
 import { PageHeader } from "../shell/page-header";
 import { placeById } from "../shell/places";
@@ -24,6 +25,7 @@ export default function Today() {
     <>
       <PageHeader title={today.label} purpose={today.purpose} />
       <div className="flex max-w-3xl flex-col gap-8">
+        <RunwayLine />
         <SetupBlock />
         <LegalReconfirm />
         <WaitingApplications />
