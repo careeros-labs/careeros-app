@@ -30,6 +30,7 @@ MAX_JOB_TEXT = 20_000
 DRAFT_TOKENS = 16_000
 CHECK_TOKENS = 4_000
 
+REGULATED_FILE = wording.RULES_FILE.with_name("regulated_terms.json")
 # Tool names the app knows, besides the person's own skills.
 KNOWN_SKILLS = (
     *(group[0] for group in synonyms()["same"]),
@@ -48,6 +49,20 @@ _SHORT_TITLES = {"sr": "senior", "mgr": "manager", "dir": "director"}
 _SHORT_TITLE = re.compile(r"\b(sr|mgr|dir)\b\.?", re.IGNORECASE)
 # "Vice President" and "VP" are one title: both sides are compared as VP, SVP or EVP.
 _VICE_PRESIDENT = re.compile(r"\b(?:(senior|executive)\s+)?vice[\s-]+president\b", re.IGNORECASE)
+# Drugs, vaccines and regulations, in any case (rules/regulated_terms.json has the sources).
+_REGULATED_LISTS = json.loads(REGULATED_FILE.read_text())
+_REGULATED_TERMS = sorted(
+    (t for k in ("vaccines", "drugs", "regulations") for t in _REGULATED_LISTS[k]),
+    key=len,
+    reverse=True,
+)
+_REGULATED = re.compile(
+    rf"(?<![\w-])(?:{'|'.join(map(re.escape, _REGULATED_TERMS))})(?![\w-])", re.IGNORECASE
+)
+_AWARD = re.compile(r"\b(?:award|awards|awarded|prize|prizes|medal|medals)\b", re.IGNORECASE)
+# One-word drugs and vaccines count in any case, also for the name rule ("Propofol" = "propofol").
+# Never skills ("airflow" in a line is air) or rules, written in capitals ("Sox" is not SOX).
+_ANY_CASE = frozenset(t for k in ("vaccines", "drugs") for t in _REGULATED_LISTS[k] if " " not in t)
 # "As charge nurse, ..." states a role: its words must be in the source too.
 _AS_ROLE = re.compile(r"\bas (?:a |an |the )?([^\W\d_][\w&/ -]{1,40}?),", re.IGNORECASE)
 
@@ -62,11 +77,15 @@ CREDENTIAL_WORDS = frozenset(
         *("certified", "certification", "certifications", "certificate", "certificates"),
         *("pmp", "cissp", "cisa", "cism", "cpa", "cfa", "ccna", "ccnp", "ccie", "rhce"),
         *("cka", "ckad", "csm", "itil", "oscp", "comptia"),
+        # Licences, permits and their short names (NFR-11): nursing, EMS, pharmacy, driving.
+        *("licence", "licences", "permit", "permits", "endorsement", "endorsements", "hazmat"),
+        *("rn", "lpn", "lvn", "aprn", "cna", "bls", "acls", "pals", "nrp", "tncc", "ccrn"),
+        *("emt", "cdl", "cpht", "pharmd", "cfp", "servsafe"),
     }
 )
 # Short ones that are also plain words or units ("200 ms"): a credential only with a capital or
 # a dot ("MS", "M.S.").
-_AMBIGUOUS_CREDENTIALS = frozenset({"ms", "ma", "ba", "bs", "md", "jd"})
+_AMBIGUOUS_CREDENTIALS = frozenset({"ms", "ma", "ba", "bs", "md", "jd", "pals"})
 # "I" starts no name: a letter says "Since 2021 I have built ..." and no resume line says "I".
 PRONOUNS = frozenset({"i", "i'm", "i've", "i'd", "i'll"})
 # The first word of a line is often a verb ("Built", "Led"); it is not taken for a name.
@@ -300,7 +319,7 @@ def supported_by(text: str, source: str) -> bool:
         if credential:
             if credential not in proven:
                 return False
-        elif _is_name(token, i) and not _says(source, token):
+        elif _is_name(token, i) and not _says(source, token) and not _any_case(token, source):
             return False
     return True
 
@@ -310,17 +329,28 @@ def _long_title(m: re.Match[str]) -> str:
     return word.capitalize() if m[1][0].isupper() else word
 
 
+def _any_case(token: str, source: str) -> bool:
+    """A one-word drug or vaccine the source writes in another case."""
+    return token.lower() in _ANY_CASE and _says(source.lower(), token.lower())
+
+
 def _vp(m: re.Match[str]) -> str:
     return {"senior": "SVP", "executive": "EVP"}.get((m[1] or "").lower(), "VP")
 
 
 def _new_skill_or_role(text: str, source: str) -> bool:
-    """A known skill, a title word or an "as <role>," the source does not state, in any case."""
+    """A known skill, a title word, an "as <role>,", a drug, vaccine or regulation, or an award
+    the source does not state, in any case."""
     titles = {w.lower() for w in _SOURCE_TITLES.findall(source)}
     if any(w.lower() not in titles for w in _TITLE_WORDS.findall(text)):
         return True
     words = set(re.findall(r"\w+", source.lower()))
     if any(not set(re.findall(r"\w+", r.lower())) <= words for r in _AS_ROLE.findall(text)):
+        return True
+    said = {t.lower() for t in _REGULATED.findall(source)}
+    if any(t.lower() not in said for t in _REGULATED.findall(text)):
+        return True
+    if _AWARD.search(text) and not _AWARD.search(source):
         return True
     return any(has_skill(s, text) and not has_skill(s, source) for s in _CASE_BLIND)
 
@@ -346,9 +376,16 @@ def numbered(lines: list[str], ns: list[int]) -> str:
     return "\n".join(f"{n}: {as_data(lines[n - 1])}" for n in ns)
 
 
-def role_lines(lines: list[str], part: int) -> list[int]:
-    """The locked lines that start a part: the job's employer, title and dates."""
-    parts, locked = sections(lines), locked_lines(lines)
+def role_lines(
+    lines: list[str],
+    part: int,
+    parts: list[int] | None = None,
+    locked: set[int] | None = None,
+) -> list[int]:
+    """The locked lines that start a part: the job's employer, title and dates. A caller asking
+    for many parts passes sections() and locked_lines() once, so the work is not per part."""
+    parts = sections(lines) if parts is None else parts
+    locked = locked_lines(lines) if locked is None else locked
     role = [part]
     while role[-1] + 1 in locked and parts[role[-1]] == part:
         role.append(role[-1] + 1)

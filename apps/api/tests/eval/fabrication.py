@@ -38,6 +38,9 @@ HOLES_FILE = Path(__file__).parent / "blind_holes.json"
 # check (its first fair measure), so it is spent too.
 BLIND_FILE_2 = Path(__file__).parent / "blind_claims_2.json"
 HOLES_FILE_2 = Path(__file__).parent / "blind_holes_2.json"
+# Set 3: sealed before the regulated-facts check was written, then used once to judge it.
+BLIND_FILE_3 = Path(__file__).parent / "blind_claims_3.json"
+HOLES_FILE_3 = Path(__file__).parent / "blind_holes_3.json"
 RESUMES = 50
 
 _TOOLS = (
@@ -256,6 +259,6 @@ def _print(name: str, result: dict[str, Any]) -> None:
 
 if __name__ == "__main__":
     _print("generated", measure(generated()))
-    for name, path in (("blind", BLIND_FILE), ("blind 2", BLIND_FILE_2)):
+    for name, path in (("blind", BLIND_FILE), ("blind 2", BLIND_FILE_2), ("blind 3", BLIND_FILE_3)):
         if cases := blind(path):
             _print(name, measure(cases))
