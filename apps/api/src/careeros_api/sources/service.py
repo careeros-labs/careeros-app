@@ -5,6 +5,7 @@ raised, so the queue retries them.
 """
 
 import logging
+import secrets
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
@@ -504,8 +505,19 @@ NOT_BOARDS = frozenset(
 )
 
 
-def suggestion_from(links: repo.BoardLinks) -> SourceSuggestion | None:
-    """The board a group of job links points at, or None when it names no board we can read."""
+# A number built from other people's saves is shown only from this many people up, give or take a
+# little noise, so it never points at one person.
+SHARED_MIN_PEOPLE = 10
+SHARED_NOISE = 2
+
+
+def shared_noise() -> int:
+    return secrets.randbelow(2 * SHARED_NOISE + 1) - SHARED_NOISE
+
+
+def suggestion_from(links: repo.BoardLinks, noise: int = 0) -> SourceSuggestion | None:
+    """The board a group of job links points at, or None when it names no board we can read.
+    `noise` moves only the part of the count that comes from people's saves."""
     try:
         reader, slug = parse_board_url(links.prefix)
     except ValueError:
@@ -517,7 +529,7 @@ def suggestion_from(links: repo.BoardLinks) -> SourceSuggestion | None:
         url=board_url(reader.name, slug),
         reader=reader.name,
         company_guess=name[:1].upper() + name[1:],
-        jobs=links.jobs,
+        jobs=links.jobs + (noise if links.jobs > links.public_jobs else 0),
         public_jobs=links.public_jobs,
         example_title=links.example_title,
         example_url=links.example_url,
@@ -528,11 +540,11 @@ async def suggest_sources(pool: AsyncConnectionPool, who: Principal) -> list[Sou
     """Boards we do not read yet that job links point at, most jobs first. Found boards wait for
     an admin (Ported from careeros sources/crawl.py: "never auto-activated"); nothing is fetched."""
     async with _admin_tx(pool, who) as conn:
-        groups = await repo.admin_board_links(conn, BOARD_LINK_PATTERN)
+        groups = await repo.admin_board_links(conn, BOARD_LINK_PATTERN, SHARED_MIN_PEOPLE)
         known = await repo.known_board_urls(conn)
     found: dict[str, SourceSuggestion] = {}
     for group in groups:
-        s = suggestion_from(group)
+        s = suggestion_from(group, shared_noise())
         if s is None or s.url in known:
             continue
         if s.url in found:  # "/acme" and "/acme/" or two locales: one board

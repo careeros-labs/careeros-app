@@ -55,7 +55,9 @@ class SourceSuggestion(BaseModel):
     url: str = Field(description="The board's link, ready for addSource")
     reader: str
     company_guess: str = Field(description="From the link; check it before adding")
-    jobs: int = Field(description="Public jobs linking here, plus saves when 3+ people saved")
+    jobs: int = Field(
+        description="Public jobs linking here, plus saves when 10+ people saved (give or take 2)"
+    )
     public_jobs: int = Field(description="Public jobs whose link points at this board (1 or more)")
     example_title: str | None = Field(description="A public job's title; never a private one")
     example_url: str | None = Field(description="That public job's link")

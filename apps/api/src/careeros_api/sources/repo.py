@@ -237,11 +237,13 @@ class BoardLinks:
     example_url: str | None
 
 
-async def admin_board_links(conn: AsyncConnection, pattern: str) -> list[BoardLinks]:
+async def admin_board_links(
+    conn: AsyncConnection, pattern: str, min_people: int
+) -> list[BoardLinks]:
     """Job links on ATS sites, grouped by their first path part. Only boards public jobs point at;
-    private saves only add to the count."""
+    private saves only add to the count, from `min_people` people up."""
     async with conn.cursor(row_factory=class_row(BoardLinks)) as cur:
-        await cur.execute("SELECT * FROM admin_board_links(%s)", (pattern,))
+        await cur.execute("SELECT * FROM admin_board_links(%s, %s)", (pattern, min_people))
         return await cur.fetchall()
 
 

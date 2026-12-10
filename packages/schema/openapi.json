@@ -15512,7 +15512,7 @@
             "title": "Example Url"
           },
           "jobs": {
-            "description": "Public jobs linking here, plus saves when 3+ people saved",
+            "description": "Public jobs linking here, plus saves when 10+ people saved (give or take 2)",
             "title": "Jobs",
             "type": "integer"
           },
@@ -18557,7 +18557,7 @@
     },
     "/api/v1/admin/sources/suggestions": {
       "get": {
-        "description": "Boards we do not read yet that public jobs' links point at; people's saves add to the\ncount only when 3 or more people saved there. Nothing is fetched; add one with addSource.",
+        "description": "Boards we do not read yet that public jobs' links point at; people's saves add to the\ncount only when 10 or more people saved there, give or take 2 of noise. Nothing is fetched;\nadd one with addSource.",
         "operationId": "listSourceSuggestions",
         "responses": {
           "200": {

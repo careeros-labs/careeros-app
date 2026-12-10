@@ -152,9 +152,19 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
 ADMIN_COLUMN_GRANTS: dict[str, dict[str, frozenset[str]]] = {
     "users": {"SELECT": frozenset({"id", "role", "deleted_at"})},
     "jobs": {
-        # url, apply_url and title only inside admin_board_links(), which returns no private text.
+        # url, apply_url, title and captured_by only inside admin_board_links(), which returns no
+        # private text.
         "SELECT": frozenset(
-            {"id", "board_id", "status", "owner_workspace_id", "url", "apply_url", "title"}
+            {
+                "id",
+                "board_id",
+                "status",
+                "owner_workspace_id",
+                "url",
+                "apply_url",
+                "title",
+                "captured_by",
+            }
         ),
         "UPDATE": frozenset({"status"}),
     },
