@@ -42,6 +42,7 @@ from careeros_api.platform.worker import queue
 from careeros_api.platform.worker.runner import new_worker_id, work
 from careeros_api.profile.service import encrypt_existing
 from careeros_api.settings import get_settings
+from careeros_api.signals import reading as award_reading
 from careeros_api.sources import service
 from careeros_api.tailor import service as tailoring
 from careeros_api.tailor.ai import AnthropicModel
@@ -75,6 +76,7 @@ async def run_worker() -> None:
             **account_tasks.handlers(app_pool, crypto.load_kek(settings), google_http),
             re_enrich.TASK_KIND: re_enrich.make_handler(ingest_pool, queue_pool),
             mail_sync.TASK_KIND: sync_mail,
+            award_reading.TASK_KIND: award_reading.make_read_awards(ingest_pool),
         }
         if settings.anthropic_api_key is not None:
             model = AnthropicModel(settings.anthropic_api_key.get_secret_value())
@@ -108,6 +110,7 @@ async def run_scheduler() -> None:
                     leading = await queue.lead(conn, "scheduler", me, LEADER_LEASE) is not None
                 if leading:
                     await service.enqueue_due_boards(ingest_pool, queue_pool)
+                    await award_reading.enqueue_due(ingest_pool, queue_pool)
                     await alerts.enqueue_due_digests(app_pool, queue_pool)
                     await account_tasks.enqueue_due(queue_pool)
                     await mail_sync.forget_old(queue_pool)
