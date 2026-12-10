@@ -549,6 +549,10 @@ export interface SkillProof {
  */
 export interface BenchCardOut {
   available_from: string | null;
+  /** The client of the one job the person confirmed whose line says Present (CO-PARSE-02); never guessed */
+  current_client?: string | null;
+  /** Who pays the person on that job, as they confirmed it */
+  employer_of_record?: string | null;
   /** At most 3, from case studies with confirmed sources */
   highlights: string[];
   links: CardLink[];
@@ -560,6 +564,8 @@ export interface BenchCardOut {
   relocate: boolean | null;
   /** Proven first, at most 8 */
   skills: SkillProof[];
+  /** W2, C2C or 1099 on that job */
+  tax_type?: string | null;
   title: string | null;
   /** Only as the person stored it, with their OK */
   work_status: string | null;
@@ -1014,6 +1020,8 @@ export interface BridgeJob {
 export interface BridgeWorkOut {
   /** Newest first, at most 50 */
   items: BridgeJob[];
+  /** The work status is saved but waits for 'still true' (CO-ANS-09); nothing shows until the person confirms it on Today */
+  legal_reconfirm_due?: boolean;
   /** Based on what the person told us; not legal advice */
   note: string;
   /** False: nothing shows until the person adds their own work status */
@@ -1630,6 +1638,57 @@ export interface EmailVerifyIn {
      * @maxLength 200
      */
   token: string;
+}
+
+export type EngagementConfirmedOutTaxType = typeof EngagementConfirmedOutTaxType[keyof typeof EngagementConfirmedOutTaxType] | null;
+
+
+export const EngagementConfirmedOutTaxType = {
+  w2: 'w2',
+  c2c: 'c2c',
+  NUMBER_1099: '1099',
+} as const;
+
+export interface EngagementConfirmedOut {
+  client?: string | null;
+  confirmed_at: string;
+  employer_of_record?: string | null;
+  /**
+     * @maxItems 50
+     * @items.minLength 1
+     * @items.maxLength 200
+     */
+  environment_tools?: string[];
+  implementation_partner?: string | null;
+  tax_type?: EngagementConfirmedOutTaxType;
+  vendor?: string | null;
+  version: number;
+}
+
+export type EngagementInTaxType = typeof EngagementInTaxType[keyof typeof EngagementInTaxType] | null;
+
+
+export const EngagementInTaxType = {
+  w2: 'w2',
+  c2c: 'c2c',
+  NUMBER_1099: '1099',
+} as const;
+
+/**
+ * What the person confirms for one experience entry; null = they leave it out.
+ */
+export interface EngagementIn {
+  client?: string | null;
+  employer_of_record?: string | null;
+  /**
+     * @maxItems 50
+     * @items.minLength 1
+     * @items.maxLength 200
+     */
+  environment_tools?: string[];
+  implementation_partner?: string | null;
+  tax_type?: EngagementInTaxType;
+  vendor?: string | null;
 }
 
 export type EngagementTaxTypeValue = typeof EngagementTaxTypeValue[keyof typeof EngagementTaxTypeValue];
@@ -2574,6 +2633,107 @@ export interface JobDetail {
   workplace_quote: string | null;
 }
 
+export type JobPriorityKind = typeof JobPriorityKind[keyof typeof JobPriorityKind];
+
+
+export const JobPriorityKind = {
+  skill: 'skill',
+  years: 'years',
+  domain: 'domain',
+  work_authorization: 'work_authorization',
+  hidden: 'hidden',
+} as const;
+
+/**
+ * must or nice from the posting sentence's own words; listed when the sentence does not say
+ */
+export type JobPriorityNeed = typeof JobPriorityNeed[keyof typeof JobPriorityNeed];
+
+
+export const JobPriorityNeed = {
+  must: 'must',
+  nice: 'nice',
+  listed: 'listed',
+} as const;
+
+/**
+ * Your proof; null when stories cannot prove it (work status, years)
+ */
+export type JobPriorityProof = typeof JobPriorityProof[keyof typeof JobPriorityProof] | null;
+
+
+export const JobPriorityProof = {
+  proven: 'proven',
+  mentioned: 'mentioned',
+  none: 'none',
+} as const;
+
+export interface JobPriority {
+  kind: JobPriorityKind;
+  name: string;
+  /** must or nice from the posting sentence's own words; listed when the sentence does not say */
+  need: JobPriorityNeed;
+  /** Your proof; null when stories cannot prove it (work status, years) */
+  proof: JobPriorityProof;
+  /** The posting's own words it came from */
+  quote: string;
+  /** Your confirmed stories that show it */
+  stories: number;
+  /** For a hidden priority: what the phrase points to */
+  why: string | null;
+}
+
+/**
+ * Your proof: proven, mentioned or none
+ */
+export type RolePriorityProof = typeof RolePriorityProof[keyof typeof RolePriorityProof];
+
+
+export const RolePriorityProof = {
+  proven: 'proven',
+  mentioned: 'mentioned',
+  none: 'none',
+} as const;
+
+export type RolePriorityWeight = typeof RolePriorityWeight[keyof typeof RolePriorityWeight];
+
+
+export const RolePriorityWeight = {
+  high: 'high',
+  medium: 'medium',
+  low: 'low',
+} as const;
+
+export interface RolePriority {
+  /** What convincing proof looks like */
+  good_proof: string;
+  name: string;
+  /** Your proof: proven, mentioned or none */
+  proof: RolePriorityProof;
+  /** Your confirmed stories that show it */
+  stories: number;
+  weight: RolePriorityWeight;
+  /** Why recruiters check it */
+  why: string;
+}
+
+export interface RoleRubricOut {
+  /** 8 to 15, from a fixed list per role */
+  priorities: RolePriority[];
+  /** The role family, for example Data Engineer */
+  role: string;
+  /** Your target title it came from; null when this job's title named the role */
+  target_title: string | null;
+}
+
+export interface JobRubricOut {
+  note: string;
+  /** Work authorization first, then must, listed and nice */
+  priorities: JobPriority[];
+  /** Null when no role family fits */
+  role: RoleRubricOut | null;
+}
+
 export interface JobSearchOut {
   approx_total: number;
   items: JobCard[];
@@ -2585,6 +2745,13 @@ export interface JobsVisitOut {
   count: number;
   /** When you last looked at the jobs list before this visit; jobs first seen later are new. Null on a first visit. */
   since: string | null;
+}
+
+/**
+ * The legal facts waiting for "still true", as plain questions; empty when all are fresh.
+ */
+export interface LegalReconfirmOut {
+  items: string[];
 }
 
 export interface LinkedInCheckOut {
@@ -2603,6 +2770,44 @@ export interface LinkedInIn {
      * @maxLength 20000
      */
   text: string;
+}
+
+export type MailCategoryAccuracyCategory = typeof MailCategoryAccuracyCategory[keyof typeof MailCategoryAccuracyCategory];
+
+
+export const MailCategoryAccuracyCategory = {
+  confirmation: 'confirmation',
+  recruiter_outreach: 'recruiter_outreach',
+  interview: 'interview',
+  assessment: 'assessment',
+  info_request: 'info_request',
+  rejection: 'rejection',
+  offer: 'offer',
+  otp: 'otp',
+  follow_up: 'follow_up',
+  unknown: 'unknown',
+} as const;
+
+export interface MailCategoryAccuracy {
+  category: MailCategoryAccuracyCategory;
+  /** Of those, how many the rules named rightly */
+  caught: number;
+  /** Test mails of this category */
+  mails: number;
+  /** Enough proof to move a stage on its own: the Wilson 95% lower bound of named right / named reaches 0.90 for rejection, 0.80 for the others */
+  moves_on_its_own: boolean;
+  /** Other test mails the rules wrongly named this category */
+  wrong: number;
+}
+
+/**
+ * How the mail rules did on labelled made-up test mail written without reading the rules.
+ */
+export interface MailAccuracyOut {
+  /** The categories that can move a stage on their own: receipt, interview, offer, rejection */
+  categories: MailCategoryAccuracy[];
+  /** Made-up test mails in all, written without reading the rules */
+  mails: number;
 }
 
 export type MailCategoryCountCategory = typeof MailCategoryCountCategory[keyof typeof MailCategoryCountCategory];
@@ -2904,9 +3109,10 @@ export interface MailRunOut {
 }
 
 export interface MailStatusOut {
+  accuracy: MailAccuracyOut;
   /** The connected mailbox */
   address: string | null;
-  /** Move stages automatically when sure (off by default): a receipt, interview, offer or rejection in a thread already linked to an application, from a sender with no warnings, moves it forward with an Undo; anything else stays a suggestion */
+  /** Move stages automatically when sure (off by default): a receipt, interview, offer or rejection in a thread already linked to an application, from a sender with no warnings, moves it forward with an Undo; anything else stays a suggestion. Only categories whose accuracy.categories[].moves_on_its_own is true move */
   auto_move: boolean;
   /** This server has a Google client and this person may connect Gmail */
   can_connect: boolean;
@@ -2969,6 +3175,7 @@ export const MatchItemStatus = {
 export interface MatchItem {
   key: string | null;
   legal: boolean;
+  needs_reconfirm?: boolean;
   reason: MatchItemReason;
   status: MatchItemStatus;
   value: string | null;
@@ -3617,6 +3824,8 @@ export interface RunOut {
 export interface PrepareOut {
   /** The runs this request made (or made before) */
   items: RunOut[];
+  /** Stopped as paused until the person confirms their legal answers are still true (CO-ANS-09, confirmLegalCore) */
+  legal_reconfirm_due?: boolean;
   message: string;
   /** Stopped as paused until 'still looking?' is answered */
   still_looking_due?: boolean;
@@ -3792,6 +4001,7 @@ export interface ReminderListOut {
  */
 export interface ResumeEngagementOut {
   client: EngagementText | null;
+  confirmed?: EngagementConfirmedOut | null;
   employer_of_record: EngagementText | null;
   environment_tools: EngagementText[];
   implementation_partner: EngagementText | null;
@@ -4373,6 +4583,8 @@ export interface ShareIn {
      */
   grantee: string;
   how: ShareInHow;
+  /** The card also names the current client, employer of record and tax type (CO-PARSE-02); off unless the person ticks it, as many must not name their client */
+  shows_current_job?: boolean;
 }
 
 export type ShareOutFieldsItem = typeof ShareOutFieldsItem[keyof typeof ShareOutFieldsItem];
@@ -4406,6 +4618,7 @@ export interface ShareOut {
   how: ShareOutHow;
   id: string;
   shared_at: string;
+  shows_current_job?: boolean;
   withdrawn_at: string | null;
 }
 
@@ -4852,6 +5065,8 @@ export interface TodayOut {
   follow_ups_due: TodayApplication[];
   /** Interview rounds not ended yet that start within 7 days; soonest first; at most 7 */
   interviews_soon: InterviewOut[];
+  /** Legal answers or the work status not confirmed for 90 days (or since a new work status): no filler uses them until the person taps 'still true' (confirmLegalCore). null when all are fresh (CO-ANS-09) */
+  legal_reconfirm?: LegalReconfirmOut | null;
   /** Open jobs first seen in the last 24 hours with an excellent or good fit, not saved yet; best first; at most 5. Empty until the person has a profile */
   new_matches: JobCard[];
   /** Questions that felt weak, back for review 1, 3, 7 and 14 days after their round; oldest due first; at most 7. Mark one done with markQuestionReviewed */
@@ -13936,6 +14151,125 @@ export function useListJobResumePins<TData = Awaited<ReturnType<typeof listJobRe
 
 
 
+export const getGetJobRubricUrl = (jobId: string,) => {
+
+
+
+
+  return `/api/v1/jobs/${jobId}/rubric`
+}
+
+/**
+ * What this job asks for, with the posting's words, and what recruiters check for your
+ * target role; each with your proof from the evidence bank. Rules only, no AI.
+ * @summary Get Job Rubric
+ */
+export const getJobRubric = async (jobId: string, options?: Parameters<typeof apiFetch>[1]): Promise<JobRubricOut> => {
+
+  return apiFetch<JobRubricOut>(getGetJobRubricUrl(jobId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetJobRubricQueryKey = (jobId: string,) => {
+    return [
+    `/api/v1/jobs/${jobId}/rubric`
+    ] as const;
+    }
+
+
+export const getGetJobRubricQueryOptions = <TData = Awaited<ReturnType<typeof getJobRubric>>, TError = ErrorOut | HTTPValidationError>(jobId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getJobRubric>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetJobRubricQueryKey(jobId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getJobRubric>>> = ({ signal }) => getJobRubric(jobId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: jobId !== null && jobId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getJobRubric>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetJobRubricQueryResult = NonNullable<Awaited<ReturnType<typeof getJobRubric>>>
+export type GetJobRubricQueryError = ErrorOut | HTTPValidationError
+
+
+/**
+ * What this job asks for, with the posting's words, and what recruiters check for your
+ * target role; each with your proof from the evidence bank. Rules only, no AI.
+ * @summary Get Job Rubric
+ */
+export function useGetJobRubric<TData = Awaited<ReturnType<typeof getJobRubric>>, TError = ErrorOut | HTTPValidationError>(
+ jobId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getJobRubric>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getJobRubric>>,
+          TError,
+          Awaited<ReturnType<typeof getJobRubric>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * What this job asks for, with the posting's words, and what recruiters check for your
+ * target role; each with your proof from the evidence bank. Rules only, no AI.
+ * @summary Get Job Rubric
+ */
+export function useGetJobRubric<TData = Awaited<ReturnType<typeof getJobRubric>>, TError = ErrorOut | HTTPValidationError>(
+ jobId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getJobRubric>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getJobRubric>>,
+          TError,
+          Awaited<ReturnType<typeof getJobRubric>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * What this job asks for, with the posting's words, and what recruiters check for your
+ * target role; each with your proof from the evidence bank. Rules only, no AI.
+ * @summary Get Job Rubric
+ */
+export function useGetJobRubric<TData = Awaited<ReturnType<typeof getJobRubric>>, TError = ErrorOut | HTTPValidationError>(
+ jobId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getJobRubric>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * What this job asks for, with the posting's words, and what recruiters check for your
+ * target role; each with your proof from the evidence bank. Rules only, no AI.
+ * @summary Get Job Rubric
+ */
+export function useGetJobRubric<TData = Awaited<ReturnType<typeof getJobRubric>>, TError = ErrorOut | HTTPValidationError>(
+ jobId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getJobRubric>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetJobRubricQueryOptions(jobId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
 export const getTailorResumeUrl = (jobId: string,) => {
 
 
@@ -16756,6 +17090,84 @@ export function useDownloadAccountExport<TData = Awaited<ReturnType<typeof downl
 
 
 
+
+export const getConfirmLegalCoreUrl = () => {
+
+
+
+
+  return `/api/v1/me/legal/confirm`
+}
+
+/**
+ * One tap "still true" for the default profile's legal answers and work status (CO-ANS-09):
+ * fillers use them again for 90 days. 404 without a profile.
+ * @summary Confirm Legal Core
+ */
+export const confirmLegalCore = async ( options?: Parameters<typeof apiFetch>[1]): Promise<LegalReconfirmOut> => {
+
+  return apiFetch<LegalReconfirmOut>(getConfirmLegalCoreUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getConfirmLegalCoreMutationKey = () => ['confirmLegalCore'] as const;
+
+export const getConfirmLegalCoreMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmLegalCore>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof confirmLegalCore>>, TError,void, TContext> => {
+
+const mutationKey = getConfirmLegalCoreMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof confirmLegalCore>>, void> = () => {
+
+
+          return  confirmLegalCore(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ConfirmLegalCoreMutationResult = NonNullable<Awaited<ReturnType<typeof confirmLegalCore>>>
+
+    export type ConfirmLegalCoreMutationError = ErrorOut
+
+
+    /**
+ * One tap "still true" for the default profile's legal answers and work status (CO-ANS-09):
+ * fillers use them again for 90 days. 404 without a profile.
+ * @summary Confirm Legal Core
+ */
+export const useConfirmLegalCore = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmLegalCore>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof confirmLegalCore>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getConfirmLegalCoreMutationOptions(options), queryClient);
+    }
 
 export const getDeleteStatusDatesUrl = () => {
 
@@ -20947,6 +21359,89 @@ export function useGetResumeEngagements<TData = Awaited<ReturnType<typeof getRes
 
 
 
+
+export const getConfirmResumeEngagementUrl = (resumeId: string,
+    line: number,) => {
+
+
+
+
+  return `/api/v1/resumes/${resumeId}/engagements/${line}`
+}
+
+/**
+ * Confirms or fixes one entry's contractor fields (the entry that starts at `line`). Typed
+ * values are the person's own; a value holding a sensitive number is refused. If-Match (the
+ * confirmed version you loaded) gives 409 when it is old, so two tabs never overwrite.
+ * @summary Confirm Resume Engagement
+ */
+export const confirmResumeEngagement = async (resumeId: string,
+    line: number,
+    engagementIn: EngagementIn, options?: Parameters<typeof apiFetch>[1]): Promise<ResumeEngagementOut> => {
+
+  return apiFetch<ResumeEngagementOut>(getConfirmResumeEngagementUrl(resumeId,line),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(engagementIn)
+  }
+);}
+
+
+
+
+
+export const getConfirmResumeEngagementMutationKey = () => ['confirmResumeEngagement'] as const;
+
+export const getConfirmResumeEngagementMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmResumeEngagement>>, TError,ConfirmResumeEngagementMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof confirmResumeEngagement>>, TError,ConfirmResumeEngagementMutationVariables, TContext> => {
+
+const mutationKey = getConfirmResumeEngagementMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof confirmResumeEngagement>>, ConfirmResumeEngagementMutationVariables> = (props) => {
+          const {resumeId,line,data} = props ?? {};
+
+          return  confirmResumeEngagement(resumeId,line,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ConfirmResumeEngagementMutationResult = NonNullable<Awaited<ReturnType<typeof confirmResumeEngagement>>>
+    export type ConfirmResumeEngagementMutationBody = EngagementIn
+    export type ConfirmResumeEngagementMutationError = ErrorOut
+    export type ConfirmResumeEngagementMutationVariables = {resumeId: string;line: number;data: EngagementIn}
+
+    /**
+ * Confirms or fixes one entry's contractor fields (the entry that starts at `line`). Typed
+ * values are the person's own; a value holding a sensitive number is refused. If-Match (the
+ * confirmed version you loaded) gives 409 when it is old, so two tabs never overwrite.
+ * @summary Confirm Resume Engagement
+ */
+export const useConfirmResumeEngagement = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmResumeEngagement>>, TError,ConfirmResumeEngagementMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof confirmResumeEngagement>>,
+        TError,
+        ConfirmResumeEngagementMutationVariables,
+        TContext
+      > => {
+      return useMutation(getConfirmResumeEngagementMutationOptions(options), queryClient);
+    }
 
 export const getGetResumeLinesUrl = (resumeId: string,) => {
 

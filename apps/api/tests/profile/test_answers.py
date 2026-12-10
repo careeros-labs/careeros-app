@@ -179,6 +179,7 @@ def test_co_prof_03_match_fills_saved_answers_and_says_what_needs_the_person(
             "value": "Two weeks",
             "legal": False,
             "reason": None,
+            "needs_reconfirm": False,
             "warning": None,
         },
         {
@@ -187,6 +188,7 @@ def test_co_prof_03_match_fills_saved_answers_and_says_what_needs_the_person(
             "value": "6",
             "legal": False,
             "reason": None,
+            "needs_reconfirm": False,
             "warning": None,
         },
         {
@@ -195,6 +197,7 @@ def test_co_prof_03_match_fills_saved_answers_and_says_what_needs_the_person(
             "value": "No",
             "legal": False,
             "reason": None,
+            "needs_reconfirm": False,
             "warning": None,
         },
         {
@@ -203,6 +206,7 @@ def test_co_prof_03_match_fills_saved_answers_and_says_what_needs_the_person(
             "value": None,
             "legal": True,
             "reason": "no_matching_option",
+            "needs_reconfirm": False,
             "warning": None,
         },
         {
@@ -211,6 +215,7 @@ def test_co_prof_03_match_fills_saved_answers_and_says_what_needs_the_person(
             "value": None,
             "legal": True,
             "reason": "no_matching_option",
+            "needs_reconfirm": False,
             "warning": None,
         },
         {
@@ -219,6 +224,7 @@ def test_co_prof_03_match_fills_saved_answers_and_says_what_needs_the_person(
             "value": None,
             "legal": True,
             "reason": "never_filled",
+            "needs_reconfirm": False,
             "warning": None,
         },
         {
@@ -227,6 +233,7 @@ def test_co_prof_03_match_fills_saved_answers_and_says_what_needs_the_person(
             "value": None,
             "legal": False,
             "reason": "no_saved_answer",
+            "needs_reconfirm": False,
             "warning": None,
         },
         {
@@ -235,6 +242,7 @@ def test_co_prof_03_match_fills_saved_answers_and_says_what_needs_the_person(
             "value": None,
             "legal": False,
             "reason": "unknown_question",
+            "needs_reconfirm": False,
             "warning": None,
         },
         {
@@ -243,6 +251,7 @@ def test_co_prof_03_match_fills_saved_answers_and_says_what_needs_the_person(
             "value": "7",
             "legal": False,
             "reason": None,
+            "needs_reconfirm": False,
             "warning": None,
         },
         {
@@ -251,6 +260,7 @@ def test_co_prof_03_match_fills_saved_answers_and_says_what_needs_the_person(
             "value": "No",
             "legal": True,
             "reason": None,
+            "needs_reconfirm": False,
             "warning": None,
         },
     ]
@@ -376,6 +386,7 @@ def test_h2_a_negated_legal_question_is_never_filled(world: World) -> None:
             "value": None,
             "legal": False,
             "reason": "unknown_question",
+            "needs_reconfirm": False,
             "warning": None,
         },
         {
@@ -384,6 +395,7 @@ def test_h2_a_negated_legal_question_is_never_filled(world: World) -> None:
             "value": "No",
             "legal": True,
             "reason": None,
+            "needs_reconfirm": False,
             "warning": None,
         },
     ]

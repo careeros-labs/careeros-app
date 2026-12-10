@@ -7,6 +7,7 @@ write it.
 
 import json
 import re
+from collections.abc import Mapping
 
 from careeros_api.jobs.requisitions import COMPANY_SUFFIXES
 from careeros_api.matching.skills import synonyms, written
@@ -42,9 +43,15 @@ KNOWN_SKILLS = (
 )
 
 
-def layout(lines: list[str], skills: list[str], work_status: str | None) -> list[tuple[str, bool]]:
+def layout(
+    lines: list[str],
+    skills: list[str],
+    work_status: str | None,
+    clients: Mapping[str, str] | None = None,
+) -> list[tuple[str, bool]]:
     """(text, bold) paragraphs. `work_status` is the plain label the person saved with their OK,
-    or None for no line."""
+    or None for no line. `clients`: the client the person confirmed for a job (CO-PARSE-02), by
+    the job's first line exactly as written."""
     parts = sections(lines)
     top = parts.count(0)  # the name and contact details: they stay in the body, never a header
     out = [(line, False) for line in lines[:top]]
@@ -59,7 +66,7 @@ def layout(lines: list[str], skills: list[str], work_status: str | None) -> list
         if not any(map(is_job_line, head)):
             out += [(line, False) for line in part_lines]
             continue
-        joined = heading(head)
+        joined = heading(head, (clients or {}).get(head[0].strip()))
         out += [(joined, True)] if joined else [(line, True) for line in head]
         out += [(line, False) for line in rest]
         tools = environment("\n".join(rest), skills)
@@ -68,15 +75,23 @@ def layout(lines: list[str], skills: list[str], work_status: str | None) -> list
     return out
 
 
-def heading(role: list[str]) -> str | None:
+def heading(role: list[str], client: str | None = None) -> str | None:
     """The "Client | Role | Dates" heading from a job's own lines; None unless there is exactly
-    one date and exactly two other pieces, one of them a job title."""
+    one date and exactly two other pieces, one of them a job title. With the client the person
+    confirmed, that piece is the client and the other must name a role; a confirmed client the
+    lines do not write gives None."""
     text = " | ".join(line.strip() for line in role)
     dates = list(_DATES.finditer(text))
     if len(dates) != 1:
         return None
     rest = text[: dates[0].start()] + " | " + text[dates[0].end() :]
     pieces = [p for p in (piece.strip() for piece in _SPLIT.split(rest)) if p]
+    if client is not None:
+        named = [p for p in pieces if p.casefold() == client.strip().casefold()]
+        if len(pieces) != 2 or len(named) != 1:
+            return None
+        other = next(p for p in pieces if p is not named[0])
+        return f"{named[0]} | {other} | {dates[0].group('when')}" if TITLE.search(other) else None
     titles = [p for p in pieces if TITLE.search(p)]
     if len(pieces) != 2 or len(titles) != 1 or _names_a_company(titles[0]):
         return None

@@ -14,6 +14,7 @@ import { useState } from "react";
 import { useSearchParams } from "react-router";
 
 import { SecondaryButton } from "../../components/button";
+import { ContractEntries } from "./contract-entries";
 
 // Same limit and types as the API; checked here first so a wrong file never travels.
 const MAX_BYTES = 10 * 1024 * 1024;
@@ -185,7 +186,12 @@ export function ResumesSection() {
                   (w) => w.kind === "hidden_text" && w.resume_id === resume.id,
                 )}
               />
-              {openId === resume.id && <ResumeLines resume={resume} />}
+              {openId === resume.id && (
+                <>
+                  <ResumeLines resume={resume} />
+                  <ContractEntries resume={resume} />
+                </>
+              )}
             </li>
           ))}
         </ul>

@@ -37,6 +37,8 @@ READABLE_TYPES = (
     "application/pdf",
     "application/xhtml+xml",
     "application/xml",
+    "application/gzip",  # a gzipped sitemap (sitemap.xml.gz); its reader unpacks it with a cap
+    "application/x-gzip",
     "application/rss+xml",
     "application/atom+xml",
 )
