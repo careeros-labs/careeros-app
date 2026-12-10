@@ -239,11 +239,13 @@ async def list_mail_messages(
     category: MailCategory | None = None,
     cursor: Annotated[str | None, Query(max_length=200)] = None,
     limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = DEFAULT_LIMIT,
+    include_done: bool = False,
 ) -> MailMessageListOut:
     """The person's kept job mail, newest first, with each mail's open suggestions; never a
-    body. 429 rate_limited with Retry-After when over the per-minute reads."""
+    body. Mail marked done in CareerOS is left out unless include_done. 429 rate_limited with
+    Retry-After when over the per-minute reads."""
     state = request.app.state
-    return await inbox.messages(state.pool, state.kek, who, category, cursor, limit)
+    return await inbox.messages(state.pool, state.kek, who, category, cursor, limit, include_done)
 
 
 @router.get(
@@ -263,6 +265,25 @@ async def get_mail_message(
     state = request.app.state
     google = inbox.Google(state.settings, state.google_http)
     return await inbox.message(state.pool, state.kek, google, who, mail_id)
+
+
+@router.put("/messages/{mail_id}/done", operation_id="markMailDone", responses=INBOX_ERRORS)
+async def mark_mail_done(
+    mail_id: UUID, request: Request, who: Annotated[Principal, Depends(signed_in_write)]
+) -> MailMessageOut:
+    """Done in CareerOS: the inbox hides it on every device (cookie + CSRF). Gmail is read-only:
+    the mail stays there, unchanged. 404 not_found when it is not yours."""
+    state = request.app.state
+    return await inbox.done(state.pool, state.kek, who, mail_id, True)
+
+
+@router.delete("/messages/{mail_id}/done", operation_id="undoMailDone", responses=INBOX_ERRORS)
+async def undo_mail_done(
+    mail_id: UUID, request: Request, who: Annotated[Principal, Depends(signed_in_write)]
+) -> MailMessageOut:
+    """Back in the inbox (cookie + CSRF). 404 not_found when it is not yours."""
+    state = request.app.state
+    return await inbox.done(state.pool, state.kek, who, mail_id, False)
 
 
 @router.patch("/messages/{mail_id}", operation_id="updateMailMessage", responses=INBOX_ERRORS)

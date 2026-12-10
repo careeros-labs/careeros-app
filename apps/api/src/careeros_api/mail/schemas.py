@@ -151,6 +151,20 @@ class MailMoveOut(BaseModel):
     at: datetime
 
 
+DealFactName = Literal["rate", "tax_terms", "end_client", "location", "length", "start", "ask"]
+
+
+class DealFactOut(BaseModel):
+    """One deal fact a mail states, with the mail's own line it came from (no quote, no fact).
+    certainty: "sure" only for the person's own records; a fact read from someone else's words is
+    "fairly_sure"; a worked-out number is an "estimate" (frontend/design.md rule 10, CO-UX-15)."""
+
+    name: DealFactName
+    value: str = Field(description="As the mail says it, cut to 120 characters")
+    quote: str = Field(description="The mail's own line, word for word, cut to 200 characters")
+    certainty: Literal["sure", "fairly_sure", "estimate"]
+
+
 class MailUnderstoodOut(BaseModel):
     """What the vendor-mail reader read from a requirement, each fact with the mail's own words
     (quote). Read by rules, not AI; the mail stays untrusted text."""
@@ -187,6 +201,16 @@ class MailMessageOut(BaseModel):
         description="A vendor requirement only: its tax terms, pay and client as the reader"
         " saw them",
     )
+    from_name: str | None = Field(
+        default=None,
+        description='The display name in the From line ("Anita Rao"), never guessed; null when'
+        " the line has none or the mail was kept before names were saved",
+    )
+    done_at: datetime | None = Field(
+        default=None,
+        description="When the person marked it done in CareerOS (hidden from the inbox by"
+        " default). Gmail is not changed: the mail stays there",
+    )
 
 
 class MailLinkIn(BaseModel):
@@ -210,6 +234,11 @@ class MailMessageDetailOut(MailMessageOut):
         None,
         description="An interview mail whose time CareerOS could not read clearly: why, in plain"
         " words. CareerOS never guesses a time, so such a mail proposes no round. Null otherwise",
+    )
+    deal_facts: list[DealFactOut] = Field(
+        default_factory=list,
+        description="The deal the mail states (rate, tax terms, end client, location, length,"
+        " start, the ask), each with its own line; empty when it states none",
     )
 
 

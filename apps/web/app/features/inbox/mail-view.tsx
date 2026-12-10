@@ -9,6 +9,7 @@ import { InterviewCard, asksForLink } from "./interview-card";
 import { MailWarnings } from "./mail-card";
 import { MailLink } from "./mail-link";
 import { ReplyDraft } from "./reply-draft";
+import { Sender } from "./sender";
 import { shownTime } from "./inbox-words";
 
 // Most mail is read again from Gmail when opened, so Gmail's answer decides what can be shown.
@@ -43,7 +44,7 @@ export function MailView({
         <div className="flex items-center gap-3">
           <Avatar address={mail.data.from_address} />
           <p className="min-w-0 text-small text-muted">
-            From <bdi className="font-semibold text-ink">{mail.data.from_address}</bdi>
+            From <Sender mail={mail.data} strong />
             <br />
             {shownTime(mail.data.received_at)}
           </p>
@@ -79,8 +80,8 @@ export function MailView({
           <SecondaryButton onClick={onDone}>Done</SecondaryButton>
         </div>
         <p className="text-small text-muted">
-          Nothing is sent. Done hides the mail on this device only; it stays in Gmail. A reply draft
-          stays here and you send it from Gmail.
+          Nothing is sent. Done hides the mail in CareerOS on every device; it stays in Gmail. A
+          reply draft stays here and you send it from Gmail.
         </p>
         {!asksForLink(mail.data) && <MailLink mail={mail.data} />}
         <ReplyDraft key={mail.data.id} mail={mail.data} />

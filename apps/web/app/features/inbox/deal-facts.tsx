@@ -1,4 +1,4 @@
-import type { MailMessageDetailOut } from "@careeros/api-client";
+import type { DealFactOut, MailMessageDetailOut } from "@careeros/api-client";
 
 import { certaintyWord } from "../../components/truth-tag";
 import { TAX_TERM_LABELS } from "../../lib/job-labels";
@@ -19,8 +19,44 @@ export function dealRows(
   return rows.filter((row): row is [string, string] => row[1] !== null);
 }
 
+const FACT_LABELS: Record<DealFactOut["name"], string> = {
+  rate: "Rate",
+  tax_terms: "Tax terms",
+  end_client: "End client",
+  location: "Location",
+  length: "Length",
+  start: "Start",
+  ask: "The ask",
+};
+const CERTAINTY: Record<DealFactOut["certainty"], string> = {
+  sure: "Sure",
+  fairly_sure: "Fairly sure",
+  estimate: "Estimate",
+};
+
+type Row = { label: string; value: string; certainty: string; quote?: string };
+
+/** The mail's own deal facts, each with its line and how sure it is (the API sends a fact only
+ * with its line); for an older reading without them, the vendor reader's rows. */
+function rowsOf(mail: MailMessageDetailOut): Row[] {
+  if (mail.deal_facts?.length) {
+    return mail.deal_facts.map((f) => ({
+      label: FACT_LABELS[f.name],
+      value: f.value,
+      certainty: CERTAINTY[f.certainty],
+      quote: f.quote,
+    }));
+  }
+  // Read by rules from the mail: a reading, so never "Sure".
+  return dealRows(mail).map(([label, value]) => ({
+    label,
+    value,
+    certainty: certaintyWord("fact"),
+  }));
+}
+
 export function DealFacts({ mail }: { mail: MailMessageDetailOut }) {
-  const rows = dealRows(mail);
+  const rows = rowsOf(mail);
   if (rows.length === 0) return null;
   return (
     <section aria-label="Deal facts" className="flex flex-col gap-2 rounded-card bg-soft p-4">
@@ -29,19 +65,21 @@ export function DealFacts({ mail }: { mail: MailMessageDetailOut }) {
         <p className="text-small text-muted">Read from the mail. Check before you act.</p>
       </div>
       <dl className="flex flex-col">
-        {rows.map(([label, value]) => (
+        {rows.map((row) => (
           <div
-            key={label}
+            key={row.label}
             className="grid grid-cols-[6rem_minmax(0,1fr)] items-baseline gap-x-3 border-t border-line py-2 first:border-t-0 md:grid-cols-[7rem_minmax(0,1fr)_auto]"
           >
-            <dt className="text-small text-muted">{label}</dt>
+            <dt className="text-small text-muted">{row.label}</dt>
             <dd className="font-semibold">
-              <bdi>{value}</bdi>
+              <bdi>{row.value}</bdi>
+              {row.quote && (
+                <span className="block text-small font-normal text-muted">
+                  “<bdi>{row.quote}</bdi>”
+                </span>
+              )}
             </dd>
-            {/* Read by rules from the mail: a reading, so never "Sure". */}
-            <dd className="col-start-2 text-small text-muted md:col-start-auto">
-              {certaintyWord("fact")}
-            </dd>
+            <dd className="col-start-2 text-small text-muted md:col-start-auto">{row.certainty}</dd>
           </div>
         ))}
       </dl>
