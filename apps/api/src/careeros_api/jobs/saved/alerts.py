@@ -96,7 +96,7 @@ def make_send_digest(
         # notifications branch's bell lands, its urgent items become the source instead. When the
         # email below fails, the retry runs this again; the one-a-day cap stops a second push.
         if urgent and push is not None:
-            await push(task.workspace_id, task.user_id)
+            await _push_safely(push, task.workspace_id, task.user_id)
         if not email:
             return
         # No transaction is open while we wait on the mail server, and the wait runs in a
@@ -113,6 +113,14 @@ def make_send_digest(
             raise
 
     return send_digest
+
+
+async def _push_safely(push: Push, workspace_id: UUID, user_id: UUID) -> None:
+    """The alerts are already marked sent, so a push problem must never stop the email."""
+    try:
+        await push(workspace_id, user_id)
+    except Exception as exc:
+        logger.warning("alerts.push_failed", extra={"error": type(exc).__name__})
 
 
 def digest_email(

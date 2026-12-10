@@ -346,3 +346,26 @@ async def test_co_ux_09_only_a_fast_lane_digest_pushes(
     for _, user_id in people.values():
         await send_digests_for(user_id, app_pool, queue_pool, push)
     assert pushed == [people[True]]
+
+
+async def test_co_ux_09_a_broken_push_never_loses_the_digest_email(
+    ingest_pool: AsyncConnectionPool,
+    app_pool: AsyncConnectionPool,
+    queue_pool: AsyncConnectionPool,
+    world: World,
+) -> None:
+    async def broken_push(workspace_id: UUID, user_id: UUID) -> int:
+        raise RuntimeError("the push service is down")
+
+    with push_client() as client:
+        marker = "zq" + uuid7().hex[-10:]
+        made = client.post(
+            "/api/v1/saved-searches",
+            json={"name": "Data", "filters": {"q": marker}, "notify": True, "fast_lane": True},
+        )
+        assert made.status_code == 201, made.text
+        _, user_id = who(client)
+    await seed_with(ingest_pool, marker)
+    sent = await send_digests_for(user_id, app_pool, queue_pool, broken_push)
+    assert len(sent) == 1
+    assert "Data: 3 new" in sent[0].body
