@@ -158,7 +158,8 @@ describe("FoundationJobCard", () => {
     // Said once, with the posting's words, where the score would be.
     const said = screen.getAllByText(/Not open to you/);
     expect(said).toHaveLength(1);
-    expect(said[0]!.textContent).toBe("— Not open to you: “US citizens only”");
+    expect(said[0]!.textContent).toBe("Not open to you: “US citizens only”");
+    expect(said[0]!.closest("p")?.textContent).toBe("— Not open to you: “US citizens only”");
     expect(screen.getByRole("button", { name: "Save" }).hasAttribute("disabled")).toBe(true);
   });
 });
