@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, Header, Query, Request, Response
 
 from careeros_api.identity import Principal, signed_in, signed_in_write
 from careeros_api.offers import (
+    after_accept,
     contracts,
     rates,
     runway,
@@ -17,6 +18,7 @@ from careeros_api.offers import (
     terms,
     warm_contacts,
 )
+from careeros_api.offers.after_accept import AfterAcceptOut
 from careeros_api.offers.runway import RunwayOut
 from careeros_api.offers.schemas import (
     AcceptIn,
@@ -167,6 +169,14 @@ async def undo_accept_offer(offer_id: UUID, request: Request, who: Writer) -> Re
     stage before. 409 undo_window_passed after that; 404 when the offer has no contract."""
     await contracts.undo(request.app.state.pool, who, offer_id)
     return Response(status_code=204)
+
+
+@offers_router.get("/{offer_id}/after-accept", operation_id="getAfterAccept")
+async def get_after_accept(offer_id: UUID, request: Request, who: Reader) -> AfterAcceptOut:
+    """What to offer once this offer is accepted: pausing autopilot (the person's own click on
+    pauseAutopilot) and a withdrawal note draft for each other open application. Changes and
+    sends nothing. 404 when the offer is not yours or not accepted."""
+    return await after_accept.after_accept(request.app.state.pool, who, offer_id)
 
 
 contracts_router = APIRouter(

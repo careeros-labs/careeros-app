@@ -169,6 +169,11 @@ class OfferCompared(BaseModel):
         description="Yearly value at 4 bench weeks x months / 12; null without a duration"
     )
     flags: list[OfferFlag]
+    cash_gap: Decimal | None = Field(
+        description="Dollars to carry before the first payment (an estimate, not advice): paid"
+        " hours at 4 bench weeks x rate x (15 + 5 + net days) / 365. null for salary and W2"
+        " (payroll) and when the card has no net days"
+    )
 
 
 class OfferCompareOut(BaseModel):

@@ -47,6 +47,12 @@ CATALOG: dict[str, Message] = {
         "CareerOS support",
         push="CareerOS support answered your question. Open CareerOS to read it.",
     ),
+    "WITHDRAWAL_NOTE_DRAFT": Message(
+        subject="Withdrawing my application: {job_title}",
+        body="Hello,\n\nThank you for your time on the {job_title} role at {company}. I have"
+        " accepted another position, so I am withdrawing my application. I appreciate your"
+        " consideration and wish you well with the search.\n\nBest regards",
+    ),
 }
 
 

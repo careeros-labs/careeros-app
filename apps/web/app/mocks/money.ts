@@ -301,10 +301,24 @@ export function moneyApi(start: OfferOut[] = [], startContracts: ContractOut[] =
             ? String(Math.round((yearly(4) * offer.duration_months) / 12))
             : null,
           flags,
+          cash_gap:
+            offer.net_days != null && ["c2c", "1099"].includes(offer.tax_term)
+              ? String(Math.round((Number(offer.rate_amount) * 1744 * (20 + offer.net_days)) / 365))
+              : null,
         };
       });
       return json({ items, note: "An estimate, not tax advice." } as OfferCompareOut);
     }),
+    http.get("/api/v1/offers/:id/after-accept", () =>
+      json({
+        autopilot: {
+          paused: false,
+          suggested_until: null,
+          pause_path: "/api/v1/autopilot/pause",
+        },
+        withdrawals: [],
+      }),
+    ),
     http.post("/api/v1/offers/:id/accept", ({ request, params }) => {
       const offer = offers.find((o) => o.id === params.id);
       if (!offer) return error(404, "not_found");

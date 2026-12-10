@@ -76,6 +76,27 @@
         "title": "ActivityOut",
         "type": "object"
       },
+      "AfterAcceptOut": {
+        "properties": {
+          "autopilot": {
+            "$ref": "#/components/schemas/AutopilotOfferOut"
+          },
+          "withdrawals": {
+            "description": "One draft per other open application, newest first, at most 50",
+            "items": {
+              "$ref": "#/components/schemas/WithdrawalDraftOut"
+            },
+            "title": "Withdrawals",
+            "type": "array"
+          }
+        },
+        "required": [
+          "autopilot",
+          "withdrawals"
+        ],
+        "title": "AfterAcceptOut",
+        "type": "object"
+      },
       "AiPauseIn": {
         "additionalProperties": false,
         "properties": {
@@ -1085,6 +1106,41 @@
           "dpop_signing_alg_values_supported"
         ],
         "title": "AuthServerMetadata",
+        "type": "object"
+      },
+      "AutopilotOfferOut": {
+        "properties": {
+          "pause_path": {
+            "const": "/api/v1/autopilot/pause",
+            "description": "POST here with the date, only when the person agrees",
+            "title": "Pause Path",
+            "type": "string"
+          },
+          "paused": {
+            "description": "Autopilot is already paused",
+            "title": "Paused",
+            "type": "boolean"
+          },
+          "suggested_until": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The offer's start date when it is today or later, else null (a past or empty date would END a pause, so the person picks one)",
+            "title": "Suggested Until"
+          }
+        },
+        "required": [
+          "paused",
+          "suggested_until",
+          "pause_path"
+        ],
+        "title": "AutopilotOfferOut",
         "type": "object"
       },
       "AutopilotSettingsIn": {
@@ -10410,6 +10466,18 @@
       },
       "OfferCompared": {
         "properties": {
+          "cash_gap": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Dollars to carry before the first payment (an estimate, not advice): paid hours at 4 bench weeks x rate x (15 + 5 + net days) / 365. null for salary and W2 (payroll) and when the card has no net days",
+            "title": "Cash Gap"
+          },
           "contract_value": {
             "anyOf": [
               {
@@ -10452,7 +10520,8 @@
           "offer",
           "values",
           "contract_value",
-          "flags"
+          "flags",
+          "cash_gap"
         ],
         "title": "OfferCompared",
         "type": "object"
@@ -20762,6 +20831,53 @@
           "changes"
         ],
         "title": "WhatIfOut",
+        "type": "object"
+      },
+      "WithdrawalDraftOut": {
+        "properties": {
+          "application_id": {
+            "format": "uuid",
+            "title": "Application Id",
+            "type": "string"
+          },
+          "body": {
+            "description": "A draft to read and edit. CareerOS never sends it",
+            "title": "Body",
+            "type": "string"
+          },
+          "company": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company"
+          },
+          "job_title": {
+            "title": "Job Title",
+            "type": "string"
+          },
+          "stage": {
+            "title": "Stage",
+            "type": "string"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          }
+        },
+        "required": [
+          "application_id",
+          "job_title",
+          "company",
+          "stage",
+          "subject",
+          "body"
+        ],
+        "title": "WithdrawalDraftOut",
         "type": "object"
       },
       "WorkAuthorizationOut": {
@@ -38764,6 +38880,108 @@
           }
         },
         "summary": "Undo Accept Offer",
+        "tags": [
+          "offers"
+        ]
+      }
+    },
+    "/api/v1/offers/{offer_id}/after-accept": {
+      "get": {
+        "description": "What to offer once this offer is accepted: pausing autopilot (the person's own click on\npauseAutopilot) and a withdrawal note draft for each other open application. Changes and\nsends nothing. 404 when the offer is not yours or not accepted.",
+        "operationId": "getAfterAccept",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "offer_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Offer Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AfterAcceptOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get After Accept",
         "tags": [
           "offers"
         ]
