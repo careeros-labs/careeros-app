@@ -18,6 +18,7 @@ test("Ravi searches, filters C2C and opens a job beside the list", async ({ page
 
   await page.getByRole("searchbox", { name: "Search jobs" }).fill("");
   await page.getByRole("button", { name: "Search", exact: true }).click();
+  await expect(page).toHaveURL("/jobs"); // the cleared search lands before the next click
   await page
     .getByRole("group", { name: "Quick filters" })
     .getByRole("button", { name: "C2C" })
