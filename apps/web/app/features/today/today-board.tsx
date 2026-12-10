@@ -57,7 +57,7 @@ function useTodayData() {
 function briefHeading(shown: number, yours: number, anyData: boolean, quiet: boolean): string {
   if (shown > 0)
     return yours > shown
-      ? `Start with these ${shown} (of ${yours} waiting on you)`
+      ? `Start with these ${shown}. ${yours} ${yours === 1 ? "application waits" : "applications wait"} on you below.`
       : `${shown === 1 ? "One thing needs" : `${shown} things need`} you`;
   if (yours > 0) return `${yours} waiting on you`;
   if (!anyData) return "Nothing to do yet";
