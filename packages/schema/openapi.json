@@ -15900,6 +15900,22 @@
             "title": "Differences",
             "type": "array"
           },
+          "fields_compared": {
+            "description": "Fields stated on two or more papers, so really compared",
+            "items": {
+              "enum": [
+                "rate",
+                "tax_term",
+                "client",
+                "duration",
+                "start",
+                "availability"
+              ],
+              "type": "string"
+            },
+            "title": "Fields Compared",
+            "type": "array"
+          },
           "not_checked": {
             "description": "Fields CareerOS keeps no value for yet, so they are never compared",
             "items": {
@@ -15917,6 +15933,7 @@
             "type": "array"
           },
           "sources_read": {
+            "description": "Each kind of paper read, once",
             "items": {
               "enum": [
                 "vendor_mail",
@@ -15936,6 +15953,7 @@
           "all_consistent",
           "differences",
           "sources_read",
+          "fields_compared",
           "not_checked"
         ],
         "title": "StoryCheckOut",
@@ -15957,7 +15975,7 @@
             "title": "At"
           },
           "quote": {
-            "description": "The paper's own words, unchanged",
+            "description": "The paper's own words, unchanged; for a value the person typed into a form, the form field and its value (Rate per hour: 65.00)",
             "title": "Quote",
             "type": "string"
           },

@@ -85,6 +85,7 @@ export const server = setupServer(
       all_consistent: true,
       differences: [],
       sources_read: [],
+      fields_compared: [],
       not_checked: ["availability"],
     }),
   ),

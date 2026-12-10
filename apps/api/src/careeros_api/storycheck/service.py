@@ -279,11 +279,13 @@ async def story_check(
         for row in await repo.contracts(conn, ws, me, application_id):
             found.append(_contract(len(found), row))
     papers = [paper for paper, _ in found]
-    differences = compare(papers, [s for _, said in found for s in said])
+    said = [s for _, stated in found for s in stated]
+    differences = compare(papers, said)
     return StoryCheckOut(
         application_id=application_id,
         all_consistent=all(d.level != "differs" for d in differences),
         differences=differences,
         sources_read=list(dict.fromkeys(p.source for p in papers)),
+        fields_compared=[f for f in _FIELDS if len({s.paper for s in said if s.field == f}) > 1],
         not_checked=NOT_CHECKED,
     )

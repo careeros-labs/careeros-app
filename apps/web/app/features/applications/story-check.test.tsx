@@ -13,6 +13,7 @@ const ALL_GOOD: StoryCheckOut = {
   all_consistent: true,
   differences: [],
   sources_read: ["vendor_mail", "rtr"],
+  fields_compared: ["rate", "client"],
   not_checked: ["availability"],
 };
 const RATE_CUT: StoryCheckOut = {
@@ -65,11 +66,41 @@ function open(answer: StoryCheckOut) {
 }
 
 describe("Same story check", () => {
-  it("says all papers agree when nothing differs", async () => {
+  it("names only the fields really compared when nothing differs", async () => {
     open(ALL_GOOD);
-    expect(await screen.findByText(/All papers agree/)).toBeTruthy();
-    expect(screen.getByText(/the vendor's mail and the RTR/)).toBeTruthy();
+    expect(await screen.findByText(/No differences/)).toBeTruthy();
+    expect(screen.getByText(/rate and end client/)).toBeTruthy();
     expect(screen.getByText(/Availability is not checked/)).toBeTruthy();
+  });
+
+  it("says nothing was compared when no field is on two papers", async () => {
+    open({ ...ALL_GOOD, sources_read: ["offer", "contract"], fields_compared: [] });
+    expect(await screen.findByText(/Nothing to compare yet/)).toBeTruthy();
+    expect(screen.queryByText(/No differences/)).toBeNull();
+  });
+
+  it("shows a rate difference between two RTRs, though only one kind of paper was read", async () => {
+    const [cut] = RATE_CUT.differences;
+    if (!cut) throw new Error("RATE_CUT has a rate difference");
+    open({
+      ...RATE_CUT,
+      sources_read: ["rtr"],
+      fields_compared: ["rate"],
+      differences: [
+        {
+          ...cut,
+          values: cut.values.map((value, n) => ({
+            ...value,
+            source: "rtr",
+            vendor: n ? "Apex Staffing" : "Blue Peak",
+          })),
+        },
+      ],
+    });
+    const rate = await screen.findByRole("listitem", { name: "Rate differs" });
+    expect(within(rate).getByText(/Blue Peak/)).toBeTruthy();
+    expect(within(rate).getByText(/Apex Staffing/)).toBeTruthy();
+    expect(screen.queryByText(/Nothing to compare yet/)).toBeNull();
   });
 
   it("lists each difference with the papers' own words and dates", async () => {
@@ -81,7 +112,7 @@ describe("Same story check", () => {
     expect(within(rate).getByText(/Apex Staffing/)).toBeTruthy();
     const length = screen.getByRole("listitem", { name: "Length: not in every paper" });
     expect(within(length).getByText(/Not stated in the vendor's mail/)).toBeTruthy();
-    expect(screen.queryByText(/All papers agree/)).toBeNull();
+    expect(screen.queryByText(/No differences/)).toBeNull();
     expect(screen.getByText(/only a warning/)).toBeTruthy();
   });
 });

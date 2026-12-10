@@ -5521,7 +5521,7 @@ export const StoryCheckValueSource = {
 export interface StoryCheckValue {
   /** When the mail came, the RTR was signed, ... */
   at: string | null;
-  /** The paper's own words, unchanged */
+  /** The paper's own words, unchanged; for a value the person typed into a form, the form field and its value (Rate per hour: 65.00) */
   quote: string;
   source: StoryCheckValueSource;
   /** The value read, written one way: $70/hr, C2C, 6 months */
@@ -5541,6 +5541,18 @@ export interface StoryCheckDifference {
   /** Only values a paper really states */
   values: StoryCheckValue[];
 }
+
+export type StoryCheckOutFieldsComparedItem = typeof StoryCheckOutFieldsComparedItem[keyof typeof StoryCheckOutFieldsComparedItem];
+
+
+export const StoryCheckOutFieldsComparedItem = {
+  rate: 'rate',
+  tax_term: 'tax_term',
+  client: 'client',
+  duration: 'duration',
+  start: 'start',
+  availability: 'availability',
+} as const;
 
 export type StoryCheckOutNotCheckedItem = typeof StoryCheckOutNotCheckedItem[keyof typeof StoryCheckOutNotCheckedItem];
 
@@ -5573,8 +5585,11 @@ export interface StoryCheckOut {
   all_consistent: boolean;
   application_id: string;
   differences: StoryCheckDifference[];
+  /** Fields stated on two or more papers, so really compared */
+  fields_compared: StoryCheckOutFieldsComparedItem[];
   /** Fields CareerOS keeps no value for yet, so they are never compared */
   not_checked: StoryCheckOutNotCheckedItem[];
+  /** Each kind of paper read, once */
   sources_read: StoryCheckOutSourcesReadItem[];
 }
 

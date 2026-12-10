@@ -112,6 +112,26 @@ async def test_co_story_the_same_rate_and_length_in_other_words_are_not_flagged(
     assert answer["differences"] == []
     assert answer["all_consistent"] is True
     assert sorted(answer["sources_read"]) == ["offer", "rtr", "vendor_mail"]
+    assert {"rate", "tax_term", "duration"} <= set(answer["fields_compared"])
+
+
+async def test_co_story_two_rtrs_from_two_vendors_at_different_rates_are_flagged(
+    app_pool: AsyncConnectionPool, world: World
+) -> None:
+    client_name = bank()
+    job = await mailed_job(app_pool, world.ravi, client_name, "Location: Dallas, TX")
+    with signed_in_client("ravi@example.com") as client:
+        app = applied(client, job)
+        # The first RTR has run out, so a second vendor may hold one for the same opening.
+        old = {"signed_at": "2026-09-01T15:00:00Z", "expires_on": "2026-10-01"}
+        rtr(client, job, client_name, rate_per_hour="70.00", tax_term="c2c", **old)
+        rtr(client, job, client_name, vendor="Blue Peak", rate_per_hour="65.00", tax_term="c2c")
+        answer = check(client, app)
+    rate = field(answer, "rate")
+    assert rate["level"] == "differs"
+    assert {v["vendor"] for v in rate["values"]} == {"Apex Staffing", "Blue Peak"}
+    assert answer["sources_read"] == ["vendor_mail", "rtr"]  # kinds, once each
+    assert "rate" in answer["fields_compared"]
 
 
 async def test_co_story_a_duration_of_6_against_12_months_is_flagged(

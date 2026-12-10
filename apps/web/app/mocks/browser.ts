@@ -702,6 +702,7 @@ export const worker = setupWorker(
         },
       ],
       sources_read: ["vendor_mail", "rtr"],
+      fields_compared: ["rate"],
       not_checked: ["availability"],
     }),
   ),

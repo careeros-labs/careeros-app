@@ -82,28 +82,29 @@ export function StoryCheckPanel({ applicationId }: { applicationId: string }) {
       </p>
     );
   } else {
-    const { differences, sources_read: read, not_checked: skipped } = check.data;
-    const papers = joined(read.map((source) => SOURCE_LABELS[source]));
+    const { differences, fields_compared: compared, not_checked: skipped } = check.data;
+    // Differences first: two RTRs from two vendors are one kind of paper, yet they can disagree.
     body = (
       <>
-        {read.length < 2 ? (
-          <p className="text-muted">
-            Nothing to compare yet. Add the RTR or the offer for this job to check them against each
-            other.
-          </p>
-        ) : differences.length === 0 ? (
-          <p>All papers agree: {papers} say the same.</p>
-        ) : (
+        {differences.length > 0 ? (
           <>
-            <p>
-              Compared {papers}. This is only a warning: check with the vendor, then you decide.
-            </p>
+            <p>This is only a warning: check with the vendor, then you decide.</p>
             <ul aria-label="What the papers say" className="flex flex-col gap-3">
               {differences.map((item) => (
                 <Difference key={item.field} item={item} />
               ))}
             </ul>
           </>
+        ) : compared.length === 0 ? (
+          <p className="text-muted">
+            Nothing to compare yet: no two papers state the same thing. Add the RTR or the offer for
+            this job to check them against each other.
+          </p>
+        ) : (
+          <p>
+            No differences: every paper that states the{" "}
+            {joined(compared.map((field) => FIELD_LABELS[field].toLowerCase()))} says the same.
+          </p>
         )}
         {skipped.includes("availability") && (
           <p className="text-small text-muted">

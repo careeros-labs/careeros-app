@@ -13,7 +13,10 @@ class StoryCheckValue(BaseModel):
     source: StoryCheckSource
     vendor: str | None = Field(description="Who sent or holds this paper, when it names one")
     value: str = Field(description="The value read, written one way: $70/hr, C2C, 6 months")
-    quote: str = Field(description="The paper's own words, unchanged")
+    quote: str = Field(
+        description="The paper's own words, unchanged; for a value the person typed into a form,"
+        " the form field and its value (Rate per hour: 65.00)"
+    )
     at: datetime | None = Field(description="When the mail came, the RTR was signed, ...")
 
 
@@ -35,7 +38,10 @@ class StoryCheckOut(BaseModel):
     application_id: UUID
     all_consistent: bool = Field(description="No two papers disagree (gaps do not count)")
     differences: list[StoryCheckDifference]
-    sources_read: list[StoryCheckSource]
+    sources_read: list[StoryCheckSource] = Field(description="Each kind of paper read, once")
+    fields_compared: list[StoryCheckField] = Field(
+        description="Fields stated on two or more papers, so really compared"
+    )
     not_checked: list[StoryCheckField] = Field(
         description="Fields CareerOS keeps no value for yet, so they are never compared"
     )
