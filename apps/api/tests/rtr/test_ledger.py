@@ -57,7 +57,11 @@ def test_co_rtr_01_log_an_rtr_and_find_it(world: World) -> None:
     assert (rtr["status"], rtr["client_unknown"], rtr["blanket"]) == ("active", False, False)
     assert rtr["rate_per_hour"] == "70.00"
     assert (
-        rtr["expires_on"] == (date.fromisoformat(rtr["signed_at"][:10]) + timedelta(90)).isoformat()
+        # The app counts days in UTC; signed_at comes back in the database's own time zone.
+        rtr["expires_on"]
+        == (
+            datetime.fromisoformat(rtr["signed_at"]).astimezone(UTC).date() + timedelta(90)
+        ).isoformat()
     )
     assert [r["id"] for r in listed["items"]] == [rtr["id"]]
     assert one.json() == rtr

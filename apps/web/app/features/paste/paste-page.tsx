@@ -4,7 +4,7 @@ import { Link } from "react-router";
 
 import { PrimaryButton } from "../../components/button";
 import { PageHeader } from "../../shell/page-header";
-import { serverReason } from "../money/words";
+import { serverReason } from "../../lib/server-reason";
 
 const FROM = [
   ["telegram", "Telegram"],
@@ -41,7 +41,7 @@ export function PastePage() {
     <>
       <PageHeader
         title="Paste a job post"
-        purpose="A post copied from a Telegram or WhatsApp group becomes a private job only you see. Links in it are never opened."
+        purpose="A post copied from a Telegram or WhatsApp group becomes a private job that only your workspace sees. Links in it are never opened."
       />
       <form onSubmit={submit} noValidate className="flex max-w-2xl flex-col gap-3">
         <label className="flex flex-col gap-1">
