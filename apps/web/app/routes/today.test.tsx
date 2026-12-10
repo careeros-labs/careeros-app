@@ -256,7 +256,7 @@ describe("Today", () => {
     open();
 
     expect(
-      await screen.findByText("Start with these 1. 3 applications wait on you below."),
+      await screen.findByText("Start with this one. 3 applications wait on you below."),
     ).toBeTruthy();
     expect(screen.getByRole("button", { name: /^Waiting on you/ }).textContent).toContain("3");
   });
