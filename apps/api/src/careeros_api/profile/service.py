@@ -26,7 +26,7 @@ from careeros_api.platform.errors import (
     UrlNotAllowedError,
 )
 from careeros_api.platform.net import check_link
-from careeros_api.profile import answers, repo
+from careeros_api.profile import answers, legal, repo
 from careeros_api.profile.resume_text import file_type, text_lines
 from careeros_api.profile.schemas import (
     CHOICE_FIELDS,
@@ -332,8 +332,10 @@ async def delete_answer(
 async def match_answers(
     pool: AsyncConnectionPool, kek: Kek, who: Principal, questions: list[FormQuestion]
 ) -> MatchOut:
-    """The default profile's saved answers for a form's questions; never an invented one."""
+    """The default profile's saved answers for a form's questions; never an invented one. Work
+    status questions are answered from the saved work status (with its consent) when it tells."""
     saved: dict[str, Any] = {}
+    status: str | None = None
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         found = await repo.default_profile(conn, who.workspace_id)
         if found is not None:
@@ -346,19 +348,25 @@ async def match_answers(
             years = _values(await _open_facts(*where, "contact.years_experience"), CONTACT)
             if years.get(answers.YEARS_TOTAL) is not None:
                 saved[answers.YEARS_TOTAL] = years[answers.YEARS_TOTAL]
-    return MatchOut(items=[_match(question, saved) for question in questions])
+            prefs = _values(await _open_facts(*where, PREFIX), PREFIX)
+            if prefs.get("work_status_consent"):
+                status = prefs.get("work_status")
+    return MatchOut(items=[_match(question, saved, status) for question in questions])
 
 
-def _match(question: FormQuestion, saved: dict[str, Any]) -> MatchItem:
+def _match(question: FormQuestion, saved: dict[str, Any], status: str | None = None) -> MatchItem:
     key = answers.classify(question.text)
     item = MatchItem(
         key=key, status="needs_answer", value=None, legal=answers.is_legal(key), reason=None
     )
-    if key is None:
-        return item.model_copy(update={"reason": "unknown_question"})
     # A legal tick box is a statement the person signs, so only the person ticks it.
     if key in answers.NEVER or (item.legal and question.field_type == "checkbox"):
         return item.model_copy(update={"reason": "never_filled"})
+    # CO-ANS-02: the saved work status gives the true option first (code only, never AI).
+    if (mapped := legal.answer(question, status)) is not None:
+        return item.model_copy(update={"status": "filled", "value": mapped, "legal": True})
+    if key is None:
+        return item.model_copy(update={"reason": "unknown_question"})
     if key not in saved:
         return item.model_copy(update={"reason": "no_saved_answer"})
     answer = saved[key]
@@ -368,6 +376,9 @@ def _match(question: FormQuestion, saved: dict[str, Any]) -> MatchItem:
         value = answers.as_text(answer)
     if value is None:
         return item.model_copy(update={"reason": "no_matching_option"})
+    # CO-LEGAL-01: "Yes" to citizenship only ever comes from the saved status "citizen".
+    if key == "us_citizen" and answers.clean(value) == "yes" and status != "citizen":
+        return item.model_copy(update={"reason": "no_saved_answer"})
     return item.model_copy(update={"status": "filled", "value": value})
 
 

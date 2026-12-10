@@ -234,34 +234,34 @@ def test_co_prof_03_match_fills_saved_answers_and_says_what_needs_the_person(
     ]
 
 
-def test_h2_legal_answers_are_never_inferred_from_other_facts(world: World) -> None:
-    """A green card in the preferences answers no work-status question: only typed answers do."""
+def test_co_ans_02_work_status_questions_come_only_from_the_persons_own_saved_status(
+    world: World,
+) -> None:
+    """The legal core is facts the person saved (CO-ANS-01): with no saved status nothing is
+    answered; with a saved green card (and its consent) the code-only mapper gives the true
+    answers (CO-ANS-02). A merged citizen-or-resident Yes/No still needs the person (H2)."""
+    questions = [
+        question("Are you legally authorized to work in the United States?"),
+        question("Will you now or in the future require sponsorship?"),
+        question("Are you a U.S. citizen?", "radio", ["Yes", "No"]),
+        question("Are you a U.S. citizen or permanent resident?", "radio", ["Yes", "No"]),
+    ]
     with person("ravi.legal@example.com") as client:
         profile_id = new_profile(client)
+        before = client.post(MATCH, json={"questions": questions}).json()["items"]
         client.put(
             f"/api/v1/profiles/{profile_id}/preferences",
             json={"work_status": "green_card", "work_status_consent": True},
         )
-        client.put(answers_url(profile_id, "us_citizen"), json={"answer": False, "consent": True})
-        items = client.post(
-            MATCH,
-            json={
-                "questions": [
-                    question("Are you legally authorized to work in the United States?"),
-                    question("Will you now or in the future require sponsorship?"),
-                    question("Are you a U.S. citizen?", "radio", ["Yes", "No"]),
-                    question(
-                        "Are you a U.S. citizen or permanent resident?", "radio", ["Yes", "No"]
-                    ),
-                ]
-            },
-        ).json()["items"]
-    assert [(i["status"], i["value"]) for i in items] == [
-        ("needs_answer", None),
-        ("needs_answer", None),
-        ("filled", "No"),  # L07: the person's own "No", never a guess from the status
+        after = client.post(MATCH, json={"questions": questions}).json()["items"]
+    assert [(i["status"], i["value"]) for i in before] == [("needs_answer", None)] * 4
+    assert [(i["status"], i["value"]) for i in after] == [
+        ("filled", "Yes"),
+        ("filled", "No"),
+        ("filled", "No"),  # L07: never "Yes" to citizenship for a green card
         ("needs_answer", None),
     ]
+    assert [i["legal"] for i in after[:3]] == [True, True, True]
 
 
 def test_co_prof_03_answers_of_another_workspace_stay_hidden(world: World) -> None:

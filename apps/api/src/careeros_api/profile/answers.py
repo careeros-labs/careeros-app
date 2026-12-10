@@ -52,7 +52,7 @@ NEVER: dict[str, bool] = {
 # "US" alone is also the pronoun ("work for us"), so only "the US" and "US citizen" count.
 _US = re.compile(r"\b(united states|u s( a)?|usa|america|the us|us citizen)\b")
 # A legal answer is saved for the United States; a question about any other place gets no key.
-_ELSEWHERE = re.compile(
+ELSEWHERE = re.compile(
     r"\b(canada|mexico|united kingdom|uk|britain|england|scotland|ireland|europe|european union"
     r"|eu|germany|france|netherlands|spain|portugal|italy|poland|switzerland|sweden|norway"
     r"|denmark|india|singapore|australia|new zealand|japan|china|hong kong|taiwan|korea|israel"
@@ -63,7 +63,7 @@ _EMPLOYER_TIED = re.compile(
     r"\bfor (our|this|the) (company|organi[sz]ation|employer)\b|\bfor us\b|\bany employer\b"
     r"|\bcurrent employer\b|\bwithout (visa |employer |company )?sponsorship\b"
 )
-_AUTH = re.compile(
+AUTH = re.compile(
     r"\bauthori[sz]ed to work\b|\b(eligible|entitled|permitted) to work\b|\bright to work\b"
     r"|\bwork authori[sz]ation\b"
 )
@@ -150,7 +150,7 @@ _GUARDED = (
 
 def classify(question: str) -> str | None:
     """The key a form question asks for, or None when the rules are not sure."""
-    text = _clean(question)
+    text = clean(question)
     if not text:
         return None
     for key, pattern in _NEVER_RULES:
@@ -176,13 +176,13 @@ def _legal_or_yes_no(text: str) -> tuple[bool, str | None]:
     for key, pattern, unless in _GUARDED:
         if re.search(pattern, text):
             return True, None if unless and re.search(unless, text) else key
-    if "sponsor" in text or "citizen" in text or _AUTH.search(text):
+    if "sponsor" in text or "citizen" in text or AUTH.search(text):
         return True, _work_status(text)
     return False, None
 
 
 def _work_status(text: str) -> str | None:
-    if _ELSEWHERE.search(text):
+    if ELSEWHERE.search(text):
         return None
     citizen = "citizen" in text
     if "sponsor" in text:
@@ -202,7 +202,7 @@ def _work_status(text: str) -> str | None:
     if not _US.search(text) or _EMPLOYER_TIED.search(text):
         return None
     if citizen:
-        merged = _AUTH.search(text) or re.search(r"resident|green card|lawful|national", text)
+        merged = AUTH.search(text) or re.search(r"resident|green card|lawful|national", text)
         return None if merged else "us_citizen"
     return "authorized_to_work"
 
@@ -252,11 +252,11 @@ def as_text(answer: str | bool | float) -> str:
 def pick(answer: str | bool | float, options: list[str]) -> str | None:
     """The one option equal to the answer after cleaning (case, spaces, punctuation), or None.
     Never a close match, never the first option."""
-    wanted = _clean(as_text(answer))
-    found = [option for option in options if _clean(option) == wanted]
+    wanted = clean(as_text(answer))
+    found = [option for option in options if clean(option) == wanted]
     return found[0] if len(found) == 1 else None
 
 
-def _clean(text: str) -> str:
+def clean(text: str) -> str:
     """Lower case, + and # kept (C++, C#), any other run of punctuation or space one space."""
     return " ".join(re.sub(r"[^a-z0-9+#]+", " ", text.casefold()).split())
