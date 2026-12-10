@@ -93,19 +93,22 @@ async def add_board(
 async def add_boards(
     ingest_pool: AsyncConnectionPool, rows: list[dict[str, str]], tier: str
 ) -> tuple[int, list[str]]:
-    """Adds a list (a board pack) of {company, url} with an optional reader and tier; returns how
-    many were new and the links that were skipped: no company name, an unknown tier or reader, or
-    a site we cannot read yet. Boards we already have are left alone, so a re-run never wakes up
-    boards that were paused after repeated failures."""
+    """Adds a list (a board pack) of {company, url} with an optional reader, tier and status.
+    Returns how many were new and the links that were skipped: no company name, an unknown tier,
+    status or reader, or a site we cannot read yet. Boards we already have are left alone, so a
+    re-run never wakes up boards that were paused after repeated failures."""
     added, skipped = 0, []
     for row in rows:
         url, company = str(row.get("url", "")), str(row.get("company", "")).strip()
         row_tier = row.get("tier") or tier
+        status = row.get("status") or "active"
         try:
             if not company:
                 raise ValueError("no company name")
             if row_tier not in READ_EVERY:
                 raise ValueError("unknown tier")
+            if status not in ("active", "paused"):
+                raise ValueError("unknown status")  # a paused board stays paused in a new install
             reader, slug = _pack_reader(row.get("reader"), url)
         except ValueError:
             skipped.append(url)
@@ -115,7 +118,7 @@ async def add_boards(
             host = httpx2.URL(reader.api_url(slug)).host
             canonical = board_url(reader.name, slug)
             added += await repo.add_new_board(
-                conn, company_id, reader.name, canonical, host, row_tier
+                conn, company_id, reader.name, canonical, host, row_tier, status
             )
     return added, skipped
 

@@ -7,7 +7,7 @@ python -m careeros_api.worker_main add-board https://careers.example.com --compa
 python -m careeros_api.worker_main add-board https://careers.example.com/feed --company X --feed
 python -m careeros_api.worker_main add-board https://jobs.example.com --company X --bullhorn
 python -m careeros_api.worker_main add-boards infra/seed/boards.json   # a list of {company, url}
-python -m careeros_api.worker_main export-boards boards.json   # the same list, with reader and tier
+python -m careeros_api.worker_main export-boards boards.json   # with reader, tier and status
 python -m careeros_api.worker_main read-now    # every board due now (after fact rules change)
 python -m careeros_api.worker_main re-enrich   # stored jobs get the current fact rules
 python -m careeros_api.worker_main encrypt-existing   # seal resumes/work status stored before
@@ -235,7 +235,8 @@ def main() -> None:
         help="a staffing firm's Bullhorn career portal",
     )
     many = commands.add_parser(
-        "add-boards", help="add a JSON list of {company, url, reader?, tier?} boards (a board pack)"
+        "add-boards",
+        help="add a JSON list of {company, url, reader?, tier?, status?} (a board pack)",
     )
     many.add_argument("path")
     many.add_argument("--tier", default="normal", choices=sorted(service.READ_EVERY))
