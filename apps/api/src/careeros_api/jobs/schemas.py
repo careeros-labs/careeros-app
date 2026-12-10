@@ -385,10 +385,11 @@ class JobSearchOut(BaseModel):
         description=f"Jobs that match, counted up to {COUNT_CAP:,}: {COUNT_CAP:,} means that many"
         " or more."
     )
-    hidden_applied: int | None = Field(
-        default=None,
-        description="With hide_applied, on the first page: how many matching jobs it hid (you"
-        f" applied, or were not selected). Null otherwise, or when the count passes {COUNT_CAP:,}.",
+    hidden_applied: int = Field(
+        default=0,
+        description="With hide_applied, on the first page: matching jobs it hid (you applied, or"
+        f" were not selected), counted among the newest {COUNT_CAP:,} (a lower bound when"
+        " approx_total is that large). 0 without hide_applied.",
     )
     hidden_below_floor: int = Field(
         default=0,

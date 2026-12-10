@@ -3205,8 +3205,8 @@ export interface JobRubricOut {
 export interface JobSearchOut {
   /** Jobs that match, counted up to 1,000: 1,000 means that many or more. */
   approx_total: number;
-  /** With hide_applied, on the first page: how many matching jobs it hid (you applied, or were not selected). Null otherwise, or when the count passes 1,000. */
-  hidden_applied?: number | null;
+  /** With hide_applied, on the first page: matching jobs it hid (you applied, or were not selected), counted among the newest 1,000 (a lower bound when approx_total is that large). 0 without hide_applied. */
+  hidden_applied?: number;
   /** With min_rate: jobs the other filters keep that min_rate hides because their stated pay is below it, counted among the newest 1,000 jobs that match (a lower bound when approx_total is that large). 0 without min_rate. */
   hidden_below_floor?: number;
   items: JobCard[];

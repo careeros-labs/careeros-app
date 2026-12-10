@@ -27,4 +27,4 @@ async def test_f3_hiding_applied_jobs_says_how_many_were_hidden(
         ).json()
         shown = client.get("/api/v1/jobs/search", params={"q": marker}).json()
     assert (hidden["approx_total"], hidden["hidden_applied"]) == (1, 2)
-    assert shown["hidden_applied"] is None  # nothing was hidden, so nothing is counted
+    assert shown["hidden_applied"] == 0  # nothing was hidden

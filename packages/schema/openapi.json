@@ -8190,16 +8190,10 @@
             "type": "integer"
           },
           "hidden_applied": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "With hide_applied, on the first page: how many matching jobs it hid (you applied, or were not selected). Null otherwise, or when the count passes 1,000.",
-            "title": "Hidden Applied"
+            "default": 0,
+            "description": "With hide_applied, on the first page: matching jobs it hid (you applied, or were not selected), counted among the newest 1,000 (a lower bound when approx_total is that large). 0 without hide_applied.",
+            "title": "Hidden Applied",
+            "type": "integer"
           },
           "hidden_below_floor": {
             "default": 0,
