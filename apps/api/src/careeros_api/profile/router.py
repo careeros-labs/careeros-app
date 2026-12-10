@@ -19,6 +19,7 @@ from careeros_api.profile.schemas import (
     AnswerOut,
     ContactDetails,
     FillSnapshot,
+    LegalReconfirmOut,
     MatchIn,
     MatchOut,
     Preferences,
@@ -180,6 +181,14 @@ async def list_resume_warnings(request: Request, who: Reader) -> list[ResumeWarn
     """Hidden text in the person's newest upload, and dates in it that differ from their approved
     versions. Only warnings: nothing is changed or blocked; a fixed upload clears them."""
     return await honesty.resume_warnings(request.app.state.pool, request.app.state.kek, who)
+
+
+@router.post("/me/legal/confirm", operation_id="confirmLegalCore")
+async def confirm_legal_core(request: Request, who: Writer) -> LegalReconfirmOut:
+    """One tap "still true" for the default profile's legal answers and work status (CO-ANS-09):
+    fillers use them again for 90 days. 404 without a profile."""
+    state = request.app.state
+    return await service.confirm_legal_core(state.pool, state.kek, who)
 
 
 @router.get("/resumes/{resume_id}/lines", operation_id="getResumeLines")

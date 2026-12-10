@@ -6776,6 +6776,23 @@
         "title": "JobsVisitOut",
         "type": "object"
       },
+      "LegalReconfirmOut": {
+        "description": "The legal facts waiting for \"still true\", as plain questions; empty when all are fresh.",
+        "properties": {
+          "items": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "LegalReconfirmOut",
+        "type": "object"
+      },
       "LevelFact": {
         "properties": {
           "confidence": {
@@ -7657,6 +7674,11 @@
           },
           "legal": {
             "title": "Legal",
+            "type": "boolean"
+          },
+          "needs_reconfirm": {
+            "default": false,
+            "title": "Needs Reconfirm",
             "type": "boolean"
           },
           "reason": {
@@ -13824,6 +13846,17 @@
             },
             "title": "Interviews Soon",
             "type": "array"
+          },
+          "legal_reconfirm": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LegalReconfirmOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Legal answers or the work status not confirmed for 90 days (or since a new work status): no filler uses them until the person taps 'still true' (confirmLegalCore). null when all are fresh (CO-ANS-09)"
           },
           "new_matches": {
             "description": "Open jobs first seen in the last 24 hours with an excellent or good fit, not saved yet; best first; at most 5. Empty until the person has a profile",
@@ -25842,6 +25875,106 @@
         "summary": "Download Export",
         "tags": [
           "account"
+        ]
+      }
+    },
+    "/api/v1/me/legal/confirm": {
+      "post": {
+        "description": "One tap \"still true\" for the default profile's legal answers and work status (CO-ANS-09):\nfillers use them again for 90 days. 404 without a profile.",
+        "operationId": "confirmLegalCore",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LegalReconfirmOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Confirm Legal Core",
+        "tags": [
+          "profile"
         ]
       }
     },

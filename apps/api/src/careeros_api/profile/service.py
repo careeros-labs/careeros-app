@@ -7,7 +7,8 @@ with the owner's data key (platform/crypto.py) and opened only here, when the AP
 
 import hashlib
 import json
-from datetime import datetime
+from collections.abc import Collection
+from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID, uuid7
 
@@ -26,7 +27,7 @@ from careeros_api.platform.errors import (
     UrlNotAllowedError,
 )
 from careeros_api.platform.net import check_link
-from careeros_api.profile import answers, how_heard, repo
+from careeros_api.profile import answers, how_heard, legal_core, repo
 from careeros_api.profile.resume_text import file_type, text_lines
 from careeros_api.profile.schemas import (
     CHOICE_FIELDS,
@@ -36,6 +37,7 @@ from careeros_api.profile.schemas import (
     ContactDetails,
     FillSnapshot,
     FormQuestion,
+    LegalReconfirmOut,
     MatchItem,
     MatchOut,
     Preferences,
@@ -201,7 +203,56 @@ async def default_preferences(
     if found is None:
         return None
     profile_id, owner = found
-    return _values(await _open_facts(conn, kek, workspace_id, profile_id, owner, PREFIX), PREFIX)
+    prefs = _values(await _open_facts(conn, kek, workspace_id, profile_id, owner, PREFIX), PREFIX)
+    return _fresh_status(prefs, await _stale_core(conn, workspace_id, profile_id))
+
+
+LEGAL_CONFIRMED = "legal.confirmed_at"
+
+
+async def _stale_core(conn: AsyncConnection, workspace_id: UUID, profile_id: UUID) -> list[str]:
+    """The legal core keys waiting for "still true" (CO-ANS-09); from saved times only."""
+    facts = await repo.current_facts(conn, workspace_id, profile_id, ANSWER)
+    status = await repo.current_facts(conn, workspace_id, profile_id, "pref.work_status")
+    confirmed = await repo.current_facts(conn, workspace_id, profile_id, LEGAL_CONFIRMED)
+    found = status.get("pref.work_status")
+    return legal_core.stale(
+        {name.removeprefix(ANSWER): fact[4] for name, fact in facts.items()},
+        (found[4], found[1]) if found else None,
+        confirmed[LEGAL_CONFIRMED][4] if LEGAL_CONFIRMED in confirmed else None,
+        datetime.now(UTC),
+    )
+
+
+def _fresh_status(prefs: dict[str, Any], stale: list[str]) -> dict[str, Any]:
+    """A work status waiting for "still true" is not stated by any filler (CO-ANS-09)."""
+    if legal_core.WORK_STATUS in stale:
+        return {**prefs, "work_status": None}
+    return prefs
+
+
+async def legal_reconfirm(conn: AsyncConnection, workspace_id: UUID) -> LegalReconfirmOut | None:
+    """For Today: the default profile's legal facts waiting for "still true", or None."""
+    found = await repo.default_profile(conn, workspace_id)
+    if found is None:
+        return None
+    stale = await _stale_core(conn, workspace_id, found[0])
+    return LegalReconfirmOut(items=[legal_core.LABELS[k] for k in stale]) if stale else None
+
+
+async def confirm_legal_core(
+    pool: AsyncConnectionPool, kek: Kek, who: Principal
+) -> LegalReconfirmOut:
+    """The person's one tap "still true" for the default profile's legal core: a new dated
+    version of legal.confirmed_at (facts are append-only)."""
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        found = await repo.default_profile(conn, who.workspace_id)
+        if found is None:
+            raise NotFoundError
+        now = datetime.now(UTC).isoformat()
+        await _write_facts(conn, kek, who, found, "legal.", {"confirmed_at": now}, frozenset())
+        stale = await _stale_core(conn, who.workspace_id, found[0])
+    return LegalReconfirmOut(items=[legal_core.LABELS[k] for k in stale])
 
 
 async def default_rate_floors(conn: AsyncConnection, kek: Kek, workspace_id: UUID) -> list[Any]:
@@ -294,10 +345,11 @@ async def card_facts(
             return {}, {}, {}
         profile_id, owner = found
         where = (conn, kek, who.workspace_id, profile_id, owner)
-        prefs = _values(await _open_facts(*where, PREFIX), PREFIX)
+        stale = await _stale_core(conn, who.workspace_id, profile_id)
+        prefs = _fresh_status(_values(await _open_facts(*where, PREFIX), PREFIX), stale)
         contact = _values(await _open_facts(*where, CONTACT), CONTACT)
         saved = _values(await _open_facts(*where, ANSWER), ANSWER)
-    return prefs, contact, {key: value["answer"] for key, value in saved.items()}
+    return prefs, contact, {k: v["answer"] for k, v in saved.items() if k not in stale}
 
 
 async def list_answers(
@@ -356,6 +408,7 @@ async def match_answers(
     """The default profile's saved answers for a form's questions; never an invented one.
     With the job, "How did you hear" comes from the job's real source (CO-ANS-07)."""
     saved: dict[str, Any] = {}
+    stale: list[str] = []
     source: how_heard.Source | None = None
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         if job_id is not None:
@@ -364,9 +417,12 @@ async def match_answers(
         if found is not None:
             profile_id, owner = found
             where = (conn, kek, who.workspace_id, profile_id, owner)
+            # CO-ANS-09: a legal answer waiting for "still true" is not used.
+            stale = await _stale_core(conn, who.workspace_id, profile_id)
             saved = {
                 k: v["answer"]
                 for k, v in _values(await _open_facts(*where, ANSWER), ANSWER).items()
+                if k not in stale
             }
             years = _values(await _open_facts(*where, "contact.years_experience"), CONTACT)
             if years.get(answers.YEARS_TOTAL) is not None:
@@ -375,7 +431,7 @@ async def match_answers(
         items=[
             how_heard.fill(source, q)
             if source is not None and answers.classify(q.text) == "how_heard"
-            else _match(q, saved)
+            else _match(q, saved, stale)
             for q in questions
         ]
     )
@@ -408,7 +464,7 @@ async def _job_source(conn: AsyncConnection, job_id: UUID) -> how_heard.Source |
     return ("company_site", None) if public else None
 
 
-def _match(question: FormQuestion, saved: dict[str, Any]) -> MatchItem:
+def _match(question: FormQuestion, saved: dict[str, Any], stale: Collection[str] = ()) -> MatchItem:
     key = answers.classify(question.text)
     item = MatchItem(
         key=key, status="needs_answer", value=None, legal=answers.is_legal(key), reason=None
@@ -418,7 +474,9 @@ def _match(question: FormQuestion, saved: dict[str, Any]) -> MatchItem:
     if key in answers.NEVER:
         return item.model_copy(update={"reason": "never_filled"})
     if key not in saved:
-        return item.model_copy(update={"reason": "no_saved_answer"})
+        return item.model_copy(
+            update={"reason": "no_saved_answer", "needs_reconfirm": key in stale}
+        )
     answer = saved[key]
     if question.options or question.field_type in CHOICE_FIELDS:
         value = answers.pick(answer, question.options)

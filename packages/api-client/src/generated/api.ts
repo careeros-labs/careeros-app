@@ -2549,6 +2549,13 @@ export interface JobsVisitOut {
   since: string | null;
 }
 
+/**
+ * The legal facts waiting for "still true", as plain questions; empty when all are fresh.
+ */
+export interface LegalReconfirmOut {
+  items: string[];
+}
+
 export interface LinkedInCheckOut {
   /** Jobs read from the pasted text */
   linkedin_roles: number;
@@ -2869,6 +2876,7 @@ export const MatchItemStatus = {
 export interface MatchItem {
   key: string | null;
   legal: boolean;
+  needs_reconfirm?: boolean;
   reason: MatchItemReason;
   status: MatchItemStatus;
   value: string | null;
@@ -4730,6 +4738,8 @@ export interface TodayOut {
   follow_ups_due: TodayApplication[];
   /** Interview rounds not ended yet that start within 7 days; soonest first; at most 7 */
   interviews_soon: InterviewOut[];
+  /** Legal answers or the work status not confirmed for 90 days (or since a new work status): no filler uses them until the person taps 'still true' (confirmLegalCore). null when all are fresh (CO-ANS-09) */
+  legal_reconfirm?: LegalReconfirmOut | null;
   /** Open jobs first seen in the last 24 hours with an excellent or good fit, not saved yet; best first; at most 5. Empty until the person has a profile */
   new_matches: JobCard[];
   /** Questions that felt weak, back for review 1, 3, 7 and 14 days after their round; oldest due first; at most 7. Mark one done with markQuestionReviewed */
@@ -15992,6 +16002,84 @@ export function useDownloadAccountExport<TData = Awaited<ReturnType<typeof downl
 
 
 
+
+export const getConfirmLegalCoreUrl = () => {
+
+
+
+
+  return `/api/v1/me/legal/confirm`
+}
+
+/**
+ * One tap "still true" for the default profile's legal answers and work status (CO-ANS-09):
+ * fillers use them again for 90 days. 404 without a profile.
+ * @summary Confirm Legal Core
+ */
+export const confirmLegalCore = async ( options?: Parameters<typeof apiFetch>[1]): Promise<LegalReconfirmOut> => {
+
+  return apiFetch<LegalReconfirmOut>(getConfirmLegalCoreUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getConfirmLegalCoreMutationKey = () => ['confirmLegalCore'] as const;
+
+export const getConfirmLegalCoreMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmLegalCore>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof confirmLegalCore>>, TError,void, TContext> => {
+
+const mutationKey = getConfirmLegalCoreMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof confirmLegalCore>>, void> = () => {
+
+
+          return  confirmLegalCore(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ConfirmLegalCoreMutationResult = NonNullable<Awaited<ReturnType<typeof confirmLegalCore>>>
+
+    export type ConfirmLegalCoreMutationError = ErrorOut
+
+
+    /**
+ * One tap "still true" for the default profile's legal answers and work status (CO-ANS-09):
+ * fillers use them again for 90 days. 404 without a profile.
+ * @summary Confirm Legal Core
+ */
+export const useConfirmLegalCore = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmLegalCore>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof confirmLegalCore>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getConfirmLegalCoreMutationOptions(options), queryClient);
+    }
 
 export const getDeleteStatusDatesUrl = () => {
 
