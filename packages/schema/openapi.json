@@ -721,6 +721,159 @@
         "title": "AutopilotSettingsOut",
         "type": "object"
       },
+      "BenchCardOut": {
+        "description": "What a vendor needs to submit the person, from their own records only. Never an SSN, birth\ndate, visa number or ID copy. Nothing is sent: the person prints, copies or downloads it.",
+        "properties": {
+          "available_from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Available From"
+          },
+          "highlights": {
+            "description": "At most 3, from case studies with confirmed sources",
+            "items": {
+              "type": "string"
+            },
+            "title": "Highlights",
+            "type": "array"
+          },
+          "links": {
+            "items": {
+              "$ref": "#/components/schemas/CardLink"
+            },
+            "title": "Links",
+            "type": "array"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          },
+          "missing": {
+            "description": "What the person can still fill in; never on the card",
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "notice": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notice"
+          },
+          "relocate": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Relocate"
+          },
+          "skills": {
+            "description": "Proven first, at most 8",
+            "items": {
+              "$ref": "#/components/schemas/SkillProof"
+            },
+            "title": "Skills",
+            "type": "array"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "work_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only as the person stored it, with their OK",
+            "title": "Work Status"
+          },
+          "workplace": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Workplace"
+          },
+          "years_experience": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Years Experience"
+          }
+        },
+        "required": [
+          "name",
+          "title",
+          "work_status",
+          "years_experience",
+          "available_from",
+          "notice",
+          "location",
+          "workplace",
+          "relocate",
+          "skills",
+          "highlights",
+          "links",
+          "missing"
+        ],
+        "title": "BenchCardOut",
+        "type": "object"
+      },
       "BenchCase": {
         "properties": {
           "bench_weeks": {
@@ -1108,6 +1261,24 @@
           }
         },
         "title": "CapturedPostingIn",
+        "type": "object"
+      },
+      "CardLink": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "url"
+        ],
+        "title": "CardLink",
         "type": "object"
       },
       "CareerPathsOut": {
@@ -21132,6 +21303,66 @@
         "summary": "Accept Terms",
         "tags": [
           "identity"
+        ]
+      }
+    },
+    "/api/v1/me/bench-card": {
+      "get": {
+        "description": "What a vendor needs to submit you, from your own records: no SSN, birth date, visa number\nor ID. Nothing is sent; you print, copy or save it yourself.",
+        "operationId": "getBenchCard",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BenchCardOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Bench Card",
+        "tags": [
+          "profile"
         ]
       }
     },

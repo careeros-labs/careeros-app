@@ -317,6 +317,49 @@ export interface AutopilotSettingsOut {
   tax_terms: AutopilotSettingsOutTaxTermsItem[];
 }
 
+export interface CardLink {
+  label: string;
+  url: string;
+}
+
+export type SkillProofLevel = typeof SkillProofLevel[keyof typeof SkillProofLevel];
+
+
+export const SkillProofLevel = {
+  proven: 'proven',
+  mentioned: 'mentioned',
+  none: 'none',
+} as const;
+
+export interface SkillProof {
+  level: SkillProofLevel;
+  skill: string;
+}
+
+/**
+ * What a vendor needs to submit the person, from their own records only. Never an SSN, birth
+ * date, visa number or ID copy. Nothing is sent: the person prints, copies or downloads it.
+ */
+export interface BenchCardOut {
+  available_from: string | null;
+  /** At most 3, from case studies with confirmed sources */
+  highlights: string[];
+  links: CardLink[];
+  location: string | null;
+  /** What the person can still fill in; never on the card */
+  missing: string[];
+  name: string | null;
+  notice: string | null;
+  relocate: boolean | null;
+  /** Proven first, at most 8 */
+  skills: SkillProof[];
+  title: string | null;
+  /** Only as the person stored it, with their OK */
+  work_status: string | null;
+  workplace: string | null;
+  years_experience: number | null;
+}
+
 export type EquivalentPeriod = typeof EquivalentPeriod[keyof typeof EquivalentPeriod];
 
 
@@ -1150,20 +1193,6 @@ export interface EvidenceOut {
   version: number;
   /** The employer or project it happened at */
   where?: string | null;
-}
-
-export type SkillProofLevel = typeof SkillProofLevel[keyof typeof SkillProofLevel];
-
-
-export const SkillProofLevel = {
-  proven: 'proven',
-  mentioned: 'mentioned',
-  none: 'none',
-} as const;
-
-export interface SkillProof {
-  level: SkillProofLevel;
-  skill: string;
 }
 
 export interface EvidenceListOut {
@@ -12754,6 +12783,125 @@ export const useAcceptTerms = <TError = ErrorOut | HTTPValidationError,
       > => {
       return useMutation(getAcceptTermsMutationOptions(options), queryClient);
     }
+
+export const getGetBenchCardUrl = () => {
+
+
+
+
+  return `/api/v1/me/bench-card`
+}
+
+/**
+ * What a vendor needs to submit you, from your own records: no SSN, birth date, visa number
+ * or ID. Nothing is sent; you print, copy or save it yourself.
+ * @summary Get Bench Card
+ */
+export const getBenchCard = async ( options?: Parameters<typeof apiFetch>[1]): Promise<BenchCardOut> => {
+
+  return apiFetch<BenchCardOut>(getGetBenchCardUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetBenchCardQueryKey = () => {
+    return [
+    `/api/v1/me/bench-card`
+    ] as const;
+    }
+
+
+export const getGetBenchCardQueryOptions = <TData = Awaited<ReturnType<typeof getBenchCard>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBenchCard>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetBenchCardQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getBenchCard>>> = ({ signal }) => getBenchCard({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getBenchCard>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetBenchCardQueryResult = NonNullable<Awaited<ReturnType<typeof getBenchCard>>>
+export type GetBenchCardQueryError = ErrorOut
+
+
+/**
+ * What a vendor needs to submit you, from your own records: no SSN, birth date, visa number
+ * or ID. Nothing is sent; you print, copy or save it yourself.
+ * @summary Get Bench Card
+ */
+export function useGetBenchCard<TData = Awaited<ReturnType<typeof getBenchCard>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBenchCard>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getBenchCard>>,
+          TError,
+          Awaited<ReturnType<typeof getBenchCard>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * What a vendor needs to submit you, from your own records: no SSN, birth date, visa number
+ * or ID. Nothing is sent; you print, copy or save it yourself.
+ * @summary Get Bench Card
+ */
+export function useGetBenchCard<TData = Awaited<ReturnType<typeof getBenchCard>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBenchCard>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getBenchCard>>,
+          TError,
+          Awaited<ReturnType<typeof getBenchCard>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * What a vendor needs to submit you, from your own records: no SSN, birth date, visa number
+ * or ID. Nothing is sent; you print, copy or save it yourself.
+ * @summary Get Bench Card
+ */
+export function useGetBenchCard<TData = Awaited<ReturnType<typeof getBenchCard>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBenchCard>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * What a vendor needs to submit you, from your own records: no SSN, birth date, visa number
+ * or ID. Nothing is sent; you print, copy or save it yourself.
+ * @summary Get Bench Card
+ */
+export function useGetBenchCard<TData = Awaited<ReturnType<typeof getBenchCard>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBenchCard>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetBenchCardQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getCancelAccountDeletionUrl = () => {
 

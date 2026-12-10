@@ -664,6 +664,32 @@ export const worker = setupWorker(
       history: channelPlan ? [{ shares: channelPlan, approved_at: new Date().toISOString() }] : [],
     }),
   ),
+  // Submit card: built from the demo profile, like the API (no work status, no private numbers).
+  http.get("/api/v1/me/bench-card", () => {
+    const name = [contact.first_name, contact.last_name].filter(Boolean).join(" ") || null;
+    const place = [contact.city, contact.state].filter(Boolean).join(", ") || null;
+    return HttpResponse.json({
+      name,
+      title: contact.current_title ?? preferences?.titles?.[0] ?? null,
+      years_experience: contact.years_experience ?? null,
+      work_status: null,
+      available_from: null,
+      notice: null,
+      location: place,
+      workplace: preferences?.workplace === "remote_only" ? "Remote only" : null,
+      relocate: null,
+      skills: (preferences?.skills ?? [])
+        .slice(0, 8)
+        .map((skill) => ({ skill, level: "mentioned" })),
+      highlights: [],
+      links: contact.linkedin_url ? [{ label: "LinkedIn", url: contact.linkedin_url }] : [],
+      missing: [
+        ...(name ? [] : ["your name"]),
+        "your start date (answer bank)",
+        "a confirmed story for a skill (Evidence)",
+      ],
+    });
+  }),
   http.get("/api/v1/career-paths", () =>
     HttpResponse.json({
       paths: [

@@ -283,6 +283,23 @@ async def fill_snapshot(pool: AsyncConnectionPool, kek: Kek, who: Principal) -> 
     )
 
 
+async def card_facts(
+    pool: AsyncConnectionPool, kek: Kek, who: Principal
+) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
+    """The default profile's preferences, contact details and saved answers, for the bench card
+    the person copies themselves (CO-PROF-09). Empty when there is no profile yet."""
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        found = await repo.default_profile(conn, who.workspace_id)
+        if found is None:
+            return {}, {}, {}
+        profile_id, owner = found
+        where = (conn, kek, who.workspace_id, profile_id, owner)
+        prefs = _values(await _open_facts(*where, PREFIX), PREFIX)
+        contact = _values(await _open_facts(*where, CONTACT), CONTACT)
+        saved = _values(await _open_facts(*where, ANSWER), ANSWER)
+    return prefs, contact, {key: value["answer"] for key, value in saved.items()}
+
+
 async def list_answers(
     pool: AsyncConnectionPool, kek: Kek, who: Principal, profile_id: UUID
 ) -> AnswerListOut:
