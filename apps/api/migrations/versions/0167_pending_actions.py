@@ -16,7 +16,7 @@ thousand rows per person); once it holds millions, validate in a migration of it
 from alembic import op
 
 revision = "0167"
-down_revision = "0163"
+down_revision = "0164"
 
 SQL = """
 SET LOCAL lock_timeout = '5s';
