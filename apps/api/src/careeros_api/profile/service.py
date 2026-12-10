@@ -5,9 +5,12 @@ Resume files and text, the work status, every contact value and every answer are
 with the owner's data key (platform/crypto.py) and opened only here, when the API needs them.
 """
 
+import dataclasses
 import hashlib
 import json
-from datetime import datetime
+import re
+from collections.abc import Collection
+from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID, uuid7
 
@@ -21,12 +24,13 @@ from careeros_api.platform.crypto import Kek
 from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.errors import (
     AppError,
+    ConflictError,
     ConsentRequiredError,
     NotFoundError,
     UrlNotAllowedError,
 )
 from careeros_api.platform.net import check_link
-from careeros_api.profile import answers, how_heard, repo
+from careeros_api.profile import answers, contract_lines, how_heard, legal_core, repo
 from careeros_api.profile.resume_text import file_type, text_lines
 from careeros_api.profile.schemas import (
     CHOICE_FIELDS,
@@ -34,12 +38,17 @@ from careeros_api.profile.schemas import (
     AnswerListOut,
     AnswerOut,
     ContactDetails,
+    EngagementConfirmedOut,
+    EngagementIn,
     FillSnapshot,
     FormQuestion,
+    LegalReconfirmOut,
     MatchItem,
     MatchOut,
     Preferences,
     ProfileOut,
+    ResumeEngagementOut,
+    ResumeEngagementsOut,
     ResumeLine,
     ResumeLinesOut,
     ResumeOut,
@@ -174,6 +183,153 @@ async def resume_lines(
     return ResumeLinesOut(lines=[ResumeLine(n=n, text=line) for n, line in enumerate(lines, 1)])
 
 
+async def resume_engagements(
+    pool: AsyncConnectionPool, kek: Kek, who: Principal, resume_id: UUID
+) -> ResumeEngagementsOut:
+    """Drafts of the contractor fields, computed from the lines on each read, each with what the
+    person confirmed for that entry; an entry only the person filled in is listed too."""
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        lines = await open_resume_lines(conn, kek, who.workspace_id, resume_id)
+        if lines is None:
+            raise NotFoundError
+        confirmed = await _confirmed(conn, kek, who, resume_id)
+    items = {
+        e.line: ResumeEngagementOut.model_validate(dataclasses.asdict(e))
+        for e in contract_lines.engagements(lines)
+    }
+    for line, out in confirmed.items():
+        items.setdefault(line, ResumeEngagementOut.model_validate(_EMPTY | {"line": line}))
+        items[line].confirmed = out
+    return ResumeEngagementsOut(items=[items[line] for line in sorted(items)])
+
+
+_EMPTY = dict.fromkeys(("employer_of_record", "client", "vendor", "implementation_partner"))
+_EMPTY |= {"tax_type": None, "environment_tools": []}
+
+
+async def confirm_engagement(
+    pool: AsyncConnectionPool,
+    kek: Kek,
+    who: Principal,
+    resume_id: UUID,
+    line: int,
+    body: EngagementIn,
+    version: int | None = None,
+) -> ResumeEngagementOut:
+    """Stores what the person confirmed for the entry starting at `line`, sealed with their key.
+    `version` (from If-Match) must be the stored one; with nothing stored yet it must be None."""
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        lines = await open_resume_lines(conn, kek, who.workspace_id, resume_id)
+        if lines is None or not 1 <= line <= len(lines):
+            raise NotFoundError
+        found = await repo.engagement_for_update(conn, resume_id, line)
+        if version is not None and (found is None or found[1] != version):
+            raise ConflictError
+        row_id = found[0] if found else uuid7()
+        dek = await crypto.data_key(conn, kek, who.user_id)
+        fields = json.dumps(body.model_dump(mode="json"), ensure_ascii=False).encode()
+        row = {
+            "id": row_id,
+            "workspace_id": who.workspace_id,
+            "user_id": who.user_id,
+            "resume_id": resume_id,
+            "line": line,
+            "fields_enc": crypto.seal(dek, fields, _engagement_ad(who, row_id)),
+        }
+        saved = await repo.save_engagement(conn, row, replace=found is not None)
+    if saved is None:
+        raise ConflictError  # the same entry was confirmed at the same moment; try again
+    draft = {
+        e.line: dataclasses.asdict(e) for e in contract_lines.engagements(lines) if e.line == line
+    }.get(line, _EMPTY | {"line": line})
+    out = ResumeEngagementOut.model_validate(draft)
+    out.confirmed = EngagementConfirmedOut(**body.model_dump(), **saved)
+    return out
+
+
+async def confirmed_clients(
+    conn: AsyncConnection, kek: Kek, who: Principal, resume_id: UUID | None
+) -> dict[str, str]:
+    """The client the person confirmed for each entry of a resume, by the entry's first line as
+    written (a job line no tailoring change may touch), for the consultant layout's headings."""
+    if resume_id is None:
+        return {}
+    lines = await open_resume_lines(conn, kek, who.workspace_id, resume_id)
+    if not lines:
+        return {}
+    confirmed = await _confirmed(conn, kek, who, resume_id)
+    return {
+        lines[line - 1].strip(): out.client
+        for line, out in confirmed.items()
+        if out.client and line <= len(lines)
+    }
+
+
+# "Present" only as the end of a date range ("Mar 2022 - Present", "2021 to date", "Mar'23 -
+# Till Date"), never a word in a name ("Now Corp", "Current Health").
+_CURRENT = re.compile(
+    r"(?:(?:19|20)\d\d|['\u2019]\d\d)\s*(?:[-\u2013\u2014]|\bto\b|\btill\b|\buntil\b)\s*"
+    r"(?:present|current|till date|to date|date|now)\b",
+    re.IGNORECASE,
+)
+
+
+async def current_engagement(
+    pool: AsyncConnectionPool, kek: Kek, who: Principal
+) -> EngagementConfirmedOut | None:
+    """On the person's newest resume, the one confirmed entry whose own first line says it is
+    ongoing ("Present", "Current", "Till date"); None when there is none or more than one."""
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        newest = await repo.newest_resume(conn, who.workspace_id, who.user_id)
+        if newest is None:
+            return None
+        lines = await open_resume_lines(conn, kek, who.workspace_id, newest["id"]) or []
+        confirmed = await _confirmed(conn, kek, who, newest["id"])
+    ongoing = [
+        out
+        for line, out in confirmed.items()
+        if line <= len(lines) and _CURRENT.search(lines[line - 1])
+    ]
+    return ongoing[0] if len(ongoing) == 1 else None
+
+
+async def export_engagements(
+    pool: AsyncConnectionPool, kek: Kek, who: Principal
+) -> list[dict[str, Any]]:
+    """Every confirmed entry, opened, for "Download everything"."""
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        rows = await repo.engagements(conn, who.workspace_id, who.user_id)
+        dek = await crypto.data_key(conn, kek, who.user_id) if rows else b""
+    return [
+        {"resume_id": str(row["resume_id"]), "line": row["line"]}
+        | _open_engagement(dek, who, row).model_dump(mode="json")
+        for row in rows
+    ]
+
+
+async def _confirmed(
+    conn: AsyncConnection, kek: Kek, who: Principal, resume_id: UUID
+) -> dict[int, EngagementConfirmedOut]:
+    rows = await repo.engagements(conn, who.workspace_id, who.user_id, resume_id)
+    if not rows:
+        return {}
+    dek = await crypto.data_key(conn, kek, who.user_id)
+    return {row["line"]: _open_engagement(dek, who, row) for row in rows}
+
+
+def _open_engagement(dek: bytes, who: Principal, row: dict[str, Any]) -> EngagementConfirmedOut:
+    fields = json.loads(crypto.unseal(dek, row["fields_enc"], _engagement_ad(who, row["id"])))
+    return EngagementConfirmedOut(
+        **fields, version=row["version"], confirmed_at=row["confirmed_at"]
+    )
+
+
+def _engagement_ad(who: Principal, row_id: UUID) -> bytes:
+    return crypto.bound_to(
+        "resume_engagements", "fields_enc", who.workspace_id, who.user_id, row_id
+    )
+
+
 async def open_resume_lines(
     conn: AsyncConnection, kek: Kek, workspace_id: UUID, resume_id: UUID
 ) -> list[str] | None:
@@ -201,7 +357,64 @@ async def default_preferences(
     if found is None:
         return None
     profile_id, owner = found
-    return _values(await _open_facts(conn, kek, workspace_id, profile_id, owner, PREFIX), PREFIX)
+    prefs = _values(await _open_facts(conn, kek, workspace_id, profile_id, owner, PREFIX), PREFIX)
+    return _fresh_status(prefs, await _stale_core(conn, workspace_id, profile_id))
+
+
+LEGAL_CONFIRMED = "legal.confirmed_at"
+
+
+async def _stale_core(conn: AsyncConnection, workspace_id: UUID, profile_id: UUID) -> list[str]:
+    """The legal core keys waiting for "still true" (CO-ANS-09); from saved times only."""
+    facts = await repo.current_facts(conn, workspace_id, profile_id, ANSWER)
+    status = await repo.current_facts(conn, workspace_id, profile_id, "pref.work_status")
+    confirmed = await repo.current_facts(conn, workspace_id, profile_id, LEGAL_CONFIRMED)
+    found = status.get("pref.work_status")
+    return legal_core.stale(
+        {name.removeprefix(ANSWER): fact[4] for name, fact in facts.items()},
+        (found[4], found[1]) if found else None,
+        confirmed[LEGAL_CONFIRMED][4] if LEGAL_CONFIRMED in confirmed else None,
+        datetime.now(UTC),
+    )
+
+
+def _fresh_status(prefs: dict[str, Any], stale: list[str]) -> dict[str, Any]:
+    """A work status waiting for "still true" is not stated by any filler (CO-ANS-09)."""
+    if legal_core.WORK_STATUS in stale:
+        return {**prefs, "work_status": None}
+    return prefs
+
+
+async def work_status_waiting(conn: AsyncConnection, workspace_id: UUID) -> bool:
+    """The default profile's work status is saved but waits for "still true" (CO-ANS-09)."""
+    found = await repo.default_profile(conn, workspace_id)
+    return found is not None and legal_core.WORK_STATUS in await _stale_core(
+        conn, workspace_id, found[0]
+    )
+
+
+async def legal_reconfirm(conn: AsyncConnection, workspace_id: UUID) -> LegalReconfirmOut | None:
+    """For Today: the default profile's legal facts waiting for "still true", or None."""
+    found = await repo.default_profile(conn, workspace_id)
+    if found is None:
+        return None
+    stale = await _stale_core(conn, workspace_id, found[0])
+    return LegalReconfirmOut(items=[legal_core.LABELS[k] for k in stale]) if stale else None
+
+
+async def confirm_legal_core(
+    pool: AsyncConnectionPool, kek: Kek, who: Principal
+) -> LegalReconfirmOut:
+    """The person's one tap "still true" for the default profile's legal core: a new dated
+    version of legal.confirmed_at (facts are append-only)."""
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        found = await repo.default_profile(conn, who.workspace_id)
+        if found is None:
+            raise NotFoundError
+        now = datetime.now(UTC).isoformat()
+        await _write_facts(conn, kek, who, found, "legal.", {"confirmed_at": now}, frozenset())
+        stale = await _stale_core(conn, who.workspace_id, found[0])
+    return LegalReconfirmOut(items=[legal_core.LABELS[k] for k in stale])
 
 
 async def default_rate_floors(conn: AsyncConnection, kek: Kek, workspace_id: UUID) -> list[Any]:
@@ -294,10 +507,11 @@ async def card_facts(
             return {}, {}, {}
         profile_id, owner = found
         where = (conn, kek, who.workspace_id, profile_id, owner)
-        prefs = _values(await _open_facts(*where, PREFIX), PREFIX)
+        stale = await _stale_core(conn, who.workspace_id, profile_id)
+        prefs = _fresh_status(_values(await _open_facts(*where, PREFIX), PREFIX), stale)
         contact = _values(await _open_facts(*where, CONTACT), CONTACT)
         saved = _values(await _open_facts(*where, ANSWER), ANSWER)
-    return prefs, contact, {key: value["answer"] for key, value in saved.items()}
+    return prefs, contact, {k: v["answer"] for k, v in saved.items() if k not in stale}
 
 
 async def list_answers(
@@ -356,6 +570,7 @@ async def match_answers(
     """The default profile's saved answers for a form's questions; never an invented one.
     With the job, "How did you hear" comes from the job's real source (CO-ANS-07)."""
     saved: dict[str, Any] = {}
+    stale: list[str] = []
     source: how_heard.Source | None = None
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         if job_id is not None:
@@ -364,9 +579,12 @@ async def match_answers(
         if found is not None:
             profile_id, owner = found
             where = (conn, kek, who.workspace_id, profile_id, owner)
+            # CO-ANS-09: a legal answer waiting for "still true" is not used.
+            stale = await _stale_core(conn, who.workspace_id, profile_id)
             saved = {
                 k: v["answer"]
                 for k, v in _values(await _open_facts(*where, ANSWER), ANSWER).items()
+                if k not in stale
             }
             years = _values(await _open_facts(*where, "contact.years_experience"), CONTACT)
             if years.get(answers.YEARS_TOTAL) is not None:
@@ -375,7 +593,7 @@ async def match_answers(
         items=[
             how_heard.fill(source, q)
             if source is not None and answers.classify(q.text) == "how_heard"
-            else _match(q, saved)
+            else _match(q, saved, stale)
             for q in questions
         ]
     )
@@ -408,7 +626,7 @@ async def _job_source(conn: AsyncConnection, job_id: UUID) -> how_heard.Source |
     return ("company_site", None) if public else None
 
 
-def _match(question: FormQuestion, saved: dict[str, Any]) -> MatchItem:
+def _match(question: FormQuestion, saved: dict[str, Any], stale: Collection[str] = ()) -> MatchItem:
     key = answers.classify(question.text)
     item = MatchItem(
         key=key, status="needs_answer", value=None, legal=answers.is_legal(key), reason=None
@@ -418,7 +636,9 @@ def _match(question: FormQuestion, saved: dict[str, Any]) -> MatchItem:
     if key in answers.NEVER:
         return item.model_copy(update={"reason": "never_filled"})
     if key not in saved:
-        return item.model_copy(update={"reason": "no_saved_answer"})
+        return item.model_copy(
+            update={"reason": "no_saved_answer", "needs_reconfirm": key in stale}
+        )
     answer = saved[key]
     if question.options or question.field_type in CHOICE_FIELDS:
         value = answers.pick(answer, question.options)

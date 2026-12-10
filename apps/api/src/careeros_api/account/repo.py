@@ -49,12 +49,13 @@ async def get_export(conn: AsyncConnection, export_id: UUID) -> dict[str, Any] |
 
 async def finish_export(
     conn: AsyncConnection, export_id: UUID, body_enc: bytes, lifetime: timedelta
-) -> None:
-    await conn.execute(
+) -> bool:
+    cur = await conn.execute(
         "UPDATE account_exports SET body_enc = %s, ready_at = now(), expires_at = now() + %s"
         " WHERE id = %s AND ready_at IS NULL",
         (body_enc, lifetime, export_id),
     )
+    return cur.rowcount == 1
 
 
 async def consents(conn: AsyncConnection, user_id: UUID) -> list[dict[str, Any]]:

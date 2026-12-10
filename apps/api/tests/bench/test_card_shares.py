@@ -146,3 +146,14 @@ async def test_co_prof_09_the_export_pairs_a_withdrawal_with_its_share(
     withdrawal = next(c for c in rows if c["purpose"] == "vendor_submission_withdrawn")
     assert share["id"] == made["id"]
     assert withdrawal["scope"] == share["id"]
+
+
+def test_co_parse_02_showing_the_current_job_is_its_own_choice_on_the_record(world: World) -> None:
+    """Many consultants must not name their client: off unless the person ticks it."""
+    with signed_in_client(fresh_email()) as client:
+        plain = client.post(URL, json=SHARE).json()
+        named = client.post(URL, json={**SHARE, "shows_current_job": True}).json()
+        listed = client.get(URL).json()["items"]
+    assert (plain["shows_current_job"], named["shows_current_job"]) == (False, True)
+    assert [i["shows_current_job"] for i in listed] == [True, False]  # newest first
+    assert named["fields"] == plain["fields"] == SHARE["fields"]

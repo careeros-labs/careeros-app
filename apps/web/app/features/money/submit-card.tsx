@@ -79,10 +79,17 @@ export function cardLines(
   card: BenchCardOut | undefined,
   {
     showStatus,
+    showJob = false,
     rates: shown,
     estimate,
     picks,
-  }: { showStatus: boolean; rates: RateFloor[]; estimate: Estimate | null; picks: Set<Pick> },
+  }: {
+    showStatus: boolean;
+    showJob?: boolean;
+    rates: RateFloor[];
+    estimate: Estimate | null;
+    picks: Set<Pick>;
+  },
 ): string[] {
   if (!card) return [];
   const years = card.years_experience;
@@ -97,12 +104,20 @@ export function cardLines(
     .filter(Boolean)
     .join(" · ");
   const skills = card.skills.map((s) => s.skill).join(", ");
+  const job = [
+    card.current_client,
+    card.employer_of_record && `paid by ${card.employer_of_record}`,
+    card.tax_type,
+  ]
+    .filter(Boolean)
+    .join(" · ");
   return [
     card.name ?? "",
     [card.title, years != null && `${years} years of experience`].filter(Boolean).join(" · "),
     picks.has("place") ? place : "",
     rates && `Rate: ${rates}`,
     showStatus && card.work_status ? `Work status: ${card.work_status}` : "",
+    showJob && job ? `Current job: ${job}` : "",
     card.available_from ? `Available: ${card.available_from}` : "",
     card.notice ? `Notice: ${card.notice}` : "",
     picks.has("skills") && skills ? `Top skills: ${skills}` : "",
@@ -215,6 +230,8 @@ export function SubmitCard() {
   const convert = useConvertRate();
   // Off each time: work status is shared only when the person chooses to, card by card.
   const [showStatus, setShowStatus] = useState(false);
+  // Off each time too: many consultants must not name their client (CO-PARSE-02).
+  const [showJob, setShowJob] = useState(false);
   // Off each time too: the floor is the lowest pay the person takes, so it starts the box only.
   const [showRate, setShowRate] = useState(false);
   const [typed, setTyped] = useState<Partial<Record<RateFloor["tax_term"], string>>>({});
@@ -262,7 +279,14 @@ export function SubmitCard() {
     estimate.from.amount === single.amount
       ? estimate
       : null;
-  const text = cardLines(card, { showStatus, rates, estimate: fresh, picks }).join("\n");
+  const hasJob = !!(card?.current_client || card?.employer_of_record);
+  const text = cardLines(card, {
+    showStatus,
+    showJob: showJob && hasJob,
+    rates,
+    estimate: fresh,
+    picks,
+  }).join("\n");
   const hasStatus = !!card?.work_status;
   const needed = shared.data?.still_looking_needed ?? false;
   const blocked = !text || needed || shareCard.isPending;
@@ -279,6 +303,8 @@ export function SubmitCard() {
       grantee: grantee.trim(),
       how,
       fields: shownFields(card, { showStatus, rates, picks }),
+      // Sent only when ticked; the API's default is false.
+      ...(showJob && hasJob ? { shows_current_job: true } : {}),
     };
   }
 
@@ -425,6 +451,15 @@ export function SubmitCard() {
             label="Show my work status on this card"
             checked={showStatus}
             onChange={setShowStatus}
+          />
+        </div>
+      )}
+      {hasJob && (
+        <div className="print:hidden">
+          <Checkbox
+            label="Show my current job on this card (client, who pays me, tax type)"
+            checked={showJob}
+            onChange={setShowJob}
           />
         </div>
       )}

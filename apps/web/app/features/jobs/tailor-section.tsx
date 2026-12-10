@@ -12,6 +12,7 @@ import { type ReactNode, useRef, useState } from "react";
 import { Link } from "react-router";
 
 import { PrimaryButton, SecondaryButton } from "../../components/button";
+import { LIVE_CHECK_MS, useLiveOpen } from "../../lib/live-events";
 import { LoadError } from "../../lib/load-error";
 import { DocumentView, focusOnArrival } from "./tailor-document";
 
@@ -113,14 +114,18 @@ export function TailorSection({ jobId }: { jobId: string }) {
     },
   });
 
-  // Stops by itself when the task ends or this section leaves the page.
+  const live = useLiveOpen();
+  // Stops by itself when the task ends or this section leaves the page. While the live stream is
+  // open, its task.done event refreshes the task, so a slow check is only a safety net.
   const task = useGetTask(start.data?.task_id ?? "", {
     query: {
       enabled: Boolean(start.data),
       refetchInterval: (query) =>
         done(query.state.data) || query.state.error
           ? false
-          : pollDelay(query.state.dataUpdateCount),
+          : live
+            ? LIVE_CHECK_MS
+            : pollDelay(query.state.dataUpdateCount),
     },
   });
 

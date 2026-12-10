@@ -133,6 +133,12 @@ async def principal_from_cookie(pool: AsyncConnectionPool, cookie_value: str | N
     return Principal(found[0], found[1], session_hash)
 
 
+async def session_is_live(pool: AsyncConnectionPool, principal: Principal) -> bool:
+    """For a long-open stream: false once the session was signed out, revoked or timed out."""
+    async with scoped_tx(pool, user_id=None, workspace_id=None) as conn:
+        return await repo.resolve_session(conn, principal.session_hash, IDLE) is not None
+
+
 async def sign_out(pool: AsyncConnectionPool, principal: Principal) -> None:
     async with scoped_tx(
         pool, user_id=principal.user_id, workspace_id=principal.workspace_id

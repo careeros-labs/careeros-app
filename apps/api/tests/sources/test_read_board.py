@@ -76,6 +76,16 @@ async def test_co_src_05_too_many_requests_rests_the_board_and_saves_nothing(
     assert board_row(admin_db, board_id) == (1, "http_429", True, False, 0)
 
 
+async def test_h3_a_browser_check_is_named_and_never_answered(
+    ingest_pool: AsyncConnectionPool, admin_db: str
+) -> None:
+    board_id = await new_board(ingest_pool)
+    check = web(403, b"<title>Just a moment...</title>", {"cf-mitigated": "challenge"})
+    read = service.make_read_board(ingest_pool, check, resolver)
+    await read(task_for(board_id))
+    assert board_row(admin_db, board_id) == (1, "bot_check", True, False, 0)
+
+
 async def test_co_src_05_a_broken_answer_saves_nothing(
     ingest_pool: AsyncConnectionPool, admin_db: str
 ) -> None:
@@ -165,6 +175,7 @@ async def test_co_ing_04_read_now_makes_every_active_board_due(
         (BoardReadError("http_429", timedelta(seconds=60)), 0, "http_429", timedelta(minutes=30)),
         (BoardReadError("http_503", timedelta(hours=30)), 0, "http_503", timedelta(hours=24)),
         (BoardReadError("http_403"), 0, "http_403", timedelta(hours=24)),
+        (BoardReadError("bot_check"), 0, "bot_check", timedelta(hours=24)),
         (BoardReadError("http_500"), 0, "http_500", timedelta(minutes=5)),
         (BoardReadError("http_500"), 3, "http_500", timedelta(minutes=40)),
         (BoardReadError("http_500"), 20, "http_500", timedelta(hours=24)),

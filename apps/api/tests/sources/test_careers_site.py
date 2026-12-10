@@ -1,6 +1,7 @@
 """A company's own careers site as a board: robots.txt, then sitemaps, then a budget of new job
 pages, each read for its schema.org JobPosting. Fictional site (Example Bank)."""
 
+import gzip
 import json
 from datetime import UTC, datetime
 from typing import Any
@@ -19,6 +20,7 @@ from careeros_api.sources.readers.common import (
     BoardReadError,
     ReadBudgetSpentError,
 )
+from careeros_api.sources.readers.sitemaps import MAX_UNPACKED
 from tests.sources.test_read_board import resolver, task_for
 
 pytestmark = pytest.mark.anyio
@@ -167,6 +169,83 @@ async def test_c2_a_sitemap_index_is_followed() -> None:
     assert [j.source_job_id for j in got.postings] == [f"{ROOT}/jobs/7"]
 
 
+async def test_c2_a_gzipped_sitemap_is_read_like_a_plain_one() -> None:
+    fake = FakeSite(
+        {
+            f"{ROOT}/robots.txt": f"Sitemap: {ROOT}/sitemap-jobs.xml.gz".encode(),
+            f"{ROOT}/sitemap-jobs.xml.gz": gzip.compress(sitemap("/jobs/8")),
+            f"{ROOT}/jobs/8": job_page(8),
+        }
+    )
+    got = await site.read(fake, ROOT, frozenset(), NOW)
+    assert [j.source_job_id for j in got.postings] == [f"{ROOT}/jobs/8"]
+    assert got.complete
+
+
+async def test_c2_a_sitemap_that_unpacks_too_big_makes_an_incomplete_read() -> None:
+    rows = sitemap("/jobs/9")
+    huge = rows.replace(b"</urlset>", b" " * (MAX_UNPACKED + 10) + b"</urlset>")
+    fake = FakeSite(
+        {
+            f"{ROOT}/robots.txt": f"Sitemap: {ROOT}/sitemap.xml.gz".encode(),
+            f"{ROOT}/sitemap.xml.gz": gzip.compress(huge),
+            f"{ROOT}/jobs/9": job_page(9),
+        }
+    )
+    got = await site.read(fake, ROOT, frozenset(), NOW)
+    assert [j.source_job_id for j in got.postings] == [f"{ROOT}/jobs/9"]
+    assert not got.complete  # nothing expires on a cut list
+
+
+SINCE = datetime(2027, 1, 8, tzinfo=UTC)  # the board's last good read
+
+
+def dated_site(stamps: dict[int, str]) -> FakeSite:
+    rows = "".join(
+        f"<url><loc>{ROOT}/jobs/{n}</loc><lastmod>{day}</lastmod></url>"
+        for n, day in stamps.items()
+    )
+    pages: dict[str, bytes | int | str] = {
+        f"{ROOT}/robots.txt": ROBOTS,
+        f"{ROOT}/sitemap.xml": f"<urlset>{rows}</urlset>".encode(),
+    }
+    pages.update({f"{ROOT}/jobs/{n}": job_page(n) for n in stamps})
+    return FakeSite(pages)
+
+
+def known(*jobs: int) -> frozenset[str]:
+    return frozenset(f"{ROOT}/jobs/{n}" for n in jobs)
+
+
+async def test_c2_a_stored_page_changed_since_the_last_read_is_read_again() -> None:
+    fake = dated_site({1: "2027-01-09", 2: "2027-01-02", 3: "2027-01-03", 4: "2027-01-10"})
+    got = await site.read(fake, ROOT, known(1, 2, 3), NOW, since=SINCE)
+    assert [j.source_job_id for j in got.postings] == [f"{ROOT}/jobs/4", f"{ROOT}/jobs/1"]
+    assert f"{ROOT}/jobs/2" not in fake.asked
+    assert set(got.seen_ids) == known(1, 2, 3)
+
+
+async def test_c2_without_a_last_read_nothing_stored_is_read_again() -> None:
+    fake = dated_site({1: "2027-01-09", 2: "2027-01-02", 3: "2027-01-03"})
+    got = await site.read(fake, ROOT, known(1, 2, 3), NOW)
+    assert got.postings == []
+
+
+async def test_c2_a_sitemap_that_says_most_pages_changed_is_not_trusted() -> None:
+    fake = dated_site({1: "2027-01-09", 2: "2027-01-09", 3: "2027-01-02"})
+    got = await site.read(fake, ROOT, known(1, 2, 3), NOW, since=SINCE)
+    assert got.postings == []  # a generator that stamps every page with its build time
+
+
+async def test_c2_only_a_few_changed_pages_are_read_again_per_read() -> None:
+    stamps = {
+        n: ("2027-01-09" if n <= site.MAX_REREADS + 2 else "2027-01-02") for n in range(1, 30)
+    }
+    fake = dated_site(stamps)
+    got = await site.read(fake, ROOT, known(*stamps), NOW, since=SINCE)
+    assert len(got.postings) == site.MAX_REREADS
+
+
 async def test_c2_no_sitemap_or_no_job_pages_is_a_bad_read_not_an_empty_board() -> None:
     with pytest.raises(BadExtractionError):
         await site.read(FakeSite({f"{ROOT}/robots.txt": 404}), ROOT, frozenset(), NOW)
@@ -278,3 +357,53 @@ async def test_c2_a_careers_site_board_is_added_and_read_end_to_end(
     assert board == ("careers_site", root, host, 0)
     assert jobs == [(f"{root}/jobs/1", "Data Engineer 1")]
     assert set(asked) == {host}  # the other site was never asked
+
+
+async def test_c2_a_changed_page_is_read_again_and_its_job_updated_end_to_end(
+    ingest_pool: AsyncConnectionPool, admin_db: str
+) -> None:
+    host = f"careers.example-bank-{uuid7().hex[-12:]}.com"
+    root = f"https://{host}"
+    stamps = {1: "2026-06-01", 2: "2025-06-01", 3: "2025-06-01"}
+
+    def sitemap_now() -> bytes:
+        rows = "".join(
+            f"<url><loc>{root}/jobs/{n}</loc><lastmod>{day}</lastmod></url>"
+            for n, day in stamps.items()
+        )
+        return f"<urlset>{rows}</urlset>".encode()
+
+    titles = {1: "Data Engineer", 2: "Analyst", 3: "Tester"}
+
+    def answer(request: httpx2.Request) -> httpx2.Response:
+        path = request.url.raw_path.decode()
+        if path == "/robots.txt":
+            return httpx2.Response(200, text="User-agent: *\nAllow: /\n")
+        if path == "/sitemap.xml":
+            return httpx2.Response(
+                200, content=sitemap_now(), headers={"content-type": "application/xml"}
+            )
+        n = int(path.rsplit("/", 1)[1])
+        page = job_page(n).replace(f"Data Engineer {n}".encode(), titles[n].encode())
+        return httpx2.Response(200, content=page, headers={"content-type": "text/html"})
+
+    board_id = await service.add_board(ingest_pool, root, "Example Bank", "normal", "careers_site")
+    client = httpx2.AsyncClient(transport=httpx2.MockTransport(answer))
+    read = service.make_read_board(ingest_pool, client, resolver, pause=0)
+    await read(task_for(board_id))
+    with psycopg.connect(admin_db, autocommit=True) as conn:
+        conn.execute(
+            "UPDATE boards SET last_ok_at = '2026-01-01T00:00:00Z' WHERE id = %s", (board_id,)
+        )
+    titles[1] = "Senior Data Engineer"
+    await read(task_for(board_id))
+    with psycopg.connect(admin_db) as conn:
+        jobs = conn.execute(
+            "SELECT source_job_id, title FROM jobs WHERE board_id = %s ORDER BY source_job_id",
+            (board_id,),
+        ).fetchall()
+    assert jobs == [
+        (f"{root}/jobs/1", "Senior Data Engineer"),
+        (f"{root}/jobs/2", "Analyst"),
+        (f"{root}/jobs/3", "Tester"),
+    ]
