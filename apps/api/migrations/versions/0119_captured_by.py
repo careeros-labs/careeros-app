@@ -32,6 +32,9 @@ SET LOCAL statement_timeout = '60s';
 ALTER TABLE jobs ADD COLUMN captured_by uuid;
 ALTER TABLE jobs ADD CONSTRAINT jobs_captured_by_fkey
   FOREIGN KEY (captured_by) REFERENCES users ON DELETE CASCADE NOT VALID;
+-- Each migration is one transaction (env.py), so the validation runs under the lock above; every
+-- captured_by is NULL here, so the check is a short scan of about 52k rows.
+-- squawk-ignore constraint-missing-not-valid
 ALTER TABLE jobs VALIDATE CONSTRAINT jobs_captured_by_fkey;
 -- Private jobs only (a few per person), for the cascade when a person is deleted.
 -- squawk-ignore require-concurrent-index-creation
