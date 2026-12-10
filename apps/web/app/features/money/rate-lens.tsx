@@ -57,7 +57,13 @@ export function RateLens() {
         <fieldset className="flex flex-wrap gap-1.5">
           <legend className="sr-only">Show pay as</legend>
           {LENSES.map(([value, label]) => (
-            <Chip key={value} large selected={lens === value} onClick={() => setLens(value)}>
+            <Chip
+              key={value}
+              kind="choice"
+              large
+              selected={lens === value}
+              onClick={() => setLens(value)}
+            >
               {label}
             </Chip>
           ))}

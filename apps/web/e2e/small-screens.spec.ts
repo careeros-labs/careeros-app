@@ -135,13 +135,17 @@ test("Money: the rate lens comes first on a phone, and its tabs are 44 px", asyn
   await checkPage(page);
 });
 
-// F3.1's full rule: the first useful thing within 250 px of the top on a 390 px phone. Today the
-// shell's top bar alone is 165 px on a phone (its "Coming soon" buttons wrap to a second row), so
-// the lens starts at 273 px. Turn this on when the bar is one row again.
-test.fixme("Money: the rate lens starts within 250 px of the top on a phone", async ({ page }) => {
+// F3.1: the first useful thing within 250 px of the top on a 390 px phone (same shape as Jobs):
+// at most 194 px below the 56 px bar, and no sideways scroll.
+test("Money: the rate lens starts within 250 px of the top on a phone", async ({ page }) => {
   test.skip((page.viewportSize()?.width ?? 0) >= 768, "phone only");
   await skipWelcome(page);
   await page.goto("/money");
   const lens = page.getByRole("region", { name: "Your pay floors, three ways" });
-  expect((await lens.boundingBox())?.y ?? Infinity).toBeLessThan(250);
+  await expect(lens).toBeVisible();
+  const top = (await lens.boundingBox())?.y ?? Infinity;
+  const bar = await page.getByRole("banner").boundingBox();
+  expect(top).toBeLessThan(250);
+  expect(top - ((bar?.y ?? 0) + (bar?.height ?? 0))).toBeLessThanOrEqual(194);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });
