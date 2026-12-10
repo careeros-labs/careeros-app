@@ -164,7 +164,7 @@ class ParserViewOut(BaseModel):
     never says the resume passes an ATS."""
 
     readable: bool
-    score: int | None = Field(
+    parse_score: int | None = Field(
         description="0-100 for the fields and order that survived; null when it cannot be read"
     )
     label: str = Field(description="Good, Fair or Check; or why there is no score")

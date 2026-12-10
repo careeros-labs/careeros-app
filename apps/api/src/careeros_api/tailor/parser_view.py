@@ -28,7 +28,7 @@ def read_back(source: list[str], exported: bytes) -> ParserViewOut:
         empty = ParserViewFields(name=None, email=None, phone=None, links=[], sections=[], dates=0)
         return ParserViewOut(
             readable=False,
-            score=None,
+            parse_score=None,
             label="Could not read this file, so there is no score",
             lines=[],
             fields=empty,
@@ -44,7 +44,7 @@ def read_back(source: list[str], exported: bytes) -> ParserViewOut:
     read = set(_plain(lines))
     return ParserViewOut(
         readable=True,
-        score=score,
+        parse_score=score,
         label="Good" if score >= 90 else "Fair" if score >= 70 else "Check",
         lines=lines,
         fields=got,

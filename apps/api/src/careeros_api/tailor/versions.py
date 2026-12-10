@@ -30,6 +30,7 @@ from careeros_api.profile.service import confirmed_clients, default_preferences,
 from careeros_api.tailor import consultant, repo, service
 from careeros_api.tailor.parser_view import read_back
 from careeros_api.tailor.schemas import (
+    DocumentOut,
     ParserViewOut,
     PinnedFor,
     PinOut,
@@ -65,34 +66,46 @@ async def word_file(
     lines and work status of consultant.layout, and names the file First_Last_Role."""
     async with _tx(pool, who) as conn:
         found = await _mine(conn, who, document_id)
-        prefs = await default_preferences(conn, kek, who.workspace_id) if layout != "plain" else {}
-        clients = (
-            await confirmed_clients(conn, kek, who, found["resume_id"]) if layout != "plain" else {}
-        )
     document = await service.get_document(pool, kek, who, document_id)
-    lines = [line.text for line in document.lines]
     words = f"{found['company'] or ''} {found['job_title']} {document.kind.replace('_', ' ')}"
     name = "-".join(re.findall(r"[A-Za-z0-9]+", words))
+    _, content = await export_file(pool, kek, who, document, layout)
     if layout == "plain":
-        return name[:120] + ".docx", as_docx(lines)
-    saved = Preferences.model_validate(prefs or {})
-    status = saved.work_status if saved.work_status_consent else None
-    label = rules()["statuses"].get(status or "") if status != "other" else None
-    content = consultant_docx(lines, [*saved.skills, *consultant.KNOWN_SKILLS], label, clients)
+        return name[:120] + ".docx", content
     person = re.findall(r"[A-Za-z0-9]+", (await fill_snapshot(pool, kek, who)).full_name or "")
     role = "".join(re.findall(r"[A-Za-z0-9]+", found["job_title"]))
     name = "_".join([*person, role]) if person else name
     return name[:120] + ".docx", content
 
 
-async def parser_view(
-    pool: AsyncConnectionPool, kek: Kek, who: Principal, document_id: UUID
-) -> ParserViewOut:
-    """CO-ATS-03: the person's own document (a draft too) exported as the plain Word file and read
-    back by our parser, in a worker thread."""
-    document = await service.get_document(pool, kek, who, document_id)
+async def export_file(
+    pool: AsyncConnectionPool, kek: Kek, who: Principal, document: DocumentOut, layout: Layout
+) -> tuple[list[str], bytes]:
+    """(the paragraphs written, the .docx bytes) of a document in a layout: the Word download and
+    the parser view use the very same file."""
     lines = [line.text for line in document.lines]
-    return await anyio.to_thread.run_sync(read_back, lines, as_docx(lines))
+    if layout == "plain":
+        return lines, as_docx(lines)
+    async with _tx(pool, who) as conn:
+        prefs = await default_preferences(conn, kek, who.workspace_id)
+        clients = await confirmed_clients(conn, kek, who, document.resume_id)
+    saved = Preferences.model_validate(prefs or {})
+    status = saved.work_status if saved.work_status_consent else None
+    label = rules()["statuses"].get(status or "") if status != "other" else None
+    skills = [*saved.skills, *consultant.KNOWN_SKILLS]
+    paragraphs = consultant.layout(list(map(without_controls, lines)), skills, label, clients)
+    texts = [text for text, _ in paragraphs]
+    return texts, as_docx(texts, [n for n, (_, bold) in enumerate(paragraphs) if bold])
+
+
+async def parser_view(
+    pool: AsyncConnectionPool, kek: Kek, who: Principal, document_id: UUID, layout: Layout = "plain"
+) -> ParserViewOut:
+    """CO-ATS-03: the person's own document (a draft too) exported in the layout they download and
+    read back by our parser, in a worker thread."""
+    document = await service.get_document(pool, kek, who, document_id)
+    texts, exported = await export_file(pool, kek, who, document, layout)
+    return await anyio.to_thread.run_sync(read_back, texts, exported)
 
 
 def as_docx(lines: list[str], bold: Collection[int] = ()) -> bytes:

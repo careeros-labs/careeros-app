@@ -29,7 +29,7 @@ LINES = [
 def test_co_ats_03_our_own_file_reads_back_whole_and_in_order() -> None:
     view = read_back(LINES, as_docx(LINES))
     assert view.readable is True
-    assert (view.score, view.label) == (100, "Good")
+    assert (view.parse_score, view.label) == (100, "Good")
     assert view.lines == LINES
     assert view.fields.model_dump() == {
         "name": "Ravi Kumar",
@@ -49,13 +49,13 @@ def test_co_ats_03_lost_lines_lower_the_score_and_are_counted() -> None:
     view = read_back(LINES, as_docx(lost))
     assert view.unreadable_lines == 2
     assert view.fields.email is None
-    assert view.score is not None
-    assert view.score < 100
+    assert view.parse_score is not None
+    assert view.parse_score < 100
 
 
 def test_co_ats_03_a_file_that_cannot_be_read_gets_no_score() -> None:
     view = read_back(LINES, b"not a word file" * 200_000)  # about 3 MB of noise
-    assert (view.readable, view.score, view.lines) == (False, None, [])
+    assert (view.readable, view.parse_score, view.lines) == (False, None, [])
     assert view.label == "Could not read this file, so there is no score"
     assert view.over_size_limit is True
 
@@ -65,6 +65,7 @@ async def test_co_ats_03_parser_view_of_my_tailored_draft(pools: Pools, world: W
         document = await draft(client, pools, await job(client, pools, "Example Health"))
         url = f"/api/v1/documents/{document['id']}/parser-view"
         mine = client.get(url)
+        consultant = client.get(url, params={"layout": "consultant"})
     with signed_in_client("meera@example.com", **KEY) as other:
         theirs = other.get(url)
     assert mine.status_code == 200, mine.text
@@ -73,3 +74,6 @@ async def test_co_ats_03_parser_view_of_my_tailored_draft(pools: Pools, world: W
     assert body["lines"] == [line["text"] for line in document["lines"]]
     assert body["fields"]["name"] == "Ravi Kumar"
     assert theirs.status_code == 404
+    # The consultant file the person may download is the one read back (81 on CO-ATS-03).
+    assert consultant.status_code == 200, consultant.text
+    assert "Example Bank | Data Engineer | 2021 - 2024" in consultant.json()["lines"]

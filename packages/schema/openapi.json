@@ -9342,11 +9342,7 @@
             "title": "Over Size Limit",
             "type": "boolean"
           },
-          "readable": {
-            "title": "Readable",
-            "type": "boolean"
-          },
-          "score": {
+          "parse_score": {
             "anyOf": [
               {
                 "type": "integer"
@@ -9356,7 +9352,11 @@
               }
             ],
             "description": "0-100 for the fields and order that survived; null when it cannot be read",
-            "title": "Score"
+            "title": "Parse Score"
+          },
+          "readable": {
+            "title": "Readable",
+            "type": "boolean"
           },
           "size_bytes": {
             "title": "Size Bytes",
@@ -9370,7 +9370,7 @@
         },
         "required": [
           "readable",
-          "score",
+          "parse_score",
           "label",
           "lines",
           "fields",
@@ -20537,7 +20537,7 @@
     },
     "/api/v1/documents/{document_id}/parser-view": {
       "get": {
-        "description": "CO-ATS-03 \"What an ATS reads\": the document exported as a plain Word file and read back by\nour parser, with the fields and order that survived. A parse check, never a pass or fail.",
+        "description": "CO-ATS-03 \"What an ATS reads\": the document exported in the same layout as the Word download\nand read back by our parser, with the fields and order that survived. A parse check, never a\npass or fail.",
         "operationId": "getDocumentParserView",
         "parameters": [
           {
@@ -20547,6 +20547,20 @@
             "schema": {
               "format": "uuid",
               "title": "Document Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "layout",
+            "required": false,
+            "schema": {
+              "default": "plain",
+              "enum": [
+                "plain",
+                "consultant"
+              ],
+              "title": "Layout",
               "type": "string"
             }
           }
