@@ -162,3 +162,16 @@ async def test_c2_a_failed_check_or_too_many_to_check_is_an_incomplete_read() ->
     assert not (await read(feed, frozenset({"acme/x"}))).complete
     many = frozenset(f"acme/job-{n}" for n in range(himalayas.MAX_CHECKS + 1))
     assert not (await read(FakeHimalayas({1: [job(1)]}), many)).complete
+
+
+async def test_c2_a_stored_job_the_search_shows_expired_is_never_kept_by_its_page() -> None:
+    expired = "example-bank/data-engineer-4"
+    # Its own page still answers, but the search said it expired: the terms say remove it.
+    feed = FakeHimalayas(
+        {1: [job(1), job(4, expiryDate=EARLIER)]},
+        jobs={f"/jobs/api/companies/{expired.replace('/', '/jobs/')}": {"job": {}}},
+    )
+    got = await read(feed, frozenset({expired}))
+    assert expired not in got.seen_ids
+    assert [url for url in feed.sent if "/jobs/api/companies/" in url] == []
+    assert got.complete

@@ -74,6 +74,7 @@ def board_url(search: str) -> str:
 async def read(fetch: Fetch, search: str, known: frozenset[str], now: datetime) -> BoardRead:
     found: list[RawJob] = []
     ids: set[str] = set()  # results can shift between pages: one job once
+    expired: set[str] = set()  # the search says these ended: never kept open by their own page
     seen: tuple[str, ...] = ()
     complete = False
     try:
@@ -83,12 +84,13 @@ async def read(fetch: Fetch, search: str, known: frozenset[str], now: datetime) 
             if not rows:
                 complete = True
                 break
+            expired |= {page_id for row in rows if (page_id := _expired_id(row, now))}
             for job in (_job(row, now) for row in rows):
                 if job.source_job_id not in ids or not job.source_job_id:
                     ids.add(job.source_job_id)
                     found.append(job)
         if complete:
-            seen, complete = await _still_open(fetch, known - ids)
+            seen, complete = await _still_open(fetch, known - ids - expired)
     except ReadBudgetSpentError:
         complete = False
     return BoardRead(checked(found), seen_ids=seen, complete=complete)
@@ -114,13 +116,26 @@ async def _still_open(fetch: Fetch, missing: frozenset[str]) -> tuple[tuple[str,
     return tuple(open_), True
 
 
+def _page_id(page: str) -> str:
+    """ "<company>/<job>" from a job's Himalayas page, or "" for any other link."""
+    found = _PAGE.fullmatch(urlsplit(page).path) if page else None
+    return f"{found[1]}/{found[2]}" if found else ""
+
+
+def _gone(row: dict[str, Any], now: datetime) -> bool:
+    expiry = _from_seconds(row.get("expiryDate"))
+    return expiry is not None and expiry <= now
+
+
+def _expired_id(row: dict[str, Any], now: datetime) -> str:
+    """The id of a job the search itself shows as past its expiry date, else ""."""
+    return _page_id(link_on(row.get("guid"), "himalayas.app") or "") if _gone(row, now) else ""
+
+
 def _job(row: dict[str, Any], now: datetime) -> RawJob:
     page = link_on(row.get("guid"), "himalayas.app") or ""
-    found = _PAGE.fullmatch(urlsplit(page).path) if page else None
     company = (as_text(row.get("companyName")) or "")[:MAX_COMPANY]
-    expiry = _from_seconds(row.get("expiryDate"))
-    gone = expiry is not None and expiry <= now
-    job_id = f"{found[1]}/{found[2]}" if found and company and not gone else ""  # "" = dropped
+    job_id = _page_id(page) if company and not _gone(row, now) else ""  # "" = dropped
     apply = web_link(row.get("applicationLink"))
     return RawJob(
         source_job_id=job_id,
