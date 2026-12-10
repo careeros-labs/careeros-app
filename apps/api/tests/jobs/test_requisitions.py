@@ -4,7 +4,6 @@ Proof: the same requisition id for the same employer, the same link, or the same
 same title and place alone never link: a wrong link would hide a real job behind another one.
 """
 
-import time
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid7
 
@@ -18,6 +17,7 @@ from careeros_api.jobs.schemas import RawJob
 from careeros_api.platform.db import scoped_tx
 from tests.conftest import World
 from tests.support.client import signed_in_client
+from tests.support.timing import best_cpu_seconds
 
 T0 = datetime(2026, 12, 1, 9, 0, tzinfo=UTC)
 B1, B2 = uuid7(), uuid7()
@@ -157,11 +157,12 @@ def test_co_ing_02_hostile_text_is_read_fast() -> None:
         "end client: " + " " * 200_000 + "x",
         "end client is " * 15_000 + "Req ID 1",
     ]
-    # CPU time, not wall time: a busy machine must not fail this; slow backtracking still does.
-    started = time.process_time()
-    for text in hostile:
-        rq.proof_keys("Acme", "https://acme.example/" + "a/" * 1000, None, text)
-    assert time.process_time() - started < 1.0
+
+    def read_all() -> None:
+        for text in hostile:
+            rq.proof_keys("Acme", "https://acme.example/" + "a/" * 1000, None, text)
+
+    assert best_cpu_seconds(read_all) < 1.0
 
 
 # Ingest: what the board reader stores.

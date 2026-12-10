@@ -47,7 +47,8 @@ _RULES = (
     ("part_time", r"\bpart[- ]?time\b" + _NOT_PEOPLE),
     (
         "temporary",
-        r"\btemp(?:orary)?\s+(?:role|position|job|assignment|employment|basis|opportunity"
+        r"\btemp(?:orary)?\s+(?:\d{1,2}[- ]?(?:months?|weeks?)\s+)?"
+        r"(?:role|position|job|assignment|employment|basis|opportunity"
         r"|contract)\b",
     ),
 )
