@@ -110,6 +110,20 @@ def test_co_met_05_the_release_is_the_iso_week() -> None:
         "company=acme;visa=h1b;metric=replied",
         "gender=f;company=acme;metric=replied",
         "company=acme;age=40;metric=replied",
+        # CO-PRIV-06: work status is never pooled, with or without a company.
+        "metric=replied;visa=h1b",
+        "metric=replied;work_status=opt",
+        "metric=replied;citizenship=gc",
+        "metric=replied;sponsorship=needed",
+        "metric=replied;opt_end=2027-01",
+        # Fail closed: any grouping not on the allow-list, and a cell without a metric.
+        "metric=replied;gender=f",
+        "metric=replied;ethnicity=x",
+        "metric=replied;veteran=yes",
+        "metric=replied;Visa=h1b",
+        "company=acme",
+        "metric=replied;metric=mail_body",
+        "metric=mail_body;metric=replied",
     ],
 )
 def test_co_met_05_never_pool_cells_are_refused(cell: str) -> None:
@@ -128,3 +142,8 @@ def test_co_priv_05_no_person_key_comes_out() -> None:
         "estimated",
     }
     assert "p0" not in repr(out)
+
+
+def test_co_met_05_the_book_cells_are_allowed() -> None:
+    for cell in ("ats=greenhouse;company=acme;metric=days_to_reply", "metric=replied"):
+        assert count(cell, rows(12)) is not None

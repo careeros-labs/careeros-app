@@ -20,7 +20,12 @@ NOISE_BOUND = 37  # 53 random bits: the noise is at most ln(2 ** 53) = 36.7 from
 Z = 1.96  # 95%
 # P8: never pooled, whatever the count.
 NEVER_POOL = frozenset({"mail_body", "vendor_rate"})
-TRAITS = frozenset({"age", "gender", "visa"})  # never split together with a company
+# Fail closed: a cell may group only by these. Work status (CO-PRIV-06) and person traits such as
+# age or gender are never on it.
+DIMENSIONS = frozenset(
+    {"metric", "company", "ats", "source", "board", "title", "skill", "city", "state", "country"}
+    | {"workplace", "employment", "tax_term"}
+)
 
 
 class NeverPoolError(ValueError):
@@ -67,8 +72,14 @@ def capped(rows: list[Row]) -> list[Row]:
 
 
 def _check(cell: str) -> None:
+    keys = [p.split("=", 1)[0] for p in cell.split(";")]
     parts = dict(p.split("=", 1) for p in cell.split(";") if "=" in p)
-    if parts.get("metric") in NEVER_POOL or ("company" in parts and TRAITS & parts.keys()):
+    if (
+        len(parts) != len(keys)  # a part without "=" or a key given twice
+        or not parts.keys() <= DIMENSIONS
+        or "metric" not in parts
+        or parts["metric"] in NEVER_POOL
+    ):
         raise NeverPoolError(cell)
 
 
