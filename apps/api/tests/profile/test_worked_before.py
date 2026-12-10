@@ -100,3 +100,61 @@ async def test_co_ans_06_no_record_is_never_no(
             "never_filled",
         )
         assert found["proof"] is None
+
+
+def test_co_ans_06_a_direct_job_at_the_end_client_is_only_a_check_on_a_vendor_form() -> None:
+    from careeros_api.profile.schemas import EngagementIn, FormQuestion, MatchItem
+    from careeros_api.profile.worked_before import worked_before
+
+    q = FormQuestion(
+        text="Have you previously worked for TechVendor Inc?",
+        field_type="radio",
+        options=["Yes", "No"],
+    )
+    base = MatchItem(
+        key="worked_here_before",
+        status="needs_answer",
+        value=None,
+        legal=False,
+        reason="never_filled",
+    )
+    entry = [(4, EngagementIn(employer_of_record="Example Bank", tax_type="w2"))]
+    item = worked_before(base, q, "TechVendor Inc", "Example Bank", entry)
+    assert (item.status, item.value) == ("needs_answer", None)
+    assert item.proof is not None
+    assert item.proof.startswith("Check:")
+    assert "TechVendor Inc" in item.proof
+
+
+def test_co_ans_06_a_question_naming_another_company_is_never_filled() -> None:
+    from careeros_api.profile.schemas import EngagementIn, FormQuestion, MatchItem
+    from careeros_api.profile.worked_before import worked_before
+
+    q = FormQuestion(
+        text="Have you ever worked for Other Corp?", field_type="radio", options=["Yes", "No"]
+    )
+    base = MatchItem(
+        key="worked_here_before",
+        status="needs_answer",
+        value=None,
+        legal=False,
+        reason="never_filled",
+    )
+    entry = [(4, EngagementIn(employer_of_record="Example Bank", tax_type="w2"))]
+    item = worked_before(base, q, "Example Bank", None, entry)
+    assert item.status == "needs_answer"
+
+
+def test_co_ans_06_a_saved_answer_is_kept_and_only_gets_a_check() -> None:
+    from careeros_api.profile.schemas import EngagementIn, FormQuestion, MatchItem
+    from careeros_api.profile.worked_before import worked_before
+
+    q = FormQuestion(text="Have you worked here before?", field_type="radio", options=["Yes", "No"])
+    saved = MatchItem(
+        key="worked_here_before", status="filled", value="No", legal=False, reason=None
+    )
+    entry = [(4, EngagementIn(employer_of_record="Example Bank", tax_type="w2"))]
+    item = worked_before(saved, q, "Example Bank", None, entry)
+    assert (item.status, item.value) == ("filled", "No")
+    assert item.proof is not None
+    assert item.proof.startswith("Check:")

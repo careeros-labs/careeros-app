@@ -621,15 +621,16 @@ async def match_answers(
     saved: dict[str, Any] = {}
     stale: list[str] = []
     source: how_heard.Source | None = None
-    employers: list[str] = []
+    poster: str | None = None
+    client: str | None = None
     entries: list[tuple[int, EngagementIn]] = []
     asks_worked = any(answers.classify(q.text) == "worked_here_before" for q in questions)
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         if job_id is not None:
             source = await _job_source(conn, job_id)
             if asks_worked:
-                employers = await _job_employers(conn, job_id)
-                entries = await _confirmed_entries(conn, kek, who) if employers else []
+                poster, client = await _job_employers(conn, job_id)
+                entries = await _confirmed_entries(conn, kek, who) if poster or client else []
         found = await repo.default_profile(conn, who.workspace_id)
         if found is not None:
             profile_id, owner = found
@@ -648,7 +649,7 @@ async def match_answers(
         items=[
             how_heard.fill(source, q)
             if source is not None and answers.classify(q.text) == "how_heard"
-            else worked_before.worked_before(_match(q, saved, stale), q, employers, entries)
+            else worked_before.worked_before(_match(q, saved, stale), q, poster, client, entries)
             if answers.classify(q.text) == "worked_here_before"
             else _match(q, saved, stale)
             for q in questions
@@ -656,8 +657,9 @@ async def match_answers(
     )
 
 
-async def _job_employers(conn: AsyncConnection, job_id: UUID) -> list[str]:
-    """The job's company and the end client its posting names, as written (empty if not visible)."""
+async def _job_employers(conn: AsyncConnection, job_id: UUID) -> tuple[str | None, str | None]:
+    """(the job's own company, the end client its posting names), as written; (None, None) when
+    the job is not one this person can see."""
     cur = await conn.execute(
         "SELECT c.name, left(j.raw_text, 20000) FROM jobs j"
         " LEFT JOIN companies c ON c.id = j.company_id WHERE j.id = %s",
@@ -665,9 +667,8 @@ async def _job_employers(conn: AsyncConnection, job_id: UUID) -> list[str]:
     )
     row = await cur.fetchone()
     if row is None:
-        return []
-    client = end_client(row[1])
-    return [name for name in (row[0], client) if name]
+        return None, None
+    return row[0], end_client(row[1])
 
 
 async def _confirmed_entries(
