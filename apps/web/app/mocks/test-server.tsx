@@ -213,6 +213,8 @@ export const server = setupServer(
   ),
   // No contracts, so Today shows no runway line, unless a test says otherwise.
   http.get("/api/v1/contracts", () => HttpResponse.json({ items: [], next_cursor: null })),
+  // No people yet, unless a test says otherwise.
+  http.get("/api/v1/contacts", () => HttpResponse.json({ items: [], next_cursor: null })),
   // No account deletion waiting.
   http.get("/api/v1/me/deletion", () => HttpResponse.json(null)),
   http.get("/api/v1/mail/status", () => HttpResponse.json(NO_MAILBOX)),
