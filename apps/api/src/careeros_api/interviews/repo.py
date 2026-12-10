@@ -25,6 +25,21 @@ _PAST = sql.SQL(
 ).format(_SELECT)
 
 
+async def others_of_owner(
+    conn: AsyncConnection, workspace_id: UUID, round_id: UUID
+) -> list[dict[str, Any]]:
+    """Every other round of the person who owns this round, newest first."""
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(
+            sql.SQL(
+                "{} AND user_id = (SELECT user_id FROM interview_rounds WHERE id = %s)"
+                " AND id <> %s ORDER BY starts_at DESC, id DESC"
+            ).format(_SELECT),
+            (workspace_id, round_id, round_id),
+        )
+        return await cur.fetchall()
+
+
 async def insert(conn: AsyncConnection, values: dict[str, Any]) -> bool:
     """False when the application already has this type of round at this moment (a double click)."""
     cur = await conn.execute(

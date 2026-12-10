@@ -225,6 +225,14 @@ async def prep_plan(
     notes += [e.note for e in events if e.type == "note" and e.note]
     unproven = [s.skill for s in skills if s.level != "proven"]
     steps, ask_them = prep.plan(minutes, found.round_type, unproven)
+    # CO-INT-05: the person's own debriefs, opened here in their own request, never cached.
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        rows = await repo.others_of_owner(conn, who.workspace_id, round_id)
+        earlier = [await _opened(conn, kek, who.workspace_id, r) for r in rows]
+        apps = list({found.application_id, *(r.application_id for r in earlier)})
+        jobs = await jobs_of(conn, who.workspace_id, apps)
+    here = jobs.get(found.application_id)
+    asked = prep.asked_before(here.company_name if here else None, earlier, jobs)
     return PrepOut(
         minutes=minutes,
         hidden=False,
@@ -234,4 +242,5 @@ async def prep_plan(
         stories=stories,
         say_for=prep.SAY[minutes],
         notes=notes[: prep.NOTES[minutes]],
+        asked_before=asked,
     )

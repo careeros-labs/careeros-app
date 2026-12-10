@@ -11,8 +11,17 @@ from collections.abc import Sequence
 from typing import Literal
 from uuid import UUID
 
+from careeros_api.applications import ApplicationJobOut
 from careeros_api.evidence.schemas import CaseStudyOut, EvidenceOut, SkillProof
-from careeros_api.interviews.schemas import PrepSkill, PrepStep, PrepStory, RoundType, SayFor
+from careeros_api.interviews.schemas import (
+    AskedBefore,
+    PrepSkill,
+    PrepStep,
+    PrepStory,
+    RoundOut,
+    RoundType,
+    SayFor,
+)
 from careeros_api.matching.skills import mentions
 
 Minutes = Literal[10, 30, 60, 180, 480]
@@ -156,3 +165,32 @@ def stories_for(
             found.append(PrepStory(case_study_id=study.id, title=study.title, skills=sorted(shown)))
     found.sort(key=lambda s: -len(s.skills))
     return found[: STORIES[minutes]]
+
+
+ASKED_MAX = 20
+
+
+def asked_before(
+    company: str | None, rounds: list[RoundOut], jobs: dict[UUID, ApplicationJobOut]
+) -> list[AskedBefore]:
+    """CO-INT-05: the question lines of the person's own debriefs of rounds at this company,
+    newest round first, each round's lines in the order written."""
+    if not company:
+        return []
+    found = []
+    for one in sorted(rounds, key=lambda r: r.starts_at, reverse=True):
+        job = jobs.get(one.application_id)
+        if job is None or (job.company_name or "").casefold() != company.casefold():
+            continue
+        text = one.debrief.questions if one.debrief else None
+        for line in (text or "").splitlines():
+            if line.strip():
+                found.append(
+                    AskedBefore(
+                        question=line.strip(),
+                        asked_on=one.starts_at.date(),
+                        round_type=one.round_type,
+                        job_title=job.title,
+                    )
+                )
+    return found[:ASKED_MAX]

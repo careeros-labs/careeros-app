@@ -163,6 +163,30 @@ export interface ApplicationUpdateIn {
   stage: ApplicationUpdateInStage;
 }
 
+export type AskedBeforeRoundType = typeof AskedBeforeRoundType[keyof typeof AskedBeforeRoundType];
+
+
+export const AskedBeforeRoundType = {
+  vendor_screen: 'vendor_screen',
+  prime_screen: 'prime_screen',
+  client_technical: 'client_technical',
+  client_coding: 'client_coding',
+  client_manager: 'client_manager',
+  client_panel: 'client_panel',
+  hr_final: 'hr_final',
+  other: 'other',
+} as const;
+
+/**
+ * CO-INT-05: one question from the person's own debrief of an earlier round there.
+ */
+export interface AskedBefore {
+  asked_on: string;
+  job_title: string;
+  question: string;
+  round_type: AskedBeforeRoundType;
+}
+
 export type AssumptionOutLabel = typeof AssumptionOutLabel[keyof typeof AssumptionOutLabel];
 
 
@@ -2927,6 +2951,8 @@ export interface PrepStory {
  */
 export interface PrepOut {
   ask_them: string[];
+  /** Questions asked at this company before, from your own debriefs, newest first */
+  asked_before?: AskedBefore[];
   hidden: boolean;
   minutes: number;
   /** The round's notes, then your notes on this application, newest first */

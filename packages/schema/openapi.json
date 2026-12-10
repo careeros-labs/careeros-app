@@ -398,6 +398,46 @@
         "title": "ApplicationUpdateIn",
         "type": "object"
       },
+      "AskedBefore": {
+        "description": "CO-INT-05: one question from the person's own debrief of an earlier round there.",
+        "properties": {
+          "asked_on": {
+            "format": "date",
+            "title": "Asked On",
+            "type": "string"
+          },
+          "job_title": {
+            "title": "Job Title",
+            "type": "string"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "round_type": {
+            "enum": [
+              "vendor_screen",
+              "prime_screen",
+              "client_technical",
+              "client_coding",
+              "client_manager",
+              "client_panel",
+              "hr_final",
+              "other"
+            ],
+            "title": "Round Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "question",
+          "asked_on",
+          "round_type",
+          "job_title"
+        ],
+        "title": "AskedBefore",
+        "type": "object"
+      },
       "AssumptionOut": {
         "properties": {
           "checked_on": {
@@ -7880,6 +7920,15 @@
               "type": "string"
             },
             "title": "Ask Them",
+            "type": "array"
+          },
+          "asked_before": {
+            "default": [],
+            "description": "Questions asked at this company before, from your own debriefs, newest first",
+            "items": {
+              "$ref": "#/components/schemas/AskedBefore"
+            },
+            "title": "Asked Before",
             "type": "array"
           },
           "hidden": {

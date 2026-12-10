@@ -12,6 +12,7 @@ import { useState } from "react";
 import { Chip } from "../../components/chip";
 import { LoadError } from "../../lib/load-error";
 import { explanations } from "../evidence/explanations";
+import { ROUND_TYPE_LABELS } from "./round-words";
 
 const LENGTHS: [GetInterviewPrepMinutes, string][] = [
   [10, "10 minutes"],
@@ -33,8 +34,22 @@ const SAY: Record<PrepOutSayFor, string> = {
   long: "2 minutes",
 };
 
+// asked_on is a calendar day: read it in UTC so it never shifts a day.
+const askedDay = new Intl.DateTimeFormat("en-US", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
 function Plan({ prep }: { prep: PrepOut }) {
-  const { skills = [], stories = [], notes = [], say_for: say = "long" } = prep;
+  const {
+    skills = [],
+    stories = [],
+    notes = [],
+    asked_before: asked = [],
+    say_for: say = "long",
+  } = prep;
   const studies = useListCaseStudies({ query: { enabled: stories.length > 0 } });
   if (prep.hidden) return <p>Prep is hidden while the interview is on.</p>;
   const byId = new Map((studies.data?.items ?? []).map((s) => [s.id, s]));
@@ -73,6 +88,19 @@ function Plan({ prep }: { prep: PrepOut }) {
               </li>
             );
           })}
+        </ul>
+      )}
+      {asked.length > 0 && (
+        <ul aria-label="Asked before at this company" className="flex flex-col gap-1 text-small">
+          {asked.map((a, i) => (
+            <li key={i}>
+              <span dir="auto">{a.question}</span>{" "}
+              <span className="text-muted">
+                ({askedDay.format(new Date(a.asked_on))}, {ROUND_TYPE_LABELS[a.round_type]},{" "}
+                <bdi>{a.job_title}</bdi>)
+              </span>
+            </li>
+          ))}
         </ul>
       )}
       {notes.length > 0 && (
