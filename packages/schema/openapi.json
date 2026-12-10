@@ -7881,6 +7881,15 @@
               }
             ]
           },
+          "non_solicit": {
+            "default": [],
+            "description": "Your own contracts with a non-solicit whose client this job names (same name once suffixes and punctuation are dropped; a partial name never counts). No length is saved, so none is given.",
+            "items": {
+              "$ref": "#/components/schemas/NonSolicitNoteOut"
+            },
+            "title": "Non Solicit",
+            "type": "array"
+          },
           "passed": {
             "anyOf": [
               {
@@ -9714,6 +9723,46 @@
           "stage"
         ],
         "title": "MyApplication",
+        "type": "object"
+      },
+      "NonSolicitNoteOut": {
+        "description": "One of your own contracts whose client this job names, with \"Non-solicit\" marked as in\nthe contract on its checklist. Information only: the job is never blocked or hidden.",
+        "properties": {
+          "contract_client": {
+            "description": "The contract's client, exactly as you saved it",
+            "title": "Contract Client",
+            "type": "string"
+          },
+          "contract_id": {
+            "format": "uuid",
+            "title": "Contract Id",
+            "type": "string"
+          },
+          "job_client": {
+            "description": "The name on this job that matched, exactly as written",
+            "title": "Job Client",
+            "type": "string"
+          },
+          "vendor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Your contact's firm on that contract; null if none",
+            "title": "Vendor"
+          }
+        },
+        "required": [
+          "contract_id",
+          "contract_client",
+          "job_client",
+          "vendor"
+        ],
+        "title": "NonSolicitNoteOut",
         "type": "object"
       },
       "OAuthErrorOut": {

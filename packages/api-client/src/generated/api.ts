@@ -2969,6 +2969,20 @@ export const JobDetailWorkplace = {
 } as const;
 
 /**
+ * One of your own contracts whose client this job names, with "Non-solicit" marked as in
+ * the contract on its checklist. Information only: the job is never blocked or hidden.
+ */
+export interface NonSolicitNoteOut {
+  /** The contract's client, exactly as you saved it */
+  contract_client: string;
+  contract_id: string;
+  /** The name on this job that matched, exactly as written */
+  job_client: string;
+  /** Your contact's firm on that contract; null if none */
+  vendor: string | null;
+}
+
+/**
  * req: the same requisition or the same Req ID for the end client (proof); likely: only the same title, named end client and duration (a guess, show it as one)
  */
 export type OpeningCopyOutMatch = typeof OpeningCopyOutMatch[keyof typeof OpeningCopyOutMatch];
@@ -3116,6 +3130,8 @@ export interface JobDetail {
   level: LevelFact;
   locations: string[];
   my_application: MyApplication | null;
+  /** Your own contracts with a non-solicit whose client this job names (same name once suffixes and punctuation are dropped; a partial name never counts). No length is saved, so none is given. */
+  non_solicit?: NonSolicitNoteOut[];
   passed?: PassedOut | null;
   pay: PayOut | null;
   posted_at: string | null;

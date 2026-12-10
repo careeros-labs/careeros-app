@@ -60,6 +60,7 @@ from careeros_api.jobs.schemas import (
 )
 from careeros_api.matching import score
 from careeros_api.matching.coverage import job_skills
+from careeros_api.offers import non_solicit
 from careeros_api.platform.crypto import Kek
 from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.errors import NotBuiltError, NotFoundError, NothingToCaptureError
@@ -130,9 +131,11 @@ async def get(pool: AsyncConnectionPool, kek: Kek, who: Principal, job_id: UUID)
         prefs = await default_preferences(conn, kek, who.workspace_id)
         copies = await repo.same_opening(conn, who.workspace_id, job_id, SAME_OPENING_CAP)
         sponsor = await sponsors.history(conn, row["company_name"]) if row else None
-    if row is None:
-        raise NotFoundError
-    card = job_card(row, mine.get(job_id), prefs)
+        if row is None:
+            raise NotFoundError
+        card = job_card(row, mine.get(job_id), prefs)
+        names = non_solicit.job_names(card, row["raw_text"])
+        radar = await non_solicit.notes(conn, who.workspace_id, who.user_id, names)
     return JobDetail(
         **card.model_dump(),
         description=row["raw_text"],
@@ -149,6 +152,7 @@ async def get(pool: AsyncConnectionPool, kek: Kek, who: Principal, job_id: UUID)
         ),
         same_opening=[_opening_copy(c) for c in copies],
         sponsor_history=SponsorHistoryOut.model_validate(sponsor) if sponsor else None,
+        non_solicit=radar,
     )
 
 

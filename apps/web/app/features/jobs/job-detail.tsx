@@ -20,6 +20,7 @@ import {
 } from "./job-facts";
 import { ApplyAtSource } from "./apply-at-source";
 import { JobRubric } from "./job-rubric";
+import { NonSolicitNote } from "./non-solicit-note";
 import { WarningList } from "./job-warnings";
 import { SkillCoverage } from "./skill-coverage";
 import { KnowYourRights } from "./know-your-rights";
@@ -180,6 +181,7 @@ export function JobDetail({ jobId, listHref, focusRef }: JobDetailProps) {
         <PassButton job={job} />
       </div>
       <ApplyAtSource source={job.apply_at_source} />
+      <NonSolicitNote notes={job.non_solicit} />
       <TailorSection key={job.id} jobId={job.id} />
       <WarningList flags={job.quality_flags} />
       <JobFacts job={job} />

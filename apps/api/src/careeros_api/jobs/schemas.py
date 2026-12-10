@@ -360,6 +360,16 @@ class JobSkillsOut(BaseModel):
     summary: str  # "You match 6 of 8 required skills and 2 of 5 nice-to-have."
 
 
+class NonSolicitNoteOut(BaseModel):
+    """One of your own contracts whose client this job names, with "Non-solicit" marked as in
+    the contract on its checklist. Information only: the job is never blocked or hidden."""
+
+    contract_id: UUID
+    contract_client: str = Field(description="The contract's client, exactly as you saved it")
+    job_client: str = Field(description="The name on this job that matched, exactly as written")
+    vendor: str | None = Field(description="Your contact's firm on that contract; null if none")
+
+
 class JobDetail(JobCard):
     description: str
     source: SourceOut
@@ -383,6 +393,12 @@ class JobDetail(JobCard):
         f" newest first, at most {SAME_OPENING_CAP}. Copies join on a requisition id for the end"
         " client, a board's proof, or (mail only, match likely) the same title, named end client"
         " and duration in months.",
+    )
+    non_solicit: list[NonSolicitNoteOut] = Field(
+        default=[],
+        description="Your own contracts with a non-solicit whose client this job names (same"
+        " name once suffixes and punctuation are dropped; a partial name never counts). No length"
+        " is saved, so none is given.",
     )
 
 
