@@ -12,10 +12,12 @@ import {
   PayEstimatesSection,
 } from "../features/settings/settings-sections";
 import { AiUseSection } from "../features/settings/ai-use-section";
+import { FillSharingSection } from "../features/settings/fill-sharing-section";
 import { AvailabilitySection } from "../features/settings/availability-section";
 import { JobSourcesSection } from "../features/settings/job-sources";
 import { MailSection } from "../features/settings/mail-section";
 import { SystemHealthSection } from "../features/settings/system-health";
+import { TimeZoneSection } from "../features/settings/time-zone";
 import { PageHeader } from "../shell/page-header";
 import { placeById } from "../shell/places";
 
@@ -59,6 +61,7 @@ export default function Settings() {
         >
           <AccountSection />
           <KeyboardSection />
+          <TimeZoneSection />
           <AvailabilitySection />
         </Group>
         <Group
@@ -94,6 +97,7 @@ export default function Settings() {
           <JobSourcesSection />
           <PayEstimatesSection />
           <AiUseSection />
+          <FillSharingSection />
         </Group>
         <Group
           id="privacy"

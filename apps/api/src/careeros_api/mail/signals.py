@@ -144,6 +144,7 @@ def tested_sure(category: str) -> bool:
 
 
 THREAD_REPLY = "A reply in a conversation you already have in CareerOS."
+MailDirection = Literal["received", "sent"]
 FLAG_WORDS = {
     "sender_unreadable": "The sender's address cannot be read, so nobody can tell who sent this.",
     "name_shows_other_address": "The sender's name shows a different address from the one the"
@@ -157,9 +158,16 @@ FLAG_WORDS = {
     " address.",
     "reply_to_differs": "Your answer would go to a different address from the one that sent"
     " this mail.",
+    "dmarc_fail": "Gmail says this mail failed the sender's own check, so someone else may have"
+    " sent it.",
+    "spf_dkim_fail": "Gmail could not confirm that the sender's address really sent this mail.",
+    "auth_missing": "This mail has no sender check from Gmail, so who sent it is not confirmed.",
 }
 CHECK_SENDER = "Check who sent this before you answer."
 MAX_FLAGS = 10
+# A stored flag ending in this is only a note (SenderFlag.weak). A bare code is strong, so a row
+# stored before strength was kept stays on the safe side.
+WEAK = ":weak"
 
 
 @dataclass(frozen=True)
@@ -177,7 +185,8 @@ def read(message: mailrules.Message) -> Signals:
     found = mailrules.classify(message)
     category = CATEGORY[found.category]
     mentions = mailrules.find_document_mentions(message)
-    flags = dict.fromkeys(flag.code for flag in mailrules.sender_checks(message))
+    checks = mailrules.sender_checks(message)
+    flags = dict.fromkeys(f.code + (WEAK if f.weak else "") for f in checks)
     proposal = mailrules.propose_interview(message)[0] if category == "interview" else None
     return Signals(
         category=category,
@@ -190,8 +199,36 @@ def read(message: mailrules.Message) -> Signals:
     )
 
 
+SENT = Signals(
+    category="unknown",
+    reason="Mail you sent about a job.",
+    sender_flags=(),
+    document_item=None,
+    interview=None,
+)
+
+
+def stage_for(
+    category: str, direction: MailDirection, current: str | None, vendor_submission: bool = False
+) -> ApplicationStage | None:
+    """The stage a mail suggests for its application, or None. Mail the person sent about a job
+    they only saved suggests they applied; the person confirms every move."""
+    if current is None:
+        return None
+    if direction == "sent":
+        return "applied" if current == "saved" else None
+    stage = stage_to_suggest(current, category, vendor_submission)
+    return None if stage == current else stage
+
+
 def warnings(flags: Iterable[str]) -> list[str]:
-    return list(dict.fromkeys(FLAG_WORDS.get(code, CHECK_SENDER) for code in flags))
+    words = (FLAG_WORDS.get(code.removesuffix(WEAK), CHECK_SENDER) for code in flags)
+    return list(dict.fromkeys(words))
+
+
+def strong(flags: Iterable[str]) -> list[str]:
+    """The stored flags that stop a reply draft."""
+    return [code for code in flags if not code.endswith(WEAK)]
 
 
 def known_sender(address: str, senders: set[str]) -> bool:

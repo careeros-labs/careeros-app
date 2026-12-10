@@ -20,6 +20,9 @@ const PROBLEMS: Record<string, string> = {
 function question(s: MailSuggestionOut): { text: string; yes: string } {
   const job = s.application ? `${s.application.job.title}` : "this job";
   const at = s.application?.job.company_name ? ` at ${s.application.job.company_name}` : "";
+  if (s.kind === "stage" && s.proposed_stage === "applied") {
+    return { text: `You wrote about ${job}${at}. Mark it Applied?`, yes: "Mark applied" };
+  }
   if (s.kind === "stage" && s.proposed_stage) {
     return { text: `Move ${job}${at} to ${STAGE_LABELS[s.proposed_stage]}?`, yes: "Move it" };
   }

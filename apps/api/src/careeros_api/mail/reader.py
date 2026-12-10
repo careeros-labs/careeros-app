@@ -1,7 +1,8 @@
 """Read a Gmail mailbox: a fresh access token, which messages are new, and one message.
 
-Only GET calls to the Gmail API, read-only. New mail is first looked at by its From and Subject
-lines (format=metadata); only mail that may be job mail is fetched in full. A busy answer (429, or
+Only GET calls to the Gmail API, read-only. New mail, received or sent, is first looked at by its
+From, To and Subject lines (format=metadata); only mail that may be job mail is fetched in full.
+Drafts are never read. A busy answer (429, or
 403 rateLimitExceeded) waits 1, 2, 4, then 8 seconds and asks again; still busy, the run stops and
 the task is retried later. Message text is untrusted: it is only handed to the mail-to-jobs
 parser and the mail rules, never followed or obeyed.
@@ -10,8 +11,9 @@ parser and the mail rules, never followed or obeyed.
 import base64
 import binascii
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
+from email.utils import formataddr, getaddresses
 from typing import Any
 
 import httpx2
@@ -22,14 +24,17 @@ from careeros_api.mailjobs import Message
 from careeros_api.settings import Settings
 
 API = "https://gmail.googleapis.com/gmail/v1/users/me"
-FIRST_SYNC = "newer_than:14d"
+FIRST_SYNC = "newer_than:12m -in:drafts"
 BACKOFF = (1, 2, 4, 8)
 _BUSY = frozenset({"rateLimitExceeded", "userRateLimitExceeded"})
 # A part bigger than this is not a job mail worth reading; the parser cuts text far shorter anyway.
 _MAX_PART = 2_000_000
-_SKIP_LABELS = frozenset({"SENT", "DRAFT"})
-# shortcut: a listing stops at 20,000 ids (more than 1,400 mails a day for 14 days); page the
-# listing itself if a mailbox ever gets near that.
+DRAFT = "DRAFT"
+SENT = "SENT"
+# A Gmail listing gives ids only, newest first, so past this many the oldest of the 12 months are
+# left unread: which of them are job mail is not known without reading each one.
+# shortcut: newest 20,000 mails of any kind (55 a day for a year); list with a job-mail search
+# query first if real mailboxes get near that.
 MAX_LISTED = 20_000
 
 type Sleep = Callable[[float], Awaitable[None]]
@@ -56,6 +61,7 @@ class Fetched:
     body: str  # the plain text, or the HTML when there is no plain text
     message: Message
     rules: mailrules.Message  # every text part and the headers the mail rules read
+    sent: bool = False  # the person sent it; then the sender fields hold who it went to
 
 
 @dataclass(frozen=True)
@@ -63,6 +69,8 @@ class FirstLook:
     sender: str
     subject: str
     thread_id: str | None
+    to: str = ""  # the first address it went to
+    sent: bool = False
 
 
 async def access_token(settings: Settings, http: httpx2.AsyncClient, refresh_token: str) -> str:
@@ -116,7 +124,8 @@ class Gmail:
         return str((profile or {}).get("historyId", ""))[:40]
 
     async def recent(self) -> list[str]:
-        """Ids of all of the last 14 days' mail, oldest first."""
+        """Ids of the last 12 months' mail, received and sent (drafts left out), oldest first;
+        the newest MAX_LISTED when there are more."""
         ids: list[str] = []
         params: Params = {"q": FIRST_SYNC, "maxResults": 500}
         while len(ids) < MAX_LISTED:
@@ -149,13 +158,13 @@ class Gmail:
         return list(dict.fromkeys(ids))[:MAX_LISTED], str(page.get("historyId", start))[:40]
 
     async def first_look(self, provider_id: str) -> FirstLook | None:
-        """From, Subject and thread only, or None when the mail is gone, sent by the person, or a
-        draft."""
+        """From, To, Subject and thread only, or None when the mail is gone or a draft."""
         raw = await self.get(
             f"/messages/{provider_id}",
-            {"format": "metadata", "metadataHeaders": ["From", "Subject"]},
+            {"format": "metadata", "metadataHeaders": ["From", "To", "Subject"]},
         )
-        if raw is None or _SKIP_LABELS & set(raw.get("labelIds") or []):
+        labels = raw.get("labelIds") if raw else None
+        if raw is None or DRAFT in (labels or []):
             return None
         headers = _headers(raw.get("payload") or {})
         thread = raw.get("threadId")
@@ -163,6 +172,8 @@ class Gmail:
             headers.get("from", "")[:300],
             headers.get("subject", "")[:300],
             thread[:64] if isinstance(thread, str) else None,
+            _first_address(headers.get("to", ""))[:300],
+            SENT in (labels or []),
         )
 
     async def message(self, provider_id: str) -> Fetched | None:
@@ -171,13 +182,17 @@ class Gmail:
 
 
 def parse(raw: dict[str, Any]) -> Fetched | None:
-    """One Gmail message (format=full) as the parser's Message; None for mail we sent or draft."""
+    """One Gmail message (format=full) as the parser's Message; None for a draft. For mail the
+    person sent, the sender is the first address it went to: the other side of the talk."""
     labels = raw.get("labelIds") or []
     message_id = raw.get("id")
-    if not isinstance(message_id, str) or _SKIP_LABELS & set(labels):
+    if not isinstance(message_id, str) or DRAFT in labels:
         return None
     payload = raw.get("payload") or {}
     headers = _headers(payload)
+    sent = SENT in labels
+    if sent:
+        headers["from"] = _first_address(headers.get("to", ""))
     text, html = _part(payload, "text/plain"), _part(payload, "text/html")
     # When Gmail got it: the sender's Date line can say anything (2000, 2099).
     received = _received(raw.get("internalDate"))
@@ -189,13 +204,15 @@ def parse(raw: dict[str, Any]) -> Fetched | None:
         html=html,
     )
     thread = raw.get("threadId")
+    rules = mailrules.parse_gmail(payload, received)
     return Fetched(
         provider_id=message_id[:64],
         thread_id=thread[:64] if isinstance(thread, str) else None,
         snippet=str(raw.get("snippet", ""))[:300],
         body=text or html,
         message=msg,
-        rules=mailrules.parse_gmail(payload, received),
+        rules=replace(rules, sender=msg.sender) if sent else rules,
+        sent=sent,
     )
 
 
@@ -234,10 +251,23 @@ def _received(internal: object) -> datetime:
         return now
 
 
+def _first_address(header: str) -> str:
+    """ "Name <address>" of the first address in a To line; several in one line are common."""
+    found = getaddresses([header[:2000]])
+    return formataddr(found[0]) if found and found[0][1] else ""
+
+
 def _ids(items: object) -> list[str]:
+    """History records carry labels; a draft is left out."""
     if not isinstance(items, list):
         return []
-    return [i["id"][:64] for i in items if isinstance(i, dict) and isinstance(i.get("id"), str)]
+    return [
+        i["id"][:64]
+        for i in items
+        if isinstance(i, dict)
+        and isinstance(i.get("id"), str)
+        and DRAFT not in (i.get("labelIds") or [])
+    ]
 
 
 def _busy(answer: httpx2.Response) -> bool:
