@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { makeApplication } from "../../mocks/applications";
 import { makeInterview, makeToday, makeTodayApplication } from "../../mocks/today";
 import { makeMail } from "../../mocks/mail";
-import { buildBrief, buildColumns, daysInStage, metrics } from "./pipeline";
+import { buildBrief, buildColumns, daysInStage, metrics, waitingMail } from "./pipeline";
 
 const NOW = Date.parse("2026-12-14T12:00:00Z");
 const daysAgo = (n: number) => new Date(NOW - n * 86_400_000).toISOString();
@@ -136,6 +136,18 @@ describe("buildBrief", () => {
 
   it("is empty when nothing is due", () => {
     expect(buildBrief(makeToday(), [])).toEqual([]);
+  });
+
+  it("never counts mail marked done in CareerOS, in the brief or the card", () => {
+    const mail = [
+      makeMail({ id: "1", category: "recruiter_outreach", done_at: "2026-12-10T15:00:00Z" }),
+      makeMail({ id: "2", category: "recruiter_outreach" }),
+      makeMail({ id: "3", category: "rejection" }),
+    ];
+    const brief = buildBrief(makeToday(), mail);
+    expect(brief.find((b) => b.id === "replies")?.title).toBe("Check 1 recruiter message");
+    // The "Recruiter messages to check" card lists the same mail the brief counts.
+    expect(waitingMail(mail).map((m) => m.id)).toEqual(["2"]);
   });
 
   it("only counts mail that waits for an answer", () => {

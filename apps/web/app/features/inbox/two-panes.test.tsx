@@ -161,6 +161,13 @@ describe("Inbox two panes (v4.1)", () => {
     expect((await screen.findAllByText("marcus@pinecrest.example")).length).toBeGreaterThan(0);
   });
 
+  it("shows the address when the pointer rests on the name in the list", async () => {
+    connected();
+    renderScreens({ "/inbox": InboxPage }, "/inbox");
+    const names = await screen.findAllByText("Anita Rao");
+    expect(names.map((n) => n.getAttribute("title"))).toContain("anita@nexora.example");
+  });
+
   it("Deal facts show each fact with how sure it is and the mail's own line", async () => {
     connected({
       deal_facts: [

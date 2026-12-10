@@ -181,6 +181,14 @@ export type BriefAction = {
 };
 
 const NEEDS_ANSWER = new Set(["recruiter_outreach", "info_request"]);
+
+/** Recruiter mail that waits for an answer: one rule for Today's brief and its card. Mail marked
+ * done in CareerOS waits for nothing (the API leaves it out of the list too). */
+export function waitingMail<T extends Pick<MailMessageOut, "category" | "done_at">>(
+  mail: T[],
+): T[] {
+  return mail.filter((m) => !m.done_at && NEEDS_ANSWER.has(m.category));
+}
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /** Up to 3 actions, most urgent first, each from a real list. Nothing here sends anything. */
@@ -204,7 +212,7 @@ export function buildBrief(today: TodayOut, mail: MailMessageOut[]): BriefAction
       button: "Open prep",
       to: "/applications?tab=interviews",
     });
-  const replies = mail.filter((m) => NEEDS_ANSWER.has(m.category)).length;
+  const replies = waitingMail(mail).length;
   if (replies > 0)
     all.push({
       id: "replies",
