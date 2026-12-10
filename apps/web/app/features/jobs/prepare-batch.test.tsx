@@ -128,4 +128,24 @@ describe("Prepare chosen jobs, CO-APP-06", () => {
     expect(await within(panel).findByText(/paused until/)).toBeTruthy();
     expect(within(panel).queryByRole("textbox")).toBeNull();
   });
+
+  it("f3_a_still_looking_stop_links_to_where_it_is_answered", async () => {
+    server.use(
+      http.post("/api/v1/autopilot/runs/prepare-selected/preview", () =>
+        HttpResponse.json({
+          items: [],
+          to_type: 0,
+          stopped: "paused",
+          message: "Still looking? Answer once, then CareerOS prepares again.",
+          still_looking_due: true,
+          legal_reconfirm_due: false,
+        }),
+      ),
+    );
+    await pickTwo();
+    fireEvent.click(screen.getByRole("button", { name: "Review and prepare" }));
+    const panel = await screen.findByRole("region", { name: "Prepare these jobs" });
+    const link = await within(panel).findByRole("link", { name: "Answer it in Autopilot" });
+    expect(link.getAttribute("href")).toBe("/autopilot");
+  });
 });

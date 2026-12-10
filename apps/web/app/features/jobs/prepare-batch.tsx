@@ -129,6 +129,14 @@ function PreparePanel({ jobIds }: { jobIds: string[] }) {
             ))}
           </ul>
           <p>{data.message}</p>
+          {(data.still_looking_due || data.legal_reconfirm_due) && (
+            <Link
+              to="/autopilot"
+              className="inline-flex min-h-11 items-center font-medium text-primary underline"
+            >
+              Answer it in Autopilot
+            </Link>
+          )}
           {done ? (
             <div className="flex flex-wrap items-center gap-3">
               <output>{done.message}</output>
