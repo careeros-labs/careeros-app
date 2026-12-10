@@ -688,6 +688,20 @@ export const worker = setupWorker(
       notes: [],
     });
   }),
+  // Counts before a delete: the demo counts its stories only.
+  http.get("/api/v1/me/data-counts", () =>
+    HttpResponse.json({
+      items: evidence.length
+        ? [
+            {
+              key: "evidence",
+              label: evidence.length === 1 ? "story" : "stories",
+              count: evidence.length,
+            },
+          ]
+        : [],
+    }),
+  ),
   http.get("/api/v1/career-paths", () =>
     HttpResponse.json({
       paths: [

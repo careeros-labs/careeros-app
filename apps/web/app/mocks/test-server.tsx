@@ -62,6 +62,8 @@ export const server = setupServer(
       note: "Fit is scored with your profile as it is now, not as it was when you applied.",
     }),
   ),
+  // No records to count before a delete, unless a test says otherwise.
+  http.get("/api/v1/me/data-counts", () => HttpResponse.json({ items: [] })),
   // No project briefs yet, unless a test says otherwise.
   http.get("/api/v1/projects/briefs", () => HttpResponse.json({ items: [] })),
   // No stories and no tracked jobs yet, unless a test says otherwise.

@@ -1,6 +1,7 @@
 import {
   useConnectGmail,
   useDisconnectMail,
+  useGetDataCounts,
   useGetMailStatus,
   useSyncMailNow,
   useUpdateMail,
@@ -59,6 +60,18 @@ function connectProblem(error: unknown): string {
 }
 
 /** Connect Gmail read-only, see which mailbox is connected, and disconnect it. */
+/** CO-UX-11: how much kept mail "delete the mail data" removes. */
+function KeptMail() {
+  const counts = useGetDataCounts();
+  const kept = counts.data?.items.find((c) => c.key === "mail_messages");
+  if (!kept) return null;
+  return (
+    <p className="text-small">
+      This deletes {kept.count} {kept.label} and the jobs that came only from them.
+    </p>
+  );
+}
+
 export function MailSection() {
   const status = useGetMailStatus();
   const [params] = useSearchParams();
@@ -157,6 +170,7 @@ export function MailSection() {
               checked={deleteData}
               onChange={setDeleteData}
             />
+            {deleteData && <KeptMail />}
             <div className="flex flex-wrap gap-3">
               <PrimaryButton
                 disabled={disconnect.isPending}

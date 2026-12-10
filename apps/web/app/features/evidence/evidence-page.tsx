@@ -3,6 +3,7 @@ import {
   getListEvidenceQueryKey,
   useCreateEvidence,
   useDeleteEvidence,
+  useListCaseStudies,
   useImportEvidenceFromResume,
   useListEvidence,
   useUpdateEvidence,
@@ -33,6 +34,9 @@ function Story({ item }: { item: EvidenceOut }) {
     mutation: { onSettled: reload },
   });
   const remove = useDeleteEvidence({ mutation: { onSettled: reload } });
+  // CO-UX-11: say what the delete touches. The case studies stay; they say a source is gone.
+  const studies = useListCaseStudies();
+  const using = (studies.data?.items ?? []).filter((s) => s.evidence_ids.includes(item.id)).length;
   return (
     <li className="flex flex-col gap-1 rounded-2xl border border-line p-3">
       <p dir="auto">{item.action ?? item.built}</p>
@@ -62,6 +66,12 @@ function Story({ item }: { item: EvidenceOut }) {
         )}
         {asking ? (
           <>
+            {using > 0 && (
+              <p className="basis-full text-small">
+                {using === 1 ? "1 case study uses" : `${using} case studies use`} this story; it
+                will say a source is gone.
+              </p>
+            )}
             <SecondaryButton
               disabled={remove.isPending}
               onClick={() => remove.mutate({ evidenceId: item.id })}

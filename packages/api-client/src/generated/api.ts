@@ -851,6 +851,19 @@ export interface CoverLetterIn {
   resume_id: string;
 }
 
+export interface DataCount {
+  count: number;
+  /** The kind of record, stable for the web to pick (e.g. mail_messages) */
+  key: string;
+  /** In plain words, singular or plural to match the count */
+  label: string;
+}
+
+export interface DataCountsOut {
+  /** Only kinds the person has, in a fixed order */
+  items: DataCount[];
+}
+
 /**
  * Something the person said they would do, e.g. send a code sample by Friday.
  */
@@ -12796,6 +12809,120 @@ export const useAcceptTerms = <TError = ErrorOut | HTTPValidationError,
       > => {
       return useMutation(getAcceptTermsMutationOptions(options), queryClient);
     }
+
+export const getGetDataCountsUrl = () => {
+
+
+
+
+  return `/api/v1/me/data-counts`
+}
+
+/**
+ * How many of each kind of record you have, so a delete can say what goes with it.
+ * @summary Get Data Counts
+ */
+export const getDataCounts = async ( options?: Parameters<typeof apiFetch>[1]): Promise<DataCountsOut> => {
+
+  return apiFetch<DataCountsOut>(getGetDataCountsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetDataCountsQueryKey = () => {
+    return [
+    `/api/v1/me/data-counts`
+    ] as const;
+    }
+
+
+export const getGetDataCountsQueryOptions = <TData = Awaited<ReturnType<typeof getDataCounts>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDataCounts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetDataCountsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getDataCounts>>> = ({ signal }) => getDataCounts({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getDataCounts>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetDataCountsQueryResult = NonNullable<Awaited<ReturnType<typeof getDataCounts>>>
+export type GetDataCountsQueryError = ErrorOut
+
+
+/**
+ * How many of each kind of record you have, so a delete can say what goes with it.
+ * @summary Get Data Counts
+ */
+export function useGetDataCounts<TData = Awaited<ReturnType<typeof getDataCounts>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDataCounts>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDataCounts>>,
+          TError,
+          Awaited<ReturnType<typeof getDataCounts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * How many of each kind of record you have, so a delete can say what goes with it.
+ * @summary Get Data Counts
+ */
+export function useGetDataCounts<TData = Awaited<ReturnType<typeof getDataCounts>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDataCounts>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDataCounts>>,
+          TError,
+          Awaited<ReturnType<typeof getDataCounts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * How many of each kind of record you have, so a delete can say what goes with it.
+ * @summary Get Data Counts
+ */
+export function useGetDataCounts<TData = Awaited<ReturnType<typeof getDataCounts>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDataCounts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * How many of each kind of record you have, so a delete can say what goes with it.
+ * @summary Get Data Counts
+ */
+export function useGetDataCounts<TData = Awaited<ReturnType<typeof getDataCounts>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDataCounts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetDataCountsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getCancelAccountDeletionUrl = () => {
 

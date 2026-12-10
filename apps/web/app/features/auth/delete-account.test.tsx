@@ -27,6 +27,14 @@ describe("Delete my account", () => {
     let deleted = 0;
     server.use(
       http.get("/api/v1/me/deletion", () => HttpResponse.json(null)),
+      http.get("/api/v1/me/data-counts", () =>
+        HttpResponse.json({
+          items: [
+            { key: "applications", label: "applications", count: 41 },
+            { key: "resumes", label: "resumes", count: 3 },
+          ],
+        }),
+      ),
       http.delete("/api/v1/me", () => {
         deleted += 1;
         return HttpResponse.json(PENDING, { status: 202 });
@@ -35,6 +43,8 @@ describe("Delete my account", () => {
     open();
     const dialog = await confirmDialog();
     expect(dialog.textContent).toMatch(/resumes, applications/);
+    // CO-UX-11: the person's own counts, before anything is deleted.
+    expect(await within(dialog).findByText(/That is 41 applications and 3 resumes\./)).toBeTruthy();
     expect(dialog.textContent).toMatch(/30 days to change your mind/);
     expect(dialog.textContent).toMatch(/browser extension is signed out now/);
 
