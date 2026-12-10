@@ -5073,6 +5073,57 @@ export interface RunUpdateIn {
   state: RunUpdateInState;
 }
 
+export type RunwayOutState = typeof RunwayOutState[keyof typeof RunwayOutState];
+
+
+export const RunwayOutState = {
+  no_end_date: 'no_end_date',
+  running: 'running',
+  ended: 'ended',
+} as const;
+
+/**
+ * now: for this week; later: not yet; earlier: its weeks have passed
+ */
+export type RunwayStepOutWhen = typeof RunwayStepOutWhen[keyof typeof RunwayStepOutWhen];
+
+
+export const RunwayStepOutWhen = {
+  later: 'later',
+  now: 'now',
+  earlier: 'earlier',
+} as const;
+
+export interface RunwayStepOut {
+  /** The first weeks_left value this step is for */
+  from_weeks: number;
+  key: string;
+  /** The screen that does it, an in-app path */
+  path: string;
+  title: string;
+  /** The last weeks_left value this step is for */
+  to_weeks: number;
+  /** now: for this week; later: not yet; earlier: its weeks have passed */
+  when: RunwayStepOutWhen;
+  /** One plain line: why this step now */
+  why: string;
+}
+
+export interface RunwayOut {
+  contract_id: string;
+  days_left: number | null;
+  end_date: string | null;
+  /** Keys of steps whose number is an estimate; none now, kept for the contract */
+  estimates: string[];
+  /** Shown when there is no plan, in plain words */
+  note: string | null;
+  state: RunwayOutState;
+  steps: RunwayStepOut[];
+  this_week_steps: number;
+  /** Whole weeks to the end, rounded up */
+  weeks_left: number | null;
+}
+
 export type SavedSearchInFrequency = typeof SavedSearchInFrequency[keyof typeof SavedSearchInFrequency];
 
 
@@ -12634,6 +12685,125 @@ export const useExtendContract = <TError = ErrorOut,
       > => {
       return useMutation(getExtendContractMutationOptions(options), queryClient);
     }
+
+export const getGetContractRunwayUrl = (contractId: string,) => {
+
+
+
+
+  return `/api/v1/contracts/${contractId}/runway`
+}
+
+/**
+ * Weeks left and a week-by-week plan to line up the next contract, from fixed rules. With no
+ * end date it asks for one; for an ended contract it has no steps. Read only.
+ * @summary Get Contract Runway
+ */
+export const getContractRunway = async (contractId: string, options?: Parameters<typeof apiFetch>[1]): Promise<RunwayOut> => {
+
+  return apiFetch<RunwayOut>(getGetContractRunwayUrl(contractId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetContractRunwayQueryKey = (contractId: string,) => {
+    return [
+    `/api/v1/contracts/${contractId}/runway`
+    ] as const;
+    }
+
+
+export const getGetContractRunwayQueryOptions = <TData = Awaited<ReturnType<typeof getContractRunway>>, TError = ErrorOut>(contractId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContractRunway>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetContractRunwayQueryKey(contractId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getContractRunway>>> = ({ signal }) => getContractRunway(contractId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: contractId !== null && contractId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getContractRunway>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetContractRunwayQueryResult = NonNullable<Awaited<ReturnType<typeof getContractRunway>>>
+export type GetContractRunwayQueryError = ErrorOut
+
+
+/**
+ * Weeks left and a week-by-week plan to line up the next contract, from fixed rules. With no
+ * end date it asks for one; for an ended contract it has no steps. Read only.
+ * @summary Get Contract Runway
+ */
+export function useGetContractRunway<TData = Awaited<ReturnType<typeof getContractRunway>>, TError = ErrorOut>(
+ contractId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContractRunway>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getContractRunway>>,
+          TError,
+          Awaited<ReturnType<typeof getContractRunway>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Weeks left and a week-by-week plan to line up the next contract, from fixed rules. With no
+ * end date it asks for one; for an ended contract it has no steps. Read only.
+ * @summary Get Contract Runway
+ */
+export function useGetContractRunway<TData = Awaited<ReturnType<typeof getContractRunway>>, TError = ErrorOut>(
+ contractId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContractRunway>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getContractRunway>>,
+          TError,
+          Awaited<ReturnType<typeof getContractRunway>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Weeks left and a week-by-week plan to line up the next contract, from fixed rules. With no
+ * end date it asks for one; for an ended contract it has no steps. Read only.
+ * @summary Get Contract Runway
+ */
+export function useGetContractRunway<TData = Awaited<ReturnType<typeof getContractRunway>>, TError = ErrorOut>(
+ contractId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContractRunway>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Weeks left and a week-by-week plan to line up the next contract, from fixed rules. With no
+ * end date it asks for one; for an ended contract it has no steps. Read only.
+ * @summary Get Contract Runway
+ */
+export function useGetContractRunway<TData = Awaited<ReturnType<typeof getContractRunway>>, TError = ErrorOut>(
+ contractId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContractRunway>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetContractRunwayQueryOptions(contractId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getGetContractTermsUrl = (contractId: string,) => {
 
