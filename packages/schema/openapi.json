@@ -1295,6 +1295,52 @@
         "title": "Availability",
         "type": "object"
       },
+      "BatchProgressOut": {
+        "description": "CO-UX-14: the true state of one prepared batch (its Idempotency-Key). Undo batch cancels\nwhat still waits.",
+        "properties": {
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "prepared_at": {
+            "format": "date-time",
+            "title": "Prepared At",
+            "type": "string"
+          },
+          "skipped": {
+            "title": "Skipped",
+            "type": "integer"
+          },
+          "submitted": {
+            "title": "Submitted",
+            "type": "integer"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "waiting": {
+            "description": "Ready for you or needing you: not sent, not skipped",
+            "title": "Waiting",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "prepared_at",
+          "total",
+          "waiting",
+          "submitted",
+          "skipped",
+          "failed",
+          "text"
+        ],
+        "title": "BatchProgressOut",
+        "type": "object"
+      },
       "BenchCardOut": {
         "description": "What a vendor needs to submit the person, from their own records only. Never an SSN, birth\ndate, visa number or ID copy. Nothing is sent: the person prints, copies or downloads it.",
         "properties": {
@@ -11477,6 +11523,46 @@
         "title": "PlanIn",
         "type": "object"
       },
+      "PlanItemOut": {
+        "properties": {
+          "fit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FitOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why this job: its fit, with the reasons"
+          },
+          "job": {
+            "$ref": "#/components/schemas/RunJobOut"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "will": {
+            "enum": [
+              "prepare",
+              "needs_you",
+              "skip",
+              "wait"
+            ],
+            "title": "Will",
+            "type": "string"
+          }
+        },
+        "required": [
+          "job",
+          "will",
+          "reason",
+          "fit"
+        ],
+        "title": "PlanItemOut",
+        "type": "object"
+      },
       "PlanOut": {
         "properties": {
           "approved_at": {
@@ -12238,6 +12324,88 @@
           "message"
         ],
         "title": "PrepareOut",
+        "type": "object"
+      },
+      "PreparePlanOut": {
+        "description": "CO-UX-14: what Prepare would do now; nothing is made. Items: picked first (best fit\nfirst), then the ones skipped for your safety, then the ones a cap holds for another day.",
+        "properties": {
+          "company_cap": {
+            "title": "Company Cap",
+            "type": "integer"
+          },
+          "daily_cap": {
+            "title": "Daily Cap",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PlanItemOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "left_today": {
+            "description": "Jobs the daily cap still allows today",
+            "title": "Left Today",
+            "type": "integer"
+          },
+          "legal_reconfirm_due": {
+            "default": false,
+            "description": "As in Prepare",
+            "title": "Legal Reconfirm Due",
+            "type": "boolean"
+          },
+          "message": {
+            "description": "The plan in one line",
+            "title": "Message",
+            "type": "string"
+          },
+          "not_matching": {
+            "description": "Recent jobs left out: under your fit minimum, too old, or on a tax term you do not take",
+            "title": "Not Matching",
+            "type": "integer"
+          },
+          "still_looking_due": {
+            "default": false,
+            "description": "As in Prepare",
+            "title": "Still Looking Due",
+            "type": "boolean"
+          },
+          "stopped": {
+            "anyOf": [
+              {
+                "enum": [
+                  "off",
+                  "paused",
+                  "interview_soon",
+                  "no_profile"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why nothing would be prepared, if so",
+            "title": "Stopped"
+          },
+          "takes": {
+            "description": "How long Prepare takes, in words",
+            "title": "Takes",
+            "type": "string"
+          }
+        },
+        "required": [
+          "items",
+          "stopped",
+          "message",
+          "left_today",
+          "daily_cap",
+          "company_cap",
+          "not_matching",
+          "takes"
+        ],
+        "title": "PreparePlanOut",
         "type": "object"
       },
       "PrepareSelectedIn": {
@@ -23376,6 +23544,108 @@
         ]
       }
     },
+    "/api/v1/autopilot/batches/{batch_key}": {
+      "get": {
+        "description": "CO-UX-14: the true state of a prepared batch (the Idempotency-Key Prepare got): how many\nwere sent, still wait for you, or were skipped. Undo batch cancels what still waits.",
+        "operationId": "getPreparedBatch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "batch_key",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Batch Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchProgressOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Batch Progress",
+        "tags": [
+          "autopilot"
+        ]
+      }
+    },
     "/api/v1/autopilot/batches/{batch_key}/undo": {
       "post": {
         "description": "Takes back every run of this batch (its Idempotency-Key) that still waits for you; a\nsubmitted run stays submitted.",
@@ -24066,6 +24336,96 @@
           }
         },
         "summary": "Preview Selected",
+        "tags": [
+          "autopilot"
+        ]
+      }
+    },
+    "/api/v1/autopilot/runs/prepare/plan": {
+      "get": {
+        "description": "CO-UX-14: before Prepare, the plan: which jobs and why (their fit), which are skipped or\nwait for another day and why, the cap left today and the time it takes. Made by the same code\nas Prepare; makes nothing. Jobs that arrive before you press Prepare can change it.",
+        "operationId": "getPreparePlan",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreparePlanOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Prepare Plan",
         "tags": [
           "autopilot"
         ]

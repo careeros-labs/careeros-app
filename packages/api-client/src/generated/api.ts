@@ -604,6 +604,21 @@ export interface Availability {
   weekly?: WeeklyWindow[];
 }
 
+/**
+ * CO-UX-14: the true state of one prepared batch (its Idempotency-Key). Undo batch cancels
+ * what still waits.
+ */
+export interface BatchProgressOut {
+  failed: number;
+  prepared_at: string;
+  skipped: number;
+  submitted: number;
+  text: string;
+  total: number;
+  /** Ready for you or needing you: not sent, not skipped */
+  waiting: number;
+}
+
 export interface CardLink {
   label: string;
   url: string;
@@ -4167,6 +4182,31 @@ export interface PlanIn {
   shares: Partial<Record<'direct_employer' | 'staffing_vendor' | 'vendor_mail' | 'referral' | 'other', number>>;
 }
 
+export type PlanItemOutWill = typeof PlanItemOutWill[keyof typeof PlanItemOutWill];
+
+
+export const PlanItemOutWill = {
+  prepare: 'prepare',
+  needs_you: 'needs_you',
+  skip: 'skip',
+  wait: 'wait',
+} as const;
+
+export interface RunJobOut {
+  apply_url: string | null;
+  company_name: string | null;
+  id: string;
+  title: string;
+}
+
+export interface PlanItemOut {
+  /** Why this job: its fit, with the reasons */
+  fit: FitOut | null;
+  job: RunJobOut;
+  reason: string;
+  will: PlanItemOutWill;
+}
+
 /**
  * Days. An enum (not Literal) so the query string "3" is read as the number 3.
  */
@@ -4534,13 +4574,6 @@ export const PrepareOutStopped = {
   no_profile: 'no_profile',
 } as const;
 
-export interface RunJobOut {
-  apply_url: string | null;
-  company_name: string | null;
-  id: string;
-  title: string;
-}
-
 export type RunOutState = typeof RunOutState[keyof typeof RunOutState];
 
 
@@ -4576,6 +4609,43 @@ export interface PrepareOut {
   still_looking_due?: boolean;
   /** Why nothing new was prepared, if so */
   stopped: PrepareOutStopped;
+}
+
+/**
+ * Why nothing would be prepared, if so
+ */
+export type PreparePlanOutStopped = typeof PreparePlanOutStopped[keyof typeof PreparePlanOutStopped] | null;
+
+
+export const PreparePlanOutStopped = {
+  off: 'off',
+  paused: 'paused',
+  interview_soon: 'interview_soon',
+  no_profile: 'no_profile',
+} as const;
+
+/**
+ * CO-UX-14: what Prepare would do now; nothing is made. Items: picked first (best fit
+ * first), then the ones skipped for your safety, then the ones a cap holds for another day.
+ */
+export interface PreparePlanOut {
+  company_cap: number;
+  daily_cap: number;
+  items: PlanItemOut[];
+  /** Jobs the daily cap still allows today */
+  left_today: number;
+  /** As in Prepare */
+  legal_reconfirm_due?: boolean;
+  /** The plan in one line */
+  message: string;
+  /** Recent jobs left out: under your fit minimum, too old, or on a tax term you do not take */
+  not_matching: number;
+  /** As in Prepare */
+  still_looking_due?: boolean;
+  /** Why nothing would be prepared, if so */
+  stopped: PreparePlanOutStopped;
+  /** How long Prepare takes, in words */
+  takes: string;
 }
 
 export interface PrepareSelectedIn {
@@ -10703,6 +10773,125 @@ export function useGetAuthOptions<TData = Awaited<ReturnType<typeof getAuthOptio
 
 
 
+export const getGetPreparedBatchUrl = (batchKey: string,) => {
+
+
+
+
+  return `/api/v1/autopilot/batches/${batchKey}`
+}
+
+/**
+ * CO-UX-14: the true state of a prepared batch (the Idempotency-Key Prepare got): how many
+ * were sent, still wait for you, or were skipped. Undo batch cancels what still waits.
+ * @summary Batch Progress
+ */
+export const getPreparedBatch = async (batchKey: string, options?: Parameters<typeof apiFetch>[1]): Promise<BatchProgressOut> => {
+
+  return apiFetch<BatchProgressOut>(getGetPreparedBatchUrl(batchKey),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPreparedBatchQueryKey = (batchKey: string,) => {
+    return [
+    `/api/v1/autopilot/batches/${batchKey}`
+    ] as const;
+    }
+
+
+export const getGetPreparedBatchQueryOptions = <TData = Awaited<ReturnType<typeof getPreparedBatch>>, TError = ErrorOut>(batchKey: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPreparedBatch>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPreparedBatchQueryKey(batchKey);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPreparedBatch>>> = ({ signal }) => getPreparedBatch(batchKey, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: batchKey !== null && batchKey !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPreparedBatch>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetPreparedBatchQueryResult = NonNullable<Awaited<ReturnType<typeof getPreparedBatch>>>
+export type GetPreparedBatchQueryError = ErrorOut
+
+
+/**
+ * CO-UX-14: the true state of a prepared batch (the Idempotency-Key Prepare got): how many
+ * were sent, still wait for you, or were skipped. Undo batch cancels what still waits.
+ * @summary Batch Progress
+ */
+export function useGetPreparedBatch<TData = Awaited<ReturnType<typeof getPreparedBatch>>, TError = ErrorOut>(
+ batchKey: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPreparedBatch>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPreparedBatch>>,
+          TError,
+          Awaited<ReturnType<typeof getPreparedBatch>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * CO-UX-14: the true state of a prepared batch (the Idempotency-Key Prepare got): how many
+ * were sent, still wait for you, or were skipped. Undo batch cancels what still waits.
+ * @summary Batch Progress
+ */
+export function useGetPreparedBatch<TData = Awaited<ReturnType<typeof getPreparedBatch>>, TError = ErrorOut>(
+ batchKey: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPreparedBatch>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPreparedBatch>>,
+          TError,
+          Awaited<ReturnType<typeof getPreparedBatch>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * CO-UX-14: the true state of a prepared batch (the Idempotency-Key Prepare got): how many
+ * were sent, still wait for you, or were skipped. Undo batch cancels what still waits.
+ * @summary Batch Progress
+ */
+export function useGetPreparedBatch<TData = Awaited<ReturnType<typeof getPreparedBatch>>, TError = ErrorOut>(
+ batchKey: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPreparedBatch>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * CO-UX-14: the true state of a prepared batch (the Idempotency-Key Prepare got): how many
+ * were sent, still wait for you, or were skipped. Undo batch cancels what still waits.
+ * @summary Batch Progress
+ */
+export function useGetPreparedBatch<TData = Awaited<ReturnType<typeof getPreparedBatch>>, TError = ErrorOut>(
+ batchKey: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPreparedBatch>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetPreparedBatchQueryOptions(batchKey,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
 export const getUndoPreparedBatchUrl = (batchKey: string,) => {
 
 
@@ -11221,6 +11410,130 @@ export const usePreviewSelectedRuns = <TError = ErrorOut,
       > => {
       return useMutation(getPreviewSelectedRunsMutationOptions(options), queryClient);
     }
+
+export const getGetPreparePlanUrl = () => {
+
+
+
+
+  return `/api/v1/autopilot/runs/prepare/plan`
+}
+
+/**
+ * CO-UX-14: before Prepare, the plan: which jobs and why (their fit), which are skipped or
+ * wait for another day and why, the cap left today and the time it takes. Made by the same code
+ * as Prepare; makes nothing. Jobs that arrive before you press Prepare can change it.
+ * @summary Prepare Plan
+ */
+export const getPreparePlan = async ( options?: Parameters<typeof apiFetch>[1]): Promise<PreparePlanOut> => {
+
+  return apiFetch<PreparePlanOut>(getGetPreparePlanUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPreparePlanQueryKey = () => {
+    return [
+    `/api/v1/autopilot/runs/prepare/plan`
+    ] as const;
+    }
+
+
+export const getGetPreparePlanQueryOptions = <TData = Awaited<ReturnType<typeof getPreparePlan>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPreparePlan>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPreparePlanQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPreparePlan>>> = ({ signal }) => getPreparePlan({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPreparePlan>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetPreparePlanQueryResult = NonNullable<Awaited<ReturnType<typeof getPreparePlan>>>
+export type GetPreparePlanQueryError = ErrorOut
+
+
+/**
+ * CO-UX-14: before Prepare, the plan: which jobs and why (their fit), which are skipped or
+ * wait for another day and why, the cap left today and the time it takes. Made by the same code
+ * as Prepare; makes nothing. Jobs that arrive before you press Prepare can change it.
+ * @summary Prepare Plan
+ */
+export function useGetPreparePlan<TData = Awaited<ReturnType<typeof getPreparePlan>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPreparePlan>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPreparePlan>>,
+          TError,
+          Awaited<ReturnType<typeof getPreparePlan>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * CO-UX-14: before Prepare, the plan: which jobs and why (their fit), which are skipped or
+ * wait for another day and why, the cap left today and the time it takes. Made by the same code
+ * as Prepare; makes nothing. Jobs that arrive before you press Prepare can change it.
+ * @summary Prepare Plan
+ */
+export function useGetPreparePlan<TData = Awaited<ReturnType<typeof getPreparePlan>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPreparePlan>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPreparePlan>>,
+          TError,
+          Awaited<ReturnType<typeof getPreparePlan>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * CO-UX-14: before Prepare, the plan: which jobs and why (their fit), which are skipped or
+ * wait for another day and why, the cap left today and the time it takes. Made by the same code
+ * as Prepare; makes nothing. Jobs that arrive before you press Prepare can change it.
+ * @summary Prepare Plan
+ */
+export function useGetPreparePlan<TData = Awaited<ReturnType<typeof getPreparePlan>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPreparePlan>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * CO-UX-14: before Prepare, the plan: which jobs and why (their fit), which are skipped or
+ * wait for another day and why, the cap left today and the time it takes. Made by the same code
+ * as Prepare; makes nothing. Jobs that arrive before you press Prepare can change it.
+ * @summary Prepare Plan
+ */
+export function useGetPreparePlan<TData = Awaited<ReturnType<typeof getPreparePlan>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPreparePlan>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetPreparePlanQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getUpdateAutopilotRunUrl = (runId: string,) => {
 

@@ -5,6 +5,7 @@ the job, applies, and marks the run submitted (or skips it).
 """
 
 from collections import Counter
+from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from typing import Any, get_args
 from uuid import UUID
@@ -18,8 +19,11 @@ from careeros_api.autopilot.policy import blocked, eligible, first_step, pick
 from careeros_api.autopilot.schemas import (
     AutopilotSettingsIn,
     AutopilotSettingsOut,
+    BatchProgressOut,
     BatchWill,
+    PlanItemOut,
     PrepareOut,
+    PreparePlanOut,
     PrepareSelectedIn,
     ReviewAnswerOut,
     ReviewResumeOut,
@@ -116,21 +120,10 @@ async def prepare(pool: AsyncConnectionPool, kek: Kek, who: Principal, key: UUID
         if made:
             return _prepared(made, None)
         settings = AutopilotSettingsIn(**row) if row else AutopilotSettingsIn()
-        stop = await _stop(conn, who, settings, now)
+        stop = await _prepare_stop(conn, kek, who, settings, now)
         if stop is not None:
-            return PrepareOut(items=[], stopped=stop[0], message=stop[1])
-        if await still_looking_due(conn, who):
-            return PrepareOut(
-                items=[], stopped="paused", message=STILL_LOOKING, still_looking_due=True
-            )
-        prefs = await default_preferences(conn, kek, who.workspace_id)
-        if prefs is None:
-            return PrepareOut(items=[], stopped="no_profile", message=NO_PROFILE)
-        # CO-ANS-09: a stale legal core stops cloud runs until the person confirms it.
-        if await legal_reconfirm(conn, who.workspace_id) is not None:
-            return PrepareOut(
-                items=[], stopped="paused", message=LEGAL_RECONFIRM, legal_reconfirm_due=True
-            )
+            return PrepareOut(items=[], stopped=stop[0], message=stop[1], **_flags(stop))
+        prefs = await default_preferences(conn, kek, who.workspace_id) or {}
         note = await _add_runs(conn, who, settings, prefs, now, key)
         return _prepared(await repo.runs_made_with(conn, who.workspace_id, who.user_id, key), note)
 
@@ -263,6 +256,16 @@ async def _stop(
     return None
 
 
+async def _prepare_stop(
+    conn: AsyncConnection, kek: Kek, who: Principal, settings: AutopilotSettingsIn, now: datetime
+) -> tuple[StopCode, str] | None:
+    """Why Prepare makes nothing new: off, then the stops a chosen batch has too (CO-ANS-09: a
+    stale legal core stops cloud runs until the person confirms it)."""
+    if settings.mode == "off":
+        return await _stop(conn, who, settings, now)
+    return await _batch_stop(conn, kek, who, settings, now)
+
+
 async def _add_runs(
     conn: AsyncConnection,
     who: Principal,
@@ -271,8 +274,36 @@ async def _add_runs(
     now: datetime,
     key: UUID,
 ) -> str | None:
-    """Adds a run for each picked job and a skipped run for each blocked one; returns the cap
-    note, if a cap held jobs back."""
+    """Makes the day's plan: a run for each picked job and a skipped run for each blocked one;
+    returns the cap note, if a cap held jobs back."""
+    plan = await _daily_plan(conn, who, settings, prefs, now)
+    for card, _, reason, state in plan.items:
+        if state is not None:
+            values = {"workspace_id": who.workspace_id, "user_id": who.user_id}
+            await repo.add_run(
+                conn, values | {"job_id": card.id, "state": state, "reason": reason, "key": key}
+            )
+    return plan.note
+
+
+@dataclass(frozen=True)
+class DailyPlan:
+    # (job, what happens, why, the run state to make or None), picked first, then skipped, then
+    # held back by a cap.
+    items: list[tuple[JobCard, BatchWill, str, RunState | None]]
+    note: str | None  # the cap note, if a cap held jobs back
+    not_matching: int  # recent jobs under the fit minimum, too old, or on a tax term not taken
+    left_today: int
+
+
+async def _daily_plan(
+    conn: AsyncConnection,
+    who: Principal,
+    settings: AutopilotSettingsIn,
+    prefs: dict[str, Any],
+    now: datetime,
+) -> DailyPlan:
+    """What Prepare does today, without doing it: the plan preview and Prepare both use it."""
     history = await repo.run_history(conn, who.workspace_id, who.user_id, now - CAP_WINDOW)
     words = [word for title in prefs.get("titles") or [] for word in title.split()]
     rows = await jobs_to_apply(
@@ -287,27 +318,104 @@ async def _add_runs(
     cards = [card for row in rows if eligible(card := job_card(row, None, prefs), settings, now)]
     cards.sort(key=_best_first)
     counted = [h for h in history if h["counts"]]
+    held: list[tuple[JobCard, str]] = []
     picked, note = pick(
         [card for card in cards if blocked(card) is None],
         settings,
         used_today=len(counted),
         by_company=Counter(h["company"] or "" for h in counted),
+        held=held,
     )
-    new = [(card, *first_step(card, facts[card.id])) for card in picked]
-    new += [(card, "skipped", why) for card in cards if (why := blocked(card)) is not None]
-    for card, state, reason in new:
-        await repo.add_run(
-            conn,
-            {
-                "workspace_id": who.workspace_id,
-                "user_id": who.user_id,
-                "job_id": card.id,
-                "state": state,
-                "reason": reason,
-                "key": key,
-            },
-        )
-    return note
+    items: list[tuple[JobCard, BatchWill, str, RunState | None]] = []
+    for card in picked:
+        state, reason = first_step(card, facts[card.id])
+        items.append((card, "prepare" if state == "ready_for_you" else "needs_you", reason, state))
+    items += [(card, "skip", why, "skipped") for card in cards if (why := blocked(card))]
+    items += [(card, "wait", why, None) for card, why in held]
+    left = max(0, settings.daily_cap - len(counted))
+    return DailyPlan(items, note, len(rows) - len(cards), left)
+
+
+TAKES = "A few seconds: Careful mode only makes the list. You open and submit each one yourself."
+
+
+async def plan(pool: AsyncConnectionPool, kek: Kek, who: Principal) -> PreparePlanOut:
+    """CO-UX-14: what Prepare would do now, from the same code, and nothing is made."""
+    now = datetime.now(UTC)
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        settings = await _settings(conn, who)
+        stop = await _prepare_stop(conn, kek, who, settings, now)
+        if stop is not None:
+            return PreparePlanOut(
+                items=[],
+                stopped=stop[0],
+                message=stop[1],
+                left_today=0,
+                not_matching=0,
+                takes=TAKES,
+                daily_cap=settings.daily_cap,
+                company_cap=settings.company_cap,
+                **_flags(stop),
+            )
+        prefs = await default_preferences(conn, kek, who.workspace_id) or {}
+        daily = await _daily_plan(conn, who, settings, prefs, now)
+    items = [
+        PlanItemOut(job=_job_out(card), will=will, reason=why, fit=card.fit)
+        for card, will, why, _ in daily.items
+    ]
+    return PreparePlanOut(
+        items=items,
+        stopped=None,
+        message=_plan_line(Counter(item.will for item in items)),
+        left_today=daily.left_today,
+        not_matching=daily.not_matching,
+        takes=TAKES,
+        daily_cap=settings.daily_cap,
+        company_cap=settings.company_cap,
+    )
+
+
+def _plan_line(wills: Counter[str]) -> str:
+    """The one line of the plan: "I will prepare 4 jobs · skip 1 for your safety · …"."""
+    made = wills["prepare"] + wills["needs_you"]
+    if not made and not wills["skip"] and not wills["wait"]:
+        return "No new jobs fit your rules today, so nothing will be prepared."
+    parts = [f"I will prepare {made} {'job' if made == 1 else 'jobs'}"]
+    if wills["needs_you"]:
+        parts[0] += f" ({wills['needs_you']} need you first)"
+    if wills["skip"]:
+        parts.append(f"skip {wills['skip']} for your safety")
+    if wills["wait"]:
+        parts.append(f"{wills['wait']} {'waits' if wills['wait'] == 1 else 'wait'} for another day")
+    parts.append("nothing is sent: you submit each one yourself.")
+    return " · ".join(parts)
+
+
+def _job_out(card: JobCard) -> RunJobOut:
+    name = card.company.name if card.company else card.company_as_given.value
+    return RunJobOut(id=card.id, title=card.title, company_name=name, apply_url=card.apply_url)
+
+
+async def progress(pool: AsyncConnectionPool, who: Principal, key: UUID) -> BatchProgressOut:
+    """CO-UX-14: the true state of a prepared batch (its Idempotency-Key). Preparing is one step,
+    so there is no clock to run: what moves is what the person sends or skips."""
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        rows = await repo.runs_made_with(conn, who.workspace_id, who.user_id, key)
+    if not rows:
+        raise NotFoundError
+    states = Counter(row["state"] for row in rows)
+    waiting = len(rows) - states["submitted"] - states["skipped"] - states["failed"]
+    parts = [f"{states['submitted']} sent", f"{waiting} waiting for you"]
+    parts += [f"{states[s]} {s}" for s in ("skipped", "failed") if states[s]]
+    return BatchProgressOut(
+        prepared_at=min(row["created_at"] for row in rows),
+        total=len(rows),
+        waiting=waiting,
+        submitted=states["submitted"],
+        skipped=states["skipped"],
+        failed=states["failed"],
+        text=" · ".join(parts) + ". Nothing runs in the background.",
+    )
 
 
 def _best_first(card: JobCard) -> tuple[int, float]:

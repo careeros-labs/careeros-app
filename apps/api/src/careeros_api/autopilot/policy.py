@@ -87,20 +87,27 @@ def company_key(card: JobCard) -> str | None:
     return name.strip().lower() if name else None
 
 
+WAITS = "This one waits for another day."
+
+
 def pick(
     cards: list[JobCard],
     settings: AutopilotSettingsIn,
     *,
     used_today: int,
     by_company: Counter[str],
+    held: list[tuple[JobCard, str]] | None = None,
 ) -> tuple[list[JobCard], str | None]:
     """In the given order, within the daily and per-company caps, one posting per opening.
-    Returns the picked cards and, when a cap held some back, why."""
+    Returns the picked cards and, when a cap held some back, why; `held` gets each held card."""
     picked: list[JobCard] = []
     openings: set[Any] = set()
     note = None
-    for card in cards:
+    later = held if held is not None else []
+    for n, card in enumerate(cards):
         if used_today + len(picked) >= settings.daily_cap:
+            why = f"Daily cap: at most {settings.daily_cap} a day. {WAITS}"
+            later.extend((rest, why) for rest in cards[n:])
             return picked, f"Daily cap reached: at most {settings.daily_cap} a day."
         key = company_key(card) or ""
         if by_company[key] >= settings.company_cap:
@@ -108,9 +115,11 @@ def pick(
                 "Some jobs wait for another day: "
                 f"at most {settings.company_cap} a day at one company."
             )
+            later.append((card, f"At most {settings.company_cap} a day at one company. {WAITS}"))
             continue
         if card.requisition is not None:
             if card.requisition.id in openings:
+                later.append((card, "Another posting of the same opening is already planned."))
                 continue
             openings.add(card.requisition.id)
         by_company[key] += 1

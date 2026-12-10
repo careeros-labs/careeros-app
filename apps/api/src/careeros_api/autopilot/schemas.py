@@ -4,6 +4,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
+from careeros_api.jobs.schemas import FitOut
+
 # Careful only at launch: nothing leaves CareerOS without the user's click.
 AutopilotMode = Literal["off", "careful"]
 MinFit = Literal["good", "excellent"]
@@ -159,3 +161,39 @@ class SelectedPreviewOut(BaseModel):
     legal_reconfirm_due: bool = Field(
         default=False, description="Stopped until the legal answers are confirmed, as in Prepare"
     )
+
+
+class PlanItemOut(SelectedItemOut):
+    fit: FitOut | None = Field(description="Why this job: its fit, with the reasons")
+
+
+class PreparePlanOut(BaseModel):
+    """CO-UX-14: what Prepare would do now; nothing is made. Items: picked first (best fit
+    first), then the ones skipped for your safety, then the ones a cap holds for another day."""
+
+    items: list[PlanItemOut]
+    stopped: StopCode | None = Field(description="Why nothing would be prepared, if so")
+    message: str = Field(description="The plan in one line")
+    left_today: int = Field(description="Jobs the daily cap still allows today")
+    daily_cap: int
+    company_cap: int
+    not_matching: int = Field(
+        description="Recent jobs left out: under your fit minimum, too old, or on a tax term you"
+        " do not take"
+    )
+    takes: str = Field(description="How long Prepare takes, in words")
+    still_looking_due: bool = Field(default=False, description="As in Prepare")
+    legal_reconfirm_due: bool = Field(default=False, description="As in Prepare")
+
+
+class BatchProgressOut(BaseModel):
+    """CO-UX-14: the true state of one prepared batch (its Idempotency-Key). Undo batch cancels
+    what still waits."""
+
+    prepared_at: datetime
+    total: int
+    waiting: int = Field(description="Ready for you or needing you: not sent, not skipped")
+    submitted: int
+    skipped: int
+    failed: int
+    text: str

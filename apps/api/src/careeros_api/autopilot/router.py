@@ -7,8 +7,10 @@ from careeros_api.autopilot import service
 from careeros_api.autopilot.schemas import (
     AutopilotSettingsIn,
     AutopilotSettingsOut,
+    BatchProgressOut,
     PauseIn,
     PrepareOut,
+    PreparePlanOut,
     PrepareSelectedIn,
     RunListOut,
     RunOut,
@@ -60,6 +62,15 @@ async def put_settings(
 async def pause(body: PauseIn, request: Request, who: Writer) -> AutopilotSettingsOut:
     """Prepare makes nothing new up to and including this day; null ends the pause."""
     return await service.pause(request.app.state.pool, who, body.until)
+
+
+@router.get("/runs/prepare/plan", operation_id="getPreparePlan")
+async def prepare_plan(request: Request, who: Reader) -> PreparePlanOut:
+    """CO-UX-14: before Prepare, the plan: which jobs and why (their fit), which are skipped or
+    wait for another day and why, the cap left today and the time it takes. Made by the same code
+    as Prepare; makes nothing. Jobs that arrive before you press Prepare can change it."""
+    state = request.app.state
+    return await service.plan(state.pool, state.kek, who)
 
 
 @router.post(
@@ -169,3 +180,12 @@ async def undo_batch(batch_key: UUID, request: Request, who: Writer) -> PrepareO
     """Takes back every run of this batch (its Idempotency-Key) that still waits for you; a
     submitted run stays submitted."""
     return await service.undo_batch(request.app.state.pool, who, batch_key)
+
+
+@router.get(
+    "/batches/{batch_key}", operation_id="getPreparedBatch", responses={404: {"model": ErrorOut}}
+)
+async def batch_progress(batch_key: UUID, request: Request, who: Reader) -> BatchProgressOut:
+    """CO-UX-14: the true state of a prepared batch (the Idempotency-Key Prepare got): how many
+    were sent, still wait for you, or were skipped. Undo batch cancels what still waits."""
+    return await service.progress(request.app.state.pool, who, batch_key)
