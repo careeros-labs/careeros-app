@@ -1,11 +1,12 @@
 import type { PreferencesInput } from "@careeros/api-client";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { JOBS, searchPage } from "../mocks/jobs";
 import { PROFILE } from "../mocks/profile";
 import { renderScreens, server } from "../mocks/test-server";
+import { EMPTY_PREFERENCES, toDraft } from "../features/profile/preferences";
 import Welcome from "./welcome";
 
 let saved: PreferencesInput | undefined;
@@ -101,6 +102,55 @@ describe("Welcome", () => {
     ]);
     const matches = await screen.findByRole("region", { name: "Your first matches" });
     expect(within(matches).getAllByRole("article")).toHaveLength(3);
+  });
+
+  it("says how long each step and the rest take, as estimates (CO-AUTO-11)", async () => {
+    open();
+    expect(
+      await screen.findByText(
+        "About 15 seconds for this step · about 5 minutes in all (an estimate)",
+      ),
+    ).toBeTruthy();
+    open("/welcome?step=3");
+    expect(
+      await screen.findByText(
+        "About 45 seconds for this step · about 3 minutes left (an estimate)",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("says how long it really took, and nothing when it cannot know", async () => {
+    const draft = toDraft(EMPTY_PREFERENCES);
+    const started = Date.now() - 4 * 60_000 - 10_000;
+    sessionStorage.setItem(ANSWERS, JSON.stringify({ draft, path: "contractor", started }));
+    open("/welcome?step=6");
+    fireEvent.click(await screen.findByRole("button", { name: "Save and see my matches" }));
+    expect(await screen.findByText("Done in 4 minutes.")).toBeTruthy();
+    cleanup();
+
+    sessionStorage.setItem(ANSWERS, JSON.stringify({ draft, path: "contractor" }));
+    open("/welcome?step=6");
+    fireEvent.click(await screen.findByRole("button", { name: "Save and see my matches" }));
+    await screen.findByText("Step 7 of 7");
+    expect(screen.queryByText(/^Done in/)).toBeNull();
+  });
+
+  it("shows a pay choice as a card: what it changes, the safe default, and Undo", async () => {
+    open("/welcome?step=5");
+    fireEvent.change(await screen.findByRole("textbox", { name: "C2C lowest pay" }), {
+      target: { value: "65" },
+    });
+    next();
+    fireEvent.click(await screen.findByRole("button", { name: "Save and see my matches" }));
+
+    const choices = await screen.findByRole("region", { name: "Your choices" });
+    const card = within(choices).getByRole("article", { name: "Lowest pay" });
+    expect(card.textContent).toContain("C2C $65 an hour");
+    expect(card.textContent).toContain("What it changes:");
+    expect(card.textContent).toContain("Safe default:");
+    fireEvent.click(within(card).getByRole("button", { name: "Undo" }));
+    await waitFor(() => expect(saved?.rate_floors).toEqual([]));
+    expect(await within(card).findByText("Undone: back to the safe default.")).toBeTruthy();
   });
 
   it("keeps the answers after a reload of the tab", async () => {
