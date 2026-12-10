@@ -17,6 +17,8 @@ from careeros_api.profile.schemas import (
     AnswerIn,
     AnswerListOut,
     AnswerOut,
+    AnswerSuggestIn,
+    AnswerSuggestOut,
     ContactDetails,
     FillSnapshot,
     MatchIn,
@@ -140,6 +142,15 @@ async def put_answer(
 async def delete_answer(profile_id: UUID, key: AnswerKey, request: Request, who: Writer) -> None:
     """Deletes the answer and every earlier version of it. Cookie + CSRF only."""
     await service.delete_answer(request.app.state.pool, who, profile_id, key)
+
+
+@router.post("/answers/suggest", operation_id="suggestAnswerKey")
+async def suggest_answer_key(
+    body: AnswerSuggestIn, request: Request, who: FillerPost
+) -> AnswerSuggestOut:
+    """CO-PROF-10: where a typed answer would be saved if the person says yes to "Save this
+    answer?" (save it with putAnswer under `key`). Never saves; null key for a legal question."""
+    return await service.suggest_answer(request.app.state.pool, who, body)
 
 
 @router.post("/answers/match", operation_id="matchAnswers")

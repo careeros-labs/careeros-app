@@ -8,7 +8,8 @@ with the owner's data key (platform/crypto.py) and opened only here, when the AP
 import dataclasses
 import hashlib
 import json
-from datetime import datetime
+import re
+from datetime import UTC, date, datetime
 from typing import Any
 from uuid import UUID, uuid7
 
@@ -34,6 +35,8 @@ from careeros_api.profile.schemas import (
     AnswerIn,
     AnswerListOut,
     AnswerOut,
+    AnswerSuggestIn,
+    AnswerSuggestOut,
     ContactDetails,
     FillSnapshot,
     FormQuestion,
@@ -343,6 +346,8 @@ async def put_answer(
     if legal and not body.consent:
         raise ConsentRequiredError(field="consent")
     value = {"answer": body.answer, "question_text_example": body.question_text_example}
+    if body.company and key.startswith(answers.LEARNED_PREFIX):
+        value["company"] = body.company
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         owner = await repo.profile_owner(conn, who.workspace_id, profile_id)
         if owner is None:
@@ -375,18 +380,20 @@ async def match_answers(
     """The default profile's saved answers for a form's questions; never an invented one.
     With the job, "How did you hear" comes from the job's real source (CO-ANS-07)."""
     saved: dict[str, Any] = {}
+    learned: dict[str, Any] = {}
+    company: str | None = None
     source: how_heard.Source | None = None
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         if job_id is not None:
             source = await _job_source(conn, job_id)
+            company = await _job_company(conn, job_id)
         found = await repo.default_profile(conn, who.workspace_id)
         if found is not None:
             profile_id, owner = found
             where = (conn, kek, who.workspace_id, profile_id, owner)
-            saved = {
-                k: v["answer"]
-                for k, v in _values(await _open_facts(*where, ANSWER), ANSWER).items()
-            }
+            values = _values(await _open_facts(*where, ANSWER), ANSWER)
+            saved = {k: v["answer"] for k, v in values.items()}
+            learned = {k: v for k, v in values.items() if k.startswith(answers.LEARNED_PREFIX)}
             years = _values(await _open_facts(*where, "contact.years_experience"), CONTACT)
             if years.get(answers.YEARS_TOTAL) is not None:
                 saved[answers.YEARS_TOTAL] = years[answers.YEARS_TOTAL]
@@ -394,10 +401,82 @@ async def match_answers(
         items=[
             how_heard.fill(source, q)
             if source is not None and answers.classify(q.text) == "how_heard"
-            else _match(q, saved)
+            else _learned(q, learned, company) or _match(q, saved)
             for q in questions
         ]
     )
+
+
+async def suggest_answer(
+    pool: AsyncConnectionPool, who: Principal, body: AnswerSuggestIn
+) -> AnswerSuggestOut:
+    """Where "Save this answer?" would save a typed answer (CO-PROF-10); nothing is saved."""
+    company = None
+    if body.job_id is not None:
+        async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+            company = await _job_company(conn, body.job_id)
+    key, normalised, legal = answers.suggest(body.question.text, company)
+    return AnswerSuggestOut(key=key, normalised=normalised, legal=legal)
+
+
+async def _job_company(conn: AsyncConnection, job_id: UUID) -> str | None:
+    cur = await conn.execute(
+        "SELECT c.name FROM jobs j JOIN companies c ON c.id = j.company_id WHERE j.id = %s",
+        (job_id,),
+    )
+    row = await cur.fetchone()
+    return row[0] if row else None
+
+
+def _learned(
+    question: FormQuestion, learned: dict[str, Any], company: str | None
+) -> MatchItem | None:
+    """A learned answer (CO-PROF-10) for exactly this normalised question, with a warning when
+    it names the company it was written for or a date that has passed."""
+    if not learned or not answers.learnable(question.text):
+        return None
+    key = answers.learned_key(answers.normalise(question.text, company))
+    found = learned.get(key)
+    if found is None:
+        return None
+    answer = found["answer"]
+    if question.options or question.field_type in CHOICE_FIELDS:
+        value = answers.pick(answer, question.options)
+    else:
+        value = answers.as_text(answer)
+    if value is None:
+        return None
+    warning = _warning(str(answer), found.get("company"), company, datetime.now(UTC).date())
+    return MatchItem(
+        key=key, status="filled", value=value, legal=False, reason=None, warning=warning
+    )
+
+
+_MONTH_NUMBER = {
+    m: n
+    for n, m in enumerate(
+        ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"), 1
+    )
+}
+_DATED = re.compile(
+    r"\b(?P<month>jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(?P<year>(?:19|20)\d\d)\b"
+    r"|\b(?P<iso_year>(?:19|20)\d\d)-(?P<iso_month>\d\d)-\d\d\b",
+    re.IGNORECASE,
+)
+
+
+def _warning(answer: str, wrote_for: str | None, company: str | None, today: date) -> str | None:
+    other = wrote_for is not None and wrote_for.casefold() != (company or "").casefold()
+    if other and wrote_for and wrote_for.casefold() in answer.casefold():
+        return f"It names {wrote_for}, the company you wrote it for."
+    for m in _DATED.finditer(answer):
+        if m["year"]:
+            when = (int(m["year"]), _MONTH_NUMBER[m["month"][:3].lower()])
+        else:
+            when = (int(m["iso_year"]), int(m["iso_month"]))
+        if when < (today.year, today.month):
+            return f"It names a date that has passed: {m.group(0)}."
+    return None
 
 
 async def _job_source(conn: AsyncConnection, job_id: UUID) -> how_heard.Source | None:

@@ -111,6 +111,18 @@
             ],
             "title": "Answer"
           },
+          "company": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company"
+          },
           "consent": {
             "default": false,
             "title": "Consent",
@@ -224,6 +236,65 @@
           "updated_at"
         ],
         "title": "AnswerOut",
+        "type": "object"
+      },
+      "AnswerSuggestIn": {
+        "additionalProperties": false,
+        "properties": {
+          "job_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The job this form is for: its company becomes {company}",
+            "title": "Job Id"
+          },
+          "question": {
+            "$ref": "#/components/schemas/FormQuestion"
+          }
+        },
+        "required": [
+          "question"
+        ],
+        "title": "AnswerSuggestIn",
+        "type": "object"
+      },
+      "AnswerSuggestOut": {
+        "description": "Where a typed answer would be saved if the person says yes to \"Save this answer?\". Nothing\nis saved here.",
+        "properties": {
+          "key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The answer-bank key to save under; null for a legal question or one the person always answers (never learned from typing)",
+            "title": "Key"
+          },
+          "legal": {
+            "title": "Legal",
+            "type": "boolean"
+          },
+          "normalised": {
+            "description": "Lower case, no punctuation, the company as {company}",
+            "title": "Normalised",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "normalised",
+          "legal"
+        ],
+        "title": "AnswerSuggestOut",
         "type": "object"
       },
       "ApplicationCreateIn": {
@@ -7853,6 +7924,17 @@
               }
             ],
             "title": "Value"
+          },
+          "warning": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warning"
           }
         },
         "required": [
@@ -15415,6 +15497,116 @@
           }
         },
         "summary": "Match Answers",
+        "tags": [
+          "profile"
+        ]
+      }
+    },
+    "/api/v1/answers/suggest": {
+      "post": {
+        "description": "CO-PROF-10: where a typed answer would be saved if the person says yes to \"Save this\nanswer?\" (save it with putAnswer under `key`). Never saves; null key for a legal question.",
+        "operationId": "suggestAnswerKey",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnswerSuggestIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnswerSuggestOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Suggest Answer Key",
         "tags": [
           "profile"
         ]
