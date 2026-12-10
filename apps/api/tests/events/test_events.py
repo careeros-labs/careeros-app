@@ -133,6 +133,30 @@ async def test_l2_finds_events_in_tracked_jobs_and_kept_mail(
     assert items[1]["job_id"]
 
 
+def test_l2_one_text_the_rules_cannot_read_never_breaks_the_list(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    soon = TODAY + timedelta(days=3)
+    mails = [_mail("Broken fair", days_ago=1), _mail(f"Job fair {soon:%b} {soon.day}", days_ago=1)]
+
+    async def kept(*_: Any, **__: Any) -> MailMessageListOut:
+        return MailMessageListOut.model_validate({"items": mails, "next_cursor": None})
+
+    real = radar.found_in
+
+    def found_in(text: str, seen: date) -> radar.Found | None:
+        if text == "Broken fair":
+            raise ValueError("a day the rules did not expect")
+        return real(text, seen)
+
+    monkeypatch.setattr(inbox, "messages", kept)
+    monkeypatch.setattr(radar, "found_in", found_in)
+    with signed_in_client(fresh_email()) as client:
+        answer = client.get(URL)
+    assert answer.status_code == 200
+    assert [e["title"] for e in answer.json()["items"]] == [f"Job fair {soon:%b} {soon.day}"]
+
+
 def _mail(subject: str, days_ago: int) -> dict[str, Any]:
     return {
         "id": str(uuid7()),

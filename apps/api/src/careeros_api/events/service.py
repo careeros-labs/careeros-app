@@ -25,6 +25,14 @@ NO_DAY_FOR = timedelta(days=30)
 ENDED = ["rejected", "withdrawn", "ghosted"]
 
 
+def _read(text: str, seen: date) -> radar.Found | None:
+    """One text the rules cannot read is skipped, so it never breaks the whole list."""
+    try:
+        return radar.found_in(text, seen)
+    except ValueError:
+        return None
+
+
 def _wanted(found: radar.Found, seen: date, today: date) -> bool:
     return found.day >= today if found.day else seen >= today - NO_DAY_FOR
 
@@ -67,12 +75,12 @@ async def list_events(pool: AsyncConnectionPool, kek: Kek, who: Principal) -> Hi
     ]
     for mail in mails:
         seen = mail.received_at.date()
-        found = radar.found_in(mail.subject, seen)
+        found = _read(mail.subject, seen)
         if found and _wanted(found, seen, today):
             out.append(_found(found, mail.subject[:200], "mail", mail.from_address, mail.id))
     for job_id, title, text, first_seen in jobs:
         seen = first_seen.date()
-        found = radar.found_in(f"{title}\n{text}", seen)
+        found = _read(f"{title}\n{text}", seen)
         if found and _wanted(found, seen, today):
             name = f"{found.kind.capitalize()}: {title}"[:200]
             out.append(_found(found, name, "job", title, job_id))
