@@ -43,7 +43,6 @@ columns as they are.
 - Additive-only v1, clients that accept unknown values, errors with a `code`, money as
   `{amount, currency, period}`: already the house rules (`docs/api-changelog.md`, the contract
   check in `make check`).
-- `users.locale` and `users.currency`: added in migration 0178; `GET /api/v1/me` shows them and
-  `PATCH /api/v1/me/locale` changes them.
-- `users.time_zone`: on main (`PATCH /api/v1/me`).
+- `users.locale` and `users.currency`: added in migration 0178. `GET /api/v1/me` shows them with
+  `timezone`, and one `PATCH /api/v1/me` changes any of the three.
 - `users.country` already exists (migration 0001), but no API shows it yet.

@@ -1,7 +1,7 @@
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, StringConstraints, field_validator
+from pydantic import BaseModel, ConfigDict, StringConstraints, field_validator, model_validator
 
 from careeros_api.platform.clock import TimeZone
 
@@ -55,22 +55,17 @@ class MeOut(BaseModel):
     currency: str
 
 
-class MeUpdateIn(BaseModel):
-    """Only the time zone for now; null clears it."""
-
-    model_config = ConfigDict(extra="forbid")
-    timezone: TimeZone | None
-
-
 # The values the web can format today; the database keeps only their shape.
 Locale = Literal["en-US", "en-IN", "en-CA", "en-GB"]
 Currency = Literal["USD", "INR", "CAD", "GBP", "EUR"]
 
 
-class MeLocaleIn(BaseModel):
-    """Leave a field out to keep it; null is refused."""
+class MeUpdateIn(BaseModel):
+    """Leave a field out to keep it; send at least one. timezone: null clears it. locale and
+    currency (CO-FND-13): null is refused."""
 
     model_config = ConfigDict(extra="forbid")
+    timezone: TimeZone | None = None
     locale: Locale | None = None
     currency: Currency | None = None
 
@@ -80,6 +75,12 @@ class MeLocaleIn(BaseModel):
         if value is None:
             raise ValueError("leave the field out to keep it")
         return value
+
+    @model_validator(mode="after")
+    def _something(self) -> Self:
+        if not self.model_fields_set:
+            raise ValueError("send at least one of timezone, locale and currency")
+        return self
 
 
 class AuthOptionsOut(BaseModel):

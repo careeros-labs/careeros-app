@@ -3987,35 +3987,6 @@ export interface MatchOut {
   items: MatchItem[];
 }
 
-export type MeLocaleInCurrency = typeof MeLocaleInCurrency[keyof typeof MeLocaleInCurrency] | null;
-
-
-export const MeLocaleInCurrency = {
-  USD: 'USD',
-  INR: 'INR',
-  CAD: 'CAD',
-  GBP: 'GBP',
-  EUR: 'EUR',
-} as const;
-
-export type MeLocaleInLocale = typeof MeLocaleInLocale[keyof typeof MeLocaleInLocale] | null;
-
-
-export const MeLocaleInLocale = {
-  'en-US': 'en-US',
-  'en-IN': 'en-IN',
-  'en-CA': 'en-CA',
-  'en-GB': 'en-GB',
-} as const;
-
-/**
- * Leave a field out to keep it; null is refused.
- */
-export interface MeLocaleIn {
-  currency?: MeLocaleInCurrency;
-  locale?: MeLocaleInLocale;
-}
-
 export type MeOutFlags = {[key: string]: boolean};
 
 export interface MeOut {
@@ -4031,11 +4002,35 @@ export interface MeOut {
   workspace_id: string;
 }
 
+export type MeUpdateInCurrency = typeof MeUpdateInCurrency[keyof typeof MeUpdateInCurrency] | null;
+
+
+export const MeUpdateInCurrency = {
+  USD: 'USD',
+  INR: 'INR',
+  CAD: 'CAD',
+  GBP: 'GBP',
+  EUR: 'EUR',
+} as const;
+
+export type MeUpdateInLocale = typeof MeUpdateInLocale[keyof typeof MeUpdateInLocale] | null;
+
+
+export const MeUpdateInLocale = {
+  'en-US': 'en-US',
+  'en-IN': 'en-IN',
+  'en-CA': 'en-CA',
+  'en-GB': 'en-GB',
+} as const;
+
 /**
- * Only the time zone for now; null clears it.
+ * Leave a field out to keep it; send at least one. timezone: null clears it. locale and
+ * currency (CO-FND-13): null is refused.
  */
 export interface MeUpdateIn {
-  timezone: string | null;
+  currency?: MeUpdateInCurrency;
+  locale?: MeUpdateInLocale;
+  timezone?: string | null;
 }
 
 export interface OAuthErrorOut {
@@ -22019,8 +22014,10 @@ export const getUpdateMeUrl = () => {
 }
 
 /**
- * Saves the person's time zone (an IANA name such as "America/Chicago"; null clears it).
- * 422 validation_failed for anything else, such as "UTC+5" or "CST".
+ * Saves what is sent, keeps what is left out: the time zone (an IANA name such as
+ * "America/Chicago"; null clears it), and the locale and currency (CO-FND-13). 422
+ * validation_failed for an empty body, a made-up zone such as "UTC+5" or "CST", a locale or
+ * currency the app cannot format yet, or a null locale or currency.
  * @summary Update Me
  */
 export const updateMe = async (meUpdateIn: MeUpdateIn, options?: Parameters<typeof apiFetch>[1]): Promise<MeOut> => {
@@ -22073,8 +22070,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type UpdateMeMutationVariables = {data: MeUpdateIn}
 
     /**
- * Saves the person's time zone (an IANA name such as "America/Chicago"; null clears it).
- * 422 validation_failed for anything else, such as "UTC+5" or "CST".
+ * Saves what is sent, keeps what is left out: the time zone (an IANA name such as
+ * "America/Chicago"; null clears it), and the locale and currency (CO-FND-13). 422
+ * validation_failed for an empty body, a made-up zone such as "UTC+5" or "CST", a locale or
+ * currency the app cannot format yet, or a null locale or currency.
  * @summary Update Me
  */
 export const useUpdateMe = <TError = ErrorOut | HTTPValidationError,
@@ -23293,84 +23292,6 @@ export const useConfirmLegalCore = <TError = ErrorOut,
         TContext
       > => {
       return useMutation(getConfirmLegalCoreMutationOptions(options), queryClient);
-    }
-
-export const getUpdateMyLocaleUrl = () => {
-
-
-
-
-  return `/api/v1/me/locale`
-}
-
-/**
- * CO-FND-13: saves the person's locale and currency; a field left out stays as it is.
- * 422 validation_failed for a value the app cannot format yet, or for null.
- * @summary Update My Locale
- */
-export const updateMyLocale = async (meLocaleIn: MeLocaleIn, options?: Parameters<typeof apiFetch>[1]): Promise<MeOut> => {
-
-  return apiFetch<MeOut>(getUpdateMyLocaleUrl(),
-  {
-    ...options,
-    method: 'PATCH',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(meLocaleIn)
-  }
-);}
-
-
-
-
-
-export const getUpdateMyLocaleMutationKey = () => ['updateMyLocale'] as const;
-
-export const getUpdateMyLocaleMutationOptions = <TError = ErrorOut | HTTPValidationError,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateMyLocale>>, TError,UpdateMyLocaleMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof updateMyLocale>>, TError,UpdateMyLocaleMutationVariables, TContext> => {
-
-const mutationKey = getUpdateMyLocaleMutationKey();
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateMyLocale>>, UpdateMyLocaleMutationVariables> = (props) => {
-          const {data} = props ?? {};
-
-          return  updateMyLocale(data,requestOptions)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type UpdateMyLocaleMutationResult = NonNullable<Awaited<ReturnType<typeof updateMyLocale>>>
-    export type UpdateMyLocaleMutationBody = MeLocaleIn
-    export type UpdateMyLocaleMutationError = ErrorOut | HTTPValidationError
-    export type UpdateMyLocaleMutationVariables = {data: MeLocaleIn}
-
-    /**
- * CO-FND-13: saves the person's locale and currency; a field left out stays as it is.
- * 422 validation_failed for a value the app cannot format yet, or for null.
- * @summary Update My Locale
- */
-export const useUpdateMyLocale = <TError = ErrorOut | HTTPValidationError,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateMyLocale>>, TError,UpdateMyLocaleMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof updateMyLocale>>,
-        TError,
-        UpdateMyLocaleMutationVariables,
-        TContext
-      > => {
-      return useMutation(getUpdateMyLocaleMutationOptions(options), queryClient);
     }
 
 export const getDeleteStatusDatesUrl = () => {

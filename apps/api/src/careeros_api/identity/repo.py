@@ -3,6 +3,8 @@ from uuid import UUID
 
 from psycopg import AsyncConnection
 
+from careeros_api.identity.schemas import MeUpdateIn
+
 
 async def issue_magic_link(
     conn: AsyncConnection, token_hash: bytes, email: str, ttl: timedelta, per_hour: int
@@ -76,17 +78,6 @@ async def locale_of(conn: AsyncConnection, user_id: UUID) -> tuple[str, str]:
     return (row[0], row[1]) if row else ("en-US", "USD")
 
 
-async def set_locale(
-    conn: AsyncConnection, user_id: UUID, locale: str | None, currency: str | None
-) -> None:
-    """None keeps the saved value."""
-    await conn.execute(
-        "UPDATE users SET locale = coalesce(%s, locale), currency = coalesce(%s, currency)"
-        " WHERE id = %s",
-        (locale, currency, user_id),
-    )
-
-
 async def get_user(
     conn: AsyncConnection, user_id: UUID
 ) -> tuple[UUID, str, str | None, str, str | None] | None:
@@ -97,8 +88,20 @@ async def get_user(
     return (row[0], row[1], row[2], row[3], row[4]) if row else None
 
 
-async def set_time_zone(conn: AsyncConnection, user_id: UUID, zone: str | None) -> None:
-    await conn.execute("UPDATE users SET time_zone = %s WHERE id = %s", (zone, user_id))
+async def update_me(conn: AsyncConnection, user_id: UUID, changes: MeUpdateIn) -> None:
+    """One UPDATE: a field left out keeps its saved value (a null time zone clears it)."""
+    await conn.execute(
+        "UPDATE users SET time_zone = CASE WHEN %(zone_sent)s THEN %(zone)s ELSE time_zone END,"
+        " locale = coalesce(%(locale)s, locale), currency = coalesce(%(currency)s, currency)"
+        " WHERE id = %(id)s",
+        {
+            "zone_sent": "timezone" in changes.model_fields_set,
+            "zone": changes.timezone,
+            "locale": changes.locale,
+            "currency": changes.currency,
+            "id": user_id,
+        },
+    )
 
 
 async def has_accepted(conn: AsyncConnection, user_id: UUID, terms: str, privacy: str) -> bool:

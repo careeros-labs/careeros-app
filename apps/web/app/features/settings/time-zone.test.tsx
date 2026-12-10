@@ -27,7 +27,8 @@ function withZone(timezone: string | null) {
     http.patch("/api/v1/me", async ({ request }) => {
       const body = (await request.json()) as MeUpdateIn;
       sent.push(body);
-      me = { ...me, timezone: body.timezone };
+      // A field left out keeps its value (one PATCH /me for time zone, locale and currency).
+      if ("timezone" in body) me = { ...me, timezone: body.timezone ?? null };
       return HttpResponse.json(me);
     }),
   );

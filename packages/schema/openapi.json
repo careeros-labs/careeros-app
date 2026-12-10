@@ -10160,49 +10160,6 @@
         "title": "MatchOut",
         "type": "object"
       },
-      "MeLocaleIn": {
-        "additionalProperties": false,
-        "description": "Leave a field out to keep it; null is refused.",
-        "properties": {
-          "currency": {
-            "anyOf": [
-              {
-                "enum": [
-                  "USD",
-                  "INR",
-                  "CAD",
-                  "GBP",
-                  "EUR"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Currency"
-          },
-          "locale": {
-            "anyOf": [
-              {
-                "enum": [
-                  "en-US",
-                  "en-IN",
-                  "en-CA",
-                  "en-GB"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Locale"
-          }
-        },
-        "title": "MeLocaleIn",
-        "type": "object"
-      },
       "MeOut": {
         "properties": {
           "currency": {
@@ -10282,8 +10239,43 @@
       },
       "MeUpdateIn": {
         "additionalProperties": false,
-        "description": "Only the time zone for now; null clears it.",
+        "description": "Leave a field out to keep it; send at least one. timezone: null clears it. locale and\ncurrency (CO-FND-13): null is refused.",
         "properties": {
+          "currency": {
+            "anyOf": [
+              {
+                "enum": [
+                  "USD",
+                  "INR",
+                  "CAD",
+                  "GBP",
+                  "EUR"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "locale": {
+            "anyOf": [
+              {
+                "enum": [
+                  "en-US",
+                  "en-IN",
+                  "en-CA",
+                  "en-GB"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Locale"
+          },
           "timezone": {
             "anyOf": [
               {
@@ -10297,9 +10289,6 @@
             "title": "Timezone"
           }
         },
-        "required": [
-          "timezone"
-        ],
         "title": "MeUpdateIn",
         "type": "object"
       },
@@ -35738,7 +35727,7 @@
         ]
       },
       "patch": {
-        "description": "Saves the person's time zone (an IANA name such as \"America/Chicago\"; null clears it).\n422 validation_failed for anything else, such as \"UTC+5\" or \"CST\".",
+        "description": "Saves what is sent, keeps what is left out: the time zone (an IANA name such as\n\"America/Chicago\"; null clears it), and the locale and currency (CO-FND-13). 422\nvalidation_failed for an empty body, a made-up zone such as \"UTC+5\" or \"CST\", a locale or\ncurrency the app cannot format yet, or a null locale or currency.",
         "operationId": "updateMe",
         "requestBody": {
           "content": {
@@ -36891,86 +36880,6 @@
         "summary": "Confirm Legal Core",
         "tags": [
           "profile"
-        ]
-      }
-    },
-    "/api/v1/me/locale": {
-      "patch": {
-        "description": "CO-FND-13: saves the person's locale and currency; a field left out stays as it is.\n422 validation_failed for a value the app cannot format yet, or for null.",
-        "operationId": "updateMyLocale",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/MeLocaleIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MeOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorOut"
-                }
-              }
-            },
-            "description": "Unauthorized"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorOut"
-                }
-              }
-            },
-            "description": "Forbidden"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          },
-          "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorOut"
-                }
-              }
-            },
-            "description": "Too many requests (rate_limited)",
-            "headers": {
-              "Retry-After": {
-                "description": "Seconds to wait first",
-                "schema": {
-                  "type": "integer"
-                }
-              }
-            }
-          }
-        },
-        "summary": "Update My Locale",
-        "tags": [
-          "identity"
         ]
       }
     },

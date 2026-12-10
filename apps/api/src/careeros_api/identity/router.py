@@ -21,7 +21,6 @@ from careeros_api.identity.schemas import (
     AuthOptionsOut,
     EmailStartIn,
     EmailVerifyIn,
-    MeLocaleIn,
     MeOut,
     MeUpdateIn,
 )
@@ -365,20 +364,12 @@ async def get_me(
 async def update_me(
     body: MeUpdateIn, request: Request, principal: Annotated[Principal, Depends(signed_in_write)]
 ) -> MeOut:
-    """Saves the person's time zone (an IANA name such as "America/Chicago"; null clears it).
-    422 validation_failed for anything else, such as "UTC+5" or "CST"."""
+    """Saves what is sent, keeps what is left out: the time zone (an IANA name such as
+    "America/Chicago"; null clears it), and the locale and currency (CO-FND-13). 422
+    validation_failed for an empty body, a made-up zone such as "UTC+5" or "CST", a locale or
+    currency the app cannot format yet, or a null locale or currency."""
     settings = request.app.state.settings
-    return await service.set_time_zone(_pool(request), settings, principal, body.timezone)
-
-
-@router.patch("/api/v1/me/locale", operation_id="updateMyLocale", responses={429: RATE_LIMITED})
-async def update_my_locale(
-    body: MeLocaleIn, request: Request, principal: Annotated[Principal, Depends(signed_in_write)]
-) -> MeOut:
-    """CO-FND-13: saves the person's locale and currency; a field left out stays as it is.
-    422 validation_failed for a value the app cannot format yet, or for null."""
-    settings = request.app.state.settings
-    return await service.update_locale(_pool(request), settings, principal, body)
+    return await service.update_me(_pool(request), settings, principal, body)
 
 
 @router.post("/api/v1/me/acceptance", operation_id="acceptTerms", status_code=204)

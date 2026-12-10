@@ -451,7 +451,9 @@ export const worker = setupWorker(
   ),
   // shortcut: any name is saved here; the real API accepts only real IANA zones.
   http.patch("/api/v1/me", async ({ request }) => {
-    timezone = ((await request.json()) as MeUpdateIn).timezone;
+    // Each field may be left out: only what is sent changes.
+    const changes = (await request.json()) as MeUpdateIn;
+    if ("timezone" in changes) timezone = changes.timezone ?? null;
     return HttpResponse.json<MeOut>(me());
   }),
   // No live stream in the mocks (204 closes it): the screens poll for their answers, as they do
