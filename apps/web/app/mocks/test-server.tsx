@@ -167,6 +167,8 @@ export const server = setupServer(
   // No account deletion waiting.
   http.get("/api/v1/me/deletion", () => HttpResponse.json(null)),
   http.get("/api/v1/mail/status", () => HttpResponse.json(NO_MAILBOX)),
+  // No pinned resume versions, unless a test says otherwise.
+  http.get("/api/v1/jobs/:jobId/resume-pins", () => HttpResponse.json([])),
   http.get("/api/v1/usage", () => HttpResponse.json(NO_AI_USE)),
   // No resumes, so a job shows "Add a resume" instead of "Tailor my resume".
   http.get("/api/v1/resumes", () => HttpResponse.json([])),
