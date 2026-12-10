@@ -4,6 +4,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from careeros_api.evidence.schemas import ProofLevel
+
 # Honest rewrites lines to show how each skill was used; Strong also reorders and rewrites more.
 # Neither may add anything the person's evidence does not prove.
 Strength = Literal["honest", "strong"]
@@ -148,3 +150,34 @@ class UsageOut(BaseModel):
 class AiPauseIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     ai_paused: bool
+
+
+class VendorResumeAddedLine(BaseModel):
+    text: str = Field(description="The vendor's line as written, at most 300 characters")
+    skills: list[str] = Field(description="Skills the line names")
+    evidence: ProofLevel = Field(
+        description="The weakest proof your evidence bank has for those skills; none = not in it"
+    )
+
+
+class VendorResumeDateChange(BaseModel):
+    employer: str
+    yours: str  # "2022 to 2024", as your sent version says
+    theirs: str  # as the vendor's copy says
+
+
+class VendorResumeDiff(BaseModel):
+    """Only differences that matter: re-wording and a different layout are left out."""
+
+    added: list[VendorResumeAddedLine]
+    dates_changed: list[VendorResumeDateChange]
+    roles_changed: list[str] = Field(description="Titles changed, jobs left out or added")
+    draft: str | None = Field(
+        description='A polite reply asking for the fixes, gaps as "[please fill: ...]"; never'
+        " sent by CareerOS. None when there is nothing to fix"
+    )
+    partial: bool = Field(description="The vendor's copy was too long, so only its start was read")
+
+
+class VendorResumeCheckOut(VendorResumeDiff):
+    version_id: UUID = Field(description="The resume version the copy was compared with")
