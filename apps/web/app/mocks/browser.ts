@@ -140,6 +140,8 @@ const demoMail = (
 ): MailMessageOut => ({
   id: `0193b0a0-0000-7000-8000-00000000d${id}`,
   received_at: "2026-12-10T14:0" + id.slice(-1) + ":00Z",
+  direction: "received",
+  last_contact_at: "2026-12-10T14:0" + id.slice(-1) + ":00Z",
   sender_warnings: [],
   document_mention: null,
   application: null,
