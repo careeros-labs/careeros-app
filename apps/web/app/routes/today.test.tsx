@@ -51,6 +51,8 @@ function withFlags(flags: MeOut["flags"]) {
         workspace_id: "0193b0a0-0000-7000-8000-000000000002",
         flags,
         needs_acceptance: false,
+        locale: "en-US",
+        currency: "USD",
       }),
     ),
   );

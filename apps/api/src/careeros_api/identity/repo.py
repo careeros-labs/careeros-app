@@ -70,6 +70,23 @@ async def revoke_session(conn: AsyncConnection, session_hash: bytes) -> None:
     await conn.execute("UPDATE sessions SET revoked_at = now() WHERE id = %s", (session_hash,))
 
 
+async def locale_of(conn: AsyncConnection, user_id: UUID) -> tuple[str, str]:
+    cur = await conn.execute("SELECT locale, currency FROM users WHERE id = %s", (user_id,))
+    row = await cur.fetchone()
+    return (row[0], row[1]) if row else ("en-US", "USD")
+
+
+async def set_locale(
+    conn: AsyncConnection, user_id: UUID, locale: str | None, currency: str | None
+) -> None:
+    """None keeps the saved value."""
+    await conn.execute(
+        "UPDATE users SET locale = coalesce(%s, locale), currency = coalesce(%s, currency)"
+        " WHERE id = %s",
+        (locale, currency, user_id),
+    )
+
+
 async def get_user(
     conn: AsyncConnection, user_id: UUID
 ) -> tuple[UUID, str, str | None, str] | None:

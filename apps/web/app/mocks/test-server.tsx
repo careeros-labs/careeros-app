@@ -18,6 +18,8 @@ const ravi: MeOut = {
   workspace_id: "0193b0a0-0000-7000-8000-000000000002",
   flags: { jobs: true, tracker: true, profile: true },
   needs_acceptance: false,
+  locale: "en-US",
+  currency: "USD",
 };
 // No mailbox connected, and this person may not connect one, unless a test says otherwise.
 export const NO_MAILBOX: MailStatusOut = {

@@ -449,6 +449,8 @@ export const worker = setupWorker(
           workspace_id: "0193b0a0-0000-7000-8000-000000000002",
           flags: { jobs: true, tracker: true, profile: true },
           needs_acceptance: !accepted,
+          locale: "en-US",
+          currency: "USD",
         })
       : HttpResponse.json({ error: { code: "unauthenticated", message: "" } }, { status: 401 }),
   ),

@@ -1,7 +1,7 @@
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, StringConstraints
+from pydantic import BaseModel, ConfigDict, StringConstraints, field_validator
 
 EmailText = Annotated[
     str,
@@ -44,6 +44,30 @@ class MeOut(BaseModel):
     # True until the person accepts the current terms and privacy notice; most routes answer 403
     # acceptance_required until then.
     needs_acceptance: bool
+    # CO-FND-13: how numbers and money are written for the person, and the currency they think in.
+    # Plain strings here, so a value added later never breaks an older app.
+    locale: str
+    currency: str
+
+
+# The values the web can format today; the database keeps only their shape.
+Locale = Literal["en-US", "en-IN", "en-CA", "en-GB"]
+Currency = Literal["USD", "INR", "CAD", "GBP", "EUR"]
+
+
+class MeUpdateIn(BaseModel):
+    """Leave a field out to keep it; null is refused."""
+
+    model_config = ConfigDict(extra="forbid")
+    locale: Locale | None = None
+    currency: Currency | None = None
+
+    @field_validator("locale", "currency", mode="before")
+    @classmethod
+    def _not_null(cls, value: object) -> object:
+        if value is None:
+            raise ValueError("leave the field out to keep it")
+        return value
 
 
 class AuthOptionsOut(BaseModel):
