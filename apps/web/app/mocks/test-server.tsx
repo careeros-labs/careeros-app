@@ -64,6 +64,8 @@ export const server = setupServer(
   ),
   // Nothing hidden from search yet, unless a test says otherwise.
   http.get("/api/v1/search-excludes", () => HttpResponse.json({ items: [] })),
+  // No events yet, unless a test says otherwise.
+  http.get("/api/v1/events", () => HttpResponse.json({ items: [] })),
   // No project briefs yet, unless a test says otherwise.
   http.get("/api/v1/projects/briefs", () => HttpResponse.json({ items: [] })),
   // No stories and no tracked jobs yet, unless a test says otherwise.

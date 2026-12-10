@@ -32,6 +32,8 @@ async def jobs(ingest_pool: AsyncConnectionPool) -> str:
         {
             "sponsor": "Visa sponsorship available.",
             "citizens": "US citizens only.",
+            "greencard": "US citizens or green card holders only.",
+            "person": "US persons only.",
             "agency": "We are a staffing agency hiring for a client.",
             "pool": "Join our talent pool.",
             "plain": "C2C only.",
@@ -52,13 +54,23 @@ async def test_co_srch_02_chips_filter_on_the_jobs_own_terms(
         no_agency = names(client, marker, hide_staffing=True)
         no_ghost = names(client, marker, hide_ghost=True)
         both = names(client, marker, hide_staffing=True, hide_ghost=True)
-    assert every == ["agency", "citizens", "lina", "plain", "pool", "sponsor"]
+    assert every == [
+        "agency",
+        "citizens",
+        "greencard",
+        "lina",
+        "person",
+        "plain",
+        "pool",
+        "sponsor",
+    ]
     assert sponsors == ["sponsor"]
+    # Only "citizens only" is hidden: a green card holder or US person may take the other two.
     assert "citizens" not in no_citizenship
-    assert "plain" in no_citizenship
+    assert {"greencard", "person", "plain"} <= set(no_citizenship)
     assert "agency" not in no_agency
     assert "pool" not in no_ghost
-    assert both == ["citizens", "lina", "plain", "sponsor"]
+    assert both == ["citizens", "greencard", "lina", "person", "plain", "sponsor"]
 
 
 async def test_co_srch_05_hide_jobs_already_applied_to_but_not_only_saved(
@@ -104,7 +116,7 @@ async def test_co_srch_05_a_saved_exclude_list_hides_companies_and_words(
         ("company", "lina labs"),
         ("keyword", "talent"),
     ]
-    assert hidden == ["agency", "citizens", "plain", "sponsor"]
+    assert hidden == ["agency", "citizens", "greencard", "person", "plain", "sponsor"]
     assert "lina" in theirs  # one person's list never hides jobs for another
     assert gone_for_them.status_code == 404
     assert "lina" in back

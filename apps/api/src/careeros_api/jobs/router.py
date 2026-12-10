@@ -70,7 +70,11 @@ async def search_jobs(
     ] = False,
     sponsors_visa: Annotated[bool, Query(description="The job says it sponsors visas")] = False,
     no_citizenship_required: Annotated[
-        bool, Query(description="The job states no citizenship requirement")
+        bool,
+        Query(
+            description="Leave out jobs that say US citizens only (citizen-or-green-card and"
+            " US-person jobs stay)"
+        ),
     ] = False,
     hide_staffing: Annotated[
         bool, Query(description="Hide jobs posted by staffing agencies and vendors")

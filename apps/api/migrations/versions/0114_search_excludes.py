@@ -5,7 +5,7 @@ never want to see. One row per entry; search reads them as the search language's
 from alembic import op
 
 revision = "0114"
-down_revision = "0112"
+down_revision = "0113"
 
 SQL = """
 SET LOCAL lock_timeout = '5s';

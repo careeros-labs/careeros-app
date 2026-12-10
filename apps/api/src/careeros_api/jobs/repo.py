@@ -423,8 +423,9 @@ def _chips(filters: JobFilters) -> tuple[list[sql.Composable], list[object]]:
     if filters.sponsors_visa:
         parts.append(sql.SQL("f.facts->'sponsorship'->>'value' = 'offered'"))
     if filters.no_citizenship_required:
-        # Jobs enriched before the fact existed have none: they state no requirement we know of.
-        parts.append(sql.SQL("coalesce(f.facts->'citizenship'->>'value', 'unknown') = 'unknown'"))
+        # CO-LEGAL-02: leaves out only jobs that say US citizens only. "Citizen or green card"
+        # and "US person" jobs stay: a green card holder or a US person may take them.
+        parts.append(sql.SQL("coalesce(f.facts->'citizenship'->>'value', 'unknown') <> 'usc'"))
     if filters.hide_staffing:
         parts.append(sql.SQL("coalesce(f.facts->'poster_kind'->>'value', '') <> ALL(%s)"))
         params.append(STAFFING_KINDS)
