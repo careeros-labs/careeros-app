@@ -99,10 +99,28 @@ export function JobsPage() {
       Saved searches
     </Link>
   );
+  const moreLinks = (
+    <>
+      <Link to="/saved-searches#watchlist" className="text-small text-primary underline">
+        Edit watchlist
+      </Link>
+      <Link to="/jobs/passed" className="min-h-8 font-medium text-primary underline">
+        Passed jobs
+      </Link>
+      <Link to="/jobs/before" className="min-h-8 font-medium text-primary underline">
+        Before it is posted
+      </Link>
+      <Link to="/jobs/paste" className="min-h-8 font-medium text-primary underline">
+        Paste a job post
+      </Link>
+    </>
+  );
   const extras = (
     <>
-      <SearchTips />
-      <Excludes />
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
+        <SearchTips />
+        <Excludes />
+      </div>
       <div className="flex flex-wrap items-center gap-2">
         <AddJob />
         {hasFilters(filters) && (
@@ -114,9 +132,6 @@ export function JobsPage() {
             Clear filters
           </button>
         )}
-        <Link to="/saved-searches#watchlist" className="text-small text-primary underline">
-          Edit watchlist
-        </Link>
         {(onlyNew || newCount > 0) && (
           <Chip
             selected={onlyNew}
@@ -125,15 +140,7 @@ export function JobsPage() {
             New since your last visit ({newCount})
           </Chip>
         )}
-        <Link to="/jobs/passed" className="min-h-8 font-medium text-primary underline">
-          Passed jobs
-        </Link>
-        <Link to="/jobs/before" className="min-h-8 font-medium text-primary underline">
-          Before it is posted
-        </Link>
-        <Link to="/jobs/paste" className="min-h-8 font-medium text-primary underline">
-          Paste a job post
-        </Link>
+        {wide ? <MoreMenu>{moreLinks}</MoreMenu> : moreLinks}
         <fieldset className="ml-auto flex gap-1.5">
           <legend className="sr-only">View</legend>
           <Chip
@@ -189,7 +196,7 @@ export function JobsPage() {
         <PageHeader title={jobs.label} purpose={jobs.purpose} />
       </div>
       {wide && <p className="-mt-3 mb-4">{savedSearches}</p>}
-      <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-3 md:gap-2">
         {/* Jobs v3: saved views as tabs with real counts; on a phone they stay in Saved searches. */}
         {wide && (
           <SavedViewTabs
@@ -258,6 +265,18 @@ export function JobsPage() {
         )}
       </div>
     </>
+  );
+}
+
+/** Desktop: the rarely used links in one menu, so the toolbar stays one short row. */
+function MoreMenu({ children }: { children: ReactNode }) {
+  return (
+    <details className="relative">
+      <summary className="min-h-8 cursor-pointer font-medium text-primary">More ▾</summary>
+      <div className="absolute top-full left-0 z-10 mt-1 flex w-max flex-col gap-1 rounded-card border border-line bg-surface p-3 shadow-sm">
+        {children}
+      </div>
+    </details>
   );
 }
 
