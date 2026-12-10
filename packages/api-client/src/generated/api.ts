@@ -502,6 +502,10 @@ export interface SkillProof {
  */
 export interface BenchCardOut {
   available_from: string | null;
+  /** The client of the one job the person confirmed whose line says Present (CO-PARSE-02); never guessed */
+  current_client?: string | null;
+  /** Who pays the person on that job, as they confirmed it */
+  employer_of_record?: string | null;
   /** At most 3, from case studies with confirmed sources */
   highlights: string[];
   links: CardLink[];
@@ -513,6 +517,8 @@ export interface BenchCardOut {
   relocate: boolean | null;
   /** Proven first, at most 8 */
   skills: SkillProof[];
+  /** W2, C2C or 1099 on that job */
+  tax_type?: string | null;
   title: string | null;
   /** Only as the person stored it, with their OK */
   work_status: string | null;
@@ -1583,6 +1589,57 @@ export interface EmailVerifyIn {
      * @maxLength 200
      */
   token: string;
+}
+
+export type EngagementConfirmedOutTaxType = typeof EngagementConfirmedOutTaxType[keyof typeof EngagementConfirmedOutTaxType] | null;
+
+
+export const EngagementConfirmedOutTaxType = {
+  w2: 'w2',
+  c2c: 'c2c',
+  NUMBER_1099: '1099',
+} as const;
+
+export interface EngagementConfirmedOut {
+  client?: string | null;
+  confirmed_at: string;
+  employer_of_record?: string | null;
+  /**
+     * @maxItems 50
+     * @items.minLength 1
+     * @items.maxLength 200
+     */
+  environment_tools?: string[];
+  implementation_partner?: string | null;
+  tax_type?: EngagementConfirmedOutTaxType;
+  vendor?: string | null;
+  version: number;
+}
+
+export type EngagementInTaxType = typeof EngagementInTaxType[keyof typeof EngagementInTaxType] | null;
+
+
+export const EngagementInTaxType = {
+  w2: 'w2',
+  c2c: 'c2c',
+  NUMBER_1099: '1099',
+} as const;
+
+/**
+ * What the person confirms for one experience entry; null = they leave it out.
+ */
+export interface EngagementIn {
+  client?: string | null;
+  employer_of_record?: string | null;
+  /**
+     * @maxItems 50
+     * @items.minLength 1
+     * @items.maxLength 200
+     */
+  environment_tools?: string[];
+  implementation_partner?: string | null;
+  tax_type?: EngagementInTaxType;
+  vendor?: string | null;
 }
 
 export type EngagementTaxTypeValue = typeof EngagementTaxTypeValue[keyof typeof EngagementTaxTypeValue];
@@ -3811,6 +3868,7 @@ export interface ReminderListOut {
  */
 export interface ResumeEngagementOut {
   client: EngagementText | null;
+  confirmed?: EngagementConfirmedOut | null;
   employer_of_record: EngagementText | null;
   environment_tools: EngagementText[];
   implementation_partner: EngagementText | null;
@@ -4392,6 +4450,8 @@ export interface ShareIn {
      */
   grantee: string;
   how: ShareInHow;
+  /** The card also names the current client, employer of record and tax type (CO-PARSE-02); off unless the person ticks it, as many must not name their client */
+  shows_current_job?: boolean;
 }
 
 export type ShareOutFieldsItem = typeof ShareOutFieldsItem[keyof typeof ShareOutFieldsItem];
@@ -4425,6 +4485,7 @@ export interface ShareOut {
   how: ShareOutHow;
   id: string;
   shared_at: string;
+  shows_current_job?: boolean;
   withdrawn_at: string | null;
 }
 
@@ -20888,6 +20949,89 @@ export function useGetResumeEngagements<TData = Awaited<ReturnType<typeof getRes
 
 
 
+
+export const getConfirmResumeEngagementUrl = (resumeId: string,
+    line: number,) => {
+
+
+
+
+  return `/api/v1/resumes/${resumeId}/engagements/${line}`
+}
+
+/**
+ * Confirms or fixes one entry's contractor fields (the entry that starts at `line`). Typed
+ * values are the person's own; a value holding a sensitive number is refused. If-Match (the
+ * confirmed version you loaded) gives 409 when it is old, so two tabs never overwrite.
+ * @summary Confirm Resume Engagement
+ */
+export const confirmResumeEngagement = async (resumeId: string,
+    line: number,
+    engagementIn: EngagementIn, options?: Parameters<typeof apiFetch>[1]): Promise<ResumeEngagementOut> => {
+
+  return apiFetch<ResumeEngagementOut>(getConfirmResumeEngagementUrl(resumeId,line),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(engagementIn)
+  }
+);}
+
+
+
+
+
+export const getConfirmResumeEngagementMutationKey = () => ['confirmResumeEngagement'] as const;
+
+export const getConfirmResumeEngagementMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmResumeEngagement>>, TError,ConfirmResumeEngagementMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof confirmResumeEngagement>>, TError,ConfirmResumeEngagementMutationVariables, TContext> => {
+
+const mutationKey = getConfirmResumeEngagementMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof confirmResumeEngagement>>, ConfirmResumeEngagementMutationVariables> = (props) => {
+          const {resumeId,line,data} = props ?? {};
+
+          return  confirmResumeEngagement(resumeId,line,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ConfirmResumeEngagementMutationResult = NonNullable<Awaited<ReturnType<typeof confirmResumeEngagement>>>
+    export type ConfirmResumeEngagementMutationBody = EngagementIn
+    export type ConfirmResumeEngagementMutationError = ErrorOut
+    export type ConfirmResumeEngagementMutationVariables = {resumeId: string;line: number;data: EngagementIn}
+
+    /**
+ * Confirms or fixes one entry's contractor fields (the entry that starts at `line`). Typed
+ * values are the person's own; a value holding a sensitive number is refused. If-Match (the
+ * confirmed version you loaded) gives 409 when it is old, so two tabs never overwrite.
+ * @summary Confirm Resume Engagement
+ */
+export const useConfirmResumeEngagement = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmResumeEngagement>>, TError,ConfirmResumeEngagementMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof confirmResumeEngagement>>,
+        TError,
+        ConfirmResumeEngagementMutationVariables,
+        TContext
+      > => {
+      return useMutation(getConfirmResumeEngagementMutationOptions(options), queryClient);
+    }
 
 export const getGetResumeLinesUrl = (resumeId: string,) => {
 

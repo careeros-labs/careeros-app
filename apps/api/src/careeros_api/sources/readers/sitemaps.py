@@ -7,6 +7,7 @@ entities, no external files, nothing for a hostile file to expand.
 
 import html
 import re
+import zlib
 from dataclasses import dataclass, field
 from urllib.parse import urlsplit
 from urllib.robotparser import RobotFileParser
@@ -14,6 +15,9 @@ from urllib.robotparser import RobotFileParser
 from careeros_api.platform.net.fetch import USER_AGENT
 
 MAX_LOCATIONS = 5_000  # per sitemap file; a careers site with more is read over several days
+# A gzipped sitemap unpacked, at most; 5 000 links take about 1 MB, so more is padding or a bomb.
+MAX_UNPACKED = 5_000_000
+_GZIP = b"\x1f\x8b"
 MAX_ROBOTS_LINES = 2_000
 # Each pattern looks at one tag at a time, so a file is read in linear time.
 _ROOT = re.compile(rb"<(urlset|sitemapindex)\b", re.I)
@@ -51,6 +55,18 @@ def parse_robots(body: bytes, site: str) -> Robots:
     parser.parse(lines)
     listed = parser.site_maps() or []
     return Robots(parser, tuple(dict.fromkeys(u for u in listed if _on_site(u, site))))
+
+
+def unpack(body: bytes) -> tuple[bytes, bool]:
+    """A sitemap as XML, and whether all of it is there. A gzipped one (sitemap.xml.gz) is unpacked
+    up to MAX_UNPACKED and no further; a broken one is junk. Anything else is returned as it is."""
+    if not body.startswith(_GZIP):
+        return body, True
+    try:
+        xml = zlib.decompressobj(16 + zlib.MAX_WBITS).decompress(body, MAX_UNPACKED + 1)
+    except zlib.error:
+        return b"", True
+    return xml[:MAX_UNPACKED], len(xml) <= MAX_UNPACKED
 
 
 def parse_sitemap(body: bytes, site: str) -> tuple[tuple[str, ...], tuple[str, ...]]:

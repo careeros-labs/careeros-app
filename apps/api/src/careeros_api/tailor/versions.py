@@ -6,7 +6,7 @@ person twice sees the same resume. Pins are kept by the normalised name ("Acme, 
 
 import io
 import re
-from collections.abc import Collection
+from collections.abc import Collection, Mapping
 from contextlib import AbstractAsyncContextManager
 from typing import Any, Literal
 from uuid import UUID
@@ -25,7 +25,7 @@ from careeros_api.platform.errors import ConflictError, NotFoundError
 from careeros_api.platform.pagination import read_cursor, write_cursor
 from careeros_api.profile.resume_text import without_controls
 from careeros_api.profile.schemas import Preferences
-from careeros_api.profile.service import default_preferences, fill_snapshot
+from careeros_api.profile.service import confirmed_clients, default_preferences, fill_snapshot
 from careeros_api.tailor import consultant, repo, service
 from careeros_api.tailor.schemas import PinnedFor, PinOut, VersionListOut, VersionOut
 
@@ -58,6 +58,9 @@ async def word_file(
     async with _tx(pool, who) as conn:
         found = await _mine(conn, who, document_id)
         prefs = await default_preferences(conn, kek, who.workspace_id) if layout != "plain" else {}
+        clients = (
+            await confirmed_clients(conn, kek, who, found["resume_id"]) if layout != "plain" else {}
+        )
     document = await service.get_document(pool, kek, who, document_id)
     lines = [line.text for line in document.lines]
     words = f"{found['company'] or ''} {found['job_title']} {document.kind.replace('_', ' ')}"
@@ -67,7 +70,7 @@ async def word_file(
     saved = Preferences.model_validate(prefs or {})
     status = saved.work_status if saved.work_status_consent else None
     label = rules()["statuses"].get(status or "") if status != "other" else None
-    content = consultant_docx(lines, [*saved.skills, *consultant.KNOWN_SKILLS], label)
+    content = consultant_docx(lines, [*saved.skills, *consultant.KNOWN_SKILLS], label, clients)
     person = re.findall(r"[A-Za-z0-9]+", (await fill_snapshot(pool, kek, who)).full_name or "")
     role = "".join(re.findall(r"[A-Za-z0-9]+", found["job_title"]))
     name = "_".join([*person, role]) if person else name
@@ -90,10 +93,16 @@ def as_docx(lines: list[str], bold: Collection[int] = ()) -> bytes:
     return out.getvalue()
 
 
-def consultant_docx(lines: list[str], skills: list[str], work_status: str | None) -> bytes:
+def consultant_docx(
+    lines: list[str],
+    skills: list[str],
+    work_status: str | None,
+    clients: Mapping[str, str] | None = None,
+) -> bytes:
     """The consultant layout of consultant.layout, read from clean lines and written like
     as_docx, so a control character neither splits a job line nor breaks the file."""
-    paragraphs = consultant.layout(list(map(without_controls, lines)), skills, work_status)
+    clean = list(map(without_controls, lines))
+    paragraphs = consultant.layout(clean, skills, work_status, clients)
     bold = [n for n, (_, is_bold) in enumerate(paragraphs) if is_bold]
     return as_docx([text for text, _ in paragraphs], bold)
 

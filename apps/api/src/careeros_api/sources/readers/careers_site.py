@@ -27,6 +27,7 @@ from careeros_api.sources.readers.sitemaps import (
     Robots,
     parse_robots,
     parse_sitemap,
+    unpack,
 )
 
 NAME = "careers_site"
@@ -122,8 +123,9 @@ async def _job_pages(fetch: Fetch, root: str, robots: Robots) -> tuple[list[str]
             if exc.code in _GONE:
                 continue
             raise
-        found, children = parse_sitemap(body, root)
-        whole = whole and len(found) + len(children) < MAX_LOCATIONS
+        xml, unpacked_whole = unpack(body)
+        found, children = parse_sitemap(xml, root)
+        whole = whole and unpacked_whole and len(found) + len(children) < MAX_LOCATIONS
         waiting.extend(child for child in children if child not in done)
         for page in found:
             if _JOB_PATH.search(urlsplit(page).path) and robots.allows(page):
