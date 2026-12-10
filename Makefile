@@ -88,9 +88,9 @@ check-contract:   ## fails if the contract or the generated client is out of dat
 	$(MAKE) gen
 	git diff --exit-code packages/schema/openapi.json packages/api-client/src/generated
 	@# git diff never lists new (untracked) files, and the split client adds one per tag and per model
-	@if [ -n "$$(git status --porcelain --untracked-files=all -- packages/schema packages/api-client/src/generated)" ]; then \
-	  echo "new generated files are not committed: git add them" >&2; \
-	  git status --porcelain --untracked-files=all -- packages/schema packages/api-client/src/generated >&2; exit 1; fi
+	@if [ -n "$$(git ls-files --others --exclude-standard -- packages/schema packages/api-client/src/generated)" ]; then \
+	  echo "new generated files are not added: git add them" >&2; \
+	  git ls-files --others --exclude-standard -- packages/schema packages/api-client/src/generated >&2; exit 1; fi
 
 e2e:              ## browser smoke test on mocks (first time: pnpm --dir apps/web exec playwright install chromium)
 	pnpm --dir $(WEB) e2e
