@@ -88,10 +88,12 @@ class FakeGmail:
         thread: str | None = None,
         headers: dict[str, str] | None = None,
         calendar: str = "",
+        gmail_check: bool = True,
     ) -> str:
         """received: when Gmail got it (internalDate); the Date line is the sender's msg.date.
         thread: the Gmail thread (a new one by default); headers: more header lines; calendar:
-        an invite's .ics text, sent inline as Gmail does."""
+        an invite's .ics text, sent inline as Gmail does; gmail_check=False leaves out Gmail's
+        Authentication-Results."""
         message_id = secrets.token_hex(8)
         parts = []
         if msg.text:
@@ -101,16 +103,18 @@ class FakeGmail:
         if calendar:
             parts.append({"mimeType": "text/calendar", "body": {"data": b64url(calendar)}})
         # Gmail adds its own sender check to every mail it receives; here it passes unless a test
-        # gives its own Authentication-Results.
+        # gives its own Authentication-Results or none. The passing default keeps the older tests
+        # (auto-move, drafts) about a clean sender, as real Gmail mail from a clean sender is.
         domain = parseaddr(msg.sender)[1].rpartition("@")[2]
         passed = f"mx.google.com; dkim=pass header.i=@{domain}; dmarc=pass header.from={domain}"
+        checked = {"Authentication-Results": passed} if gmail_check else {}
         header_lines = [
             {"name": "From", "value": msg.sender},
             {"name": "Subject", "value": msg.subject},
             {"name": "Date", "value": format_datetime(msg.date)},
             *(
                 {"name": name, "value": value}
-                for name, value in ({"Authentication-Results": passed} | (headers or {})).items()
+                for name, value in (checked | (headers or {})).items()
             ),
         ]
         self.raw[message_id] = {

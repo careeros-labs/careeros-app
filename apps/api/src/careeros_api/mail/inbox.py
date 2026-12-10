@@ -124,6 +124,8 @@ async def _move_on_its_own(
     the person, or an interview earlier in the thread, makes it unsure: a wrong automatic
     rejection would hide a live job; so does a rejection before the person's warm-up is done."""
     found = kept.signals
+    # Any flag holds the move, a weak one too: a weak flag alone still allows a reply draft (the
+    # person reads and sends it), but a stage moves by itself only for a clean sender.
     if found.sender_flags or found.mailing or not await repo.auto_move(conn, who.user_id):
         return False
     if found.category == "rejection" and (
@@ -238,12 +240,10 @@ async def draft(
     DraftNotAllowedError with the plain reason, and the errors of message()."""
     _, row, mail = await _read(pool, kek, google, who, mail_id)
     allowed, reason = mailrules.may_draft(mail)
-    if allowed and row["sender_flags"]:
-        # A vendor mail kept only its address: the flags read at sync saw its full sender.
-        allowed, reason = (
-            False,
-            f"Check the sender first: {signals.warnings(row['sender_flags'])[0]}",
-        )
+    # A vendor mail kept only its address: the flags read at sync saw its full sender. A weak
+    # flag alone is only a note and leaves the draft (mailrules/senders.py).
+    if allowed and (strong := signals.strong(row["sender_flags"])):
+        allowed, reason = False, f"Check the sender first: {signals.warnings(strong)[0]}"
     if not allowed:
         raise DraftNotAllowedError(reason=reason)
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:

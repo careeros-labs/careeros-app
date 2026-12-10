@@ -165,6 +165,9 @@ FLAG_WORDS = {
 }
 CHECK_SENDER = "Check who sent this before you answer."
 MAX_FLAGS = 10
+# A stored flag ending in this is only a note (SenderFlag.weak). A bare code is strong, so a row
+# stored before strength was kept stays on the safe side.
+WEAK = ":weak"
 
 
 @dataclass(frozen=True)
@@ -182,7 +185,8 @@ def read(message: mailrules.Message) -> Signals:
     found = mailrules.classify(message)
     category = CATEGORY[found.category]
     mentions = mailrules.find_document_mentions(message)
-    flags = dict.fromkeys(flag.code for flag in mailrules.sender_checks(message))
+    checks = mailrules.sender_checks(message)
+    flags = dict.fromkeys(f.code + (WEAK if f.weak else "") for f in checks)
     proposal = mailrules.propose_interview(message)[0] if category == "interview" else None
     return Signals(
         category=category,
@@ -218,7 +222,13 @@ def stage_for(
 
 
 def warnings(flags: Iterable[str]) -> list[str]:
-    return list(dict.fromkeys(FLAG_WORDS.get(code, CHECK_SENDER) for code in flags))
+    words = (FLAG_WORDS.get(code.removesuffix(WEAK), CHECK_SENDER) for code in flags)
+    return list(dict.fromkeys(words))
+
+
+def strong(flags: Iterable[str]) -> list[str]:
+    """The stored flags that stop a reply draft."""
+    return [code for code in flags if not code.endswith(WEAK)]
 
 
 def known_sender(address: str, senders: set[str]) -> bool:

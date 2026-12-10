@@ -618,7 +618,7 @@ async def test_e4_e11_a_mail_naming_an_id_paper_warns_and_offers_no_draft(
     assert set(row["sender_flags"]) == {
         "free_mail_claims_company",
         "reply_to_differs",
-        "dmarc_fail",
+        "dmarc_fail:weak",  # gmail.com is no list's big company: only a note
     }
     assert signals.FLAG_WORDS["reply_to_differs"] in item["sender_warnings"]
     assert signals.FLAG_WORDS["dmarc_fail"] in item["sender_warnings"]
