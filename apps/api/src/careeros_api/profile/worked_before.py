@@ -35,7 +35,8 @@ _THIS = {
 }
 # "in the last 12 months", "since 2023", "currently": the entry's dates are not checked here.
 _WINDOW = re.compile(
-    r"\b(?:last|past|within|since|currently|current|recent(?:ly)?|now)\b", re.IGNORECASE
+    r"\b(?:last|past|within|since|during|currently|current|recent(?:ly)?|now|(?:19|20)\d\d)\b",
+    re.IGNORECASE,
 )
 
 

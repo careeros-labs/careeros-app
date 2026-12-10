@@ -258,3 +258,23 @@ def test_co_ans_06_a_leading_the_still_names_this_company() -> None:
     )
     entry = [(4, EngagementIn(employer_of_record="Acme Corp", tax_type="w2"))]
     assert worked_before(base, q, "Acme Corp", None, entry).value == "Yes"
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["Have you worked for Acme Corp in 2024?", "Have you worked for Acme Corp during 2022-2023?"],
+)
+def test_co_ans_06_a_named_year_is_a_time_window(text: str) -> None:
+    from careeros_api.profile.schemas import EngagementIn, FormQuestion, MatchItem
+    from careeros_api.profile.worked_before import worked_before
+
+    q = FormQuestion(text=text, field_type="radio", options=["Yes", "No"])
+    base = MatchItem(
+        key="worked_here_before",
+        status="needs_answer",
+        value=None,
+        legal=False,
+        reason="never_filled",
+    )
+    entry = [(4, EngagementIn(employer_of_record="Acme Corp", tax_type="w2"))]
+    assert worked_before(base, q, "Acme Corp", None, entry).status == "needs_answer"
