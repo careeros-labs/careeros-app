@@ -3,6 +3,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/re
 import { HttpResponse, http } from "msw";
 import { beforeEach, describe, expect, it } from "vitest";
 
+import { autopilotApi } from "../mocks/autopilot";
 import { JOBS, searchPage } from "../mocks/jobs";
 import { PROFILE } from "../mocks/profile";
 import { renderScreens, server } from "../mocks/test-server";
@@ -30,6 +31,7 @@ beforeEach(() => {
     http.get(`/api/v1/profiles/${PROFILE.id}/preferences`, () => HttpResponse.json(saved)),
     http.get("/api/v1/resumes", () => HttpResponse.json([])),
     http.get("/api/v1/jobs/search", () => HttpResponse.json(searchPage(JOBS))),
+    ...autopilotApi().handlers,
   );
 });
 
@@ -125,6 +127,10 @@ describe("Welcome", () => {
     sessionStorage.setItem(ANSWERS, JSON.stringify({ draft, path: "contractor", started }));
     open("/welcome?step=6");
     fireEvent.click(await screen.findByRole("button", { name: "Save and see my matches" }));
+    // It ends with one real action, or Skip: only then is it done (CO-AUTO-11).
+    expect(await screen.findByText("Save or pass one job to finish.")).toBeTruthy();
+    expect(screen.queryByText(/^Done in/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Skip" }));
     expect(await screen.findByText("Done in 4 minutes.")).toBeTruthy();
     cleanup();
 
@@ -132,7 +138,49 @@ describe("Welcome", () => {
     open("/welcome?step=6");
     fireEvent.click(await screen.findByRole("button", { name: "Save and see my matches" }));
     await screen.findByText("Step 7 of 7");
+    fireEvent.click(screen.getByRole("button", { name: "Skip" }));
+    expect(await screen.findByText("Done.")).toBeTruthy();
     expect(screen.queryByText(/^Done in/)).toBeNull();
+  });
+
+  it("is done once the person saves one of the first matches", async () => {
+    server.use(
+      http.post("/api/v1/applications", () =>
+        HttpResponse.json({ id: "app-1", stage: "saved" }, { status: 201 }),
+      ),
+    );
+    open("/welcome?step=6");
+    fireEvent.click(await screen.findByRole("button", { name: "Save and see my matches" }));
+    const matches = await screen.findByRole("region", { name: "Your first matches" });
+    const [first] = await within(matches).findAllByRole("article");
+    if (!first) throw new Error("no first match");
+    fireEvent.click(within(first).getByRole("button", { name: /^Save / }));
+    expect(await screen.findByText(/^Done/)).toBeTruthy();
+    expect(screen.queryByText("Save or pass one job to finish.")).toBeNull();
+  });
+
+  it("shows what Careful sets before turning it on, and Undo turns it back off", async () => {
+    const autopilot = autopilotApi();
+    server.use(...autopilot.handlers);
+    open("/welcome?step=6");
+    fireEvent.click(await screen.findByRole("button", { name: "Save and see my matches" }));
+
+    const preset = await screen.findByRole("region", { name: "How much CareerOS does for you" });
+    await within(preset).findByText(/prepares up to 5 jobs a day/);
+    expect(preset.textContent).toContain("Nothing is sent without you.");
+    // Balanced and Hands-off do not exist yet: never promised as if they will open on their own.
+    expect(preset.textContent).toContain(
+      "Planned, not built yet: Balanced (after your first 7 days) and Hands-off (task by task, once you have approved enough).",
+    );
+    expect(preset.textContent).not.toContain("opens after");
+    fireEvent.click(within(preset).getByRole("button", { name: "Turn on Careful" }));
+    expect(await within(preset).findByText("Careful is on.")).toBeTruthy();
+    fireEvent.click(within(preset).getByRole("button", { name: "Undo" }));
+    expect(await within(preset).findByRole("button", { name: "Turn on Careful" })).toBeTruthy();
+    const modes = autopilot.sent
+      .filter((s) => s.path === "/api/v1/autopilot/settings")
+      .map((s) => (s.body as { mode: string }).mode);
+    expect(modes).toEqual(["careful", "off"]);
   });
 
   it("shows a pay choice as a card: what it changes, the safe default, and Undo", async () => {

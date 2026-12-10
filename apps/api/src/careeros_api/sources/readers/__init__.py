@@ -13,6 +13,7 @@ from careeros_api.sources.readers import (
     bullhorn,
     careers_site,
     feeds,
+    gem,
     greenhouse,
     himalayas,
     jobicy,
@@ -31,6 +32,7 @@ READERS: dict[str, Reader] = {
         greenhouse.READER,
         lever.READER,
         ashby.READER,
+        gem.READER,
         workday.READER,
         oracle.READER,
         workable.READER,
@@ -49,6 +51,7 @@ _BOARD_HOSTS = {
     "job-boards.greenhouse.io": "greenhouse",
     "jobs.lever.co": "lever",
     "jobs.ashbyhq.com": "ashby",
+    gem.HOST: "gem",
     "apply.workable.com": "workable",
     "jobs.smartrecruiters.com": "smartrecruiters",
     "careers.smartrecruiters.com": "smartrecruiters",
@@ -82,6 +85,8 @@ def board_url(reader: str, slug: str) -> str:
         return oracle.board_url(slug)
     if reader in (careers_site.NAME, feeds.NAME, bullhorn.NAME):
         return slug  # the site root or the feed address itself
+    if reader == "gem":
+        return gem.board_url(slug)
     if reader == jobicy.NAME:
         return jobicy.board_url(slug)
     if reader == himalayas.NAME:
@@ -107,8 +112,8 @@ def parse_board_url(url: str) -> tuple[Reader, str]:
             slug = None
     if parts.scheme != "https" or parts.port or parts.username or not reader or not slug:
         raise ValueError(
-            "Not a Greenhouse, Lever, Ashby, Workable, Recruitee, SmartRecruiters, Workday or"
-            " Oracle Recruiting Cloud board link"
+            "Not a Greenhouse, Lever, Ashby, Gem, Workable, Recruitee, SmartRecruiters, Workday"
+            " or Oracle Recruiting Cloud board link"
         )
     return READERS[reader], slug
 

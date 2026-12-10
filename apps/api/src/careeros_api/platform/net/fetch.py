@@ -45,6 +45,7 @@ READABLE_TYPES = (
     "application/rss+xml",
     "application/atom+xml",
 )
+_REDIRECTS = frozenset({301, 302, 303, 307, 308})
 USER_AGENT = "CareerOS/0.1 (+https://careeros.example/bot)"
 
 Resolver = Callable[[str, int], Awaitable[list[str]]]
@@ -60,6 +61,7 @@ class Fetched:
     # The site answered with a browser check (Cloudflare's documented cf-mitigated: challenge).
     # Such a check is never answered or got around; the read stops and says why.
     challenged: bool = False
+    etag: str | None = None  # a good answer's ETag, as sent; the caller checks it before keeping it
 
 
 def make_client() -> httpx2.AsyncClient:
@@ -103,13 +105,18 @@ async def safe_fetch(
     method: str = "GET",
     json_body: Any = None,
     same_host: bool = False,
+    if_none_match: str | None = None,
 ) -> Fetched:
-    """same_host: refuse a redirect to another host, so a site's robots.txt covers every request."""
+    """same_host: refuse a redirect to another host, so a site's robots.txt covers every request.
+    if_none_match: an ETag from an earlier answer; an unchanged page then answers 304 with no body.
+    It is sent only to the address asked, never after a redirect."""
     if method not in ("GET", "POST"):
         raise UrlNotAllowedError(reason="only GET and POST")
     try:
         with anyio.fail_after(total_seconds):
-            return await _fetch(client, url, max_bytes, resolver, method, json_body, same_host)
+            return await _fetch(
+                client, url, max_bytes, resolver, method, json_body, same_host, if_none_match
+            )
     except TimeoutError as exc:
         raise UpstreamTimeoutError(limit_seconds=total_seconds) from exc
 
@@ -122,13 +129,16 @@ async def _fetch(
     method: str,
     json_body: Any,
     same_host: bool,
+    if_none_match: str | None = None,
 ) -> Fetched:
     host = _parse(url).host
-    for _ in range(MAX_REDIRECTS + 1):
-        request = await _pinned_request(client, _parse(url), resolver, method, json_body)
+    for hop in range(MAX_REDIRECTS + 1):
+        etag = if_none_match if hop == 0 else None
+        request = await _pinned_request(client, _parse(url), resolver, method, json_body, etag)
         response = await client.send(request, stream=True)
         try:
-            if response.is_redirect:
+            # Only these move a page. httpx counts every 3xx, but a 304 says "not changed".
+            if response.status_code in _REDIRECTS:
                 if method != "GET":
                     raise UrlNotAllowedError(reason="a POST is never redirected")
                 location = response.headers.get("location")
@@ -153,7 +163,11 @@ async def _fetch(
                 raise UnsupportedMediaTypeError(content_type=content_type)
             body = await _read_capped(response, max_bytes)
             return Fetched(
-                url=url, status=response.status_code, content_type=content_type, body=body
+                url=url,
+                status=response.status_code,
+                content_type=content_type,
+                body=body,
+                etag=response.headers.get("etag"),
             )
         finally:
             await response.aclose()
@@ -226,7 +240,12 @@ def _check_shape(url: httpx2.URL) -> int:
 
 
 async def _pinned_request(
-    client: httpx2.AsyncClient, url: httpx2.URL, resolver: Resolver, method: str, json_body: Any
+    client: httpx2.AsyncClient,
+    url: httpx2.URL,
+    resolver: Resolver,
+    method: str,
+    json_body: Any,
+    if_none_match: str | None = None,
 ) -> httpx2.Request:
     port = _check_shape(url)
     addresses = await resolver(url.host, port)
@@ -237,7 +256,7 @@ async def _pinned_request(
         method,
         url.copy_with(host=addresses[0]),
         json=json_body,
-        headers={"Host": host_header},
+        headers={"Host": host_header} | ({"If-None-Match": if_none_match} if if_none_match else {}),
         extensions={"sni_hostname": url.host},
     )
 

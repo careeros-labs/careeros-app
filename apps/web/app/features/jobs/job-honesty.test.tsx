@@ -5,7 +5,7 @@ import { HttpResponse, http } from "msw";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { JOBS, makeJob, toCard } from "../../mocks/jobs";
+import { JOBS, OPEN_TO_YOU_RULE, makeJob, toCard } from "../../mocks/jobs";
 import { earliestCopy, honestyLine } from "./format";
 import { JobCard } from "./job-card";
 import { JobRow } from "./job-row";
@@ -70,7 +70,12 @@ describe("Job honesty facts", () => {
     const card = toCard(
       makeJob({
         fit: { score: 40, label: "low", reasons: [] },
-        open_to_you: { state: "not_open", reason: "Limited.", quote: "US citizens only" },
+        open_to_you: {
+          ...OPEN_TO_YOU_RULE,
+          state: "not_open",
+          reason: "Limited.",
+          quote: "US citizens only",
+        },
       }),
     );
     render(
