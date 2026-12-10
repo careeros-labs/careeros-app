@@ -1426,6 +1426,26 @@ export const worker = setupWorker(
   }),
   http.get("/api/v1/resumes", () => HttpResponse.json([])),
   http.get("/api/v1/usage", () => HttpResponse.json(usage)),
+  // Mocks keep no tokens: making one shows a fake token once.
+  http.get("/api/v1/mcp/tokens", () =>
+    HttpResponse.json({ items: [], mcp_url: "http://localhost:8000/mcp" }),
+  ),
+  http.post("/api/v1/mcp/tokens", async ({ request }) => {
+    const { scopes } = (await request.json()) as { scopes: string[] };
+    const now = new Date();
+    const ends = new Date(now.getTime() + 30 * 86_400_000);
+    return HttpResponse.json(
+      {
+        id: crypto.randomUUID(),
+        scopes,
+        created_at: now.toISOString(),
+        expires_at: ends.toISOString(),
+        token: "mock-token-not-real",
+        mcp_url: "http://localhost:8000/mcp",
+      },
+      { status: 201 },
+    );
+  }),
   http.patch("/api/v1/usage", async ({ request }) => {
     usage.ai_paused = ((await request.json()) as { ai_paused: boolean }).ai_paused;
     return HttpResponse.json(usage);

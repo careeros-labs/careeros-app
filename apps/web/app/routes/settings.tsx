@@ -10,6 +10,7 @@ import {
   KeyboardSection,
   PayEstimatesSection,
 } from "../features/settings/settings-sections";
+import { AiAssistantsSection } from "../features/settings/ai-assistants-section";
 import { AiUseSection } from "../features/settings/ai-use-section";
 import { AvailabilitySection } from "../features/settings/availability-section";
 import { JobSourcesSection } from "../features/settings/job-sources";
@@ -41,6 +42,7 @@ export default function Settings() {
         <MailSection />
         {isAdmin && <SystemHealthSection />}
         <AiUseSection />
+        <AiAssistantsSection />
         <AccountSection />
         <YourDataSection />
         <ComingSoonSections />
