@@ -131,15 +131,18 @@ _INTERVIEW = _rule(
     r"|reschedul\w*|(?:move|push) (?:our|the|your) (?:call|interview|meeting|chat)"
     r"|new time for (?:the|our|your) (?:call|interview|meeting))"
 )
+# A vendor sent the profile on: "I have submitted your profile to the client".
+_TO_CLIENT = (
+    r"(?:submitted|forwarded) (?:your (?:profile|resume|candidacy)|you) to (?:the |my |our )?"
+    r"(?:end[- ])?client|(?:profile|resume) (?:has been|was) (?:submitted|forwarded) to (?:the |my"
+    r" |our )?(?:end[- ])?client"
+)
 _CONFIRMATION = _rule(
     r"\b(?:thank(?:s| you) for (?:applying|your application|submitting)|application (?:was |has"
     r" been )?(?:received|submitted)|received your application|your application\b[^.]{0,80}"
-    r"\b(?:was|has been) (?:successfully )?(?:received|submitted)"
-    # A vendor sent the profile on: "I have submitted your profile to the client".
-    r"|(?:submitted|forwarded) (?:your (?:profile|resume|candidacy)|you) to (?:the |my |our )?"
-    r"(?:end[- ])?client|(?:profile|resume) (?:has been|was) (?:submitted|forwarded) to (?:the |my"
-    r" |our )?(?:end[- ])?client)"
+    rf"\b(?:was|has been) (?:successfully )?(?:received|submitted)|{_TO_CLIENT})"
 )
+_SENT_TO_CLIENT = _rule(rf"\b(?:{_TO_CLIENT})")
 # A receipt that explains the steps ahead names interviews without arranging one.
 _PROCESS = _rule(
     r"\b(?:what to expect|(?:our|the|hiring|interview) process\b|next steps? (?:are|include)"
@@ -245,6 +248,14 @@ def classify(message: Message) -> Sorted:
         return found
     found = _after_documents(message, deciding, subject, body, address)
     return _newsletter(message, subject, body, address, found)
+
+
+def sent_to_client(message: Message) -> bool:
+    """The receipt rule's vendor part: a staffing vendor says it sent the person's profile on to
+    its client. The category stays "confirmation"; only the stage it points to differs."""
+    subject = message.subject[:MAX_HEADER]
+    deciding = "" if _ANSWER.match(subject) else subject
+    return _stated(_SENT_TO_CLIENT, deciding, unquoted(visible_text(message))) is not None
 
 
 def is_mailing(message: Message) -> bool:

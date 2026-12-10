@@ -9,7 +9,7 @@ const STYLE = `
 section { width: 320px; max-height: 70vh; overflow: auto; background: #fff; color: #111;
   font: 14px/1.4 system-ui, sans-serif; border: 1px solid #888; border-radius: 8px; padding: 12px; }
 li { margin: 4px 0; } b { display: inline-block; min-width: 64px; }
-.Sure b { color: #0a6b2f; } .Check b { color: #8a5a00; } .Unknown b { color: #555; }
+.Sure b { color: #2f5e8c; } .Check b { color: #8a5a00; } .Unknown b { color: #555; }
 button { font: inherit; min-height: 32px; margin-right: 8px; }
 `;
 

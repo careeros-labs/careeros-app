@@ -49,7 +49,9 @@ GRANT SELECT (workspace_id, user_id, created_at) ON mail_messages TO careeros_no
 -- squawk-ignore ban-drop-constraint
 ALTER TABLE mail_suggestions DROP CONSTRAINT mail_suggestions_proposed_stage_check;
 ALTER TABLE mail_suggestions ADD CONSTRAINT mail_suggestions_proposed_stage_check
-  CHECK (proposed_stage IN ('applied', 'assessment', 'interview', 'offer', 'rejected')) NOT VALID;
+  CHECK (proposed_stage IN (
+    'submitted_by_vendor', 'applied', 'assessment', 'interview', 'offer', 'rejected'
+  )) NOT VALID;
 
 GRANT CREATE ON SCHEMA public TO careeros_notify;
 SET LOCAL ROLE careeros_notify;

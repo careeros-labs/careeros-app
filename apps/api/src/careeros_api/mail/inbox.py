@@ -103,7 +103,8 @@ async def keep(conn: AsyncConnection, kek: Kek, who: Scope, kept: Kept) -> None:
         by_thread and await _move_on_its_own(conn, who, mail_id, kept, linked)
     ):
         direction: signals.MailDirection = "sent" if kept.mail.sent else "received"
-        await _suggest_stage(conn, who, mail_id, (kept.signals.category, direction), linked)
+        sort = (kept.signals.category, direction)
+        await _suggest_stage(conn, who, mail_id, sort, linked, kept.signals.vendor_submission)
     for application_id in maybe[:MAX_LINK_QUESTIONS]:
         values = {"id": uuid7(), "mail_id": mail_id, "kind": "link"}
         await repo.add_suggestion(conn, who, values | {"application_id": application_id})
@@ -132,7 +133,11 @@ async def _move_on_its_own(
     if await repo.unsure(conn, who, application_id, kept.mail.thread_id or "", mail_id):
         return False
     app = (await applications_by_id(conn, who.workspace_id, [application_id])).get(application_id)
-    target = signals.moves_on_its_own(app.stage, found.category) if app else None
+    target = (
+        signals.moves_on_its_own(app.stage, found.category, found.vendor_submission)
+        if app
+        else None
+    )
     if app is None or target is None:
         return False
     data = {"mail_id": str(mail_id), "category": found.category}
@@ -150,10 +155,11 @@ async def _suggest_stage(
     mail_id: UUID,
     sort: tuple[str, signals.MailDirection],
     application_id: UUID,
+    vendor_submission: bool = False,
 ) -> None:
     """sort: the mail's category and direction."""
     current = await repo.application_stage(conn, who.workspace_id, application_id)
-    stage = signals.stage_for(*sort, current)
+    stage = signals.stage_for(*sort, current, vendor_submission)
     if stage is None:
         return
     values = {"id": uuid7(), "mail_id": mail_id, "kind": "stage", "proposed_stage": stage}
