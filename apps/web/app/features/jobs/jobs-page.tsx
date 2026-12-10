@@ -95,39 +95,60 @@ export function JobsPage() {
 
   // Research/10: on a phone the first job starts high up, so these fold into one "More".
   const savedSearches = (
-    <Link to="/saved-searches" className="font-medium text-primary underline">
+    <Link
+      to="/saved-searches"
+      className="inline-flex min-h-11 items-center font-medium text-primary underline"
+    >
       Saved searches
     </Link>
   );
   const moreLinks = (
     <>
-      <Link to="/saved-searches#watchlist" className="text-small text-primary underline">
+      <Link
+        to="/saved-searches#watchlist"
+        className="inline-flex min-h-11 items-center text-small text-primary underline"
+      >
         Edit watchlist
       </Link>
-      <Link to="/jobs/passed" className="min-h-8 font-medium text-primary underline">
+      <Link
+        to="/jobs/passed"
+        className="inline-flex min-h-11 items-center font-medium text-primary underline"
+      >
         Passed jobs
       </Link>
-      <Link to="/jobs/before" className="min-h-8 font-medium text-primary underline">
+      <Link
+        to="/jobs/before"
+        className="inline-flex min-h-11 items-center font-medium text-primary underline"
+      >
         Before it is posted
       </Link>
-      <Link to="/jobs/paste" className="min-h-8 font-medium text-primary underline">
+      <Link
+        to="/jobs/paste"
+        className="inline-flex min-h-11 items-center font-medium text-primary underline"
+      >
         Paste a job post
       </Link>
     </>
   );
   const extras = (
     <>
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
-        <SearchTips />
-        <Excludes />
-      </div>
       <div className="flex flex-wrap items-center gap-2">
+        {/* Owner's screenshot: the toolbar took ~400 px; how-to-search and hidden words fold into one. */}
+        <details className="text-small open:basis-full">
+          <summary className="inline-flex min-h-11 cursor-pointer items-center font-medium text-primary">
+            Search options
+          </summary>
+          <div className="flex flex-col gap-2 pt-2">
+            <SearchTips />
+            <Excludes />
+          </div>
+        </details>
         <AddJob />
         {hasFilters(filters) && (
           <button
             type="button"
             onClick={() => setUrl(writeFilters({ sort: filters.sort }, url))}
-            className="min-h-8 font-medium text-primary underline"
+            className="inline-flex min-h-11 items-center font-medium text-primary underline"
           >
             Clear filters
           </button>
@@ -184,8 +205,8 @@ export function JobsPage() {
             </Chip>
           </fieldset>
         )}
+        <SaveSearch filters={filters} />
       </div>
-      <SaveSearch filters={filters} />
     </>
   );
 
@@ -272,7 +293,9 @@ export function JobsPage() {
 function MoreMenu({ children }: { children: ReactNode }) {
   return (
     <details className="relative">
-      <summary className="min-h-8 cursor-pointer font-medium text-primary">More ▾</summary>
+      <summary className="inline-flex min-h-11 cursor-pointer items-center font-medium text-primary">
+        More ▾
+      </summary>
       <div className="absolute top-full left-0 z-10 mt-1 flex w-max flex-col gap-1 rounded-card border border-line bg-surface p-3 shadow-sm">
         {children}
       </div>
@@ -284,7 +307,9 @@ function MoreMenu({ children }: { children: ReactNode }) {
 function More({ children }: { children: ReactNode }) {
   return (
     <details className="open:basis-full">
-      <summary className="min-h-8 cursor-pointer font-medium text-primary">More</summary>
+      <summary className="inline-flex min-h-11 cursor-pointer items-center font-medium text-primary">
+        More
+      </summary>
       <div className="mt-2 flex flex-col gap-3">{children}</div>
     </details>
   );

@@ -453,6 +453,28 @@ describe("New since your last visit", () => {
     expect(address()).toBe("/jobs?view=cards");
   });
 
+  it("says set your preferences once above the cards, not on every card", async () => {
+    searchReturns(searchPage(JOBS));
+    openJobs("/jobs?view=cards");
+    expect(await screen.findAllByRole("article")).toHaveLength(3);
+    expect(
+      screen.getAllByRole("link", { name: "Set your preferences to see how well jobs fit" }),
+    ).toHaveLength(1);
+  });
+
+  it("folds search tips and hidden words into Search options; Save this search sits with the views", async () => {
+    searchReturns(searchPage(JOBS));
+    openJobs("/jobs");
+    await waitFor(() => expect(rows()).toHaveLength(3));
+    const options = screen.getByText("Search options").closest("details")!;
+    expect(within(options).getByText("Search tips")).toBeTruthy();
+    expect(within(options).getByText(/Hidden from your search/)).toBeTruthy();
+    const views = screen.getByRole("group", { name: "View" });
+    expect(
+      views.parentElement!.contains(screen.getByRole("button", { name: "Save this search" })),
+    ).toBe(true);
+  });
+
   it("v3_a_phone_shows_cards_even_when_the_table_was_chosen", async () => {
     const real = window.matchMedia;
     window.matchMedia = (query: string) =>
