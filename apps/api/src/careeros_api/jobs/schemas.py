@@ -1,5 +1,5 @@
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from enum import IntEnum
 from typing import Any, Literal
@@ -217,6 +217,22 @@ class FitOut(BaseModel):
     reasons: list[FitReason]
 
 
+class OpenToYouOut(BaseModel):
+    """Can YOU take this job, from your saved work status and the posting's own words (the same
+    rules as the fit's eligibility part; general information, never legal advice). Absent when you
+    have not saved a work status."""
+
+    state: Literal["open", "check", "not_open"]
+    reason: str  # plain words
+    quote: str | None  # the posting's sentence behind the reason, when it has one
+    # CO-LEGAL-03: the rule behind the answer, its official page, the date the rules were written
+    # from it (the page was not re-read then), and that this is not legal advice.
+    rule: str
+    rule_link: str | None  # none when CareerOS has no rule for the status
+    as_of: date
+    note: str
+
+
 class RequisitionOut(BaseModel):
     """The real opening this posting is a copy of. Copies join only on proof: the same
     requisition id for the same employer, the same link, or the same ATS posting."""
@@ -304,7 +320,10 @@ class JobCard(BaseModel):
     )
     posted_at: datetime | None
     first_seen_at: datetime
-    fit: FitOut | None
+    # The last time a read saw the posting still open; None for rows built without it.
+    last_checked_at: datetime | None = None
+    fit: FitOut | None  # null when open_to_you is not_open: no score for a job you cannot take
+    open_to_you: OpenToYouOut | None = None  # null when you have not saved a work status
     closed: bool
     my_application: MyApplication | None
     apply_url: str | None
@@ -328,6 +347,28 @@ class ActivityOut(BaseModel):
     days_open: int
 
 
+class SponsorYearOut(BaseModel):
+    fiscal_year: int
+    filings: int = Field(description="H-1B LCAs decided that fiscal year")
+    certified: int
+    new_positions: int = Field(
+        description="Positions requested for workers new to this employer, on certified filings"
+        " (requested, not people hired)"
+    )
+
+
+class SponsorHistoryOut(BaseModel):
+    """The employer's H-1B wage filings, newest fiscal year first. Information with its source
+    and date; never a grade and never a promise."""
+
+    legal_name: str = Field(description="The employer's name as filed, matched to the job by name")
+    years: list[SponsorYearOut]
+    source: str
+    files: str = Field(description="The newest year's quarter files")
+    as_of: date = Field(description="The newest decision in those files")
+    note: str
+
+
 class SkillAsked(BaseModel):
     name: str
     quote: str  # the posting's sentence that asks for it (at most 120 characters)
@@ -348,6 +389,12 @@ class JobDetail(JobCard):
     source: SourceOut
     activity: ActivityOut
     work_authorization: WorkAuthorizationOut
+    sponsor_history: SponsorHistoryOut | None = Field(
+        default=None,
+        description="The employer's H-1B filings (DOL LCA data) in the 3 newest loaded fiscal"
+        " years, 0 for a loaded year without filings; null when none were found. Sent to everyone;"
+        " the web shows it only to people whose work status needs sponsorship.",
+    )
     apply_at_source: ApplyAtSourceOut | None = Field(
         default=None,
         description="For a job from an agency or a captured page: the same opening on the"
@@ -388,6 +435,23 @@ class JobSearchOut(BaseModel):
         description=f"Jobs that match, counted up to {COUNT_CAP:,}: {COUNT_CAP:,} means that many"
         " or more."
     )
+    hidden_applied: int = Field(
+        default=0,
+        description="With hide_applied, on the first page: matching jobs it hid (you applied, or"
+        f" were not selected), counted among the newest {COUNT_CAP:,} (a lower bound when"
+        " approx_total is that large). 0 without hide_applied.",
+    )
+    hidden_not_open: int = Field(
+        default=0,
+        description="With hide_not_open: jobs left out because they are not open to your work"
+        f" status, found among the newest {COUNT_CAP:,} matches only (a lower bound). 0 otherwise.",
+    )
+    hidden_below_floor: int = Field(
+        default=0,
+        description="With min_rate: jobs the other filters keep that min_rate hides because their"
+        f" stated pay is below it, counted among the newest {COUNT_CAP:,} jobs that match (a lower"
+        " bound when approx_total is that large). 0 without min_rate.",
+    )
 
 
 class PassedJobsOut(BaseModel):
@@ -422,3 +486,29 @@ class JobCaptureIn(BaseModel):
     text: str | None = Field(
         default=None, max_length=MAX_PASTED_TEXT, description="Job text the person pasted"
     )
+
+
+# The on/off chips, named as searchJobs' own query parameters.
+Chip = Literal[
+    "sponsors_visa",
+    "no_citizenship_required",
+    "hide_staffing",
+    "hide_ghost",
+    "hide_applied",
+    "new_grad",
+    "opt_cpt_ok",
+    "nonprofit",
+]
+
+
+class ChipCountOut(BaseModel):
+    chip: Chip
+    count: int = Field(description=f"Jobs listed with this chip on too, up to {COUNT_CAP:,}")
+    at_least: bool = Field(description=f"The count stopped at {COUNT_CAP:,}: there may be more")
+
+
+class JobChipCountsOut(BaseModel):
+    """CO-SRCH-02 live counts for the current search, one per on/off chip."""
+
+    chips: list[ChipCountOut]
+    note: str

@@ -65,8 +65,12 @@ KINDS = [
 DAYS = [0, 10, 30, 31, 45, 60, 61, 90]
 
 
-async def many_jobs(ingest_pool: AsyncConnectionPool, admin_db: str) -> str:
-    """N public jobs with every kind of fact, mixed by a fixed seed; returns their marker word."""
+async def many_jobs(
+    ingest_pool: AsyncConnectionPool, admin_db: str, mailed_to: tuple[Any, Any] | None = None
+) -> str:
+    """N public jobs with every kind of fact, mixed by a fixed seed; returns their marker word.
+    With `mailed_to` (user, workspace), three of them also came by a vendor's mail to that person
+    (CO-FIX-02): a prime vendor's, a staffing agency's, and one whose company is not known."""
     marker = f"zq{uuid7().hex[-10:]}"
     now = datetime.now(UTC)
     jobs = [
@@ -139,16 +143,60 @@ async def many_jobs(ingest_pool: AsyncConnectionPool, admin_db: str) -> str:
                 " first_seen_at = now() - make_interval(days => %s, hours => 12) WHERE id = %s",
                 (rng.choice([0, 1, 2, 3, 5]), rng.choice(DAYS), requisition_id),
             )
+        if mailed_to is not None:
+            user_id, workspace_id = mailed_to
+            for (job_id, _), kind, known in zip(
+                rows[5:8],
+                ("prime_vendor", "staffing_agency", "prime_vendor"),
+                (True, True, False),
+                strict=True,
+            ):
+                conn.execute(
+                    "UPDATE job_facts SET facts = facts || %s::jsonb WHERE job_id = %s",
+                    (json.dumps({"poster_kind": {"value": kind}}), job_id),
+                )
+                conn.execute(
+                    "UPDATE jobs SET company_id = CASE WHEN %s THEN %s ELSE NULL END WHERE id = %s",
+                    (known, company, job_id),
+                )
+                conn.execute(
+                    "INSERT INTO mail_job_sources (job_id, provider_id, workspace_id, user_id,"
+                    " kind, sender_name, sender_email, arrived_at)"
+                    " VALUES (%s, %s, %s, %s, 'vendor_requirement', 'Lina Park',"
+                    " 'lina@vendor.example', now())",
+                    (job_id, f"m-{uuid7().hex[-12:]}", workspace_id, user_id),
+                )
     return marker
 
 
 async def test_co_ing_06_the_sql_score_equals_the_python_score_for_every_job(
     ingest_pool: AsyncConnectionPool, app_pool: AsyncConnectionPool, admin_db: str, world: World
 ) -> None:
-    marker = await many_jobs(ingest_pool, admin_db)
-    ravi = world.ravi
-    async with scoped_tx(app_pool, user_id=ravi.user_id, workspace_id=ravi.workspace_id) as conn:
-        rows, total = await repo.search_jobs(conn, JobFilters(q=marker), None, N, sort="quality")
+    # A person of its own: mail jobs on a shared fixture person would change other tests' counts.
+    with psycopg.connect(admin_db, autocommit=True) as conn:
+        space = conn.execute(
+            "INSERT INTO workspaces (kind, name) VALUES ('personal', 'Sort') RETURNING id"
+        ).fetchone()
+        user = conn.execute(
+            "INSERT INTO users (email, name) VALUES (%s, 'Sort') RETURNING id",
+            (f"sort.{uuid7().hex}@example.com",),
+        ).fetchone()
+        assert space is not None
+        assert user is not None
+        conn.execute(
+            "INSERT INTO memberships (workspace_id, user_id, role) VALUES (%s, %s, 'owner')",
+            (space[0], user[0]),
+        )
+    marker = await many_jobs(ingest_pool, admin_db, mailed_to=(user[0], space[0]))
+    try:
+        async with scoped_tx(app_pool, user_id=user[0], workspace_id=space[0]) as conn:
+            rows, total = await repo.search_jobs(
+                conn, JobFilters(q=marker), None, N, sort="quality"
+            )
+    finally:
+        # The mail tests count every mail_job_sources row in the shared database.
+        with psycopg.connect(admin_db, autocommit=True) as conn:
+            conn.execute("DELETE FROM mail_job_sources WHERE workspace_id = %s", (space[0],))
     assert total == len(rows) == N
     cards = [job_card(row, None, None) for row in rows]
     sql = [row["quality_score"] for row in rows]
@@ -162,6 +210,10 @@ async def test_co_ing_06_the_sql_score_equals_the_python_score_for_every_job(
     # Every rule took points from some job, so the test reaches each branch of the SQL copy.
     took = {p.code for card in cards if card.quality for p in card.quality.parts if p.points}
     assert took == set(get_args(QualityPart))
+    # The vendor-mail branch is reached too: two by mail, one prime vendor's (CO-FIX-02).
+    reasons = {p.reason for card in cards if card.quality for p in card.quality.parts}
+    assert any(r.startswith("Sent by a vendor by mail") for r in reasons)
+    assert sum(bool(card.from_mail) for card in cards) == 3
 
 
 def pages(client: Any, params: dict[str, Any]) -> list[dict[str, Any]]:

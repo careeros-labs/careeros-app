@@ -1,7 +1,6 @@
 """Pay read from the posting text when the board gives no pay field."""
 
 import json
-import time
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -9,6 +8,7 @@ from typing import Any
 import pytest
 
 from careeros_api.jobs.pay_text import pay_in_text
+from tests.support.timing import best_cpu_seconds
 
 D = Decimal
 
@@ -130,7 +130,4 @@ def test_co_ing_11_gold_set_finds_no_pay_where_there_is_none() -> None:
     "text", ["$" * 200_000, "$70 - " * 40_000, "70/hr " * 33_000, "1" * 200_000, "$1,000," * 28_000]
 )
 def test_co_ing_11_hostile_text_is_read_quickly(text: str) -> None:
-    # CPU time, not wall time: a busy machine must not fail this; slow backtracking still does.
-    started = time.process_time()
-    pay_in_text(text)
-    assert time.process_time() - started < 0.5
+    assert best_cpu_seconds(lambda: pay_in_text(text), limit=0.5) < 0.5

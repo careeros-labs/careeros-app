@@ -6,7 +6,6 @@ hours or more that is not said to be paid.
 """
 
 import re
-import time
 from collections.abc import Callable
 from functools import partial
 
@@ -15,6 +14,7 @@ import pytest
 from careeros_api.jobs.quality import quality_flags
 from careeros_api.jobs.text import MAX_TEXT
 from careeros_api.matching.coverage import job_skills
+from tests.support.timing import best_cpu_seconds
 
 
 def friction(text: str) -> dict[str, str]:
@@ -140,12 +140,7 @@ def cpu_at_n_and_2n(read: Callable[[str], object], text: str) -> tuple[float, fl
     timings = []
     for size in (MAX_TEXT // 2, MAX_TEXT):
         part = (text * 2)[:size]
-        runs = []
-        for _ in range(2):
-            started = time.process_time()
-            read(part)
-            runs.append(time.process_time() - started)
-        timings.append(min(runs))
+        timings.append(best_cpu_seconds(partial(read, part), runs=2))
     return timings[0], timings[1]
 
 

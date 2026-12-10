@@ -5,6 +5,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 
 from careeros_api.applications import ApplicationOut, ApplicationStage
+from careeros_api.jobs.schemas import PayOut, TaxTermsFact, TextFact
 from careeros_api.mail.signals import MailCategory
 
 
@@ -150,6 +151,15 @@ class MailMoveOut(BaseModel):
     at: datetime
 
 
+class MailUnderstoodOut(BaseModel):
+    """What the vendor-mail reader read from a requirement, each fact with the mail's own words
+    (quote). Read by rules, not AI; the mail stays untrusted text."""
+
+    tax_terms: TaxTermsFact
+    pay: PayOut | None
+    end_client: TextFact | None = Field(description="The client the mail names, if any")
+
+
 class MailMessageOut(BaseModel):
     """One kept job mail. Subject and sender are the mail's own words: plain text."""
 
@@ -171,6 +181,11 @@ class MailMessageOut(BaseModel):
     suggestions: list[MailSuggestionOut] = Field(description="Open suggestions, oldest first")
     moved: MailMoveOut | None = Field(
         description="The stage move this mail made on its own, while it can still be undone"
+    )
+    understood: MailUnderstoodOut | None = Field(
+        default=None,
+        description="A vendor requirement only: its tax terms, pay and client as the reader"
+        " saw them",
     )
 
 
@@ -212,6 +227,13 @@ class MailDraftHint(BaseModel):
     text: str = Field(description="For the person only, e.g. their floor; never in the draft")
 
 
+class DraftRtrHolder(BaseModel):
+    vendor: str
+    end_client: str | None
+    signed_at: datetime
+    sure: bool = Field(description="True: the same job or opening; false: it only looks the same")
+
+
 class MailDraftOut(BaseModel):
     """A reply to copy; CareerOS never sends it and does not keep it. Plain text."""
 
@@ -222,4 +244,10 @@ class MailDraftOut(BaseModel):
     hints: list[MailDraftHint] = Field(
         description="Shown next to the draft to help fill a gap, e.g. the rate floor for the job's"
         " tax term; the draft never states the floor"
+    )
+    # CO-RTR-02: shown before the draft, never in it.
+    rtr_holders: list[DraftRtrHolder] = Field(
+        default_factory=list,
+        description="Active RTRs the person gave for this job or one that looks the same; the mail"
+        " may come from one of these vendors, so the person decides",
     )

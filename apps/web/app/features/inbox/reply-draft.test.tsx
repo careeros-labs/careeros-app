@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -43,6 +43,8 @@ describe("Reply draft", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: "Draft a reply" }));
     const box = await screen.findByRole<HTMLTextAreaElement>("textbox", { name: /Your reply/ });
+    // There is no send API: the promise on screen is a draft that is never sent.
+    expect(screen.getByText("Draft · not sent")).toBeTruthy();
     expect(box.value).toBe(DRAFT);
     expect(box.querySelector("b")).toBeNull();
     expect(screen.getByText("your name (your account)")).toBeTruthy();
@@ -108,5 +110,28 @@ describe("Reply draft", () => {
       "No reply draft: It shows a scam sign: asks you to pay a fee.",
     );
     expect(screen.queryByRole("textbox", { name: /Your reply/ })).toBeNull();
+  });
+  it("lists the RTRs already given for a vendor's job before the draft, never in it", async () => {
+    opened(outreach, () =>
+      HttpResponse.json({
+        text: DRAFT,
+        used: [],
+        hints: [],
+        rtr_holders: [
+          {
+            vendor: "Bright Path IT",
+            end_client: "Example Bank",
+            signed_at: "2026-12-09T15:00:00Z",
+            sure: true,
+          },
+        ],
+      }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Draft a reply" }));
+
+    const note = await screen.findByRole("note", { name: "RTRs you already gave" });
+    expect(within(note).getByText("Bright Path IT")).toBeTruthy();
+    expect(within(note).getByText(/do not give a second RTR/)).toBeTruthy();
+    expect(screen.getByRole("textbox").textContent ?? "").not.toContain("Bright Path IT");
   });
 });

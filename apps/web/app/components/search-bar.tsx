@@ -18,7 +18,7 @@ export function SearchBar({ label, placeholder, value, onSearch }: SearchBarProp
           event.preventDefault();
           commitNow();
         }}
-        className="flex items-center gap-2 rounded-full border border-line bg-surface py-2 pr-2 pl-6"
+        className="flex items-center gap-2 rounded-full border border-line bg-surface py-1 pr-1 pl-6 lg:py-1 lg:pr-1"
       >
         <input
           type="search"
@@ -26,7 +26,7 @@ export function SearchBar({ label, placeholder, value, onSearch }: SearchBarProp
           placeholder={placeholder}
           value={text}
           onChange={(event) => type(event.target.value)}
-          className="min-w-0 flex-1 bg-transparent py-2 text-body-l placeholder:text-muted"
+          className="min-w-0 flex-1 bg-transparent py-1 text-body-l placeholder:text-muted lg:py-1"
         />
         <PrimaryButton type="submit">Search</PrimaryButton>
       </form>

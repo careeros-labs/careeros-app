@@ -1,0 +1,45 @@
+[
+  {
+    "id": "aa11bb22cc33",
+    "friendly_id": "aa11bb22cc33-data-engineer",
+    "name": "Data Engineer",
+    "url": "https://kestrel.breezy.hr/p/aa11bb22cc33-data-engineer",
+    "published_date": "2026-12-08T10:00:00.000Z",
+    "type": {"id": "contract", "name": "Contract"},
+    "location": {
+      "country": {"name": "United States", "id": "US"},
+      "state": {"name": "Texas", "id": "TX"},
+      "city": "Austin",
+      "is_remote": false,
+      "name": "Austin, TX"
+    },
+    "department": "Engineering",
+    "salary": "$60 - $70 / hr",
+    "company": {"name": "Kestrel Data", "friendly_id": "kestrel"}
+  },
+  {
+    "id": "dd44ee55ff66",
+    "friendly_id": "dd44ee55ff66-support-analyst",
+    "name": "Support Analyst",
+    "url": "https://kestrel.breezy.hr/p/dd44ee55ff66-support-analyst",
+    "published_date": "2026-12-01T10:00:00.000Z",
+    "type": {"id": "fullTime", "name": "Full-Time"},
+    "location": {
+      "country": {"name": "United States", "id": "US"},
+      "is_remote": true,
+      "remote_details": {"value": "remote-location", "label": "Fully remote, within chosen location(s)"},
+      "name": "United States"
+    },
+    "company": {"name": "Kestrel Data", "friendly_id": "kestrel"}
+  },
+  {
+    "id": "0011aa22bb33",
+    "friendly_id": "0011aa22bb33-old-role",
+    "name": "Old Role",
+    "url": "https://kestrel.breezy.hr/p/0011aa22bb33-old-role",
+    "published_date": "2026-10-01T10:00:00.000Z",
+    "type": {"id": "fullTime", "name": "Full-Time"},
+    "location": {"name": "Denver, CO", "is_remote": false},
+    "company": {"name": "Kestrel Data", "friendly_id": "kestrel"}
+  }
+]

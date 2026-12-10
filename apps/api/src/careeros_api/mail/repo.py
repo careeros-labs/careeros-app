@@ -192,7 +192,7 @@ async def keep(
         " from_address, subject, received_at, kind, snippet_enc, body_enc, category, reason,"
         " sender_flags, document_item, application_id)"
         " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)"
-        " ON CONFLICT (workspace_id, provider_id) DO NOTHING RETURNING id",
+        " ON CONFLICT (workspace_id, user_id, provider_id) DO NOTHING RETURNING id",
         (
             row_id,
             who.workspace_id,
@@ -402,7 +402,16 @@ def _seal(dek: bytes, text: str, who: Scope, row_id: UUID, column: str) -> bytes
 
 _MAIL = (
     "SELECT id, received_at, from_address, subject, coalesce(category, 'unknown') AS category,"
-    " reason, kind, sender_flags, document_item, application_id"
+    " reason, kind, sender_flags, document_item, application_id,"
+    # The facts the vendor reader saved on the job this requirement mail made (same key = same
+    # requirement, pay included); none when the mail made more than one, rather than half.
+    " (SELECT f.facts FROM mail_job_sources s JOIN job_facts f ON f.job_id = s.job_id"
+    "  WHERE s.workspace_id = mail_messages.workspace_id AND s.user_id = mail_messages.user_id"
+    "  AND s.provider_id = mail_messages.provider_id AND s.kind = 'vendor_requirement'"
+    "  AND NOT EXISTS (SELECT 1 FROM mail_job_sources o WHERE o.workspace_id = s.workspace_id"
+    "   AND o.user_id = s.user_id AND o.provider_id = s.provider_id"
+    "   AND o.kind = 'vendor_requirement' AND o.job_id <> s.job_id)"
+    "  LIMIT 1) AS vendor_facts"
 )
 
 
@@ -448,7 +457,8 @@ async def reply_job(
     """The job a mail is about: its application's job, else the job its vendor mail sent."""
     async with conn.cursor(row_factory=dict_row) as cur:
         await cur.execute(
-            "SELECT j.title, coalesce(c.name, f.facts->'company_as_given'->>'value') AS company,"
+            "SELECT j.id, j.title,"
+            " coalesce(c.name, f.facts->'company_as_given'->>'value') AS company,"
             " f.facts FROM jobs j LEFT JOIN companies c ON c.id = j.company_id"
             " LEFT JOIN job_facts f ON f.job_id = j.id WHERE j.id = coalesce("
             " (SELECT job_id FROM applications WHERE workspace_id = %s AND id = %s),"
