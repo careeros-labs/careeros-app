@@ -37,7 +37,8 @@ _EXTENSION = {
 
 @router.get("", operation_id="listReceipts")
 async def list_receipts(application_id: UUID, request: Request, who: Reader) -> ReceiptListOut:
-    return await service.list_receipts(request.app.state.pool, who, application_id)
+    state = request.app.state
+    return await service.list_receipts(state.pool, state.kek, who, application_id)
 
 
 @router.post("/posting", operation_id="savePostingReceipt", status_code=201)

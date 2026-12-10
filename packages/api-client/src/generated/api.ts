@@ -92,6 +92,16 @@ export interface AnswerListOut {
   items: AnswerOut[];
 }
 
+export interface AnswerPreparedOut {
+  /** As CareerOS prepared it at that click; never re-derived from the answer bank */
+  answer: string;
+  legal: boolean;
+  prepared_at: string;
+  question: string;
+  /** Where the person marked it applied */
+  source: 'review_queue';
+}
+
 export interface ApplicationCreateIn {
   job_id: string;
 }
@@ -4705,6 +4715,8 @@ export interface ReceiptOut {
 }
 
 export interface ReceiptListOut {
+  /** The answers CareerOS prepared, saved when the application was marked applied in the review queue; empty when none were saved (a plain stage move saves none) */
+  answers_prepared: AnswerPreparedOut[];
   /** Kept confirmation mail linked to this application, newest first; gone once the mail is deleted */
   confirmation_mails: ReceiptMailOut[];
   /** Newest first */

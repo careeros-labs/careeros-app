@@ -127,6 +127,7 @@ export function ProofSection({ applicationId }: { applicationId: string }) {
 
   const items = receipts.data?.items ?? [];
   const mails = receipts.data?.confirmation_mails ?? [];
+  const answers = receipts.data?.answers_prepared ?? [];
   return (
     <section aria-labelledby={id} className="flex flex-col gap-3 rounded-2xl bg-soft p-3">
       <h3 id={id} tabIndex={-1} className="font-semibold">
@@ -167,6 +168,22 @@ export function ProofSection({ applicationId }: { applicationId: string }) {
             </li>
           ))}
         </ul>
+      )}
+      {answers.length > 0 && (
+        <div className="flex flex-col gap-1">
+          <ul aria-label="Answers CareerOS prepared" className="flex flex-col gap-1">
+            {answers.map((prepared) => (
+              <li key={prepared.question}>
+                <span className="text-muted">{prepared.question}</span>
+                <br />
+                <bdi>{prepared.answer}</bdi>
+              </li>
+            ))}
+          </ul>
+          <p className="text-small text-muted">
+            Saved when you marked it applied. What you typed on the employer's form may differ.
+          </p>
+        </div>
       )}
       <div>
         <SecondaryButton busy={posting.isPending} onClick={() => posting.mutate({ applicationId })}>

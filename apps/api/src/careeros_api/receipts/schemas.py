@@ -33,9 +33,23 @@ class ReceiptMailOut(BaseModel):
     received_at: datetime
 
 
+class AnswerPreparedOut(BaseModel):
+    question: str
+    answer: str = Field(
+        description="As CareerOS prepared it at that click; never re-derived from the answer bank"
+    )
+    legal: bool
+    prepared_at: datetime
+    source: Literal["review_queue"] = Field(description="Where the person marked it applied")
+
+
 class ReceiptListOut(BaseModel):
     items: list[ReceiptOut] = Field(description="Newest first")
     confirmation_mails: list[ReceiptMailOut] = Field(
         description="Kept confirmation mail linked to this application, newest first; gone once"
         " the mail is deleted"
+    )
+    answers_prepared: list[AnswerPreparedOut] = Field(
+        description="The answers CareerOS prepared, saved when the application was marked applied"
+        " in the review queue; empty when none were saved (a plain stage move saves none)"
     )

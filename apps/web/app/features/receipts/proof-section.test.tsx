@@ -1,4 +1,4 @@
-import type { ReceiptMailOut, ReceiptOut } from "@careeros/api-client";
+import type { AnswerPreparedOut, ReceiptMailOut, ReceiptOut } from "@careeros/api-client";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
@@ -28,7 +28,11 @@ const confirmed: ReceiptMailOut = {
 
 type Sent = { what: string; body: unknown };
 
-function fake(start: ReceiptOut[], mails: ReceiptMailOut[] = []) {
+function fake(
+  start: ReceiptOut[],
+  mails: ReceiptMailOut[] = [],
+  answers: AnswerPreparedOut[] = [],
+) {
   let items = [...start];
   const sent: Sent[] = [];
   const add = (receipt: ReceiptOut) => {
@@ -36,7 +40,9 @@ function fake(start: ReceiptOut[], mails: ReceiptMailOut[] = []) {
     return HttpResponse.json(receipt, { status: 201 });
   };
   server.use(
-    http.get(BASE, () => HttpResponse.json({ items, confirmation_mails: mails })),
+    http.get(BASE, () =>
+      HttpResponse.json({ items, confirmation_mails: mails, answers_prepared: answers }),
+    ),
     http.post(`${BASE}/posting`, () => {
       sent.push({ what: "posting", body: null });
       return add({ ...posting, id: "0193b0a0-0000-7000-8000-0000000000b1", automatic: false });
@@ -149,5 +155,34 @@ describe("Proof", () => {
     await screen.findByRole("list", { name: "Proof kept" });
     expect(screen.queryByRole("list", { name: "Confirmation mail" })).toBeNull();
     expect(screen.queryByText(/Confirmation mail/)).toBeNull();
+  });
+
+  it("lists the answers CareerOS prepared, question then answer, with a note about when they were saved", async () => {
+    fake(
+      [posting],
+      [],
+      [
+        {
+          question: "What is your desired hourly rate?",
+          answer: "$80/hr C2C",
+          legal: false,
+          prepared_at: "2027-01-05T10:00:00Z",
+          source: "review_queue",
+        },
+      ],
+    );
+    open();
+    const list = await screen.findByRole("list", { name: "Answers CareerOS prepared" });
+    expect(within(list).getByText("What is your desired hourly rate?")).toBeTruthy();
+    expect(within(list).getByText("$80/hr C2C").tagName).toBe("BDI");
+    expect(screen.getByText(/Saved when you marked it applied\. What you typed/)).toBeTruthy();
+  });
+
+  it("shows nothing about answers when none were saved", async () => {
+    fake([posting]);
+    open();
+    await screen.findByText(/The posting as it was when you applied/);
+    expect(screen.queryByRole("list", { name: "Answers CareerOS prepared" })).toBeNull();
+    expect(screen.queryByText(/Saved when you marked it applied/)).toBeNull();
   });
 });

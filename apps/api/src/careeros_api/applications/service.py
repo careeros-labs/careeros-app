@@ -397,19 +397,21 @@ async def add_event(
 
 async def mark_applied(
     conn: AsyncConnection, workspace_id: UUID, user_id: UUID, job_id: UUID
-) -> None:
+) -> UUID:
     """For autopilot's "I applied": no application or a saved one becomes applied, with its
-    version and timeline row like a move; applied or any later stage stays as it is."""
+    version and timeline row like a move; applied or any later stage stays as it is. Returns the
+    application's id."""
     application_id, _ = await repo.create(conn, workspace_id, user_id, job_id)
     row = await repo.get(conn, workspace_id, application_id)
     if row is None or row["stage"] != "saved":
-        return
+        return application_id
     if await repo.change_stage(conn, workspace_id, application_id, row["version"], "applied") in (
         "stale",
         "missing",
     ):
         raise ConflictError
     await on_applied(conn, workspace_id, user_id, application_id)
+    return application_id
 
 
 async def on_applied(

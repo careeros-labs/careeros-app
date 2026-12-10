@@ -19,7 +19,12 @@ from careeros_api.platform import crypto
 from careeros_api.platform.crypto import Kek
 from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.errors import NotFoundError, UnsupportedMediaTypeError
-from careeros_api.receipts.schemas import ReceiptListOut, ReceiptMailOut, ReceiptOut
+from careeros_api.receipts.schemas import (
+    AnswerPreparedOut,
+    ReceiptListOut,
+    ReceiptMailOut,
+    ReceiptOut,
+)
 
 MAX_FILE = 10_000_000
 _COLUMNS = sql.SQL("id, kind, content_type, size_bytes, automatic, happened_at, created_at")
@@ -40,6 +45,75 @@ def file_type(body: bytes) -> str | None:
 
 def _ad(who_workspace: UUID, user_id: UUID, row_id: UUID) -> bytes:
     return crypto.bound_to("application_receipts", "body", who_workspace, user_id, row_id)
+
+
+def _answers_ad(workspace_id: UUID, user_id: UUID, row_id: UUID) -> bytes:
+    return crypto.bound_to(
+        "application_answers_prepared", "answers_enc", workspace_id, user_id, row_id
+    )
+
+
+async def save_answers_prepared(
+    conn: AsyncConnection,
+    kek: Kek,
+    who: Principal,
+    application_id: UUID,
+    answers: list[dict[str, Any]],
+    source: str,
+) -> None:
+    """Keeps the answers exactly as they were used, sealed with the person's key. Never edited."""
+    if not answers:
+        return
+    row_id = uuid7()
+    dek = await crypto.data_key(conn, kek, who.user_id)
+    body = json.dumps(answers, ensure_ascii=False).encode()
+    await conn.execute(
+        "INSERT INTO application_answers_prepared (id, workspace_id, user_id, application_id,"
+        " answers_enc, count, source) VALUES (%s, %s, %s, %s, %s, %s, %s)",
+        (
+            row_id,
+            who.workspace_id,
+            who.user_id,
+            application_id,
+            crypto.seal(dek, body, _answers_ad(who.workspace_id, who.user_id, row_id)),
+            len(answers),
+            source,
+        ),
+    )
+
+
+async def _open_answers(
+    conn: AsyncConnection, kek: Kek, who: Principal, application_id: UUID | None
+) -> list[dict[str, Any]]:
+    """The person's saved answers (one application, or all), opened, oldest first."""
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(
+            "SELECT id, application_id, answers_enc, source, prepared_at"
+            " FROM application_answers_prepared"
+            " WHERE workspace_id = %s AND user_id = %s"
+            " AND (%s::uuid IS NULL OR application_id = %s) ORDER BY prepared_at, id",
+            (who.workspace_id, who.user_id, application_id, application_id),
+        )
+        rows = await cur.fetchall()
+    if not rows:
+        return []
+    dek = await crypto.data_key(conn, kek, who.user_id)
+    return [
+        {
+            "id": row["id"],
+            "application_id": row["application_id"],
+            "source": row["source"],
+            "prepared_at": row["prepared_at"],
+            "answers": json.loads(
+                crypto.unseal(
+                    dek,
+                    bytes(row["answers_enc"]),
+                    _answers_ad(who.workspace_id, who.user_id, row["id"]),
+                )
+            ),
+        }
+        for row in rows
+    ]
 
 
 async def _check_application(conn: AsyncConnection, workspace_id: UUID, app_id: UUID) -> None:
@@ -206,7 +280,7 @@ async def add_file(
 
 
 async def list_receipts(
-    pool: AsyncConnectionPool, who: Principal, application_id: UUID
+    pool: AsyncConnectionPool, kek: Kek, who: Principal, application_id: UUID
 ) -> ReceiptListOut:
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         await _check_application(conn, who.workspace_id, application_id)
@@ -228,9 +302,21 @@ async def list_receipts(
                 (who.workspace_id, who.user_id, application_id),
             )
             mails = await cur.fetchall()
+        sent = await _open_answers(conn, kek, who, application_id)
     return ReceiptListOut(
         items=[ReceiptOut(**row) for row in rows],
         confirmation_mails=[ReceiptMailOut(**row) for row in mails],
+        answers_prepared=[
+            AnswerPreparedOut(
+                question=a["question"],
+                answer=a["answer"],
+                legal=a["legal"],
+                prepared_at=group["prepared_at"],
+                source=group["source"],
+            )
+            for group in sent
+            for a in group["answers"]
+        ],
     )
 
 
@@ -295,4 +381,22 @@ async def export_receipts(
         else:
             row["body_base64"] = base64.b64encode(body).decode()
         out.append(row)
+    for group in await _open_answers_for_export(pool, kek, who):
+        out.append(
+            {
+                "id": group["id"],
+                "application_id": group["application_id"],
+                "kind": "answers_prepared",
+                "source": group["source"],
+                "happened_at": group["prepared_at"],
+                "body": group["answers"],
+            }
+        )
     return out
+
+
+async def _open_answers_for_export(
+    pool: AsyncConnectionPool, kek: Kek, who: Principal
+) -> list[dict[str, Any]]:
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        return await _open_answers(conn, kek, who, None)

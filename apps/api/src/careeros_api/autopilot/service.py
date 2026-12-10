@@ -42,6 +42,7 @@ from careeros_api.platform.pagination import read_cursor, write_cursor
 from careeros_api.profile import default_preferences, legal_reconfirm
 from careeros_api.profile.schemas import FormQuestion
 from careeros_api.profile.service import match_answers
+from careeros_api.receipts.service import save_answers_prepared
 from careeros_api.tailor.versions import job_pins
 
 CAP_WINDOW = timedelta(hours=24)  # "a day" for the caps: any 24 hours, whatever the time zone
@@ -152,10 +153,23 @@ async def list_runs(
 
 
 async def change(
-    pool: AsyncConnectionPool, who: Principal, run_id: UUID, version: int, body: RunUpdateIn
+    pool: AsyncConnectionPool,
+    kek: Kek,
+    who: Principal,
+    run_id: UUID,
+    version: int,
+    body: RunUpdateIn,
 ) -> RunOut:
     """Only the person moves a run to submitted or skipped (their click); a closed run stays.
-    Submitted also moves the job's application to applied, in the same transaction."""
+    Submitted also moves the job's application to applied and keeps the answers the review shows
+    at that moment (sealed), in the same transaction."""
+    sent: list[ReviewAnswerOut] = []
+    if body.state == "submitted":
+        async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+            seen = await repo.run(conn, who.workspace_id, who.user_id, run_id)
+        if seen is None:
+            raise NotFoundError
+        sent = [a for a in await _review_answers(pool, kek, who, seen["job_id"]) if a.answer]
     if body.state == "submitted":
         reason = "You applied and marked it submitted."
     else:
@@ -171,7 +185,23 @@ async def change(
         skipped = (row["state"], row["reason"]) if body.state == "skipped" else None
         await repo.set_state(conn, who.workspace_id, run_id, body.state, reason, skipped)
         if body.state == "submitted":
-            await mark_applied(conn, who.workspace_id, who.user_id, row["job_id"])
+            application_id = await mark_applied(conn, who.workspace_id, who.user_id, row["job_id"])
+            await save_answers_prepared(
+                conn,
+                kek,
+                who,
+                application_id,
+                [
+                    {
+                        "question": REVIEW_QUESTIONS[a.key],
+                        "answer": a.answer,
+                        "key": a.key,
+                        "legal": a.legal,
+                    }
+                    for a in sent
+                ],
+                "review_queue",
+            )
         changed = await repo.run(conn, who.workspace_id, who.user_id, run_id)
     if changed is None:
         raise RuntimeError("run vanished during its update")
@@ -186,9 +216,20 @@ async def review(pool: AsyncConnectionPool, kek: Kek, who: Principal, run_id: UU
         upload = await repo.newest_resume(conn, who.workspace_id, who.user_id)
     if row is None:
         raise NotFoundError
+    return RunReviewOut(
+        run=_run(row),
+        resume=await _resume(pool, who, row["job_id"], upload),
+        answers=await _review_answers(pool, kek, who, row["job_id"]),
+        if_ignored=IF_IGNORED,
+    )
+
+
+async def _review_answers(
+    pool: AsyncConnectionPool, kek: Kek, who: Principal, job_id: UUID
+) -> list[ReviewAnswerOut]:
     questions = [FormQuestion(text=text) for text in REVIEW_QUESTIONS.values()]
-    matched = await match_answers(pool, kek, who, questions, row["job_id"])
-    answers = [
+    matched = await match_answers(pool, kek, who, questions, job_id)
+    return [
         ReviewAnswerOut(
             key=key,
             label=label,
@@ -199,12 +240,6 @@ async def review(pool: AsyncConnectionPool, kek: Kek, who: Principal, run_id: UU
         )
         for (key, label), item in zip(REVIEW_QUESTIONS.items(), matched.items, strict=True)
     ]
-    return RunReviewOut(
-        run=_run(row),
-        resume=await _resume(pool, who, row["job_id"], upload),
-        answers=answers,
-        if_ignored=IF_IGNORED,
-    )
 
 
 async def _resume(

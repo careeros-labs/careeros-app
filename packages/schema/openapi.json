@@ -226,6 +226,43 @@
         "title": "AnswerOut",
         "type": "object"
       },
+      "AnswerPreparedOut": {
+        "properties": {
+          "answer": {
+            "description": "As CareerOS prepared it at that click; never re-derived from the answer bank",
+            "title": "Answer",
+            "type": "string"
+          },
+          "legal": {
+            "title": "Legal",
+            "type": "boolean"
+          },
+          "prepared_at": {
+            "format": "date-time",
+            "title": "Prepared At",
+            "type": "string"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "source": {
+            "const": "review_queue",
+            "description": "Where the person marked it applied",
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "question",
+          "answer",
+          "legal",
+          "prepared_at",
+          "source"
+        ],
+        "title": "AnswerPreparedOut",
+        "type": "object"
+      },
       "ApplicationCreateIn": {
         "additionalProperties": false,
         "properties": {
@@ -13157,6 +13194,14 @@
       },
       "ReceiptListOut": {
         "properties": {
+          "answers_prepared": {
+            "description": "The answers CareerOS prepared, saved when the application was marked applied in the review queue; empty when none were saved (a plain stage move saves none)",
+            "items": {
+              "$ref": "#/components/schemas/AnswerPreparedOut"
+            },
+            "title": "Answers Prepared",
+            "type": "array"
+          },
           "confirmation_mails": {
             "description": "Kept confirmation mail linked to this application, newest first; gone once the mail is deleted",
             "items": {
@@ -13176,7 +13221,8 @@
         },
         "required": [
           "items",
-          "confirmation_mails"
+          "confirmation_mails",
+          "answers_prepared"
         ],
         "title": "ReceiptListOut",
         "type": "object"

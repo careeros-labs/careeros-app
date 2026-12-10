@@ -104,7 +104,7 @@ async def update_run(
     Submitted also moves the job's application to applied (made if missing; a saved one moves,
     applied or any later stage stays). 409 run_closed when it is already submitted or skipped."""
     changed = await service.change(
-        request.app.state.pool, who, run_id, required_version(if_match), body
+        request.app.state.pool, request.app.state.kek, who, run_id, required_version(if_match), body
     )
     response.headers["ETag"] = f'"{changed.version}"'
     return changed

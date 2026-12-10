@@ -103,6 +103,7 @@ EXPORTED = {
     "status_dates": "work_permits",
     "status_unemployment": "work_permits",
     "application_receipts": "receipts",
+    "application_answers_prepared": "receipts",
     "channel_plans": "channel_plans",
     "evidence": "evidence",
     "resume_engagements": "resume_engagements",
