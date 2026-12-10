@@ -170,6 +170,16 @@ async def re_enrich(conn: AsyncConnection, limit: int, at: datetime) -> int:
     return written
 
 
+async def mark_board_seen(conn: AsyncConnection, board_id: UUID, seen_at: datetime) -> int:
+    """The board answered that nothing changed: every job it still lists was seen in this read."""
+    cur = await conn.execute(
+        "UPDATE jobs SET last_seen_at = %s"
+        " WHERE board_id = %s AND status = 'active' AND owner_workspace_id IS NULL",
+        (seen_at, board_id),
+    )
+    return cur.rowcount
+
+
 async def mark_seen(
     conn: AsyncConnection, source: str, source_job_ids: Sequence[str], seen_at: datetime
 ) -> None:
