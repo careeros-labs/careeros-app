@@ -68,6 +68,7 @@ import {
   CONTRACT_JOB,
   JOB_RUBRIC,
   JOBS as TEST_JOBS,
+  LIKELY_FIRST_COPY,
   makeJob,
   rubricFor,
   searchPage,
@@ -473,6 +474,8 @@ export const worker = setupWorker(
     const job = JOBS.find((j) => j.id === params.jobId);
     return HttpResponse.json(job ? rubricFor(job) : JOB_RUBRIC);
   }),
+  // Shown only for a job with other copies of its opening.
+  http.get("/api/v1/jobs/:jobId/likely-first-copy", () => HttpResponse.json(LIKELY_FIRST_COPY)),
   http.get("/api/v1/jobs/:jobId", ({ params }) => {
     const job = JOBS.find((j) => j.id === params.jobId);
     return job

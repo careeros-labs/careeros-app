@@ -3825,6 +3825,44 @@ export interface OfferPatch {
   vendor_chain?: string[] | null;
 }
 
+export interface OpeningOriginCopyOut {
+  arrived_at: string;
+  job_id: string;
+  /** The vendor's name as its mail gave it */
+  vendor: string | null;
+}
+
+export type OpeningOriginRateOutTaxTerm = typeof OpeningOriginRateOutTaxTerm[keyof typeof OpeningOriginRateOutTaxTerm];
+
+
+export const OpeningOriginRateOutTaxTerm = {
+  w2: 'w2',
+  c2c: 'c2c',
+  NUMBER_1099: '1099',
+} as const;
+
+/**
+ * The highest hourly rate one vendor stated for this tax term. Never a client bill rate.
+ */
+export interface OpeningOriginRateOut {
+  amount: string;
+  currency: string;
+  tax_term: OpeningOriginRateOutTaxTerm;
+  vendor: string | null;
+}
+
+export interface OpeningOriginOut {
+  /** Vendor copies of this opening compared; under 2: nothing shown */
+  copies: number;
+  /** The highest hourly rate seen per tax term and currency (W2 and C2C are never compared); not the client's bill rate, which is likely higher */
+  highest_rates: OpeningOriginRateOut[];
+  /** The copy likely closest to the client (a guess); null when the signals disagree, tie or are too weak */
+  likely_first: OpeningOriginCopyOut | null;
+  note: string;
+  /** Plain reasons for the guess, e.g. "arrived first" */
+  reasons: string[];
+}
+
 export type PassInReason = typeof PassInReason[keyof typeof PassInReason] | null;
 
 
@@ -17118,6 +17156,130 @@ export const useWriteCoverLetter = <TError = ErrorOut,
       > => {
       return useMutation(getWriteCoverLetterMutationOptions(options), queryClient);
     }
+
+export const getGetLikelyFirstCopyUrl = (jobId: string,) => {
+
+
+
+
+  return `/api/v1/jobs/${jobId}/likely-first-copy`
+}
+
+/**
+ * Of the vendor copies of this job's opening, the one likely closest to the client (a guess
+ * from arrival time, the text other copies repeat and the highest rate per tax term), with plain
+ * reasons. Rules only, no AI; null when the signals disagree or are too weak.
+ * @summary Get Likely First Copy
+ */
+export const getLikelyFirstCopy = async (jobId: string, options?: Parameters<typeof apiFetch>[1]): Promise<OpeningOriginOut> => {
+
+  return apiFetch<OpeningOriginOut>(getGetLikelyFirstCopyUrl(jobId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetLikelyFirstCopyQueryKey = (jobId: string,) => {
+    return [
+    `/api/v1/jobs/${jobId}/likely-first-copy`
+    ] as const;
+    }
+
+
+export const getGetLikelyFirstCopyQueryOptions = <TData = Awaited<ReturnType<typeof getLikelyFirstCopy>>, TError = ErrorOut | HTTPValidationError>(jobId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLikelyFirstCopy>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetLikelyFirstCopyQueryKey(jobId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getLikelyFirstCopy>>> = ({ signal }) => getLikelyFirstCopy(jobId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: jobId !== null && jobId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getLikelyFirstCopy>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetLikelyFirstCopyQueryResult = NonNullable<Awaited<ReturnType<typeof getLikelyFirstCopy>>>
+export type GetLikelyFirstCopyQueryError = ErrorOut | HTTPValidationError
+
+
+/**
+ * Of the vendor copies of this job's opening, the one likely closest to the client (a guess
+ * from arrival time, the text other copies repeat and the highest rate per tax term), with plain
+ * reasons. Rules only, no AI; null when the signals disagree or are too weak.
+ * @summary Get Likely First Copy
+ */
+export function useGetLikelyFirstCopy<TData = Awaited<ReturnType<typeof getLikelyFirstCopy>>, TError = ErrorOut | HTTPValidationError>(
+ jobId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLikelyFirstCopy>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getLikelyFirstCopy>>,
+          TError,
+          Awaited<ReturnType<typeof getLikelyFirstCopy>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Of the vendor copies of this job's opening, the one likely closest to the client (a guess
+ * from arrival time, the text other copies repeat and the highest rate per tax term), with plain
+ * reasons. Rules only, no AI; null when the signals disagree or are too weak.
+ * @summary Get Likely First Copy
+ */
+export function useGetLikelyFirstCopy<TData = Awaited<ReturnType<typeof getLikelyFirstCopy>>, TError = ErrorOut | HTTPValidationError>(
+ jobId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLikelyFirstCopy>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getLikelyFirstCopy>>,
+          TError,
+          Awaited<ReturnType<typeof getLikelyFirstCopy>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Of the vendor copies of this job's opening, the one likely closest to the client (a guess
+ * from arrival time, the text other copies repeat and the highest rate per tax term), with plain
+ * reasons. Rules only, no AI; null when the signals disagree or are too weak.
+ * @summary Get Likely First Copy
+ */
+export function useGetLikelyFirstCopy<TData = Awaited<ReturnType<typeof getLikelyFirstCopy>>, TError = ErrorOut | HTTPValidationError>(
+ jobId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLikelyFirstCopy>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Of the vendor copies of this job's opening, the one likely closest to the client (a guess
+ * from arrival time, the text other copies repeat and the highest rate per tax term), with plain
+ * reasons. Rules only, no AI; null when the signals disagree or are too weak.
+ * @summary Get Likely First Copy
+ */
+export function useGetLikelyFirstCopy<TData = Awaited<ReturnType<typeof getLikelyFirstCopy>>, TError = ErrorOut | HTTPValidationError>(
+ jobId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLikelyFirstCopy>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetLikelyFirstCopyQueryOptions(jobId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getUnpassJobUrl = (jobId: string,) => {
 

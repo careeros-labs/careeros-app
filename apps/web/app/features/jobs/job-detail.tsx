@@ -23,6 +23,7 @@ import { JobRubric } from "./job-rubric";
 import { WarningList } from "./job-warnings";
 import { SkillCoverage } from "./skill-coverage";
 import { KnowYourRights } from "./know-your-rights";
+import { LikelyFirstCopy } from "./likely-first-copy";
 import { HowWeEstimate, RateEstimate } from "./rate-estimate";
 import { PassButton } from "./pass-button";
 import { SameOpening } from "./same-opening";
@@ -187,6 +188,9 @@ export function JobDetail({ jobId, listHref, focusRef }: JobDetailProps) {
       <JobRubric key={job.id} jobId={job.id} />
       <ContractFacts job={job} />
       <SameOpening job={job} now={now} />
+      {(job.same_opening?.length || (job.from_mail?.vendors ?? 0) >= 2) && (
+        <LikelyFirstCopy jobId={job.id} />
+      )}
       <WorkAuthorization facts={job.work_authorization} />
       <section aria-labelledby="job-description">
         <h3 id="job-description" className="mb-2 font-semibold">

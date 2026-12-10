@@ -126,6 +126,10 @@ export const server = setupServer(
   http.get("/api/v1/jobs/:jobId/rubric", () =>
     HttpResponse.json({ role: null, priorities: [], note: "Rules only." }),
   ),
+  // Fewer than two vendor copies to compare, unless a test says otherwise.
+  http.get("/api/v1/jobs/:jobId/likely-first-copy", () =>
+    HttpResponse.json({ copies: 0, likely_first: null, reasons: [], highest_rates: [], note: "" }),
+  ),
   // No project briefs yet, unless a test says otherwise.
   http.get("/api/v1/projects/briefs", () => HttpResponse.json({ items: [] })),
   // No stories and no tracked jobs yet, unless a test says otherwise.
