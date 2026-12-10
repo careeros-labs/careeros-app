@@ -18,7 +18,7 @@ CREATE TABLE availability_windows (
   workspace_id uuid NOT NULL REFERENCES workspaces ON DELETE CASCADE,
   user_id uuid NOT NULL REFERENCES users ON DELETE CASCADE,
   time_zone text NOT NULL CHECK (length(time_zone) BETWEEN 1 AND 64),
-  weekday smallint CHECK (weekday BETWEEN 0 AND 6),
+  weekday bigint CHECK (weekday BETWEEN 0 AND 6),
   on_date date,
   starts time NOT NULL,
   ends time NOT NULL,
