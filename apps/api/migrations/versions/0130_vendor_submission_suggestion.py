@@ -6,7 +6,7 @@ the allowed values of mail_suggestions.proposed_stage grow; no data changes.
 from alembic import op
 
 revision = "0130"
-down_revision = "0123"
+down_revision = "0127"
 
 SQL = """
 SET LOCAL lock_timeout = '5s';
