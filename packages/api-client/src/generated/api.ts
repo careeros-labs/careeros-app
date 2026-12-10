@@ -2601,7 +2601,7 @@ export interface MailCategoryAccuracy {
 export interface MailAccuracyOut {
   /** The categories that can move a stage on their own: receipt, interview, offer, rejection */
   categories: MailCategoryAccuracy[];
-  /** Made-up test mails in all, written without reading the rules */
+  /** Made-up test mails in all, written without reading the rules and never used to fix them. 0 while that blind set is not written yet: nothing moves on its own */
   mails: number;
 }
 
