@@ -235,11 +235,12 @@ def test_the_migration_stops_on_an_existing_row_under_another_persons_parent(adm
                 " VALUES (%s, %s, %s, '2026-01-05', 8)",
                 (ws, b, contract),
             )
+        # Up to 0163 itself, the migration this checks: a later one may add tables of its own.
         with pytest.raises(Exception, match="point at another person"):
-            command.upgrade(cfg, "head")
+            command.upgrade(cfg, "0163")
         with psycopg.connect(url, autocommit=True) as c:
             c.execute("DELETE FROM timesheets")
-        command.upgrade(cfg, "head")
+        command.upgrade(cfg, "0163")
         with psycopg.connect(url, autocommit=True) as c:
             assert c.execute(forced).fetchall() == before
     finally:

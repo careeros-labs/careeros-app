@@ -43,6 +43,7 @@ from careeros_api.linkedin.router import router as linkedin_router
 from careeros_api.live.router import router as live_router
 from careeros_api.live.service import Hub
 from careeros_api.mail.router import router as mail_router
+from careeros_api.matching.eligibility import rules as eligibility_rules
 from careeros_api.network.router import router as vendors_router
 from careeros_api.offers.invoice_router import router as invoices_router
 from careeros_api.offers.router import contracts_router, offers_router, reminders_router
@@ -66,6 +67,7 @@ from careeros_api.settings import Settings, get_settings
 from careeros_api.signals.router import router as signals_router
 from careeros_api.sources.router import admin_router
 from careeros_api.sources.router import router as sources_router
+from careeros_api.status.clocks import check_rules as check_clocks
 from careeros_api.status.router import router as status_router
 from careeros_api.storycheck.router import router as story_check_router
 from careeros_api.support_tickets.router import router as support_router
@@ -122,6 +124,9 @@ def create_app(
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.settings = settings
+        # Work-status rules: the released files only, each number set by one rule in force.
+        check_clocks()
+        eligibility_rules()
         if settings.secret_key is None and settings.env != "dev":
             raise RuntimeError("CAREEROS_SECRET_KEY must be set outside dev.")
         if settings.secret_key is None:

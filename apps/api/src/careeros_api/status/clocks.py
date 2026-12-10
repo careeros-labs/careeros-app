@@ -18,6 +18,7 @@ from careeros_api.platform import crypto, legal_log
 from careeros_api.platform.crypto import Kek
 from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.errors import ConsentRequiredError, NotFoundError
+from careeros_api.platform.rules_release import NOT_REVIEWED, released_text, reviewed
 from careeros_api.profile import own_preferences
 from careeros_api.status.grace import grace
 from careeros_api.status.schemas import (
@@ -36,8 +37,15 @@ STATES = frozenset({"in_force", "proposed", "final_not_in_force", "court_blocked
 
 @cache
 def rules() -> dict[str, Any]:
-    data: dict[str, Any] = json.loads(RULES_FILE.read_text())
+    data: dict[str, Any] = json.loads(released_text(RULES_FILE))
     return data
+
+
+def check_rules() -> None:
+    """At start-up: the file is the released one and each number has exactly one rule in force,
+    so a bad deploy fails before it serves, not on someone's status page."""
+    for name in ("h1b_grace_days", "opt_unemployment_days", "stem_unemployment_days"):
+        in_force_value(rules()["rules"], name)
 
 
 def in_force_value(entries: list[dict[str, Any]], name: str) -> Any:
@@ -124,6 +132,7 @@ async def status(pool: AsyncConnectionPool, kek: Kek, who: Principal) -> StatusO
         clocks = await _opened(conn, kek, who, await _rows(conn, who))
         unemployment = await _unemployment(conn, kek, who, {c.kind: c.ends_on for c in clocks})
         prefs = await own_preferences(conn, kek, who)
+        lawyer_checked = await reviewed(conn, RULES_FILE.name)
     h1b = None
     if prefs and prefs.work_status == "h1b" and prefs.h1b_last_work_day:
         rule = rules()["h1b_grace"]
@@ -139,7 +148,7 @@ async def status(pool: AsyncConnectionPool, kek: Kek, who: Principal) -> StatusO
         clocks=clocks,
         checked=checked,
         rules_may_have_changed=rules_may_have_changed(checked, datetime.now(UTC).date()),
-        note=rules()["note"],
+        note=rules()["note"] if lawyer_checked else f"{rules()['note']} {NOT_REVIEWED}",
         unemployment=unemployment,
         h1b_grace=h1b,
     )

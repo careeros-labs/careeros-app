@@ -41,6 +41,7 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
                 "award_signals",
                 "employer_lca_years",
                 "lca_loads",
+                "rules_release",
             )
         },
         # Private jobs only: row-level security limits inserts to the request's own workspace,
