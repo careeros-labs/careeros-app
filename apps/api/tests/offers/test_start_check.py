@@ -246,6 +246,79 @@ async def test_h7_a_teammate_cannot_read_the_ticks_as_the_app_role(
             )
 
 
+@pytest.mark.anyio
+async def test_h7_a_teammates_hidden_row_never_blocks_the_owners_tick(
+    app_pool: AsyncConnectionPool,
+    team: tuple[str, str],  # noqa: F811
+) -> None:
+    asha, sam = team
+    with signed_in_client(asha) as client:
+        made = accept(client)
+        _, workspace_id = me(client)
+        with signed_in_client(sam) as other:
+            sam_id, _ = me(other)
+        # Sam writes rows on Asha's contract in his own name, straight to the table.
+        async with scoped_tx(app_pool, user_id=sam_id, workspace_id=workspace_id) as conn:
+            for step in ("equipment", "background_check"):
+                await conn.execute(
+                    "INSERT INTO contract_start_steps (workspace_id, user_id, contract_id, step)"
+                    " VALUES (%s, %s, %s, %s)",
+                    (workspace_id, sam_id, made["id"], step),
+                )
+        ticked = tick(client, made["id"], "equipment")
+        unticked = tick(client, made["id"], "equipment", on=False)
+    done = {s["key"]: s["done_at"] is not None for s in ticked["steps"]}
+    assert done == {"background_check": False, "work_order": False, "equipment": True,
+                    "start_confirmed": False}  # fmt: skip
+    assert all(s["done_at"] is None for s in unticked["steps"])
+
+
+def test_n12_it_also_ends_14_days_after_the_start_date(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    now = datetime.now(UTC)
+    today = now.date()
+    with signed_in_client(someone("arjun")) as client:
+        made = accept(client)
+        offer = client.post(
+            "/api/v1/offers",
+            json={"tax_term": "c2c", "rate_amount": "85", "start_date": None},
+        ).json()
+        starts = client.post(
+            f"/api/v1/offers/{offer['id']}/accept",
+            json={
+                "start_date": (today + timedelta(days=10)).isoformat(),
+                "end_date": (today + timedelta(days=200)).isoformat(),
+            },
+            headers={"Idempotency-Key": str(uuid7())},
+        ).json()
+        monkeypatch.setattr(start_check, "utc_now", lambda: now + timedelta(days=24))
+        day_14 = check(client, starts["id"])  # started 14 days ago: still on
+        no_dates = check(client, made["id"])  # no start date: only a timesheet ends it
+        monkeypatch.setattr(start_check, "utc_now", lambda: now + timedelta(days=25))
+        day_15 = check(client, starts["id"])
+    assert (day_14["active"], no_dates["active"]) == (True, True)
+    assert (day_15["active"], day_15["steps"], day_15["vendors"]) == (False, [], [])
+
+
+def test_n12_it_also_ends_when_the_end_date_has_passed(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    now = datetime.now(UTC)
+    with signed_in_client(someone("sam")) as client:
+        offer = client.post("/api/v1/offers", json={"tax_term": "c2c", "rate_amount": "85"}).json()
+        made = client.post(
+            f"/api/v1/offers/{offer['id']}/accept",
+            json={"end_date": (now.date() + timedelta(days=5)).isoformat()},
+            headers={"Idempotency-Key": str(uuid7())},
+        ).json()
+        monkeypatch.setattr(start_check, "utc_now", lambda: now + timedelta(days=5))
+        last_day = check(client, made["id"])
+        monkeypatch.setattr(start_check, "utc_now", lambda: now + timedelta(days=6))
+        after = check(client, made["id"])
+    assert (last_day["active"], after["active"]) == (True, False)
+
+
 def test_n12_the_ticks_go_with_an_undone_accept(world: World, admin_db: str) -> None:
     with signed_in_client(someone("lina")) as client:
         made = accept(client)

@@ -24,7 +24,8 @@ CREATE TABLE contract_start_steps (
   workspace_id uuid NOT NULL REFERENCES workspaces ON DELETE CASCADE,
   user_id uuid NOT NULL REFERENCES users ON DELETE CASCADE,
   done_at timestamptz NOT NULL DEFAULT now(),
-  PRIMARY KEY (contract_id, step),
+  -- user_id in the key: a teammate's hidden row must never block the owner's own tick.
+  PRIMARY KEY (contract_id, user_id, step),
   -- Foreign keys ignore row-level security: the pair keeps a tick on its own workspace's contract.
   FOREIGN KEY (contract_id, workspace_id) REFERENCES contracts (id, workspace_id)
     ON DELETE CASCADE

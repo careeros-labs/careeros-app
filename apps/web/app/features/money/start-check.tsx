@@ -5,6 +5,7 @@ import {
   useTickContractStartStep,
   useUntickContractStartStep,
 } from "@careeros/api-client";
+import { useState } from "react";
 import { Link } from "react-router";
 
 import { LoadError } from "../../lib/load-error";
@@ -14,7 +15,15 @@ import { useReloadMoney } from "./words";
 const box = "flex flex-col gap-3 rounded-2xl border border-line p-4";
 const linkButton = "self-start text-small text-primary underline";
 
-function Step({ step, onTick }: { step: StartCheckStepOut; onTick: () => void }) {
+function Step({
+  step,
+  saving,
+  onTick,
+}: {
+  step: StartCheckStepOut;
+  saving: boolean;
+  onTick: () => void;
+}) {
   const id = `start-${step.key}`;
   return (
     <li className="flex gap-2">
@@ -22,6 +31,7 @@ function Step({ step, onTick }: { step: StartCheckStepOut; onTick: () => void })
         id={id}
         type="checkbox"
         checked={step.done_at !== null}
+        disabled={saving}
         onChange={onTick}
         className="mt-1"
       />
@@ -53,6 +63,9 @@ export function StartCheck({ contractId }: { contractId: string }) {
   const tick = useTickContractStartStep(done);
   const untick = useUntickContractStartStep(done);
   const turn = usePutStartCheckSwitch(done);
+  // Set at once (isPending turns true a moment later), and cleared only after the reload that
+  // onSettled returns: a second click before then would send the opposite change.
+  const [saving, setSaving] = useState<string[]>([]);
   if (check.isPending) return <div aria-hidden="true" className="h-16 rounded-card bg-soft" />;
   if (check.isError) {
     return (
@@ -87,9 +100,14 @@ export function StartCheck({ contractId }: { contractId: string }) {
           <Step
             key={step.key}
             step={step}
-            onTick={() =>
-              (step.done_at === null ? tick : untick).mutate({ contractId, step: step.key })
-            }
+            saving={saving.includes(step.key)}
+            onTick={() => {
+              setSaving((now) => [...now, step.key]);
+              (step.done_at === null ? tick : untick).mutate(
+                { contractId, step: step.key },
+                { onSettled: () => setSaving((now) => now.filter((k) => k !== step.key)) },
+              );
+            }}
           />
         ))}
       </ul>

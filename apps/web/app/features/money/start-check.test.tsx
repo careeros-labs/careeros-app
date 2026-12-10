@@ -38,6 +38,24 @@ describe("Between offer and start", () => {
     await waitFor(() => expect((step as HTMLInputElement).checked).toBe(false));
   });
 
+  it("waits for a save before the same step can change again", async () => {
+    const api = open();
+    const sent: string[] = [];
+    server.events.on("request:start", ({ request }) => {
+      if (request.url.includes("/start-check/")) sent.push(request.method);
+    });
+    const box = await screen.findByRole("region", { name: "Between offer and start" });
+    const step = within(box).getByRole("checkbox", { name: "Work order or contract signed" });
+    fireEvent.click(step);
+    expect((step as HTMLInputElement).disabled).toBe(true);
+    fireEvent.click(step);
+    await waitFor(() => expect((step as HTMLInputElement).checked).toBe(true));
+    await waitFor(() => expect((step as HTMLInputElement).disabled).toBe(false));
+    server.events.removeAllListeners();
+    expect(sent).toEqual(["PUT"]);
+    expect(api.startSwitch.on).toBe(true);
+  });
+
   it("marks a quiet step calmly", async () => {
     const api = open();
     const id = makeContract().id;

@@ -19,6 +19,8 @@ from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.errors import NotFoundError
 
 QUIET = timedelta(days=5)
+# Timesheets are optional: without one, the check still ends 14 days after the start date.
+STARTED = timedelta(days=14)
 WARM_MOST = 3
 Step = Literal["background_check", "work_order", "equipment", "start_confirmed"]
 # The same shape as the runway steps: a title, one plain why, and the screen that does it.
@@ -52,7 +54,8 @@ class StartCheckOut(BaseModel):
     contract_id: UUID
     on: bool = Field(description="The person's switch; off hides the whole check")
     active: bool = Field(
-        description="On, the contract is running, and no timesheet is approved yet"
+        description="On, the contract is running, no timesheet is approved yet, the start date"
+        " is at most 14 days ago and the end date has not passed"
     )
     steps: list[StartCheckStepOut] = Field(description="Empty when not active")
     vendors: list[WarmContactOut] = Field(
@@ -81,7 +84,7 @@ async def _one(
 async def _contract(conn: AsyncConnection, who: Principal, contract_id: UUID) -> dict[str, Any]:
     row = await _one(
         conn,
-        "SELECT id, offer_id, client, vendor_chain, status, created_at,"
+        "SELECT id, offer_id, client, vendor_chain, status, created_at, start_date, end_date,"
         " EXISTS (SELECT 1 FROM timesheets t WHERE t.workspace_id = c.workspace_id"
         "   AND t.contract_id = c.id AND t.approved_on IS NOT NULL) AS approved,"
         " NOT EXISTS (SELECT 1 FROM start_check_off o WHERE o.workspace_id = c.workspace_id"
@@ -106,13 +109,17 @@ async def _ticks(conn: AsyncConnection, who: Principal, contract_id: UUID) -> di
 
 async def _read(conn: AsyncConnection, who: Principal, contract_id: UUID) -> StartCheckOut:
     c = await _contract(conn, who, contract_id)
-    active = c["switched_on"] and c["status"] in ("active", "extended") and not c["approved"]
+    now = utc_now()
+    started = c["start_date"] is not None and now.date() - c["start_date"] > STARTED
+    ended = c["end_date"] is not None and c["end_date"] < now.date()
+    running = c["status"] in ("active", "extended") and not (started or ended)
+    active = c["switched_on"] and running and not c["approved"]
     if not active:
         return StartCheckOut(
             contract_id=contract_id, on=c["switched_on"], active=False, steps=[], vendors=[]
         )
     done = await _ticks(conn, who, contract_id)
-    quiet = utc_now() - max([c["created_at"], *done.values()]) >= QUIET
+    quiet = now - max([c["created_at"], *done.values()]) >= QUIET
     own = frozenset(norm_company(f) for f in [c["client"] or "", *c["vendor_chain"]]) - {""}
     leads = [x for x in await choose(conn, who, c, own) if x.caution is None][:WARM_MOST]
     return StartCheckOut(

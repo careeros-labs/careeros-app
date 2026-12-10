@@ -5619,7 +5619,7 @@ export interface WarmContactOut {
 }
 
 export interface StartCheckOut {
-  /** On, the contract is running, and no timesheet is approved yet */
+  /** On, the contract is running, no timesheet is approved yet, the start date is at most 14 days ago and the end date has not passed */
   active: boolean;
   contract_id: string;
   /** The person's switch; off hides the whole check */
