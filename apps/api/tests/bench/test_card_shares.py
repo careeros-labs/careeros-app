@@ -75,6 +75,56 @@ def test_co_prof_09_after_14_quiet_days_sharing_waits_for_a_check_in(
     assert [i["grantee"] for i in after["items"]] == ["Apex Staffing"]  # the check-in is no share
 
 
+def _away(admin_db: str, email: str, days: float) -> None:
+    """Every session and card record of this person happened `days` ago (sessions last 14 idle
+    days, so coming back after that is a new sign-in, as here)."""
+    ago = datetime.now(UTC) - timedelta(days=days)
+    with psycopg.connect(admin_db, autocommit=True) as conn:
+        conn.execute(
+            "UPDATE sessions SET created_at = %s, last_seen_at = %s"
+            " WHERE user_id = (SELECT id FROM users WHERE email = %s)",
+            (ago, ago, email),
+        )
+        conn.execute(
+            "UPDATE consents SET granted_at = %s"
+            " WHERE user_id = (SELECT id FROM users WHERE email = %s)"
+            " AND data_kind IN ('submit_card', 'job_search')",
+            (ago, email),
+        )
+
+
+def test_co_prof_09_someone_back_after_15_days_is_asked_even_without_shares(
+    admin_db: str, world: World
+) -> None:
+    email = fresh_email()
+    with signed_in_client(email) as client:
+        assert client.get(URL).json()["still_looking_needed"] is False
+    _away(admin_db, email, 15)
+    with signed_in_client(email) as back:
+        due = back.get(URL).json()
+        refused = back.post(URL, json=SHARE)
+        back.post(f"{URL}/still-looking")
+        after = back.get(URL).json()
+    assert due["still_looking_needed"] is True
+    assert refused.status_code == 409
+    assert after["still_looking_needed"] is False
+
+
+def test_co_prof_09_someone_active_yesterday_is_not_asked(admin_db: str, world: World) -> None:
+    email = fresh_email()
+    with signed_in_client(email) as client:
+        client.post(URL, json=SHARE)
+    _away(admin_db, email, 15)  # the share is 15 days old ...
+    with psycopg.connect(admin_db, autocommit=True) as conn:
+        conn.execute(  # ... but the app was used yesterday
+            "UPDATE sessions SET last_seen_at = now() - interval '1 day'"
+            " WHERE user_id = (SELECT id FROM users WHERE email = %s)",
+            (email,),
+        )
+    with signed_in_client(email) as back:
+        assert back.get(URL).json()["still_looking_needed"] is False
+
+
 def test_co_prof_09_a_new_person_shares_without_a_check_in(world: World) -> None:
     with signed_in_client(fresh_email()) as client:
         first = client.get(URL).json()

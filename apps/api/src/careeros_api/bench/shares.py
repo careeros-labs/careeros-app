@@ -4,7 +4,7 @@ record is append-only (CO-PRIV-01: the app may never change a row), so withdrawi
 row that names the share it withdraws. After 14 days with no share and no "still looking" answer,
 sharing waits for that answer (LinkedIn likewise drops a stale "Open to Work")."""
 
-from datetime import UTC, datetime, timedelta
+from datetime import timedelta
 from typing import Any, cast
 from uuid import UUID
 
@@ -49,14 +49,23 @@ def _out(row: Any) -> ShareOut:
 
 
 async def _needed(conn: AsyncConnection, who: Principal) -> bool:
+    """CO-PROF-09: 14 days with no activity before this visit. Every request moves this session's
+    last_seen_at to now, so this session counts from when it started; a session idles out after
+    14 days (identity IDLE), so someone back after 14+ days is in a new one. Activity is any other
+    session's last use, a card share or a "still looking" answer. Nobody new is ever asked."""
     cur = await conn.execute(
-        f"SELECT max(granted_at) FROM consents WHERE user_id = %s"  # noqa: S608 (fixed text)
-        f" AND (({_SHARE}) OR ({_CHECK_IN}))",
-        (who.user_id,),
+        "SELECT coalesce((SELECT created_at FROM sessions WHERE id = %s), now()),"  # noqa: S608
+        " (SELECT max(last_seen_at) FROM sessions WHERE user_id = %s AND id <> %s),"
+        " (SELECT max(granted_at) FROM consents WHERE user_id = %s"
+        f" AND (({_SHARE}) OR ({_CHECK_IN})))",
+        (who.session_hash, who.user_id, who.session_hash, who.user_id),
     )
     row = await cur.fetchone()
-    last = row[0] if row else None
-    return last is not None and last < datetime.now(UTC) - QUIET
+    if row is None:
+        return False
+    started, other_sessions, card = row
+    last = max((t for t in (other_sessions, card) if t is not None), default=None)
+    return last is not None and last < started - QUIET
 
 
 async def shares(pool: AsyncConnectionPool, who: Principal) -> ShareListOut:
