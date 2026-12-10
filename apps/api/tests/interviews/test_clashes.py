@@ -1,5 +1,6 @@
 """Two rounds of one person at overlapping times: saved anyway, each listing the other."""
 
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
@@ -14,8 +15,12 @@ from tests.today.test_today import fresh_email
 
 pytestmark = pytest.mark.anyio
 
-# 10:00-11:00 in Chicago (UTC-5 in June) = 15:00-16:00 UTC. Dates no other test uses.
-FIRST = {"starts_at": "2028-06-13T10:00:00-05:00", "ends_at": "2028-06-13T11:00:00-05:00"}
+# Tests that read the upcoming list need days that stay ahead: about 400 days from now. The written
+# offsets fix the instant on any date: 10:00-05:00 is 15:00 UTC.
+AHEAD = (datetime.now(UTC) + timedelta(days=400)).date()
+DAY, NEXT_DAY = AHEAD.isoformat(), (AHEAD + timedelta(days=1)).isoformat()
+# 10:00-11:00 at UTC-5 = 15:00-16:00 UTC.
+FIRST = {"starts_at": f"{DAY}T10:00:00-05:00", "ends_at": f"{DAY}T11:00:00-05:00"}
 
 
 def clash_ids(round_out: dict[str, Any]) -> list[str]:
@@ -39,8 +44,8 @@ async def test_g1_an_overlapping_round_is_saved_with_the_clash_on_both(
             client,
             two["id"],
             round_type="client_technical",
-            starts_at="2028-06-13T11:30:00-04:00",
-            ends_at="2028-06-13T12:30:00-04:00",
+            starts_at=f"{DAY}T11:30:00-04:00",
+            ends_at=f"{DAY}T12:30:00-04:00",
         )
         first_now = read(client, first["id"])
         listed = client.get(f"/api/v1/applications/{one['id']}/rounds").json()["items"]
@@ -174,10 +179,10 @@ async def test_g1_29_minutes_between_rounds_is_too_close(
         first = add(
             client,
             one["id"],
-            starts_at="2028-07-12T10:00:00-05:00",
-            ends_at="2028-07-12T11:00:00-05:00",
+            starts_at=f"{NEXT_DAY}T10:00:00-05:00",
+            ends_at=f"{NEXT_DAY}T11:00:00-05:00",
         )
-        near = add(client, two["id"], starts_at="2028-07-12T11:29:00-05:00", ends_at=None)
+        near = add(client, two["id"], starts_at=f"{NEXT_DAY}T11:29:00-05:00", ends_at=None)
         upcoming = client.get("/api/v1/interviews", params={"limit": 100}).json()["items"]
     assert too_close_ids(near) == [first["id"]]
     assert too_close_ids(next(r for r in upcoming if r["id"] == first["id"])) == [near["id"]]
