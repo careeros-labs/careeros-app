@@ -24,7 +24,7 @@ PolicyNumber = Annotated[
 Limit = Annotated[Decimal, Field(gt=0, le=100_000_000, decimal_places=2)]
 
 
-class PolicyIn(BaseModel):
+class InsurancePolicyIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     kind: InsuranceKind
     insurer: Insurer
@@ -33,7 +33,7 @@ class PolicyIn(BaseModel):
     expires_on: date
 
 
-class PolicyPatch(BaseModel):
+class InsurancePolicyPatch(BaseModel):
     """Send only what changes; null clears the policy number."""
 
     model_config = ConfigDict(extra="forbid")
@@ -43,7 +43,7 @@ class PolicyPatch(BaseModel):
     expires_on: date | None = None
 
 
-class PolicyOut(BaseModel):
+class InsurancePolicyOut(BaseModel):
     id: UUID
     kind: InsuranceKind
     insurer: str
@@ -58,25 +58,27 @@ class PolicyOut(BaseModel):
     created_at: datetime
 
 
-class PolicyListOut(BaseModel):
-    items: list[PolicyOut] = Field(description="Soonest expiry first")
+class InsurancePolicyListOut(BaseModel):
+    items: list[InsurancePolicyOut] = Field(description="Soonest expiry first")
 
 
-class RequirementIn(BaseModel):
+class InsuranceRequirementIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     kind: InsuranceKind
     minimum_amount: Limit = Field(description="The cover per claim the client or vendor asks for")
 
 
-class RequirementOut(BaseModel):
+class InsuranceRequirementOut(BaseModel):
     id: UUID
     kind: InsuranceKind
     minimum_amount: Decimal
     status: RequirementStatus
-    policy: PolicyOut | None = Field(description="Your policy of this kind that covers it best")
+    policy: InsurancePolicyOut | None = Field(
+        description="Your policy of this kind that covers it best"
+    )
     message: str
 
 
 class ContractInsuranceOut(BaseModel):
     contract_id: UUID
-    requirements: list[RequirementOut]
+    requirements: list[InsuranceRequirementOut]

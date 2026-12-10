@@ -10,11 +10,11 @@ from careeros_api.identity import Principal, signed_in, signed_in_write
 from careeros_api.offers import insurance
 from careeros_api.offers.insurance_schemas import (
     ContractInsuranceOut,
-    PolicyIn,
-    PolicyListOut,
-    PolicyOut,
-    PolicyPatch,
-    RequirementIn,
+    InsurancePolicyIn,
+    InsurancePolicyListOut,
+    InsurancePolicyOut,
+    InsurancePolicyPatch,
+    InsuranceRequirementIn,
 )
 from careeros_api.platform.errors import ErrorOut
 
@@ -31,26 +31,28 @@ Writer = Annotated[Principal, Depends(signed_in_write)]
 
 
 @policies_router.get("", operation_id="listPolicies")
-async def list_policies(request: Request, who: Reader) -> PolicyListOut:
+async def list_policies(request: Request, who: Reader) -> InsurancePolicyListOut:
     return await insurance.list_policies(request.app.state.pool, request.app.state.kek, who)
 
 
 @policies_router.post("", operation_id="createPolicy", status_code=201)
-async def create_policy(body: PolicyIn, request: Request, who: Writer) -> PolicyOut:
+async def create_policy(
+    body: InsurancePolicyIn, request: Request, who: Writer
+) -> InsurancePolicyOut:
     """The policy number is stored sealed with your own key."""
     return await insurance.create_policy(request.app.state.pool, request.app.state.kek, who, body)
 
 
 @policies_router.get("/{policy_id}", operation_id="getPolicy")
-async def get_policy(policy_id: UUID, request: Request, who: Reader) -> PolicyOut:
+async def get_policy(policy_id: UUID, request: Request, who: Reader) -> InsurancePolicyOut:
     """The one answer with the whole policy number; lists show only the last 4."""
     return await insurance.get_policy(request.app.state.pool, request.app.state.kek, who, policy_id)
 
 
 @policies_router.patch("/{policy_id}", operation_id="updatePolicy")
 async def update_policy(
-    policy_id: UUID, body: PolicyPatch, request: Request, who: Writer
-) -> PolicyOut:
+    policy_id: UUID, body: InsurancePolicyPatch, request: Request, who: Writer
+) -> InsurancePolicyOut:
     return await insurance.update_policy(
         request.app.state.pool, request.app.state.kek, who, policy_id, body
     )
@@ -77,7 +79,7 @@ async def get_contract_insurance(
     "/{contract_id}/insurance", operation_id="addContractInsurance", status_code=201
 )
 async def add_contract_insurance(
-    contract_id: UUID, body: RequirementIn, request: Request, who: Writer
+    contract_id: UUID, body: InsuranceRequirementIn, request: Request, who: Writer
 ) -> ContractInsuranceOut:
     """409 conflict when the contract already requires this kind; change it by removing it."""
     return await insurance.add_requirement(

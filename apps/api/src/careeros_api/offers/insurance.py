@@ -15,12 +15,12 @@ from careeros_api.identity import Principal
 from careeros_api.offers import repo as offers
 from careeros_api.offers.insurance_schemas import (
     ContractInsuranceOut,
-    PolicyIn,
-    PolicyListOut,
-    PolicyOut,
-    PolicyPatch,
-    RequirementIn,
-    RequirementOut,
+    InsurancePolicyIn,
+    InsurancePolicyListOut,
+    InsurancePolicyOut,
+    InsurancePolicyPatch,
+    InsuranceRequirementIn,
+    InsuranceRequirementOut,
     RequirementStatus,
 )
 from careeros_api.platform import crypto
@@ -95,8 +95,8 @@ async def _out(
     row: dict[str, Any],
     *,
     full: bool = False,
-) -> PolicyOut:
-    """The number is masked unless `full` (only the single-policy read asks for it)."""
+) -> InsurancePolicyOut:
+    """The number is masked unless `full`: the single-policy read and the person's own export."""
     number = None
     if row["policy_number_enc"] is not None:
         dek = await crypto.data_key(conn, kek, row["user_id"])
@@ -104,7 +104,7 @@ async def _out(
         number = number if full else mask(number)
     days_left = (row["expires_on"] - _today()).days
     status = "expired" if days_left < 0 else "expiring" if days_left <= EXPIRING_DAYS else "ok"
-    return PolicyOut.model_validate(
+    return InsurancePolicyOut.model_validate(
         row | {"policy_number": number, "status": status, "days_left": days_left}
     )
 
@@ -120,18 +120,18 @@ async def _seal(
 
 async def list_policies(
     pool: AsyncConnectionPool, kek: Kek, who: Principal, *, full: bool = False
-) -> PolicyListOut:
+) -> InsurancePolicyListOut:
     """`full` only for the person's own export; the screen shows masked numbers."""
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         rows = await _policies(conn, who.workspace_id)
-        return PolicyListOut(
+        return InsurancePolicyListOut(
             items=[await _out(conn, kek, who.workspace_id, r, full=full) for r in rows]
         )
 
 
 async def get_policy(
     pool: AsyncConnectionPool, kek: Kek, who: Principal, policy_id: UUID
-) -> PolicyOut:
+) -> InsurancePolicyOut:
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         found = await _policies(conn, who.workspace_id, "AND id = %s", (policy_id,))
         if not found:
@@ -140,8 +140,8 @@ async def get_policy(
 
 
 async def create_policy(
-    pool: AsyncConnectionPool, kek: Kek, who: Principal, wanted: PolicyIn
-) -> PolicyOut:
+    pool: AsyncConnectionPool, kek: Kek, who: Principal, wanted: InsurancePolicyIn
+) -> InsurancePolicyOut:
     row: dict[str, Any] = {"id": uuid7(), "user_id": who.user_id}
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         await conn.execute(
@@ -163,8 +163,12 @@ async def create_policy(
 
 
 async def update_policy(
-    pool: AsyncConnectionPool, kek: Kek, who: Principal, policy_id: UUID, change: PolicyPatch
-) -> PolicyOut:
+    pool: AsyncConnectionPool,
+    kek: Kek,
+    who: Principal,
+    policy_id: UUID,
+    change: InsurancePolicyPatch,
+) -> InsurancePolicyOut:
     values = change.model_dump(exclude_unset=True)
     for required in ("insurer", "limit_amount", "expires_on"):
         if values.get(required, 0) is None:
@@ -198,7 +202,7 @@ async def delete_policy(pool: AsyncConnectionPool, who: Principal, policy_id: UU
         raise NotFoundError
 
 
-def _best(policies: list[PolicyOut]) -> PolicyOut | None:
+def _best(policies: list[InsurancePolicyOut]) -> InsurancePolicyOut | None:
     """The policy that covers it best: one still in force, then the highest cover, then the
     latest expiry."""
     if not policies:
@@ -206,7 +210,9 @@ def _best(policies: list[PolicyOut]) -> PolicyOut | None:
     return max(policies, key=lambda p: (p.status != "expired", p.limit_amount, p.expires_on))
 
 
-def _requirement(row: dict[str, Any], policies: list[PolicyOut]) -> RequirementOut:
+def _requirement(
+    row: dict[str, Any], policies: list[InsurancePolicyOut]
+) -> InsuranceRequirementOut:
     words = KIND_WORDS[row["kind"]]
     best = _best([p for p in policies if p.kind == row["kind"]])
     minimum = row["minimum_amount"]
@@ -227,7 +233,7 @@ def _requirement(row: dict[str, Any], policies: list[PolicyOut]) -> RequirementO
     else:
         status = "ok"
         message = f"Covered: {_dollars(best.limit_amount)} until {best.expires_on:%d %b %Y}."
-    return RequirementOut(
+    return InsuranceRequirementOut(
         id=row["id"],
         kind=row["kind"],
         minimum_amount=minimum,
@@ -263,7 +269,11 @@ async def get_contract_insurance(
 
 
 async def add_requirement(
-    pool: AsyncConnectionPool, kek: Kek, who: Principal, contract_id: UUID, wanted: RequirementIn
+    pool: AsyncConnectionPool,
+    kek: Kek,
+    who: Principal,
+    contract_id: UUID,
+    wanted: InsuranceRequirementIn,
 ) -> ContractInsuranceOut:
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         if not await offers.owns(conn, who.workspace_id, "contracts", contract_id):

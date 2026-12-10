@@ -1,9 +1,9 @@
 import type {
   ContractInsuranceOut,
   ContractOut,
-  PolicyIn,
-  PolicyOut,
-  RequirementIn,
+  InsurancePolicyIn,
+  InsurancePolicyOut,
+  InsuranceRequirementIn,
   InvoiceIn,
   InvoiceOut,
   InvoicePatch,
@@ -104,7 +104,7 @@ function settle(invoice: InvoiceOut): InvoiceOut {
 }
 
 /** Status and days left from the expiry date, like the API (UTC days, 30 = expiring). */
-function policyOut(policy: PolicyOut): PolicyOut {
+function policyOut(policy: InsurancePolicyOut): InsurancePolicyOut {
   const left = Math.round(
     (Date.parse(`${policy.expires_on}T00:00:00Z`) -
       Date.parse(new Date().toISOString().slice(0, 10))) /
@@ -116,8 +116,13 @@ function policyOut(policy: PolicyOut): PolicyOut {
 
 function insuranceOut(
   contractId: string,
-  needs: { id: string; contract_id: string; kind: PolicyOut["kind"]; minimum_amount: string }[],
-  policies: PolicyOut[],
+  needs: {
+    id: string;
+    contract_id: string;
+    kind: InsurancePolicyOut["kind"];
+    minimum_amount: string;
+  }[],
+  policies: InsurancePolicyOut[],
 ): ContractInsuranceOut {
   // shortcut: a simpler pick than the API's (highest cover only); the API decides for real.
   const requirements = needs
@@ -232,11 +237,11 @@ export function moneyApi(start: OfferOut[] = [], startContracts: ContractOut[] =
   ];
   const timesheets: TimesheetOut[] = [];
   const invoices: InvoiceOut[] = [];
-  const policies: PolicyOut[] = [];
+  const policies: InsurancePolicyOut[] = [];
   const needs: {
     id: string;
     contract_id: string;
-    kind: PolicyOut["kind"];
+    kind: InsurancePolicyOut["kind"];
     minimum_amount: string;
   }[] = [];
   const accepted: { offerId: string; key: string | null }[] = [];
@@ -412,6 +417,58 @@ export function moneyApi(start: OfferOut[] = [], startContracts: ContractOut[] =
       return json(termsOut(id, terms.get(id) ?? {}, contract.version + 1));
     }),
     http.get("/api/v1/reminders", () => json({ items: reminders })),
+    http.get("/api/v1/contracts/:id/runway", ({ params }) => {
+      const contract = contracts.find((c) => c.id === params.id);
+      if (!contract) return error(404, "not_found");
+      const end = contract.end_date;
+      const base = { contract_id: contract.id, end_date: end, estimates: [] };
+      if (!end) {
+        return json({
+          ...base,
+          state: "no_end_date",
+          weeks_left: null,
+          days_left: null,
+          this_week_steps: 0,
+          steps: [],
+          note: "Add the end date of this contract and the plan will appear. Nothing is guessed.",
+        });
+      }
+      const days = Math.round(
+        (Date.parse(end) - Date.parse(new Date().toISOString().slice(0, 10))) / 864e5,
+      );
+      const weeks = Math.ceil(days / 7);
+      const step = (key: string, title: string, from: number, to: number) => ({
+        key,
+        title,
+        why: `Why ${key}.`,
+        path: "/jobs",
+        from_weeks: from,
+        to_weeks: to,
+        when:
+          weeks > from ? ("later" as const) : weeks < to ? ("earlier" as const) : ("now" as const),
+      });
+      // The same keys and windows as the API's rules.
+      const steps = [
+        step("extension", "Ask about an extension", 8, 6),
+        step("tell_vendor", "Tell your vendor you are looking", 8, 6),
+        step("update_resume", "Add this contract to your resume", 8, 6),
+        step("saved_searches", "Set saved searches for your next role", 8, 6),
+        step("warm_contacts", "Write to people who helped you before", 6, 4),
+        step("apply_weekly", "Apply to a few matching jobs this week", 6, 4),
+        step("interviews", "Keep interviews moving", 4, 2),
+        step("rtr_care", "Check which vendor may submit you where", 4, 2),
+        step("bridge_work", "Look at short bridge work", 1, 0),
+      ];
+      return json({
+        ...base,
+        state: "running",
+        weeks_left: weeks,
+        days_left: days,
+        this_week_steps: steps.filter((x) => x.when === "now").length,
+        steps,
+        note: null,
+      });
+    }),
     http.get("/api/v1/contracts/:id/warm-contacts", ({ params }) => {
       const contract = contracts.find((c) => c.id === params.id);
       if (!contract) return error(404, "not_found");
@@ -573,7 +630,7 @@ export function moneyApi(start: OfferOut[] = [], startContracts: ContractOut[] =
       }),
     ),
     http.post("/api/v1/insurance/policies", async ({ request }) => {
-      const body = (await request.json()) as PolicyIn;
+      const body = (await request.json()) as InsurancePolicyIn;
       const policy = policyOut({
         id: crypto.randomUUID(),
         kind: body.kind,
@@ -602,7 +659,7 @@ export function moneyApi(start: OfferOut[] = [], startContracts: ContractOut[] =
     http.post("/api/v1/contracts/:id/insurance", async ({ request, params }) => {
       const id = String(params.id);
       if (!contracts.some((c) => c.id === id)) return error(404, "not_found");
-      const body = (await request.json()) as RequirementIn;
+      const body = (await request.json()) as InsuranceRequirementIn;
       if (needs.some((n) => n.contract_id === id && n.kind === body.kind))
         return error(409, "conflict");
       needs.push({

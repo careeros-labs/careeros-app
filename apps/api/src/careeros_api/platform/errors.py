@@ -181,7 +181,7 @@ class RtrConflictError(AppError):
     status = 409
     code = "rtr_conflict"
     message = (
-        "Another vendor already holds your RTR for this opening. "
+        "Another vendor holds your RTR for this opening, or for one that looks the same. "
         "A second submission can get you rejected."
     )
 

@@ -7,7 +7,7 @@ from psycopg_pool import AsyncConnectionPool
 
 from careeros_api.identity import Principal
 from careeros_api.offers import contracts, insurance, invoices, timesheets
-from careeros_api.offers.due_schemas import DueItem, DueListOut
+from careeros_api.offers.due_schemas import MoneyDueItem, MoneyDueListOut
 from careeros_api.platform.crypto import Kek
 from careeros_api.platform.pagination import MAX_LIMIT
 
@@ -26,9 +26,9 @@ def days_late(n: int) -> str:
     return f"{_days(n)} late."
 
 
-async def money_due(pool: AsyncConnectionPool, kek: Kek, who: Principal) -> DueListOut:
+async def money_due(pool: AsyncConnectionPool, kek: Kek, who: Principal) -> MoneyDueListOut:
     today = datetime.now(UTC).date()
-    items: list[DueItem] = []
+    items: list[MoneyDueItem] = []
 
     for p in (await insurance.list_policies(pool, kek, who)).items:
         if p.status == "ok":
@@ -40,7 +40,7 @@ async def money_due(pool: AsyncConnectionPool, kek: Kek, who: Principal) -> DueL
             else ends_in(p.days_left)
         )
         items.append(
-            DueItem(
+            MoneyDueItem(
                 kind="insurance_expiring",
                 due_on=p.expires_on,
                 title=f"{p.insurer} ({words})",
@@ -59,7 +59,7 @@ async def money_due(pool: AsyncConnectionPool, kek: Kek, who: Principal) -> DueL
         name = c.client or "Your contract"
         if c.end_date and today <= c.end_date <= today + WINDOW:
             items.append(
-                DueItem(
+                MoneyDueItem(
                     kind="contract_ending",
                     due_on=c.end_date,
                     title=name,
@@ -70,7 +70,7 @@ async def money_due(pool: AsyncConnectionPool, kek: Kek, who: Principal) -> DueL
         for sheet in (await timesheets.list_for(pool, who, c.id)).items:
             if sheet.status == "waiting_too_long" and sheet.submitted_on:
                 items.append(
-                    DueItem(
+                    MoneyDueItem(
                         kind="timesheet_waiting",
                         due_on=sheet.submitted_on,
                         title=f"{name}: week of {sheet.week_start:%d %b %Y}",
@@ -87,7 +87,7 @@ async def money_due(pool: AsyncConnectionPool, kek: Kek, who: Principal) -> DueL
         page = await invoices.list_invoices(pool, who, None, status, None, MAX_LIMIT)
         for inv in page.items:
             items.append(
-                DueItem(
+                MoneyDueItem(
                     kind="invoice_overdue",
                     due_on=inv.due_on or inv.period_end,
                     title=f"{inv.number} · {inv.client or 'Client unknown'}",
@@ -100,4 +100,4 @@ async def money_due(pool: AsyncConnectionPool, kek: Kek, who: Principal) -> DueL
                     invoice_id=inv.id,
                 )
             )
-    return DueListOut(items=sorted(items, key=lambda i: (i.due_on, i.kind)))
+    return MoneyDueListOut(items=sorted(items, key=lambda i: (i.due_on, i.kind)))

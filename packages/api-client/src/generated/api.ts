@@ -566,6 +566,44 @@ export interface AutopilotSettingsOut {
   tax_terms: AutopilotSettingsOutTaxTermsItem[];
 }
 
+/**
+ * Only on this date.
+ */
+export interface DatedWindow {
+  ends: string;
+  on: string;
+  starts: string;
+}
+
+/**
+ * Every week on this day; 0 is Monday, 6 is Sunday.
+ */
+export interface WeeklyWindow {
+  ends: string;
+  starts: string;
+  /**
+     * @minimum 0
+     * @maximum 6
+     */
+  weekday: number;
+}
+
+/**
+ * When the person can take calls, in their own time zone. Saving replaces the whole set;
+ * nothing saved means no times are offered.
+ */
+export interface Availability {
+  /** @maxItems 60 */
+  dates?: DatedWindow[];
+  /**
+     * @minLength 1
+     * @maxLength 64
+     */
+  time_zone?: string;
+  /** @maxItems 28 */
+  weekly?: WeeklyWindow[];
+}
+
 export interface CardLink {
   label: string;
   url: string;
@@ -1612,10 +1650,10 @@ export interface ContactRef {
   name: string;
 }
 
-export type RequirementOutKind = typeof RequirementOutKind[keyof typeof RequirementOutKind];
+export type InsuranceRequirementOutKind = typeof InsuranceRequirementOutKind[keyof typeof InsuranceRequirementOutKind];
 
 
-export const RequirementOutKind = {
+export const InsuranceRequirementOutKind = {
   general_liability: 'general_liability',
   professional_liability: 'professional_liability',
   workers_comp: 'workers_comp',
@@ -1623,10 +1661,10 @@ export const RequirementOutKind = {
   other: 'other',
 } as const;
 
-export type PolicyOutKind = typeof PolicyOutKind[keyof typeof PolicyOutKind];
+export type InsurancePolicyOutKind = typeof InsurancePolicyOutKind[keyof typeof InsurancePolicyOutKind];
 
 
-export const PolicyOutKind = {
+export const InsurancePolicyOutKind = {
   general_liability: 'general_liability',
   professional_liability: 'professional_liability',
   workers_comp: 'workers_comp',
@@ -1637,34 +1675,34 @@ export const PolicyOutKind = {
 /**
  * expiring: 30 days or fewer left (UTC today)
  */
-export type PolicyOutStatus = typeof PolicyOutStatus[keyof typeof PolicyOutStatus];
+export type InsurancePolicyOutStatus = typeof InsurancePolicyOutStatus[keyof typeof InsurancePolicyOutStatus];
 
 
-export const PolicyOutStatus = {
+export const InsurancePolicyOutStatus = {
   ok: 'ok',
   expiring: 'expiring',
   expired: 'expired',
 } as const;
 
-export interface PolicyOut {
+export interface InsurancePolicyOut {
   created_at: string;
   currency?: 'USD';
   days_left: number;
   expires_on: string;
   id: string;
   insurer: string;
-  kind: PolicyOutKind;
+  kind: InsurancePolicyOutKind;
   limit_amount: string;
   /** Sealed at rest. Only getPolicy shows it whole; elsewhere "•••• 4821" */
   policy_number: string | null;
   /** expiring: 30 days or fewer left (UTC today) */
-  status: PolicyOutStatus;
+  status: InsurancePolicyOutStatus;
 }
 
-export type RequirementOutStatus = typeof RequirementOutStatus[keyof typeof RequirementOutStatus];
+export type InsuranceRequirementOutStatus = typeof InsuranceRequirementOutStatus[keyof typeof InsuranceRequirementOutStatus];
 
 
-export const RequirementOutStatus = {
+export const InsuranceRequirementOutStatus = {
   ok: 'ok',
   missing: 'missing',
   too_low: 'too_low',
@@ -1672,19 +1710,19 @@ export const RequirementOutStatus = {
   expired: 'expired',
 } as const;
 
-export interface RequirementOut {
+export interface InsuranceRequirementOut {
   id: string;
-  kind: RequirementOutKind;
+  kind: InsuranceRequirementOutKind;
   message: string;
   minimum_amount: string;
   /** Your policy of this kind that covers it best */
-  policy: PolicyOut | null;
-  status: RequirementOutStatus;
+  policy: InsurancePolicyOut | null;
+  status: InsuranceRequirementOutStatus;
 }
 
 export interface ContractInsuranceOut {
   contract_id: string;
-  requirements: RequirementOut[];
+  requirements: InsuranceRequirementOut[];
 }
 
 export interface ExtensionOut {
@@ -1981,33 +2019,6 @@ export interface DocumentOut {
   sent_to: string | null;
   status: DocumentOutStatus;
   version: number;
-}
-
-export type DueItemKind = typeof DueItemKind[keyof typeof DueItemKind];
-
-
-export const DueItemKind = {
-  insurance_expiring: 'insurance_expiring',
-  contract_ending: 'contract_ending',
-  timesheet_waiting: 'timesheet_waiting',
-  invoice_overdue: 'invoice_overdue',
-} as const;
-
-export interface DueItem {
-  contract_id?: string | null;
-  /** The day it is about: expiry, end, submit or due date */
-  due_on: string;
-  invoice_id?: string | null;
-  kind: DueItemKind;
-  message: string;
-  policy_id?: string | null;
-  timesheet_id?: string | null;
-  title: string;
-}
-
-export interface DueListOut {
-  /** Soonest first; read only */
-  items: DueItem[];
 }
 
 export interface EmailStartIn {
@@ -2776,6 +2787,62 @@ export interface InsightsOut {
   stages: StageCount[];
   timed_replies: number;
   weekly: WeekCount[];
+}
+
+export type InsurancePolicyInKind = typeof InsurancePolicyInKind[keyof typeof InsurancePolicyInKind];
+
+
+export const InsurancePolicyInKind = {
+  general_liability: 'general_liability',
+  professional_liability: 'professional_liability',
+  workers_comp: 'workers_comp',
+  cyber: 'cyber',
+  other: 'other',
+} as const;
+
+export interface InsurancePolicyIn {
+  expires_on: string;
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  insurer: string;
+  kind: InsurancePolicyInKind;
+  /** Cover per claim, in dollars */
+  limit_amount: number | string;
+  policy_number?: string | null;
+}
+
+export interface InsurancePolicyListOut {
+  /** Soonest expiry first */
+  items: InsurancePolicyOut[];
+}
+
+/**
+ * Send only what changes; null clears the policy number.
+ */
+export interface InsurancePolicyPatch {
+  expires_on?: string | null;
+  insurer?: string | null;
+  limit_amount?: number | string | null;
+  policy_number?: string | null;
+}
+
+export type InsuranceRequirementInKind = typeof InsuranceRequirementInKind[keyof typeof InsuranceRequirementInKind];
+
+
+export const InsuranceRequirementInKind = {
+  general_liability: 'general_liability',
+  professional_liability: 'professional_liability',
+  workers_comp: 'workers_comp',
+  cyber: 'cyber',
+  other: 'other',
+} as const;
+
+export interface InsuranceRequirementIn {
+  kind: InsuranceRequirementInKind;
+  /** The cover per claim the client or vendor asks for */
+  minimum_amount: number | string;
 }
 
 export type InterviewOutChecklistItem = typeof InterviewOutChecklistItem[keyof typeof InterviewOutChecklistItem];
@@ -3725,6 +3792,33 @@ export interface MeOut {
   workspace_id: string;
 }
 
+export type MoneyDueItemKind = typeof MoneyDueItemKind[keyof typeof MoneyDueItemKind];
+
+
+export const MoneyDueItemKind = {
+  insurance_expiring: 'insurance_expiring',
+  contract_ending: 'contract_ending',
+  timesheet_waiting: 'timesheet_waiting',
+  invoice_overdue: 'invoice_overdue',
+} as const;
+
+export interface MoneyDueItem {
+  contract_id?: string | null;
+  /** The day it is about: expiry, end, submit or due date */
+  due_on: string;
+  invoice_id?: string | null;
+  kind: MoneyDueItemKind;
+  message: string;
+  policy_id?: string | null;
+  timesheet_id?: string | null;
+  title: string;
+}
+
+export interface MoneyDueListOut {
+  /** Soonest first; read only */
+  items: MoneyDueItem[];
+}
+
 export interface OAuthErrorOut {
   error: string;
   error_description: string;
@@ -4099,45 +4193,6 @@ export interface PinOut {
  */
 export interface PlanIn {
   shares: Partial<Record<'direct_employer' | 'staffing_vendor' | 'vendor_mail' | 'referral' | 'other', number>>;
-}
-
-export type PolicyInKind = typeof PolicyInKind[keyof typeof PolicyInKind];
-
-
-export const PolicyInKind = {
-  general_liability: 'general_liability',
-  professional_liability: 'professional_liability',
-  workers_comp: 'workers_comp',
-  cyber: 'cyber',
-  other: 'other',
-} as const;
-
-export interface PolicyIn {
-  expires_on: string;
-  /**
-     * @minLength 1
-     * @maxLength 200
-     */
-  insurer: string;
-  kind: PolicyInKind;
-  /** Cover per claim, in dollars */
-  limit_amount: number | string;
-  policy_number?: string | null;
-}
-
-export interface PolicyListOut {
-  /** Soonest expiry first */
-  items: PolicyOut[];
-}
-
-/**
- * Send only what changes; null clears the policy number.
- */
-export interface PolicyPatch {
-  expires_on?: string | null;
-  insurer?: string | null;
-  limit_amount?: number | string | null;
-  policy_number?: string | null;
 }
 
 /**
@@ -4750,23 +4805,6 @@ export interface ReminderListOut {
   items: ReminderOut[];
 }
 
-export type RequirementInKind = typeof RequirementInKind[keyof typeof RequirementInKind];
-
-
-export const RequirementInKind = {
-  general_liability: 'general_liability',
-  professional_liability: 'professional_liability',
-  workers_comp: 'workers_comp',
-  cyber: 'cyber',
-  other: 'other',
-} as const;
-
-export interface RequirementIn {
-  kind: RequirementInKind;
-  /** The cover per claim the client or vendor asks for */
-  minimum_amount: number | string;
-}
-
 /**
  * One experience entry's contractor fields, read by rules from its lines (CO-PARSE-02). A
  * draft: the person confirms or fixes each value; null = the resume does not say it for sure.
@@ -5191,6 +5229,57 @@ export const RunUpdateInState = {
 export interface RunUpdateIn {
   reason?: string | null;
   state: RunUpdateInState;
+}
+
+export type RunwayOutState = typeof RunwayOutState[keyof typeof RunwayOutState];
+
+
+export const RunwayOutState = {
+  no_end_date: 'no_end_date',
+  running: 'running',
+  ended: 'ended',
+} as const;
+
+/**
+ * now: for this week; later: not yet; earlier: its weeks have passed
+ */
+export type RunwayStepOutWhen = typeof RunwayStepOutWhen[keyof typeof RunwayStepOutWhen];
+
+
+export const RunwayStepOutWhen = {
+  later: 'later',
+  now: 'now',
+  earlier: 'earlier',
+} as const;
+
+export interface RunwayStepOut {
+  /** The first weeks_left value this step is for */
+  from_weeks: number;
+  key: string;
+  /** The screen that does it, an in-app path */
+  path: string;
+  title: string;
+  /** The last weeks_left value this step is for */
+  to_weeks: number;
+  /** now: for this week; later: not yet; earlier: its weeks have passed */
+  when: RunwayStepOutWhen;
+  /** One plain line: why this step now */
+  why: string;
+}
+
+export interface RunwayOut {
+  contract_id: string;
+  days_left: number | null;
+  end_date: string | null;
+  /** Keys of steps whose number is an estimate; none now, kept for the contract */
+  estimates: string[];
+  /** Shown when there is no plan, in plain words */
+  note: string | null;
+  state: RunwayOutState;
+  steps: RunwayStepOut[];
+  this_week_steps: number;
+  /** Whole weeks to the end, rounded up */
+  weeks_left: number | null;
 }
 
 export type SavedSearchInFrequency = typeof SavedSearchInFrequency[keyof typeof SavedSearchInFrequency];
@@ -10532,6 +10621,196 @@ export const usePutAutopilotSettings = <TError = ErrorOut,
       return useMutation(getPutAutopilotSettingsMutationOptions(options), queryClient);
     }
 
+export const getGetAvailabilityUrl = () => {
+
+
+
+
+  return `/api/v1/availability`
+}
+
+/**
+ * The person's own times for calls; time zone UTC and no windows until saved.
+ * @summary Get Availability
+ */
+export const getAvailability = async ( options?: Parameters<typeof apiFetch>[1]): Promise<Availability> => {
+
+  return apiFetch<Availability>(getGetAvailabilityUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAvailabilityQueryKey = () => {
+    return [
+    `/api/v1/availability`
+    ] as const;
+    }
+
+
+export const getGetAvailabilityQueryOptions = <TData = Awaited<ReturnType<typeof getAvailability>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAvailability>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAvailabilityQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAvailability>>> = ({ signal }) => getAvailability({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAvailability>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAvailabilityQueryResult = NonNullable<Awaited<ReturnType<typeof getAvailability>>>
+export type GetAvailabilityQueryError = ErrorOut
+
+
+/**
+ * The person's own times for calls; time zone UTC and no windows until saved.
+ * @summary Get Availability
+ */
+export function useGetAvailability<TData = Awaited<ReturnType<typeof getAvailability>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAvailability>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAvailability>>,
+          TError,
+          Awaited<ReturnType<typeof getAvailability>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The person's own times for calls; time zone UTC and no windows until saved.
+ * @summary Get Availability
+ */
+export function useGetAvailability<TData = Awaited<ReturnType<typeof getAvailability>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAvailability>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAvailability>>,
+          TError,
+          Awaited<ReturnType<typeof getAvailability>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The person's own times for calls; time zone UTC and no windows until saved.
+ * @summary Get Availability
+ */
+export function useGetAvailability<TData = Awaited<ReturnType<typeof getAvailability>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAvailability>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The person's own times for calls; time zone UTC and no windows until saved.
+ * @summary Get Availability
+ */
+export function useGetAvailability<TData = Awaited<ReturnType<typeof getAvailability>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAvailability>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAvailabilityQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getPutAvailabilityUrl = () => {
+
+
+
+
+  return `/api/v1/availability`
+}
+
+/**
+ * Replaces all the person's windows. Interview-scheduling replies offer only these times.
+ * @summary Put Availability
+ */
+export const putAvailability = async (availability: Availability, options?: Parameters<typeof apiFetch>[1]): Promise<Availability> => {
+
+  return apiFetch<Availability>(getPutAvailabilityUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(availability)
+  }
+);}
+
+
+
+
+
+export const getPutAvailabilityMutationKey = () => ['putAvailability'] as const;
+
+export const getPutAvailabilityMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putAvailability>>, TError,PutAvailabilityMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof putAvailability>>, TError,PutAvailabilityMutationVariables, TContext> => {
+
+const mutationKey = getPutAvailabilityMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof putAvailability>>, PutAvailabilityMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  putAvailability(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PutAvailabilityMutationResult = NonNullable<Awaited<ReturnType<typeof putAvailability>>>
+    export type PutAvailabilityMutationBody = Availability
+    export type PutAvailabilityMutationError = ErrorOut
+    export type PutAvailabilityMutationVariables = {data: Availability}
+
+    /**
+ * Replaces all the person's windows. Interview-scheduling replies offer only these times.
+ * @summary Put Availability
+ */
+export const usePutAvailability = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putAvailability>>, TError,PutAvailabilityMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof putAvailability>>,
+        TError,
+        PutAvailabilityMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPutAvailabilityMutationOptions(options), queryClient);
+    }
+
 export const getGetBridgeWorkUrl = () => {
 
 
@@ -12707,14 +12986,14 @@ export const getAddContractInsuranceUrl = (contractId: string,) => {
  * @summary Add Contract Insurance
  */
 export const addContractInsurance = async (contractId: string,
-    requirementIn: RequirementIn, options?: Parameters<typeof apiFetch>[1]): Promise<ContractInsuranceOut> => {
+    insuranceRequirementIn: InsuranceRequirementIn, options?: Parameters<typeof apiFetch>[1]): Promise<ContractInsuranceOut> => {
 
   return apiFetch<ContractInsuranceOut>(getAddContractInsuranceUrl(contractId),
   {
     ...options,
     method: 'POST',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(requirementIn)
+    body: JSON.stringify(insuranceRequirementIn)
   }
 );}
 
@@ -12752,9 +13031,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type AddContractInsuranceMutationResult = NonNullable<Awaited<ReturnType<typeof addContractInsurance>>>
-    export type AddContractInsuranceMutationBody = RequirementIn
+    export type AddContractInsuranceMutationBody = InsuranceRequirementIn
     export type AddContractInsuranceMutationError = ErrorOut
-    export type AddContractInsuranceMutationVariables = {contractId: string;data: RequirementIn}
+    export type AddContractInsuranceMutationVariables = {contractId: string;data: InsuranceRequirementIn}
 
     /**
  * 409 conflict when the contract already requires this kind; change it by removing it.
@@ -12844,6 +13123,125 @@ export const useRemoveContractInsurance = <TError = ErrorOut,
       > => {
       return useMutation(getRemoveContractInsuranceMutationOptions(options), queryClient);
     }
+
+export const getGetContractRunwayUrl = (contractId: string,) => {
+
+
+
+
+  return `/api/v1/contracts/${contractId}/runway`
+}
+
+/**
+ * Weeks left and a week-by-week plan to line up the next contract, from fixed rules. With no
+ * end date it asks for one; for an ended contract it has no steps. Read only.
+ * @summary Get Contract Runway
+ */
+export const getContractRunway = async (contractId: string, options?: Parameters<typeof apiFetch>[1]): Promise<RunwayOut> => {
+
+  return apiFetch<RunwayOut>(getGetContractRunwayUrl(contractId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetContractRunwayQueryKey = (contractId: string,) => {
+    return [
+    `/api/v1/contracts/${contractId}/runway`
+    ] as const;
+    }
+
+
+export const getGetContractRunwayQueryOptions = <TData = Awaited<ReturnType<typeof getContractRunway>>, TError = ErrorOut>(contractId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContractRunway>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetContractRunwayQueryKey(contractId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getContractRunway>>> = ({ signal }) => getContractRunway(contractId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: contractId !== null && contractId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getContractRunway>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetContractRunwayQueryResult = NonNullable<Awaited<ReturnType<typeof getContractRunway>>>
+export type GetContractRunwayQueryError = ErrorOut
+
+
+/**
+ * Weeks left and a week-by-week plan to line up the next contract, from fixed rules. With no
+ * end date it asks for one; for an ended contract it has no steps. Read only.
+ * @summary Get Contract Runway
+ */
+export function useGetContractRunway<TData = Awaited<ReturnType<typeof getContractRunway>>, TError = ErrorOut>(
+ contractId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContractRunway>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getContractRunway>>,
+          TError,
+          Awaited<ReturnType<typeof getContractRunway>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Weeks left and a week-by-week plan to line up the next contract, from fixed rules. With no
+ * end date it asks for one; for an ended contract it has no steps. Read only.
+ * @summary Get Contract Runway
+ */
+export function useGetContractRunway<TData = Awaited<ReturnType<typeof getContractRunway>>, TError = ErrorOut>(
+ contractId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContractRunway>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getContractRunway>>,
+          TError,
+          Awaited<ReturnType<typeof getContractRunway>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Weeks left and a week-by-week plan to line up the next contract, from fixed rules. With no
+ * end date it asks for one; for an ended contract it has no steps. Read only.
+ * @summary Get Contract Runway
+ */
+export function useGetContractRunway<TData = Awaited<ReturnType<typeof getContractRunway>>, TError = ErrorOut>(
+ contractId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContractRunway>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Weeks left and a week-by-week plan to line up the next contract, from fixed rules. With no
+ * end date it asks for one; for an ended contract it has no steps. Read only.
+ * @summary Get Contract Runway
+ */
+export function useGetContractRunway<TData = Awaited<ReturnType<typeof getContractRunway>>, TError = ErrorOut>(
+ contractId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContractRunway>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetContractRunwayQueryOptions(contractId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getGetContractTermsUrl = (contractId: string,) => {
 
@@ -15752,9 +16150,9 @@ export const getListPoliciesUrl = () => {
 /**
  * @summary List Policies
  */
-export const listPolicies = async ( options?: Parameters<typeof apiFetch>[1]): Promise<PolicyListOut> => {
+export const listPolicies = async ( options?: Parameters<typeof apiFetch>[1]): Promise<InsurancePolicyListOut> => {
 
-  return apiFetch<PolicyListOut>(getListPoliciesUrl(),
+  return apiFetch<InsurancePolicyListOut>(getListPoliciesUrl(),
   {
     ...options,
     method: 'GET'
@@ -15854,14 +16252,14 @@ export const getCreatePolicyUrl = () => {
  * The policy number is stored sealed with your own key.
  * @summary Create Policy
  */
-export const createPolicy = async (policyIn: PolicyIn, options?: Parameters<typeof apiFetch>[1]): Promise<PolicyOut> => {
+export const createPolicy = async (insurancePolicyIn: InsurancePolicyIn, options?: Parameters<typeof apiFetch>[1]): Promise<InsurancePolicyOut> => {
 
-  return apiFetch<PolicyOut>(getCreatePolicyUrl(),
+  return apiFetch<InsurancePolicyOut>(getCreatePolicyUrl(),
   {
     ...options,
     method: 'POST',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(policyIn)
+    body: JSON.stringify(insurancePolicyIn)
   }
 );}
 
@@ -15899,9 +16297,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type CreatePolicyMutationResult = NonNullable<Awaited<ReturnType<typeof createPolicy>>>
-    export type CreatePolicyMutationBody = PolicyIn
+    export type CreatePolicyMutationBody = InsurancePolicyIn
     export type CreatePolicyMutationError = ErrorOut
-    export type CreatePolicyMutationVariables = {data: PolicyIn}
+    export type CreatePolicyMutationVariables = {data: InsurancePolicyIn}
 
     /**
  * The policy number is stored sealed with your own key.
@@ -16002,9 +16400,9 @@ export const getGetPolicyUrl = (policyId: string,) => {
  * The one answer with the whole policy number; lists show only the last 4.
  * @summary Get Policy
  */
-export const getPolicy = async (policyId: string, options?: Parameters<typeof apiFetch>[1]): Promise<PolicyOut> => {
+export const getPolicy = async (policyId: string, options?: Parameters<typeof apiFetch>[1]): Promise<InsurancePolicyOut> => {
 
-  return apiFetch<PolicyOut>(getGetPolicyUrl(policyId),
+  return apiFetch<InsurancePolicyOut>(getGetPolicyUrl(policyId),
   {
     ...options,
     method: 'GET'
@@ -16116,14 +16514,14 @@ export const getUpdatePolicyUrl = (policyId: string,) => {
  * @summary Update Policy
  */
 export const updatePolicy = async (policyId: string,
-    policyPatch: PolicyPatch, options?: Parameters<typeof apiFetch>[1]): Promise<PolicyOut> => {
+    insurancePolicyPatch: InsurancePolicyPatch, options?: Parameters<typeof apiFetch>[1]): Promise<InsurancePolicyOut> => {
 
-  return apiFetch<PolicyOut>(getUpdatePolicyUrl(policyId),
+  return apiFetch<InsurancePolicyOut>(getUpdatePolicyUrl(policyId),
   {
     ...options,
     method: 'PATCH',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(policyPatch)
+    body: JSON.stringify(insurancePolicyPatch)
   }
 );}
 
@@ -16161,9 +16559,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type UpdatePolicyMutationResult = NonNullable<Awaited<ReturnType<typeof updatePolicy>>>
-    export type UpdatePolicyMutationBody = PolicyPatch
+    export type UpdatePolicyMutationBody = InsurancePolicyPatch
     export type UpdatePolicyMutationError = ErrorOut
-    export type UpdatePolicyMutationVariables = {policyId: string;data: PolicyPatch}
+    export type UpdatePolicyMutationVariables = {policyId: string;data: InsurancePolicyPatch}
 
     /** @summary Update Policy */
 export const useUpdatePolicy = <TError = ErrorOut,
@@ -21741,9 +22139,9 @@ export const getListMoneyDueUrl = () => {
  * timesheets waiting too long, and invoices overdue or short paid; soonest first.
  * @summary List Money Due
  */
-export const listMoneyDue = async ( options?: Parameters<typeof apiFetch>[1]): Promise<DueListOut> => {
+export const listMoneyDue = async ( options?: Parameters<typeof apiFetch>[1]): Promise<MoneyDueListOut> => {
 
-  return apiFetch<DueListOut>(getListMoneyDueUrl(),
+  return apiFetch<MoneyDueListOut>(getListMoneyDueUrl(),
   {
     ...options,
     method: 'GET'

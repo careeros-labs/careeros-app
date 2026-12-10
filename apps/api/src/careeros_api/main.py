@@ -17,6 +17,7 @@ from starlette.types import Scope
 from careeros_api.account.router import router as account_router
 from careeros_api.applications.router import router as applications_router
 from careeros_api.autopilot.router import router as autopilot_router
+from careeros_api.availability.router import router as availability_router
 from careeros_api.bench.router import router as bench_router
 from careeros_api.bridge_work.router import router as bridge_work_router
 from careeros_api.calls.router import router as calls_router
@@ -178,6 +179,7 @@ def create_app(
     app.include_router(applications_router, responses=errors.COUNTED)
     app.include_router(interviews_router, responses=errors.COUNTED)
     app.include_router(followups_router, responses=errors.COUNTED)
+    app.include_router(availability_router, responses=errors.COUNTED)
     app.include_router(journal_router, responses=errors.COUNTED)
     app.include_router(profile_router, responses=errors.COUNTED)
     app.include_router(tailor_router, responses=errors.COUNTED)

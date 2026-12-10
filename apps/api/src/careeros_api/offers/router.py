@@ -8,7 +8,8 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Header, Query, Request, Response
 
 from careeros_api.identity import Principal, signed_in, signed_in_write
-from careeros_api.offers import contracts, rates, service, terms, warm_contacts
+from careeros_api.offers import contracts, rates, runway, service, terms, warm_contacts
+from careeros_api.offers.runway import RunwayOut
 from careeros_api.offers.schemas import (
     AcceptIn,
     ContractListOut,
@@ -240,6 +241,13 @@ async def get_warm_contacts(
     recent good contact first (RTR signed, reply, interview, offer, this contract), at most 10. For
     4 to 6 weeks before the end; readable any time before it. Read only: nothing is sent."""
     return await warm_contacts.warm_contacts(request.app.state.pool, who, contract_id)
+
+
+@contracts_router.get("/{contract_id}/runway", operation_id="getContractRunway")
+async def get_contract_runway(contract_id: UUID, request: Request, who: Reader) -> RunwayOut:
+    """Weeks left and a week-by-week plan to line up the next contract, from fixed rules. With no
+    end date it asks for one; for an ended contract it has no steps. Read only."""
+    return await runway.runway(request.app.state.pool, who, contract_id)
 
 
 reminders_router = APIRouter(

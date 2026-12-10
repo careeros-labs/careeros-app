@@ -1,6 +1,6 @@
 import {
-  type PolicyOut,
-  type RequirementOut,
+  type InsurancePolicyOut,
+  type InsuranceRequirementOut,
   useAddContractInsurance,
   useCreatePolicy,
   useDeletePolicy,
@@ -13,7 +13,7 @@ import { type FormEvent, useId, useState } from "react";
 import { PrimaryButton, SecondaryButton } from "../../components/button";
 import { dateText, moneyText, serverReason, useReloadMoney } from "./words";
 
-type Kind = PolicyOut["kind"];
+type Kind = InsurancePolicyOut["kind"];
 const input = "min-h-9 rounded-xl border border-line-strong bg-surface px-3";
 // Record<...> makes the compiler fail when the API adds a kind we have no words for.
 const KIND_LABELS: Record<Kind, string> = {
@@ -24,14 +24,14 @@ const KIND_LABELS: Record<Kind, string> = {
   other: "Other",
 };
 const KINDS = Object.keys(KIND_LABELS) as Kind[];
-const NEED_STATUS: Record<RequirementOut["status"], string> = {
+const NEED_STATUS: Record<InsuranceRequirementOut["status"], string> = {
   ok: "Covered",
   missing: "Missing",
   too_low: "Too low",
   expiring: "Expiring",
   expired: "Expired",
 };
-const POLICY_STATUS: Record<PolicyOut["status"], string> = {
+const POLICY_STATUS: Record<InsurancePolicyOut["status"], string> = {
   ok: "In force",
   expiring: "Expiring",
   expired: "Expired",
@@ -60,7 +60,7 @@ function KindSelect({
   );
 }
 
-function Requirement({ contractId, need }: { contractId: string; need: RequirementOut }) {
+function Requirement({ contractId, need }: { contractId: string; need: InsuranceRequirementOut }) {
   const id = useId();
   const reload = useReloadMoney();
   const remove = useRemoveContractInsurance({ mutation: { onSettled: reload } });
@@ -180,7 +180,7 @@ function PolicyForm() {
   );
 }
 
-function PolicyRow({ policy }: { policy: PolicyOut }) {
+function PolicyRow({ policy }: { policy: InsurancePolicyOut }) {
   const reload = useReloadMoney();
   // One policy covers every contract, and its sealed number is gone for good, so it is asked twice.
   const [asking, setAsking] = useState(false);

@@ -1264,6 +1264,37 @@
         "title": "AutopilotSettingsOut",
         "type": "object"
       },
+      "Availability": {
+        "additionalProperties": false,
+        "description": "When the person can take calls, in their own time zone. Saving replaces the whole set;\nnothing saved means no times are offered.",
+        "properties": {
+          "dates": {
+            "items": {
+              "$ref": "#/components/schemas/DatedWindow"
+            },
+            "maxItems": 60,
+            "title": "Dates",
+            "type": "array"
+          },
+          "time_zone": {
+            "default": "UTC",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Time Zone",
+            "type": "string"
+          },
+          "weekly": {
+            "items": {
+              "$ref": "#/components/schemas/WeeklyWindow"
+            },
+            "maxItems": 28,
+            "title": "Weekly",
+            "type": "array"
+          }
+        },
+        "title": "Availability",
+        "type": "object"
+      },
       "BenchCardOut": {
         "description": "What a vendor needs to submit the person, from their own records only. Never an SSN, birth\ndate, visa number or ID copy. Nothing is sent: the person prints, copies or downloads it.",
         "properties": {
@@ -3395,7 +3426,7 @@
           },
           "requirements": {
             "items": {
-              "$ref": "#/components/schemas/RequirementOut"
+              "$ref": "#/components/schemas/InsuranceRequirementOut"
             },
             "title": "Requirements",
             "type": "array"
@@ -3788,6 +3819,34 @@
         "title": "DataCountsOut",
         "type": "object"
       },
+      "DatedWindow": {
+        "additionalProperties": false,
+        "description": "Only on this date.",
+        "properties": {
+          "ends": {
+            "format": "time",
+            "title": "Ends",
+            "type": "string"
+          },
+          "on": {
+            "format": "date",
+            "title": "On",
+            "type": "string"
+          },
+          "starts": {
+            "format": "time",
+            "title": "Starts",
+            "type": "string"
+          }
+        },
+        "required": [
+          "starts",
+          "ends",
+          "on"
+        ],
+        "title": "DatedWindow",
+        "type": "object"
+      },
       "DayOut": {
         "properties": {
           "applied": {
@@ -4150,107 +4209,6 @@
           "created_at"
         ],
         "title": "DocumentOut",
-        "type": "object"
-      },
-      "DueItem": {
-        "properties": {
-          "contract_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Contract Id"
-          },
-          "due_on": {
-            "description": "The day it is about: expiry, end, submit or due date",
-            "format": "date",
-            "title": "Due On",
-            "type": "string"
-          },
-          "invoice_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Invoice Id"
-          },
-          "kind": {
-            "enum": [
-              "insurance_expiring",
-              "contract_ending",
-              "timesheet_waiting",
-              "invoice_overdue"
-            ],
-            "title": "Kind",
-            "type": "string"
-          },
-          "message": {
-            "title": "Message",
-            "type": "string"
-          },
-          "policy_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Policy Id"
-          },
-          "timesheet_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Timesheet Id"
-          },
-          "title": {
-            "title": "Title",
-            "type": "string"
-          }
-        },
-        "required": [
-          "kind",
-          "due_on",
-          "title",
-          "message"
-        ],
-        "title": "DueItem",
-        "type": "object"
-      },
-      "DueListOut": {
-        "properties": {
-          "items": {
-            "description": "Soonest first; read only",
-            "items": {
-              "$ref": "#/components/schemas/DueItem"
-            },
-            "title": "Items",
-            "type": "array"
-          }
-        },
-        "required": [
-          "items"
-        ],
-        "title": "DueListOut",
         "type": "object"
       },
       "EmailStartIn": {
@@ -6769,6 +6727,328 @@
           "weekly"
         ],
         "title": "InsightsOut",
+        "type": "object"
+      },
+      "InsurancePolicyIn": {
+        "additionalProperties": false,
+        "properties": {
+          "expires_on": {
+            "format": "date",
+            "title": "Expires On",
+            "type": "string"
+          },
+          "insurer": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Insurer",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "general_liability",
+              "professional_liability",
+              "workers_comp",
+              "cyber",
+              "other"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "limit_amount": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 100000000.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "Cover per claim, in dollars",
+            "title": "Limit Amount"
+          },
+          "policy_number": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "minLength": 1,
+                "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policy Number"
+          }
+        },
+        "required": [
+          "kind",
+          "insurer",
+          "limit_amount",
+          "expires_on"
+        ],
+        "title": "InsurancePolicyIn",
+        "type": "object"
+      },
+      "InsurancePolicyListOut": {
+        "properties": {
+          "items": {
+            "description": "Soonest expiry first",
+            "items": {
+              "$ref": "#/components/schemas/InsurancePolicyOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "InsurancePolicyListOut",
+        "type": "object"
+      },
+      "InsurancePolicyOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "currency": {
+            "const": "USD",
+            "default": "USD",
+            "title": "Currency",
+            "type": "string"
+          },
+          "days_left": {
+            "title": "Days Left",
+            "type": "integer"
+          },
+          "expires_on": {
+            "format": "date",
+            "title": "Expires On",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "insurer": {
+            "title": "Insurer",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "general_liability",
+              "professional_liability",
+              "workers_comp",
+              "cyber",
+              "other"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "limit_amount": {
+            "title": "Limit Amount",
+            "type": "string"
+          },
+          "policy_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Sealed at rest. Only getPolicy shows it whole; elsewhere \"\u2022\u2022\u2022\u2022 4821\"",
+            "title": "Policy Number"
+          },
+          "status": {
+            "description": "expiring: 30 days or fewer left (UTC today)",
+            "enum": [
+              "ok",
+              "expiring",
+              "expired"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "insurer",
+          "policy_number",
+          "limit_amount",
+          "expires_on",
+          "status",
+          "days_left",
+          "created_at"
+        ],
+        "title": "InsurancePolicyOut",
+        "type": "object"
+      },
+      "InsurancePolicyPatch": {
+        "additionalProperties": false,
+        "description": "Send only what changes; null clears the policy number.",
+        "properties": {
+          "expires_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires On"
+          },
+          "insurer": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Insurer"
+          },
+          "limit_amount": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 100000000.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Limit Amount"
+          },
+          "policy_number": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "minLength": 1,
+                "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policy Number"
+          }
+        },
+        "title": "InsurancePolicyPatch",
+        "type": "object"
+      },
+      "InsuranceRequirementIn": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "general_liability",
+              "professional_liability",
+              "workers_comp",
+              "cyber",
+              "other"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "minimum_amount": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 100000000.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "The cover per claim the client or vendor asks for",
+            "title": "Minimum Amount"
+          }
+        },
+        "required": [
+          "kind",
+          "minimum_amount"
+        ],
+        "title": "InsuranceRequirementIn",
+        "type": "object"
+      },
+      "InsuranceRequirementOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "general_liability",
+              "professional_liability",
+              "workers_comp",
+              "cyber",
+              "other"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "minimum_amount": {
+            "title": "Minimum Amount",
+            "type": "string"
+          },
+          "policy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InsurancePolicyOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Your policy of this kind that covers it best"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "missing",
+              "too_low",
+              "expiring",
+              "expired"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "minimum_amount",
+          "status",
+          "policy",
+          "message"
+        ],
+        "title": "InsuranceRequirementOut",
         "type": "object"
       },
       "InterviewListOut": {
@@ -9577,6 +9857,107 @@
         "title": "Money",
         "type": "object"
       },
+      "MoneyDueItem": {
+        "properties": {
+          "contract_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contract Id"
+          },
+          "due_on": {
+            "description": "The day it is about: expiry, end, submit or due date",
+            "format": "date",
+            "title": "Due On",
+            "type": "string"
+          },
+          "invoice_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invoice Id"
+          },
+          "kind": {
+            "enum": [
+              "insurance_expiring",
+              "contract_ending",
+              "timesheet_waiting",
+              "invoice_overdue"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "policy_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policy Id"
+          },
+          "timesheet_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timesheet Id"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "due_on",
+          "title",
+          "message"
+        ],
+        "title": "MoneyDueItem",
+        "type": "object"
+      },
+      "MoneyDueListOut": {
+        "properties": {
+          "items": {
+            "description": "Soonest first; read only",
+            "items": {
+              "$ref": "#/components/schemas/MoneyDueItem"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "MoneyDueListOut",
+        "type": "object"
+      },
       "MonthTotal": {
         "properties": {
           "invoiced": {
@@ -11245,232 +11626,6 @@
           "approved_at"
         ],
         "title": "PlanOut",
-        "type": "object"
-      },
-      "PolicyIn": {
-        "additionalProperties": false,
-        "properties": {
-          "expires_on": {
-            "format": "date",
-            "title": "Expires On",
-            "type": "string"
-          },
-          "insurer": {
-            "maxLength": 200,
-            "minLength": 1,
-            "title": "Insurer",
-            "type": "string"
-          },
-          "kind": {
-            "enum": [
-              "general_liability",
-              "professional_liability",
-              "workers_comp",
-              "cyber",
-              "other"
-            ],
-            "title": "Kind",
-            "type": "string"
-          },
-          "limit_amount": {
-            "anyOf": [
-              {
-                "exclusiveMinimum": 0.0,
-                "maximum": 100000000.0,
-                "type": "number"
-              },
-              {
-                "type": "string"
-              }
-            ],
-            "description": "Cover per claim, in dollars",
-            "title": "Limit Amount"
-          },
-          "policy_number": {
-            "anyOf": [
-              {
-                "maxLength": 60,
-                "minLength": 1,
-                "pattern": "^[^\\x00-\\x1f\\x7f]+$",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Policy Number"
-          }
-        },
-        "required": [
-          "kind",
-          "insurer",
-          "limit_amount",
-          "expires_on"
-        ],
-        "title": "PolicyIn",
-        "type": "object"
-      },
-      "PolicyListOut": {
-        "properties": {
-          "items": {
-            "description": "Soonest expiry first",
-            "items": {
-              "$ref": "#/components/schemas/PolicyOut"
-            },
-            "title": "Items",
-            "type": "array"
-          }
-        },
-        "required": [
-          "items"
-        ],
-        "title": "PolicyListOut",
-        "type": "object"
-      },
-      "PolicyOut": {
-        "properties": {
-          "created_at": {
-            "format": "date-time",
-            "title": "Created At",
-            "type": "string"
-          },
-          "currency": {
-            "const": "USD",
-            "default": "USD",
-            "title": "Currency",
-            "type": "string"
-          },
-          "days_left": {
-            "title": "Days Left",
-            "type": "integer"
-          },
-          "expires_on": {
-            "format": "date",
-            "title": "Expires On",
-            "type": "string"
-          },
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "insurer": {
-            "title": "Insurer",
-            "type": "string"
-          },
-          "kind": {
-            "enum": [
-              "general_liability",
-              "professional_liability",
-              "workers_comp",
-              "cyber",
-              "other"
-            ],
-            "title": "Kind",
-            "type": "string"
-          },
-          "limit_amount": {
-            "title": "Limit Amount",
-            "type": "string"
-          },
-          "policy_number": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Sealed at rest. Only getPolicy shows it whole; elsewhere \"\u2022\u2022\u2022\u2022 4821\"",
-            "title": "Policy Number"
-          },
-          "status": {
-            "description": "expiring: 30 days or fewer left (UTC today)",
-            "enum": [
-              "ok",
-              "expiring",
-              "expired"
-            ],
-            "title": "Status",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "kind",
-          "insurer",
-          "policy_number",
-          "limit_amount",
-          "expires_on",
-          "status",
-          "days_left",
-          "created_at"
-        ],
-        "title": "PolicyOut",
-        "type": "object"
-      },
-      "PolicyPatch": {
-        "additionalProperties": false,
-        "description": "Send only what changes; null clears the policy number.",
-        "properties": {
-          "expires_on": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Expires On"
-          },
-          "insurer": {
-            "anyOf": [
-              {
-                "maxLength": 200,
-                "minLength": 1,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Insurer"
-          },
-          "limit_amount": {
-            "anyOf": [
-              {
-                "exclusiveMinimum": 0.0,
-                "maximum": 100000000.0,
-                "type": "number"
-              },
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Limit Amount"
-          },
-          "policy_number": {
-            "anyOf": [
-              {
-                "maxLength": 60,
-                "minLength": 1,
-                "pattern": "^[^\\x00-\\x1f\\x7f]+$",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Policy Number"
-          }
-        },
-        "title": "PolicyPatch",
         "type": "object"
       },
       "PostedWithin": {
@@ -13420,102 +13575,6 @@
         "title": "ReplyByDay",
         "type": "object"
       },
-      "RequirementIn": {
-        "additionalProperties": false,
-        "properties": {
-          "kind": {
-            "enum": [
-              "general_liability",
-              "professional_liability",
-              "workers_comp",
-              "cyber",
-              "other"
-            ],
-            "title": "Kind",
-            "type": "string"
-          },
-          "minimum_amount": {
-            "anyOf": [
-              {
-                "exclusiveMinimum": 0.0,
-                "maximum": 100000000.0,
-                "type": "number"
-              },
-              {
-                "type": "string"
-              }
-            ],
-            "description": "The cover per claim the client or vendor asks for",
-            "title": "Minimum Amount"
-          }
-        },
-        "required": [
-          "kind",
-          "minimum_amount"
-        ],
-        "title": "RequirementIn",
-        "type": "object"
-      },
-      "RequirementOut": {
-        "properties": {
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "kind": {
-            "enum": [
-              "general_liability",
-              "professional_liability",
-              "workers_comp",
-              "cyber",
-              "other"
-            ],
-            "title": "Kind",
-            "type": "string"
-          },
-          "message": {
-            "title": "Message",
-            "type": "string"
-          },
-          "minimum_amount": {
-            "title": "Minimum Amount",
-            "type": "string"
-          },
-          "policy": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/PolicyOut"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Your policy of this kind that covers it best"
-          },
-          "status": {
-            "enum": [
-              "ok",
-              "missing",
-              "too_low",
-              "expiring",
-              "expired"
-            ],
-            "title": "Status",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "kind",
-          "minimum_amount",
-          "status",
-          "policy",
-          "message"
-        ],
-        "title": "RequirementOut",
-        "type": "object"
-      },
       "RequisitionOut": {
         "description": "The real opening this posting is a copy of. Copies join only on proof: the same\nrequisition id for the same employer, the same link, or the same ATS posting.",
         "properties": {
@@ -15103,6 +15162,156 @@
           "state"
         ],
         "title": "RunUpdateIn",
+        "type": "object"
+      },
+      "RunwayOut": {
+        "properties": {
+          "contract_id": {
+            "format": "uuid",
+            "title": "Contract Id",
+            "type": "string"
+          },
+          "days_left": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days Left"
+          },
+          "end_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Date"
+          },
+          "estimates": {
+            "description": "Keys of steps whose number is an estimate; none now, kept for the contract",
+            "items": {
+              "type": "string"
+            },
+            "title": "Estimates",
+            "type": "array"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Shown when there is no plan, in plain words",
+            "title": "Note"
+          },
+          "state": {
+            "enum": [
+              "no_end_date",
+              "running",
+              "ended"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/RunwayStepOut"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "this_week_steps": {
+            "title": "This Week Steps",
+            "type": "integer"
+          },
+          "weeks_left": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whole weeks to the end, rounded up",
+            "title": "Weeks Left"
+          }
+        },
+        "required": [
+          "contract_id",
+          "state",
+          "end_date",
+          "weeks_left",
+          "days_left",
+          "this_week_steps",
+          "steps",
+          "estimates",
+          "note"
+        ],
+        "title": "RunwayOut",
+        "type": "object"
+      },
+      "RunwayStepOut": {
+        "properties": {
+          "from_weeks": {
+            "description": "The first weeks_left value this step is for",
+            "title": "From Weeks",
+            "type": "integer"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "path": {
+            "description": "The screen that does it, an in-app path",
+            "title": "Path",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "to_weeks": {
+            "description": "The last weeks_left value this step is for",
+            "title": "To Weeks",
+            "type": "integer"
+          },
+          "when": {
+            "description": "now: for this week; later: not yet; earlier: its weeks have passed",
+            "enum": [
+              "later",
+              "now",
+              "earlier"
+            ],
+            "title": "When",
+            "type": "string"
+          },
+          "why": {
+            "description": "One plain line: why this step now",
+            "title": "Why",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "title",
+          "why",
+          "path",
+          "from_weeks",
+          "to_weeks",
+          "when"
+        ],
+        "title": "RunwayStepOut",
         "type": "object"
       },
       "SavedSearchIn": {
@@ -18986,6 +19195,35 @@
         "title": "WeeklyPlanOut",
         "type": "object"
       },
+      "WeeklyWindow": {
+        "additionalProperties": false,
+        "description": "Every week on this day; 0 is Monday, 6 is Sunday.",
+        "properties": {
+          "ends": {
+            "format": "time",
+            "title": "Ends",
+            "type": "string"
+          },
+          "starts": {
+            "format": "time",
+            "title": "Starts",
+            "type": "string"
+          },
+          "weekday": {
+            "maximum": 6.0,
+            "minimum": 0.0,
+            "title": "Weekday",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "starts",
+          "ends",
+          "weekday"
+        ],
+        "title": "WeeklyWindow",
+        "type": "object"
+      },
       "WhatIfChange": {
         "properties": {
           "examples": {
@@ -22753,6 +22991,154 @@
         ]
       }
     },
+    "/api/v1/availability": {
+      "get": {
+        "description": "The person's own times for calls; time zone UTC and no windows until saved.",
+        "operationId": "getAvailability",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Availability"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Availability",
+        "tags": [
+          "availability"
+        ]
+      },
+      "put": {
+        "description": "Replaces all the person's windows. Interview-scheduling replies offer only these times.",
+        "operationId": "putAvailability",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Availability"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Availability"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Put Availability",
+        "tags": [
+          "availability"
+        ]
+      }
+    },
     "/api/v1/bridge-work": {
       "get": {
         "description": "Short paid work while you look: open contract, temporary or part-time jobs already in\nCareerOS that pass every gate (your work types, workplace, places, pay and work status; no\nwarning signs). Unknown never passes. Nothing is fetched.",
@@ -25235,7 +25621,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/RequirementIn"
+                "$ref": "#/components/schemas/InsuranceRequirementIn"
               }
             }
           },
@@ -25426,6 +25812,98 @@
           }
         },
         "summary": "Remove Contract Insurance",
+        "tags": [
+          "offers"
+        ]
+      }
+    },
+    "/api/v1/contracts/{contract_id}/runway": {
+      "get": {
+        "description": "Weeks left and a week-by-week plan to line up the next contract, from fixed rules. With no\nend date it asks for one; for an ended contract it has no steps. Read only.",
+        "operationId": "getContractRunway",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "contract_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Contract Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunwayOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Contract Runway",
         "tags": [
           "offers"
         ]
@@ -28104,7 +28582,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PolicyListOut"
+                  "$ref": "#/components/schemas/InsurancePolicyListOut"
                 }
               }
             },
@@ -28191,7 +28669,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PolicyIn"
+                "$ref": "#/components/schemas/InsurancePolicyIn"
               }
             }
           },
@@ -28202,7 +28680,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PolicyOut"
+                  "$ref": "#/components/schemas/InsurancePolicyOut"
                 }
               }
             },
@@ -28396,7 +28874,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PolicyOut"
+                  "$ref": "#/components/schemas/InsurancePolicyOut"
                 }
               }
             },
@@ -28494,7 +28972,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PolicyPatch"
+                "$ref": "#/components/schemas/InsurancePolicyPatch"
               }
             }
           },
@@ -28505,7 +28983,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PolicyOut"
+                  "$ref": "#/components/schemas/InsurancePolicyOut"
                 }
               }
             },
@@ -34298,7 +34776,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/DueListOut"
+                  "$ref": "#/components/schemas/MoneyDueListOut"
                 }
               }
             },

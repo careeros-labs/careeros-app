@@ -4,7 +4,8 @@ Two RTRs hold the same opening when the vendors differ and they name the same jo
 grouped as one opening: that is refused, a reason cannot skip it. The same end client with a
 similar title is only a warning, which a reason can override; the reason is kept. Example: Apex
 holds "Python Developer" at Example Bank; Blue Vendor's "Sr. Python Developer" there is warned,
-Blue's "Java Developer" is not.
+Blue's "Java Developer" is not. Two linked postings that are alike enough (CO-ING-13 likeness: the
+same employer or end client, title, place and rate band) are warned too, even with no client typed.
 
 The RTR text, notes and override reason are sealed with the owner's data key and opened only here.
 """
@@ -19,7 +20,8 @@ from psycopg import AsyncConnection
 from psycopg_pool import AsyncConnectionPool
 
 from careeros_api.identity import Principal
-from careeros_api.jobs.requisitions import norm_company, norm_title
+from careeros_api.jobs import repo as jobs
+from careeros_api.jobs.requisitions import SUGGEST_AT, Opening, norm_company, norm_title, similarity
 from careeros_api.network import repo as vendors
 from careeros_api.platform import crypto
 from careeros_api.platform.crypto import Kek
@@ -95,6 +97,17 @@ def same_opening(held: dict[str, Any], want: RtrCheckIn, requisition: UUID | Non
     return None
 
 
+def alike(held: dict[str, Any], want: RtrCheckIn, seen: dict[UUID, Opening]) -> str | None:
+    """'warn' when another vendor's linked posting scores as likely the same opening."""
+    if held["vendor_key"] == norm_company(want.vendor) or want.job_id is None:
+        return None
+    mine, theirs = seen.get(want.job_id), seen.get(held["job_id"])
+    if mine is None or theirs is None:
+        return None
+    score = similarity(mine, theirs)
+    return "warn" if score is not None and score >= SUGGEST_AT else None
+
+
 class Opener:
     """Opens sealed RTR fields, reading each owner's data key once."""
 
@@ -135,7 +148,12 @@ async def _holders(
         visible, requisition = await repo.job_requisition(conn, want.job_id)
         if not visible:
             raise NotFoundError
-    found = [(r, same_opening(r, want, requisition)) for r in await repo.active(conn, workspace_id)]
+    held = await repo.active(conn, workspace_id)
+    found = [(r, same_opening(r, want, requisition)) for r in held]
+    unsure = {r["job_id"] for r, how in found if how is None and r["job_id"] is not None}
+    if want.job_id is not None and unsure - {want.job_id}:
+        seen = await jobs.openings(conn, [want.job_id, *unsure])
+        found = [(r, how or alike(r, want, seen)) for r, how in found]
     # Blocks first, so the 409 names the RTR that cannot be overridden.
     return sorted([(r, how) for r, how in found if how], key=lambda pair: pair[1] != "block")
 

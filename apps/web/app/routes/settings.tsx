@@ -4,13 +4,13 @@ import { FollowUpSettings } from "../features/applications/follow-up-settings";
 import { AccountSection } from "../features/auth/account-section";
 import { YourDataSection } from "../features/auth/your-data";
 import {
-  AppearanceSection,
   ComingSoonSections,
   ExportSection,
   KeyboardSection,
   PayEstimatesSection,
 } from "../features/settings/settings-sections";
 import { AiUseSection } from "../features/settings/ai-use-section";
+import { AvailabilitySection } from "../features/settings/availability-section";
 import { JobSourcesSection } from "../features/settings/job-sources";
 import { MailSection } from "../features/settings/mail-section";
 import { SystemHealthSection } from "../features/settings/system-health";
@@ -25,10 +25,11 @@ export default function Settings() {
     <>
       <PageHeader title={settings.label} purpose={settings.purpose} />
       <div className="flex max-w-2xl flex-col gap-8">
-        <AppearanceSection />
+        {/* light only by owner's choice (10 Dec): AppearanceSection is not shown */}
         <KeyboardSection />
         <PayEstimatesSection />
         <FollowUpSettings />
+        <AvailabilitySection />
         <ExportSection />
         <JobSourcesSection />
         <MailSection />
