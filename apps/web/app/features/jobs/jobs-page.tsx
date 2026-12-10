@@ -18,6 +18,7 @@ import { JobDetail } from "./job-detail";
 import { JobResults } from "./job-results";
 import { useSaveJob } from "./save-button";
 import { SaveSearch } from "./save-search";
+import { SavedViewTabs } from "./saved-view-tabs";
 import { SearchTips } from "./search-tips";
 import { useWideScreen } from "./use-wide-screen";
 
@@ -170,6 +171,13 @@ export function JobsPage() {
       </div>
       {wide && <p className="-mt-3 mb-4">{savedSearches}</p>}
       <div className="flex flex-col gap-3">
+        {/* Jobs v3: saved views as tabs with real counts; on a phone they stay in Saved searches. */}
+        {wide && (
+          <SavedViewTabs
+            current={filters}
+            onPick={(picked) => setUrl(writeFilters({ ...picked, sort: filters.sort }, url))}
+          />
+        )}
         <SearchBar
           label="Search jobs"
           placeholder="Job title, skill or company"
