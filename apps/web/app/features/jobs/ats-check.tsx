@@ -224,13 +224,17 @@ function Panel({
 }
 
 /** Off until asked: the read-back builds the Word file on the server each time. */
-export function AtsCheck({ documentId }: { documentId: string }) {
-  const keywords = useCheckDocumentKeywords();
-  return keywords.isIdle ? (
+export function AtsCheck({
+  documentId,
+  keywords,
+}: {
+  documentId: string;
+  keywords: ReturnType<typeof useCheckDocumentKeywords>;
+}) {
+  const [open, setOpen] = useState(false);
+  return !open ? (
     <div>
-      <SecondaryButton onClick={() => keywords.mutate({ documentId })}>
-        Check how an ATS reads it
-      </SecondaryButton>
+      <SecondaryButton onClick={() => setOpen(true)}>Check how an ATS reads it</SecondaryButton>
     </div>
   ) : (
     <Panel documentId={documentId} keywords={keywords} />

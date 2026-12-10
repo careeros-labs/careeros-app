@@ -3,15 +3,18 @@ import {
   type ChangeOut,
   type ChangeUpdateInStatus,
   type DocumentOut,
+  type KeywordCheckOut,
   approveDocument,
   getGetDocumentQueryKey,
   updateDocumentChange,
+  useCheckDocumentKeywords,
   useGetDocument,
 } from "@careeros/api-client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { PrimaryButton, SecondaryButton } from "../../components/button";
+import { TruthTag } from "../../components/truth-tag";
 import { LoadError } from "../../lib/load-error";
 import { AtsCheck } from "./ats-check";
 
@@ -62,8 +65,12 @@ function ChangeCard({
       </p>
       <ul aria-label="Proof from your resume" className="flex flex-col gap-1 text-small text-muted">
         {change.proof.map((line) => (
-          <li key={`${line.resume_id}-${line.line_n}`}>
-            Line {line.line_n}: “{line.text}”
+          <li
+            key={`${line.resume_id}-${line.line_n}`}
+            className="flex flex-wrap items-baseline gap-2"
+          >
+            <TruthTag kind="fact" source={`Your resume · line ${line.line_n}`} />
+            <span className="break-words">“{line.text}”</span>
           </li>
         ))}
       </ul>
@@ -97,6 +104,46 @@ function ChangeCard({
   );
 }
 
+/** What the draft left out: suggestions the check dropped, changes with no proof, and job skills
+ * the person has no proof for. Never a chip: there is nothing to cite. */
+function NotAdded({
+  dropped,
+  unproven,
+  check,
+}: {
+  dropped: number;
+  unproven: number;
+  check?: KeywordCheckOut;
+}) {
+  const skills = check?.items.filter((i) => i.status === "missing").map((i) => i.name) ?? [];
+  if (!dropped && !unproven && !skills.length) return null;
+  return (
+    <section aria-label="Not added" className="flex flex-col gap-1 rounded-lg bg-soft p-3">
+      <p className="font-semibold">Not added</p>
+      {dropped > 0 && (
+        <p>
+          {dropped === 1
+            ? "1 suggestion was dropped because your resume did not support it."
+            : `${dropped} suggestions were dropped because your resume did not support them.`}
+        </p>
+      )}
+      {unproven > 0 && (
+        <p>
+          {unproven === 1
+            ? "1 change had no proof in your resume."
+            : `${unproven} changes had no proof in your resume.`}
+        </p>
+      )}
+      {skills.map((name) => (
+        <p key={name} className="break-words">
+          {name}: the job asks for it, and you have no proof yet. Add proof in your evidence if it
+          is true.
+        </p>
+      ))}
+    </section>
+  );
+}
+
 // Defined once, so React calls it only when the element first appears, not on every update.
 export const focusOnArrival = (element: HTMLElement | null) => element?.focus();
 
@@ -105,6 +152,10 @@ export function DocumentView({ documentId }: { documentId: string }) {
   const queryClient = useQueryClient();
   const queryKey = getGetDocumentQueryKey(documentId);
   const document = useGetDocument(documentId);
+  // Rules only and cheap, so it runs with the draft: "Not added" and the ATS panel share it.
+  const keywords = useCheckDocumentKeywords();
+  const { mutate: checkKeywords } = keywords;
+  useEffect(() => checkKeywords({ documentId }), [checkKeywords, documentId]);
   const [message, setMessage] = useState("");
   // Focus goes to the heading when the draft appears, and again after Approve (the button goes away).
   const heading = useRef<HTMLHeadingElement | null>(null);
@@ -155,7 +206,9 @@ export function DocumentView({ documentId }: { documentId: string }) {
   const draft = document.data;
   const editable = draft.status === "draft" && !draft.frozen;
   const busy = update.isPending || approve.isPending;
-  const undecided = draft.changes.filter((c) => c.status === "proposed").length;
+  // A change that cites nothing is never shown with a chip; it stays out (undecided is left out).
+  const proven = draft.changes.filter((c) => c.proof.length > 0);
+  const undecided = proven.filter((c) => c.status === "proposed").length;
   return (
     <div className="flex flex-col gap-3">
       <h4 tabIndex={-1} ref={headingArrives} className="text-h2 font-semibold">
@@ -166,21 +219,14 @@ export function DocumentView({ documentId }: { documentId: string }) {
           ? "Nothing is sent anywhere. Accept or reject each change, then approve the draft."
           : "Approved. Nothing is sent anywhere; this copy stays in CareerOS."}
       </p>
-      {draft.refused_changes > 0 && (
-        <p className="text-small text-muted">
-          {draft.refused_changes === 1
-            ? "1 suggestion was dropped because your resume did not support it."
-            : `${draft.refused_changes} suggestions were dropped because your resume did not support them.`}
-        </p>
-      )}
       <output className="block">{message}</output>
       <ol className="flex flex-col gap-3">
-        {draft.changes.map((change, i) => (
+        {proven.map((change, i) => (
           <ChangeCard
             key={change.id}
             change={change}
             n={i + 1}
-            of={draft.changes.length}
+            of={proven.length}
             draft={editable}
             busy={busy}
             onStatus={(next) => update.mutate({ draft, change: change.id, status: next })}
@@ -195,7 +241,12 @@ export function DocumentView({ documentId }: { documentId: string }) {
           {undecided > 0 && <p>{undecided} not decided will be left out.</p>}
         </div>
       )}
-      <AtsCheck documentId={draft.id} />
+      <NotAdded
+        dropped={draft.refused_changes}
+        unproven={draft.changes.length - proven.length}
+        check={keywords.data}
+      />
+      <AtsCheck documentId={draft.id} keywords={keywords} />
       <details>
         <summary className="cursor-pointer font-medium">
           The whole text with accepted changes

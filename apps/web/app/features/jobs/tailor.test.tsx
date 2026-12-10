@@ -60,7 +60,7 @@ describe("Tailoring a resume", () => {
     const heading = await screen.findByRole("heading", { name: "Tailored resume draft" }, POLLING);
     expect(document.activeElement).toBe(heading);
     expect(started).toHaveLength(1);
-    expect(await started[0]!.json()).toEqual({ resume_id: makeResume().id });
+    expect(await started[0]!.json()).toEqual({ resume_id: makeResume().id, strength: "honest" });
     expect(started[0]!.headers.get("Idempotency-Key")).toMatch(/^[0-9a-f-]{36}$/);
   });
 
@@ -88,7 +88,7 @@ describe("Tailoring a resume", () => {
     fireEvent.change(pick, { target: { value: older.id } });
     fireEvent.click(screen.getByRole("button", { name: "Tailor my resume" }));
     await waitFor(() => expect(started).toHaveLength(1));
-    expect(await started[0]!.json()).toEqual({ resume_id: older.id });
+    expect(await started[0]!.json()).toEqual({ resume_id: older.id, strength: "honest" });
   });
 
   it("h4_shows_before_and_after_the_reason_and_the_proof_lines", async () => {
@@ -103,8 +103,10 @@ describe("Tailoring a resume", () => {
     );
     expect(first.getByText("Puts Spark first, as the job asks for Spark.")).toBeTruthy();
     const proof = first.getByRole("list", { name: "Proof from your resume" });
+    // The chip names where the proof is; the quote is the person's own line, word for word.
+    expect(within(proof).getByText("Your resume · line 2").getAttribute("data-truth")).toBe("fact");
     expect(proof.textContent).toContain(
-      "Line 2: “Built daily data pipelines in Python and Spark at Example Bank.”",
+      "“Built daily data pipelines in Python and Spark at Example Bank.”",
     );
     expect(within(change(1)).getByText("Before").nextElementSibling?.textContent).toBe(
       "(new line)",
@@ -413,6 +415,7 @@ describe("What an ATS reads (CO-ATS-01..04)", () => {
     const checks = record("post", "/api/v1/documents/:id/keyword-check");
     await openDraft();
     expect(views).toHaveLength(0);
+    await waitFor(() => expect(checks).toHaveLength(1)); // for "Not added", cheap: rules only
 
     const panel = await openCheck();
     // The button goes away, so focus moves to the panel's heading, not to the page.
@@ -499,5 +502,73 @@ describe("What an ATS reads (CO-ATS-01..04)", () => {
     // The check runs again, so the saved draft shows as "not confirmed yet", not a second button.
     await waitFor(() => expect(checks).toHaveLength(2));
     expect(edits).toHaveLength(0);
+  });
+});
+
+describe("Proof chips, Not added and strength (CO-TLR-01, CO-TLR-06)", () => {
+  async function pickStrength(name: RegExp) {
+    openJobs(`/jobs/${job.id}`);
+    const group = await screen.findByRole("radiogroup", { name: "How much to change" });
+    fireEvent.click(within(group).getByRole("radio", { name }));
+    return group;
+  }
+
+  it("co_tlr_06_honest_is_the_default_and_strong_is_sent", async () => {
+    const started = record("post", "/api/v1/jobs/:jobId/tailor");
+    openJobs(`/jobs/${job.id}`);
+    const group = await screen.findByRole("radiogroup", { name: "How much to change" });
+    const checked = within(group)
+      .getAllByRole("radio")
+      .filter((r) => (r as HTMLInputElement).checked);
+    expect(checked.map((r) => r.getAttribute("value"))).toEqual(["honest"]);
+    expect(group.textContent).toContain("Never adds a skill you have no proof for.");
+
+    fireEvent.click(within(group).getByRole("radio", { name: /^Strong/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Tailor my resume" }));
+    await waitFor(() => expect(started).toHaveLength(1));
+    expect(await started[0]!.json()).toEqual({ resume_id: makeResume().id, strength: "strong" });
+  });
+
+  it("co_tlr_06_off_changes_nothing_and_starts_nothing", async () => {
+    const started = record("post", "/api/v1/jobs/:jobId/tailor");
+    await pickStrength(/^Off/);
+
+    expect(
+      screen.getByText(
+        "Off: nothing is tailored and nothing is changed. Your resume is used as you uploaded it.",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Tailor my resume" })).toBeNull();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(started).toHaveLength(0);
+  });
+
+  it("co_tlr_01_a_change_with_no_proof_gets_no_chip_and_is_not_added", async () => {
+    const proven = makeDocument().changes;
+    const bare = { ...proven[0]!, id: "0193b0a0-0000-7000-8000-0000000000c9", proof: [] };
+    server.use(
+      http.get("/api/v1/documents/:id", () =>
+        HttpResponse.json(makeDocument({ changes: [...proven, bare] })),
+      ),
+    );
+    await openDraft();
+
+    expect(screen.getAllByRole("listitem", { name: /^Change \d/ })).toHaveLength(2);
+    const notAdded = screen.getByRole("region", { name: "Not added" });
+    expect(notAdded.textContent).toContain("1 change had no proof in your resume.");
+  });
+
+  it("co_tlr_01_not_added_names_the_skills_with_no_proof", async () => {
+    await openDraft();
+
+    const notAdded = await screen.findByRole("region", { name: "Not added" });
+    expect(notAdded.textContent).toContain(
+      "2 suggestions were dropped because your resume did not support them.",
+    );
+    expect(
+      await within(notAdded).findByText(
+        "Kafka: the job asks for it, and you have no proof yet. Add proof in your evidence if it is true.",
+      ),
+    ).toBeTruthy();
   });
 });
