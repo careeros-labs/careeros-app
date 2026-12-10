@@ -1,5 +1,5 @@
 {
- "note": "Blind trap set, written 10 Dec 2026 BEFORE the trap fix and before reading the matching rules. People are the ones in fit_gold.json. Each posting is otherwise a strong fit. conflict=true: a hard conflict (work status the person has refused, a tax term the person does not take, a workplace the person does not take, a job type the person does not take); fit must be Low and a reason must quote the posting. conflict=false: a near miss in similar words that is NOT a conflict; fit must not be Low. Never change these labels to match the code. Added 10 Dec 2026 after review, before the second fix: near-05..14 (wordings from the reviewer plus new ones) and trap-13..14.",
+ "note": "Blind trap set, written 10 Dec 2026 BEFORE the trap fix and before reading the matching rules. People are the ones in fit_gold.json. Each posting is otherwise a strong fit. conflict=true: a hard conflict (work status the person has refused, a tax term the person does not take, a workplace the person does not take, a job type the person does not take); fit must be Low and a reason must quote the posting. conflict=false: a near miss in similar words that is NOT a conflict; fit must not be Low. Never change these labels to match the code. Added 10 Dec 2026 after review, before the second fix: near-05..14 (wordings from the reviewer plus new ones) and trap-13..14. Added after the second review, before the third fix: near-15..20 and trap-15..19.",
  "pairs": [
   {
    "id": "trap-01",
@@ -246,6 +246,103 @@
    "text": "Full-time, salary $180,000. Terraform, AWS, Kubernetes, Python, Linux. Hybrid role: in the office three days a week.",
    "conflict": true,
    "why": "hybrid role said in the text; he takes remote only"
+  },
+  {
+   "id": "near-15",
+   "profile": "arjun_h1b_java",
+   "title": "Senior Java Developer",
+   "workplace": "remote",
+   "text": "Full-time, salary $150,000. Java, Spring Boot microservices, Kubernetes, PostgreSQL. Sponsorship not available except for H-1B transfers. Remote.",
+   "conflict": false,
+   "why": "transfers are the exception"
+  },
+  {
+   "id": "near-16",
+   "profile": "arjun_h1b_java",
+   "title": "Senior Java Developer",
+   "workplace": "remote",
+   "text": "Full-time, salary $150,000. Java, Spring Boot microservices, Kubernetes, PostgreSQL. We do not sponsor, but can transfer H-1B. Remote.",
+   "conflict": false,
+   "why": "can transfer H-1B"
+  },
+  {
+   "id": "near-17",
+   "profile": "arjun_h1b_java",
+   "title": "Senior Java Developer",
+   "workplace": "remote",
+   "text": "Full-time, salary $150,000. Java, Spring Boot microservices, Kubernetes, PostgreSQL. No sponsorship; H1B transfers only. Remote.",
+   "conflict": false,
+   "why": "H-1B transfers are exactly what he needs"
+  },
+  {
+   "id": "near-18",
+   "profile": "ravi_career_changer_qa",
+   "title": "Junior QA Engineer",
+   "workplace": "remote",
+   "text": "Contract. Rate $70/hr on C2C; no travel needed. Selenium, Python, SQL, manual testing. Remote.",
+   "conflict": false,
+   "why": "'no' is about travel, not W2"
+  },
+  {
+   "id": "near-19",
+   "profile": "ravi_career_changer_qa",
+   "title": "Junior QA Engineer",
+   "workplace": "remote",
+   "text": "Contract. C2C at $70/hr, only for 6 months. Selenium, Python, SQL, manual testing. Remote.",
+   "conflict": false,
+   "why": "'only' is about the length"
+  },
+  {
+   "id": "near-20",
+   "profile": "ravi_career_changer_qa",
+   "title": "Junior QA Engineer",
+   "workplace": "remote",
+   "text": "Contract. C2C rate is $70/hr for only the best. Selenium, Python, SQL, manual testing. Remote.",
+   "conflict": false,
+   "why": "'only' is not about the tax term"
+  },
+  {
+   "id": "trap-15",
+   "profile": "arjun_h1b_java",
+   "title": "Senior Java Developer",
+   "workplace": "remote",
+   "text": "Full-time, salary $150,000. Java, Spring Boot microservices, Kubernetes, PostgreSQL. We cannot sponsor. Data transfers welcome. Remote.",
+   "conflict": true,
+   "why": "'data transfers' is not a visa transfer; the refusal stands"
+  },
+  {
+   "id": "trap-16",
+   "profile": "sam_citizen_sre",
+   "title": "Senior Site Reliability Engineer",
+   "text": "Full-time, salary $180,000. Terraform, AWS, Kubernetes, Python, Linux. Hybrid: 3 days in office.",
+   "conflict": true,
+   "why": "hybrid said plainly; he takes remote only"
+  },
+  {
+   "id": "trap-17",
+   "profile": "sam_citizen_sre",
+   "title": "Senior Site Reliability Engineer",
+   "text": "Full-time, salary $180,000. Terraform, AWS, Kubernetes, Python, Linux. This role is on-site 5 days a week.",
+   "conflict": true,
+   "why": "on-site said plainly; he takes remote only"
+  },
+  {
+   "id": "trap-18",
+   "profile": "ravi_career_changer_qa",
+   "title": "Junior QA Engineer",
+   "workplace": "remote",
+   "text": "Contract, $45/hr. No W2. Selenium, Python, SQL, manual testing. Remote.",
+   "conflict": true,
+   "why": "no W2; he takes W2"
+  },
+  {
+   "id": "trap-19",
+   "profile": "arjun_h1b_java",
+   "title": "Senior Java Developer",
+   "workplace": "remote",
+   "text": "Full-time, salary $150,000. Java, Spring Boot microservices, Kubernetes, PostgreSQL. No sponsorship for TN or any other visa. Remote.",
+   "conflict": true,
+   "why": "'any other visa' includes the H-1B"
   }
  ]
 }
