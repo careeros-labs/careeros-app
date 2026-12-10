@@ -123,3 +123,28 @@ async def clashes(
     async with conn.cursor(row_factory=dict_row) as cur:
         await cur.execute(_CLASHES, (workspace_id, round_ids))
         return await cur.fetchall()
+
+
+# Rounds that do not overlap but leave under 30 minutes between them (no time to move from one
+# call to the next). Touching rounds count here; exactly 30 minutes apart is fine.
+_TOO_CLOSE = (
+    "SELECT a.id AS round_id, b.id, b.application_id, b.round_type, b.starts_at, b.ends_at"
+    " FROM interview_rounds a JOIN interview_rounds b"
+    " ON b.workspace_id = a.workspace_id AND b.user_id = a.user_id AND b.id <> a.id"
+    " AND b.starts_at"
+    " < coalesce(a.ends_at, a.starts_at + interval '1 hour') + interval '30 minutes'"
+    " AND a.starts_at"
+    " < coalesce(b.ends_at, b.starts_at + interval '1 hour') + interval '30 minutes'"
+    " AND NOT (b.starts_at < coalesce(a.ends_at, a.starts_at + interval '1 hour')"
+    " AND a.starts_at < coalesce(b.ends_at, b.starts_at + interval '1 hour'))"
+    " WHERE a.workspace_id = %s AND a.id = ANY(%s) ORDER BY b.starts_at, b.id"
+)
+
+
+async def too_close(
+    conn: AsyncConnection, workspace_id: UUID, round_ids: list[UUID]
+) -> list[dict[str, Any]]:
+    """For each given round: the person's other rounds less than 30 minutes before or after it."""
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(_TOO_CLOSE, (workspace_id, round_ids))
+        return await cur.fetchall()

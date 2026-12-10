@@ -15,6 +15,7 @@ import {
 /** One round in plain words: what, when (in both zones), with whom, the link and a calendar file. */
 export function RoundSummary({ round, job }: { round: RoundOut; job: ApplicationJobOut }) {
   const [now] = useState(() => new Date());
+  const ahead = new Date(round.starts_at) > now;
   const kind = [
     ROUND_TYPE_LABELS[round.round_type],
     round.format && FORMAT_LABELS[round.format],
@@ -39,13 +40,30 @@ export function RoundSummary({ round, job }: { round: RoundOut; job: Application
           Where: <bdi>{round.location}</bdi>
         </p>
       )}
-      {round.clashes?.map((other) => (
-        <p key={other.id} className="text-small text-danger">
-          Clashes with {ROUND_TYPE_LABELS[other.round_type]} ·{" "}
-          <bdi>{other.job.company_name ?? other.job.title}</bdi> at {whenText(other)}. Move one of
-          them.
+      {/* Warnings only while the round is ahead: a past clash needs no action. */}
+      {ahead && (round.clashes?.length || round.too_close?.length) ? (
+        <p>
+          <span className="rounded-full bg-warn-bg px-2 py-0.5 text-small font-medium">
+            Time clash
+          </span>
         </p>
-      ))}
+      ) : null}
+      {ahead &&
+        round.clashes?.map((other) => (
+          <p key={other.id} className="text-small text-danger">
+            Clashes with {ROUND_TYPE_LABELS[other.round_type]} ·{" "}
+            <bdi>{other.job.company_name ?? other.job.title}</bdi> at {whenText(other)}. Move one of
+            them.
+          </p>
+        ))}
+      {ahead &&
+        round.too_close?.map((other) => (
+          <p key={other.id} className="text-small">
+            Less than 30 minutes from {ROUND_TYPE_LABELS[other.round_type]} ·{" "}
+            <bdi>{other.job.company_name ?? other.job.title}</bdi> at {whenText(other)}: leave time
+            between the calls.
+          </p>
+        ))}
       <p className="flex flex-wrap gap-x-4 text-small">
         {round.meeting_link && <SafeLink href={round.meeting_link}>Join the meeting</SafeLink>}
         <a

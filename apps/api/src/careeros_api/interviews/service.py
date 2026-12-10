@@ -172,17 +172,25 @@ async def interviews(
 
 
 async def _add_clashes(conn: AsyncConnection, workspace_id: UUID, rounds: list[RoundOut]) -> None:
-    """Fills each round's clashes: the person's other rounds whose times overlap it."""
-    rows = await repo.clashes(conn, workspace_id, [r.id for r in rounds])
-    jobs = await jobs_of(conn, workspace_id, list({r["application_id"] for r in rows}))
-    for one in rounds:
-        one.clashes = [
+    """Fills each round's clashes (the person's other rounds whose times overlap it) and too_close
+    (other rounds less than 30 minutes from it): one query each for the whole list."""
+    ids = [r.id for r in rounds]
+    overlap = await repo.clashes(conn, workspace_id, ids)
+    near = await repo.too_close(conn, workspace_id, ids)
+    jobs = await jobs_of(conn, workspace_id, list({r["application_id"] for r in overlap + near}))
+
+    def of(rows: list[dict[str, Any]], round_id: UUID) -> list[RoundClashOut]:
+        return [
             RoundClashOut(
                 **{k: v for k, v in r.items() if k != "round_id"}, job=jobs[r["application_id"]]
             )
             for r in rows
-            if r["round_id"] == one.id
+            if r["round_id"] == round_id
         ]
+
+    for one in rounds:
+        one.clashes = of(overlap, one.id)
+        one.too_close = of(near, one.id)
 
 
 def _check(values: dict[str, Any]) -> None:

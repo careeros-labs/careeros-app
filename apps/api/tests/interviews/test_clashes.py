@@ -10,6 +10,7 @@ from tests.conftest import World
 from tests.interviews.test_rounds import add, applications
 from tests.support.client import signed_in_client
 from tests.support.jobs import seed
+from tests.today.test_today import fresh_email
 
 pytestmark = pytest.mark.anyio
 
@@ -124,3 +125,59 @@ async def test_h7_rounds_of_another_workspace_never_clash(
         mine_now = read(ravi, mine["id"])
     assert hers["clashes"] == []
     assert mine_now["clashes"] == []
+
+
+def too_close_ids(round_out: dict[str, Any]) -> list[str]:
+    return [c["id"] for c in round_out["too_close"]]
+
+
+async def test_g1_rounds_under_30_minutes_apart_are_too_close_not_clashes(
+    ingest_pool: AsyncConnectionPool, world: World
+) -> None:
+    marker = await seed(ingest_pool)
+    with signed_in_client(fresh_email()) as client:
+        one, two, three = applications(client, marker)
+        first = add(
+            client,
+            one["id"],
+            starts_at="2028-07-11T10:00:00-05:00",
+            ends_at="2028-07-11T11:00:00-05:00",
+        )
+        # Starts as the first ends: no overlap, but no time between the calls.
+        touching = add(
+            client,
+            two["id"],
+            round_type="client_technical",
+            starts_at="2028-07-11T11:00:00-05:00",
+            ends_at=None,
+        )
+        # The touching round has no end, so it lasts until 12:00; 12:30 leaves 30 minutes.
+        roomy = add(
+            client,
+            three["id"],
+            round_type="client_manager",
+            starts_at="2028-07-11T12:30:00-05:00",
+            ends_at=None,
+        )
+        first_now = read(client, first["id"])
+    assert (touching["clashes"], too_close_ids(touching)) == ([], [first["id"]])
+    assert too_close_ids(first_now) == [touching["id"]]
+    assert (roomy["clashes"], roomy["too_close"]) == ([], [])
+
+
+async def test_g1_29_minutes_between_rounds_is_too_close(
+    ingest_pool: AsyncConnectionPool, world: World
+) -> None:
+    marker = await seed(ingest_pool)
+    with signed_in_client(fresh_email()) as client:
+        one, two = applications(client, marker)[:2]
+        first = add(
+            client,
+            one["id"],
+            starts_at="2028-07-12T10:00:00-05:00",
+            ends_at="2028-07-12T11:00:00-05:00",
+        )
+        near = add(client, two["id"], starts_at="2028-07-12T11:29:00-05:00", ends_at=None)
+        upcoming = client.get("/api/v1/interviews", params={"limit": 100}).json()["items"]
+    assert too_close_ids(near) == [first["id"]]
+    assert too_close_ids(next(r for r in upcoming if r["id"] == first["id"])) == [near["id"]]

@@ -149,6 +149,8 @@ class RoundOut(BaseModel):
     checklist: list[ChecklistItem] = []
     # A warning only: an overlapping round is still saved.
     clashes: list[RoundClashOut] = []
+    # Also a warning: other rounds that start or end less than 30 minutes from this one.
+    too_close: list[RoundClashOut] = []
     created_at: datetime
     updated_at: datetime
     version: int
