@@ -1935,6 +1935,8 @@ export interface DocumentOut {
   fact_check: DocumentOutFactCheck;
   frozen: boolean;
   id: string;
+  /** A sentence on the job page that spoke to an AI, as written; it was ignored (H6). Untrusted text: show it as text. */
+  ignored_instructions?: string | null;
   job_id: string;
   kind: DocumentOutKind;
   lines: DocumentLine[];

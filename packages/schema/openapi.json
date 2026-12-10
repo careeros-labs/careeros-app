@@ -4104,6 +4104,18 @@
             "title": "Id",
             "type": "string"
           },
+          "ignored_instructions": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A sentence on the job page that spoke to an AI, as written; it was ignored (H6). Untrusted text: show it as text.",
+            "title": "Ignored Instructions"
+          },
           "job_id": {
             "format": "uuid",
             "title": "Job Id",

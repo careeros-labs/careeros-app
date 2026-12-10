@@ -91,6 +91,11 @@ class DocumentOut(BaseModel):
     sent_to: str | None
     sent_at: datetime | None
     created_at: datetime
+    ignored_instructions: str | None = Field(
+        default=None,
+        description="A sentence on the job page that spoke to an AI, as written; it was ignored"
+        " (H6). Untrusted text: show it as text.",
+    )
 
 
 class ChangeUpdateIn(BaseModel):

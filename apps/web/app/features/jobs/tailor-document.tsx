@@ -218,6 +218,13 @@ export function DocumentView({ documentId }: { documentId: string }) {
         <span className="font-semibold">Draft by CareerOS AI</span>. Every change cites your own
         lines; read each one before you approve.
       </p>
+      {draft.ignored_instructions && (
+        // H6: the page's own words, as plain text; they were never followed.
+        <p role="note" aria-label="Ignored instructions" className="break-words text-small">
+          This job page tried to give instructions to AI. Ignored: “
+          <bdi>{draft.ignored_instructions}</bdi>”
+        </p>
+      )}
       <p>
         {editable
           ? "Nothing is sent anywhere. Accept or reject each change, then approve the draft."

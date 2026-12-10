@@ -31,6 +31,7 @@ from careeros_api.platform.errors import (
     NotFoundError,
     UsageLimitReachedError,
 )
+from careeros_api.platform.text_safety import instruction_like
 from careeros_api.platform.worker import queue
 from careeros_api.platform.worker.queue import NewTask, Task
 from careeros_api.platform.worker.runner import Handler, task_tx
@@ -424,6 +425,9 @@ async def _document(
     found = await repo.get_document(conn, document_id)
     if found is None:
         raise NotFoundError
+    job = await get_job(conn, found["job_id"])
+    # H6: the page the AI read; a sentence that spoke to an AI is named, never followed.
+    found = found | {"ignored": instruction_like(job["raw_text"] or "") if job else None}
     owner = found["user_id"]
     dek = await crypto.data_key(conn, kek, owner)
 
@@ -486,6 +490,7 @@ def _out(found: dict[str, Any], lines: list[DocumentLine], changes: list[ChangeO
         sent_to=found["sent_to"],
         sent_at=found["sent_at"],
         created_at=found["created_at"],
+        ignored_instructions=found.get("ignored"),
     )
 
 
