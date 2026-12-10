@@ -36,6 +36,8 @@ Label = Literal["excellent", "good", "fair", "low"]
 WEIGHTS_FILE = Path(__file__).resolve().parents[3] / "rules" / "weights.json"
 _WORD = re.compile(r"[a-z0-9+#.]+")
 BLOCKERS = ("eligibility", "employment_type", "tax_terms", "workplace")
+# The share of its weight a part earns; the score and the parts' points both read it.
+VALUE: dict[Status, float] = {"match": 1.0, "check": 0.5, "miss": 0.0}
 # The limiting word right next to a tax term: "C2C only", "only C2C", "no W2".
 _TERM = r"(?:c2c|corp[- ]to[- ]corp|w-?2|1099)"
 _PLAIN_LIMIT = re.compile(
@@ -90,8 +92,7 @@ def score(prefs: dict[str, Any], title: str, text: str, facts: dict[str, Any]) -
     # An optional range only adds signal when set; unset, it is left out of the total.
     parts += (level,) if level else ()
     rules = weights()
-    value = {"match": 1.0, "check": 0.5, "miss": 0.0}
-    total = sum(rules["parts"][p.name] * value[p.status] for p in parts)
+    total = sum(rules["parts"][p.name] * VALUE[p.status] for p in parts)
     possible = sum(rules["parts"][p.name] for p in parts)
     points = int(total * 100 / possible + 0.5)  # half up: 72.5 shows as 73
     parts = _split(parts, points, rules["parts"], possible)
@@ -114,8 +115,7 @@ def _split(
 ) -> tuple[FitPart, ...]:
     """Whole points per part that add up to the score, and maxes that add up to 100: the earned
     and the lost shares are each rounded by largest remainder, so earned <= max always holds."""
-    half = {"match": 2, "check": 1, "miss": 0}
-    earned = [Fraction(weight[p.name] * half[p.status] * 100, 2 * possible) for p in parts]
+    earned = [Fraction(VALUE[p.status]) * weight[p.name] * 100 / possible for p in parts]
     lost = [
         Fraction(weight[p.name] * 100, possible) - e for e, p in zip(earned, parts, strict=True)
     ]
