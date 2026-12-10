@@ -1354,6 +1354,44 @@ export interface ContractPatch {
   status?: ContractPatchStatus;
 }
 
+export type CounterDraftOutPeriod = typeof CounterDraftOutPeriod[keyof typeof CounterDraftOutPeriod];
+
+
+export const CounterDraftOutPeriod = {
+  hour: 'hour',
+  year: 'year',
+} as const;
+
+export type CounterDraftOutTaxTerm = typeof CounterDraftOutTaxTerm[keyof typeof CounterDraftOutTaxTerm];
+
+
+export const CounterDraftOutTaxTerm = {
+  c2c: 'c2c',
+  NUMBER_1099: '1099',
+  w2: 'w2',
+  salary: 'salary',
+} as const;
+
+/**
+ * CO-OFR-06: a draft reply asking for a higher number. Nothing is sent.
+ */
+export interface CounterDraftOut {
+  /** The number the draft asks for */
+  ask: string;
+  /** Your floor in this offer's terms, if you set one */
+  floor: string | null;
+  /** The floor came from another tax term through the rate converter */
+  floor_worked_out: boolean;
+  period: CounterDraftOutPeriod;
+  /** Up to two lines from your confirmed stories */
+  reasons: string[];
+  tax_term: CounterDraftOutTaxTerm;
+  /** The draft to copy; it never mentions another offer */
+  text: string;
+  /** Private: your lowest number, never in the text */
+  walk_away: string | null;
+}
+
 export interface CoverLetterIn {
   profile_id?: string | null;
   resume_id: string;
@@ -4815,6 +4853,11 @@ export type CompareOffersParams = {
    * @maxItems 4
    */
   ids: string[];
+};
+
+export type GetCounterDraftParams = {
+  /** Your own number; else the rules pick one */
+  ask?: number | string | null;
 };
 
 export type ListRemindersParams = {
@@ -16756,6 +16799,140 @@ export const useUndoAcceptOffer = <TError = ErrorOut,
       > => {
       return useMutation(getUndoAcceptOfferMutationOptions(options), queryClient);
     }
+
+export const getGetCounterDraftUrl = (offerId: string,
+    params?: GetCounterDraftParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/offers/${offerId}/counter-draft?${stringifiedParams}` : `/api/v1/offers/${offerId}/counter-draft`
+}
+
+/**
+ * A draft reply asking for a higher number, from your floors and confirmed stories. Rules
+ * only; it never mentions another offer; nothing is sent.
+ * @summary Get Counter Draft
+ */
+export const getCounterDraft = async (offerId: string,
+    params?: GetCounterDraftParams, options?: Parameters<typeof apiFetch>[1]): Promise<CounterDraftOut> => {
+
+  return apiFetch<CounterDraftOut>(getGetCounterDraftUrl(offerId,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetCounterDraftQueryKey = (offerId: string,
+    params?: GetCounterDraftParams,) => {
+    return [
+    `/api/v1/offers/${offerId}/counter-draft`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetCounterDraftQueryOptions = <TData = Awaited<ReturnType<typeof getCounterDraft>>, TError = ErrorOut>(offerId: string,
+    params?: GetCounterDraftParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCounterDraft>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetCounterDraftQueryKey(offerId,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCounterDraft>>> = ({ signal }) => getCounterDraft(offerId,params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: offerId !== null && offerId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCounterDraft>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetCounterDraftQueryResult = NonNullable<Awaited<ReturnType<typeof getCounterDraft>>>
+export type GetCounterDraftQueryError = ErrorOut
+
+
+/**
+ * A draft reply asking for a higher number, from your floors and confirmed stories. Rules
+ * only; it never mentions another offer; nothing is sent.
+ * @summary Get Counter Draft
+ */
+export function useGetCounterDraft<TData = Awaited<ReturnType<typeof getCounterDraft>>, TError = ErrorOut>(
+ offerId: string,
+    params: undefined |  GetCounterDraftParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCounterDraft>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getCounterDraft>>,
+          TError,
+          Awaited<ReturnType<typeof getCounterDraft>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * A draft reply asking for a higher number, from your floors and confirmed stories. Rules
+ * only; it never mentions another offer; nothing is sent.
+ * @summary Get Counter Draft
+ */
+export function useGetCounterDraft<TData = Awaited<ReturnType<typeof getCounterDraft>>, TError = ErrorOut>(
+ offerId: string,
+    params?: GetCounterDraftParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCounterDraft>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getCounterDraft>>,
+          TError,
+          Awaited<ReturnType<typeof getCounterDraft>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * A draft reply asking for a higher number, from your floors and confirmed stories. Rules
+ * only; it never mentions another offer; nothing is sent.
+ * @summary Get Counter Draft
+ */
+export function useGetCounterDraft<TData = Awaited<ReturnType<typeof getCounterDraft>>, TError = ErrorOut>(
+ offerId: string,
+    params?: GetCounterDraftParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCounterDraft>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * A draft reply asking for a higher number, from your floors and confirmed stories. Rules
+ * only; it never mentions another offer; nothing is sent.
+ * @summary Get Counter Draft
+ */
+export function useGetCounterDraft<TData = Awaited<ReturnType<typeof getCounterDraft>>, TError = ErrorOut>(
+ offerId: string,
+    params?: GetCounterDraftParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCounterDraft>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetCounterDraftQueryOptions(offerId,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getPasteJobUrl = () => {
 

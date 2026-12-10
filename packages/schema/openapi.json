@@ -2987,6 +2987,88 @@
         "title": "ContractPatch",
         "type": "object"
       },
+      "CounterDraftOut": {
+        "description": "CO-OFR-06: a draft reply asking for a higher number. Nothing is sent.",
+        "properties": {
+          "ask": {
+            "description": "The number the draft asks for",
+            "title": "Ask",
+            "type": "string"
+          },
+          "floor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Your floor in this offer's terms, if you set one",
+            "title": "Floor"
+          },
+          "floor_worked_out": {
+            "description": "The floor came from another tax term through the rate converter",
+            "title": "Floor Worked Out",
+            "type": "boolean"
+          },
+          "period": {
+            "enum": [
+              "hour",
+              "year"
+            ],
+            "title": "Period",
+            "type": "string"
+          },
+          "reasons": {
+            "description": "Up to two lines from your confirmed stories",
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "tax_term": {
+            "enum": [
+              "c2c",
+              "1099",
+              "w2",
+              "salary"
+            ],
+            "title": "Tax Term",
+            "type": "string"
+          },
+          "text": {
+            "description": "The draft to copy; it never mentions another offer",
+            "title": "Text",
+            "type": "string"
+          },
+          "walk_away": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Private: your lowest number, never in the text",
+            "title": "Walk Away"
+          }
+        },
+        "required": [
+          "ask",
+          "tax_term",
+          "period",
+          "floor",
+          "floor_worked_out",
+          "reasons",
+          "text",
+          "walk_away"
+        ],
+        "title": "CounterDraftOut",
+        "type": "object"
+      },
       "CoverLetterIn": {
         "additionalProperties": false,
         "properties": {
@@ -26113,6 +26195,131 @@
           }
         },
         "summary": "Undo Accept Offer",
+        "tags": [
+          "offers"
+        ]
+      }
+    },
+    "/api/v1/offers/{offer_id}/counter-draft": {
+      "get": {
+        "description": "A draft reply asking for a higher number, from your floors and confirmed stories. Rules\nonly; it never mentions another offer; nothing is sent.",
+        "operationId": "getCounterDraft",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "offer_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Offer Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Your own number; else the rules pick one",
+            "in": "query",
+            "name": "ask",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "exclusiveMinimum": 0.0,
+                  "maximum": 10000000.0,
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Your own number; else the rules pick one",
+              "title": "Ask"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CounterDraftOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Counter Draft",
         "tags": [
           "offers"
         ]
