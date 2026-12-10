@@ -2,7 +2,8 @@
 
 We resolve the host ourselves, refuse it if any address is not public, and connect to the address we
 checked, so a DNS answer that changes between check and connect cannot sneak in. Redirects are
-followed by hand, and each hop is checked again. A POST (Workday's job list) is never redirected:
+followed by hand, and each hop is checked again (and, when the caller names hosts, must stay on
+them). A POST (Workday's job list) is never redirected:
 the body would go somewhere we did not choose.
 """
 
@@ -105,9 +106,11 @@ async def safe_fetch(
     method: str = "GET",
     json_body: Any = None,
     same_host: bool = False,
+    hosts: frozenset[str] | None = None,
     if_none_match: str | None = None,
 ) -> Fetched:
     """same_host: refuse a redirect to another host, so a site's robots.txt covers every request.
+    hosts: when given, every hop must go to one of these, so a redirect never leaves them.
     if_none_match: an ETag from an earlier answer; an unchanged page then answers 304 with no body.
     It is sent only to the address asked, never after a redirect."""
     if method not in ("GET", "POST"):
@@ -115,7 +118,7 @@ async def safe_fetch(
     try:
         with anyio.fail_after(total_seconds):
             return await _fetch(
-                client, url, max_bytes, resolver, method, json_body, same_host, if_none_match
+                client, url, max_bytes, resolver, method, json_body, same_host, hosts, if_none_match
             )
     except TimeoutError as exc:
         raise UpstreamTimeoutError(limit_seconds=total_seconds) from exc
@@ -129,12 +132,16 @@ async def _fetch(
     method: str,
     json_body: Any,
     same_host: bool,
+    hosts: frozenset[str] | None,
     if_none_match: str | None = None,
 ) -> Fetched:
     host = _parse(url).host
     for hop in range(MAX_REDIRECTS + 1):
+        parsed = _parse(url)
+        if hosts is not None and parsed.host not in hosts:
+            raise UrlNotAllowedError(reason="not one of the allowed sites")
         etag = if_none_match if hop == 0 else None
-        request = await _pinned_request(client, _parse(url), resolver, method, json_body, etag)
+        request = await _pinned_request(client, parsed, resolver, method, json_body, etag)
         response = await client.send(request, stream=True)
         try:
             # Only these move a page. httpx counts every 3xx, but a 304 says "not changed".

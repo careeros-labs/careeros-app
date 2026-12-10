@@ -48,7 +48,10 @@ const isType = (message: unknown, type: string) =>
 async function fill(request: FillMessage) {
   if (!(await frameIsShown(document))) return { hidden: true };
   const switches = await loadSwitches(browser.storage.local);
-  const plan = planPage(document, request.profile, switches);
+  const plan = planPage(document, request.profile, switches, document.URL, {
+    confirmed: new Map(request.questions),
+    shared: new Map(request.shared),
+  });
   showPanel(document, plan, request.profile, request.label);
   return { fields: plan.length };
 }
@@ -56,7 +59,7 @@ async function fill(request: FillMessage) {
 function fillRequest(message: unknown): FillMessage | null {
   if (typeof message !== "object" || message === null) return null;
   // Only our own worker gets here (checked by the caller), so the shape is the one it sends.
-  const { type, profile, label } = message as Partial<FillMessage>;
+  const { type, profile, label, questions, shared } = message as Partial<FillMessage>;
   if (type !== "fill-page" || typeof profile !== "object" || profile === null) return null;
-  return { type, profile, label };
+  return { type, profile, label, questions, shared };
 }
