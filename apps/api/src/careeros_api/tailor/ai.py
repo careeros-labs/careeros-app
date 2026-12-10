@@ -12,6 +12,8 @@ import anthropic
 import httpx2
 from anthropic.types import OutputConfigParam
 
+from careeros_api.platform.sensitive import redact
+
 TIMEOUT_SECONDS = 90
 
 
@@ -23,6 +25,11 @@ class Call:
     schema: dict[str, Any]
     max_tokens: int
     think: bool
+
+    def __post_init__(self) -> None:
+        # CO-MAIL-13: no secret reaches any model, whichever code built the call.
+        object.__setattr__(self, "system", redact(self.system))
+        object.__setattr__(self, "prompt", redact(self.prompt))
 
 
 class AiFailedError(Exception):

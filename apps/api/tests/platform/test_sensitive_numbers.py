@@ -8,7 +8,7 @@ from uuid import uuid7
 
 import pytest
 
-from careeros_api.platform.sensitive import find, refuse_sensitive
+from careeros_api.platform.sensitive import find, redact, refuse_sensitive
 from tests.conftest import World
 from tests.support.client import signed_in_client
 
@@ -136,3 +136,48 @@ def test_co_ctr_04_a_routing_number_next_to_bank_words_is_found(text: str) -> No
 def test_co_ctr_04_the_ssn_message_says_how_to_write_an_id() -> None:
     with pytest.raises(ValueError, match="without dashes"):
         refuse_sensitive("Req ID 123-45-6789")
+
+
+@pytest.mark.parametrize(
+    ("text", "masked"),
+    [
+        ("My SSN is 078-05-1120.", "My SSN is [SSN]."),
+        ("ITIN 912-70-1234", "ITIN [SSN]"),
+        ("SSN: 078051120", "SSN: [SSN]"),
+        ("Social Security number 078051120.", "Social Security number [SSN]."),
+        ("Routing 011000015, account #: 000123456789", "Routing [ROUTING], account #: [ACCOUNT]"),
+        ("EIN 12-3456789", "EIN [EIN]"),
+        ("Green card # A123-456-789", "Green card # [A-NUMBER]"),
+        ("USCIS case EAC2190012345", "USCIS case [RECEIPT]"),
+        ("Card 4111 1111 1111 1111 on file", "Card [CARD] on file"),
+        ("Your verification code is 482913", "Your verification code is [CODE]"),
+        ("OTP: 9921", "OTP: [CODE]"),
+        ("Password: my long phrase", "Password: [PASSWORD]"),  # the rest of the line
+        ("pwd=hunter2!\nNext line", "pwd=[PASSWORD]\nNext line"),
+        ("Passcode: correct horse battery", "Passcode: [PASSWORD]"),
+        ("SSN: 078.05.1120", "SSN: [SSN]"),
+        ("social security 07805 1120", "social security [SSN]"),
+        ("DOB 04/12/1990", "DOB [DOB]"),
+        ("Date of birth: April 12, 1990", "Date of birth: [DOB]"),
+        ("Passport no. K1234567", "Passport no. [PASSPORT]"),
+    ],
+)
+def test_co_mail_13_redact_swaps_each_secret_for_a_tag(text: str, masked: str) -> None:
+    assert redact(text) == masked
+    assert redact(masked) == masked  # a tag is never masked again
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Call 214-555-0199 after 5",
+        "Data Engineer, Example Bank, 2021 - 2024",
+        "Wrote code in 2019 and reset password flows",
+        "Order 1234567890123 shipped",  # 13 digits that fail the card checksum
+        "Passport holder, valid until 2030",
+        "Born in 1990, trained models on A100 GPUs",
+        "Rate $85.00/hr C2C, net 45, start 2027-02-28",
+    ],
+)
+def test_co_mail_13_redact_leaves_ordinary_text_alone(text: str) -> None:
+    assert redact(text) == text
