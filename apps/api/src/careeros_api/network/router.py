@@ -15,6 +15,7 @@ from careeros_api.network.schemas import (
     VendorPatch,
 )
 from careeros_api.platform.errors import ErrorOut
+from careeros_api.trust.schemas import VendorTrust
 
 router = APIRouter(
     prefix="/api/v1/network/vendors",
@@ -53,6 +54,14 @@ async def create_vendor(
 @router.get("/{vendor_id}", operation_id="getVendor")
 async def get_vendor(vendor_id: UUID, request: Request, who: Reader) -> VendorDetail:
     return await service.get_vendor(request.app.state.pool, request.app.state.kek, who, vendor_id)
+
+
+@router.get("/{vendor_id}/trust", operation_id="getVendorTrust")
+async def get_vendor_trust(vendor_id: UUID, request: Request, who: Reader) -> VendorTrust:
+    """Signs for and against this vendor, each with its reason, from the user's own mail, jobs
+    and RTRs plus the domain's age from public RDAP (only the domain is sent). A warning, never a
+    block."""
+    return await service.get_vendor_trust(request.app.state.pool, who, vendor_id)
 
 
 @router.patch("/{vendor_id}", operation_id="updateVendor")

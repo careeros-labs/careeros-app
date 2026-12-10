@@ -139,6 +139,7 @@ async def alert_job(
         job_id = await jobs_repo.add_private_job(
             conn,
             who.workspace_id,
+            who.user_id,
             raw,
             facts,
             {"kind": "job_alert", "board": "linkedin", "alert_only": True},

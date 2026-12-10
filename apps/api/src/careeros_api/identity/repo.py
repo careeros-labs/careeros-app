@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import datetime, timedelta
 from uuid import UUID
 
 from psycopg import AsyncConnection
@@ -200,3 +200,29 @@ async def revoke_oauth(conn: AsyncConnection, token_hash: bytes) -> tuple[UUID, 
     )
     row = await cur.fetchone()
     return (row[0], row[1], row[2]) if row else None
+
+
+# Opening the jobs list again within 30 minutes of the last open is the same visit, so the "New"
+# marks stay while the person moves between the list and a job.
+_VISIT = """
+UPDATE users SET last_feed_visit_at = now(),
+  previous_feed_visit_at = CASE WHEN last_feed_visit_at < now() - interval '30 minutes'
+                                THEN last_feed_visit_at ELSE previous_feed_visit_at END
+WHERE id = %s
+RETURNING previous_feed_visit_at
+"""
+
+
+async def visit_jobs(conn: AsyncConnection, user_id: UUID) -> datetime | None:
+    """Marks the jobs list as opened now. Returns when the person last looked before this visit
+    (jobs first seen later are new), or None on a first visit."""
+    cur = await conn.execute(_VISIT, (user_id,))
+    row = await cur.fetchone()
+    return row[0] if row else None
+
+
+async def jobs_visit_since(conn: AsyncConnection, user_id: UUID) -> datetime | None:
+    """The time visit_jobs last returned: when the person last looked before this visit."""
+    cur = await conn.execute("SELECT previous_feed_visit_at FROM users WHERE id = %s", (user_id,))
+    row = await cur.fetchone()
+    return row[0] if row else None

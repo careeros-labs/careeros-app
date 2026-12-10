@@ -1,9 +1,13 @@
-import { type PlanIn, PlanInDayMinutes, type PlanOut } from "@careeros/api-client";
+import {
+  type WeeklyPlanIn,
+  WeeklyPlanInDayMinutes,
+  type WeeklyPlanOut,
+} from "@careeros/api-client";
 import { useState } from "react";
 
 import { PrimaryButton } from "../../components/button";
 
-const MINUTES = Object.values(PlanInDayMinutes);
+const MINUTES = Object.values(WeeklyPlanInDayMinutes);
 const field = "min-h-9 w-28 rounded-full border border-line-strong bg-surface px-3 font-normal";
 
 function numberOrNull(text: string) {
@@ -15,8 +19,8 @@ export function PlanTargets({
   plan,
   onSave,
 }: {
-  plan: PlanOut;
-  onSave: (changes: Partial<PlanIn>) => Promise<boolean>;
+  plan: WeeklyPlanOut;
+  onSave: (changes: Partial<WeeklyPlanIn>) => Promise<boolean>;
 }) {
   const [apps, setApps] = useState(String(plan.week.applications_target ?? ""));
   const [messages, setMessages] = useState(String(plan.week.messages_target ?? ""));
@@ -30,7 +34,7 @@ export function PlanTargets({
         void onSave({
           applications_target: numberOrNull(apps),
           messages_target: numberOrNull(messages),
-          day_minutes: numberOrNull(minutes) as PlanIn["day_minutes"],
+          day_minutes: numberOrNull(minutes) as WeeklyPlanIn["day_minutes"],
         });
       }}
     >

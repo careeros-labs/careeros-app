@@ -1,3 +1,4 @@
+import type { TimelineEventOut } from "@careeros/api-client";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
@@ -21,12 +22,36 @@ function api() {
 }
 
 async function openTimeline() {
-  renderScreens({ "/applications": ApplicationsPage }, "/applications");
+  renderScreens({ "/applications": ApplicationsPage }, "/applications?view=table");
   fireEvent.click(await screen.findByRole("button", { name: "Timeline for Senior Data Engineer" }));
   return screen.findByRole("region", { name: "Timeline for Senior Data Engineer" });
 }
 
 describe("Timeline of an application", () => {
+  it("marks rows brought in by an import, and only those", async () => {
+    const fake = api();
+    fake.add(
+      application.id,
+      makeEvent({
+        id: "i1",
+        type: "stage_changed",
+        at: "2026-12-01T09:00:00Z",
+        from_stage: "saved",
+        to_stage: "applied",
+        imported: true,
+      }),
+    );
+    fake.add(
+      application.id,
+      makeEvent({ id: "i2", type: "note", at: "2026-12-02T09:00:00Z", note: "Called them." }),
+    );
+    const panel = await openTimeline();
+    const [newest, older] = await within(panel).findAllByRole("listitem");
+    if (!newest || !older) throw new Error("two timeline rows expected");
+    expect(within(older).getByText("Imported")).toBeTruthy();
+    expect(within(newest).queryByText("Imported")).toBeNull();
+  });
+
   it("lists what happened newest first, in plain words, with the notes", async () => {
     const fake = api();
     fake.add(
@@ -79,6 +104,134 @@ describe("Timeline of an application", () => {
       "Moved from Saved to Applied",
     ]);
     expect(within(list).getByText("Lina said Friday.")).toBeTruthy();
+  });
+
+  it("says why CareerOS moved a stage on its own", async () => {
+    const fake = api();
+    const reason = "Moved by mail from no-reply@hire.lever.co on 8 Dec 2026: rejection";
+    fake.add(
+      application.id,
+      makeEvent({
+        type: "stage_changed",
+        actor: "system",
+        from_stage: "applied",
+        to_stage: "rejected",
+        reason,
+      }),
+    );
+    const panel = await openTimeline();
+
+    expect(await within(panel).findByText(reason)).toBeTruthy();
+  });
+
+  describe("Undo of a move made by mail", () => {
+    const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+    const mailMove = (overrides: Partial<TimelineEventOut>) =>
+      makeEvent({
+        type: "stage_changed",
+        actor: "system",
+        from_stage: "applied",
+        to_stage: "rejected",
+        reason: "Moved by mail from no-reply@hire.lever.co on 8 Dec 2026: rejection",
+        ...overrides,
+      });
+    const UNDO = "Undo the move made by mail";
+    const undoButtons = (row: HTMLElement) => within(row).queryAllByRole("button", { name: UNDO });
+
+    it("shows Undo on the newest move made by mail", async () => {
+      api().add(application.id, mailMove({ id: "m1", at: daysAgo(2) }));
+      const panel = await openTimeline();
+      const [row] = await within(panel).findAllByRole("listitem");
+      expect(undoButtons(row!)).toHaveLength(1);
+    });
+
+    it("shows no Undo on an older move by mail when the person moved it since", async () => {
+      const fake = api();
+      fake.add(application.id, mailMove({ id: "old", at: daysAgo(3) }));
+      fake.add(
+        application.id,
+        makeEvent({
+          id: "mine",
+          type: "stage_changed",
+          at: daysAgo(1),
+          from_stage: "rejected",
+          to_stage: "interview",
+        }),
+      );
+      const panel = await openTimeline();
+      await within(panel).findAllByRole("listitem");
+      expect(within(panel).queryByRole("button", { name: UNDO })).toBeNull();
+    });
+
+    it("shows no Undo on a move made by mail over 30 days ago", async () => {
+      api().add(application.id, mailMove({ id: "stale", at: daysAgo(31) }));
+      const panel = await openTimeline();
+      await within(panel).findAllByRole("listitem");
+      expect(within(panel).queryByRole("button", { name: UNDO })).toBeNull();
+    });
+
+    it("sends the application's version and loads the timeline and the list again", async () => {
+      const fake = api();
+      fake.add(application.id, mailMove({ id: "m1", at: daysAgo(2) }));
+      let listLoads = 0;
+      const undone: { url: string; ifMatch: string | null }[] = [];
+      server.use(
+        http.get("/api/v1/applications", () => {
+          listLoads += 1;
+          return HttpResponse.json(applicationPage([application]));
+        }),
+        http.post("/api/v1/mail/moves/:id/undo", ({ request }) => {
+          undone.push({ url: request.url, ifMatch: request.headers.get("If-Match") });
+          fake.add(
+            application.id,
+            makeEvent({
+              id: "back",
+              type: "stage_changed",
+              at: daysAgo(0),
+              from_stage: "rejected",
+              to_stage: "applied",
+            }),
+          );
+          return HttpResponse.json({});
+        }),
+      );
+      const panel = await openTimeline();
+      const loadsBefore = listLoads;
+      fireEvent.click(await within(panel).findByRole("button", { name: UNDO }));
+
+      expect(await within(panel).findByText("Moved from Not selected to Applied")).toBeTruthy();
+      expect(undone[0]!.url).toMatch(/\/api\/v1\/mail\/moves\/m1\/undo$/);
+      expect(undone[0]!.ifMatch).toBe(`"${application.version}"`);
+      expect(listLoads).toBeGreaterThan(loadsBefore);
+      expect(within(panel).queryByRole("button", { name: UNDO })).toBeNull();
+    });
+
+    it("says in plain words when the move can no longer be undone, and loads again", async () => {
+      const fake = api();
+      fake.add(application.id, mailMove({ id: "m1", at: daysAgo(2) }));
+      server.use(
+        http.post("/api/v1/mail/moves/:id/undo", () => {
+          // Meanwhile the person moved it on another device.
+          fake.add(
+            application.id,
+            makeEvent({
+              id: "elsewhere",
+              type: "stage_changed",
+              at: daysAgo(0),
+              from_stage: "rejected",
+              to_stage: "interview",
+            }),
+          );
+          return HttpResponse.json({ error: { code: "not_found", message: "" } }, { status: 404 });
+        }),
+      );
+      const panel = await openTimeline();
+      fireEvent.click(await within(panel).findByRole("button", { name: UNDO }));
+
+      expect(await within(panel).findByText("Moved from Not selected to Interview")).toBeTruthy();
+      expect(within(panel).queryByRole("button", { name: UNDO })).toBeNull();
+      expect(within(panel).getByText("This move can no longer be undone.")).toBeTruthy();
+    });
   });
 
   it("says when there is nothing yet, and when it cannot load, with Try again", async () => {
@@ -152,5 +305,28 @@ describe("Timeline of an application", () => {
     fireEvent.change(within(form).getByLabelText("Note"), { target: { value: "Hi" } });
     fireEvent.click(within(form).getByRole("button", { name: "Add" }));
     expect(await within(form).findByText("Could not add it. Try again.")).toBeTruthy();
+  });
+
+  it("shows the posting changes card only once the person has applied", async () => {
+    api();
+    const saved = await openTimeline();
+    expect(
+      within(saved).queryByRole("region", { name: "The posting since you applied" }),
+    ).toBeNull();
+  });
+
+  it("loads the posting changes card with the timeline of an applied application", async () => {
+    const applied = { ...application, applied_at: "2026-12-03T15:00:00Z" };
+    server.use(
+      http.get("/api/v1/applications", () => HttpResponse.json(applicationPage([applied]))),
+    );
+    server.use(...timelineApi().handlers);
+    const panel = await openTimeline();
+    const card = await within(panel).findByRole("region", {
+      name: "The posting since you applied",
+    });
+    expect(
+      await within(card).findByText("No copy from when you applied, so nothing to compare."),
+    ).toBeTruthy();
   });
 });

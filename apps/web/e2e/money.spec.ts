@@ -117,6 +117,14 @@ test("Ravi fills in a rate on his profile, then copies his submit card", async (
   await page.getByRole("checkbox", { name: "Show a rate on this card" }).check();
   await page.getByRole("textbox", { name: "C2C rate (USD per hour)" }).fill("80");
   await expect(card).toContainText("Rate: $80/hr C2C");
+  await page.getByRole("button", { name: "Add a W2 estimate" }).click();
+  await expect(card).toContainText("/hr W2 (estimate from my C2C rate)");
   await expect(page.getByRole("button", { name: "Copy card" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Download .txt" })).toBeEnabled();
+  await page.getByLabel("Who is this card for? (vendor or recruiter)").fill("Apex Staffing");
+  await page.getByRole("button", { name: "Copy card" }).click();
+  const shared = page.getByRole("region", { name: "Shared with" });
+  await expect(shared).toContainText("Apex Staffing");
+  await expect(shared).toContainText("copied");
   await expectNoSeriousAccessibilityProblems(page);
 });

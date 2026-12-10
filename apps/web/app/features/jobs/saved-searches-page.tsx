@@ -12,6 +12,7 @@ import { type FormEvent, type KeyboardEvent, useRef, useState } from "react";
 import { Link } from "react-router";
 
 import { PrimaryButton, SecondaryButton } from "../../components/button";
+import { focusOnOpen } from "../../lib/focus-later";
 import { FREQUENCY_LABELS } from "../../lib/job-labels";
 import { PageHeader } from "../../shell/page-header";
 import { placeById } from "../../shell/places";
@@ -21,9 +22,6 @@ import { Skeleton } from "./skeleton";
 import { Watchlist } from "./watchlist";
 
 const place = placeById("saved-searches");
-
-// Outside the component, so React calls it once when the button appears, not on every render.
-const focusOnOpen = (button: HTMLButtonElement | null) => button?.focus();
 
 const isGone = (error: unknown) => error instanceof ApiError && error.status === 404;
 
@@ -80,7 +78,7 @@ function SavedSearchRow({ search, refresh, onGone }: RowProps) {
         </h2>
         <Link
           to={`/jobs?${writeFilters(search.filters, new URLSearchParams())}`}
-          className="ml-auto inline-flex min-h-11 items-center rounded-full bg-primary px-4 font-medium text-primary-ink md:min-h-9"
+          className="ml-auto inline-flex min-h-11 items-center rounded-full btn-main px-4 md:min-h-9"
         >
           Open{forThis}
         </Link>
@@ -99,7 +97,7 @@ function SavedSearchRow({ search, refresh, onGone }: RowProps) {
         >
           <span
             aria-hidden="true"
-            className={`h-5 w-9 rounded-full p-0.5 ${search.notify ? "bg-primary" : "bg-line-strong"}`}
+            className={`h-5 w-9 rounded-full p-0.5 ${search.notify ? "bg-bar" : "bg-line-strong"}`}
           >
             <span
               className={`block size-4 rounded-full bg-surface ${search.notify ? "translate-x-4" : ""}`}
@@ -134,7 +132,7 @@ function SavedSearchRow({ search, refresh, onGone }: RowProps) {
             />
           </label>
           {blankName && <p role="alert">Type a name for this search.</p>}
-          <PrimaryButton type="submit" disabled={update.isPending}>
+          <PrimaryButton type="submit" busy={update.isPending}>
             Save name
           </PrimaryButton>
           <SecondaryButton onClick={() => setMode(null)}>Cancel</SecondaryButton>
@@ -144,7 +142,7 @@ function SavedSearchRow({ search, refresh, onGone }: RowProps) {
         <div className="flex flex-wrap items-center gap-2">
           <p>Delete this saved search? Its alert emails stop too.</p>
           <PrimaryButton
-            disabled={remove.isPending}
+            busy={remove.isPending}
             onClick={() => remove.mutate({ searchId: search.id })}
             onKeyDown={closeOnEscape}
           >

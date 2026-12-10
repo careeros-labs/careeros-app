@@ -119,6 +119,7 @@ def test_co_app_04_settings_start_off_with_the_defaults_and_save_per_person(admi
         "tax_terms": [],
         "pause_until": None,
         "paused": False,
+        "still_looking_due": False,
     }
     assert saved | {"daily_cap": 5, "min_fit": "good", "tax_terms": []} == first | {
         "mode": "careful"

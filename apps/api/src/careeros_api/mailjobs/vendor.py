@@ -14,7 +14,7 @@ from decimal import Decimal
 
 from careeros_api.jobs.facts import to_facts
 from careeros_api.jobs.pay_text import pay_in_text
-from careeros_api.jobs.requisitions import norm_company, norm_title
+from careeros_api.jobs.requisitions import norm_company, norm_title, proof_keys
 from careeros_api.jobs.schemas import Pay, RawJob
 from careeros_api.mailjobs.message import MailJob, Message, arrived, body_text, clean, sender_of
 
@@ -45,7 +45,7 @@ _VENDOR_WORDS = re.compile(
     r"\b(?:c2c|corp[ -]to[ -]corp|w-?2|1099|implementation partner|end client|prime vendor)\b",
     re.IGNORECASE,
 )
-_ROLE_NOUN = re.compile(
+ROLE_NOUN = re.compile(
     r"\b(?:engineer|developer|analyst|architect|administrator|admin|scientist|manager|lead"
     r"|consultant|designer|tester|specialist|programmer|devops|sre|qa|master|owner|dba)\b",
     re.IGNORECASE,
@@ -85,9 +85,57 @@ _JOB_WORDS = re.compile(
 )
 
 
+# Vendor subject layouts: "Urgent Requirement || Data Engineer || Denver, CO (Onsite) || W2",
+# "Senior Java Developer - W2 Contract - 100% Remote", "ETL Developer- Austin, US (Hybrid)-
+# ABCD00123456". Parts are split by "|" or a dash with a space beside it.
+_SEPARATOR = re.compile(r"\|| [-\u2013\u2014]|[-\u2013\u2014] ")
+_CONTRACT_SIGN = re.compile(
+    r"(?i:\b(?:c2c|c2h|corp[ -]to[ -]corp|w-?2|1099|contract)\b)|\b[A-Z]{2,}\d{5,}\b|\|\|"
+)
+_PLACE = re.compile(r"\b[A-Z][a-z]+\.?(?: [A-Z][a-z]+){0,2}, ?(?:[A-Z]{2}|USA?)\b")
+_WORKPLACE = re.compile(r"\b(?:on-?site|hybrid|remote)\b", re.IGNORECASE)
+_MARKETING = re.compile(
+    r"\b(?:tips?|webinars?|newsletters?|digest|masterclass|workshops?|e-?books?|career advice"
+    r"|promo(?:tion)?s?|this week in|weekly roundup|issue #?\d+)\b|\d+ ?% off\b",
+    re.IGNORECASE,
+)
+_MARKETING_SENDER = re.compile(
+    r"^(?:news(?:letters?)?|marketing|promos?|promotions|digest|webinars?|events|tips|learn"
+    r"|academy)@"
+)
+
+
 def job_subject(subject: str) -> bool:
     head = subject[:300]
-    return any(p.search(head) for p in (_ROLE_NOUN, _VENDOR_WORDS, _JOB_WORDS))
+    return any(p.search(head) for p in (ROLE_NOUN, _VENDOR_WORDS, _JOB_WORDS)) or (
+        requirement_subject(head)
+    )
+
+
+def requirement_subject(subject: str) -> bool:
+    """A vendor's requirement by the subject's layout alone: parts split by "|" or " - ", a
+    contract word or requisition id, and a role (or both a place and a workplace); never a
+    subject with a marketing word ("Data Engineer tips - W2 vs 1099")."""
+    head = subject[:300]
+    return bool(
+        _SEPARATOR.search(head)
+        and _CONTRACT_SIGN.search(head)
+        and (
+            ROLE_NOUN.search(head)
+            or _JOB_WORDS.search(head)
+            or (_PLACE.search(head) and _WORKPLACE.search(head))
+        )
+        and not _MARKETING.search(head)
+    )
+
+
+def is_marketing(sender: str, subject: str, text: str) -> bool:
+    """A newsletter or an advert: a marketing mailbox (news@, events@, ...) whose subject and text
+    name no job. A marketing word in the subject alone ("tips", "workshop") never decides."""
+    names_a_job = any(
+        p.search(part) for p in (ROLE_NOUN, _VENDOR_WORDS, _JOB_WORDS) for part in (subject, text)
+    )
+    return bool(_MARKETING_SENDER.match(sender_of(sender)[1])) and not names_a_job
 
 
 def is_hotlist(msg: Message) -> bool:
@@ -97,18 +145,25 @@ def is_hotlist(msg: Message) -> bool:
 def vendor_job(msg: Message) -> MailJob | None:
     """The requirement in a vendor mail, or None when the mail holds none."""
     text = body_text(msg)
+    subject = msg.subject[:300]
     fields = _fields(text)
     title = next((t for t in fields.get("title", []) if _title_ok(t)), None)
-    title = title or _subject_title(msg.subject[:300])
+    title = title or _subject_title(subject)
     has_terms = any(f in fields for f in ("rate", "duration", "client"))
-    if not title or not (has_terms or _VENDOR_WORDS.search(text)):
+    from_subject = not (has_terms or _VENDOR_WORDS.search(text))
+    if not title or (from_subject and not requirement_subject(subject)):
         return None
+    if from_subject:  # the contract words are in the subject: the facts must read them too
+        text = f"{clean(subject, 300)}\n\n{text}"
     first = {name: values[0] for name, values in fields.items()}
     title = clean(title, 120)
-    location = clean(first.get("location", ""), 120)
+    place = _PLACE.search(subject) if from_subject else None
+    location = clean(first.get("location", "") or (place[0] if place else ""), 120)
     rate = clean(first.get("rate", ""), 120)
     pay = pay_in_text(f"Rate: {rate}") if rate else None
     place_words = first.get("workplace") or location
+    if from_subject and _workplace(place_words) is None and _workplace(subject):
+        place_words = subject
     company = _client(first.get("client", ""))
     duration = clean(first.get("duration", ""), 60) or None
     key = requirement_key(title, company, location, pay, duration)
@@ -136,6 +191,7 @@ def vendor_job(msg: Message) -> MailJob | None:
         duration=duration,
         visa=clean(first.get("visa", ""), 200) or None,
         requirement_key=key,
+        opening_keys=opening_keys(title, company, duration, text),
     )
 
 
@@ -145,15 +201,37 @@ def requirement_key(
     """The same title, end client (or place when no client is named), rate and duration give the
     same key, however each vendor wrote them. A missed merge is better than a wrong one, so any
     other difference gives another key."""
-    words = {_SAME_WORD.get(w, w) for w in norm_title(_BRACKETS.sub(" ", title)).split()}
+    words = _title_words(title)
     place = (
         norm_company(company)
         if company
         else " ".join(sorted(set(norm_title(_BRACKETS.sub(" ", location)).split()) - _PLACE_NOISE))
     )
     rate = f"{_number(pay.min)}-{_number(pay.max)}/{pay.period}" if pay else ""
-    parts = ["v1", " ".join(sorted(words - _TITLE_NOISE)), place, rate, _months(duration)]
+    parts = ["v1", " ".join(sorted(words)), place, rate, _months(duration)]
     return hashlib.sha256("\x1f".join(parts).encode()).hexdigest()[:32]
+
+
+def opening_keys(
+    title: str, company: str | None, duration: str | None, text: str
+) -> tuple[str, ...]:
+    """Keys shared by other copies of this opening, whatever rate each vendor offers: a board's
+    requisition proof (a "Req ID" for the end client), and the title, end client and duration when
+    the client is named and a duration in months was read (title and client alone match every
+    such opening at that client). They only put copies side by side; they never merge or hide a
+    job."""
+    keys = sorted(proof_keys(company, "", None, text))
+    months = _months(duration)
+    if company and months:
+        parts = ["o1", " ".join(sorted(_title_words(title))), norm_company(company), months]
+        digest = hashlib.sha256("\x1f".join(parts).encode()).hexdigest()
+        keys.append(f"mail {digest[:32]}")
+    return tuple(keys)
+
+
+def _title_words(title: str) -> set[str]:
+    words = {_SAME_WORD.get(w, w) for w in norm_title(_BRACKETS.sub(" ", title)).split()}
+    return words - _TITLE_NOISE
 
 
 def _fields(text: str) -> dict[str, list[str]]:
@@ -211,11 +289,17 @@ def _title_ok(title: str) -> bool:
 def _subject_title(subject: str) -> str | None:
     """A title from the subject line: a short part with a role noun, cut after the last one
     ("Hiring Java Developer at Example Bank" -> "Java Developer")."""
-    for part in _SUBJECT_PARTS.split(_SUBJECT_PREFIX.sub("", subject)):
-        part = _LEAD_WORDS.sub("", part.strip())
-        ends = [m.end() for m in _ROLE_NOUN.finditer(part)]
+    split = _SUBJECT_PARTS.split(_SUBJECT_PREFIX.sub("", subject))
+    parts = [_LEAD_WORDS.sub("", p.strip()) for p in split]
+    for part in parts:
+        ends = [m.end() for m in ROLE_NOUN.finditer(part)]
         if ends and _title_ok(part[: ends[-1]]):
             return part[: ends[-1]].strip()
+    if requirement_subject(subject):  # "SAP FICO - Dallas, TX (Onsite) - ABCD00123456"
+        for part in parts:
+            signs = (_JOB_WORDS, _CONTRACT_SIGN, _PLACE, _WORKPLACE, _MARKETING)
+            if _title_ok(part) and not any(p.search(part) for p in signs):
+                return part
     return None
 
 

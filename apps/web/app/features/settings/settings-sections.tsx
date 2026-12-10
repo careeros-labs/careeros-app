@@ -24,7 +24,7 @@ export function AppearanceSection() {
       <p className="text-muted">Colours on this device. System follows your computer.</p>
       <fieldset aria-labelledby="appearance-heading" className="flex flex-wrap gap-x-5 gap-y-2">
         {THEMES.map(([value, label]) => (
-          <label key={value} className="inline-flex min-h-6 items-center gap-2">
+          <label key={value} className="inline-flex min-h-11 items-center gap-2">
             <input
               type="radio"
               name="theme"
@@ -49,7 +49,7 @@ export function KeyboardSection() {
       <p className="text-muted">
         J / K, O, S, A, E and G then a letter, on this device. ⌘K and ⌘B always work.
       </p>
-      <label className="inline-flex min-h-6 items-center gap-2">
+      <label className="inline-flex min-h-11 items-center gap-2">
         <input
           type="checkbox"
           role="switch"
@@ -70,10 +70,6 @@ const COMING: [title: string, words: string][] = [
   [
     "Notifications",
     "Coming soon: choose which updates reach you, by email or on your phone, and when.",
-  ],
-  [
-    "Autopilot",
-    "Coming soon: decide what CareerOS may do for you on its own, and what always waits for you.",
   ],
 ];
 
@@ -124,7 +120,7 @@ export function PayEstimatesSection() {
         aria-describedby={error ? errorId : undefined}
         value={texts[key]}
         onChange={(event) => setTexts({ ...texts, [key]: event.target.value })}
-        className="min-h-9 w-16 rounded-full border border-line-strong bg-surface px-3"
+        className="min-h-11 w-16 rounded-full border border-line-strong bg-surface px-3"
       />
     </label>
   );
@@ -170,14 +166,14 @@ export function ExportSection() {
       <a
         href={getExportApplicationsUrl()}
         download
-        className="min-h-6 font-medium text-primary underline"
+        className="inline-flex min-h-11 items-center font-medium text-primary underline"
       >
         Download my applications (CSV)
       </a>
       <a
         href={getExportWorkbookUrl()}
         download
-        className="min-h-6 font-medium text-primary underline"
+        className="inline-flex min-h-11 items-center font-medium text-primary underline"
       >
         Download everything (Excel)
       </a>

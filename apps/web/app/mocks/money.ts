@@ -8,6 +8,8 @@ import type {
   ReminderOut,
   TermsOut,
   TermsPatch,
+  WarmContactOut,
+  WarmContactsOut,
   TimesheetIn,
   TimesheetOut,
   TimesheetPatch,
@@ -15,6 +17,9 @@ import type {
   OfferIn,
   OfferOut,
   OfferPatch,
+  StartCheckOut,
+  StartCheckStepOut,
+  StartCheckSwitchIn,
 } from "@careeros/api-client";
 import { HttpResponse, http } from "msw";
 
@@ -166,7 +171,65 @@ export function moneyApi(start: OfferOut[] = [], startContracts: ContractOut[] =
   const contracts: ContractOut[] = [...startContracts];
   const terms = new Map<string, Record<string, string>>();
   const reminders: ReminderOut[] = [];
+  const warmContacts: WarmContactOut[] = [
+    {
+      name: null,
+      firm: "Arjun Staffing",
+      why: "Your vendor on this contract at Example Bank",
+      last_contact: "2027-01-20",
+    },
+    {
+      name: null,
+      firm: "Lakeside Talent",
+      why: "RTR signed 3 Mar 2026 for Example Air",
+      last_contact: "2026-03-03",
+    },
+    {
+      name: null,
+      firm: "Example Bank",
+      why: "Your client on this contract. Check your vendor agreement's non-solicitation clause before contacting them directly.",
+      last_contact: "2027-01-20",
+      caution: "non_solicitation",
+    },
+  ];
   const timesheets: TimesheetOut[] = [];
+  const startTicks = new Map<string, Partial<Record<StartCheckStepOut["key"], string>>>();
+  const startSwitch = { on: true };
+  const startSteps: [StartCheckStepOut["key"], string][] = [
+    ["background_check", "Background check done"],
+    ["work_order", "Work order or contract signed"],
+    ["equipment", "Laptop and other equipment received"],
+    ["start_confirmed", "Start date confirmed with the client"],
+  ];
+  // Like the API, without the 5 quiet days: a test that needs them answers with its own body.
+  function startCheck(contract: ContractOut): StartCheckOut {
+    const done = startTicks.get(contract.id) ?? {};
+    const active =
+      startSwitch.on &&
+      (contract.status === "active" || contract.status === "extended") &&
+      !timesheets.some((t) => t.contract_id === contract.id && t.approved_on);
+    return {
+      contract_id: contract.id,
+      on: startSwitch.on,
+      active,
+      steps: active
+        ? startSteps.map(([key, title]) => ({
+            key,
+            title,
+            why: "A start date usually waits for it.",
+            path: "/inbox",
+            done_at: done[key] ?? null,
+            quiet: false,
+          }))
+        : [],
+      // Not this contract's own vendor or client: they are not a backup.
+      vendors: active
+        ? warmContacts
+            .filter((w) => w.firm !== contract.client && !contract.vendor_chain.includes(w.firm))
+            .slice(0, 3)
+        : [],
+    };
+  }
   const invoices: InvoiceOut[] = [];
   const accepted: { offerId: string; key: string | null }[] = [];
   const undone: string[] = [];
@@ -336,6 +399,95 @@ export function moneyApi(start: OfferOut[] = [], startContracts: ContractOut[] =
       return json(termsOut(id, terms.get(id) ?? {}, contract.version + 1));
     }),
     http.get("/api/v1/reminders", () => json({ items: reminders })),
+    http.get("/api/v1/contracts/:id/runway", ({ params }) => {
+      const contract = contracts.find((c) => c.id === params.id);
+      if (!contract) return error(404, "not_found");
+      const end = contract.end_date;
+      const base = { contract_id: contract.id, end_date: end, estimates: [] };
+      if (!end) {
+        return json({
+          ...base,
+          state: "no_end_date",
+          weeks_left: null,
+          days_left: null,
+          this_week_steps: 0,
+          steps: [],
+          note: "Add the end date of this contract and the plan will appear. Nothing is guessed.",
+        });
+      }
+      const days = Math.round(
+        (Date.parse(end) - Date.parse(new Date().toISOString().slice(0, 10))) / 864e5,
+      );
+      const weeks = Math.ceil(days / 7);
+      const step = (key: string, title: string, from: number, to: number) => ({
+        key,
+        title,
+        why: `Why ${key}.`,
+        path: "/jobs",
+        from_weeks: from,
+        to_weeks: to,
+        when:
+          weeks > from ? ("later" as const) : weeks < to ? ("earlier" as const) : ("now" as const),
+      });
+      // The same keys and windows as the API's rules.
+      const steps = [
+        step("extension", "Ask about an extension", 8, 6),
+        step("tell_vendor", "Tell your vendor you are looking", 8, 6),
+        step("update_resume", "Add this contract to your resume", 8, 6),
+        step("saved_searches", "Set saved searches for your next role", 8, 6),
+        step("warm_contacts", "Write to people who helped you before", 6, 4),
+        step("apply_weekly", "Apply to a few matching jobs this week", 6, 4),
+        step("interviews", "Keep interviews moving", 4, 2),
+        step("rtr_care", "Check which vendor may submit you where", 4, 2),
+        step("bridge_work", "Look at short bridge work", 1, 0),
+      ];
+      return json({
+        ...base,
+        state: "running",
+        weeks_left: weeks,
+        days_left: days,
+        this_week_steps: steps.filter((x) => x.when === "now").length,
+        steps,
+        note: null,
+      });
+    }),
+    http.get("/api/v1/contracts/:id/warm-contacts", ({ params }) => {
+      const contract = contracts.find((c) => c.id === params.id);
+      if (!contract) return error(404, "not_found");
+      const end = contract.end_date;
+      const days = end
+        ? Math.round((Date.parse(end) - Date.parse(new Date().toISOString().slice(0, 10))) / 864e5)
+        : null;
+      const body: WarmContactsOut = {
+        contract_id: contract.id,
+        end_date: end,
+        ends_in_days: days,
+        in_window: days !== null && days >= 28 && days <= 42,
+        items: warmContacts,
+        note: `Hi, I hope you are doing well. My current contract ends on ${end}.\n\nRavi`,
+      };
+      return json(body);
+    }),
+    http.get("/api/v1/contracts/:id/start-check", ({ params }) => {
+      const contract = contracts.find((c) => c.id === params.id);
+      return contract ? json(startCheck(contract)) : error(404, "not_found");
+    }),
+    http.put("/api/v1/contracts/start-check", async ({ request }) => {
+      startSwitch.on = ((await request.json()) as StartCheckSwitchIn).on;
+      return json({ on: startSwitch.on });
+    }),
+    ...(["put", "delete"] as const).map((method) =>
+      http[method]("/api/v1/contracts/:id/start-check/:step", ({ params }) => {
+        const contract = contracts.find((c) => c.id === params.id);
+        if (!contract) return error(404, "not_found");
+        const done = startTicks.get(contract.id) ?? {};
+        const step = params.step as StartCheckStepOut["key"];
+        if (method === "put") done[step] ??= new Date().toISOString();
+        else delete done[step];
+        startTicks.set(contract.id, done);
+        return json(startCheck(contract));
+      }),
+    ),
     http.get("/api/v1/timesheets", ({ request }) => {
       const contractId = new URL(request.url).searchParams.get("contract_id");
       if (!contracts.some((c) => c.id === contractId)) return error(404, "not_found");
@@ -464,5 +616,16 @@ export function moneyApi(start: OfferOut[] = [], startContracts: ContractOut[] =
       });
     }),
   ];
-  return { handlers, offers, contracts, accepted, undone, terms, reminders, timesheets, invoices };
+  return {
+    handlers,
+    offers,
+    contracts,
+    accepted,
+    undone,
+    terms,
+    reminders,
+    timesheets,
+    invoices,
+    startSwitch,
+  };
 }

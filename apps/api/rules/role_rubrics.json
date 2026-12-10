@@ -1,0 +1,110 @@
+{
+ "_about": "Role rubrics (what recruiters check for a role family) and the word lists the job rubric reads from one posting. Rules only, no AI. A hand-written starting list per family, NOT yet counted from real postings: the counted, monthly version is still to come. A job title belongs to the first family whose titles it names (whole words, any case). Each priority's words are checked against the person's stories through the shared skill matcher (matching/skills.py) for proof, and every family's words are also the skills the job rubric looks for in a posting. Names that are also plain English and only count with these capitals go in exact_case; first in a sentence they also must not be followed by one of exact_case_first_not_before ('Excel in', 'Express interest'). A title after a comma or dash names the team ('Software Engineer, Data Platform'): families are tried in this order, so the more specific ones come before backend. Years and domains count only in a sentence about the candidate, never one about the company ('our company has 20 years of experience serving healthcare clients'); domains also need one of domain_context (so 'healthcare benefits' is not a domain). hidden: a posting phrase that points to a priority it does not name. Edit or add families here.",
+ "families": {
+  "data_engineer": {
+   "name": "Data Engineer",
+   "titles": ["data engineer", "etl developer", "etl engineer", "analytics engineer", "big data engineer", "data platform", "data infrastructure", "data integration engineer"],
+   "priorities": [
+    {"name": "SQL", "weight": "high", "words": ["SQL"], "why": "Most data interviews test SQL first: it is how data is read and shaped.", "good_proof": "A query or model you wrote, with the table size or the time it saved."},
+    {"name": "Python for data", "weight": "high", "words": ["Python", "pandas", "PySpark"], "why": "Pipelines and checks are mostly written in Python.", "good_proof": "A script or job you wrote, what it moved and how often it runs."},
+    {"name": "Building data pipelines", "weight": "high", "words": ["ETL", "ELT", "data pipeline", "data pipelines"], "why": "Moving data reliably from source to use is the core of the job.", "good_proof": "A pipeline you built end to end: sources, rows a day, how failures are caught."},
+    {"name": "Cloud data warehouse", "weight": "high", "words": ["Snowflake", "BigQuery", "Redshift", "data warehouse"], "why": "Most teams keep their analytics data in one of these.", "good_proof": "Tables you designed or loaded, with sizes and who used them."},
+    {"name": "Scheduling and orchestration", "weight": "medium", "words": ["Airflow", "Dagster", "Prefect"], "why": "Jobs must run on time, in order, and retry on failure.", "good_proof": "A workflow you scheduled, how many tasks, what happened when one failed."},
+    {"name": "Big data processing", "weight": "medium", "words": ["Spark", "Databricks", "Hadoop"], "why": "Large data needs tools that spread the work over many machines.", "good_proof": "A job you ran on large data, with the data size and run time."},
+    {"name": "Streaming with Kafka or Kinesis", "weight": "medium", "words": ["Kafka", "Kinesis", "Flink"], "why": "Many teams need data in seconds, not the next morning.", "good_proof": "A stream you built or ran, with events per second or delay."},
+    {"name": "Data modeling", "weight": "medium", "words": ["data modeling", "dimensional modeling", "dbt"], "why": "Good tables make every report faster and easier to trust.", "good_proof": "A model you designed and the questions it answered."},
+    {"name": "Data quality checks", "weight": "medium", "words": ["data quality", "data validation", "Great Expectations"], "why": "Wrong numbers cost trust; recruiters ask how you catch them.", "good_proof": "A check you added and a bad load it caught."},
+    {"name": "A cloud platform", "weight": "medium", "words": ["AWS", "Azure", "GCP"], "why": "The data stack runs on one of the big clouds.", "good_proof": "The cloud services you used and what you built on them."}
+   ]
+  },
+  "data_analyst": {
+   "name": "Data Analyst",
+   "titles": ["data analyst", "business intelligence", "bi analyst", "bi developer", "reporting analyst", "business analyst"],
+   "priorities": [
+    {"name": "SQL", "weight": "high", "words": ["SQL"], "why": "Analysts pull their own data; SQL is tested in most interviews.", "good_proof": "A question you answered with SQL and the decision it changed."},
+    {"name": "Excel", "weight": "high", "words": ["Excel", "spreadsheets"], "why": "Many teams still share and check numbers in spreadsheets.", "good_proof": "A model or report you built in Excel and who used it."},
+    {"name": "Dashboards", "weight": "high", "words": ["Tableau", "Power BI", "Looker", "dashboards"], "why": "Dashboards are how most analysis reaches the business.", "good_proof": "A dashboard you built, how many people used it, what it replaced."},
+    {"name": "Python or R", "weight": "medium", "words": ["Python", "R", "pandas"], "why": "Code makes repeat analysis fast and checkable.", "good_proof": "An analysis you scripted and how much time it saved."},
+    {"name": "Statistics and experiments", "weight": "medium", "words": ["statistics", "A/B testing", "regression"], "why": "Teams need to know if a change really worked.", "good_proof": "A test you ran or read, with the result and the call made."},
+    {"name": "Metrics and KPIs", "weight": "medium", "words": ["KPIs", "KPI"], "why": "Choosing the right number to watch is half the job.", "good_proof": "A metric you defined or fixed and what it showed."},
+    {"name": "Cleaning data", "weight": "medium", "words": ["data cleaning", "data quality"], "why": "Real data is messy; recruiters ask how you handle it.", "good_proof": "A messy source you cleaned and what you found wrong."},
+    {"name": "Presenting findings", "weight": "medium", "words": ["data storytelling", "presentations"], "why": "Analysis only counts when people act on it.", "good_proof": "A finding you presented and what the team did next."}
+   ]
+  },
+  "ml_engineer": {
+   "name": "ML / AI Engineer",
+   "titles": ["machine learning engineer", "ml engineer", "ai engineer", "data scientist", "applied scientist", "llm engineer", "mlops engineer"],
+   "priorities": [
+    {"name": "Python", "weight": "high", "words": ["Python", "NumPy", "pandas"], "why": "Almost all model work is done in Python.", "good_proof": "Code you wrote to train, test or serve a model."},
+    {"name": "Model frameworks", "weight": "high", "words": ["PyTorch", "TensorFlow", "scikit-learn"], "why": "Teams want people who can build and change models themselves.", "good_proof": "A model you trained, the data size and the score it reached."},
+    {"name": "LLMs and RAG", "weight": "high", "words": ["LLM", "RAG", "generative AI", "prompt engineering", "embeddings"], "why": "Most new AI roles build on large language models.", "good_proof": "An LLM feature you built, how you checked its answers, and its cost."},
+    {"name": "Measuring models", "weight": "high", "words": ["model evaluation", "A/B testing", "offline evaluation"], "why": "A model is only useful if you can show it works better.", "good_proof": "How you measured a model, the numbers before and after."},
+    {"name": "Putting models into use", "weight": "medium", "words": ["MLOps", "model deployment", "MLflow", "SageMaker", "Vertex AI"], "why": "Many models never leave a notebook; shipping them is rare and valued.", "good_proof": "A model you deployed, its traffic and how you watched it."},
+    {"name": "Statistics", "weight": "medium", "words": ["statistics", "statistical"], "why": "Needed to read results without fooling yourself.", "good_proof": "A result you tested for chance, and what you concluded."},
+    {"name": "Data and SQL", "weight": "medium", "words": ["SQL", "Spark"], "why": "Models need data you can find, join and clean yourself.", "good_proof": "A training set you built, its size and where it came from."},
+    {"name": "Language or vision models", "weight": "low", "words": ["NLP", "computer vision"], "why": "Some teams need one of these areas in depth.", "good_proof": "A text or image model you built and its score."}
+   ]
+  },
+  "devops": {
+   "name": "DevOps / Cloud Engineer",
+   "titles": ["devops", "site reliability", "sre", "cloud engineer", "platform engineer", "infrastructure engineer", "cloud architect"],
+   "priorities": [
+    {"name": "A cloud platform", "weight": "high", "words": ["AWS", "Azure", "GCP"], "why": "The job is running systems on one of the big clouds.", "good_proof": "The services you ran, how many, and what they cost or saved."},
+    {"name": "Infrastructure as code", "weight": "high", "words": ["Terraform", "CloudFormation", "Pulumi", "infrastructure as code"], "why": "Teams want every server and network written down as code.", "good_proof": "Code you wrote that builds real infrastructure, and how many resources."},
+    {"name": "Containers", "weight": "high", "words": ["Docker", "Kubernetes", "EKS", "AKS", "GKE"], "why": "Most services now ship and run in containers.", "good_proof": "A cluster or service you ran, its size and how you deployed to it."},
+    {"name": "CI/CD pipelines", "weight": "high", "words": ["CI/CD", "GitHub Actions", "Jenkins", "GitLab CI", "Argo CD"], "why": "Fast, safe releases are the team's main output.", "good_proof": "A pipeline you built and how release time or failures changed."},
+    {"name": "Monitoring", "weight": "medium", "words": ["Prometheus", "Grafana", "Datadog", "observability"], "why": "You must see a problem before users do.", "good_proof": "Alerts or dashboards you set up and an outage they caught."},
+    {"name": "Linux and scripting", "weight": "medium", "words": ["Linux", "Bash", "shell scripting", "Python"], "why": "Daily work is on Linux machines and small scripts.", "good_proof": "A script that saved manual work, and how much."},
+    {"name": "Handling incidents", "weight": "medium", "words": ["incident response", "SRE", "PagerDuty"], "why": "Someone has to fix production at 2 a.m.; teams ask how you did it.", "good_proof": "An incident you handled, the time to fix, and what you changed after."},
+    {"name": "Cloud security", "weight": "medium", "words": ["IAM", "DevSecOps", "least privilege"], "why": "Mistakes in access rules are a top cause of breaches.", "good_proof": "Access rules or scans you set up and what they found."}
+   ]
+  },
+  "frontend": {
+   "name": "Frontend Engineer",
+   "titles": ["frontend", "front end", "front-end", "ui engineer", "ui developer", "react developer", "web developer"],
+   "priorities": [
+    {"name": "JavaScript and TypeScript", "weight": "high", "words": ["JavaScript", "TypeScript"], "why": "Every web screen is built in these.", "good_proof": "A feature you built and the code you are proud of."},
+    {"name": "React or another framework", "weight": "high", "words": ["React", "Next.js", "Angular", "Vue"], "why": "Teams hire for the framework they already use.", "good_proof": "Screens you built with it and how many people use them."},
+    {"name": "HTML and CSS", "weight": "high", "words": ["HTML", "CSS", "Tailwind"], "why": "Layout and styling problems are tested in most interviews.", "good_proof": "A page you built that works on phones and big screens."},
+    {"name": "Accessibility", "weight": "medium", "words": ["accessibility", "WCAG", "a11y"], "why": "Many companies must meet accessibility law and rules.", "good_proof": "An accessibility problem you found and fixed."},
+    {"name": "Testing the UI", "weight": "medium", "words": ["Jest", "Vitest", "Cypress", "Playwright", "React Testing Library"], "why": "Tests keep screens from breaking on every release.", "good_proof": "Tests you wrote and a bug they caught."},
+    {"name": "Web performance", "weight": "medium", "words": ["web performance", "Core Web Vitals", "Lighthouse"], "why": "Slow pages lose users and sales.", "good_proof": "A page you made faster, with the load time before and after."},
+    {"name": "Data from APIs", "weight": "low", "words": ["Redux", "React Query", "GraphQL"], "why": "Screens must load, cache and update data well.", "good_proof": "A screen with live data you built and how you kept it fast."},
+    {"name": "Build tools", "weight": "low", "words": ["Webpack", "Vite"], "why": "Someone has to keep builds fast and small.", "good_proof": "A build you sped up or a bundle you made smaller."}
+   ]
+  },
+  "backend": {
+   "name": "Backend Engineer",
+   "titles": ["backend", "back end", "back-end", "software engineer", "software developer", "python developer", "java developer", "api developer", "full stack", "fullstack", "full-stack"],
+   "priorities": [
+    {"name": "A backend language", "weight": "high", "words": ["Python", "Java", "Go", "C#", "Node.js"], "why": "Teams hire for the language their services are written in.", "good_proof": "A service you wrote, its traffic, and the hardest bug you fixed."},
+    {"name": "Building APIs", "weight": "high", "words": ["REST API", "REST APIs", "RESTful", "GraphQL", "API design"], "why": "Most backend work is building APIs other teams depend on.", "good_proof": "An API you designed, who calls it and how often."},
+    {"name": "Relational databases", "weight": "high", "words": ["PostgreSQL", "MySQL", "SQL Server", "SQL"], "why": "Data design mistakes are expensive to fix later.", "good_proof": "Tables you designed or a slow query you made fast."},
+    {"name": "Automated tests", "weight": "high", "words": ["unit tests", "unit testing", "pytest", "JUnit", "integration tests"], "why": "Teams trust people whose code comes with tests.", "good_proof": "Tests you wrote and a bug they stopped before release."},
+    {"name": "A web framework", "weight": "medium", "words": ["FastAPI", "Django", "Flask", "Spring Boot", "Express"], "why": "Knowing the team's framework means a faster start.", "good_proof": "An app you built with it and what it does."},
+    {"name": "A cloud platform", "weight": "medium", "words": ["AWS", "Azure", "GCP"], "why": "Services run on the cloud; you deploy and debug there.", "good_proof": "The cloud services your code used and how you deployed it."},
+    {"name": "Containers", "weight": "medium", "words": ["Docker", "Kubernetes"], "why": "Most services ship in containers.", "good_proof": "A service you containerized and how it is deployed."},
+    {"name": "CI/CD", "weight": "medium", "words": ["CI/CD", "GitHub Actions", "Jenkins"], "why": "Small, frequent, safe releases are expected.", "good_proof": "A pipeline you set up or sped up."},
+    {"name": "Services that talk to each other", "weight": "low", "words": ["microservices", "RabbitMQ", "Redis"], "why": "Bigger systems split work across services and queues.", "good_proof": "A queue or cache you added and what it fixed."}
+   ]
+  }
+ },
+ "exact_case": ["Spark", "Flask", "Express", "Vue", "Excel", "React"],
+ "exact_case_first_not_before": ["in", "at", "interest", "your", "yourself", "with", "to", "our", "the", "a", "an", "on", "upon"],
+ "domains": ["Healthcare", "Banking", "Fintech", "Financial services", "Insurance", "Payments", "E-commerce", "Retail", "Government", "Public sector", "Telecom", "Pharma", "Life sciences", "Manufacturing", "Logistics", "Supply chain", "Media", "Gaming", "Education", "Energy", "Automotive", "Capital markets"],
+ "domain_context": ["experience", "domain", "industry", "background", "knowledge"],
+ "hidden": [
+  {"phrases": ["production support", "on-call", "on call", "24/7", "pager"], "name": "On-call ownership", "words": ["on-call", "production support", "incident"], "why": "The posting expects you to keep it running and answer when it breaks."},
+  {"phrases": ["stakeholders", "business partners", "cross-functional", "non-technical"], "name": "Explaining work to non-engineers", "words": ["stakeholders", "cross-functional"], "why": "You will work with people outside engineering and must make your work clear to them."},
+  {"phrases": ["fast-paced", "fast paced", "ambiguity", "ambiguous", "wear many hats", "self-starter"], "name": "Working with little direction", "words": ["startup", "ambiguity"], "why": "Expect unclear tasks and few people to ask; show you can find the way yourself."},
+  {"phrases": ["mentor", "mentoring", "mentorship", "junior engineers"], "name": "Mentoring others", "words": ["mentored", "mentoring", "mentor"], "why": "They want someone who makes the people around them better."},
+  {"phrases": ["legacy", "migration", "migrate", "modernize", "modernization"], "name": "Moving old systems to new ones", "words": ["migration", "migrated", "legacy"], "why": "Old systems are being replaced; they want someone who has done a move safely."},
+  {"phrases": ["HIPAA", "SOX", "PCI", "compliance", "audit", "regulated"], "name": "Working under compliance rules", "words": ["HIPAA", "SOX", "PCI", "compliance", "audit"], "why": "Mistakes here have legal cost; they want care with data and records."},
+  {"phrases": ["client-facing", "customer-facing", "client facing", "customer facing"], "name": "Talking with clients", "words": ["client-facing", "customer-facing"], "why": "You will speak with clients directly, so clear talk matters as much as code."},
+  {"phrases": ["high volume", "high-volume", "millions of", "at scale", "high throughput"], "name": "Systems at scale", "words": ["at scale", "millions", "high volume"], "why": "Their load is large; they want proof you have worked with big numbers."}
+ ],
+ "sources": [
+  {"name": "O*NET OnLine: occupation details", "url": "https://www.onetonline.org/"},
+  {"name": "BLS Occupational Outlook Handbook", "url": "https://www.bls.gov/ooh/"}
+ ]
+}

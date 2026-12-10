@@ -68,6 +68,26 @@ _SPONSOR = re.compile(
     r"|we (?:also )?sponsor (?:h-?1b|visas?)|sponsorship (?:is )?available)\b",
     re.IGNORECASE,
 )
+# An H-1B transfer taken in any wording is a yes beside a refusal of new visas, so the answer is
+# unclear: "H-1B; transfers welcome", "we do H-1B transfers", "can transfer H-1B", "except for H-1B
+# transfers", "H1B transfers only", "Transfers of H1B are welcome". A transfer with no visa word
+# near it ("Data transfers welcome") is not about visas.
+_VISA = r"(?:h-?1-?bs?|visas?)"
+_TRANSFER_OK = re.compile(
+    rf"\b{_VISA}\b[^.\n]{{0,40}}?\btransfers?\b(?:\s+(?:candidates?|applicants?))?\s+(?:are\s+|is\s+)?"
+    r"(?:welcome|accepted|ok|okay|considered|possible|supported|only)\b"
+    rf"|\b(?:we|will|can)\s+(?:also\s+)?(?:do|accept|consider|support|take)\s+{_VISA}\s+transfers?\b"
+    r"|\bcan\s+transfer\s+(?:an?\s+|your\s+|existing\s+)*h-?1-?b\b"
+    rf"|\bexcept\s+(?:for\s+)?{_VISA}\s+transfers?\b"
+    rf"|\btransfers?\s+of\s+{_VISA}\b[^.\n]{{0,20}}?\b(?:are\s+|is\s+)?"
+    r"(?:welcome|accepted|ok|okay|considered|possible|supported)\b",
+    re.IGNORECASE,
+)
+# "We do not require sponsorship letters" is not about visas.
+_NOT_A_VISA = re.compile(r"\s+letters?\b", re.IGNORECASE)
+# A bare "No H1B" refuses the transfer; beside "only GC and USC" it is that citizenship limit.
+_NO_H1B = re.compile(r"\bno\s+h-?1bs?\b", re.IGNORECASE)
+_CITIZENS = re.compile(rf"\b{_ANY}\b", re.IGNORECASE)
 # "No sponsorship is needed for green card holders" is about them, not a refusal.
 _FOR_SOMEONE = re.compile(
     r"\s+(?:is\s+|are\s+)?(?:needed|required)\s+(?:for|by|if)\b", re.IGNORECASE
@@ -139,11 +159,19 @@ def _sponsorship(text: str) -> dict[str, Any]:
     """offered, not_offered, or unclear when the posting says both."""
     rules = _rules()
     no = next(
-        (m for m in rules["no_sponsor"].finditer(text) if not _FOR_SOMEONE.match(text, m.end())),
+        (
+            m
+            for m in rules["no_sponsor"].finditer(text)
+            if not _FOR_SOMEONE.match(text, m.end()) and not _NOT_A_VISA.match(text, m.end())
+        ),
         None,
+    ) or next(
+        (m for m in _NO_H1B.finditer(text) if not _CITIZENS.search(_sentence(text, m)[0])), None
     )
     rest = rules["no_sponsor"].sub(" ", text)
-    yes_said = _SPONSOR.search(rest) or rules["sponsor_offered"].search(rest)
+    yes_said = (
+        _SPONSOR.search(rest) or rules["sponsor_offered"].search(rest) or _TRANSFER_OK.search(rest)
+    )
     # Found with the "no" phrases blanked out, so look up the same words in the real text.
     yes = re.search(re.escape(yes_said[0]), text) if yes_said else None
     if no is None and yes is None:

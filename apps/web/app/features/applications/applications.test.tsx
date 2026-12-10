@@ -20,7 +20,7 @@ const vendorJob = makeApplication({
   },
 });
 
-function open(path = "/applications") {
+function open(path = "/applications?view=table") {
   return renderScreens({ "/applications": ApplicationsPage }, path);
 }
 
@@ -72,7 +72,25 @@ function pressKey(key: string) {
 }
 
 describe("Applications", () => {
-  it("shows saved applications in a table by default", async () => {
+  it("f3_opens_as_one_calm_list_grouped_by_stage_with_the_next_step", async () => {
+    listReturns(applicationPage([ravisJob, vendorJob]));
+    open("/applications");
+    expect(await screen.findByRole("heading", { level: 2, name: "Saved" })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 2, name: "Submitted by vendor" })).toBeTruthy();
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(screen.getByRole("button", { name: "List" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByText(/Next: Apply · Saved/)).toBeTruthy();
+    // A saved view keeps only table or board for now, and the page says so instead of a quiet swap.
+    expect(screen.getByText("This view opens as a table for now")).toBeTruthy();
+    // Columns change only the table.
+    expect(screen.queryByRole("group", { name: "Columns" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Table" }));
+    await waitFor(() => expect(address()).toBe("/applications?view=table"));
+    expect(screen.queryByText("This view opens as a table for now")).toBeNull();
+    expect(screen.getByRole("group", { name: "Columns" })).toBeTruthy();
+  });
+
+  it("shows saved applications in the table view", async () => {
     listReturns(applicationPage([ravisJob, vendorJob]));
     open();
 
@@ -92,7 +110,7 @@ describe("Applications", () => {
 
   it("puts tab and view in the URL and keeps them after reload", async () => {
     const asked = listReturns(applicationPage([]));
-    open();
+    open("/applications");
     await screen.findByText("No applications yet. Save a job in Jobs and it shows up here.");
     expect(asked[0]?.getAll("stage")).toContain("negotiating");
 
@@ -112,6 +130,28 @@ describe("Applications", () => {
     expect(screen.getByRole("button", { name: "Closed" }).getAttribute("aria-pressed")).toBe(
       "true",
     );
+  });
+
+  it("Closed says calmly that a no or silence is normal when one is there", async () => {
+    listReturns(applicationPage([makeApplication({ stage: "rejected" })]));
+    open("/applications?tab=closed");
+
+    expect(
+      await screen.findByText(
+        "Silence or a no is normal, not a verdict. Many good applications get no answer.",
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("link", { name: "Find the next good match" }).getAttribute("href"),
+    ).toBe("/jobs");
+  });
+
+  it("Closed has no calm line when only accepted or withdrawn jobs are there", async () => {
+    listReturns(applicationPage([makeApplication({ stage: "withdrawn" })]));
+    open("/applications?tab=closed");
+
+    await screen.findByText("You withdrew · marked Dec 7");
+    expect(screen.queryByText(/Silence or a no is normal/)).toBeNull();
   });
 
   it("stage change moves the row at once and shows Moved to … · Undo", async () => {

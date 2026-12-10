@@ -44,7 +44,7 @@ async def ensure(
     cur = await conn.execute(
         "INSERT INTO vendor_records (workspace_id, user_id, name, vendor_key, kind, notes, avoid,"
         " avoid_reason) VALUES (%(ws)s, %(user)s, %(name)s, %(vendor_key)s, %(kind)s, %(notes)s,"
-        " %(avoid)s, %(avoid_reason)s) ON CONFLICT (workspace_id, vendor_key) DO NOTHING"
+        " %(avoid)s, %(avoid_reason)s) ON CONFLICT (workspace_id, user_id, vendor_key) DO NOTHING"
         " RETURNING id",
         {"kind": None, "notes": None, "avoid": False, "avoid_reason": None}
         | row
@@ -68,6 +68,7 @@ async def select(
     workspace_id: UUID,
     *,
     vendor_id: UUID | None = None,
+    vendor_key: str | None = None,
     avoid: bool | None = None,
     limit: int = 500,
 ) -> list[dict[str, Any]]:
@@ -76,6 +77,9 @@ async def select(
     if vendor_id is not None:
         clauses.append(sql.SQL("v.id = %(vendor_id)s"))
         params["vendor_id"] = vendor_id
+    if vendor_key is not None:
+        clauses.append(sql.SQL("v.vendor_key = %(vendor_key)s"))
+        params["vendor_key"] = vendor_key
     if avoid is not None:
         clauses.append(sql.SQL("v.avoid = %(avoid)s"))
         params["avoid"] = avoid

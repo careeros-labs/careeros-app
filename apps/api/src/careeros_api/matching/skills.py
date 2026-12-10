@@ -34,8 +34,14 @@ def has_skill(skill: str, text: str) -> bool:
 
 
 def mentions(skill: str, text: str) -> bool:
+    return written(skill, text) is not None
+
+
+def written(skill: str, text: str) -> str | None:
+    """The words in `text` that name the skill, as written there ("Postgres" for PostgreSQL)."""
     exact, other = _patterns(skill)
-    return other.search(text) is not None or any(exact_word(word, text) for word in exact)
+    found = other.search(text)
+    return found.group(0) if found else next((w for w in exact if exact_word(w, text)), None)
 
 
 def exact_word(word: str, text: str) -> bool:

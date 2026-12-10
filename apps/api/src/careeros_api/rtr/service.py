@@ -4,7 +4,8 @@ Two RTRs hold the same opening when the vendors differ and they name the same jo
 grouped as one opening: that is refused, a reason cannot skip it. The same end client with a
 similar title is only a warning, which a reason can override; the reason is kept. Example: Apex
 holds "Python Developer" at Example Bank; Blue Vendor's "Sr. Python Developer" there is warned,
-Blue's "Java Developer" is not.
+Blue's "Java Developer" is not. Two linked postings that are alike enough (CO-ING-13 likeness: the
+same employer or end client, title, place and rate band) are warned too, even with no client typed.
 
 The RTR text, notes and override reason are sealed with the owner's data key and opened only here.
 """
@@ -19,7 +20,8 @@ from psycopg import AsyncConnection
 from psycopg_pool import AsyncConnectionPool
 
 from careeros_api.identity import Principal
-from careeros_api.jobs.requisitions import norm_company, norm_title
+from careeros_api.jobs import repo as jobs
+from careeros_api.jobs.requisitions import SUGGEST_AT, Opening, norm_company, norm_title, similarity
 from careeros_api.network import repo as vendors
 from careeros_api.platform import crypto
 from careeros_api.platform.crypto import Kek
@@ -33,6 +35,7 @@ from careeros_api.platform.pagination import read_cursor, write_cursor
 from careeros_api.platform.spreadsheet import safe_cell
 from careeros_api.rtr import repo
 from careeros_api.rtr.schemas import RtrCheckIn, RtrCheckOut, RtrIn, RtrListOut, RtrOut, RtrPatch
+from careeros_api.trust.vendor import vendor_trust
 
 DEFAULT_DAYS = 90
 # The export has no row cap, like the applications export.
@@ -94,6 +97,27 @@ def same_opening(held: dict[str, Any], want: RtrCheckIn, requisition: UUID | Non
     return None
 
 
+def alike(held: dict[str, Any], want: RtrCheckIn, seen: dict[UUID, Opening]) -> str | None:
+    """'warn' when another vendor's linked posting scores as likely the same opening."""
+    if held["vendor_key"] == norm_company(want.vendor) or want.job_id is None:
+        return None
+    mine, theirs = seen.get(want.job_id), seen.get(held["job_id"])
+    if mine is None or theirs is None:
+        return None
+    score = similarity(mine, theirs)
+    return "warn" if score is not None and score >= SUGGEST_AT else None
+
+
+class NotByAPersonError(RuntimeError):
+    """CO-RTR-06: an RTR is made or changed only by the person in the app, never by a task."""
+
+
+def _by_a_person(who: Principal) -> None:
+    # A caller built by a background task carries no session (account/tasks.py, workers).
+    if not who.session_hash:
+        raise NotByAPersonError("An RTR is only made or changed by the person, in the app.")
+
+
 class Opener:
     """Opens sealed RTR fields, reading each owner's data key once."""
 
@@ -134,9 +158,29 @@ async def _holders(
         visible, requisition = await repo.job_requisition(conn, want.job_id)
         if not visible:
             raise NotFoundError
-    found = [(r, same_opening(r, want, requisition)) for r in await repo.active(conn, workspace_id)]
+    held = await repo.active(conn, workspace_id)
+    found = [(r, same_opening(r, want, requisition)) for r in held]
+    unsure = {r["job_id"] for r, how in found if how is None and r["job_id"] is not None}
+    if want.job_id is not None and unsure - {want.job_id}:
+        seen = await jobs.openings(conn, [want.job_id, *unsure])
+        found = [(r, how or alike(r, want, seen)) for r, how in found]
     # Blocks first, so the 409 names the RTR that cannot be overridden.
     return sorted([(r, how) for r, how in found if how], key=lambda pair: pair[1] != "block")
+
+
+async def holders_for_job(
+    conn: AsyncConnection,
+    workspace_id: UUID,
+    job_id: UUID,
+    title: str | None,
+    end_client: str | None,
+) -> list[tuple[dict[str, Any], str]]:
+    """Active RTRs given for this job or one that looks the same, as (row, 'block' | 'warn').
+    No vendor is named (a mail names a person, not always its company), so none is skipped."""
+    want = RtrCheckIn.model_construct(
+        vendor="", title=title or "", end_client=end_client, job_id=job_id
+    )
+    return await _holders(conn, workspace_id, want)
 
 
 async def check(
@@ -153,12 +197,14 @@ async def check(
         blocked=any(how == "block" for _, how in holders),
         vendor_avoided=avoided,
         avoid_reason=reason,
+        vendor_trust=await vendor_trust(pool, who, norm_company(want.vendor)),
     )
 
 
 async def create_rtr(
     pool: AsyncConnectionPool, kek: Kek, who: Principal, want: RtrIn, key: UUID
 ) -> RtrOut:
+    _by_a_person(who)
     signed_at = want.signed_at or datetime.now(UTC)
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         opener = Opener(conn, kek)
@@ -248,6 +294,7 @@ async def get_rtr(pool: AsyncConnectionPool, kek: Kek, who: Principal, rtr_id: U
 async def update_rtr(
     pool: AsyncConnectionPool, kek: Kek, who: Principal, rtr_id: UUID, change: RtrPatch
 ) -> RtrOut:
+    _by_a_person(who)
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         row = await repo.get(conn, who.workspace_id, rtr_id)
         if row is None:

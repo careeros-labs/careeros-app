@@ -1,4 +1,10 @@
-import type { JobCard, JobDetail, JobSearchOut } from "@careeros/api-client";
+import type {
+  JobCard,
+  JobDetail,
+  JobRubricOut,
+  JobSearchOut,
+  OpeningOriginOut,
+} from "@careeros/api-client";
 
 // Fictional jobs for the mock API and the tests. Never real companies or people.
 const unknownFact = { value: null, quote: null, source: null, confidence: null };
@@ -54,6 +60,16 @@ export function makeJob(overrides: Partial<JobDetail> = {}): JobDetail {
       ],
       nice_to_have: [],
       summary: "You match 1 of 2 required skills.",
+    },
+    quality: {
+      score: 90,
+      parts: [
+        { code: "days_open", points: 0, reason: "Open 3 days" },
+        { code: "pay", points: 0, reason: "Pay given" },
+        { code: "place", points: 0, reason: "Place given" },
+        { code: "poster", points: 0, reason: "Posted by the employer" },
+        { code: "description", points: -10, reason: "Short description (12 words)" },
+      ],
     },
     ...overrides,
   };
@@ -190,4 +206,98 @@ export function toCard({
 
 export function searchPage(items: JobDetail[], nextCursor: string | null = null): JobSearchOut {
   return { items: items.map(toCard), next_cursor: nextCursor, approx_total: items.length };
+}
+
+// Three fictional vendors sent one opening; Arjun's mail came first, with the most text and rate.
+export const LIKELY_FIRST_COPY: OpeningOriginOut = {
+  copies: 3,
+  likely_first: {
+    job_id: "0193b0a0-0000-7000-8000-00000000b002",
+    vendor: "Arjun Rao",
+    arrived_at: "2026-12-10T08:00:00Z",
+  },
+  reasons: [
+    "arrived first",
+    "most complete text: 7 lines other copies repeat",
+    "highest rate seen: $65/hr C2C",
+  ],
+  highest_rates: [
+    { tax_term: "c2c", amount: "65", currency: "USD", vendor: "Arjun Rao" },
+    { tax_term: "w2", amount: "50", currency: "USD", vendor: "Sam Lee" },
+  ],
+  note: "A guess, never a fact.",
+};
+
+// A fictional rubric for a data job: Ravi has two stories about Kafka and lists Airflow.
+export const JOB_RUBRIC: JobRubricOut = {
+  role: {
+    role: "Data Engineer",
+    target_title: "Data Engineer",
+    priorities: [
+      {
+        name: "SQL",
+        weight: "high",
+        why: "Most data interviews test SQL first.",
+        good_proof: "A query you wrote, with the table size.",
+        proof: "none",
+        stories: 0,
+      },
+      {
+        name: "Streaming with Kafka or Kinesis",
+        weight: "medium",
+        why: "Many teams need data in seconds.",
+        good_proof: "A stream you ran, with events per second.",
+        proof: "proven",
+        stories: 2,
+      },
+    ],
+  },
+  priorities: [
+    {
+      kind: "work_authorization",
+      name: "No visa sponsorship",
+      need: "must",
+      quote: "No visa sponsorship is available for this role",
+      why: null,
+      proof: null,
+      stories: 0,
+    },
+    {
+      kind: "skill",
+      name: "Kafka",
+      need: "must",
+      quote: "Strong SQL and Kafka are required.",
+      why: null,
+      proof: "proven",
+      stories: 2,
+    },
+    {
+      kind: "hidden",
+      name: "On-call ownership",
+      need: "listed",
+      quote: "You will provide production support for our pipelines.",
+      why: "The posting expects you to keep it running and answer when it breaks.",
+      proof: "none",
+      stories: 0,
+    },
+    {
+      kind: "skill",
+      name: "Airflow",
+      need: "nice",
+      quote: "Airflow is a plus.",
+      why: null,
+      proof: "mentioned",
+      stories: 0,
+    },
+  ],
+  note: "Read by rules from the posting's own words, not by AI.",
+};
+
+/** The rubric for one job. Like the real API, a work-authorization priority comes from the job's own facts: same answer, same quote. */
+export function rubricFor(job: JobDetail): JobRubricOut {
+  const quote = job.work_authorization.sponsorship.quote;
+  const priorities = JOB_RUBRIC.priorities.flatMap((p) =>
+    p.kind !== "work_authorization" ? [p] : quote ? [{ ...p, quote }] : [],
+  );
+  return { ...JOB_RUBRIC, priorities };
 }

@@ -14,8 +14,29 @@ const KEYS = [
   "employment_type",
   "tax_terms",
   "posted_within",
+  "min_rate",
+  "min_rate_unit",
   "watched",
+  ...([
+    "sponsors_visa",
+    "no_citizenship_required",
+    "hide_staffing",
+    "hide_ghost",
+    "hide_applied",
+  ] as const),
+  "sort",
 ] as const satisfies readonly (keyof JobFilters)[];
+
+/** CO-SRCH-02 chips: each one is on or off; on is "true" in the URL. */
+export const CHIPS = {
+  sponsors_visa: "Sponsors visas",
+  no_citizenship_required: "No citizenship needed",
+  hide_staffing: "Hide staffing agencies",
+  hide_ghost: "Hide likely ghost jobs",
+  hide_applied: "Hide jobs I applied to",
+} as const;
+export type ChipKey = keyof typeof CHIPS;
+const CHIP_KEYS = Object.keys(CHIPS) as ChipKey[];
 
 function text(url: URLSearchParams, key: string, max: number): string | undefined {
   return url.get(key)?.trim().slice(0, max) || undefined;
@@ -27,9 +48,18 @@ function known<T extends string>(url: URLSearchParams, key: string, allowed: Rec
   return values.length > 0 ? values : undefined;
 }
 
+/** "$70/hr" or "$145,600/yr". */
+export function rateText(rate: number | string, unit?: string): string {
+  return `$${Number(rate).toLocaleString("en-US")}/${unit === "year" ? "yr" : "hr"}`;
+}
+
 export function readFilters(url: URLSearchParams): JobFilters {
   const days = url.get("posted_within");
+  const rate = Number(url.get("min_rate"));
+  const minRate = Number.isFinite(rate) && rate > 0 && rate < 1e7 ? rate : undefined;
   return {
+    min_rate: minRate,
+    min_rate_unit: url.get("min_rate_unit") === "year" ? "year" : undefined,
     q: text(url, "q", MAX_Q),
     location: text(url, "location", MAX_LOCATION),
     workplace: known(url, "workplace", WORKPLACE_LABELS),
@@ -37,6 +67,8 @@ export function readFilters(url: URLSearchParams): JobFilters {
     tax_terms: known(url, "tax_terms", TAX_TERM_LABELS),
     posted_within: Object.values(PostedWithin).find((d) => String(d) === days),
     watched: url.get("watched") === "true" || undefined,
+    ...Object.fromEntries(CHIP_KEYS.map((key) => [key, url.get(key) === "true" || undefined])),
+    sort: url.get("sort") === "quality" ? "quality" : undefined,
   };
 }
 
@@ -47,7 +79,7 @@ export function writeFilters(filters: JobFilters, current: URLSearchParams): URL
   for (const key of KEYS) {
     const value = filters[key];
     for (const v of Array.isArray(value) ? value : [value]) {
-      if (v !== undefined && v !== null && v !== "") url.append(key, String(v));
+      if (v !== undefined && v !== null && v !== "" && v !== false) url.append(key, String(v));
     }
   }
   return url;
@@ -57,7 +89,8 @@ export function toggleValue<T>(list: T[] | null | undefined, value: T): T[] {
   return list?.includes(value) ? list.filter((v) => v !== value) : [...(list ?? []), value];
 }
 
-export function hasFilters(filters: JobFilters): boolean {
+/** The sort and the pay unit alone are not filters: they hide nothing. */
+export function hasFilters({ sort: _sort, min_rate_unit: _unit, ...filters }: JobFilters): boolean {
   return Object.values(filters).some((v) => (Array.isArray(v) ? v.length > 0 : v != null));
 }
 
@@ -73,6 +106,7 @@ export function describeFilters(filters: JobFilters): string {
     location,
     posted_within ? days : null,
     watched ? "Only watched" : null,
+    ...CHIP_KEYS.filter((key) => filters[key]).map((key) => CHIPS[key]),
   ];
   return words.filter(Boolean).join(" · ") || "All jobs";
 }

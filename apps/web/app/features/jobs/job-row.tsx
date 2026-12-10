@@ -4,16 +4,23 @@ import { Link } from "react-router";
 
 import { rememberJob } from "../../lib/recent-jobs";
 
-import { fitText, payLine, seenText } from "./format";
+import { fitText, honestyLine, payLine, seenText, shownFit } from "./format";
 import { FromMailLine } from "./from-mail";
 import { RateEstimate } from "./rate-estimate";
 import { CompanyLine, StatusPills, TaxTags, WatchingChip, placeLine } from "./job-facts";
 import { WarningChips } from "./job-warnings";
 
-type JobRowProps = { job: JobCard; href: string; selected: boolean; onPick: () => void };
+type JobRowProps = {
+  job: JobCard;
+  href: string;
+  selected: boolean;
+  onPick: () => void;
+  isNew?: boolean;
+};
 
-export function JobRow({ job, href, selected, onPick }: JobRowProps) {
+export function JobRow({ job, href, selected, onPick, isNew }: JobRowProps) {
   const [now] = useState(() => new Date());
+  const fit = shownFit(job);
   return (
     <Link
       to={href}
@@ -28,7 +35,10 @@ export function JobRow({ job, href, selected, onPick }: JobRowProps) {
     >
       <span className="flex items-start justify-between gap-3">
         <bdi className="font-semibold">{job.title}</bdi>
-        {job.fit && <span className="shrink-0 text-small font-medium">{fitText(job.fit)}</span>}
+        {fit && <span className="shrink-0 text-small font-medium">{fitText(fit)}</span>}
+        {job.open_to_you?.state === "not_open" && (
+          <span className="shrink-0 text-small font-medium">Not open to you</span>
+        )}
       </span>
       <span className="flex flex-wrap items-center gap-2 text-small text-muted">
         <CompanyLine job={job} />
@@ -40,9 +50,10 @@ export function JobRow({ job, href, selected, onPick }: JobRowProps) {
       </span>
       <span className="flex flex-wrap items-center gap-2 text-small text-muted">
         {seenText(job, now)}
-        <StatusPills job={job} />
+        <StatusPills job={job} isNew={isNew} />
         <WatchingChip names={job.watching} />
       </span>
+      {honestyLine(job) && <span className="text-small text-muted">{honestyLine(job)}</span>}
       <FromMailLine fromMail={job.from_mail} />
       <WarningChips flags={job.quality_flags} />
     </Link>

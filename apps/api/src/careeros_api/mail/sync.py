@@ -28,9 +28,9 @@ sync at once; otherwise only the check time moves. A busy Gmail rests the quick 
 mailbox for a while; the full sync keeps its own schedule either way.
 No network call happens inside a database transaction, and no link in a mail is ever opened.
 Kept job mail stays until the person deletes it. Someone who chose a keep time (90 days or 1
-year) has older mail deleted by the scheduler (mail_forget_old()): the rows, their suggestions,
-and the only stored mail text (a vendor requirement's, sealed). The time counts from when
-CareerOS stored the mail, so mail a year old read today gets the whole time.
+year) has older mail deleted by the scheduler (mail_forget_by_keep_time()): the rows, their
+suggestions, and the only stored mail text (a vendor requirement's, sealed). The time counts from
+when CareerOS stored the mail, so mail a year old read today gets the whole time.
 """
 
 import logging
@@ -121,7 +121,7 @@ async def forget_old(queue_pool: AsyncConnectionPool) -> int:
     """Deletes kept job mail stored longer ago than its owner's chosen keep time, signals and
     all (nothing for people who keep it until they delete it); returns how many."""
     async with queue_pool.connection() as conn:
-        cur = await conn.execute("SELECT mail_forget_old()")
+        cur = await conn.execute("SELECT mail_forget_by_keep_time()")
         row = await cur.fetchone()
     return int(row[0]) if row else 0
 

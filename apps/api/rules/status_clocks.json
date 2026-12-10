@@ -1,0 +1,46 @@
+{
+  "_about": "L1 work permit clocks. Sources for the EAD rule: the interim final rule 2025-19702 text was read on 2026-12-09 on govinfo.gov (https://www.govinfo.gov/content/pkg/FR-2025-10-30/html/2025-19702.htm): renewals filed on or after 30 Oct 2025 get no automatic extension; EADs extended before that date, extensions by law or Federal Register notice, and TPS documents are not affected. The final rule 2026-20955 (14 Oct 2026) and the STEM OPT 180-day exception are known from summaries, not yet read in full. The OPT and STEM OPT clocks only count days and point to the DSO. General information, not legal advice. Change `checked` only when a person re-reads the sources; after `review_days` the page says the rules may have changed.",
+  "checked": "2026-12-09",
+  "review_days": 90,
+  "confirm_days": 90,
+  "note": "General information, not legal advice. Your school's DSO or an immigration lawyer decides your case.",
+  "clocks": {
+    "ead_end": {
+      "label": "EAD ends",
+      "act_from_days": 180,
+      "act": "You can file to renew now. For most renewals filed on or after 30 Oct 2025 there is no automatic extension (TPS and a STEM OPT extension differ), so file early.",
+      "source": "Federal Register 2025-19702 (30 Oct 2025) and 2026-20955 (14 Oct 2026)"
+    },
+    "opt_end": {
+      "label": "OPT ends",
+      "act_from_days": null,
+      "act": null,
+      "source": "Your school's DSO"
+    },
+    "stem_opt_end": {
+      "label": "STEM OPT ends",
+      "act_from_days": null,
+      "act": null,
+      "source": "Your school's DSO"
+    }
+  },
+  "h1b_grace": {
+    "source": "8 CFR 214.1(l)(2): up to 60 consecutive days or until the I-94 end date, whichever is shorter. DHS proposed ending this grace period (Federal Register 2026-18631, 11 Sep 2026); it is a proposal and not in force, so the 60 days still apply today.",
+    "note": "This is an estimate, not legal advice. Ask an immigration lawyer about your own case."
+  },
+  "unemployment": {
+    "opt_limit": 90,
+    "total_limit": 150,
+    "warn_before": [
+      30,
+      15,
+      5
+    ],
+    "not_work_on_stem": [
+      "c2c",
+      "1099"
+    ],
+    "source": "CareerOS book idea/people.md (Indiana University OIS and Boston University ISSO STEM OPT pages); not re-read 2026-12-09",
+    "note": "Your estimate, counted from the contracts in Money. Your DSO's SEVIS count is official: type it here and it wins."
+  }
+}
