@@ -68,6 +68,14 @@ export default function Settings() {
           leaves="Mail is only read, never changed or deleted. Nothing is sent without your tap."
         >
           <MailSection />
+          <p>
+            <Link
+              to="/settings/boards"
+              className="inline-flex min-h-11 items-center font-medium text-primary underline"
+            >
+              Job boards: what CareerOS reads from each
+            </Link>
+          </p>
           <FollowUpSettings />
         </Group>
         <Group
