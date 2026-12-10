@@ -30,12 +30,32 @@ from careeros_api.status.schemas import (
 )
 
 RULES_FILE = Path(__file__).resolve().parents[3] / "rules" / "status_clocks.json"
+# CO-USR-03: only an in_force rule sets a number; the others are dated sentences (or the record).
+STATES = frozenset({"in_force", "proposed", "final_not_in_force", "court_blocked", "expired"})
 
 
 @cache
 def rules() -> dict[str, Any]:
     data: dict[str, Any] = json.loads(RULES_FILE.read_text())
     return data
+
+
+def in_force_value(entries: list[dict[str, Any]], name: str) -> Any:
+    """The one value an in_force rule sets for `name`; none or two in force is a broken file."""
+    values = [r["sets"][name] for r in entries if r["state"] == "in_force" and name in r["sets"]]
+    if len(values) != 1:
+        raise ValueError(f"{len(values)} rules in force set {name}; exactly one must")
+    return values[0]
+
+
+def not_in_force_notes(entries: list[dict[str, Any]], name: str) -> list[str]:
+    """The dated sentences of rules that would change `name` but are not in force; an expired rule
+    gives none."""
+    return [
+        r["note"]
+        for r in entries
+        if name in r["sets"] and r["state"] not in ("in_force", "expired")
+    ]
 
 
 def rules_may_have_changed(checked: date, today: date) -> bool:
@@ -107,9 +127,13 @@ async def status(pool: AsyncConnectionPool, kek: Kek, who: Principal) -> StatusO
     h1b = None
     if prefs and prefs.work_status == "h1b" and prefs.h1b_last_work_day:
         rule = rules()["h1b_grace"]
-        h1b = grace(prefs.h1b_last_work_day, prefs.h1b_i94_end, datetime.now(UTC).date())
+        days = in_force_value(rules()["rules"], "h1b_grace_days")
+        h1b = grace(prefs.h1b_last_work_day, prefs.h1b_i94_end, datetime.now(UTC).date(), days)
         if h1b:
-            h1b = h1b.model_copy(update={"note": rule["note"], "source": rule["source"]})
+            source = " ".join(
+                [rule["source"], *not_in_force_notes(rules()["rules"], "h1b_grace_days")]
+            )
+            h1b = h1b.model_copy(update={"note": rule["note"], "source": source})
     checked = date.fromisoformat(rules()["checked"])
     return StatusOut(
         clocks=clocks,
@@ -276,7 +300,8 @@ async def _unemployment(
         sevis = (int(typed["days"]), date.fromisoformat(typed["as_of"]))
     now = datetime.now(UTC)
     rule = rules()["unemployment"]
-    limit = rule["total_limit"] if "stem_opt_end" in dates else rule["opt_limit"]
+    name = "stem_unemployment_days" if "stem_opt_end" in dates else "opt_unemployment_days"
+    limit = in_force_value(rules()["rules"], name)
     used = days_without_work(
         opt_start, now.date(), await _worked(conn, who, dates, now.date()), sevis
     )
