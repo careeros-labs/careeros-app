@@ -253,6 +253,7 @@ describe("Mail", () => {
           ...CONNECTED,
           last_sync_at: new Date(Date.now() - 5.5 * 60_000).toISOString(),
           counts: { messages: 4, jobs: 3, by_category: [] },
+          unknown_share: 0.25,
         }),
       ),
       http.post("/api/v1/mail/sync", () => {
@@ -264,6 +265,7 @@ describe("Mail", () => {
     const section = await screen.findByRole("region", { name: "Mail" });
     expect(await within(section).findByText(/Last read 5 min ago/)).toBeTruthy();
     expect(section.textContent).toMatch(/3 jobs from 4 job mails/);
+    expect(within(section).getByText("25% of kept mail could not be sorted.")).toBeTruthy();
 
     fireEvent.click(within(section).getByRole("button", { name: "Sync now" }));
 

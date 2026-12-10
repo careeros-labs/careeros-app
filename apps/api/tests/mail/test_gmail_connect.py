@@ -335,6 +335,7 @@ def test_co_mail_01_status_when_not_connected(ravi: TestClient) -> None:
         "auto_move": False,
         "last_run": None,
         "counts": {"messages": 0, "jobs": 0, "by_category": []},
+        "unknown_share": None,
     }
 
 
