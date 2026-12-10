@@ -1,5 +1,6 @@
 import {
   type MailMessageOutCategory,
+  useGetAuthOptions,
   useGetMailStatus,
   useListMailMessages,
 } from "@careeros/api-client";
@@ -19,10 +20,15 @@ const inbox = placeById("inbox");
 const SHOWN = 100;
 
 function NotConnected({ canConnect }: { canConnect: boolean }) {
+  // can_connect is also false when the server has no Google client; the sign-in options tell which.
+  const googleOn = useGetAuthOptions().data?.google !== false;
   if (!canConnect) {
     return (
       <p>
-        Reading your Gmail is open to a few test users for now. You can{" "}
+        {googleOn
+          ? "Reading your Gmail is open to a few test users for now."
+          : "Reading Gmail is not set up on this server yet."}{" "}
+        You can{" "}
         <Link to="/jobs/paste" className="font-medium underline">
           paste a job email
         </Link>{" "}

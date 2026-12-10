@@ -120,12 +120,21 @@ describe("Inbox", () => {
   });
 
   it("says plainly that mail is not open to this person yet, and offers the paste page", async () => {
+    server.use(http.get("/api/v1/auth/options", () => HttpResponse.json({ google: true })));
     renderScreens({ "/inbox": InboxPage }, "/inbox");
 
     expect(await screen.findByText(/open to a few test users for now/)).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Go to Settings → Mail" })).toBeNull();
     const paste = screen.getByRole("link", { name: "paste a job email" });
     expect(paste.getAttribute("href")).toBe("/jobs/paste");
+  });
+
+  it("does not blame a test-user list when the server has no Google sign-in", async () => {
+    server.use(http.get("/api/v1/auth/options", () => HttpResponse.json({ google: false })));
+    renderScreens({ "/inbox": InboxPage }, "/inbox");
+
+    expect(await screen.findByText(/not set up on this server yet/)).toBeTruthy();
+    expect(screen.queryByText(/few test users/)).toBeNull();
   });
 
   it("asks to connect Gmail in Settings when no mailbox is connected", async () => {
