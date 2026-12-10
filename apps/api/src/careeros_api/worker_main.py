@@ -183,9 +183,9 @@ async def run_export_boards(path: str | None) -> None:
         sys.stdout.write(text)
 
 
-async def run_load_lca(paths: list[str], fiscal_year: int) -> None:
+async def run_load_lca(paths: list[str], fiscal_year: int, force_empty: bool) -> None:
     async with make_pool(get_settings().ingest_database_url, max_size=1) as pool:
-        stored = await load_lca(pool, [Path(p) for p in paths], fiscal_year)
+        stored = await load_lca(pool, [Path(p) for p in paths], fiscal_year, force_empty)
     sys.stdout.write(f"FY{fiscal_year}: H-1B filing counts stored for {stored} employers.\n")
 
 
@@ -372,6 +372,9 @@ def main() -> None:
         help="that year's quarter .xlsx files from dol.gov",
     )
     lca.add_argument("--fiscal-year", type=int, required=True)
+    lca.add_argument(
+        "--force-empty", action="store_true", help="clear the year when the files have no H-1B rows"
+    )
     pack = commands.add_parser("export-boards", help="write every board as a JSON board pack")
     pack.add_argument("path", nargs="?", help="file to write; standard output when left out")
     commands.add_parser("read-now", help="make every active board due now")
@@ -406,7 +409,7 @@ def main() -> None:
     elif args.command == "add-boards":
         asyncio.run(run_add_boards(args.path, args.tier))
     elif args.command == "load-lca":
-        asyncio.run(run_load_lca(args.paths, args.fiscal_year))
+        asyncio.run(run_load_lca(args.paths, args.fiscal_year, args.force_empty))
     elif args.command == "export-boards":
         asyncio.run(run_export_boards(args.path))
     elif args.command == "shred-key":

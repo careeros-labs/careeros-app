@@ -17,10 +17,17 @@ _INSERT = (
 )
 
 
-async def load_file(ingest_pool: AsyncConnectionPool, paths: list[Path], fiscal_year: int) -> int:
+async def load_file(
+    ingest_pool: AsyncConnectionPool, paths: list[Path], fiscal_year: int, force_empty: bool = False
+) -> int:
     """Replaces that fiscal year with the counts of its quarter files, in one transaction; the
-    number of employers stored. The files are read before the transaction opens."""
+    number of employers stored. The files are read before the transaction opens. Files with no
+    H-1B rows are refused, so a wrong file never wipes a year; force_empty clears it on purpose."""
     years = aggregate(paths, fiscal_year)
+    if not years and not force_empty:
+        raise ValueError(
+            f"the files have no H-1B rows; FY{fiscal_year} is kept (use --force-empty to clear it)"
+        )
     rows = [y | {"top_titles": Jsonb(y["top_titles"]), "states": Jsonb(y["states"])} for y in years]
     async with scoped_tx(ingest_pool, user_id=None, workspace_id=None) as conn:
         await conn.execute("DELETE FROM employer_lca_years WHERE fiscal_year = %s", (fiscal_year,))

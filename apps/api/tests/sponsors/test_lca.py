@@ -219,3 +219,22 @@ def test_co_ing_07_a_broken_number_cell_counts_as_zero(tmp_path: Path) -> None:
     broken = [[*ROWS[0][:5], "1e400", *ROWS[0][6:]]]
     zq = aggregate([lca_file(tmp_path, broken)], 2025)[0]
     assert (zq["filings"], zq["new_employment"]) == (1, 0)
+
+
+async def test_co_ing_07_a_file_without_h1b_rows_never_wipes_a_year_by_accident(
+    tmp_path: Path, ingest_pool: AsyncConnectionPool, app_pool: AsyncConnectionPool
+) -> None:
+    await load_file(ingest_pool, [lca_file(tmp_path)], 2025)
+    e3_only = [[*ROWS[-1][:3], "E-3 Australian", *ROWS[-1][4:]]]
+    with pytest.raises(ValueError, match="no H-1B"):
+        await load_file(ingest_pool, [lca_file(tmp_path, e3_only)], 2025)
+    async with scoped_tx(app_pool, user_id=None, workspace_id=None) as conn:
+        kept = await read_years(conn, "zq systems")
+    assert [y["fiscal_year"] for y in kept] == [2025]  # the year is still there
+    await load_file(ingest_pool, [lca_file(tmp_path, e3_only)], 2025, force_empty=True)
+    async with scoped_tx(app_pool, user_id=None, workspace_id=None) as conn:
+        gone = await read_years(conn, "zq systems")
+        loads = await (
+            await conn.execute("SELECT count(*) FROM lca_loads WHERE fiscal_year = 2025")
+        ).fetchone()
+    assert (gone, loads) == ([], (0,))
