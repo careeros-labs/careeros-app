@@ -115,7 +115,24 @@ async def test_f6_the_most_recent_positive_contact_comes_first(
     assert {by_firm[f]["caution"] for f in firms[:-1]} == {None}
 
 
-def test_f6_the_4_to_6_week_window() -> None:
+def test_f6_the_client_keeps_its_caution_when_a_newer_lead_names_the_same_firm(
+    world: World,
+) -> None:
+    with signed_in_client(someone("meera")) as client:
+        made = contract(client, 35, vendor_chain=["Prime Corp"])
+        # Later, the same bank sends a direct offer: a newer lead for the same firm.
+        client.post(
+            "/api/v1/offers",
+            json={"tax_term": "w2", "rate_amount": "90", "vendor_chain": ["Example Bank"]},
+        )
+        log_rtr(client, vendor="Apex Staffing", title="QA", signed_at="2026-03-03T09:00:00Z")
+        items = warm(client, made["id"])["items"]
+    assert [i["firm"] for i in items] == ["Prime Corp", "Apex Staffing", "Example Bank"]
+    assert items[-1]["caution"] == "non_solicitation"
+    assert "non-solicitation clause" in items[-1]["why"]
+
+
+def test_f6_the_4_to_6_week_window(world: World) -> None:
     with signed_in_client(someone("sam")) as client:
         seen = {days: warm(client, contract(client, days)["id"]) for days in (27, 28, 42, 43)}
     assert {d: (w["ends_in_days"], w["in_window"]) for d, w in seen.items()} == {
@@ -127,7 +144,7 @@ def test_f6_the_4_to_6_week_window() -> None:
     assert all(w["items"] for w in seen.values())  # it can be read any time before the end
 
 
-def test_f6_an_ended_contract_lists_nobody() -> None:
+def test_f6_an_ended_contract_lists_nobody(world: World) -> None:
     with signed_in_client(someone("arjun")) as client:
         made = contract(client, 30)
         client.patch(f"/api/v1/contracts/{made['id']}", json={"status": "ended"})
@@ -135,7 +152,7 @@ def test_f6_an_ended_contract_lists_nobody() -> None:
     assert (found["items"], found["note"], found["in_window"]) == ([], None, False)
 
 
-def test_f6_never_more_than_10() -> None:
+def test_f6_never_more_than_10(world: World) -> None:
     with signed_in_client(someone("priya")) as client:
         for n in range(12):
             log_rtr(client, vendor=f"Vendor {n}", title="Java")
@@ -144,7 +161,7 @@ def test_f6_never_more_than_10() -> None:
     assert "Example Bank" not in [i["firm"] for i in found["items"]]  # the client goes after
 
 
-def test_f6_only_my_own_vendors_are_listed() -> None:
+def test_f6_only_my_own_vendors_are_listed(world: World) -> None:
     with signed_in_client(someone("meera")) as other:
         log_rtr(other, vendor="Only Meera Staffing", title="Java")
     with signed_in_client(someone("ravi")) as client:
@@ -161,7 +178,7 @@ def counts() -> Any:
         ).fetchone()
 
 
-def test_f6_nothing_is_sent() -> None:
+def test_f6_nothing_is_sent(world: World) -> None:
     with signed_in_client(someone("lina")) as client:
         log_rtr(client, vendor="Apex Staffing", title="Java")
         made = contract(client, 30)
@@ -172,7 +189,7 @@ def test_f6_nothing_is_sent() -> None:
         assert (len(mailer.sent), counts()) == (mails, rows)
 
 
-def test_f6_the_note_has_the_date_but_no_rate_or_work_status() -> None:
+def test_f6_the_note_has_the_date_but_no_rate_or_work_status(world: World) -> None:
     with signed_in_client(someone("sam")) as client:
         made = contract(client, 30, rate_amount="85.50", tax_term="w2")
         note = warm(client, made["id"])["note"]

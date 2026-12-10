@@ -144,12 +144,17 @@ _SOURCES: list[Source] = [from_rtrs, from_offers, from_contract]
 
 
 def pick(leads: list[Lead], avoid: set[str]) -> list[Lead]:
-    """One lead per firm (its most recent), none marked avoid, newest first, at most 10. A lead
-    with a caution goes after every other one, and drops out first when there are more than 10."""
+    """One lead per firm, none marked avoid, newest first, at most 10. A firm keeps its most recent
+    lead, except that a lead with a caution always wins, so a newer lead never hides the warning.
+    A lead with a caution goes after every other one, and drops out first when there are more."""
+
+    def rank(lead: Lead) -> tuple[bool, datetime]:
+        return (lead.caution is not None, lead.at)
+
     best: dict[str, Lead] = {}
     for lead in leads:
         key = norm_company(lead.firm)
-        if key and key not in avoid and (key not in best or lead.at > best[key].at):
+        if key and key not in avoid and (key not in best or rank(lead) > rank(best[key])):
             best[key] = lead
     return sorted(best.values(), key=lambda x: (x.caution is not None, -x.at.timestamp(), x.firm))[
         :MOST
