@@ -18,7 +18,7 @@ const MODES = [
   ["careful", "Careful: CareerOS prepares a list; you open each job and submit it yourself."],
 ] as const;
 
-type Draft = Omit<AutopilotSettingsOut, "paused" | "pause_until">;
+type Draft = Omit<AutopilotSettingsOut, "paused" | "pause_until" | "still_looking_due">;
 
 // Only the fields this form edits: the API refuses fields it does not know, such as paused.
 function toDraft(s: AutopilotSettingsOut): Draft {
@@ -152,7 +152,7 @@ export function SettingsForm({ initial }: { initial: AutopilotSettingsOut }) {
         </div>
       </fieldset>
       <div className="flex flex-wrap items-center gap-3">
-        <PrimaryButton type="submit" disabled={save.isPending}>
+        <PrimaryButton type="submit" busy={save.isPending}>
           {save.isPending ? "Saving…" : "Save settings"}
         </PrimaryButton>
         <output>

@@ -131,7 +131,8 @@ def _overlap(
         return FitPart(name, "check", f"Set the {label} you want.")
     if not stated:
         return FitPart(name, "check", f"The posting does not state the {label}.")
-    common = sorted(set(stated) & set(wanted))
+    # A posting's wording names a term: "W2 only" is W2, "C2C OK" is C2C ("no C2C" names none).
+    common = sorted({_FLOOR_FOR.get(t, t) for t in stated} & set(wanted))
     if common:
         return FitPart(name, "match", f"{label.capitalize()}: {', '.join(common)}.")
     return FitPart(

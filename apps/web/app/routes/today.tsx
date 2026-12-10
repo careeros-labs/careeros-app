@@ -5,6 +5,7 @@ import {
 } from "../features/applications/waiting-applications";
 import { TodayJobs, useTodayJobsStatus } from "../features/jobs/today-jobs";
 import { PlanSection } from "../features/plan/plan-section";
+import { LegalReconfirm, useLegalReconfirmStatus } from "../features/profile/legal-reconfirm";
 import { SetupBlock, useSetupStatus } from "../features/profile/setup-block";
 import { PageHeader } from "../shell/page-header";
 import { placeById } from "../shell/places";
@@ -15,6 +16,7 @@ const today = placeById("today");
 export default function Today() {
   const done = [
     useSetupStatus().status,
+    useLegalReconfirmStatus(),
     useWaitingStatus(),
     useTodayJobsStatus(),
     useComingUpStatus(),
@@ -24,6 +26,7 @@ export default function Today() {
       <PageHeader title={today.label} purpose={today.purpose} />
       <div className="flex max-w-3xl flex-col gap-8">
         <SetupBlock />
+        <LegalReconfirm />
         <WaitingApplications />
         <TodayJobs />
         <ComingUp />

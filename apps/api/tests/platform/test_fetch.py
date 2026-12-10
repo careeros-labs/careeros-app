@@ -15,6 +15,7 @@ from careeros_api.platform.errors import (
     UrlNotAllowedError,
 )
 from careeros_api.platform.net.fetch import (
+    OffSiteRedirectError,
     _read_capped,
     is_public,
     make_client,
@@ -119,6 +120,20 @@ async def test_a_redirect_to_an_internal_address_is_refused() -> None:
     assert len(web.seen) == 1
 
 
+async def test_a_same_host_fetch_refuses_a_redirect_to_another_site_before_sending() -> None:
+    web = FakeWeb({"/jobs/1": redirect("https://boards.example.net/acme/1"), "/a": redirect("/b")})
+    web.pages["/b"] = page()
+    dns = FakeDns({"jobs.example.com": [PUBLIC_IP], "boards.example.net": [PUBLIC_IP]})
+    with pytest.raises(OffSiteRedirectError):
+        await safe_fetch(
+            web.client(), "https://jobs.example.com/jobs/1", resolver=dns, same_host=True
+        )
+    assert len(web.seen) == 1
+    # the same site may move a page
+    got = await safe_fetch(web.client(), "https://jobs.example.com/a", resolver=dns, same_host=True)
+    assert got.body == b"<p>job</p>"
+
+
 async def test_each_hop_is_resolved_once_and_never_again() -> None:
     """A DNS answer that changes after the check cannot be used: we connect to the checked IP."""
     web = FakeWeb({"/a": redirect("/b"), "/b": page()})
@@ -163,6 +178,17 @@ def test_is_public(address: str, public: bool) -> None:
     assert is_public(address) is public
 
 
+@pytest.mark.parametrize("kind", ["application/gzip", "application/x-gzip"])
+async def test_a_gzipped_file_is_readable(kind: str) -> None:
+    packed = httpx2.Response(200, content=b"\x1f\x8b...", headers={"content-type": kind})
+    fetched = await safe_fetch(
+        FakeWeb({"/sitemap.xml.gz": packed}).client(),
+        "https://jobs.example.com/sitemap.xml.gz",
+        resolver=FakeDns({"jobs.example.com": [PUBLIC_IP]}),
+    )
+    assert fetched.body == b"\x1f\x8b..."
+
+
 async def test_error_answers_come_back_with_their_status_and_retry_after() -> None:
     busy = httpx2.Response(429, text="<h1>slow down</h1>", headers={"retry-after": "120"})
     fetched = await safe_fetch(
@@ -171,6 +197,22 @@ async def test_error_answers_come_back_with_their_status_and_retry_after() -> No
         resolver=FakeDns({"jobs.example.com": [PUBLIC_IP]}),
     )
     assert (fetched.status, fetched.body, fetched.retry_after) == (429, b"", "120")
+
+
+@pytest.mark.parametrize(
+    ("headers", "challenged"),
+    [({"cf-mitigated": "challenge"}, True), ({"cf-mitigated": "Challenge"}, True), ({}, False)],
+)
+async def test_h3_a_browser_check_answer_is_marked_as_one(
+    headers: dict[str, str], challenged: bool
+) -> None:
+    check = httpx2.Response(403, text="<title>Just a moment...</title>", headers=headers)
+    fetched = await safe_fetch(
+        FakeWeb({"/": check}).client(),
+        "https://jobs.example.com/",
+        resolver=FakeDns({"jobs.example.com": [PUBLIC_IP]}),
+    )
+    assert (fetched.status, fetched.challenged) == (403, challenged)
 
 
 async def test_a_slow_drip_of_bytes_is_cut_off_by_the_total_limit() -> None:

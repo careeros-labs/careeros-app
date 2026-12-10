@@ -1,0 +1,674 @@
+{
+ "_about": "Fictional mail for the mail-sorting measure: vendor requirements by subject pattern, consultant hotlists, newsletters and normal job mail. Every name, firm, address and id is made up.",
+ "mails": [
+  {
+   "name": "double pipe urgent w2",
+   "from": "Kiran Rao <kiran@peakvendor.example>",
+   "subject": "Urgent Requirement || Data Engineer (Snowflake) || Denver, CO (Onsite) || W2 Contract",
+   "text": "Hi,\nHope you are doing well. Please review the details below and share your updated resume if you are a good fit.\n\nMust have: Snowflake, dbt, Airflow, 8+ years.\nInterview: video interview, 2 rounds.\n\nThanks,\nKiran Rao\n\nTo stop getting these mails, unsubscribe here.",
+   "list": true,
+   "want": "vendor_requirement",
+   "keep": true,
+   "title": "Data Engineer"
+  },
+  {
+   "name": "double pipe urgent c2c",
+   "from": "Lina Park <lina@crestline-it.example>",
+   "subject": "Urgent Requirement || Salesforce Developer (Apex) || Phoenix, AZ (Hybrid) || C2C Contract",
+   "text": "Hi,\nHope you are doing well. Please review the details below and share your updated resume if you are a good fit.\n\nMust have: Apex, LWC, Sales Cloud.\n\nThanks,\nLina Park\n\nTo stop getting these mails, unsubscribe here.",
+   "list": true,
+   "want": "vendor_requirement",
+   "keep": true,
+   "title": "Salesforce Developer"
+  },
+  {
+   "name": "double pipe urgent network",
+   "from": "Arjun Mehta <arjun@peakvendor.example>",
+   "subject": "Urgent Requirement || Network Engineer (Cisco) || Columbus, OH (Onsite) || W2 Contract",
+   "text": "Hi,\nHope you are doing well. Please review the details below and share your updated resume if you are a good fit.\n\nMust have: Cisco routing, BGP, firewalls.\n\nThanks,\nArjun Mehta\n\nTo stop getting these mails, unsubscribe here.",
+   "list": true,
+   "want": "vendor_requirement",
+   "keep": true,
+   "title": "Network Engineer"
+  },
+  {
+   "name": "double pipe immediate c2h",
+   "from": "Priya Nair <priya@harborstaff.example>",
+   "subject": "Immediate Requirement || .NET Developer (Azure) || Raleigh, NC (Hybrid) || C2H",
+   "text": "Hi,\nHope you are doing well. Please review the details below and share your updated resume if you are a good fit.\n\nMust have: C#, .NET 8, Azure Functions.\nInterview: video interview, 2 rounds.\n\nThanks,\nPriya Nair\n\nTo stop getting these mails, unsubscribe here.",
+   "list": true,
+   "want": "vendor_requirement",
+   "keep": true,
+   "title": ".NET Developer"
+  },
+  {
+   "name": "onsite role location label",
+   "from": "Sam Patel <sam@orbitconsult.example>",
+   "subject": "Onsite Role || Business Analyst || Location: Tampa, FL",
+   "text": "Hi,\nHope you are doing well. Please review the details below and share your updated resume if you are a good fit.\n\nMust have: requirements gathering, JIRA, banking domain.\nVisa: USC/GC, W2 only.\n\nThanks,\nSam Patel\n\nTo stop getting these mails, unsubscribe here.",
+   "list": true,
+   "want": "vendor_requirement",
+   "keep": true,
+   "title": "Business Analyst"
+  },
+  {
+   "name": "onsite role mainframe",
+   "from": "Meera Iyer <meera@orbitconsult.example>",
+   "subject": "Onsite Role || Mainframe Developer || Location: Richmond, VA",
+   "text": "Hi,\nHope you are doing well. Please review the details below and share your updated resume if you are a good fit.\n\nMust have: COBOL, JCL, DB2.\nTax term: W2.\n\nThanks,\nMeera Iyer\n\nTo stop getting these mails, unsubscribe here.",
+   "list": true,
+   "want": "vendor_requirement",
+   "keep": true,
+   "title": "Mainframe Developer"
+  },
+  {
+   "name": "hybrid role qa",
+   "from": "Ravi Shankar <ravi.s@talentgrid.example>",
+   "subject": "Hybrid Role || QA Automation Engineer || Location: Plano, TX",
+   "text": "Hi,\nHope you are doing well. Please review the details below and share your updated resume if you are a good fit.\n\nMust have: Selenium, Java, API testing.\nW2 only.\nInterview: video interview, 2 rounds.\n\nThanks,\nRavi Shankar\n\nTo stop getting these mails, unsubscribe here.",
+   "list": true,
+   "want": "vendor_requirement",
+   "keep": true,
+   "title": "QA Automation Engineer"
+  },
+  {
+   "name": "dash w2 remote java",
+   "from": "Lina Park <lina@crestline-it.example>",
+   "subject": "Senior Java Developer - W2 Contract - 100% Remote",
+   "text": "Hi,\nHope you are doing well. Please review the details below and share your updated resume if you are a good fit.\n\nMust have: Java 17, Spring Boot, Kafka.\n\nThanks,\nLina Park\n\nTo stop getting these mails, unsubscribe here.",
+   "list": true,
+   "want": "vendor_requirement",
+   "keep": true,
+   "title": "Senior Java Developer"
+  },
+  {
+   "name": "dash w2 remote analyst",
+   "from": "Kiran Rao <kiran@peakvendor.example>",
+   "subject": "Lead Data Analyst - W2 Contract - 100% Remote",
+   "text": "Hi,\nHope you are doing well. Please review the details below and share your updated resume if you are a good fit.\n\nMust have: SQL, Power BI, stakeholder reporting.\n\nThanks,\nKiran Rao\n\nTo stop getting these mails, unsubscribe here.",
+   "list": true,
+   "want": "vendor_requirement",
+   "keep": true,
+   "title": "Lead Data Analyst"
+  },
+  {
+   "name": "dash 1099 remote architect",
+   "from": "Arjun Mehta <arjun@peakvendor.example>",
+   "subject": "Senior Cloud Architect - 1099 Contract - 100% Remote",
+   "text": "Hi,\nHope you are doing well. Please review the details below and share your updated resume if you are a good fit.\n\nMust have: AWS, Terraform, landing zones.\nInterview: video interview, 2 rounds.\n\nThanks,\nArjun Mehta\n\nTo stop getting these mails, unsubscribe here.",
+   "list": true,
+   "want": "vendor_requirement",
+   "keep": true,
+   "title": "Senior Cloud Architect"
+  },
+  {
+   "name": "dash city hybrid w2 or full time scrum",
+   "from": "Priya Nair <priya@harborstaff.example>",
+   "subject": "Scrum Master - Atlanta, GA (Hybrid) - Contract on W2 / Full Time Permanent",
+   "text": "Hi,\nHope you are doing well. Please review the details below and share your updated resume if you are a good fit.\n\nMust have: SAFe, JIRA, 3 teams.\n\nThanks,\nPriya Nair\n\nTo stop getting these mails, unsubscribe here.",
+   "list": true,
+   "want": "vendor_requirement",
+   "keep": true,
+   "title": "Scrum Master"
+  },
+  {
+   "name": "dash city hybrid w2 or full time python",
+   "from": "Sam Patel <sam@orbitconsult.example>",
+   "subject": "Python Developer - Austin, TX (Hybrid) - Contract on W2 / Full Time Permanent",
+   "text": "Hi,\nHope you are doing well. Please review the details below and share your updated resume if you are a good fit.\n\nMust have: Python, FastAPI, PostgreSQL.\n\nThanks,\nSam Patel\n\nTo stop getting these mails, unsubscribe here.",
+   "list": true,
+   "want": "vendor_requirement",
+   "keep": true,
+   "title": "Python Developer"
+  },
+  {
+   "name": "dash city onsite w2 or full time pm",
+   "from": "Meera Iyer <meera@orbitconsult.example>",
+   "subject": "Project Manager - Boston, MA (Onsite) - Contract on W2 / Full Time Permanent",
+   "text": "Hi,\nHope you are doing well. Please review the details below and share your updated resume if you are a good fit.\n\nMust have: PMP, data center moves.\nInterview: video interview, 2 rounds.\n\nThanks,\nMeera Iyer\n\nTo stop getting these mails, unsubscribe here.",
+   "list": true,
+   "want": "vendor_requirement",
+   "keep": true,
+   "title": "Project Manager"
+  },
+  {
+   "name": "req id sre",
+   "from": "Ravi Shankar <ravi.s@talentgrid.example>",
+   "subject": "Site Reliability Engineer- Seattle, US (Onsite)- QWERTY00456789",
+   "text": "Hi,\nHope you are doing well. Please review the details below and share your updated resume if you are a good fit.\n\nMust have: Kubernetes, Prometheus, on-call.\n\nThanks,\nRavi Shankar\n\nTo stop getting these mails, unsubscribe here.",
+   "list": true,
+   "want": "vendor_requirement",
+   "keep": true,
+   "title": "Site Reliability Engineer"
+  },
+  {
+   "name": "req id etl",
+   "from": "Kiran Rao <kiran@peakvendor.example>",
+   "subject": "ETL Developer- Charlotte, US (Hybrid)- ZXCVBN00987654",
+   "text": "Hi,\nHope you are doing well. Please review the details below and share your updated resume if you are a good fit.\n\nMust have: Informatica, Oracle, shell.\n\nThanks,\nKiran Rao\n\nTo stop getting these mails, unsubscribe here.",
+   "list": true,
+   "want": "vendor_requirement",
+   "keep": true,
+   "title": "ETL Developer"
+  },
+  {
+   "name": "req id sap consultant",
+   "from": "Lina Park <lina@crestline-it.example>",
+   "subject": "SAP FICO Consultant- Houston, US (Onsite)- PLMOKN00112233",
+   "text": "Hi,\nHope you are doing well. Please review the details below and share your updated resume if you are a good fit.\n\nMust have: S/4HANA, FICO, 2 full cycles.\nInterview: video interview, 2 rounds.\n\nThanks,\nLina Park\n\nTo stop getting these mails, unsubscribe here.",
+   "list": true,
+   "want": "vendor_requirement",
+   "keep": true,
+   "title": "SAP FICO Consultant"
+  },
+  {
+   "name": "req id no role noun",
+   "from": "Arjun Mehta <arjun@peakvendor.example>",
+   "subject": "SAP FICO - Dallas, TX (Onsite) - JKLMNO00334455",
+   "text": "Hi,\nHope you are doing well. Please review the details below and share your updated resume if you are a good fit.\n\nMust have: S/4HANA finance, month-end close.\n\nThanks,\nArjun Mehta\n\nTo stop getting these mails, unsubscribe here.",
+   "list": true,
+   "want": "vendor_requirement",
+   "keep": true,
+   "title": "SAP FICO"
+  },
+  {
+   "name": "single pipe contract",
+   "from": "Priya Nair <priya@harborstaff.example>",
+   "subject": "Kafka Engineer | Minneapolis, MN | Hybrid | Contract",
+   "text": "Hi,\nHope you are doing well. Please review the details below and share your updated resume if you are a good fit.\n\nMust have: Kafka, Kafka Streams, Java.\n\nThanks,\nPriya Nair\n\nTo stop getting these mails, unsubscribe here.",
+   "list": true,
+   "want": "vendor_requirement",
+   "keep": true,
+   "title": "Kafka Engineer"
+  },
+  {
+   "name": "dash remote w2 tableau",
+   "from": "Sam Patel <sam@orbitconsult.example>",
+   "subject": "Tableau Developer - Remote - W2",
+   "text": "Hi,\nHope you are doing well. Please review the details below and share your updated resume if you are a good fit.\n\nMust have: Tableau, SQL.\nInterview: video interview, 2 rounds.\n\nThanks,\nSam Patel\n\nTo stop getting these mails, unsubscribe here.",
+   "list": true,
+   "want": "vendor_requirement",
+   "keep": true,
+   "title": "Tableau Developer"
+  },
+  {
+   "name": "double pipe long term contract",
+   "from": "Meera Iyer <meera@orbitconsult.example>",
+   "subject": "Sr. Oracle DBA || Remote || Long term contract",
+   "text": "Hi,\nHope you are doing well. Please review the details below and share your updated resume if you are a good fit.\n\nMust have: Oracle 19c, RAC, Data Guard.\n\nThanks,\nMeera Iyer\n\nTo stop getting these mails, unsubscribe here.",
+   "list": true,
+   "want": "vendor_requirement",
+   "keep": true,
+   "title": "Sr. Oracle DBA"
+  },
+  {
+   "name": "en dash w2",
+   "from": "Ravi Shankar <ravi.s@talentgrid.example>",
+   "subject": "Golang Developer \u2013 Remote \u2013 W2 Contract",
+   "text": "Hi,\nHope you are doing well. Please review the details below and share your updated resume if you are a good fit.\n\nMust have: Go, gRPC, Postgres.\n\nThanks,\nRavi Shankar\n\nTo stop getting these mails, unsubscribe here.",
+   "list": true,
+   "want": "vendor_requirement",
+   "keep": true,
+   "title": "Golang Developer"
+  },
+  {
+   "name": "two word city",
+   "from": "Kiran Rao <kiran@peakvendor.example>",
+   "subject": "Power BI Developer || St. Louis, MO (Hybrid) || W2",
+   "text": "Hi,\nHope you are doing well. Please review the details below and share your updated resume if you are a good fit.\n\nMust have: Power BI, DAX.\nInterview: video interview, 2 rounds.\n\nThanks,\nKiran Rao\n\nTo stop getting these mails, unsubscribe here.",
+   "list": true,
+   "want": "vendor_requirement",
+   "keep": true,
+   "title": "Power BI Developer"
+  },
+  {
+   "name": "contract role prefix",
+   "from": "Lina Park <lina@crestline-it.example>",
+   "subject": "Contract Role: Java Full Stack Developer - Jersey City, NJ (Onsite)",
+   "text": "Hi,\nHope you are doing well. Please review the details below and share your updated resume if you are a good fit.\n\nMust have: Java, React, Spring.\n\nThanks,\nLina Park\n\nTo stop getting these mails, unsubscribe here.",
+   "list": true,
+   "want": "vendor_requirement",
+   "keep": true,
+   "title": "Java Full Stack Developer"
+  },
+  {
+   "name": "bracketed tech remote contract",
+   "from": "Arjun Mehta <arjun@peakvendor.example>",
+   "subject": "IAM Engineer (Okta) - Remote - Contract",
+   "text": "Hi,\nHope you are doing well. Please review the details below and share your updated resume if you are a good fit.\n\nMust have: Okta, SAML, SCIM.\n\nThanks,\nArjun Mehta\n\nTo stop getting these mails, unsubscribe here.",
+   "list": true,
+   "want": "vendor_requirement",
+   "keep": true,
+   "title": "IAM Engineer"
+  },
+  {
+   "name": "forwarded requirement",
+   "from": "Priya Nair <priya@harborstaff.example>",
+   "subject": "Fwd: Urgent Requirement || ServiceNow Developer || Remote || W2 Contract",
+   "text": "Hi,\nHope you are doing well. Please review the details below and share your updated resume if you are a good fit.\n\nMust have: ServiceNow ITSM, scripting.\nInterview: video interview, 2 rounds.\n\nThanks,\nPriya Nair\n\nTo stop getting these mails, unsubscribe here.",
+   "list": true,
+   "want": "vendor_requirement",
+   "keep": true,
+   "title": "ServiceNow Developer"
+  },
+  {
+   "name": "person sends w2 contract",
+   "from": "Meera Iyer <meera@orbitconsult.example>",
+   "subject": "Data Scientist - Irvine, CA (Hybrid) - W2 Contract",
+   "text": "Hi,\nHope you are doing well. Please review the details below and share your updated resume if you are a good fit.\n\nMust have: Python, forecasting, MLflow.\n\nThanks,\nMeera Iyer",
+   "list": false,
+   "want": "vendor_requirement",
+   "keep": true,
+   "title": "Data Scientist"
+  },
+  {
+   "name": "labelled body double pipe",
+   "from": "Sam Patel <sam@orbitconsult.example>",
+   "subject": "Workday HCM Analyst || Remote || W2",
+   "text": "Hi,\nHope you are doing well. Please review the details below and share your updated resume if you are a good fit.\n\nJob Title: Workday HCM Analyst\nLocation: Remote\nDuration: 12 months\n\nThanks,\nSam Patel\n\nTo stop getting these mails, unsubscribe here.",
+   "list": true,
+   "want": "vendor_requirement",
+   "keep": true,
+   "title": "Workday HCM Analyst"
+  },
+  {
+   "name": "hotlist double pipe",
+   "from": "Bench Desk <bench@brightbench.example>",
+   "subject": "Hotlist || Java Developer || Dallas, TX || C2C",
+   "text": "Please find our consultant below for your open roles.\nJava Developer, 10 years, H1B.\n\nTo stop getting these mails, unsubscribe here.",
+   "list": true,
+   "want": "hotlist",
+   "keep": false
+  },
+  {
+   "name": "hot list dash",
+   "from": "Bench Desk <bench@brightbench.example>",
+   "subject": "Hot list - Data Engineers available - Remote - C2C",
+   "text": "Our Data Engineers are ready to start. Share your requirements.\n\nTo stop getting these mails, unsubscribe here.",
+   "list": true,
+   "want": "hotlist",
+   "keep": false
+  },
+  {
+   "name": "bench list",
+   "from": "Sales Team <sales@nimbusbench.example>",
+   "subject": "Bench list: .NET and QA consultants - W2/C2C",
+   "text": "Rate on request. Reply with your needs.\n\nTo stop getting these mails, unsubscribe here.",
+   "list": true,
+   "want": "hotlist",
+   "keep": false
+  },
+  {
+   "name": "available consultants double pipe",
+   "from": "Sales Team <sales@nimbusbench.example>",
+   "subject": "Available consultants || Salesforce Developer || Open to relocate",
+   "text": "Salesforce Developer, 8 years, ready now.\n\nTo stop getting these mails, unsubscribe here.",
+   "list": true,
+   "want": "hotlist",
+   "keep": false
+  },
+  {
+   "name": "weekly hotlist",
+   "from": "Kiran Bench <kiran@brightbench.example>",
+   "subject": "Our Hotlist for this week - Python, Java, DevOps Engineers",
+   "text": "Role: Python Developer | Location: Remote | Rate: $55/hr C2C\n\nTo stop getting these mails, unsubscribe here.",
+   "list": true,
+   "want": "hotlist",
+   "keep": false
+  },
+  {
+   "name": "updated bench list",
+   "from": "Sales Team <sales@nimbusbench.example>",
+   "subject": "Updated bench list || Business Analyst || Remote",
+   "text": "Business Analyst, 7 years, banking domain, available immediately.\n\nTo stop getting these mails, unsubscribe here.",
+   "list": true,
+   "want": "hotlist",
+   "keep": false
+  },
+  {
+   "name": "interview tips newsletter",
+   "from": "Career Blog <news@careerblog.example>",
+   "subject": "5 tips to ace your next technical interview",
+   "text": "Tip 1: practise coding interview questions out loud. Tip 2: ask about the next round.\n\nTo stop getting these mails, unsubscribe here.",
+   "list": true,
+   "want": "interview",
+   "keep": true,
+   "newsletter": true
+  },
+  {
+   "name": "career tips with role and tax words",
+   "from": "Career Blog <news@careerblog.example>",
+   "subject": "Data Engineer career tips - W2 vs 1099 explained",
+   "text": "Should you take a W2 contract or a 1099 one? Here is what to ask.\n\nTo stop getting these mails, unsubscribe here.",
+   "list": true,
+   "want": "unknown",
+   "keep": true,
+   "newsletter": true
+  },
+  {
+   "name": "webinar",
+   "from": "Hiring Trends <events@hiringtrends.example>",
+   "subject": "Webinar: Remote hiring trends for 2027",
+   "text": "Join us live on Thursday.\n\nTo stop getting these mails, unsubscribe here.",
+   "list": true,
+   "want": "unknown",
+   "keep": false,
+   "newsletter": true
+  },
+  {
+   "name": "design digest",
+   "from": "Design Studio <newsletter@designstudio.example>",
+   "subject": "Your weekly design digest: new templates",
+   "text": "Fresh templates for your next poster.\n\nTo stop getting these mails, unsubscribe here.",
+   "list": true,
+   "want": "unknown",
+   "keep": false,
+   "newsletter": true
+  },
+  {
+   "name": "career site tips offer letter",
+   "from": "MyJobs Tips <tips@myjobs-site.example>",
+   "subject": "Career tips: how to negotiate your offer letter",
+   "text": "Before you sign an offer letter, compare base pay and benefits.\n\nTo stop getting these mails, unsubscribe here.",
+   "list": true,
+   "want": "offer",
+   "keep": true,
+   "newsletter": true
+  },
+  {
+   "name": "product newsletter",
+   "from": "Product Weekly <news@productweekly.example>",
+   "subject": "Newsletter: The Product Manager's playbook for pricing",
+   "text": "This week: pricing pages that work.\n\nTo stop getting these mails, unsubscribe here.",
+   "list": true,
+   "want": "unknown",
+   "keep": false,
+   "newsletter": true
+  },
+  {
+   "name": "masterclass",
+   "from": "Code Academy <learn@codeacademy.example>",
+   "subject": "Masterclass: system design for Senior Engineers",
+   "text": "Save your seat. Are you open to learning new patterns?\n\nTo stop getting these mails, unsubscribe here.",
+   "list": true,
+   "want": "unknown",
+   "keep": false,
+   "newsletter": true
+  },
+  {
+   "name": "job site upsell",
+   "from": "Jobsite <marketing@jobsite.example>",
+   "subject": "Are you open to a new role? Upgrade to Premium",
+   "text": "Are you open to new opportunities? Premium members get seen first.\n\nTo stop getting these mails, unsubscribe here.",
+   "list": true,
+   "want": "recruiter_outreach",
+   "keep": true,
+   "newsletter": true
+  },
+  {
+   "name": "resume shop promo",
+   "from": "Resume Shop <promos@resumeshop.example>",
+   "subject": "30% off resume reviews this week",
+   "text": "Get your resume reviewed by an expert.\n\nTo stop getting these mails, unsubscribe here.",
+   "list": true,
+   "want": "unknown",
+   "keep": false,
+   "newsletter": true
+  },
+  {
+   "name": "newsletter without marketing subject",
+   "from": "Cloud Weekly <editor@cloudweekly.example>",
+   "subject": "This week in cloud computing",
+   "text": "How to prepare for a coding challenge, and what a take-home project tells you.\n\nTo stop getting these mails, unsubscribe here.",
+   "list": true,
+   "want": "assessment",
+   "keep": true,
+   "newsletter": true
+  },
+  {
+   "name": "store sale",
+   "from": "Design Studio <promotions@designstudio.example>",
+   "subject": "Holiday sale: 40% off all templates",
+   "text": "Our biggest sale of the year ends Sunday.\n\nTo stop getting these mails, unsubscribe here.",
+   "list": true,
+   "want": "unknown",
+   "keep": false,
+   "newsletter": true
+  },
+  {
+   "name": "daily digest",
+   "from": "Tech Daily <editor@techdaily.example>",
+   "subject": "Daily digest: top stories for engineers",
+   "text": "Ten stories you may have missed.\n\nTo stop getting these mails, unsubscribe here.",
+   "list": true,
+   "want": "unknown",
+   "keep": false,
+   "newsletter": true
+  },
+  {
+   "name": "recruiter profile",
+   "from": "Dana Wells <dana@northwind-analytics.example>",
+   "subject": "Data Engineer opportunity at Northwind Analytics",
+   "text": "Hi Ravi, I came across your profile and think you would be a great fit.",
+   "list": false,
+   "want": "recruiter_outreach",
+   "keep": true
+  },
+  {
+   "name": "recruiter open to",
+   "from": "Omar Hale <omar@lakeside-health.example>",
+   "subject": "Senior Backend Engineer - Remote - Full time",
+   "text": "Hi Ravi, I am a recruiter at Lakeside Health. Are you open to a quick chat about this role?",
+   "list": false,
+   "want": "recruiter_outreach",
+   "keep": true
+  },
+  {
+   "name": "recruiter background",
+   "from": "Ines Ruiz <ines@bluestem.example>",
+   "subject": "Your Python background",
+   "text": "Your experience with data pipelines stood out to me. Would you be interested in a role here?",
+   "list": false,
+   "want": "recruiter_outreach",
+   "keep": true
+  },
+  {
+   "name": "recruiter hiring for",
+   "from": "Tom Berg <tom@prairie-fintech.example>",
+   "subject": "Platform Engineer role",
+   "text": "I'm hiring for a Platform Engineer on my team in Denver. Interested?",
+   "list": false,
+   "want": "recruiter_outreach",
+   "keep": true
+  },
+  {
+   "name": "recruiter plain",
+   "from": "Ana Costa <ana@harborline.example>",
+   "subject": "Analytics Engineer opening",
+   "text": "We have an Analytics Engineer opening on the data team. Happy to share more.",
+   "list": false,
+   "want": "recruiter_outreach",
+   "keep": true
+  },
+  {
+   "name": "interview invite vendor style subject",
+   "from": "Kiran Rao <kiran@peakvendor.example>",
+   "subject": "Interview invitation - Data Engineer - Denver, CO (Onsite) - W2 Contract",
+   "text": "The client would like to schedule an interview on Tuesday at 10 am MT.",
+   "list": false,
+   "want": "interview",
+   "keep": true
+  },
+  {
+   "name": "interview reply in vendor thread",
+   "from": "Kiran Rao <kiran@peakvendor.example>",
+   "subject": "Re: Urgent Requirement || Data Engineer (Snowflake) || Denver, CO (Onsite) || W2 Contract",
+   "text": "Good news: the client wants to schedule an interview for Thursday.",
+   "list": false,
+   "want": "interview",
+   "keep": true
+  },
+  {
+   "name": "interview phone screen",
+   "from": "Dana Wells <dana@northwind-analytics.example>",
+   "subject": "Phone screen for Data Engineer",
+   "text": "Can we set up a phone screen this week?",
+   "list": false,
+   "want": "interview",
+   "keep": true
+  },
+  {
+   "name": "interview technical",
+   "from": "Omar Hale <omar@lakeside-health.example>",
+   "subject": "Next steps",
+   "text": "We would like to invite you to a technical interview with the team.",
+   "list": false,
+   "want": "interview",
+   "keep": true
+  },
+  {
+   "name": "interview reschedule",
+   "from": "Tom Berg <tom@prairie-fintech.example>",
+   "subject": "Our call tomorrow",
+   "text": "Could we reschedule our call to Friday at 2 pm?",
+   "list": false,
+   "want": "interview",
+   "keep": true
+  },
+  {
+   "name": "rejection vendor style subject",
+   "from": "Lina Park <lina@crestline-it.example>",
+   "subject": "Python Developer - Austin, TX (Hybrid) - Contract on W2",
+   "text": "Thanks for your interest. The client decided to move forward with other candidates.",
+   "list": false,
+   "want": "rejection",
+   "keep": true
+  },
+  {
+   "name": "rejection plain",
+   "from": "Talent Team <talent@bluestem.example>",
+   "subject": "Your application",
+   "text": "Unfortunately we will not be moving forward with your application.",
+   "list": false,
+   "want": "rejection",
+   "keep": true
+  },
+  {
+   "name": "rejection filled",
+   "from": "Ana Costa <ana@harborline.example>",
+   "subject": "Analytics Engineer opening",
+   "text": "Thank you for your time. The position has been filled.",
+   "list": false,
+   "want": "rejection",
+   "keep": true
+  },
+  {
+   "name": "rejection reply in vendor thread",
+   "from": "Arjun Mehta <arjun@peakvendor.example>",
+   "subject": "Re: Senior Cloud Architect - 1099 Contract - 100% Remote",
+   "text": "Sorry, the end client is not moving forward with your profile.",
+   "list": false,
+   "want": "rejection",
+   "keep": true
+  },
+  {
+   "name": "rejection remote role",
+   "from": "Hiring Team <jobs@prairie-fintech.example>",
+   "subject": "Platform Engineer - Remote",
+   "text": "We have decided to proceed with other candidates.",
+   "list": false,
+   "want": "rejection",
+   "keep": true
+  },
+  {
+   "name": "confirmation",
+   "from": "Careers <careers@northwind-analytics.example>",
+   "subject": "Thank you for applying - Data Engineer - Remote",
+   "text": "We received your application and will review it soon.",
+   "list": false,
+   "want": "confirmation",
+   "keep": true
+  },
+  {
+   "name": "confirmation plain",
+   "from": "Careers <careers@lakeside-health.example>",
+   "subject": "Application received",
+   "text": "Your application has been received.",
+   "list": false,
+   "want": "confirmation",
+   "keep": true
+  },
+  {
+   "name": "assessment",
+   "from": "Careers <careers@prairie-fintech.example>",
+   "subject": "Coding challenge - Platform Engineer - Remote",
+   "text": "Please complete the coding challenge within 5 days.",
+   "list": false,
+   "want": "assessment",
+   "keep": true
+  },
+  {
+   "name": "offer",
+   "from": "Tom Berg <tom@prairie-fintech.example>",
+   "subject": "Good news",
+   "text": "We are pleased to extend an offer for the Platform Engineer role.",
+   "list": false,
+   "want": "offer",
+   "keep": true
+  },
+  {
+   "name": "offer with onboarding tips",
+   "from": "Tom Berg <tom@examplebank.example>",
+   "subject": "Next steps: your offer and onboarding tips",
+   "text": "Hi Ravi, attached is your offer letter. Welcome aboard!",
+   "list": false,
+   "want": "offer",
+   "keep": true
+  },
+  {
+   "name": "workshop interview",
+   "from": "Dana Wells <dana@examplebank.example>",
+   "subject": "Technical workshop interview - Example Bank",
+   "text": "Your interview is scheduled for Monday at 10 am.",
+   "list": false,
+   "want": "interview",
+   "keep": true
+  },
+  {
+   "name": "interview tips from recruiter",
+   "from": "Omar Hale <omar@lakeside-health.example>",
+   "subject": "Interview tips before Thursday",
+   "text": "Your onsite interview is on Thursday at 2 pm. A few tips to prepare are below.",
+   "list": false,
+   "want": "interview",
+   "keep": true
+  },
+  {
+   "name": "hiring event from events mailbox",
+   "from": "Example Bank Careers <events@examplebank.example>",
+   "subject": "Hiring event: meet our data team",
+   "text": "We are hiring data engineers. Join us on Friday to meet the team.",
+   "list": false,
+   "want": "recruiter_outreach",
+   "keep": true
+  },
+  {
+   "name": "personal",
+   "from": "Meera <meera.home@mail.example>",
+   "subject": "Dinner on Saturday?",
+   "text": "Are you free on Saturday evening?",
+   "list": false,
+   "want": "unknown",
+   "keep": false
+  },
+  {
+   "name": "payroll w2",
+   "from": "Payroll <payroll@example-payroll.example>",
+   "subject": "Your 2026 W-2 is ready - Austin, TX office",
+   "text": "Download it from the portal.",
+   "list": false,
+   "want": "unknown",
+   "keep": false
+  }
+ ]
+}

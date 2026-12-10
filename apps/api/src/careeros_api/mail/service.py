@@ -14,13 +14,16 @@ from psycopg import AsyncConnection
 from psycopg_pool import AsyncConnectionPool
 
 from careeros_api.identity import Principal, email_of
-from careeros_api.mail import gmail, repo
+from careeros_api.mail import gmail, repo, signals
 from careeros_api.mail.schemas import (
+    MailAccuracyOut,
+    MailCategoryAccuracy,
     MailCategoryCount,
     MailCountsOut,
     MailRunOut,
     MailStatusOut,
 )
+from careeros_api.mail.signals import WARMUP_REJECTIONS, MailCategory
 from careeros_api.platform import crypto
 from careeros_api.platform.crypto import Kek
 from careeros_api.platform.db import scoped_tx
@@ -72,8 +75,10 @@ async def status(pool: AsyncConnectionPool, settings: Settings, who: Principal) 
             (who.workspace_id, who.user_id),
         )
         row = await cur.fetchone()
-        messages, jobs = await repo.counts(conn, _scope(who))
+        messages, jobs, unsorted = await repo.counts(conn, _scope(who))
         by_category = await repo.category_counts(conn, _scope(who))
+        auto_move = await repo.auto_move(conn, who.user_id)
+        to_confirm = max(0, WARMUP_REJECTIONS - await repo.confirmed_rejections(conn, _scope(who)))
     counts = MailCountsOut(
         messages=messages,
         jobs=jobs,
@@ -82,6 +87,7 @@ async def status(pool: AsyncConnectionPool, settings: Settings, who: Principal) 
             for category, n in sorted(by_category.items())
         ],
     )
+    unknown_share = unsorted / messages if messages else None
     if row is None:
         return MailStatusOut(
             connected=False,
@@ -93,8 +99,13 @@ async def status(pool: AsyncConnectionPool, settings: Settings, who: Principal) 
             last_sync_at=None,
             needs_reconnect=False,
             paused=False,
+            auto_move=auto_move,
+            rejections_to_confirm=to_confirm,
+            rejections_warmup_total=WARMUP_REJECTIONS,
             last_run=None,
             counts=counts,
+            unknown_share=unknown_share,
+            accuracy=accuracy(),
         )
     provider, address, scopes, connected_at, last_sync_at, needs_reconnect, paused, run = row
     return MailStatusOut(
@@ -107,8 +118,32 @@ async def status(pool: AsyncConnectionPool, settings: Settings, who: Principal) 
         last_sync_at=last_sync_at,
         needs_reconnect=needs_reconnect,
         paused=paused,
+        auto_move=auto_move,
+        rejections_to_confirm=to_confirm,
+        rejections_warmup_total=WARMUP_REJECTIONS,
         last_run=MailRunOut.model_validate(run) if run else None,
         counts=counts,
+        unknown_share=unknown_share,
+        accuracy=accuracy(),
+    )
+
+
+def accuracy() -> MailAccuracyOut:
+    none = {"mails": 0, "caught": 0, "called": 0}  # no blind set yet: nothing was tested
+    categories: list[MailCategory] = ["confirmation", "interview", "offer", "rejection"]
+    rows = {c: signals.ACCURACY["categories"].get(c, none) for c in categories}
+    return MailAccuracyOut(
+        mails=signals.ACCURACY["mails"],
+        categories=[
+            MailCategoryAccuracy(
+                category=c,
+                mails=rows[c]["mails"],
+                caught=rows[c]["caught"],
+                wrong=rows[c]["called"] - rows[c]["caught"],
+                moves_on_its_own=signals.tested_sure(c),
+            )
+            for c in categories
+        ],
     )
 
 
@@ -138,6 +173,15 @@ async def set_paused(pool: AsyncConnectionPool, who: Principal, paused: bool) ->
         )
     if cur.rowcount != 1:
         raise MailNotConnectedError
+
+
+async def set_auto_move(pool: AsyncConnectionPool, who: Principal, on: bool) -> None:
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        await conn.execute(
+            "UPDATE users SET settings = settings || jsonb_build_object('mail_auto_move',"
+            " %s::boolean) WHERE id = %s",
+            (on, who.user_id),
+        )
 
 
 async def disconnect(

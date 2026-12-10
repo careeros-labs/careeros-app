@@ -6,7 +6,8 @@ import { defineConfig, devices } from "@playwright/test";
 const devPort = 5199;
 const builtPort = 5198;
 const smallScreens = "small-screens.spec.ts";
-const csp = "csp.spec.ts";
+// These run against the served build: the real headers, CSP and service worker.
+const servedBuild = ["csp.spec.ts", "pwa.spec.ts"];
 const dev = `http://localhost:${devPort}`;
 
 export default defineConfig({
@@ -15,7 +16,7 @@ export default defineConfig({
     {
       name: "desktop",
       use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 }, baseURL: dev },
-      testIgnore: [smallScreens, csp],
+      testIgnore: [smallScreens, ...servedBuild],
     },
     // The small-screen pass: one run each at phone and tablet width.
     {
@@ -41,7 +42,7 @@ export default defineConfig({
     },
     {
       name: "served-build",
-      testMatch: csp,
+      testMatch: servedBuild,
       use: { ...devices["Desktop Chrome"], baseURL: `http://localhost:${builtPort}` },
     },
   ],

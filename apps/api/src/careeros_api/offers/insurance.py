@@ -118,10 +118,15 @@ async def _seal(
     return crypto.seal(dek, number.encode(), _ad(workspace_id, row))
 
 
-async def list_policies(pool: AsyncConnectionPool, kek: Kek, who: Principal) -> PolicyListOut:
+async def list_policies(
+    pool: AsyncConnectionPool, kek: Kek, who: Principal, *, full: bool = False
+) -> PolicyListOut:
+    """`full` only for the person's own export; the screen shows masked numbers."""
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         rows = await _policies(conn, who.workspace_id)
-        return PolicyListOut(items=[await _out(conn, kek, who.workspace_id, r) for r in rows])
+        return PolicyListOut(
+            items=[await _out(conn, kek, who.workspace_id, r, full=full) for r in rows]
+        )
 
 
 async def get_policy(

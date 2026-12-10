@@ -51,6 +51,7 @@ PERSONAL = {
     "saved_searches": "user_id",
     "application_views": "user_id",
     "watches": "user_id",
+    "passed_jobs": "user_id",
     "account_exports": "user_id",
     "contacts": "user_id",
     "contact_applications": "user_id",
@@ -62,6 +63,9 @@ PERSONAL = {
     "plans": "user_id",
     "autopilot_settings": "user_id",
     "autopilot_runs": "user_id",
+    "action_events": "user_id",
+    "support_tickets": "user_id",
+    "support_ticket_replies": "user_id",
 }
 PER_WORKSPACE = {
     "workspaces": "id",
@@ -86,8 +90,8 @@ def me(client: TestClient) -> tuple[UUID, UUID]:
 
 def fill_account(client: TestClient, marker: str) -> dict[str, Any]:
     """A profile with sealed preferences and contact, a resume, an application with a round and a
-    note, follow-up waits, a saved search, a captured job and a contact linked to the application.
-    """
+    note, follow-up waits, a saved search, a captured job, a pass on it and a contact linked to the
+    application."""
     profile = client.post("/api/v1/profiles", json={"name": "Data roles"}).json()
     prefs = {"titles": ["Data Engineer"], "work_status": "green_card", "work_status_consent": True}
     put = client.put(f"/api/v1/profiles/{profile['id']}/preferences", json=prefs)
@@ -155,6 +159,14 @@ def fill_account(client: TestClient, marker: str) -> dict[str, Any]:
         "tasks": [{"text": "Call Lina", "done": False}],
     }
     assert client.put("/api/v1/plan", json=plan).status_code == 200
+    passed = client.post(
+        f"/api/v1/jobs/{captured.json()['id']}/pass", json={"reason": "other", "note": "Too far"}
+    )
+    assert passed.status_code == 204, passed.text
+    ticket = client.post("/api/v1/support/tickets", json={"question": "Where is my export?"})
+    assert ticket.status_code == 201, ticket.text
+    asked = {"body": "It came, thank you."}
+    assert client.post(f"/api/v1/support/tickets/{ticket.json()['id']}/replies", json=asked)
     return {"profile": profile, "application": application}
 
 
@@ -251,6 +263,8 @@ async def test_co_adm_01_export_holds_everything_the_person_owns_opened(
     assert [entry["text"] for entry in data["journal"]] == ["Hard week, but I learned a lot."]
     assert data["plan"]["applications_target"] == 10
     assert [t["text"] for t in data["plan"]["day_tasks"]] == ["Call Lina"]
+    assert [(p["reason"], p["note"]) for p in data["passed_jobs"]] == [("other", "Too far")]
+    assert data["tailoring"] == {"runs": [], "documents": [], "pins": []}
 
 
 async def test_co_adm_01_nobody_else_can_see_or_download_an_export(
@@ -445,6 +459,8 @@ async def test_co_adm_01_after_the_grace_every_row_goes_and_the_key_is_shredded(
         "promises",
         "journal_entries",
         "plans",
+        "passed_jobs",
+        "action_events",
     )
     assert all(before[table] > 0 for table in kinds)
     assert counts(admin_db, user_id, workspace_id) == {
@@ -597,10 +613,12 @@ async def test_co_mail_01_a_hanging_google_revoke_is_given_up_after_the_wait(
 ) -> None:
     monkeypatch.setattr(mail_service, "REVOKE_WAIT", 0.2)
     caplog.set_level(logging.DEBUG)
-    google, revoked = fake_google(slow=3)
+    # Google hangs 10 s; giving up after the 0.2 s wait keeps the whole request (sign-in
+    # included) well under 5 s, with room for a busy machine. Wall clock: this times a real wait.
+    google, revoked = fake_google(slow=10)
     started = time.monotonic()
     user_id, answered = await ask_to_delete_with_mailbox(app_pool, google, "fake-refresh-lina-6")
-    assert time.monotonic() - started < 2
+    assert time.monotonic() - started < 5
     assert answered == 202
     assert revoked == ["fake-refresh-lina-6"]
     warned = [r for r in caplog.records if r.getMessage() == "mail.revoke_failed"]

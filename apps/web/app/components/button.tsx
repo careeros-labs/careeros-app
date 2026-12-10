@@ -1,17 +1,31 @@
 import type { ComponentProps } from "react";
 
 // No className prop: the look is fixed, so screens stay consistent.
-type ButtonProps = Omit<ComponentProps<"button">, "className">;
+type ButtonProps = Omit<ComponentProps<"button">, "className"> & {
+  /** Waiting for the server: looks and acts disabled, but keeps the focus (a disabled button drops it). */
+  busy?: boolean;
+};
 
 const pill =
-  "inline-flex min-h-11 items-center justify-center gap-1 rounded-full px-4 font-medium disabled:cursor-not-allowed disabled:opacity-50 md:min-h-9";
+  "inline-flex min-h-11 items-center justify-center gap-1 rounded-full px-4 font-medium disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 md:min-h-9";
+
+// While busy, a click (and so a second submit of its form) does nothing.
+function waiting({ busy, ...props }: ButtonProps): ComponentProps<"button"> {
+  if (!busy) return { type: "button", ...props };
+  return {
+    type: "button",
+    ...props,
+    "aria-disabled": true,
+    "aria-busy": true,
+    onClick: (event) => event.preventDefault(),
+  };
+}
 
 export function PrimaryButton(props: ButtonProps) {
   return (
     <button
-      type="button"
-      {...props}
-      className={`${pill} bg-primary text-primary-ink enabled:hover:opacity-90`}
+      {...waiting(props)}
+      className={`${pill} bg-primary text-primary-ink enabled:hover:not-aria-disabled:opacity-90`}
     />
   );
 }
@@ -19,9 +33,8 @@ export function PrimaryButton(props: ButtonProps) {
 export function SecondaryButton(props: ButtonProps) {
   return (
     <button
-      type="button"
-      {...props}
-      className={`${pill} border border-line-strong text-ink enabled:hover:bg-soft`}
+      {...waiting(props)}
+      className={`${pill} border border-line-strong text-ink enabled:hover:not-aria-disabled:bg-soft`}
     />
   );
 }

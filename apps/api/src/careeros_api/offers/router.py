@@ -1,18 +1,20 @@
 """The rate converter (pure maths, nothing stored) and offer cards with a side-by-side compare."""
 
 from datetime import date
+from decimal import Decimal
 from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Query, Request, Response
 
 from careeros_api.identity import Principal, signed_in, signed_in_write
-from careeros_api.offers import contracts, rates, service, terms
+from careeros_api.offers import contracts, rates, service, terms, warm_contacts
 from careeros_api.offers.schemas import (
     AcceptIn,
     ContractListOut,
     ContractOut,
     ContractPatch,
+    CounterDraftOut,
     ExtensionIn,
     OfferCompareOut,
     OfferIn,
@@ -95,6 +97,22 @@ async def compare_offers(
 @offers_router.get("/{offer_id}", operation_id="getOffer")
 async def get_offer(offer_id: UUID, request: Request, who: Reader) -> OfferOut:
     return await service.get_offer(request.app.state.pool, request.app.state.kek, who, offer_id)
+
+
+@offers_router.get("/{offer_id}/counter-draft", operation_id="getCounterDraft")
+async def get_counter_draft(
+    offer_id: UUID,
+    request: Request,
+    who: Reader,
+    ask: Annotated[
+        Decimal | None,
+        Query(gt=0, le=10_000_000, description="Your own number; else the rules pick one"),
+    ] = None,
+) -> CounterDraftOut:
+    """A draft reply asking for a higher number, from your floors and confirmed stories. Rules
+    only; it never mentions another offer; nothing is sent."""
+    state = request.app.state
+    return await service.counter_draft(state.pool, state.kek, who, offer_id, ask)
 
 
 @offers_router.patch("/{offer_id}", operation_id="updateOffer")
@@ -212,6 +230,16 @@ async def extend_contract(
         request.app.state.pool, who, contract_id, body, wanted_version(if_match)
     )
     return _tagged(response, changed)
+
+
+@contracts_router.get("/{contract_id}/warm-contacts", operation_id="getWarmContacts")
+async def get_warm_contacts(
+    contract_id: UUID, request: Request, who: Reader
+) -> warm_contacts.WarmContactsOut:
+    """Vendors and clients who helped you before, to tell them you are free again: the most
+    recent good contact first (RTR signed, reply, interview, offer, this contract), at most 10. For
+    4 to 6 weeks before the end; readable any time before it. Read only: nothing is sent."""
+    return await warm_contacts.warm_contacts(request.app.state.pool, who, contract_id)
 
 
 reminders_router = APIRouter(

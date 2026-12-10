@@ -7,10 +7,11 @@ import zlib
 import docx
 
 
-def pdf_with_lines(*lines: str) -> bytes:
-    """A valid one-page PDF whose text is the given lines (Helvetica, one line each)."""
+def pdf_with_lines(*lines: str, x: int = 50) -> bytes:
+    """A valid one-page PDF whose text is the given lines (Helvetica, one line each), starting
+    `x` points from the left edge (a negative x puts the text off the page)."""
     text = "".join(
-        f"BT /F1 11 Tf 50 {760 - 16 * i} Td ({line}) Tj ET\n" for i, line in enumerate(lines)
+        f"BT /F1 11 Tf {x} {760 - 16 * i} Td ({line}) Tj ET\n" for i, line in enumerate(lines)
     )
     stream = text.encode()
     objects = [

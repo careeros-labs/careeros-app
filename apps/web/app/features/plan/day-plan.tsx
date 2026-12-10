@@ -1,10 +1,10 @@
-import { type DayOut, type PlanIn, useGetToday } from "@careeros/api-client";
+import { type DayOut, type WeeklyPlanIn, useGetToday } from "@careeros/api-client";
 import { useState } from "react";
 
 import { SecondaryButton } from "../../components/button";
 import { Checkbox } from "../../components/checkbox";
 
-const MAX_TASKS = 5; // the API's limit for one day (PlanIn.tasks)
+const MAX_TASKS = 5; // the API's limit for one day (WeeklyPlanIn.tasks)
 const MAX_IDEAS = 3;
 
 /** Today's tasks: your own, or next steps from Today's follow-ups and saved jobs. */
@@ -13,7 +13,7 @@ export function DayPlan({
   onSave,
 }: {
   day: DayOut;
-  onSave: (changes: Partial<PlanIn>) => Promise<boolean>;
+  onSave: (changes: Partial<WeeklyPlanIn>) => Promise<boolean>;
 }) {
   const [draft, setDraft] = useState("");
   const today = useGetToday();

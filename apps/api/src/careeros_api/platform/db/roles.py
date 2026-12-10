@@ -38,6 +38,7 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
                 "companies",
                 "boards",
                 "requisitions",
+                "award_signals",
             )
         },
         # Private jobs only: row-level security limits inserts to the request's own workspace,
@@ -65,6 +66,8 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
         # One row per person; UPDATE is a column grant (not listed here).
         "plans": frozenset({"SELECT", "INSERT"}),
         "watches": frozenset({"SELECT", "INSERT", "DELETE"}),
+        # UPDATE is a column grant (not listed here): the reason, note and time of a pass.
+        "passed_jobs": frozenset({"SELECT", "INSERT", "DELETE"}),
         "unsubscribe_tokens": frozenset({"INSERT"}),
         "oauth_codes": frozenset({"INSERT"}),
         # Own key only; UPDATE (column grant, not listed here) may only shred it.
@@ -81,6 +84,9 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
         "promises": frozenset({"SELECT", "INSERT"}),
         # UPDATE is a column grant (not listed here); an ask goes only with its contact.
         "referral_asks": frozenset({"SELECT", "INSERT"}),
+        # UPDATE is a column grant (not listed here): status and progress, never the owner.
+        **{t: frozenset({"SELECT", "INSERT"}) for t in ("documents", "document_changes")},
+        "tailor_runs": frozenset({"SELECT", "INSERT"}),
         "account_exports": frozenset({"SELECT", "INSERT", "DELETE"}),
         # INSERT and UPDATE are column grants (not listed here): no dates, and only cancelling.
         "account_deletions": frozenset({"SELECT"}),
@@ -101,16 +107,43 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
         "timesheets": frozenset({"SELECT", "INSERT", "DELETE"}),
         "insurance_policies": frozenset({"SELECT", "INSERT", "DELETE"}),
         "contract_insurance": frozenset({"SELECT", "INSERT", "DELETE"}),
+        "status_dates": frozenset({"SELECT", "INSERT", "DELETE"}),
+        "status_unemployment": frozenset({"SELECT", "INSERT", "DELETE"}),
+        "application_receipts": frozenset({"SELECT", "INSERT", "DELETE"}),
+        "channel_plans": frozenset({"SELECT", "INSERT"}),
+        # UPDATE is a column grant (not listed here): pinning again moves the pin.
+        "resume_pins": frozenset({"SELECT", "INSERT", "DELETE"}),
+        "evidence": frozenset({"SELECT", "INSERT", "DELETE"}),
+        # UPDATE is a column grant (not listed here): confirming again replaces the values.
+        "resume_engagements": frozenset({"SELECT", "INSERT", "DELETE"}),
+        "case_studies": frozenset({"SELECT", "INSERT", "DELETE"}),
+        "project_briefs": frozenset({"SELECT", "INSERT", "DELETE"}),
+        "hiring_signals": frozenset({"SELECT", "INSERT", "DELETE"}),
+        "search_excludes": frozenset({"SELECT", "INSERT", "DELETE"}),
+        "events": frozenset({"SELECT", "INSERT", "DELETE"}),
+        # Append-only: never changed or deleted by the app; rows go with the account.
+        "action_events": frozenset({"SELECT", "INSERT"}),
         # UPDATE is a column grant (not listed here): confirming or dismissing only.
         "mail_suggestions": frozenset({"SELECT", "INSERT"}),
+        # Written in the same transaction as the change it announces; the relay numbers it.
+        "live_events": frozenset({"SELECT", "INSERT"}),
+        # INSERT and UPDATE are column grants (not listed here): the app never writes a team reply.
+        "support_tickets": frozenset({"SELECT"}),
+        "support_ticket_replies": frozenset({"SELECT"}),
     },
     "careeros_queue": {
         **{t: _CRUD for t in ("tasks", "leader_leases")},
         "worker_heartbeats": frozenset({"SELECT", "INSERT", "UPDATE"}),
     },
+    # UPDATE is a column grant (not listed here): the stream position only.
+    "careeros_relay": {"live_events": frozenset({"SELECT", "DELETE"})},
     "careeros_ingest": {
-        t: frozenset({"SELECT", "INSERT", "UPDATE"})
-        for t in ("companies", "boards", "jobs", "job_facts", "requisitions")
+        **{
+            t: frozenset({"SELECT", "INSERT", "UPDATE"})
+            for t in ("companies", "boards", "jobs", "job_facts", "requisitions", "award_signals")
+        },
+        # Read and moved on only; its one row comes with the migration.
+        "signal_sources": frozenset({"SELECT", "UPDATE"}),
     },
     # Only through the admin_* functions it owns; no one logs in as it.
     "careeros_admin": {
@@ -124,16 +157,28 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
 ADMIN_COLUMN_GRANTS: dict[str, dict[str, frozenset[str]]] = {
     "users": {"SELECT": frozenset({"id", "role", "deleted_at"})},
     "jobs": {
-        # url, apply_url and title only inside admin_board_links(), which returns no private text.
+        # url, apply_url, title and captured_by only inside admin_board_links(), which returns no
+        # private text.
         "SELECT": frozenset(
-            {"id", "board_id", "status", "owner_workspace_id", "url", "apply_url", "title"}
+            {
+                "id",
+                "board_id",
+                "status",
+                "owner_workspace_id",
+                "url",
+                "apply_url",
+                "title",
+                "captured_by",
+            }
         ),
         "UPDATE": frozenset({"status"}),
     },
     "tasks": {"SELECT": frozenset({"state", "due_at"})},
 }
 # The only users columns the app may UPDATE (never role, email, id or age_confirmed_18).
-APP_UPDATABLE_USER_COLUMNS = frozenset({"name", "country", "settings", "last_feed_visit_at"})
+APP_UPDATABLE_USER_COLUMNS = frozenset(
+    {"name", "country", "settings", "last_feed_visit_at", "previous_feed_visit_at"}
+)
 # Functions the app may call, each run as a narrow role nobody can log in as. Nobody else may run
 # them.
 APP_FUNCTIONS: dict[str, str] = {

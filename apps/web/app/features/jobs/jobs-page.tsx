@@ -1,4 +1,5 @@
-import { useGetMe } from "@careeros/api-client";
+import { useGetMe, visitJobs } from "@careeros/api-client";
+import { useQuery } from "@tanstack/react-query";
 import { useRef } from "react";
 import { Link, useSearchParams } from "react-router";
 
@@ -9,6 +10,7 @@ import { PageHeader } from "../../shell/page-header";
 import { placeById } from "../../shell/places";
 import { AddJob } from "./add-job";
 import { CompareBar } from "./compare-picker";
+import { Excludes } from "./excludes";
 import { FilterBar } from "./filter-bar";
 import { type JobFilters, hasFilters, readFilters, writeFilters } from "./filters";
 import { JobDetail } from "./job-detail";
@@ -27,6 +29,15 @@ export function JobsPage() {
   const focusRef = useRef(false);
   const save = useSaveJob();
   useListKeys({ s: (id) => save.mutate({ data: { job_id: id } }) });
+  // A POST, but read once per opening of the list: filters, paging and a refocus never move the
+  // visit again, so the "New" marks stay.
+  const visit = useQuery({
+    queryKey: ["jobs-visit"],
+    queryFn: () => visitJobs(),
+    staleTime: Infinity,
+  });
+  const newCount = visit.data?.count ?? 0;
+  const onlyNew = url.get("since") === "last_visit";
 
   const filters = readFilters(url);
   const view = url.get("view") === "cards" ? "cards" : "list";
@@ -67,12 +78,13 @@ export function JobsPage() {
         />
         <SearchTips />
         <FilterBar filters={filters} onChange={change} />
+        <Excludes />
         <div className="flex flex-wrap items-center gap-2">
           <AddJob />
           {hasFilters(filters) && (
             <button
               type="button"
-              onClick={() => setUrl(writeFilters({}, url))}
+              onClick={() => setUrl(writeFilters({ sort: filters.sort }, url))}
               className="min-h-8 font-medium text-primary underline"
             >
               Clear filters
@@ -80,6 +92,20 @@ export function JobsPage() {
           )}
           <Link to="/saved-searches#watchlist" className="text-small text-primary underline">
             Edit watchlist
+          </Link>
+          {(onlyNew || newCount > 0) && (
+            <Chip
+              selected={onlyNew}
+              onClick={() => setUrl(withParam("since", onlyNew ? null : "last_visit"))}
+            >
+              New since your last visit ({newCount})
+            </Chip>
+          )}
+          <Link to="/jobs/passed" className="min-h-8 font-medium text-primary underline">
+            Passed jobs
+          </Link>
+          <Link to="/jobs/paste" className="min-h-8 font-medium text-primary underline">
+            Paste a job post
           </Link>
           <fieldset className="ml-auto flex gap-1.5">
             <legend className="sr-only">View</legend>
@@ -103,11 +129,13 @@ export function JobsPage() {
       <div className={`mt-4 grid gap-6 ${split ? "grid-cols-[420px_minmax(0,1fr)]" : ""}`}>
         <JobResults
           filters={filters}
+          onlyNew={onlyNew}
+          newSince={visit.isPending ? undefined : (visit.data?.since ?? null)}
           view={view}
           selected={split ? selected : null}
           jobHref={jobHref}
           onPick={() => (focusRef.current = true)}
-          onClear={() => setUrl(writeFilters({}, url))}
+          onClear={() => setUrl(writeFilters({ sort: filters.sort }, url))}
         />
         {split && (
           <div className="sticky top-4 max-h-[calc(100dvh-2rem)] self-start overflow-y-auto rounded-card border border-line bg-surface p-6">

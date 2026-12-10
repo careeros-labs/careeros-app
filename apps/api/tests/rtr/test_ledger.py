@@ -1,7 +1,7 @@
 """The RTR ledger: log each right-to-represent once, warn before a second vendor takes the same
 opening, keep the signed text unchanged, and keep it private."""
 
-from datetime import date, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID, uuid7
 
@@ -57,7 +57,11 @@ def test_co_rtr_01_log_an_rtr_and_find_it(world: World) -> None:
     assert (rtr["status"], rtr["client_unknown"], rtr["blanket"]) == ("active", False, False)
     assert rtr["rate_per_hour"] == "70.00"
     assert (
-        rtr["expires_on"] == (date.fromisoformat(rtr["signed_at"][:10]) + timedelta(90)).isoformat()
+        # The app counts days in UTC; signed_at comes back in the database's own time zone.
+        rtr["expires_on"]
+        == (
+            datetime.fromisoformat(rtr["signed_at"]).astimezone(UTC).date() + timedelta(90)
+        ).isoformat()
     )
     assert [r["id"] for r in listed["items"]] == [rtr["id"]]
     assert one.json() == rtr
@@ -139,7 +143,7 @@ def test_co_rtr_02_no_warning_for_the_same_vendor_or_another_role(world: World) 
 
 def test_co_rtr_02_withdrawn_or_expired_rtrs_do_not_block(world: World) -> None:
     bank, old_bank = client_name(), client_name()
-    long_ago = (date.today() - timedelta(days=200)).isoformat()
+    long_ago = (datetime.now(UTC).date() - timedelta(days=200)).isoformat()
     with signed_in_client("ravi@example.com") as client:
         held = log(client, vendor="Apex Staffing", end_client=bank, title="QA Engineer").json()
         withdrawn = client.patch(f"{URL}/{held['id']}", json={"status": "withdrawn"})
@@ -201,13 +205,17 @@ async def test_co_rtr_02_same_opening_on_two_boards_is_blocked_without_a_client(
 def test_co_rtr_03_check_flags_an_unknown_client(world: World) -> None:
     with signed_in_client("ravi@example.com") as client:
         checked = client.post(f"{URL}/check", json={"vendor": "Apex", "title": "Python Developer"})
-    assert checked.json() == {
+    body = checked.json()
+    trust = body.pop("vendor_trust")  # other tests may log RTRs with Apex; no warning either way
+    assert body == {
         "conflicts": [],
         "client_unknown": True,
         "blocked": False,
         "vendor_avoided": False,
         "avoid_reason": None,
     }
+    assert trust["level"] in {"known", "unknown"}
+    assert trust["summary"].startswith(f"Trust: {trust['level']} — ")
 
 
 def test_co_rtr_04_the_signed_record_cannot_change_or_be_deleted(world: World) -> None:

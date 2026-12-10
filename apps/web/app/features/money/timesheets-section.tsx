@@ -9,7 +9,8 @@ import {
 import { type FormEvent, useId, useState } from "react";
 
 import { PrimaryButton, SecondaryButton } from "../../components/button";
-import { dateText, ifMatch, serverReason, todayUtc, useReloadMoney } from "./words";
+import { serverReason } from "../../lib/server-reason";
+import { dateText, ifMatch, todayUtc, useReloadMoney } from "./words";
 
 const input = "min-h-9 rounded-xl border border-line-strong bg-surface px-3";
 const STATUS: Record<TimesheetOut["status"], string> = {
@@ -62,7 +63,7 @@ function WeekRow({ sheet }: { sheet: TimesheetOut }) {
       <td className="flex flex-wrap gap-2">
         {!sheet.submitted_on && (
           <SecondaryButton
-            disabled={update.isPending}
+            busy={update.isPending}
             onClick={() => mark({ submitted_on: todayUtc() })}
           >
             Mark submitted
@@ -71,28 +72,25 @@ function WeekRow({ sheet }: { sheet: TimesheetOut }) {
         {sheet.submitted_on && !sheet.approved_on && (
           <>
             <SecondaryButton
-              disabled={update.isPending}
+              busy={update.isPending}
               onClick={() => mark({ approved_on: todayUtc() })}
             >
               Mark approved
             </SecondaryButton>
-            <SecondaryButton
-              disabled={update.isPending}
-              onClick={() => mark({ submitted_on: null })}
-            >
+            <SecondaryButton busy={update.isPending} onClick={() => mark({ submitted_on: null })}>
               Undo submit
             </SecondaryButton>
           </>
         )}
         {sheet.approved_on && (
-          <SecondaryButton disabled={update.isPending} onClick={() => mark({ approved_on: null })}>
+          <SecondaryButton busy={update.isPending} onClick={() => mark({ approved_on: null })}>
             Undo approval
           </SecondaryButton>
         )}
         {deleting ? (
           <>
             <SecondaryButton
-              disabled={remove.isPending}
+              busy={remove.isPending}
               onClick={() => remove.mutate({ timesheetId: sheet.id })}
             >
               <span aria-hidden="true">Yes, delete</span>
@@ -194,7 +192,7 @@ export function TimesheetsSection({ contractId }: { contractId: string }) {
             className={input}
           />
         </label>
-        <PrimaryButton type="submit" disabled={create.isPending}>
+        <PrimaryButton type="submit" busy={create.isPending}>
           Add week
         </PrimaryButton>
         {create.isError && (

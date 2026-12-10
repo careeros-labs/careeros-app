@@ -114,7 +114,7 @@ export function ContactForm({ profileId, initial }: ContactFormProps) {
         })}
       </div>
       <div className="flex flex-wrap items-center gap-3">
-        <PrimaryButton type="submit" disabled={put.isPending}>
+        <PrimaryButton type="submit" busy={put.isPending}>
           {put.isPending ? "Saving…" : "Save contact details"}
         </PrimaryButton>
         <output>{status}</output>

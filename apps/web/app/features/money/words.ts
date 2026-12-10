@@ -1,11 +1,13 @@
 import {
-  ApiError,
   type ContractOut,
   type OfferComparedFlagsItem,
   type OfferOut,
   type TermOut,
 } from "@careeros/api-client";
 import { useQueryClient } from "@tanstack/react-query";
+
+// Moved to lib; kept here so branches that import it from money still build.
+export { CHANGED_ELSEWHERE, serverReason } from "../../lib/server-reason";
 
 // Record<...> makes the compiler fail when the API adds a value we have no words for.
 export const TAX_TYPE_LABELS: Record<OfferOut["tax_term"], string> = {
@@ -82,22 +84,8 @@ const day = new Intl.DateTimeFormat("en-GB", {
 });
 export const dateText = (iso: string) => day.format(new Date(iso));
 
-// The list reloads after a clash, so the screen already shows the latest when this is read.
-export const CHANGED_ELSEWHERE =
-  "This changed in another tab or device. The latest is shown now; check it and try again.";
-
 /** "3" -> the If-Match header that says which version this screen loaded. */
 export const ifMatch = (version: number) => ({ "If-Match": `"${version}"` });
-
-/** The server's own reason for a refused field (a 422), a version clash (409), else the fallback. */
-export function serverReason(error: unknown, fallback: string): string {
-  if (error instanceof ApiError && error.code === "conflict") return CHANGED_ELSEWHERE;
-  if (error instanceof ApiError && error.code === "validation_failed") {
-    const fields = (error.details as { fields?: { msg?: string }[] } | undefined)?.fields;
-    if (fields?.[0]?.msg) return fields[0].msg;
-  }
-  return fallback;
-}
 
 export const OVER_STATUSES: ContractOut["status"][] = ["ended", "cut_early", "converted"];
 

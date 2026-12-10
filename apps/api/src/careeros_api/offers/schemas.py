@@ -290,3 +290,18 @@ class TermsOut(BaseModel):
     to_ask: int = Field(description="Items marked ask")
     note: str
     version: int = Field(description="The contract's version; send it back as If-Match")
+
+
+class CounterDraftOut(BaseModel):
+    """CO-OFR-06: a draft reply asking for a higher number. Nothing is sent."""
+
+    ask: Decimal = Field(description="The number the draft asks for")
+    tax_term: OfferTaxType
+    period: Literal["hour", "year"]
+    floor: Decimal | None = Field(description="Your floor in this offer's terms, if you set one")
+    floor_worked_out: bool = Field(
+        description="The floor came from another tax term through the rate converter"
+    )
+    reasons: list[str] = Field(description="Up to two lines from your confirmed stories")
+    text: str = Field(description="The draft to copy; it never mentions another offer")
+    walk_away: str | None = Field(description="Private: your lowest number, never in the text")

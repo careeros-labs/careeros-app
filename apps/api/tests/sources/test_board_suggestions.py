@@ -149,7 +149,7 @@ async def test_co_adm_04_the_database_refuses_suggestions_to_a_non_admin(
 ) -> None:
     ravi = world.ravi
     for sql in (
-        "SELECT * FROM admin_board_links('lever')",
+        "SELECT * FROM admin_board_links('lever', 10)",
         "SELECT admin_dismiss_board('x')",
         "SELECT * FROM admin_dismissed_boards()",
     ):
@@ -169,20 +169,60 @@ async def test_co_adm_04_the_app_cannot_read_dismissals_directly(
             await c.execute("SELECT url FROM board_suggestion_dismissals")
 
 
-def test_co_src_04_saves_are_counted_only_from_three_people_up(
+def people_saved(admin_db: str, board: str, people: int) -> None:
+    """`people` people, each in their own workspace, each captured one job on `board`."""
+    with psycopg.connect(admin_db, autocommit=True) as conn:
+        for n in range(people):
+            space = conn.execute(
+                "INSERT INTO workspaces (kind, name) VALUES ('personal', 'Sam') RETURNING id"
+            ).fetchone()
+            user = conn.execute(
+                "INSERT INTO users (email, name) VALUES (%s, 'Sam') RETURNING id",
+                (f"sam.{uuid7().hex}@example.com",),
+            ).fetchone()
+            assert space is not None
+            assert user is not None
+            conn.execute(
+                "INSERT INTO jobs (source, source_job_id, url, title, raw_text, raw_json,"
+                " content_hash, first_seen_at, last_seen_at, owner_workspace_id, captured_by)"
+                " VALUES ('capture', %s, %s, %s, '', '{}', '\\x00', now(), now(), %s, %s)",
+                (uuid7().hex, f"{board}/{n}", PRIVATE_TITLE, space[0], user[0]),
+            )
+
+
+def test_co_priv_05_saves_of_nine_people_are_never_counted(lina: TestClient, admin_db: str) -> None:
+    m = uuid7().hex[-8:]
+    job(admin_db, f"https://example.com/{m}/0", f"https://jobs.lever.co/nine{m}/0")
+    people_saved(admin_db, f"https://jobs.lever.co/nine{m}", 9)
+    found = mine(lina, f"nine{m}")
+    assert (found[0]["jobs"], found[0]["public_jobs"]) == (1, 1)
+
+
+def test_co_priv_05_saves_of_ten_people_count_with_a_little_noise(
     lina: TestClient, admin_db: str
 ) -> None:
     m = uuid7().hex[-8:]
-    job(admin_db, f"https://example.com/{m}/0", f"https://jobs.lever.co/three{m}/0")
-    with psycopg.connect(admin_db, autocommit=True) as conn:
-        spaces = [
-            conn.execute(
-                "INSERT INTO workspaces (kind, name) VALUES ('personal', %s) RETURNING id", (name,)
-            ).fetchone()
-            for name in ("Arjun", "Priya", "Sam")
-        ]
-    for n, space in enumerate(spaces, start=1):
-        assert space is not None
-        job(admin_db, f"https://jobs.lever.co/three{m}/{n}", owner=space[0], title=PRIVATE_TITLE)
-    found = mine(lina, f"three{m}")
-    assert (found[0]["jobs"], found[0]["public_jobs"]) == (4, 1)
+    job(admin_db, f"https://example.com/{m}/0", f"https://jobs.lever.co/ten{m}/0")
+    people_saved(admin_db, f"https://jobs.lever.co/ten{m}", 10)
+    found = mine(lina, f"ten{m}")
+    # 1 public job + 10 saves, give or take SHARED_NOISE (2)
+    assert found[0]["public_jobs"] == 1
+    assert 1 + 10 - 2 <= int(str(found[0]["jobs"])) <= 1 + 10 + 2
+    assert PRIVATE_TITLE not in str(found)
+
+
+def test_co_priv_05_noise_moves_only_the_shared_part() -> None:
+    from careeros_api.sources.repo import BoardLinks
+    from careeros_api.sources.service import SHARED_NOISE, shared_noise, suggestion_from
+
+    def links(jobs: int) -> BoardLinks:
+        return BoardLinks("https://jobs.lever.co/acme", jobs, 3, None, None)
+
+    shared = suggestion_from(links(13), noise=-2)
+    public_only = suggestion_from(links(3), noise=-2)
+    assert shared is not None
+    assert public_only is not None
+    assert (shared.jobs, public_only.jobs) == (11, 3)
+    draws = {shared_noise() for _ in range(500)}
+    assert draws <= set(range(-SHARED_NOISE, SHARED_NOISE + 1))
+    assert len(draws) > 1

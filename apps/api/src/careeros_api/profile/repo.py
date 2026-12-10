@@ -205,6 +205,71 @@ async def list_resumes(conn: AsyncConnection, workspace_id: UUID) -> list[dict[s
         return await cur.fetchall()
 
 
+async def newest_resume(
+    conn: AsyncConnection, workspace_id: UUID, user_id: UUID
+) -> dict[str, Any] | None:
+    """The person's own newest upload with its file; never a workspace mate's."""
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(
+            "SELECT id, filename, content_type, body, body_enc, text, text_enc FROM resumes"
+            " WHERE workspace_id = %s AND user_id = %s ORDER BY created_at DESC, id DESC LIMIT 1",
+            (workspace_id, user_id),
+        )
+        return await cur.fetchone()
+
+
+_ENGAGEMENT = (
+    "SELECT id, resume_id, line, fields_enc, version, confirmed_at FROM resume_engagements"
+)
+
+
+async def engagements(
+    conn: AsyncConnection, workspace_id: UUID, user_id: UUID, resume_id: UUID | None = None
+) -> list[dict[str, Any]]:
+    """The person's confirmed entries, of one resume or of all, by resume and line."""
+    query = _ENGAGEMENT + " WHERE workspace_id = %s AND user_id = %s"
+    params: list[Any] = [workspace_id, user_id]
+    if resume_id is not None:
+        query += " AND resume_id = %s"
+        params.append(resume_id)
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(query + " ORDER BY resume_id, line", params)
+        return await cur.fetchall()
+
+
+async def engagement_for_update(
+    conn: AsyncConnection, resume_id: UUID, line: int
+) -> tuple[UUID, int] | None:
+    cur = await conn.execute(
+        "SELECT id, version FROM resume_engagements WHERE resume_id = %s AND line = %s FOR UPDATE",
+        (resume_id, line),
+    )
+    row = await cur.fetchone()
+    return (row[0], row[1]) if row else None
+
+
+async def save_engagement(
+    conn: AsyncConnection, row: dict[str, Any], replace: bool
+) -> dict[str, Any] | None:
+    """Replaces the row's values (replace) or adds it; None when another request added the same
+    entry first."""
+    if replace:
+        query = (
+            "UPDATE resume_engagements SET fields_enc = %(fields_enc)s, version = version + 1,"
+            " confirmed_at = now() WHERE id = %(id)s RETURNING version, confirmed_at"
+        )
+    else:
+        query = (
+            "INSERT INTO resume_engagements (id, workspace_id, user_id, resume_id, line,"
+            " fields_enc) VALUES (%(id)s, %(workspace_id)s, %(user_id)s, %(resume_id)s,"
+            " %(line)s, %(fields_enc)s) ON CONFLICT (resume_id, line) DO NOTHING"
+            " RETURNING version, confirmed_at"
+        )
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(query, row)
+        return await cur.fetchone()
+
+
 async def resume_text(
     conn: AsyncConnection, workspace_id: UUID, resume_id: UUID
 ) -> tuple[UUID, str | None, bytes | None] | None:

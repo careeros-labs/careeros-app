@@ -1,4 +1,4 @@
-import type { FindableIn, PlanIn, PlanOut, TodayOut } from "@careeros/api-client";
+import type { FindableIn, WeeklyPlanIn, WeeklyPlanOut, TodayOut } from "@careeros/api-client";
 import { fireEvent, screen, within } from "@testing-library/react";
 import { HttpResponse, delay, http } from "msw";
 import { describe, expect, it, vi } from "vitest";
@@ -8,9 +8,9 @@ import { renderScreens, server } from "../../mocks/test-server";
 import { makeToday, makeTodayApplication } from "../../mocks/today";
 import { PlanSection } from "./plan-section";
 
-function api(start: PlanOut = makePlan(), { failWrites = false } = {}) {
+function api(start: WeeklyPlanOut = makePlan(), { failWrites = false } = {}) {
   const plan = planApi(start);
-  const sent: { puts: PlanIn[]; findable: FindableIn[]; tz: string[] } = {
+  const sent: { puts: WeeklyPlanIn[]; findable: FindableIn[]; tz: string[] } = {
     puts: [],
     findable: [],
     tz: [],
@@ -21,7 +21,7 @@ function api(start: PlanOut = makePlan(), { failWrites = false } = {}) {
       return HttpResponse.json(plan.get());
     }),
     http.put("/api/v1/plan", async ({ request }) => {
-      const body = (await request.json()) as PlanIn;
+      const body = (await request.json()) as WeeklyPlanIn;
       sent.puts.push(body);
       if (failWrites)
         return HttpResponse.json({ error: { code: "x", message: "" } }, { status: 500 });

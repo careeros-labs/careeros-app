@@ -37,6 +37,8 @@ class MailJob:
     visa: str | None = None
     # The same requirement sent by several vendors has the same key.
     requirement_key: str | None = None
+    # Other copies of the same opening share one of these, at any rate (vendor.opening_keys).
+    opening_keys: tuple[str, ...] = ()
 
 
 # A requirement mail is a few thousand characters; the fact rules read all of what is kept.
