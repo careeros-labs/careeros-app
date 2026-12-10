@@ -1546,6 +1546,8 @@ export const worker = setupWorker(
       needs_reconnect: false,
       paused: false,
       still_looking_due: false,
+      window_months: 24,
+      check_every_minutes: 15,
       last_run: null,
       skip_streak: 0,
       reading_broken: false,
@@ -1562,6 +1564,7 @@ export const worker = setupWorker(
       unknown_share: null,
     }),
   ),
+  http.post("/api/v1/mail/backfill", () => new HttpResponse(null, { status: 202 })),
   http.get("/api/v1/mail/messages", ({ request }) => {
     const category = new URL(request.url).searchParams.get("category");
     const items = PIPELINE

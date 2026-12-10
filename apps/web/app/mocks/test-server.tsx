@@ -32,6 +32,8 @@ export const NO_MAILBOX: MailStatusOut = {
   needs_reconnect: false,
   paused: false,
   keep_mail: "until_deleted",
+  window_months: 24,
+  check_every_minutes: 15,
   older_mail: null,
   auto_move: false,
   rejections_to_confirm: 10,
