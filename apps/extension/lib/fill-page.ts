@@ -3,6 +3,7 @@ import {
   atsOf,
   planFill,
   readForm,
+  type DetectContext,
   type FieldSwitches,
   type FillStep,
   type ProfileSnapshot,
@@ -24,19 +25,23 @@ export function isVisible(el: HTMLElement): boolean {
   return box.width > 0 && box.height > 0 && box.right + scrollX > 0 && box.bottom + scrollY > 0;
 }
 
-/** `url` is the page's address: a known ATS (CO-APP-14) has its own field names read first. */
+/**
+ * `url` is the page's address: a known ATS (CO-APP-14) has its own field names read first;
+ * `maps` is the question map: yours (`confirmed`) before them, other people's (`shared`) after.
+ */
 export function planPage(
   doc: Document,
   profile: ProfileSnapshot,
   switches: FieldSwitches = {},
   url: string = doc.URL,
+  maps: Pick<DetectContext, "confirmed" | "shared"> = {},
 ): PlannedField[] {
   const found = readForm(doc).filter((item) => item.elements.some(isVisible));
   const steps = applySwitches(
     planFill(
       found.map((item) => item.field),
       profile,
-      { ats: atsOf(url) },
+      { ...maps, ats: atsOf(url) },
     ),
     switches,
   );

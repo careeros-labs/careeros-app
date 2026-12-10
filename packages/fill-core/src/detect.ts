@@ -100,8 +100,11 @@ export function normalise(text: string): string {
     .trim();
 }
 
-/** What the page is: its ATS, and the questions this person confirmed there (the shared map). */
-export type DetectContext = { ats?: Ats | null; confirmed?: QuestionMap };
+/**
+ * What the page is: its ATS, the questions this person confirmed there, and the ones 10+ other
+ * people confirmed (`shared`: only "Check", since "Sure" is for the person's own data).
+ */
+export type DetectContext = { ats?: Ats | null; confirmed?: QuestionMap; shared?: QuestionMap };
 
 /**
  * The shared map (CO-APP-14): (ats, field path, hash of the question's words) → an answer key,
@@ -129,7 +132,8 @@ export function questionKey(ats: Ats, field: FormField): string {
 
 /**
  * The ladder: safety blocks first, always; then a question this person confirmed; then the ATS
- * template; then autocomplete; then rules on the label, and last on name, id and placeholder.
+ * template; then autocomplete; then rules on the label, then on name, id and placeholder; and
+ * last other people's mapping (Check).
  */
 export function detectField(field: FormField, context: DetectContext = {}): Detection {
   const seen = [field.label, field.ariaLabel, field.nearbyText];
@@ -152,8 +156,9 @@ export function detectField(field: FormField, context: DetectContext = {}): Dete
   if (field.type === "checkbox") return { kind: "blocked", reason: "Always ask me: tick boxes" };
   if (SOMEONE_ELSE.test(all)) return { kind: "unknown" };
 
-  if (context.ats) {
-    const mapped = context.confirmed?.get(questionKey(context.ats, field));
+  const question = context.ats ? questionKey(context.ats, field) : null;
+  if (context.ats && question) {
+    const mapped = context.confirmed?.get(question);
     if (mapped) return { kind: "profile", key: mapped, confidence: "Sure" };
     const name = field.name ?? "";
     const template = SITE_NOTES[context.ats].fields.find((f) => f.name.test(name));
@@ -178,5 +183,8 @@ export function detectField(field: FormField, context: DetectContext = {}): Dete
     const rule = text && usable.find((r) => r.text.test(normalise(text)));
     if (rule) return { kind: "profile", key: rule.key, confidence: "Check" };
   }
+  // Last: other people's mapping, only when the page itself gives no answer.
+  const shared = question ? context.shared?.get(question) : undefined;
+  if (shared) return { kind: "profile", key: shared, confidence: "Check" };
   return { kind: "unknown" };
 }
