@@ -14,9 +14,10 @@ afterEach(cleanup);
 
 const NOW = new Date("2026-12-10T12:00:00Z");
 const [acme, lakeside] = JOBS.map(toCard) as [JobCard, JobCard];
-const FLOOR = { amount: "65", period: "hour" as const };
+type Floors = { amount: string; currency: string; period: string; tax_term: string }[];
+const FLOORS: Floors = [{ amount: "65", currency: "USD", period: "hour", tax_term: "c2c" }];
 
-function sheet(job: JobCard, floor: typeof FLOOR | undefined = FLOOR) {
+function sheet(job: JobCard, floors: Floors = FLOORS) {
   server.use(
     http.get(`/api/v1/jobs/${job.id}/rubric`, () => HttpResponse.json(JOB_RUBRIC)),
     http.get("/api/v1/network/vendors", () =>
@@ -39,7 +40,7 @@ function sheet(job: JobCard, floor: typeof FLOOR | undefined = FLOOR) {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter>
-        <DealSheet job={job} floor={floor} now={NOW} onClose={() => {}} />
+        <DealSheet job={job} floors={floors} now={NOW} onClose={() => {}} />
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -79,7 +80,9 @@ describe("Deal sheet, v3", () => {
     const box = sheet(acme);
     const rate = within(box).getByRole("region", { name: "Rate vs your floor" });
     expect(rate.textContent).toContain("$70–$75/hr");
-    expect(rate.textContent).toContain("$5–$10 over your $65/hr floor");
+    // acme says "C2C or W2"; only a C2C floor is saved, so only that line.
+    expect(rate.textContent).toContain("$5–$10 above your C2C floor of $65/hr");
+    expect(rate.textContent).not.toContain("W2 floor");
     expect(rate.textContent).toContain("from the posting");
     expect(rate.textContent?.toLowerCase()).not.toContain("market");
     cleanup();
@@ -108,5 +111,52 @@ describe("Deal sheet, v3", () => {
       `/jobs/${acme.id}#tailor-heading`,
     );
     expect(within(box).getByRole("button", { name: /^Save / })).toBeTruthy();
+  });
+
+  it("v3_a_w2_job_is_compared_with_the_w2_floor_never_the_first_one", () => {
+    const w2 = toCard(
+      makeJob({
+        tax_terms: { value: ["w2"], quote: "W2 only", source: "rules", confidence: 0.9 },
+        pay: {
+          min: { amount: "55", currency: "USD", period: "hour" },
+          max: { amount: "55", currency: "USD", period: "hour" },
+          quote: "$55/hr W2",
+        },
+      }),
+    );
+    const rate = within(
+      sheet(w2, [
+        { amount: "65", currency: "USD", period: "hour", tax_term: "c2c" },
+        { amount: "50", currency: "USD", period: "hour", tax_term: "w2" },
+      ]),
+    ).getByRole("region", { name: "Rate vs your floor" });
+    // One number when low and high are the same; named by the tax term it is compared with.
+    expect(rate.textContent).toContain("$5 above your W2 floor of $50/hr");
+    expect(rate.textContent).not.toContain("C2C");
+  });
+
+  it("v3_no_floor_for_the_job_s_tax_term_means_no_verdict", () => {
+    const w2 = toCard(
+      makeJob({ tax_terms: { value: ["w2"], quote: "W2", source: "rules", confidence: 0.9 } }),
+    );
+    const rate = within(sheet(w2)).getByRole("region", { name: "Rate vs your floor" });
+    expect(rate.textContent).not.toMatch(/above|below/);
+  });
+
+  it("v3_year_amounts_are_written_with_commas", () => {
+    const yearly = toCard(
+      makeJob({
+        tax_terms: { value: ["w2"], quote: "W2", source: "rules", confidence: 0.9 },
+        pay: {
+          min: { amount: "150000", currency: "USD", period: "year" },
+          max: { amount: "160000", currency: "USD", period: "year" },
+          quote: null,
+        },
+      }),
+    );
+    const rate = within(
+      sheet(yearly, [{ amount: "130000", currency: "USD", period: "year", tax_term: "w2" }]),
+    ).getByRole("region", { name: "Rate vs your floor" });
+    expect(rate.textContent).toContain("$20,000–$30,000 above your W2 floor of $130,000/yr");
   });
 });

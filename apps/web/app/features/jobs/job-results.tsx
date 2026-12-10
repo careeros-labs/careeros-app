@@ -10,7 +10,6 @@ import { JobCard } from "./job-card";
 import { JobRow } from "./job-row";
 import { BulkBar } from "./bulk-bar";
 import { DealSheet } from "./deal-sheet";
-import type { Floor } from "./filters";
 import { JobsTable } from "./jobs-table";
 import { PassButton } from "./pass-button";
 import { Skeleton } from "./skeleton";
@@ -52,8 +51,8 @@ type JobResultsProps = {
   onClear: () => void;
   /** Stop hiding jobs below the minimum pay. */
   onShowBelow: () => void;
-  /** The person's floor for the tax term chosen, for the deal sheet. */
-  floor?: Floor;
+  /** The person's floors (lowest pay per tax term), for the deal sheet. */
+  floors?: { amount: string; period: string; tax_term: string }[];
   /** Compact rows in the table view. */
   compact?: boolean;
   /** On a phone, the folded extras; they share the count's line. */
@@ -70,7 +69,7 @@ export function JobResults({
   onPick,
   onClear,
   onShowBelow,
-  floor,
+  floors = [],
   compact = false,
   more,
 }: JobResultsProps) {
@@ -184,7 +183,7 @@ export function JobResults({
             {currentJob && (
               <DealSheet
                 job={currentJob}
-                floor={floor}
+                floors={floors}
                 now={now}
                 onClose={() => setCurrent(null)}
               />

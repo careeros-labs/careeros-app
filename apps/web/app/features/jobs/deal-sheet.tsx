@@ -2,7 +2,6 @@ import { type JobCard, useGetJobRubric, useListVendors } from "@careeros/api-cli
 import { Link } from "react-router";
 
 import { SafeLink } from "../../lib/safe-link";
-import { type Floor, rateText } from "./filters";
 import { FIT_LABELS, formatPay, shownFit } from "./format";
 import { SaveButton } from "./save-button";
 
@@ -17,9 +16,12 @@ const STAFFING = new Set([
 ]);
 const DAY = 86_400_000;
 
-type Props = { job: JobCard; floor: Floor | undefined; now: Date; onClose: () => void };
+/** A saved floor: the lowest pay per tax term and period (preferences.rate_floors). */
+type RateFloor = { amount: string; period: string; tax_term: string };
 
-export function DealSheet({ job, floor, now, onClose }: Props) {
+type Props = { job: JobCard; floors: RateFloor[]; now: Date; onClose: () => void };
+
+export function DealSheet({ job, floors, now, onClose }: Props) {
   const fit = shownFit(job);
   const days = Math.max(
     0,
@@ -59,7 +61,7 @@ export function DealSheet({ job, floor, now, onClose }: Props) {
         </button>
       </div>
       <WhoPays job={job} />
-      <RateVsFloor job={job} floor={floor} />
+      <RateVsFloor job={job} floors={floors} />
       <Requirements jobId={job.id} />
       <VendorRecord job={job} />
       <p className="text-small text-muted">Nothing is sent without your click.</p>
@@ -109,19 +111,44 @@ function WhoPays({ job }: { job: JobCard }) {
   );
 }
 
-function RateVsFloor({ job, floor }: { job: JobCard; floor: Floor | undefined }) {
+// The job's tax terms as the floors name them; "No C2C" names none.
+const FLOOR_TERM: Record<string, string> = {
+  c2c: "c2c",
+  corp_to_corp_ok: "c2c",
+  w2: "w2",
+  w2_only: "w2",
+  "1099": "1099",
+};
+const money = (n: number) => `$${n.toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
+const range = (a: number, b: number) => (a === b ? money(a) : `${money(a)}–${money(b)}`);
+
+/** One line per tax term the job offers that has a floor for the same period; never a floor
+ * of another term (C2C and W2 pay are not the same thing). */
+export function floorLines(job: JobCard, floors: RateFloor[]): string[] {
   const pay = job.pay;
-  const lo = Number(pay?.min?.amount ?? pay?.max?.amount);
-  const hi = Number(pay?.max?.amount ?? pay?.min?.amount);
-  const samePeriod = floor && pay?.min?.period === floor.period;
-  let verdict: string | null = null;
-  if (pay && floor && samePeriod) {
+  const period = pay?.min?.period ?? pay?.max?.period;
+  if (!pay || !period) return [];
+  const lo = Number(pay.min?.amount ?? pay.max?.amount);
+  const hi = Number(pay.max?.amount ?? pay.min?.amount);
+  const terms = [
+    ...new Set(
+      (job.tax_terms.value ?? []).map((t) => FLOOR_TERM[t]).filter((t): t is string => Boolean(t)),
+    ),
+  ];
+  return terms.flatMap((term) => {
+    const floor = floors.find((f) => f.tax_term === term && f.period === period);
+    if (!floor) return [];
     const f = Number(floor.amount);
-    const line = rateText(floor.amount, floor.period === "year" ? "year" : undefined);
-    if (lo >= f) verdict = `$${lo - f}–$${hi - f} over your ${line} floor`;
-    else if (hi < f) verdict = `$${f - hi}–$${f - lo} below your ${line} floor`;
-    else verdict = `Low end is $${f - lo} below your ${line} floor`;
-  }
+    const mine = `your ${term.toUpperCase()} floor of ${money(f)}/${period === "year" ? "yr" : "hr"}`;
+    if (lo >= f) return [`${range(lo - f, hi - f)} above ${mine}`];
+    if (hi < f) return [`${range(f - hi, f - lo)} below ${mine}`];
+    return [`Low end is ${money(f - lo)} below ${mine}`];
+  });
+}
+
+function RateVsFloor({ job, floors }: { job: JobCard; floors: RateFloor[] }) {
+  const pay = job.pay;
+  const lines = floorLines(job, floors);
   return (
     <Section title="Rate vs your floor">
       {pay ? (
@@ -130,8 +157,12 @@ function RateVsFloor({ job, floor }: { job: JobCard; floor: Floor | undefined })
           <p className="text-small text-muted">
             {pay.quote ? "from the posting" : "from the job board"}
           </p>
-          {verdict && <p className="text-small">{verdict}</p>}
-          {!floor && (
+          {lines.map((line) => (
+            <p key={line} className="text-small">
+              {line}
+            </p>
+          ))}
+          {floors.length === 0 && (
             <p className="text-small text-muted">Save your lowest pay in Profile to compare.</p>
           )}
         </>
