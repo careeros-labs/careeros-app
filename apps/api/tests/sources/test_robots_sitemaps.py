@@ -1,13 +1,16 @@
 """robots.txt and sitemaps of a careers site, read before any job page is fetched. Pure parsing:
 the files are untrusted, so junk gives "nothing found", never a crash."""
 
+import gzip
 import time
 
 from careeros_api.sources.readers.sitemaps import (
     MAX_LOCATIONS,
+    MAX_UNPACKED,
     Robots,
     parse_robots,
     parse_sitemap,
+    unpack,
 )
 
 SITE = "https://careers.example-bank.com"
@@ -102,3 +105,22 @@ def test_c2_the_root_element_decides_pages_or_child_sitemaps() -> None:
     assert parse_sitemap(mixed, SITE) == ((), ())  # both kinds: junk, never a page as a sitemap
     no_root = b"<loc>https://careers.example-bank.com/jobs/1</loc>"
     assert parse_sitemap(no_root, SITE) == ((), ())
+
+
+def test_c2_a_gzipped_sitemap_is_unpacked_and_a_plain_one_left_as_it_is() -> None:
+    plain = f"<urlset><url><loc>{SITE}/jobs/1</loc></url></urlset>".encode()
+    assert unpack(gzip.compress(plain)) == (plain, True)
+    assert unpack(plain) == (plain, True)
+
+
+def test_c2_a_gzip_bomb_is_cut_at_the_limit_quickly() -> None:
+    bomb = gzip.compress(b"<urlset>" + b" " * (MAX_UNPACKED * 4))
+    started = time.perf_counter()
+    body, whole = unpack(bomb)
+    assert time.perf_counter() - started < 1.0
+    assert (len(body), whole) == (MAX_UNPACKED, False)
+
+
+def test_c2_a_broken_gzip_file_is_junk_not_a_crash() -> None:
+    assert unpack(b"\x1f\x8b" + b"not really gzip") == (b"", True)
+    assert parse_sitemap(unpack(b"\x1f\x8b\x08\x00broken")[0], SITE) == ((), ())

@@ -1,6 +1,7 @@
 """A company's own careers site as a board: robots.txt, then sitemaps, then a budget of new job
 pages, each read for its schema.org JobPosting. Fictional site (Example Bank)."""
 
+import gzip
 import json
 from datetime import UTC, datetime
 from typing import Any
@@ -19,6 +20,7 @@ from careeros_api.sources.readers.common import (
     BoardReadError,
     ReadBudgetSpentError,
 )
+from careeros_api.sources.readers.sitemaps import MAX_UNPACKED
 from tests.sources.test_read_board import resolver, task_for
 
 pytestmark = pytest.mark.anyio
@@ -165,6 +167,34 @@ async def test_c2_a_sitemap_index_is_followed() -> None:
     )
     got = await site.read(fake, ROOT, frozenset(), NOW)
     assert [j.source_job_id for j in got.postings] == [f"{ROOT}/jobs/7"]
+
+
+async def test_c2_a_gzipped_sitemap_is_read_like_a_plain_one() -> None:
+    fake = FakeSite(
+        {
+            f"{ROOT}/robots.txt": f"Sitemap: {ROOT}/sitemap-jobs.xml.gz".encode(),
+            f"{ROOT}/sitemap-jobs.xml.gz": gzip.compress(sitemap("/jobs/8")),
+            f"{ROOT}/jobs/8": job_page(8),
+        }
+    )
+    got = await site.read(fake, ROOT, frozenset(), NOW)
+    assert [j.source_job_id for j in got.postings] == [f"{ROOT}/jobs/8"]
+    assert got.complete
+
+
+async def test_c2_a_sitemap_that_unpacks_too_big_makes_an_incomplete_read() -> None:
+    rows = sitemap("/jobs/9")
+    huge = rows.replace(b"</urlset>", b" " * (MAX_UNPACKED + 10) + b"</urlset>")
+    fake = FakeSite(
+        {
+            f"{ROOT}/robots.txt": f"Sitemap: {ROOT}/sitemap.xml.gz".encode(),
+            f"{ROOT}/sitemap.xml.gz": gzip.compress(huge),
+            f"{ROOT}/jobs/9": job_page(9),
+        }
+    )
+    got = await site.read(fake, ROOT, frozenset(), NOW)
+    assert [j.source_job_id for j in got.postings] == [f"{ROOT}/jobs/9"]
+    assert not got.complete  # nothing expires on a cut list
 
 
 async def test_c2_no_sitemap_or_no_job_pages_is_a_bad_read_not_an_empty_board() -> None:
