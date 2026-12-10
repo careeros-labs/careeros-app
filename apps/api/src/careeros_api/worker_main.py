@@ -382,8 +382,8 @@ def main() -> None:
     many.add_argument("--tier", default="normal", choices=sorted(service.READ_EVERY))
     find = commands.add_parser(
         "find-boards",
-        help="find the ATS boards (Greenhouse, Lever, Workable, SmartRecruiters, Ashby) of a JSON"
-        " list of company names",
+        help="find the boards (Greenhouse, Lever, Workable, SmartRecruiters, Ashby, Breezy, Gem)"
+        " of a JSON list of company names",
     )
     find.add_argument("path")
     find.add_argument("--out", help="write the board pack here instead of printing it")
