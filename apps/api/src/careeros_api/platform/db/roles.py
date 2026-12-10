@@ -46,7 +46,8 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
         "jobs": frozenset({"SELECT", "INSERT", "DELETE"}),
         "job_facts": frozenset({"SELECT", "INSERT"}),
         "sessions": frozenset({"SELECT", "INSERT"}),
-        "applications": frozenset({"SELECT", "INSERT"}),
+        # DELETE only for unsaving: a restrictive policy allows it in the "saved" stage only.
+        "applications": frozenset({"SELECT", "INSERT", "DELETE"}),
         "application_events": frozenset({"SELECT", "INSERT"}),
         # UPDATE is a column grant (not listed here): the round's fields, never its owner.
         "interview_rounds": frozenset({"SELECT", "INSERT", "DELETE"}),
