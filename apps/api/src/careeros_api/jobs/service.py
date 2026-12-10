@@ -13,7 +13,7 @@ from careeros_api import activity, sponsors
 from careeros_api.applications import MyApplication, my_applications
 from careeros_api.apply_source import service as apply_source
 from careeros_api.identity import Principal, jobs_visit_since, visit_jobs
-from careeros_api.jobs import capture, excludes, repo
+from careeros_api.jobs import capture, excludes, repo, requisitions
 from careeros_api.jobs.open_to_you import open_to_you
 from careeros_api.jobs.quality_score import opened_at, quality_score
 from careeros_api.jobs.repo import JobFilters
@@ -314,6 +314,12 @@ def job_card(
         else None
     )
     places = _value(facts.get("location"))
+    client = _fact(facts.get("end_client")) or _client_in(row.get("raw_text"))
+    if client and requisitions.norm_company(client["value"]) == requisitions.norm_company(
+        row["company_name"]
+    ):
+        client = {}  # the poster's own name is not its client
+    from_vendor = bool(row.get("from_mail") and row["from_mail"].get("vendors"))
     card = JobCard(
         id=row["id"],
         title=row["title"],
@@ -328,7 +334,8 @@ def job_card(
         tax_terms=tax_terms_fact(facts.get("tax_terms")),
         level=LevelFact(**_one_of(facts.get("level"), Level)),
         pay=pay_out(facts.get("pay")),
-        end_client=TextFact(**_fact(facts.get("end_client"))),
+        end_client=TextFact(**client),
+        end_client_unknown=(poster.get("value") in _MIDDLE or from_vendor) and not client,
         posted_at=row["posted_at"],
         first_seen_at=row["first_seen_at"],
         last_checked_at=row.get("last_seen_at"),
@@ -381,6 +388,18 @@ def _value(stored: Any) -> Any:
         return None
     value = stored.get("value")
     return None if value == "unknown" else value
+
+
+# Companies that place people at a client: their posting should name that client.
+_MIDDLE = {"staffing_agency", "prime_vendor", "implementation_partner", "consulting"}
+
+
+def _client_in(text: str | None) -> dict[str, Any]:
+    """The end client the posting names, read by code from its first 20,000 characters."""
+    said = requisitions.end_client_said((text or "")[:20_000])
+    if said is None:
+        return {}
+    return {"value": said[0], "quote": said[1], "source": "rules", "confidence": 0.9}
 
 
 def _fact(stored: Any) -> dict[str, Any]:

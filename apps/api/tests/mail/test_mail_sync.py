@@ -1122,9 +1122,9 @@ async def board_posting(ingest_pool: AsyncConnectionPool, company: str, text: st
     """One fictional public posting on the company's own board; returns its id."""
     # same shape as tests/mail/test_mail_inbox.py:posting
     key = f"zq{uuid7().hex[-10:]}"
-    job = RawJob(
-        key, "Java Developer", f"https://jobs.example.com/{key}", text, posted_at=datetime.now(UTC)
-    )
+    # Now, not the module's T: a slow run can pass T by more than the mails' "10 minutes ago".
+    now = datetime.now(UTC)
+    job = RawJob(key, "Java Developer", f"https://jobs.example.com/{key}", text, posted_at=now)
     async with scoped_tx(ingest_pool, user_id=None, workspace_id=None) as conn:
         company_id = await jobs_repo.ensure_company(conn, company)
         cur = await conn.execute(
@@ -1134,7 +1134,7 @@ async def board_posting(ingest_pool: AsyncConnectionPool, company: str, text: st
         )
         board = await cur.fetchone()
         assert board is not None
-        await jobs_repo.upsert_postings(conn, (board[0], company_id, f"lever-{key}"), [job], T)
+        await jobs_repo.upsert_postings(conn, (board[0], company_id, f"lever-{key}"), [job], now)
         cur = await conn.execute("SELECT id FROM jobs WHERE source_job_id = %s", (key,))
         row = await cur.fetchone()
     assert row is not None

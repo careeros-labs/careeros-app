@@ -22,7 +22,7 @@ export function WarningChips({ flags }: { flags: QualityFlagOut[] }) {
         return (
           <li
             key={`${flag.code}-${index}`}
-            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-caption font-medium ${chip}`}
+            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-small font-medium ${chip}`}
           >
             <Icon size={14} aria-hidden="true" className="shrink-0" />
             {word}: {flag.reason}

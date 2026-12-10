@@ -10,6 +10,7 @@ import {
   atsOf,
   detectField,
   planFill,
+  questionParts,
   questionKey,
   readForm,
   type FormField,
@@ -128,6 +129,12 @@ describe("the shared question map", () => {
     expect(key).toMatch(/^lever\|q_17\|[0-9a-f]{8}$/);
     expect(key).toBe(questionKey("lever", { ...question, label: "What should we call  YOU?" }));
     expect(key).not.toBe(questionKey("lever", { ...question, label: "Your nickname?" }));
+  });
+
+  it("co_app_14_question_parts_are_what_the_key_is_made_of", () => {
+    const { fieldPath, questionHash } = questionParts(question);
+    expect(fieldPath).toBe("q_17");
+    expect(questionKey("lever", question)).toBe(`lever|${fieldPath}|${questionHash}`);
   });
 
   it("co_app_14_a_map_never_unblocks_a_legal_question", () => {

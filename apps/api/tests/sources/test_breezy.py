@@ -152,6 +152,14 @@ async def test_a_spent_budget_keeps_the_rest_textless_for_the_next_read() -> Non
     got = await read(fake)
     assert [bool(job.text) for job in got.postings] == [True, False, False]
     assert got.complete is True
+    assert got.waiting
+
+
+async def test_a_budget_spent_before_any_text_does_not_hurry_back() -> None:
+    fake = FakeSite({LIST: listing(), f"{PAGE}aa11bb22cc33-data-engineer": ReadBudgetSpentError()})
+    got = await read(fake)
+    assert not any(job.text for job in got.postings)
+    assert not got.waiting
 
 
 async def test_a_slow_down_answer_on_a_job_page_fails_the_read() -> None:

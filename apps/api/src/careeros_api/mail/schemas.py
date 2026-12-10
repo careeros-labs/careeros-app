@@ -248,6 +248,10 @@ class MailMessageDetailOut(MailMessageOut):
         description="An interview mail whose time CareerOS could not read clearly: why, in plain"
         " words. CareerOS never guesses a time, so such a mail proposes no round. Null otherwise",
     )
+    end_client_unknown: bool = Field(
+        False,
+        description="A vendor requirement that names no end client: ask before any RTR (CO-RTR-03)",
+    )
 
 
 class MailDraftIn(BaseModel):
