@@ -17,8 +17,8 @@ reply waits in an outbox with an Undo window before Gmail sends it.
 
 from alembic import op
 
-revision = "0077"
-down_revision = "0076"
+revision = "0158"
+down_revision = "0157"
 
 SQL = """
 SET LOCAL lock_timeout = '5s';
