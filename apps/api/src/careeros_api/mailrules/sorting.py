@@ -56,25 +56,32 @@ _REJECTION = _rule(
     r"\b(?:(?:unable|not able|not be able|cannot|can[\u2019']t|won[\u2019']t|will not"
     r"|not in a position) to (?:extend|make|offer)\b[^.]{0,30}\b(?:offer|position|role|job)"
     r"|rescind\w* (?:the |your )?offer|not (?:to )?(?:be )?mov(?:e|ing) forward"
-    r"|(?:not|\w*n[\u2019']t) (?:be )?extend\w* (?:you )?an offer"
+    r"|(?:not|\w*n[\u2019']t) (?:to )?(?:be )?(?:extend|mak)\w* (?:you )?an offer"
     r"|(?:not|\w*n[\u2019']t|cannot|unable to) (?:to )?(?:be )?(?:mov|progress|proceed|continu|tak"
     r"|consider|pursu|advanc)\w* (?:with )?(?:your (?:application|candidacy|profile|submission)"
-    r" |you |it )?(?:forward|further|ahead)"
+    r" |you |it )?(?:for )?(?:forward|further|ahead)"
     r"|(?:not|\w*n[\u2019']t) (?:to )?(?:be )?(?:proceed|continu|progress|mov)\w* with your"
-    r" (?:application|candidacy|profile|submission)"
+    r" (?:application|candidacy|candidature|profile|submission)"
     r"|(?:not|\w*n[\u2019']t) (?:to )?(?:be )?(?:mov|invit)\w* (?:you )?to the (?:next|interview)"
     r"|decided to (?:move|proceed) (?:forward )?with other"
     r"|(?:mov\w*|proceed\w*|go|going|went|continu\w*|pursu\w*) (?:forward |ahead )?(?:with )?"
-    r"(?:other|another|a different|an internal) (?:candidates?|applicants?|finalists?)"
+    r"(?:other|another|a different|an internal) (?:candidates?|applicants?|finalists?"
+    r"|consultants?)"
     r"|(?:select\w*|chos\w*|hired?|offer\w*(?: the (?:role|position|job|post))?(?: to)?"
-    r"|an offer to) (?:other|another|a different|an internal) (?:candidates?|applicants?"
-    r"|finalists?)"
+    r"|an offer to) (?:(?:other|another|a different|an internal) (?:candidates?|applicants?"
+    r"|finalists?|consultants?)|an? (?:candidate|applicant|consultant) (?:with|whose|who)\b)"
     r"|(?:position|role|requisition) (?:has (?:now )?been|was) (?:filled|cancel+ed|closed)"
     r"|filled the (?:role|position)|no longer (?:under consideration|hiring for)"
     r"|not (?:been )?selected for (?:this|the) (?:role|position|job|post)"
+    r"|(?:not|n[\u2019']t) (?:been )?short-?listed"
     r"|regret to (?:inform|tell) you(?: that)? (?:we (?:have |are |will |were )?(?:not|n[\u2019']t"
     r"|unable|decided|chosen|selected)|you (?:have |were )?not|the (?:position|role))"
     r"|passed on your (?:profile|application|candidacy)"
+    # A vendor passes on the client's no: "the client rejected the profile", "not a fit".
+    r"|client (?:has )?(?:rejected|declined) (?:the |your )?(?:profile|resume|candidate)"
+    r"|(?:profile|resume|submission) (?:has been |was |got |is )?rejected"
+    r"|feedback:? (?:is )?(?:that )?(?:you are |you[\u2019']re )?not (?:a |the )?"
+    r"(?:right |good )?fit"
     r"|(?:go|going|gone|went) in (?:a )?(?:different|another) direction|not (?:to )?invite you)"
 )
 _OFFER = _rule(
@@ -84,7 +91,12 @@ _OFFER = _rule(
     r"|(?:written|verbal|conditional|tentative|revised|employment) offer"
     r"|offer (?:details|packet)|your offer (?:is|from)"
     r"|selected (?:you )?for the (?:[\w.+#-]+ ){0,5}(?:position|role|job)"
-    r"|(?:confirmed|approved) your selection)\b"
+    r"|(?:confirmed|approved) your selection"
+    # Short offers: "we want you, offer coming", "client selected you", "they're offering $88/hr".
+    r"|we want you(?=[.!])|offer (?:is )?coming|(?:client|they|team|manager) (?:has |have )?"
+    r"selected you\b(?! for (?:an?|the) (?:[\w-]+ ){0,2}(?:interview|call|round|test|assessment))"
+    r"|(?:they[\u2019']re|they are) offering (?:you )?\$|client is offering you"
+    r"|reply (?:with )?\W?i accept)\b"
 )
 _ASSESSMENT = _rule(
     r"\b(?:online assessment|coding (?:challenge|assessment|test|exercise)|take[- ]home"
@@ -111,7 +123,16 @@ _INTERVIEW = _rule(
 _CONFIRMATION = _rule(
     r"\b(?:thank(?:s| you) for (?:applying|your application|submitting)|application (?:was |has"
     r" been )?(?:received|submitted)|received your application|your application\b[^.]{0,80}"
-    r"\b(?:was|has been) (?:successfully )?(?:received|submitted))"
+    r"\b(?:was|has been) (?:successfully )?(?:received|submitted)"
+    # A vendor sent the profile on: "I have submitted your profile to the client".
+    r"|(?:submitted|forwarded) (?:your (?:profile|resume|candidacy)|you) to (?:the |my |our )?"
+    r"(?:end[- ])?client|(?:profile|resume) (?:has been|was) (?:submitted|forwarded) to (?:the |my"
+    r" |our )?(?:end[- ])?client)"
+)
+# A receipt that explains the steps ahead names interviews without arranging one.
+_PROCESS = _rule(
+    r"\b(?:what to expect|(?:our|the|hiring|interview) process\b|next steps? (?:are|include)"
+    r"|how it works|(?:usually|typically) (?:includes?|involves?|consists?))"
 )
 _VENDOR = _rule(
     r"\b(?:c2c|corp[- ]to[- ]corp|w-?2 only|implementation partner|end[- ]client|prime vendor)\b"
@@ -251,6 +272,13 @@ def _after_documents(
 ) -> Sorted:
     for category, reason, pattern in _AFTER_DOCUMENTS:
         if evidence := _stated(pattern, deciding, body):
+            if (
+                pattern is _INTERVIEW
+                and (receipt := _stated(_CONFIRMATION, deciding, body))
+                and _find(_PROCESS, subject, body)
+                and not _stated(_SCHEDULING, deciding, body)
+            ):
+                return Sorted("confirmation", "Confirms that an application arrived.", receipt)
             return Sorted(category, reason, evidence)
     return _fallback(message, subject, body, address)
 

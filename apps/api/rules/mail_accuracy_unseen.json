@@ -3,26 +3,26 @@
  "categories": {
   "confirmation": {
    "mails": 37,
-   "caught": 22,
-   "called": 23,
+   "caught": 24,
+   "called": 25,
    "unsure": 8,
-   "lower_bound": 0.79,
+   "lower_bound": 0.805,
    "needed": 0.8
   },
   "recruiter_outreach": {
    "mails": 27,
    "caught": 27,
-   "called": 103,
+   "called": 96,
    "unsure": 0,
-   "lower_bound": 0.187,
+   "lower_bound": 0.201,
    "needed": null
   },
   "interview": {
    "mails": 37,
    "caught": 22,
-   "called": 26,
+   "called": 24,
    "unsure": 3,
-   "lower_bound": 0.665,
+   "lower_bound": 0.742,
    "needed": 0.8
   },
   "assessment": {
@@ -43,18 +43,18 @@
   },
   "rejection": {
    "mails": 47,
-   "caught": 24,
-   "called": 24,
+   "caught": 28,
+   "called": 28,
    "unsure": 3,
-   "lower_bound": 0.862,
+   "lower_bound": 0.879,
    "needed": 0.9
   },
   "offer": {
    "mails": 37,
-   "caught": 22,
-   "called": 23,
+   "caught": 26,
+   "called": 26,
    "unsure": 1,
-   "lower_bound": 0.79,
+   "lower_bound": 0.871,
    "needed": 0.8
   },
   "otp": {
