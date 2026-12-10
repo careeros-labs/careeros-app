@@ -161,10 +161,10 @@ async def test_h7_another_workspaces_private_job_is_never_shown(
     with psycopg.connect(admin_db, autocommit=True) as conn:
         row = conn.execute(
             "INSERT INTO jobs (source, source_job_id, url, title, raw_text, raw_json, content_hash,"
-            " first_seen_at, last_seen_at, owner_workspace_id)"
-            " VALUES ('paste', %s, 'https://x.example', %s, 't', '{}', '\\x00', now(), now(), %s)"
-            " RETURNING id",
-            (marker, f"Pasted {marker}", world.meera.workspace_id),
+            " first_seen_at, last_seen_at, owner_workspace_id, captured_by)"
+            " VALUES ('paste', %s, 'https://x.example', %s, 't', '{}', '\\x00', now(), now(), %s,"
+            " %s) RETURNING id",
+            (marker, f"Pasted {marker}", world.meera.workspace_id, world.meera.user_id),
         ).fetchone()
     assert row is not None
     private_id: UUID = row[0]

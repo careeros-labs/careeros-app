@@ -4,17 +4,27 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query, Request, Response
 from psycopg_pool import AsyncConnectionPool
 
-from careeros_api.identity import Principal, signed_in, signed_in_write_or_token
+from careeros_api.identity import (
+    Principal,
+    signed_in,
+    signed_in_write,
+    signed_in_write_or_token,
+)
 from careeros_api.jobs import service
-from careeros_api.jobs.repo import JobFilters
+from careeros_api.jobs.repo import JobFilters, JobSort
 from careeros_api.jobs.schemas import (
+    COUNT_CAP,
     EmploymentType,
     JobCaptureIn,
     JobCard,
     JobDetail,
     JobSearchOut,
+    JobsVisitOut,
     Level,
+    PassedJobsOut,
+    PassIn,
     PostedWithin,
+    Since,
     TaxTerm,
     Workplace,
 )
@@ -28,6 +38,7 @@ router = APIRouter(
 )
 
 SignedIn = Annotated[Principal, Depends(signed_in)]
+Writer = Annotated[Principal, Depends(signed_in_write)]
 # The browser extension sends the job page you are on with its token (scope jobs:save).
 Saver = Annotated[Principal, Depends(signed_in_write_or_token("jobs:save"))]
 
@@ -60,6 +71,39 @@ async def search_jobs(
     watched: Annotated[
         bool, Query(description="Only jobs that match a company or skill you watch")
     ] = False,
+    include_passed: Annotated[
+        bool, Query(description="Also jobs you passed (said are not for you)")
+    ] = False,
+    sponsors_visa: Annotated[bool, Query(description="The job says it sponsors visas")] = False,
+    no_citizenship_required: Annotated[
+        bool,
+        Query(
+            description="Leave out jobs that say US citizens only (citizen-or-green-card and"
+            " US-person jobs stay)"
+        ),
+    ] = False,
+    hide_staffing: Annotated[
+        bool, Query(description="Hide jobs posted by staffing agencies and vendors")
+    ] = False,
+    hide_ghost: Annotated[
+        bool, Query(description="Hide likely ghost jobs (talent pools, general applications)")
+    ] = False,
+    hide_applied: Annotated[bool, Query(description="Hide jobs you already applied to")] = False,
+    since: Annotated[
+        Since | None,
+        Query(
+            description="last_visit: only jobs first seen after you last looked at the jobs list"
+            " before this visit (the `since` of visitJobs); none on a first visit."
+        ),
+    ] = None,
+    sort: Annotated[
+        JobSort,
+        Query(
+            description="newest (the default): newest first. quality: best job quality first"
+            " (JobCard.quality.score), then newest, among the newest"
+            f" {COUNT_CAP:,} jobs that match; a page link from one sort does not work in the other."
+        ),
+    ] = "newest",
     limit: Annotated[int, Query(ge=1, le=100)] = 25,
     cursor: Annotated[str | None, Query(max_length=300)] = None,
 ) -> JobSearchOut:
@@ -72,8 +116,31 @@ async def search_jobs(
         level=tuple(level or ()),
         posted_within_days=int(posted_within) if posted_within else None,
         only_watched=watched,
+        include_passed=include_passed,
+        sponsors_visa=sponsors_visa,
+        no_citizenship_required=no_citizenship_required,
+        hide_staffing=hide_staffing,
+        hide_ghost=hide_ghost,
+        hide_applied=hide_applied,
     )
-    return await service.search(_pool(request), request.app.state.kek, who, filters, cursor, limit)
+    return await service.search(
+        _pool(request),
+        request.app.state.kek,
+        who,
+        filters,
+        cursor,
+        limit,
+        since == "last_visit",
+        sort,
+    )
+
+
+@router.post("/visit", operation_id="visitJobs")
+async def visit_jobs(request: Request, who: Writer) -> JobsVisitOut:
+    """Call when the person opens the jobs list. Opening it again within 30 minutes is the same
+    visit, so `since` stays the same and the "New" marks stay. A job is new when its
+    first_seen_at is later than `since`; searchJobs with since=last_visit lists only those."""
+    return await service.visit(_pool(request), who)
 
 
 @router.post(
@@ -105,6 +172,30 @@ async def capture_job(
     card, created = await service.capture_job(_pool(request), request.app.state.kek, who, body)
     response.status_code = 201 if created else 200
     return card
+
+
+@router.get("/passed", operation_id="listPassedJobs")
+async def list_passed_jobs(
+    request: Request,
+    who: SignedIn,
+    limit: Annotated[int, Query(ge=1, le=100)] = 25,
+    cursor: Annotated[str | None, Query(max_length=300)] = None,
+) -> PassedJobsOut:
+    """Jobs you said are not for you, open or closed, the latest first. Undo with unpassJob."""
+    return await service.passed(_pool(request), request.app.state.kek, who, cursor, limit)
+
+
+@router.post("/{job_id}/pass", operation_id="passJob", status_code=204)
+async def pass_job(job_id: UUID, body: PassIn, request: Request, who: Writer) -> None:
+    """Say a job is not for you, with an optional reason and a short note. Search and Today then
+    hide it from you (only you); the job itself stays. Passing again replaces the reason."""
+    await service.pass_job(_pool(request), who, job_id, body)
+
+
+@router.delete("/{job_id}/pass", operation_id="unpassJob", status_code=204)
+async def unpass_job(job_id: UUID, request: Request, who: Writer) -> None:
+    """Undo a pass. 204 also when the job was not passed; 404 when you cannot see the job."""
+    await service.undo_pass(_pool(request), who, job_id)
 
 
 @router.get("/{job_id}", operation_id="getJob")

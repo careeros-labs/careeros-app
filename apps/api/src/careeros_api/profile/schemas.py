@@ -15,6 +15,7 @@ from pydantic import (
 from careeros_api.jobs.schemas import EmploymentType, PayPeriod, TaxTerm
 from careeros_api.matching.eligibility import WorkStatus
 from careeros_api.matching.fit import LADDER, LadderLevel
+from careeros_api.platform.sensitive import NoSensitive
 
 Short = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
 # CO-PROF-05: a 4-step scale, not a yes/no.
@@ -109,6 +110,14 @@ class ResumeOut(BaseModel):
     already_uploaded: bool = False  # the same file was uploaded before; this is that earlier copy
 
 
+class ResumeWarning(BaseModel):
+    """Something in the person's own files a recruiter may read as dishonest. Only a warning."""
+
+    kind: Literal["hidden_text", "dates_differ"]
+    resume_id: UUID | None  # the upload it is about; null when it compares two files
+    message: str
+
+
 class ResumeLine(BaseModel):
     n: int
     text: str
@@ -116,6 +125,60 @@ class ResumeLine(BaseModel):
 
 class ResumeLinesOut(BaseModel):
     lines: list[ResumeLine]
+
+
+class EngagementText(BaseModel):
+    value: str  # exactly as the resume writes it
+    line: int  # the resume line it is copied from
+
+
+EngagementTax = Literal["w2", "c2c", "1099"]
+EngagementName = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200), NoSensitive
+]
+
+
+class EngagementTaxType(BaseModel):
+    value: EngagementTax
+    line: int
+
+
+class EngagementIn(BaseModel):
+    """What the person confirms for one experience entry; null = they leave it out."""
+
+    model_config = ConfigDict(extra="forbid")
+    employer_of_record: EngagementName | None = None
+    client: EngagementName | None = None
+    vendor: EngagementName | None = None
+    implementation_partner: EngagementName | None = None
+    tax_type: EngagementTax | None = None
+    environment_tools: Annotated[list[EngagementName], Field(max_length=50)] = []
+
+
+class EngagementConfirmedOut(EngagementIn):
+    version: int
+    confirmed_at: datetime
+
+
+class ResumeEngagementOut(BaseModel):
+    """One experience entry's contractor fields, read by rules from its lines (CO-PARSE-02). A
+    draft: the person confirms or fixes each value; null = the resume does not say it for sure.
+    The employer of record is only read where the resume names one, never guessed from a vendor."""
+
+    line: int  # the line that starts the entry
+    employer_of_record: EngagementText | None
+    client: EngagementText | None
+    vendor: EngagementText | None
+    implementation_partner: EngagementText | None
+    tax_type: EngagementTaxType | None
+    environment_tools: list[EngagementText]  # mentioned, not proven (CO-PARSE-05)
+    # What the person confirmed for this entry; it wins over the draft above. null = not yet.
+    confirmed: EngagementConfirmedOut | None = None
+
+
+class ResumeEngagementsOut(BaseModel):
+    # Entries that name a contractor field, and entries the person confirmed, by line.
+    items: list[ResumeEngagementOut]
 
 
 Phone = Annotated[
@@ -222,6 +285,10 @@ class FormQuestion(BaseModel):
 class MatchIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     questions: Annotated[list[FormQuestion], Field(min_length=1, max_length=200)]
+    job_id: UUID | None = Field(
+        default=None,
+        description='The job this form is for: "How did you hear" is then answered from its source',
+    )
 
 
 class MatchItem(BaseModel):
@@ -238,6 +305,15 @@ class MatchItem(BaseModel):
     reason: (
         Literal["unknown_question", "never_filled", "no_saved_answer", "no_matching_option"] | None
     )
+    # CO-ANS-09: a saved legal answer the person has not confirmed for 90 days (or since a new
+    # work status); it is not used until they tap "still true" (confirmLegalCore).
+    needs_reconfirm: bool = False
+
+
+class LegalReconfirmOut(BaseModel):
+    """The legal facts waiting for "still true", as plain questions; empty when all are fresh."""
+
+    items: list[str]
 
 
 class MatchOut(BaseModel):

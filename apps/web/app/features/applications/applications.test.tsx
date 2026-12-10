@@ -114,6 +114,28 @@ describe("Applications", () => {
     );
   });
 
+  it("Closed says calmly that a no or silence is normal when one is there", async () => {
+    listReturns(applicationPage([makeApplication({ stage: "rejected" })]));
+    open("/applications?tab=closed");
+
+    expect(
+      await screen.findByText(
+        "Silence or a no is normal, not a verdict. Many good applications get no answer.",
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("link", { name: "Find the next good match" }).getAttribute("href"),
+    ).toBe("/jobs");
+  });
+
+  it("Closed has no calm line when only accepted or withdrawn jobs are there", async () => {
+    listReturns(applicationPage([makeApplication({ stage: "withdrawn" })]));
+    open("/applications?tab=closed");
+
+    await screen.findByRole("table");
+    expect(screen.queryByText(/Silence or a no is normal/)).toBeNull();
+  });
+
   it("stage change moves the row at once and shows Moved to … · Undo", async () => {
     listReturns(applicationPage([ravisJob]));
     const sent = patchAnswers(200);

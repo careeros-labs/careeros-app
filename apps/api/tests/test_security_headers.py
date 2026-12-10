@@ -7,7 +7,7 @@ from fastapi import FastAPI, Response
 from fastapi.testclient import TestClient
 
 from careeros_api import main
-from careeros_api.security_headers import SecurityHeaders
+from careeros_api.security_headers import SecurityHeaders, cache_rule
 from careeros_api.settings import Settings
 
 INLINE_SCRIPT = "window.__reactRouterContext = {};"
@@ -20,9 +20,9 @@ RULES = (
     "base-uri 'none'",
     "form-action 'self'",
     "object-src 'none'",
-    # No page code may write HTML or script URLs into the DOM; we have no Trusted Types policy yet.
+    # No page code may write HTML or script URLs into the DOM; the one policy allows only /sw.js.
     "require-trusted-types-for 'script'",
-    "trusted-types 'none'",
+    "trusted-types service-worker",
 )
 PAGES = ("/", "/jobs/123", "/api/v1/health", "/api/v1/nope", "/assets/app.js", "/assets/nope.js")
 
@@ -94,6 +94,9 @@ def test_cache_rules(client: TestClient) -> None:
     assert cache("/assets/nope.js") == "no-cache"  # a missing file is never cached for a year
     assert cache("/") == "no-cache"
     assert cache("/jobs/123") == "no-cache"
+    # The service worker and the install files: a new deploy must reach people at once.
+    for path in ("/sw.js", "/manifest.webmanifest", "/offline.html"):
+        assert cache_rule(path, 200) == "no-cache", path
 
 
 def test_the_real_app_sends_the_headers() -> None:

@@ -16,21 +16,37 @@ from typing import Any
 from uuid import UUID
 
 import httpx2
+from psycopg import sql
 from psycopg_pool import AsyncConnectionPool
 
 from careeros_api.account import repo
-from careeros_api.account.schemas import DeletionOut, ExportOut, ExportStatus
+from careeros_api.account.schemas import (
+    DataCount,
+    DataCountsOut,
+    DeletionOut,
+    ExportOut,
+    ExportStatus,
+)
+from careeros_api.activity import export_activity
 from careeros_api.applications import ListFilters, list_applications, list_views, timeline
 from careeros_api.autopilot import get_settings as autopilot_settings
 from careeros_api.autopilot import list_runs as autopilot_runs
 from careeros_api.calls import every_call
+from careeros_api.channels.service import export_plans
 from careeros_api.contacts import list_people
+from careeros_api.events.service import export_events
+from careeros_api.evidence.case_studies import export_case_studies
+from careeros_api.evidence.service import export_evidence
 from careeros_api.followups import get_waits
 from careeros_api.identity import Principal, account_of
 from careeros_api.interviews import rounds_of_application
+from careeros_api.jobs.excludes import export_excludes
 from careeros_api.jobs.saved import list_searches
 from careeros_api.journal import list_entries
+from careeros_api.live import publish
 from careeros_api.mail import revoke_grant
+from careeros_api.mail.export import export_mail
+from careeros_api.offers.export import export_money
 from careeros_api.plan import stored_plan
 from careeros_api.platform import crypto
 from careeros_api.platform.crypto import Kek
@@ -38,13 +54,19 @@ from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.errors import AppError, NotFoundError
 from careeros_api.platform.pagination import MAX_LIMIT
 from careeros_api.profile import (
+    export_engagements,
     get_contact,
     get_preferences,
     list_profiles,
     list_resumes,
     resume_lines,
 )
+from careeros_api.receipts.service import export_receipts
 from careeros_api.referrals import every_referral
+from careeros_api.roles.briefs import export_briefs
+from careeros_api.signals.service import export_signals
+from careeros_api.status import clocks as work_permits
+from careeros_api.tailor.export import export_tailoring
 from careeros_api.watches import list_watches
 
 EXPORT_LIFETIME = timedelta(hours=24)
@@ -53,6 +75,60 @@ EXPORT_GIVE_UP = timedelta(days=1)
 # Sending all data out and deleting the account need a sign-in this recent (book api.md §3.3).
 RECENT_SIGN_IN = timedelta(minutes=10)
 FORMAT = "careeros-export-1"
+# Every table whose rows reach the export, and the section they appear in. A test fails when a
+# table with a person's rows is neither here nor in its NOT_EXPORTED list.
+EXPORTED = {
+    "profiles": "profiles",
+    "profile_facts": "profiles",
+    "resumes": "resumes",
+    "applications": "applications",
+    "application_events": "applications",
+    "interview_rounds": "applications",
+    "saved_searches": "saved_searches",
+    "consents": "consents",
+    "jobs": "captured_jobs",
+    "follow_up_settings": "follow_up_settings",
+    "rtr_records": "money.rtrs",
+    "vendor_records": "money.vendors",
+    "offers": "money.offers",
+    "contracts": "money.contracts",
+    "contract_extensions": "money.contracts",
+    "timesheets": "money.contracts",
+    "invoices": "money.invoices",
+    "status_dates": "work_permits",
+    "status_unemployment": "work_permits",
+    "application_receipts": "receipts",
+    "channel_plans": "channel_plans",
+    "evidence": "evidence",
+    "resume_engagements": "resume_engagements",
+    "case_studies": "case_studies",
+    "project_briefs": "project_briefs",
+    "hiring_signals": "hiring_signals",
+    "search_excludes": "search_excludes",
+    "events": "events",
+    "mail_accounts": "mail.mailbox",
+    "mail_messages": "mail.messages",
+    "mail_job_sources": "mail.job_sources",
+    "mail_suggestions": "mail.suggestions",
+    "autopilot_settings": "autopilot.settings",
+    "autopilot_runs": "autopilot.runs",
+    "passed_jobs": "passed_jobs",
+    "tailor_runs": "tailoring.runs",
+    "documents": "tailoring.documents",
+    "document_changes": "tailoring.documents",
+    "resume_pins": "tailoring.pins",
+    "action_events": "activity",
+    "plans": "plan",
+    "application_views": "application_views",
+    "watches": "watches",
+    "contacts": "contacts",
+    "contact_applications": "contacts",
+    "calls": "calls",
+    "call_applications": "calls",
+    "promises": "calls",
+    "referral_asks": "referrals",
+    "journal_entries": "journal",
+}
 
 
 class ReauthRequiredError(AppError):
@@ -112,7 +188,9 @@ async def store_export(
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         dek = await crypto.data_key(conn, kek, who.user_id)
         sealed = crypto.seal(dek, body, _export_ad(who, export_id))
-        await repo.finish_export(conn, export_id, sealed, EXPORT_LIFETIME)
+        if await repo.finish_export(conn, export_id, sealed, EXPORT_LIFETIME):
+            done = {"task_id": str(export_id), "state": "succeeded"}
+            await publish(conn, who.workspace_id, who.user_id, "task.done", done)
 
 
 async def build_export(pool: AsyncConnectionPool, kek: Kek, who: Principal, now: datetime) -> bytes:
@@ -121,6 +199,7 @@ async def build_export(pool: AsyncConnectionPool, kek: Kek, who: Principal, now:
         email, name = await account_of(conn, who.user_id)
         consents = await repo.consents(conn, who.user_id)
         captured = await repo.captured_jobs(conn, who.workspace_id)
+        passed = await repo.passed_jobs(conn, who.workspace_id, who.user_id)
     profiles = []
     for profile in await list_profiles(pool, who):
         preferences = await get_preferences(pool, kek, who, profile.id)
@@ -156,6 +235,21 @@ async def build_export(pool: AsyncConnectionPool, kek: Kek, who: Principal, now:
         "referrals": [r.model_dump(mode="json") for r in await every_referral(pool, kek, who)],
         "journal": await _journal(pool, kek, who),
         "plan": await stored_plan(pool, who),
+        "passed_jobs": passed,
+        "tailoring": await export_tailoring(pool, kek, who),
+        "money": await export_money(pool, kek, who),
+        "work_permits": (await work_permits.status(pool, kek, who)).model_dump(mode="json"),
+        "receipts": await export_receipts(pool, kek, who),
+        "channel_plans": await export_plans(pool, who),
+        "evidence": await export_evidence(pool, kek, who),
+        "resume_engagements": await export_engagements(pool, kek, who),
+        "case_studies": await export_case_studies(pool, kek, who),
+        "project_briefs": await export_briefs(pool, who),
+        "hiring_signals": await export_signals(pool, who),
+        "search_excludes": await export_excludes(pool, who),
+        "events": await export_events(pool, who),
+        "mail": await export_mail(pool, kek, who),
+        "activity": await export_activity(pool, who),
     }
     return json.dumps(data, ensure_ascii=False, indent=2, default=_plain).encode()
 
@@ -275,3 +369,37 @@ async def erase_account(
         if not await repo.erase(conn, deletion_id):
             raise RuntimeError("account_erase refused a request that was due")
     return True
+
+
+# CO-UX-11: what a delete takes with it, in the person's words. (key, one, many); a fixed order.
+COUNTED = (
+    ("applications", "application", "applications"),
+    ("interview_rounds", "interview round", "interview rounds"),
+    ("resumes", "resume", "resumes"),
+    ("mail_messages", "kept job email", "kept job emails"),
+    ("evidence", "story", "stories"),
+    ("case_studies", "case study", "case studies"),
+    ("saved_searches", "saved search", "saved searches"),
+    ("offers", "offer", "offers"),
+    ("contracts", "contract", "contracts"),
+    ("rtr_records", "RTR record", "RTR records"),
+)
+
+
+async def data_counts(pool: AsyncConnectionPool, who: Principal) -> DataCountsOut:
+    """One count per kind, of this person's own rows only."""
+    one = sql.SQL("(SELECT count(*) FROM {} WHERE workspace_id = %s AND user_id = %s)")
+    query = sql.SQL("SELECT {}").format(
+        sql.SQL(", ").join(one.format(sql.Identifier(key)) for key, _, _ in COUNTED)
+    )
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        cur = await conn.execute(query, [who.workspace_id, who.user_id] * len(COUNTED))
+        row = await cur.fetchone()
+    counts = row or (0,) * len(COUNTED)
+    return DataCountsOut(
+        items=[
+            DataCount(key=key, label=single if n == 1 else many, count=n)
+            for (key, single, many), n in zip(COUNTED, counts, strict=True)
+            if n
+        ]
+    )

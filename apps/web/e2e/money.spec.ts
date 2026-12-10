@@ -101,3 +101,30 @@ test("Ravi bills a contract and marks the invoice sent", async ({ page }) => {
   await expect(page.getByRole("table", { name: "Money by month" })).toBeVisible();
   await expectNoSeriousAccessibilityProblems(page);
 });
+
+test("Ravi fills in a rate on his profile, then copies his submit card", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/money?tab=card");
+  await page.getByRole("link", { name: "Fill in your profile" }).click();
+  await page.getByRole("textbox", { name: "C2C lowest pay" }).fill("65");
+  await page.getByRole("combobox", { name: "C2C pay per" }).selectOption("hour");
+  await page.getByRole("button", { name: "Save preferences" }).click();
+  await expect(page.getByText("Saved. Jobs now show how well they fit you.")).toBeVisible();
+
+  await page.goBack();
+  const card = page.getByRole("region", { name: "Your submit card" });
+  await expect(card).not.toContainText("Rate");
+  await page.getByRole("checkbox", { name: "Show a rate on this card" }).check();
+  await page.getByRole("textbox", { name: "C2C rate (USD per hour)" }).fill("80");
+  await expect(card).toContainText("Rate: $80/hr C2C");
+  await page.getByRole("button", { name: "Add a W2 estimate" }).click();
+  await expect(card).toContainText("/hr W2 (estimate from my C2C rate)");
+  await expect(page.getByRole("button", { name: "Copy card" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Download .txt" })).toBeEnabled();
+  await page.getByLabel("Who is this card for? (vendor or recruiter)").fill("Apex Staffing");
+  await page.getByRole("button", { name: "Copy card" }).click();
+  const shared = page.getByRole("region", { name: "Shared with" });
+  await expect(shared).toContainText("Apex Staffing");
+  await expect(shared).toContainText("copied");
+  await expectNoSeriousAccessibilityProblems(page);
+});

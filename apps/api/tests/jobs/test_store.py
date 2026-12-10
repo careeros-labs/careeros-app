@@ -121,11 +121,11 @@ async def test_nfr_09_private_jobs_stay_in_their_workspace(
     with psycopg.connect(admin_db, autocommit=True) as conn:
         private = conn.execute(
             "INSERT INTO jobs (source, source_job_id, url, title, raw_text, raw_json, content_hash,"
-            " first_seen_at, last_seen_at, owner_workspace_id)"
+            " first_seen_at, last_seen_at, owner_workspace_id, captured_by)"
             " VALUES (%s, 'pasted-1', 'https://x.example/1', 'Pasted', 't', '{}', '\\x00',"
-            " now(), now(), %s)"
+            " now(), now(), %s, %s)"
             " RETURNING id",
-            (board[2], world.ravi.workspace_id),
+            (board[2], world.ravi.workspace_id, world.ravi.user_id),
         ).fetchone()
         assert private is not None
         conn.execute(
@@ -168,3 +168,46 @@ async def test_nfr_09_ingest_cannot_write_private_jobs_and_the_app_cannot_write_
             app_pool, user_id=world.ravi.user_id, workspace_id=world.ravi.workspace_id
         ) as conn:
             await conn.execute(insert, (None,))
+
+
+async def test_c2_a_feed_job_is_saved_under_its_own_employer(
+    ingest_pool: AsyncConnectionPool, admin_db: str
+) -> None:
+    board = await new_board(ingest_pool)
+    marker = board[2]
+    mixed = [
+        RawJob("1", "Data Engineer", "https://x.example.com/1", "SQL.", company=f"Meera {marker}"),
+        posting("2"),  # no employer of its own: the board's company
+    ]
+    await save(ingest_pool, board, mixed, T0)
+    employer = f"Arjun Co {marker}"
+    moved = RawJob("1", "Data Engineer", "https://x.example.com/1", "SQL.", company=employer)
+    await save(ingest_pool, board, [moved], T0 + timedelta(hours=1))
+    with psycopg.connect(admin_db) as conn:
+        rows = conn.execute(
+            "SELECT j.source_job_id, c.name, f.facts->'poster_kind'->>'value' FROM jobs j"
+            " JOIN companies c ON c.id = j.company_id LEFT JOIN job_facts f ON f.job_id = j.id"
+            " WHERE j.source = %s ORDER BY j.source_job_id",
+            (marker,),
+        ).fetchall()
+    # A feed only names the employer: that is no proof the employer posted it itself.
+    assert rows == [
+        ("1", f"Arjun Co {marker}", "unknown"),
+        ("2", f"Example Bank {marker}", "employer"),
+    ]
+
+
+async def test_c2_a_reader_can_be_told_only_the_stored_jobs_still_open(
+    ingest_pool: AsyncConnectionPool, admin_db: str
+) -> None:
+    board = await new_board(ingest_pool)
+    await save(ingest_pool, board, [posting("1"), posting("2")], T0)
+    with psycopg.connect(admin_db) as conn:
+        conn.execute(
+            "UPDATE jobs SET status = 'expired' WHERE source = %s AND source_job_id = '2'",
+            (board[2],),
+        )
+    async with scoped_tx(ingest_pool, user_id=None, workspace_id=None) as conn:
+        every = await repo.board_job_ids(conn, board[0])
+        still_open = await repo.board_job_ids(conn, board[0], open_only=True)
+    assert (every, still_open) == (frozenset({"1", "2"}), frozenset({"1"}))

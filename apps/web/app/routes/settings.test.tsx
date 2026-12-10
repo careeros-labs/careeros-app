@@ -1,12 +1,12 @@
-import type { MailStatusOut } from "@careeros/api-client";
-import { fireEvent, screen, within } from "@testing-library/react";
+import type { MailStatusOut, UsageOut } from "@careeros/api-client";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { letterKeysOn } from "../lib/letter-keys";
 import { resetGap, storedGap } from "../lib/rate-gap";
 import { SOURCES } from "../mocks/sources";
-import { NO_MAILBOX, renderScreens, server } from "../mocks/test-server";
+import { NO_MAILBOX, NO_AI_USE, renderScreens, server } from "../mocks/test-server";
 import Settings from "./settings";
 
 function open(path = "/settings") {
@@ -228,6 +228,11 @@ describe("Mail", () => {
     const deletes: string[] = [];
     server.use(
       http.get("/api/v1/mail/status", () => HttpResponse.json(status)),
+      http.get("/api/v1/me/data-counts", () =>
+        HttpResponse.json({
+          items: [{ key: "mail_messages", label: "kept job emails", count: 312 }],
+        }),
+      ),
       http.delete("/api/v1/mail", ({ request }) => {
         deletes.push(new URL(request.url).search);
         status = { ...NO_MAILBOX, can_connect: true };
@@ -247,9 +252,16 @@ describe("Mail", () => {
     fireEvent.click(
       within(section).getByRole("checkbox", { name: "Also delete the mail data CareerOS kept" }),
     );
+    expect(
+      await within(section).findByText(
+        "This deletes 312 kept job emails and the jobs that came only from them.",
+      ),
+    ).toBeTruthy();
     fireEvent.click(within(section).getByRole("button", { name: "Yes, disconnect" }));
 
-    expect(await within(section).findByRole("button", { name: "Connect Gmail" })).toBeTruthy();
+    const connect = await within(section).findByRole("button", { name: "Connect Gmail" });
+    // The buttons just used are gone: the focus moves to the new main button, not the page.
+    expect(document.activeElement).toBe(connect);
     expect(deletes).toEqual(["?delete_data=true"]);
   });
 
@@ -261,6 +273,7 @@ describe("Mail", () => {
           ...CONNECTED,
           last_sync_at: new Date(Date.now() - 5.5 * 60_000).toISOString(),
           counts: { messages: 4, jobs: 3, by_category: [] },
+          unknown_share: 0.25,
         }),
       ),
       http.post("/api/v1/mail/sync", () => {
@@ -272,6 +285,7 @@ describe("Mail", () => {
     const section = await screen.findByRole("region", { name: "Mail" });
     expect(await within(section).findByText(/Last read 5 min ago/)).toBeTruthy();
     expect(section.textContent).toMatch(/3 jobs from 4 job mails/);
+    expect(within(section).getByText("25% of kept mail could not be sorted.")).toBeTruthy();
 
     fireEvent.click(within(section).getByRole("button", { name: "Sync now" }));
 
@@ -367,6 +381,164 @@ describe("Mail", () => {
     expect(sent).toEqual([{ paused: true }, { paused: false }]);
   });
 
+  it("moves stages by mail only after the person turns it on", async () => {
+    let status: MailStatusOut = CONNECTED;
+    const sent: unknown[] = [];
+    server.use(
+      http.get("/api/v1/mail/status", () => HttpResponse.json(status)),
+      http.patch("/api/v1/mail", async ({ request }) => {
+        const body = (await request.json()) as { auto_move: boolean };
+        sent.push(body);
+        status = { ...status, auto_move: body.auto_move };
+        return HttpResponse.json(status);
+      }),
+    );
+    open();
+    const section = await screen.findByRole("region", { name: "Mail" });
+    const auto = await within(section).findByRole("checkbox", {
+      name: "Move stages automatically when sure",
+    });
+    expect((auto as HTMLInputElement).checked).toBe(false);
+    expect(
+      within(section).getByText(/Moves only sure, forward steps; you can Undo for 30 days\./),
+    ).toBeTruthy();
+
+    fireEvent.click(auto);
+
+    await waitFor(() => expect(sent).toEqual([{ auto_move: true }]));
+    await waitFor(() =>
+      expect(
+        (
+          within(section).getByRole("checkbox", {
+            name: "Move stages automatically when sure",
+          }) as HTMLInputElement
+        ).checked,
+      ).toBe(true),
+    );
+  });
+
+  it("says how many rejections the person still confirms before they move on their own", async () => {
+    server.use(
+      http.get("/api/v1/mail/status", () =>
+        HttpResponse.json({
+          ...CONNECTED,
+          auto_move: true,
+          rejections_to_confirm: 3,
+          rejections_warmup_total: 12,
+        }),
+      ),
+    );
+    open();
+    const section = await screen.findByRole("region", { name: "Mail" });
+    expect(
+      await within(section).findByText(
+        "Rejections still ask you until you have confirmed 12 (3 to go).",
+      ),
+    ).toBeTruthy();
+  });
+
+  const tested = (category: string, mails: number, caught: number, wrong = 0, moves = false) => ({
+    category,
+    mails,
+    caught,
+    wrong,
+    moves_on_its_own: moves,
+  });
+
+  it("says nothing moves on its own before the blind test mail exists", async () => {
+    server.use(
+      http.get("/api/v1/mail/status", () =>
+        HttpResponse.json({
+          ...CONNECTED,
+          accuracy: {
+            mails: 0,
+            categories: ["confirmation", "interview", "offer", "rejection"].map((c) =>
+              tested(c, 0, 0),
+            ),
+          },
+        }),
+      ),
+    );
+    open();
+    const section = await screen.findByRole("region", { name: "Mail" });
+    expect(
+      await within(section).findByText(
+        "Not enough proof yet, so every stage change asks you first.",
+      ),
+    ).toBeTruthy();
+    expect(within(section).queryByText(/Tested on/)).toBeNull();
+  });
+
+  it("says honestly when no category has enough proof to move on its own", async () => {
+    server.use(
+      http.get("/api/v1/mail/status", () =>
+        HttpResponse.json({
+          ...CONNECTED,
+          accuracy: {
+            mails: 220,
+            categories: [
+              tested("confirmation", 22, 13, 1),
+              tested("interview", 22, 12),
+              tested("offer", 22, 13, 1),
+              tested("rejection", 22, 13),
+            ],
+          },
+        }),
+      ),
+    );
+    open();
+    const section = await screen.findByRole("region", { name: "Mail" });
+    expect(
+      await within(section).findByText(
+        "Tested on 220 made-up mails written without seeing the rules. Not enough proof yet, so every stage change asks you first.",
+      ),
+    ).toBeTruthy();
+    expect(within(section).queryByText(/caught/)).toBeNull();
+  });
+
+  it("shows the counts of the categories that have enough proof, and which still ask", async () => {
+    server.use(
+      http.get("/api/v1/mail/status", () =>
+        HttpResponse.json({
+          ...CONNECTED,
+          accuracy: {
+            mails: 260,
+            categories: [
+              tested("confirmation", 40, 38, 1, true),
+              tested("interview", 22, 12),
+              tested("offer", 22, 13, 1),
+              tested("rejection", 42, 40, 0, true),
+            ],
+          },
+        }),
+      ),
+    );
+    open();
+    const section = await screen.findByRole("region", { name: "Mail" });
+    expect(
+      await within(section).findByText(
+        "Tested on 260 made-up mails written without seeing the rules: caught 38 of 40 receipts and 40 of 42 rejections. Other test mails taken for one of these: 1 for receipts.",
+      ),
+    ).toBeTruthy();
+    expect(
+      within(section).getByText(
+        "Interviews and offers always ask you first: not enough proof yet.",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("drops the rejection count once the person confirmed 10", async () => {
+    server.use(
+      http.get("/api/v1/mail/status", () =>
+        HttpResponse.json({ ...CONNECTED, auto_move: true, rejections_to_confirm: 0 }),
+      ),
+    );
+    open();
+    const section = await screen.findByRole("region", { name: "Mail" });
+    await within(section).findByRole("checkbox", { name: "Move stages automatically when sure" });
+    expect(within(section).queryByText(/Rejections still ask you/)).toBeNull();
+  });
+
   it("says so when Google sends the person back connected", async () => {
     server.use(http.get("/api/v1/mail/status", () => HttpResponse.json(CONNECTED)));
     open("/settings?mail=connected");
@@ -378,5 +550,46 @@ describe("Mail", () => {
     open("/settings?mail_error=scope_missing");
     const section = await screen.findByRole("region", { name: "Mail" });
     expect(within(section).getByRole("alert").textContent).toMatch(/permission to read your mail/);
+  });
+});
+
+describe("AI use", () => {
+  const USED: UsageOut = {
+    ai_paused: false,
+    items: [
+      { ...NO_AI_USE.items[0]!, used: 2 },
+      { ...NO_AI_USE.items[1]!, used: 7 },
+    ],
+  };
+
+  it("shows runs today and this month against the limits, and when they start again", async () => {
+    server.use(http.get("/api/v1/usage", () => HttpResponse.json(USED)));
+    open();
+    const section = await screen.findByRole("region", { name: "AI use" });
+    expect(await within(section).findByText(/AI runs today: 2 of 5\. More from /)).toBeTruthy();
+    expect(within(section).getByText(/AI runs this month: 7 of 100\. More from /)).toBeTruthy();
+    expect(section.textContent).not.toMatch(/credit|\$|token/i);
+    expect(section.textContent).toMatch(/Runs stopped before the AI was called do not count\./);
+  });
+
+  it("pauses and resumes AI with the switch", async () => {
+    let usage = USED;
+    const sent: unknown[] = [];
+    server.use(
+      http.get("/api/v1/usage", () => HttpResponse.json(usage)),
+      http.patch("/api/v1/usage", async ({ request }) => {
+        const body = (await request.json()) as { ai_paused: boolean };
+        sent.push(body);
+        usage = { ...usage, ai_paused: body.ai_paused };
+        return HttpResponse.json(usage);
+      }),
+    );
+    open();
+    const section = await screen.findByRole("region", { name: "AI use" });
+    fireEvent.click(await within(section).findByRole("checkbox", { name: "Pause AI" }));
+    expect(await within(section).findByText(/AI is paused/)).toBeTruthy();
+    fireEvent.click(within(section).getByRole("checkbox", { name: "Pause AI" }));
+    await waitFor(() => expect(within(section).queryByText(/AI is paused/)).toBeNull());
+    expect(sent).toEqual([{ ai_paused: true }, { ai_paused: false }]);
   });
 });

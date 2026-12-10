@@ -30,6 +30,7 @@ export function makeRound(overrides: Partial<RoundOut> = {}): RoundOut {
 }
 
 const HOUR = 3_600_000;
+const HALF_HOUR = HOUR / 2;
 const conflict = () =>
   HttpResponse.json({ error: { code: "conflict", message: "" } }, { status: 409 });
 const notFound = () =>
@@ -44,12 +45,29 @@ export function roundsApi(jobOf: (applicationId: string) => ApplicationJobOut | 
   const created: RoundIn[] = [];
   const ending = (round: RoundOut) =>
     new Date(round.ends_at ?? new Date(round.starts_at).getTime() + HOUR).getTime();
+  const overlaps = (a: RoundOut, b: RoundOut, margin: number) =>
+    Date.parse(b.starts_at) < ending(a) + margin && Date.parse(a.starts_at) < ending(b) + margin;
+  const others = (round: RoundOut, keep: (o: RoundOut) => boolean) =>
+    rounds
+      .filter((o) => o.id !== round.id && keep(o))
+      .flatMap((o) => {
+        const job = jobOf(o.application_id);
+        return job ? [{ ...o, job }] : [];
+      });
+  // Like the API: other rounds whose times overlap (touching ones do not), and other rounds
+  // less than 30 minutes away that do not overlap.
+  const withClashes = (round: RoundOut): RoundOut => ({
+    ...round,
+    clashes: others(round, (o) => overlaps(round, o, 0)),
+    too_close: others(round, (o) => !overlaps(round, o, 0) && overlaps(round, o, HALF_HOUR)),
+  });
   const handlers = [
     http.get("/api/v1/applications/:id/rounds", ({ params }) =>
       HttpResponse.json({
         items: rounds
           .filter((r) => r.application_id === params.id)
-          .sort((a, b) => a.starts_at.localeCompare(b.starts_at)),
+          .sort((a, b) => a.starts_at.localeCompare(b.starts_at))
+          .map(withClashes),
       }),
     ),
     http.post("/api/v1/applications/:id/rounds", async ({ request, params }) => {
@@ -100,7 +118,7 @@ export function roundsApi(jobOf: (applicationId: string) => ApplicationJobOut | 
         .sort((a, b) => (upcoming ? 1 : -1) * a.starts_at.localeCompare(b.starts_at))
         .flatMap((r) => {
           const job = jobOf(r.application_id);
-          return job ? [{ ...r, job }] : [];
+          return job ? [{ ...withClashes(r), job }] : [];
         });
       return HttpResponse.json({ items });
     }),

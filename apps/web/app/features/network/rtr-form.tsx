@@ -9,6 +9,7 @@ import {
 import { type ChangeEvent, type FormEvent, type ReactNode, useId, useRef, useState } from "react";
 
 import { PrimaryButton, SecondaryButton } from "../../components/button";
+import { focusOnOpen } from "../../lib/focus-later";
 import { TAX_LABELS, dateText, useReloadNetwork } from "./words";
 
 type Fields = {
@@ -31,6 +32,7 @@ type Notice = {
   avoided: boolean;
   avoidReason: string | null;
   clientUnknown: boolean;
+  risky: string | null; // the vendor's trust line, only when it shows a warning
 };
 
 const DEFAULT_DAYS = 90;
@@ -81,13 +83,15 @@ function bodyOf(f: Fields, blanket: boolean): RtrIn {
 }
 
 function fromCheck(out: RtrCheckOut): Notice | null {
-  if (out.conflicts.length === 0 && !out.vendor_avoided) return null;
+  const risky = out.vendor_trust.level === "risky" ? out.vendor_trust.summary : null;
+  if (out.conflicts.length === 0 && !out.vendor_avoided && !risky) return null;
   return {
     holders: out.conflicts,
     canOverride: !out.blocked,
     avoided: out.vendor_avoided ?? false,
     avoidReason: out.avoid_reason ?? null,
     clientUnknown: out.client_unknown,
+    risky,
   };
 }
 
@@ -101,6 +105,7 @@ function fromConflict(error: unknown): Notice | null {
     avoided: false,
     avoidReason: null,
     clientUnknown: false,
+    risky: null,
   };
 }
 
@@ -132,7 +137,9 @@ function ConflictNotice({
 }: NoticeProps) {
   const id = useId();
   const [holder] = notice.holders;
-  const title = holder ? "Another vendor holds this job" : "You marked this vendor avoid";
+  let title = "Check this vendor first";
+  if (holder) title = "Another vendor holds this job";
+  else if (notice.avoided) title = "You marked this vendor avoid";
   return (
     <dialog
       role="alertdialog"
@@ -184,6 +191,7 @@ function ConflictNotice({
               .
             </p>
           )}
+          {notice.risky && <p className="text-warn">{notice.risky}</p>}
           {notice.clientUnknown && (
             <p className="text-small">
               The end client is not named, so this vendor could submit you anywhere.
@@ -198,7 +206,7 @@ function ConflictNotice({
             <PrimaryButton onClick={onClose}>Cancel</PrimaryButton>
           )}
           {(!holder || notice.canOverride) && (
-            <SecondaryButton disabled={saving} onClick={onLogAnyway}>
+            <SecondaryButton busy={saving} onClick={onLogAnyway}>
               Log it anyway
             </SecondaryButton>
           )}
@@ -324,7 +332,12 @@ export function RtrForm({ onDone }: { onDone: () => void }) {
       onSubmit={(event) => void submit(event)}
       className="grid gap-3 rounded-2xl border border-line bg-surface p-4 sm:grid-cols-2"
     >
-      {field("vendor", "Vendor", <input {...control("vendor")} maxLength={200} className={box} />)}
+      {/* The form replaces the button that opened it, so the focus starts in its first field. */}
+      {field(
+        "vendor",
+        "Vendor",
+        <input {...control("vendor")} ref={focusOnOpen} maxLength={200} className={box} />,
+      )}
       {field("title", "Job title", <input {...control("title")} maxLength={200} className={box} />)}
       {field(
         "end_client",
@@ -396,7 +409,7 @@ export function RtrForm({ onDone }: { onDone: () => void }) {
         </p>
       )}
       <div className="flex gap-2 sm:col-span-2">
-        <PrimaryButton type="submit" disabled={checkRtr.isPending || create.isPending}>
+        <PrimaryButton type="submit" busy={checkRtr.isPending || create.isPending}>
           Save RTR
         </PrimaryButton>
         <SecondaryButton onClick={onDone}>Cancel</SecondaryButton>

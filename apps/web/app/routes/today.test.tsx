@@ -1,5 +1,5 @@
 import type { MeOut, TodayOut } from "@careeros/api-client";
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
 
@@ -165,6 +165,44 @@ describe("Today", () => {
     expect(within(block).getByRole("link", { name: "All interviews" }).getAttribute("href")).toBe(
       "/applications?tab=interviews",
     );
+  });
+
+  it("asks for the questions after a round and brings back weak questions to go over", async () => {
+    const ended = makeInterview({ starts_at: "2026-01-05T15:00:00Z", ends_at: null });
+    const review = {
+      round_id: ended.id,
+      question: "How do you size Kafka partitions?",
+      skill: "Kafka",
+      step: 1,
+      due_on: "2026-01-08",
+      job: ended.job,
+    };
+    api({ today: makeToday({ debriefs_due: [ended], reviews_due: [review] }) });
+    const sent: unknown[] = [];
+    server.use(
+      http.post(`/api/v1/rounds/${ended.id}/question-reviews`, async ({ request }) => {
+        sent.push(await request.json());
+        return HttpResponse.json(ended);
+      }),
+    );
+    open();
+
+    const block = await screen.findByRole("region", { name: "Coming up" });
+    const ask = await within(block).findByRole("list", { name: "Questions to write down" });
+    expect(within(ask).getByText("1 minute: which questions did they ask?")).toBeTruthy();
+    expect(within(ask).getByText("Debrief and thank-you note")).toBeTruthy();
+    const again = within(block).getByRole("list", { name: "Questions to go over again" });
+    expect(again.textContent).toContain("Felt weak · Kafka · Senior Data Engineer");
+    expect(again.textContent).toContain("review 2 of 4");
+    fireEvent.click(
+      within(again).getByRole("button", {
+        name: "I went over it: How do you size Kafka partitions?",
+      }),
+    );
+    await waitFor(() =>
+      expect(sent).toEqual([{ question: "How do you size Kafka partitions?", step: 1 }]),
+    );
+    expect(screen.queryByText("You're done for today.")).toBeNull();
   });
 
   it("says each block is empty in plain words, and Done for today when nothing is left", async () => {

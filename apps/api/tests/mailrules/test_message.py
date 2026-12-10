@@ -96,13 +96,17 @@ def _all_rules(m: Message) -> None:
 
 
 def _timed(m: Message) -> float:
-    """The slowest of the rules on this mail, in seconds."""
+    """The slowest of the rules on this mail, in seconds: each rule's best of 3 CPU-time runs,
+    so a busy CI runner does not fail it, while catastrophic backtracking (seconds every run)
+    still does."""
     slowest = 0.0
     for rule in RULES:
-        # CPU time, not wall time: a busy machine must not fail this; slow backtracking still does.
-        start = time.process_time()
-        rule(m)
-        slowest = max(slowest, time.process_time() - start)
+        best = float("inf")
+        for _ in range(3):
+            start = time.process_time()
+            rule(m)
+            best = min(best, time.process_time() - start)
+        slowest = max(slowest, best)
     return slowest
 
 
@@ -164,10 +168,14 @@ HOSTILE_EML = {
 
 @pytest.mark.parametrize("raw", HOSTILE_EML.values(), ids=HOSTILE_EML.keys())
 def test_e2_hostile_eml_files_are_read_fast(raw: bytes) -> None:
-    # CPU time, not wall time: a busy machine must not fail this; slow backtracking still does.
-    start = time.process_time()
-    m = parse_eml(raw)
-    assert time.process_time() - start < LIMIT_SECONDS
+    # CPU time of the fastest of 3 reads: a busy machine slows some reads, never all three,
+    # while a slow parser (backtracking, deep recursion) is slow every time.
+    seconds = []
+    for _ in range(3):
+        start = time.process_time()
+        m = parse_eml(raw)
+        seconds.append(time.process_time() - start)
+    assert min(seconds) < LIMIT_SECONDS
     assert _timed(m) < LIMIT_SECONDS
 
 

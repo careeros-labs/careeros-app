@@ -10,7 +10,7 @@ import {
 } from "@careeros/api-client";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 
 import { PrimaryButton, SecondaryButton } from "../../components/button";
 import { Chip } from "../../components/chip";
@@ -46,7 +46,7 @@ function PauseControl({ settings }: { settings: AutopilotSettingsOut }) {
       pause.mutate({ data: { until } });
     };
     return (
-      <SecondaryButton disabled={pause.isPending} onClick={pauseAWeek}>
+      <SecondaryButton busy={pause.isPending} onClick={pauseAWeek}>
         Pause for 7 days
       </SecondaryButton>
     );
@@ -61,11 +61,29 @@ function PauseControl({ settings }: { settings: AutopilotSettingsOut }) {
         list stays as it is.
       </span>
       <SecondaryButton
-        disabled={pause.isPending}
+        busy={pause.isPending}
         onClick={() => pause.mutate({ data: { until: null } })}
       >
         Resume now
       </SecondaryButton>
+    </output>
+  );
+}
+
+/** CO-PROF-09: 14 quiet days pause the list too, until the person answers on their card. */
+function StillLooking() {
+  return (
+    <output
+      aria-label="Autopilot waits for your answer"
+      className="flex flex-wrap items-center gap-3 rounded-card bg-warn-bg px-4 py-3"
+    >
+      <span>
+        Still looking? You have not shared your card or checked in for 14 days, so nothing new is
+        prepared.
+      </span>
+      <Link to="/money?tab=card" className="font-medium text-primary underline">
+        Answer &quot;Still looking?&quot; to restart
+      </Link>
     </output>
   );
 }
@@ -85,7 +103,7 @@ function PrepareButton() {
   });
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <PrimaryButton disabled={prepare.isPending} onClick={() => prepare.mutate()}>
+      <PrimaryButton busy={prepare.isPending} onClick={() => prepare.mutate()}>
         {prepare.isPending ? "Preparing…" : "Prepare today's list"}
       </PrimaryButton>
       <output>
@@ -156,6 +174,7 @@ export function AutopilotRuns() {
   else form = <SettingsForm initial={settings.data} />;
   return (
     <div className="flex flex-col gap-8">
+      {settings.data?.still_looking_due && <StillLooking />}
       {settings.data && <PauseControl settings={settings.data} />}
       <section aria-labelledby="autopilot-runs-heading" className="flex flex-col gap-3">
         <h2 id="autopilot-runs-heading" className="text-h2 font-semibold">

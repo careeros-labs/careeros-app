@@ -13,7 +13,8 @@ import { type FormEvent, useId, useState } from "react";
 
 import { PrimaryButton, SecondaryButton } from "../../components/button";
 import { NoAccess, isForbidden } from "../../lib/no-access";
-import { dateText, moneyText, serverReason, todayUtc, useReloadMoney } from "./words";
+import { serverReason } from "../../lib/server-reason";
+import { dateText, moneyText, todayUtc, useReloadMoney } from "./words";
 
 const input = "min-h-9 rounded-xl border border-line-strong bg-surface px-3";
 const pill = "rounded-full bg-soft px-2 text-small font-medium";
@@ -96,7 +97,7 @@ function InvoiceCard({ invoice }: { invoice: InvoiceOut }) {
       <div className="flex flex-wrap gap-2">
         {invoice.status === "draft" && (
           <SecondaryButton
-            disabled={update.isPending}
+            busy={update.isPending}
             onClick={() => update.mutate({ invoiceId: invoice.id, data: { sent_on: todayUtc() } })}
           >
             Mark sent
@@ -107,7 +108,7 @@ function InvoiceCard({ invoice }: { invoice: InvoiceOut }) {
         )}
         {(invoice.status === "open" || invoice.status === "overdue") && (
           <SecondaryButton
-            disabled={update.isPending}
+            busy={update.isPending}
             onClick={() => update.mutate({ invoiceId: invoice.id, data: { sent_on: null } })}
           >
             Undo sent
@@ -115,7 +116,7 @@ function InvoiceCard({ invoice }: { invoice: InvoiceOut }) {
         )}
         {(invoice.status === "paid" || invoice.status === "short_paid") && (
           <SecondaryButton
-            disabled={update.isPending}
+            busy={update.isPending}
             onClick={() => update.mutate({ invoiceId: invoice.id, data: { paid_on: null } })}
           >
             Undo payment
@@ -150,7 +151,7 @@ function InvoiceCard({ invoice }: { invoice: InvoiceOut }) {
               className={input}
             />
           </label>
-          <PrimaryButton type="submit" disabled={update.isPending}>
+          <PrimaryButton type="submit" busy={update.isPending}>
             Save payment
           </PrimaryButton>
           <SecondaryButton onClick={() => setPaying(false)}>Cancel</SecondaryButton>
@@ -240,7 +241,7 @@ function InvoiceForm({ onDone }: { onDone: () => void }) {
         </p>
       )}
       <div className="flex gap-2">
-        <PrimaryButton type="submit" disabled={create.isPending}>
+        <PrimaryButton type="submit" busy={create.isPending}>
           Save invoice
         </PrimaryButton>
         <SecondaryButton onClick={onDone}>Cancel</SecondaryButton>

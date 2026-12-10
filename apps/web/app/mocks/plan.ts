@@ -1,7 +1,7 @@
-import type { FindableIn, PlanIn, PlanOut } from "@careeros/api-client";
+import type { FindableIn, WeeklyPlanIn, WeeklyPlanOut } from "@careeros/api-client";
 
 // Fictional plan answers for the mock API and the tests. The sentences are what the API writes.
-export function makePlan(overrides: Partial<PlanOut> = {}): PlanOut {
+export function makePlan(overrides: Partial<WeeklyPlanOut> = {}): WeeklyPlanOut {
   return {
     time_zone: "America/Chicago",
     week: {
@@ -29,11 +29,11 @@ export function makePlan(overrides: Partial<PlanOut> = {}): PlanOut {
 }
 
 /** A plan kept in memory, like the API keeps one per person: a PUT replaces it. */
-export function planApi(start: PlanOut = makePlan()) {
+export function planApi(start: WeeklyPlanOut = makePlan()) {
   let plan = start;
   return {
     get: () => plan,
-    put(body: PlanIn) {
+    put(body: WeeklyPlanIn) {
       const tasks = (body.tasks ?? []).map((t) => ({ text: t.text.trim(), done: t.done ?? false }));
       const done = tasks.filter((t) => t.done).length;
       const sent = `${plan.day.applied} application${plan.day.applied === 1 ? "" : "s"} sent`;

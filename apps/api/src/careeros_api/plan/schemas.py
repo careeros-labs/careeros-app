@@ -12,7 +12,7 @@ class DayTask(BaseModel):
     done: bool = False
 
 
-class PlanIn(BaseModel):
+class WeeklyPlanIn(BaseModel):
     """The whole plan; a field left out is cleared. Tasks are for today in your time zone."""
 
     applications_target: Annotated[int, Field(ge=0, le=100)] | None = None
@@ -51,7 +51,7 @@ class FindableOut(BaseModel):
     snoozed_until: datetime | None
 
 
-class PlanOut(BaseModel):
+class WeeklyPlanOut(BaseModel):
     time_zone: str
     week: WeekOut
     day: DayOut

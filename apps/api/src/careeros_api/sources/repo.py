@@ -23,15 +23,33 @@ class Board:
 
 
 async def add_new_board(
-    conn: AsyncConnection, company_id: UUID, reader: str, url: str, host: str, tier: str
+    conn: AsyncConnection,
+    company_id: UUID,
+    reader: str,
+    url: str,
+    host: str,
+    tier: str,
+    status: str = "active",
 ) -> bool:
     """Only a board we do not have yet; a known (perhaps paused) board is left as it is."""
     cur = await conn.execute(
-        "INSERT INTO boards (company_id, reader, url, host, tier) VALUES (%s, %s, %s, %s, %s)"
-        " ON CONFLICT (reader, url) DO NOTHING",
-        (company_id, reader, url, host, tier),
+        "INSERT INTO boards (company_id, reader, url, host, tier, status)"
+        " VALUES (%s, %s, %s, %s, %s, %s) ON CONFLICT (reader, url) DO NOTHING",
+        (company_id, reader, url, host, tier, status),
     )
     return cur.rowcount == 1
+
+
+async def board_pack(conn: AsyncConnection) -> list[dict[str, str]]:
+    """Every board as {company, url, reader, tier, status}, in a stable order."""
+    cur = await conn.execute(
+        "SELECT c.name, b.url, b.reader, b.tier, b.status FROM boards b"
+        " JOIN companies c ON c.id = b.company_id ORDER BY lower(c.name), b.url, b.reader"
+    )
+    return [
+        {"company": name, "url": url, "reader": reader, "tier": tier, "status": status}
+        for name, url, reader, tier, status in await cur.fetchall()
+    ]
 
 
 async def add_board(

@@ -49,18 +49,19 @@ async def get_export(conn: AsyncConnection, export_id: UUID) -> dict[str, Any] |
 
 async def finish_export(
     conn: AsyncConnection, export_id: UUID, body_enc: bytes, lifetime: timedelta
-) -> None:
-    await conn.execute(
+) -> bool:
+    cur = await conn.execute(
         "UPDATE account_exports SET body_enc = %s, ready_at = now(), expires_at = now() + %s"
         " WHERE id = %s AND ready_at IS NULL",
         (body_enc, lifetime, export_id),
     )
+    return cur.rowcount == 1
 
 
 async def consents(conn: AsyncConnection, user_id: UUID) -> list[dict[str, Any]]:
     async with conn.cursor(row_factory=dict_row) as cur:
         await cur.execute(
-            "SELECT grantee, data_kind, purpose, scope, notice_version, language, channel,"
+            "SELECT id, grantee, data_kind, purpose, scope, notice_version, language, channel,"
             " granted_at, revoked_at FROM consents WHERE user_id = %s ORDER BY granted_at",
             (user_id,),
         )
@@ -74,6 +75,19 @@ async def captured_jobs(conn: AsyncConnection, workspace_id: UUID) -> list[dict[
             "SELECT id, title, url, apply_url, first_seen_at AS captured_at, raw_text AS text"
             " FROM jobs WHERE owner_workspace_id = %s ORDER BY first_seen_at",
             (workspace_id,),
+        )
+        return await cur.fetchall()
+
+
+async def passed_jobs(
+    conn: AsyncConnection, workspace_id: UUID, user_id: UUID
+) -> list[dict[str, Any]]:
+    """Jobs the person said are not for them, with their reason and note."""
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(
+            "SELECT job_id, reason, note, passed_at FROM passed_jobs"
+            " WHERE workspace_id = %s AND user_id = %s ORDER BY passed_at",
+            (workspace_id, user_id),
         )
         return await cur.fetchall()
 

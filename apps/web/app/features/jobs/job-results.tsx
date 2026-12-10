@@ -7,16 +7,20 @@ import { CompareToggle } from "./compare-picker";
 import { type JobFilters, hasFilters } from "./filters";
 import { JobCard } from "./job-card";
 import { JobRow } from "./job-row";
+import { PassButton } from "./pass-button";
 import { Skeleton } from "./skeleton";
 
 const PAGE_SIZE = 25;
 
 // orval makes no infinite-query hook for this API, so the generated searchJobs and its key are used here.
-function useJobPages(filters: JobFilters) {
+function useJobPages(filters: JobFilters, onlyNew: boolean, visited: boolean) {
+  const asked = { ...filters, since: onlyNew ? ("last_visit" as const) : undefined };
   return useInfiniteQuery({
-    queryKey: [...getSearchJobsQueryKey(filters), "pages"],
+    queryKey: [...getSearchJobsQueryKey(asked), "pages"],
+    // "Only new" is measured from the visit the server moves on opening, so it waits for that.
+    enabled: !onlyNew || visited,
     queryFn: ({ pageParam, signal }) =>
-      searchJobs({ ...filters, limit: PAGE_SIZE, cursor: pageParam || undefined }, { signal }),
+      searchJobs({ ...asked, limit: PAGE_SIZE, cursor: pageParam || undefined }, { signal }),
     initialPageParam: "",
     getNextPageParam: (last) => last.next_cursor ?? undefined,
     // The old list stays on screen while a new search loads.
@@ -32,6 +36,10 @@ function errorText(error: unknown): string {
 
 type JobResultsProps = {
   filters: JobFilters;
+  /** Only jobs first seen after the last visit. */
+  onlyNew: boolean;
+  /** Jobs first seen after this time get a "New" mark; null = none; undefined = visit not answered yet. */
+  newSince: string | null | undefined;
   view: "list" | "cards";
   selected: string | null;
   jobHref: (id: string) => string;
@@ -39,8 +47,20 @@ type JobResultsProps = {
   onClear: () => void;
 };
 
-export function JobResults({ filters, view, selected, jobHref, onPick, onClear }: JobResultsProps) {
-  const pages = useJobPages(filters);
+export function JobResults({
+  filters,
+  onlyNew,
+  newSince,
+  view,
+  selected,
+  jobHref,
+  onPick,
+  onClear,
+}: JobResultsProps) {
+  const pages = useJobPages(filters, onlyNew, newSince !== undefined);
+  const since = newSince ? Date.parse(newSince) : null;
+  const isNew = (job: { first_seen_at: string }) =>
+    since !== null && Date.parse(job.first_seen_at) > since;
 
   if (pages.isPending) return <Skeleton />;
   if (isForbidden(pages.error)) return <NoAccess />;
@@ -75,7 +95,7 @@ export function JobResults({ filters, view, selected, jobHref, onPick, onClear }
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {jobs.map((job) => (
             <div key={job.id} data-list-item={job.id} className="flex flex-col gap-1">
-              <JobCard job={job} detailsHref={jobHref(job.id)} />
+              <JobCard job={job} detailsHref={jobHref(job.id)} isNew={isNew(job)} />
               <CompareToggle id={job.id} title={job.title} />
             </div>
           ))}
@@ -84,22 +104,25 @@ export function JobResults({ filters, view, selected, jobHref, onPick, onClear }
         <ul aria-label="Jobs" className="flex flex-col gap-2">
           {jobs.map((job) => (
             <li key={job.id} data-list-item={job.id} className="flex flex-col gap-1">
-              <JobRow
-                job={job}
-                href={jobHref(job.id)}
-                selected={job.id === selected}
-                onPick={onPick}
-              />
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="min-w-0 flex-1">
+                  <JobRow
+                    job={job}
+                    href={jobHref(job.id)}
+                    selected={job.id === selected}
+                    onPick={onPick}
+                    isNew={isNew(job)}
+                  />
+                </div>
+                <PassButton job={job} />
+              </div>
               <CompareToggle id={job.id} title={job.title} />
             </li>
           ))}
         </ul>
       )}
       {pages.hasNextPage && (
-        <SecondaryButton
-          disabled={pages.isFetchingNextPage}
-          onClick={() => void pages.fetchNextPage()}
-        >
+        <SecondaryButton busy={pages.isFetchingNextPage} onClick={() => void pages.fetchNextPage()}>
           {pages.isFetchingNextPage ? "Loading more jobs…" : "Show more jobs"}
         </SecondaryButton>
       )}

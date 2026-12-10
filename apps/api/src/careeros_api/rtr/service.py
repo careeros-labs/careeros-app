@@ -33,6 +33,7 @@ from careeros_api.platform.pagination import read_cursor, write_cursor
 from careeros_api.platform.spreadsheet import safe_cell
 from careeros_api.rtr import repo
 from careeros_api.rtr.schemas import RtrCheckIn, RtrCheckOut, RtrIn, RtrListOut, RtrOut, RtrPatch
+from careeros_api.trust.vendor import vendor_trust
 
 DEFAULT_DAYS = 90
 # The export has no row cap, like the applications export.
@@ -153,6 +154,7 @@ async def check(
         blocked=any(how == "block" for _, how in holders),
         vendor_avoided=avoided,
         avoid_reason=reason,
+        vendor_trust=await vendor_trust(pool, who, norm_company(want.vendor)),
     )
 
 

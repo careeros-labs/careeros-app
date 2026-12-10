@@ -200,7 +200,7 @@ function Steps({ profileId, initial, matches }: StepsProps) {
           )}
           {step === 4 && <PrimaryButton onClick={nextFromStep4}>Next</PrimaryButton>}
           {step === 5 && (
-            <PrimaryButton disabled={saving} onClick={() => void finish()}>
+            <PrimaryButton busy={saving} onClick={() => void finish()}>
               {saving ? "Saving…" : "Save and see my matches"}
             </PrimaryButton>
           )}
