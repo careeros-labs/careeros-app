@@ -1,5 +1,6 @@
 import {
   applySwitches,
+  atsOf,
   planFill,
   readForm,
   type FieldSwitches,
@@ -23,16 +24,19 @@ export function isVisible(el: HTMLElement): boolean {
   return box.width > 0 && box.height > 0 && box.right + scrollX > 0 && box.bottom + scrollY > 0;
 }
 
+/** `url` is the page's address: a known ATS (CO-APP-14) has its own field names read first. */
 export function planPage(
   doc: Document,
   profile: ProfileSnapshot,
   switches: FieldSwitches = {},
+  url: string = doc.URL,
 ): PlannedField[] {
   const found = readForm(doc).filter((item) => item.elements.some(isVisible));
   const steps = applySwitches(
     planFill(
       found.map((item) => item.field),
       profile,
+      { ats: atsOf(url) },
     ),
     switches,
   );
