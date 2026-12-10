@@ -25,6 +25,7 @@ import type {
   JournalEntryOut,
   FitOut,
   JobDetail,
+  MailMessageOut,
   MeOut,
   WeeklyPlanIn,
   PassIn,
@@ -126,6 +127,55 @@ let boards: SourceHealth[] = [...SOURCES];
 let suggestions = [...SUGGESTIONS];
 // An e2e test sets this key to see the Google button; the demo has no Google, so it is off.
 const GOOGLE_ON = localStorage.getItem("careeros.mock.google") === "1";
+// An e2e test sets this key to see Gmail connected with a few fictional job mails.
+const MAIL_ON = localStorage.getItem("careeros.mock.mail") === "1";
+const demoMail = (
+  id: string,
+  fields: Pick<MailMessageOut, "from_address" | "subject" | "category" | "kind" | "reason">,
+): MailMessageOut => ({
+  id: `0193b0a0-0000-7000-8000-00000000d${id}`,
+  received_at: "2026-12-10T14:0" + id.slice(-1) + ":00Z",
+  sender_warnings: [],
+  document_mention: null,
+  application: null,
+  suggestions: [],
+  moved: null,
+  ...fields,
+});
+const DEMO_MAIL: MailMessageOut[] = [
+  {
+    ...demoMail("0a1", {
+      from_address: "priya@apex-staffing.example",
+      subject: "C2C Sr Data Engineer, Charlotte NC",
+      category: "recruiter_outreach",
+      kind: "vendor_requirement",
+      reason: "Lists a requirement with a client and a rate.",
+    }),
+    understood: {
+      tax_terms: { value: ["c2c"], quote: "Rate: $70-75/hr C2C" },
+      pay: {
+        min: { amount: "70", currency: "USD", period: "hour" },
+        max: { amount: "75", currency: "USD", period: "hour" },
+        quote: "Rate: $70-75/hr C2C",
+      },
+      end_client: { value: "Example Bank", quote: "Client: Example Bank" },
+    },
+  },
+  demoMail("0a2", {
+    from_address: "lee@example-bank.example",
+    subject: "Re: Platform Engineer",
+    category: "recruiter_outreach",
+    kind: null,
+    reason: "A person at the company writes back.",
+  }),
+  demoMail("0a3", {
+    from_address: "no-reply@hire.example",
+    subject: "Thanks for applying",
+    category: "confirmation",
+    kind: null,
+    reason: "Says the application was received.",
+  }),
+];
 // Signed in until Sign out; a reload signs in again.
 let signedIn = true;
 const NOTICE = "draft-2026-12";
@@ -1456,13 +1506,14 @@ export const worker = setupWorker(
     usage.ai_paused = ((await request.json()) as { ai_paused: boolean }).ai_paused;
     return HttpResponse.json(usage);
   }),
-  // Mocks cannot reach Google, so connecting Gmail is shown as not open to this person.
+  // Mocks cannot reach Google, so connecting Gmail is shown as not open to this person,
+  // unless an e2e test turned on the fictional mailbox.
   http.get("/api/v1/mail/status", () =>
     HttpResponse.json({
-      connected: false,
+      connected: MAIL_ON,
       can_connect: false,
-      provider: null,
-      address: null,
+      provider: MAIL_ON ? "google" : null,
+      address: MAIL_ON ? "ravi@example.com" : null,
       scopes: [],
       connected_at: null,
       last_sync_at: null,
@@ -1470,10 +1521,24 @@ export const worker = setupWorker(
       paused: false,
       still_looking_due: false,
       last_run: null,
-      counts: { messages: 0, jobs: 0, by_category: [] },
+      counts: MAIL_ON
+        ? {
+            messages: DEMO_MAIL.length,
+            jobs: 0,
+            by_category: [
+              { category: "recruiter_outreach", messages: 2 },
+              { category: "confirmation", messages: 1 },
+            ],
+          }
+        : { messages: 0, jobs: 0, by_category: [] },
       unknown_share: null,
     }),
   ),
+  http.get("/api/v1/mail/messages", ({ request }) => {
+    const category = new URL(request.url).searchParams.get("category");
+    const items = MAIL_ON ? DEMO_MAIL.filter((m) => !category || m.category === category) : [];
+    return HttpResponse.json({ items, next_cursor: null });
+  }),
   http.get("/api/v1/sources/health", () => HttpResponse.json(boards)),
   http.post("/api/v1/admin/sources", async ({ request }) => {
     const { url, company, tier = "normal" } = (await request.json()) as SourceIn;
