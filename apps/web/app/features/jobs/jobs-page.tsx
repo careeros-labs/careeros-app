@@ -69,6 +69,11 @@ export function JobsPage() {
   return (
     <>
       <PageHeader title={jobs.label} purpose={jobs.purpose} />
+      <p className="-mt-3 mb-4">
+        <Link to="/saved-searches" className="font-medium text-primary underline">
+          Saved searches
+        </Link>
+      </p>
       <div className="flex flex-col gap-3">
         <SearchBar
           label="Search jobs"
