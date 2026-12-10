@@ -36,7 +36,7 @@ async def test_co_srch_02_each_chip_counts_the_jobs_it_would_leave(
         "agency": "We are a staffing agency hiring for a client.",
         "pool": "Join our talent pool.",
         "grad": "Recent graduates are welcome to apply.",
-        "opt": "OPT and CPT candidates are welcome. Recent graduates too.",
+        "opt": "OPT and CPT candidates are welcome. Recent graduates are welcome too.",
         "charity": "We are a 501(c)(3) nonprofit organization.",
     }
     await post_jobs(ingest_pool, marker, "Example Bank", texts)
