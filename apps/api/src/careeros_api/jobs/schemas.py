@@ -315,6 +315,8 @@ class JobCard(BaseModel):
     end_client: TextFact
     posted_at: datetime | None
     first_seen_at: datetime
+    # The last time a read saw the posting still open; None for rows built without it.
+    last_checked_at: datetime | None = None
     fit: FitOut | None  # null when open_to_you is not_open: no score for a job you cannot take
     open_to_you: OpenToYouOut | None = None  # null when you have not saved a work status
     closed: bool
@@ -427,6 +429,12 @@ class JobSearchOut(BaseModel):
     approx_total: int = Field(
         description=f"Jobs that match, counted up to {COUNT_CAP:,}: {COUNT_CAP:,} means that many"
         " or more."
+    )
+    hidden_applied: int = Field(
+        default=0,
+        description="With hide_applied, on the first page: matching jobs it hid (you applied, or"
+        f" were not selected), counted among the newest {COUNT_CAP:,} (a lower bound when"
+        " approx_total is that large). 0 without hide_applied.",
     )
     hidden_not_open: int = Field(
         default=0,

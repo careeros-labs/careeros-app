@@ -44,6 +44,9 @@ test("F3.1: on a 390x844 phone the first application starts within 250 px of the
   await expect(page).toHaveURL("/applications");
 
   await page.setViewportSize({ width: 390, height: 844 });
+  // The phone layout follows the resize a moment later (a media-query listener); a slow CI
+  // machine measured the desktop layout. Wait for the phone fold before measuring.
+  await expect(page.locator("summary", { hasText: "Filters and more" })).toBeVisible();
   const row = page.locator("[data-list-item]").first();
   await expect(row).toBeVisible();
   // Measured from the top of the screen, shell bar included (research/10: the first row within 250 px).

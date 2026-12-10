@@ -64,7 +64,7 @@ export function PassedJobsPage() {
         title="Passed jobs"
         purpose="Jobs you said are not for you. Search and Today hide them until you undo."
       />
-      <div className="flex max-w-3xl flex-col gap-3">
+      <div className="flex flex-col gap-3">
         <Link to="/jobs" className="font-medium text-primary underline">
           Back to jobs
         </Link>

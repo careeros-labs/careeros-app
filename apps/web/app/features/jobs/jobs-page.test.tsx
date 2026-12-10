@@ -113,13 +113,15 @@ describe("Jobs list", () => {
     openJobs("/jobs?q=python");
     await screen.findByText("About 3 jobs");
 
-    const c2c = within(screen.getByRole("group", { name: "Contract" })).getByRole("button", {
+    const c2c = within(screen.getByRole("group", { name: "Quick filters" })).getByRole("button", {
       name: "C2C",
     });
     expect(c2c.getAttribute("aria-pressed")).toBe("false");
     fireEvent.click(c2c);
     fireEvent.click(screen.getByRole("button", { name: "Remote" }));
-    fireEvent.click(screen.getByRole("button", { name: "3 days" }));
+    fireEvent.change(screen.getByRole("combobox", { name: "Posted within" }), {
+      target: { value: "3" },
+    });
 
     await waitFor(() =>
       expect(address()).toBe("/jobs?q=python&workplace=remote&tax_terms=c2c&posted_within=3"),
@@ -137,6 +139,7 @@ describe("Jobs list", () => {
     openJobs("/jobs?q=python");
     await screen.findByText("About 3 jobs");
 
+    fireEvent.click(screen.getByRole("button", { name: "Filters" }));
     fireEvent.click(screen.getByRole("button", { name: "Staffing agencies" }));
     fireEvent.click(screen.getByRole("button", { name: "No citizenship needed" }));
 
@@ -163,7 +166,11 @@ describe("Jobs list", () => {
     expect(screen.getByRole<HTMLInputElement>("searchbox", { name: "Search jobs" }).value).toBe(
       "python",
     );
-    for (const name of ["W2", "Contract", "7 days"]) {
+    expect(screen.getByRole<HTMLSelectElement>("combobox", { name: "Posted within" }).value).toBe(
+      "7",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Filters (1)" }));
+    for (const name of ["W2", "Contract"]) {
       expect(screen.getByRole("button", { name }).getAttribute("aria-pressed")).toBe("true");
     }
   });
@@ -194,6 +201,7 @@ describe("Jobs list", () => {
     openJobs("/jobs?q=python&tax_terms=c2c");
     await screen.findByText("About 3 jobs");
 
+    fireEvent.click(screen.getByRole("button", { name: "Filters" }));
     const sort = screen.getByRole("group", { name: "Sort" });
     expect(
       within(sort).getByRole("button", { name: "Newest first" }).getAttribute("aria-pressed"),
@@ -352,5 +360,99 @@ describe("New since your last visit", () => {
 
     expect(screen.queryByText("New")).toBeNull();
     expect(screen.queryByRole("button", { name: /New since your last visit/ })).toBeNull();
+  });
+
+  it("f3_on_a_phone_only_search_the_quick_filters_and_filters_sit_above_the_list", async () => {
+    const real = window.matchMedia;
+    window.matchMedia = (query: string) =>
+      Object.defineProperty(real.call(window, query), "matches", { value: false });
+    try {
+      searchReturns(searchPage(JOBS));
+      openJobs("/jobs");
+      await waitFor(() => expect(rows()).toHaveLength(3));
+      const more = screen.getByText("More").closest("details");
+      expect(more?.open).toBe(false);
+      for (const link of ["Passed jobs", "Paste a job post", "Edit watchlist"]) {
+        expect(more?.contains(screen.getByText(link))).toBe(true);
+      }
+      expect(more?.contains(screen.getByRole("group", { name: "Quick filters" }))).toBe(false);
+      expect(more?.contains(screen.getByRole("link", { name: "Saved searches" }))).toBe(true);
+      // Height for the list: "More" shares the count's line; the title is hidden but still read out.
+      expect(screen.getByText(/^About \d+ jobs$/).parentElement?.contains(more!)).toBe(true);
+      expect(
+        screen.getByRole("heading", { level: 1, name: "Jobs" }).closest(".max-lg\\:sr-only"),
+      ).toBeTruthy();
+    } finally {
+      window.matchMedia = real;
+    }
+  });
+
+  it("f3_saved_searches_sits_under_the_header_on_a_wide_screen", async () => {
+    searchReturns(searchPage(JOBS));
+    openJobs("/jobs");
+    await waitFor(() => expect(rows()).toHaveLength(3));
+    expect(screen.getByRole("link", { name: "Saved searches" }).closest("details")).toBeNull();
+  });
+
+  it("f3_pick_one_chips_have_no_remove_mark", async () => {
+    searchReturns(searchPage(JOBS));
+    openJobs("/jobs");
+    await waitFor(() => expect(rows()).toHaveLength(3));
+    // List is chosen, not a filter to remove, so it has no ×.
+    expect(screen.getByRole("button", { name: "List" }).textContent).toBe("List");
+    fireEvent.click(screen.getByRole("button", { name: /^Filters/ }));
+    expect(screen.getByRole("button", { name: "Newest first" }).textContent).toBe("Newest first");
+  });
+
+  it("v3_table_view_shows_the_deal_table_and_keeps_it_in_the_address", async () => {
+    searchReturns(searchPage(JOBS));
+    openJobs("/jobs");
+    await waitFor(() => expect(rows()).toHaveLength(3));
+    fireEvent.click(screen.getByRole("button", { name: "Table" }));
+    expect(address()).toBe("/jobs?view=table");
+    const table = await screen.findByRole("table");
+    expect(within(table).getAllByRole("row")).toHaveLength(4); // header + 3 jobs
+    expect(within(table).getByRole("checkbox", { name: `Select ${acme.title}` })).toBeTruthy();
+  });
+
+  it("v3_a_table_row_opens_its_deal_sheet_and_esc_closes_it", async () => {
+    searchReturns(searchPage(JOBS));
+    openJobs("/jobs?view=table");
+    const table = await screen.findByRole("table");
+    fireEvent.click(within(table).getByRole("button", { name: `Open ${acme.title}` }));
+    const sheet = await screen.findByRole("complementary", { name: "Deal sheet" });
+    expect(within(sheet).getByRole("heading", { name: acme.title })).toBeTruthy();
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    await waitFor(() =>
+      expect(screen.queryByRole("complementary", { name: "Deal sheet" })).toBeNull(),
+    );
+  });
+
+  it("v3_compact_density_is_kept_in_the_address_and_tightens_the_table", async () => {
+    searchReturns(searchPage(JOBS));
+    openJobs("/jobs?view=table");
+    const table = await screen.findByRole("table");
+    expect(within(table).getByText("Example Bank")).toBeTruthy(); // roomy: the end client line
+    fireEvent.click(screen.getByRole("button", { name: "Compact" }));
+    expect(address()).toBe("/jobs?view=table&density=compact");
+    await waitFor(() => expect(within(table).queryByText("Example Bank")).toBeNull());
+    expect(screen.getByRole("button", { name: "Compact" }).getAttribute("aria-pressed")).toBe(
+      "true",
+    );
+  });
+
+  it("v3_a_phone_shows_cards_even_when_the_table_was_chosen", async () => {
+    const real = window.matchMedia;
+    window.matchMedia = (query: string) =>
+      Object.defineProperty(real.call(window, query), "matches", { value: false });
+    try {
+      searchReturns(searchPage(JOBS));
+      openJobs("/jobs?view=table");
+      // A wide table does not fit a phone (design v3): the same jobs as cards.
+      expect(await screen.findAllByRole("article")).toHaveLength(3);
+      expect(screen.queryByRole("table")).toBeNull();
+    } finally {
+      window.matchMedia = real;
+    }
   });
 });

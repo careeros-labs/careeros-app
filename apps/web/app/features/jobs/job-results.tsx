@@ -1,5 +1,6 @@
 import { ApiError, getSearchJobsQueryKey, searchJobs } from "@careeros/api-client";
 import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
+import { type ReactNode, useEffect, useState } from "react";
 
 import { SecondaryButton } from "../../components/button";
 import { NoAccess, isForbidden } from "../../lib/no-access";
@@ -7,6 +8,9 @@ import { CompareToggle } from "./compare-picker";
 import { type JobFilters, hasFilters, rateText } from "./filters";
 import { JobCard } from "./job-card";
 import { JobRow } from "./job-row";
+import { BulkBar } from "./bulk-bar";
+import { DealSheet } from "./deal-sheet";
+import { JobsTable } from "./jobs-table";
 import { PassButton } from "./pass-button";
 import { Skeleton } from "./skeleton";
 
@@ -40,13 +44,19 @@ type JobResultsProps = {
   onlyNew: boolean;
   /** Jobs first seen after this time get a "New" mark; null = none; undefined = visit not answered yet. */
   newSince: string | null | undefined;
-  view: "list" | "cards";
+  view: "list" | "cards" | "table";
   selected: string | null;
   jobHref: (id: string) => string;
   onPick: () => void;
   onClear: () => void;
   /** Stop hiding jobs below the minimum pay. */
   onShowBelow: () => void;
+  /** The person's floors (lowest pay per tax term), for the deal sheet. */
+  floors?: { amount: string; period: string; tax_term: string }[];
+  /** Compact rows in the table view. */
+  compact?: boolean;
+  /** On a phone, the folded extras; they share the count's line. */
+  more?: ReactNode;
 };
 
 export function JobResults({
@@ -59,24 +69,57 @@ export function JobResults({
   onPick,
   onClear,
   onShowBelow,
+  floors = [],
+  compact = false,
+  more,
 }: JobResultsProps) {
   const pages = useJobPages(filters, onlyNew, newSince !== undefined);
+  // Rows picked in the table, for the bulk bar; they stay while the person pages on.
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
+  const [now] = useState(() => new Date());
+  // The job whose deal sheet is open in the table view; Esc closes it.
+  const [current, setCurrent] = useState<string | null>(null);
+  useEffect(() => {
+    if (!current) return;
+    const close = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setCurrent(null);
+    };
+    window.addEventListener("keydown", close);
+    return () => window.removeEventListener("keydown", close);
+  }, [current]);
   const since = newSince ? Date.parse(newSince) : null;
   const isNew = (job: { first_seen_at: string }) =>
     since !== null && Date.parse(job.first_seen_at) > since;
 
-  if (pages.isPending) return <Skeleton />;
-  if (isForbidden(pages.error)) return <NoAccess />;
+  // The folded extras stay reachable while loading, on errors and with no jobs.
+  if (pages.isPending)
+    return (
+      <>
+        {more}
+        <Skeleton />
+      </>
+    );
+  if (isForbidden(pages.error))
+    return (
+      <>
+        {more}
+        <NoAccess />
+      </>
+    );
   if (pages.isError) {
     return (
-      <div role="alert" className="flex flex-col items-start gap-2 py-6">
-        <p>{errorText(pages.error)}</p>
-        <SecondaryButton onClick={() => void pages.refetch()}>Try again</SecondaryButton>
-      </div>
+      <>
+        {more}
+        <div role="alert" className="flex flex-col items-start gap-2 py-6">
+          <p>{errorText(pages.error)}</p>
+          <SecondaryButton onClick={() => void pages.refetch()}>Try again</SecondaryButton>
+        </div>
+      </>
     );
   }
 
   const jobs = pages.data.pages.flatMap((page) => page.items);
+  const currentJob = jobs.find((job) => job.id === current);
   const total = pages.data.pages[0]?.approx_total ?? 0;
   const hidden = pages.data.pages[0]?.hidden_below_floor ?? 0;
   // Only stated pay below the floor hides a job; "pay not stated" jobs are never counted here.
@@ -92,24 +135,62 @@ export function JobResults({
     </p>
   );
   if (jobs.length === 0) {
-    return hasFilters(filters) ? (
-      <div className="flex flex-col items-start gap-2 py-6">
-        <output>No jobs match. Try removing a filter.</output>
-        {hiddenLine}
-        <SecondaryButton onClick={onClear}>Clear filters</SecondaryButton>
-      </div>
-    ) : (
-      <output className="block py-6">Search for a job title or skill.</output>
+    return (
+      <>
+        {more}
+        {hasFilters(filters) ? (
+          <div className="flex flex-col items-start gap-2 py-6">
+            <output>No jobs match. Try removing a filter.</output>
+            {hiddenLine}
+            <SecondaryButton onClick={onClear}>Clear filters</SecondaryButton>
+          </div>
+        ) : (
+          <output className="block py-6">Search for a job title or skill.</output>
+        )}
+      </>
     );
   }
 
   return (
     <div className="flex min-w-0 flex-col gap-3">
-      <output className="block text-small text-muted">
-        About {total} {total === 1 ? "job" : "jobs"}
-      </output>
+      <div className="flex flex-wrap items-center justify-between gap-x-3">
+        <output className="block text-small text-muted">
+          About {total} {total === 1 ? "job" : "jobs"}
+        </output>
+        {more}
+      </div>
       {hiddenLine}
-      {view === "cards" ? (
+      {view === "table" ? (
+        <>
+          <BulkBar picked={[...picked]} onClear={() => setPicked(new Set())} />
+          <div className={current ? "grid gap-4 xl:grid-cols-[minmax(0,1fr)_340px]" : ""}>
+            <JobsTable
+              jobs={jobs}
+              selected={picked}
+              onSelect={(id, on) =>
+                setPicked((before) => {
+                  const next = new Set(before);
+                  if (on) next.add(id);
+                  else next.delete(id);
+                  return next;
+                })
+              }
+              now={now}
+              current={current}
+              onOpen={setCurrent}
+              compact={compact}
+            />
+            {currentJob && (
+              <DealSheet
+                job={currentJob}
+                floors={floors}
+                now={now}
+                onClose={() => setCurrent(null)}
+              />
+            )}
+          </div>
+        </>
+      ) : view === "cards" ? (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {jobs.map((job) => (
             <div key={job.id} data-list-item={job.id} className="flex flex-col gap-1">
@@ -121,20 +202,20 @@ export function JobResults({
       ) : (
         <ul aria-label="Jobs" className="flex flex-col gap-2">
           {jobs.map((job) => (
-            <li key={job.id} data-list-item={job.id} className="flex flex-col gap-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="min-w-0 flex-1">
-                  <JobRow
-                    job={job}
-                    href={jobHref(job.id)}
-                    selected={job.id === selected}
-                    onPick={onPick}
-                    isNew={isNew(job)}
-                  />
-                </div>
-                <PassButton job={job} />
-              </div>
-              <CompareToggle id={job.id} title={job.title} />
+            <li key={job.id} data-list-item={job.id}>
+              <JobRow
+                job={job}
+                href={jobHref(job.id)}
+                selected={job.id === selected}
+                onPick={onPick}
+                isNew={isNew(job)}
+                actions={
+                  <>
+                    <PassButton job={job} />
+                    <CompareToggle id={job.id} title={job.title} />
+                  </>
+                }
+              />
             </li>
           ))}
         </ul>
