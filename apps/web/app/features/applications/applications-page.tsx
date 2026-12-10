@@ -155,15 +155,21 @@ export function ApplicationsPage() {
         <fieldset className="flex gap-1.5">
           <legend className="sr-only">Show</legend>
           <Chip
+            kind="choice"
             selected={!interviews && tab === "active"}
             onClick={() => choose("tab", "active", "active")}
           >
             Active
           </Chip>
-          <Chip selected={interviews} onClick={() => choose("tab", "interviews", "active")}>
+          <Chip
+            kind="choice"
+            selected={interviews}
+            onClick={() => choose("tab", "interviews", "active")}
+          >
             Interviews
           </Chip>
           <Chip
+            kind="choice"
             selected={!interviews && tab === "closed"}
             onClick={() => choose("tab", "closed", "active")}
           >
@@ -172,13 +178,25 @@ export function ApplicationsPage() {
         </fieldset>
         <fieldset hidden={interviews} className="ml-auto flex gap-1.5">
           <legend className="sr-only">View</legend>
-          <Chip selected={view === "list"} onClick={() => choose("view", "list", "list")}>
+          <Chip
+            kind="choice"
+            selected={view === "list"}
+            onClick={() => choose("view", "list", "list")}
+          >
             List
           </Chip>
-          <Chip selected={view === "table"} onClick={() => choose("view", "table", "list")}>
+          <Chip
+            kind="choice"
+            selected={view === "table"}
+            onClick={() => choose("view", "table", "list")}
+          >
             Table
           </Chip>
-          <Chip selected={view === "board"} onClick={() => choose("view", "board", "list")}>
+          <Chip
+            kind="choice"
+            selected={view === "board"}
+            onClick={() => choose("view", "board", "list")}
+          >
             Board
           </Chip>
         </fieldset>

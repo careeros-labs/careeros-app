@@ -65,10 +65,10 @@ describe("Settings", () => {
 
   it("says in plain words what is coming", async () => {
     open();
-    for (const name of ["Notifications", "Autopilot"]) {
-      const section = await screen.findByRole("region", { name });
-      expect(section.textContent).toMatch(/Coming soon/);
-    }
+    const section = await screen.findByRole("region", { name: "Notifications" });
+    expect(section.textContent).toMatch(/Coming soon/);
+    // Autopilot is real now: it has its own page, linked from here.
+    expect(screen.queryByRole("region", { name: "Autopilot" })).toBeNull();
   });
 });
 

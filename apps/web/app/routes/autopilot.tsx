@@ -27,10 +27,10 @@ export default function Autopilot() {
       <PageHeader title={autopilot.label} purpose={autopilot.purpose} />
       <fieldset className="mb-6 flex gap-1.5">
         <legend className="sr-only">Show</legend>
-        <Chip selected={!runs} onClick={() => choose("review")}>
+        <Chip kind="choice" selected={!runs} onClick={() => choose("review")}>
           Weekly review
         </Chip>
-        <Chip selected={runs} onClick={() => choose("runs")}>
+        <Chip kind="choice" selected={runs} onClick={() => choose("runs")}>
           Autopilot runs
         </Chip>
       </fieldset>
