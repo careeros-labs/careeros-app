@@ -18,11 +18,13 @@ import { Questions } from "../evidence/interview";
 // Defined once (not inline), so React focuses the heading only when it first appears.
 const focusOnArrival = (element: HTMLElement | null) => element?.focus();
 
-const STATUS = {
-  shown: "shown",
-  missing_with_evidence: "missing, you have proof",
-  missing: "missing",
-} as const;
+const NEED = { must: "must-have", listed: "asked for", nice: "nice to have" } as const;
+
+// "mentioned" proof has no confirmed story (the skills list or a draft): never call it proof.
+function status(item: KeywordItem) {
+  if (item.status !== "missing_with_evidence") return item.status;
+  return item.stories ? "missing, you have proof" : "missing, not confirmed yet";
+}
 
 function ReadBack({ view }: { view: ParserViewOut }) {
   const f = view.fields;
@@ -32,7 +34,7 @@ function ReadBack({ view }: { view: ParserViewOut }) {
       <p className="font-semibold">
         {view.parse_score === null
           ? view.label
-          : `${view.label} · ${view.parse_score} of 100 fields and order read back`}
+          : `${view.label} · read-back score ${view.parse_score} of 100 (fields and order)`}
       </p>
       <p>
         {view.columns === 1 ? "1 column" : `${view.columns} columns`}, {view.unreadable_lines}{" "}
@@ -43,7 +45,7 @@ function ReadBack({ view }: { view: ParserViewOut }) {
         <li>Name: {found(f.name)}</li>
         <li>Email: {found(f.email)}</li>
         <li>Phone: {found(f.phone)}</li>
-        <li>Links: {f.links.join(", ") || "none"}</li>
+        <li className="break-words">Links: {f.links.join(", ") || "none"}</li>
         <li>Sections: {f.sections.join(", ") || "none"}</li>
         <li>Dates: {f.dates}</li>
       </ul>
@@ -51,7 +53,7 @@ function ReadBack({ view }: { view: ParserViewOut }) {
         <summary className="cursor-pointer font-medium">The text, in the order it is read</summary>
         <ol className="list-decimal py-2 pl-8 text-small">
           {view.lines.map((line, i) => (
-            <li key={i} className="whitespace-pre-wrap">
+            <li key={i} className="break-words whitespace-pre-wrap">
               {line}
             </li>
           ))}
@@ -62,7 +64,13 @@ function ReadBack({ view }: { view: ParserViewOut }) {
 }
 
 /** CO-ATS-04: "I have this" asks the interview's three required questions; a draft story, never a resume edit. */
-function IHaveThis({ skill, onDone }: { skill: string; onDone: (message: string) => void }) {
+function IHaveThis({
+  skill,
+  onDone,
+}: {
+  skill: string;
+  onDone: (message: string, saved: boolean) => void;
+}) {
   const queryClient = useQueryClient();
   const interview = useGetEvidenceInterview();
   const answer = useAnswerEvidenceInterview({
@@ -96,20 +104,21 @@ function IHaveThis({ skill, onDone }: { skill: string; onDone: (message: string)
             onSuccess: () =>
               onDone(
                 `Saved a draft story about ${skill}. Confirm it in your evidence, then tailor again. Your resume is not changed.`,
+                true,
               ),
           },
         )
       }
-      onCancel={() => onDone("")}
+      onCancel={() => onDone("", false)}
     />
   );
 }
 
 function Skill({ item, onHave }: { item: KeywordItem; onHave: () => void }) {
   return (
-    <li aria-label={`${item.name}: ${STATUS[item.status]}`} className="flex flex-wrap gap-2">
-      <span>
-        <bdi>{item.name}</bdi> ({item.need}): {STATUS[item.status]}
+    <li className="flex flex-wrap gap-2">
+      <span className="break-words">
+        <bdi>{item.name}</bdi> ({NEED[item.need]}): {status(item)}
       </span>
       {item.status === "missing" && (
         <SecondaryButton aria-label={`I have this: ${item.name}`} onClick={onHave}>
@@ -129,7 +138,10 @@ function Panel({
   keywords: ReturnType<typeof useCheckDocumentKeywords>;
 }) {
   const id = useId();
-  const view = useGetDocumentParserView(documentId);
+  // Each read builds the Word file on the server: never on window focus, one retry at most.
+  const view = useGetDocumentParserView(documentId, undefined, {
+    query: { refetchOnWindowFocus: false, retry: 1 },
+  });
   const [skill, setSkill] = useState<string | null>(null);
   const [saved, setSaved] = useState("");
   const check = keywords.data;
@@ -159,7 +171,7 @@ function Panel({
       ) : (
         <div className="flex flex-col gap-2">
           <p className="font-semibold">{check.label}</p>
-          <ul className="flex flex-col gap-1">
+          <ul aria-label="Job skills" className="flex flex-col gap-1">
             {check.items.map((item) => (
               <Skill
                 key={item.name}
@@ -175,13 +187,14 @@ function Panel({
             <IHaveThis
               key={skill}
               skill={skill}
-              onDone={(message) => {
+              onDone={(message, stored) => {
                 setSkill(null);
                 setSaved(message);
+                // The new draft makes the skill "not confirmed yet": no second "I have this".
+                if (stored) keywords.mutate({ documentId });
               }}
             />
           )}
-          <output className="block">{saved}</output>
           {check.fixes.length > 0 && (
             <ul className="list-disc pl-6 text-small">
               {check.fixes.map((fix) => (
@@ -190,6 +203,20 @@ function Panel({
             </ul>
           )}
           <p className="text-small text-muted">{check.note}</p>
+        </div>
+      )}
+      <output className="block">{saved}</output>
+      {!view.isPending && !keywords.isPending && (
+        <div>
+          <SecondaryButton
+            onClick={() => {
+              setSaved("");
+              void view.refetch();
+              keywords.mutate({ documentId });
+            }}
+          >
+            Check again
+          </SecondaryButton>
         </div>
       )}
     </section>

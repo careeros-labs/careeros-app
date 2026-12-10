@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { JOBS } from "../../mocks/jobs";
 import { makeResume } from "../../mocks/profile";
-import { makeDocument, tailorApi } from "../../mocks/tailor";
+import { KEYWORD_CHECK, makeDocument, tailorApi } from "../../mocks/tailor";
 import { openJobs, server } from "./test-setup";
 
 const job = JOBS[0]!;
@@ -401,7 +401,14 @@ describe("What an ATS reads (CO-ATS-01..04)", () => {
     return screen.findByRole("region", { name: "What an ATS reads" });
   }
 
-  it("co_ats_03_the_check_loads_only_when_asked", async () => {
+  function skillLines(panel: HTMLElement) {
+    const list = within(panel).getByRole("list", { name: "Job skills" });
+    return within(list)
+      .getAllByRole("listitem")
+      .map((li) => li.firstElementChild?.textContent);
+  }
+
+  it("co_ats_03_the_check_loads_only_when_asked_and_check_again_reruns_it", async () => {
     const views = record("get", "/api/v1/documents/:id/parser-view");
     const checks = record("post", "/api/v1/documents/:id/keyword-check");
     await openDraft();
@@ -414,20 +421,43 @@ describe("What an ATS reads (CO-ATS-01..04)", () => {
     );
     await waitFor(() => expect(views).toHaveLength(1));
     await waitFor(() => expect(checks).toHaveLength(1));
+    // After accepting or rejecting changes, the person asks again; nothing re-runs by itself.
+    fireEvent.click(await within(panel).findByRole("button", { name: "Check again" }));
+    await waitFor(() => expect(views).toHaveLength(2));
+    await waitFor(() => expect(checks).toHaveLength(2));
   });
 
   it("co_ats_01_03_parts_label_first_and_never_a_pass", async () => {
     const panel = await openCheck();
 
     expect(await within(panel).findByText("Fair · 2 of 3 must-haves shown")).toBeTruthy();
-    expect(within(panel).getByText("Good · 96 of 100 fields and order read back")).toBeTruthy();
+    expect(
+      within(panel).getByText("Good · read-back score 96 of 100 (fields and order)"),
+    ).toBeTruthy();
     expect(within(panel).getByText("1 column, 0 lines unreadable")).toBeTruthy();
     expect(within(panel).getByText(/Name: Ravi Kumar/)).toBeTruthy();
     expect(within(panel).getByText(/Phone: not found/)).toBeTruthy();
-    expect(within(panel).getByRole("listitem", { name: "Kafka: missing" })).toBeTruthy();
-    expect(within(panel).getByRole("listitem", { name: "Python: shown" })).toBeTruthy();
+    expect(skillLines(panel)).toEqual([
+      "Python (must-have): shown",
+      "Spark (must-have): shown",
+      "Kafka (must-have): missing",
+      "Snowflake (asked for): missing, you have proof",
+    ]);
     expect(within(panel).getByText(/Snowflake: you have proof \(1 story\)/)).toBeTruthy();
     expect(panel.textContent).not.toMatch(/\bpass(es|ed)?\b|ATS score/i);
+  });
+
+  it("co_ats_02_a_skill_with_no_confirmed_story_never_claims_proof", async () => {
+    const kafka = { ...KEYWORD_CHECK.items[2]!, status: "missing_with_evidence" as const };
+    server.use(
+      http.post("/api/v1/documents/:id/keyword-check", () =>
+        HttpResponse.json({ ...KEYWORD_CHECK, items: [{ ...kafka, proof: "mentioned" }] }),
+      ),
+    );
+    const panel = await openCheck();
+
+    await within(panel).findByText("Fair · 2 of 3 must-haves shown");
+    expect(skillLines(panel)).toEqual(["Kafka (must-have): missing, not confirmed yet"]);
   });
 
   it("co_ats_04_i_have_this_asks_three_questions_and_saves_a_draft_story", async () => {
@@ -440,7 +470,8 @@ describe("What an ATS reads (CO-ATS-01..04)", () => {
       ),
     );
     const saved = record("post", "/api/v1/evidence/interview");
-    const edits = record("patch", "/api/v1/documents/:id/changes/:changeId");
+    const checks = record("post", "/api/v1/documents/:id/keyword-check");
+    const edits = record("patch", "/api/v1/documents/:id/*");
     const panel = await openCheck();
 
     // Only a skill with no proof gets the button; one with proof says tailor again.
@@ -465,6 +496,8 @@ describe("What an ATS reads (CO-ATS-01..04)", () => {
       tools_how: "Kafka Connect into Postgres",
       result: "Reports came hourly, not daily",
     });
+    // The check runs again, so the saved draft shows as "not confirmed yet", not a second button.
+    await waitFor(() => expect(checks).toHaveLength(2));
     expect(edits).toHaveLength(0);
   });
 });
