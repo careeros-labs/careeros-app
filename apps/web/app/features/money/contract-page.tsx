@@ -13,7 +13,10 @@ import { Link, useParams } from "react-router";
 
 import { PrimaryButton, SecondaryButton } from "../../components/button";
 import { NoAccess, isForbidden } from "../../lib/no-access";
+import { serverReason } from "../../lib/server-reason";
 import { PageHeader } from "../../shell/page-header";
+import { RunwaySection } from "./runway";
+import { StartCheck } from "./start-check";
 import { TimesheetsSection } from "./timesheets-section";
 import {
   CONTRACT_STATUS_LABELS,
@@ -23,7 +26,6 @@ import {
   endText,
   ifMatch,
   payText,
-  serverReason,
   useReloadMoney,
 } from "./words";
 
@@ -157,7 +159,7 @@ function ExtendForm({ contract }: { contract: ContractOut }) {
           {serverReason(extend.error, "Not saved. Try again.")}
         </p>
       )}
-      <PrimaryButton type="submit" disabled={extend.isPending}>
+      <PrimaryButton type="submit" busy={extend.isPending}>
         Save extension
       </PrimaryButton>
     </form>
@@ -230,7 +232,7 @@ function EndForm({ contract }: { contract: ContractOut }) {
             it after.
           </legend>
           <div className="flex gap-2">
-            <PrimaryButton ref={yesButton} type="submit" disabled={update.isPending}>
+            <PrimaryButton ref={yesButton} type="submit" busy={update.isPending}>
               Yes, end it
             </PrimaryButton>
             <SecondaryButton onClick={() => ask(false)}>Keep it open</SecondaryButton>
@@ -304,6 +306,8 @@ export function ContractPage() {
             </p>
           )}
         </section>
+        {!over && <StartCheck contractId={c.id} />}
+        {!over && <RunwaySection contractId={c.id} />}
         <TermsSection contractId={c.id} version={c.version} />
         <TimesheetsSection contractId={c.id} />
         {!over && <ExtendForm contract={c} />}

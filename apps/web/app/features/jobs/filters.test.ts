@@ -9,6 +9,7 @@ import {
   toggleValue,
   writeFilters,
 } from "./filters";
+import { savedFilters } from "./save-search";
 
 describe("job filters in the URL", () => {
   it("writes every filter to the URL and reads the same filters back", () => {
@@ -80,5 +81,39 @@ describe("job filters in the URL", () => {
     expect(q.startsWith(name.slice(0, -1))).toBe(true);
     expect(q[name.length - 1]).toBe(" ");
     expect(defaultSearchName({ q: "python" })).toBe("python");
+  });
+});
+
+describe("search chips (CO-SRCH-02)", () => {
+  it("writes an on chip as true, leaves an off chip out, and reads them back", () => {
+    const filters: JobFilters = { q: "data", sponsors_visa: true, hide_ghost: true };
+    const url = writeFilters({ ...filters, hide_staffing: false }, new URLSearchParams());
+    expect(url.toString()).toBe("q=data&sponsors_visa=true&hide_ghost=true");
+    expect(readFilters(url)).toEqual(
+      expect.objectContaining({ q: "data", sponsors_visa: true, hide_ghost: true }),
+    );
+    expect(readFilters(url).hide_staffing).toBeUndefined();
+    expect(describeFilters(filters)).toBe("data · Sponsors visas · Hide likely ghost jobs");
+  });
+
+  it("never sends chips with a saved search (its alerts run without them)", () => {
+    expect(
+      savedFilters({ q: "data", tax_terms: ["c2c"], hide_applied: true, sponsors_visa: true }),
+    ).toEqual({ q: "data", tax_terms: ["c2c"] });
+  });
+});
+
+describe("quality sort (CO-ING-06)", () => {
+  it("writes and reads sort=quality, drops a sort it does not know, and is not a filter", () => {
+    const url = writeFilters({ q: "data", sort: "quality" }, new URLSearchParams());
+    expect(url.toString()).toBe("q=data&sort=quality");
+    expect(readFilters(url).sort).toBe("quality");
+    expect(readFilters(new URLSearchParams("sort=best")).sort).toBeUndefined();
+    expect(hasFilters({ sort: "quality" })).toBe(false);
+    expect(describeFilters({ q: "data", sort: "quality" })).toBe("data");
+  });
+
+  it("never sends the sort with a saved search (its alerts list new jobs)", () => {
+    expect(savedFilters({ q: "data", sort: "quality" })).toEqual({ q: "data" });
   });
 });

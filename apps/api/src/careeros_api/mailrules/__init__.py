@@ -19,7 +19,15 @@ from careeros_api.mailrules.message import (
     visible_text,
 )
 from careeros_api.mailrules.senders import SenderFlag, registrable, sender_checks, stops_draft
-from careeros_api.mailrules.sorting import Category, Evidence, Sorted, classify, worth_reading
+from careeros_api.mailrules.sorting import (
+    Category,
+    Evidence,
+    Sorted,
+    classify,
+    is_mailing,
+    sent_to_client,
+    worth_reading,
+)
 
 __all__ = [
     "ITEM_NAMES",
@@ -35,6 +43,7 @@ __all__ = [
     "classify",
     "find_document_mentions",
     "find_document_requests",
+    "is_mailing",
     "may_draft",
     "parse_eml",
     "parse_gmail",
@@ -42,6 +51,7 @@ __all__ = [
     "registrable",
     "sender_checks",
     "stops_draft",
+    "sent_to_client",
     "unquoted",
     "visible_text",
     "worth_reading",

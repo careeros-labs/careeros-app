@@ -11,6 +11,7 @@ export function makeEvent(overrides: Partial<TimelineEventOut> = {}): TimelineEv
     note: null,
     remind_on: null,
     round_id: null,
+    reason: null,
     from_stage: null,
     to_stage: null,
     ...overrides,

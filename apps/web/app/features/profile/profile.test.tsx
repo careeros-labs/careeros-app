@@ -204,7 +204,36 @@ function describedBy(input: HTMLElement) {
 const CONSENT =
   "I agree CareerOS stores my work status to check which jobs I can take. It is sensitive, and it is never sent to an AI.";
 
+describe("JSON Resume", () => {
+  it("offers the profile as a JSON Resume download under Contact", async () => {
+    savedProfile();
+    open();
+    const link = await screen.findByRole("link", { name: "Download as JSON Resume" });
+    expect(link.getAttribute("download")).toBe("resume.json");
+  });
+
+  it("hides the download while the skills could not be loaded, so no file misses them", async () => {
+    savedProfile();
+    server.use(
+      http.get(`/api/v1/profiles/${PROFILE.id}/preferences`, () =>
+        HttpResponse.json({ error: { code: "internal_error", message: "" } }, { status: 500 }),
+      ),
+    );
+    open();
+    expect(await screen.findByText("Your profile could not be loaded.")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Download as JSON Resume" })).toBeNull();
+  });
+});
+
 describe("Work status", () => {
+  it("links to the permit dates page", async () => {
+    savedProfile();
+    open();
+
+    const link = await screen.findByRole("link", { name: "Your permit dates and days left →" });
+    expect(link.getAttribute("href")).toBe("/me/status");
+  });
+
   it("sends the status with its consent in the same save", async () => {
     const sent = savedProfile();
     open();
@@ -218,6 +247,23 @@ describe("Work status", () => {
     expect(await screen.findByText("Saved. Jobs now show how well they fit you.")).toBeTruthy();
     expect(sent[0]).toMatchObject({ work_status: "green_card", work_status_consent: true });
     expect(sent[0]?.titles).toEqual(["Data Engineer"]);
+  });
+
+  it("asks for the last day of work only for H-1B, and sends it with the status", async () => {
+    const sent = savedProfile();
+    open();
+
+    const status = await screen.findByRole("combobox", { name: "Your work status" });
+    expect(screen.queryByLabelText("Your last day of work")).toBeNull();
+    fireEvent.change(status, { target: { value: "h1b" } });
+    fireEvent.change(screen.getByLabelText("Your last day of work"), {
+      target: { value: "2026-12-01" },
+    });
+    fireEvent.click(screen.getByRole("checkbox", { name: CONSENT }));
+    save();
+
+    expect(await screen.findByText("Saved. Jobs now show how well they fit you.")).toBeTruthy();
+    expect(sent[0]).toMatchObject({ work_status: "h1b", h1b_last_work_day: "2026-12-01" });
   });
 
   it("asks for the consent in the browser before sending a status", async () => {

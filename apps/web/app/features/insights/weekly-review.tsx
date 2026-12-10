@@ -4,6 +4,11 @@ import { Link, useSearchParams } from "react-router";
 import { Chip } from "../../components/chip";
 import { LoadError } from "../../lib/load-error";
 import { STAGE_LABELS } from "../../lib/stages";
+import { SignalOutcomes } from "./signal-outcomes";
+import { BridgeWork } from "./bridge-work";
+import { CareerPaths } from "./career-paths";
+import { ChannelShares } from "./channel-shares";
+import { WhatIf } from "./what-if";
 
 const PERIODS = Object.values(Period);
 const DEFAULT_DAYS = Period.NUMBER_30;
@@ -139,12 +144,17 @@ export function WeeklyReview() {
       <fieldset className="flex gap-1.5">
         <legend className="sr-only">Period</legend>
         {PERIODS.map((p) => (
-          <Chip key={p} selected={p === days} onClick={() => choose(p)}>
+          <Chip kind="choice" key={p} selected={p === days} onClick={() => choose(p)}>
             {p} days
           </Chip>
         ))}
       </fieldset>
       {body}
+      <SignalOutcomes days={days} />
+      <WhatIf />
+      <ChannelShares />
+      <CareerPaths />
+      <BridgeWork />
     </div>
   );
 }

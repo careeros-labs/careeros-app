@@ -1,12 +1,15 @@
 from datetime import UTC, datetime
-from typing import Annotated
+from typing import Annotated, Any
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header, Query, Request, Response
+from fastapi import APIRouter, Depends, Form, Header, Query, Request, Response, UploadFile
 
-from careeros_api.applications import service
+from careeros_api.applications import importer, service
 from careeros_api.applications.schemas import (
     ApplicationCreateIn,
+    ApplicationImportIn,
+    ApplicationImportOut,
+    ApplicationImportPreviewOut,
     ApplicationListOut,
     ApplicationOut,
     ApplicationStage,
@@ -16,6 +19,7 @@ from careeros_api.applications.schemas import (
     BulkUpdateIn,
     BulkUpdateOut,
     EventIn,
+    ImportField,
     ListFilters,
     ListSort,
     Tag,
@@ -55,6 +59,15 @@ async def create_application(
     application, created = await service.save_job(request.app.state.pool, who, body.job_id)
     response.status_code = 201 if created else 200
     return _with_etag(response, application)
+
+
+@router.delete("/{application_id}", operation_id="deleteApplication", status_code=204)
+async def delete_application(application_id: UUID, request: Request, who: Writer) -> Response:
+    """Unsave a job: removes an application that is only saved and has nothing else yet (no step,
+    note, interview, offer, contract, receipt or mail). 409 application_has_history otherwise, 404
+    for anyone else's."""
+    await service.unsave(request.app.state.pool, who, application_id)
+    return Response(status_code=204)
 
 
 @router.get("", operation_id="listApplications")
@@ -130,6 +143,53 @@ async def export_applications(request: Request, who: Reader) -> Response:
             "Cache-Control": "no-store",
         },
     )
+
+
+HeaderChoice = Annotated[str | None, Form(max_length=300)]
+_IMPORT_ERRORS: dict[int | str, dict[str, Any]] = {
+    413: {"model": ErrorOut},
+    415: {"model": ErrorOut},
+}
+
+
+@router.post("/import/preview", operation_id="previewApplicationImport", responses=_IMPORT_ERRORS)
+async def preview_import(
+    file: UploadFile,
+    request: Request,
+    who: Writer,
+    company: HeaderChoice = None,
+    title: HeaderChoice = None,
+    link: HeaderChoice = None,
+    stage: HeaderChoice = None,
+    applied_on: HeaderChoice = None,
+    notes: HeaderChoice = None,
+) -> ApplicationImportPreviewOut:
+    """Your own spreadsheet (.csv or .xlsx, first sheet, header in the first row; at most 2 MB
+    and 2,000 rows) read row by row: what would be created, or why a row is skipped. Saves
+    nothing; no link is opened. Columns are guessed from the header names; send a field with a
+    header name to choose its column, or with "-" to use no column. 415 for other files."""
+    body = await file.read(importer.MAX_FILE + 1)
+    chosen: dict[ImportField, str | None] = {
+        "company": company,
+        "title": title,
+        "link": link,
+        "stage": stage,
+        "applied_on": applied_on,
+        "notes": notes,
+    }
+    return await importer.preview_import(
+        request.app.state.pool, who, file.filename or "", body, chosen
+    )
+
+
+@router.post("/import", operation_id="importApplications")
+async def import_applications(
+    body: ApplicationImportIn, request: Request, who: Writer
+) -> ApplicationImportOut:
+    """Creates the preview rows you confirmed, after checking each one again. A row whose job
+    you already track is skipped, so sending the same rows twice creates nothing new."""
+    state = request.app.state
+    return await importer.import_rows(state.pool, state.kek, who, body)
 
 
 @router.get("/{application_id}", operation_id="getApplication")

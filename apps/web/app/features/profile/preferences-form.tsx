@@ -59,7 +59,7 @@ export function PreferencesForm({ profileId, initial }: PreferencesFormProps) {
       <SkillsField {...fields} />
       <WorkStatusField {...fields} onRemove={removeStatus} />
       <div className="flex flex-wrap items-center gap-3">
-        <PrimaryButton type="submit" disabled={saving}>
+        <PrimaryButton type="submit" busy={saving}>
           {saving ? "Saving…" : "Save preferences"}
         </PrimaryButton>
         <output>{status}</output>

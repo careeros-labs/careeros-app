@@ -38,7 +38,13 @@ for _limit in (
     "GOOGLE_CALLBACK_PER_IP",
 ):
     os.environ.setdefault(f"CAREEROS_LIMIT_{_limit}", "100000")
-for _limit in ("JOB_CAPTURE_PER_USER", "READS_PER_USER", "WRITES_PER_USER", "MAIL_SYNC_PER_USER"):
+for _limit in (
+    "JOB_CAPTURE_PER_USER",
+    "READS_PER_USER",
+    "WRITES_PER_USER",
+    "TAILORINGS_PER_DAY",
+    "MAIL_SYNC_PER_USER",
+):
     os.environ.setdefault(f"CAREEROS_LIMIT_{_limit}", "100000")
 # The master key (KEK) for this run only: made here, so no real key is ever in code or logs.
 DATA_KEY = SecretStr(base64.b64encode(secrets.token_bytes(32)).decode())

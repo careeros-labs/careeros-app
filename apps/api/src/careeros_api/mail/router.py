@@ -21,6 +21,7 @@ from careeros_api.mail.schemas import (
     MailDraftOut,
     MailGmailDraftIn,
     MailGmailDraftOut,
+    MailLinkIn,
     MailMessageDetailOut,
     MailMessageListOut,
     MailMessageOut,
@@ -234,11 +235,15 @@ async def sync_mail_now(
 async def update_mail(
     body: MailPauseIn, request: Request, who: Annotated[Principal, Depends(signed_in_write)]
 ) -> MailStatusOut:
-    """Pause or resume mail reading, or say how long kept job mail stays (cookie + CSRF).
-    Paused: no syncs, and Sync now answers 409 mail_paused. keep_mail 90_days or 1_year deletes
-    kept mail that long after CareerOS stored it; until_deleted (the default) never deletes it.
-    409 mail_not_connected without a mailbox."""
-    await service.update(_pool(request), who, body)
+    """Pause or resume mail reading, say how long kept job mail stays, and turn moving stages by
+    mail on or off (cookie + CSRF). Paused: no syncs, and Sync now answers 409 mail_paused.
+    keep_mail 90_days or 1_year deletes kept mail that long after CareerOS stored it;
+    until_deleted (the default) never deletes it. Pausing or keep_mail without a mailbox is 409
+    mail_not_connected."""
+    if body.paused is not None or body.keep_mail is not None:
+        await service.update(_pool(request), who, body)
+    if body.auto_move is not None:
+        await service.set_auto_move(_pool(request), who, body.auto_move)
     return await service.status(_pool(request), request.app.state.settings, who)
 
 
@@ -272,13 +277,28 @@ async def get_mail_message(
     mail_id: UUID, request: Request, who: Annotated[Principal, Depends(signed_in)]
 ) -> MailMessageDetailOut:
     """One kept job mail with its text, as plain text. A vendor requirement opens from its
-    stored text; any other mail is read again from Gmail now and not stored. 404 not_found when
+    stored text; any other mail is read again from Gmail now and not stored. An interview mail
+    whose time is unclear carries the reason in interview_unclear. 404 not_found when
     it is not this person's, 404 mail_gone when Gmail no longer has it; 409 mail_not_connected
     (no mailbox, or Google refused it) or mail_paused; 502 upstream_unavailable when Gmail
     failed or is busy."""
     state = request.app.state
     google = inbox.Google(state.settings, state.google_http)
     return await inbox.message(state.pool, state.kek, google, who, mail_id)
+
+
+@router.patch("/messages/{mail_id}", operation_id="updateMailMessage", responses=INBOX_ERRORS)
+async def update_mail_message(
+    mail_id: UUID,
+    body: MailLinkIn,
+    request: Request,
+    who: Annotated[Principal, Depends(signed_in_write)],
+) -> MailMessageOut:
+    """Link the mail to one of your own applications, change the link, or remove it with null
+    (cookie + CSRF). A linked interview mail's round can then be added. 404 not_found when the
+    mail or the application is not yours. Returns the mail as it is now."""
+    state = request.app.state
+    return await inbox.link(state.pool, state.kek, who, mail_id, body.application_id)
 
 
 @router.post(
@@ -366,6 +386,29 @@ async def dismiss_mail_suggestion(
     """Say no to the suggestion (cookie + CSRF); nothing else changes."""
     state = request.app.state
     return await inbox.dismiss(state.pool, state.kek, who, suggestion_id)
+
+
+@router.post(
+    "/moves/{event_id}/undo",
+    operation_id="undoMailMove",
+    responses={**INBOX_ERRORS, 409: {"model": ErrorOut}, 422: {"model": ErrorOut}},
+)
+async def undo_mail_move(
+    event_id: UUID,
+    request: Request,
+    who: Annotated[Principal, Depends(signed_in_write)],
+    if_match: Annotated[
+        str | None,
+        Header(max_length=20, description='The application\'s ETag you loaded, e.g. "3"'),
+    ] = None,
+) -> MailMessageOut:
+    """Undo a stage move a mail made on its own (cookie + CSRF): the application goes back to
+    the stage it had. Needs If-Match (422 without, 409 conflict when the application changed);
+    404 not_found when the move is not yours, is older than 30 days, or is no longer the
+    application's last move. Returns the mail as it is now."""
+    state = request.app.state
+    version = _version(if_match) if if_match is not None else None
+    return await inbox.undo_move(state.pool, state.kek, who, event_id, version)
 
 
 def _version(if_match: str) -> int:

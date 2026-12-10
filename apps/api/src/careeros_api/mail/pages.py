@@ -74,6 +74,8 @@ class Outcome:
 async def enqueue_due(queue_pool: AsyncConnectionPool) -> int:
     """One task per workspace with alert pages due; the queue's (kind, key) rule stops doubles."""
     async with queue_pool.connection() as conn:
+        # shortcut: one person per workspace (the earliest alert), so in a shared workspace the
+        # others' pages wait while that person has some due; key the task per person if needed.
         cur = await conn.execute("SELECT workspace_id, user_id FROM alert_pages_due()")
         queued = 0
         for workspace_id, user_id in await cur.fetchall():

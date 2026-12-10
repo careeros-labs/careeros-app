@@ -11,6 +11,7 @@ import { PrimaryButton, SecondaryButton } from "../../components/button";
 import { Checkbox } from "../../components/checkbox";
 import { SafeLink } from "../../lib/safe-link";
 import { errorCode } from "../auth/query-client";
+import { RtrHolders } from "./rtr-holders";
 
 // CareerOS offers a reply draft only for these; the server decides again on every request.
 const DRAFTED = new Set<MailMessageOut["category"]>(["recruiter_outreach", "interview"]);
@@ -66,7 +67,7 @@ export function ReplyDraft({ mail }: { mail: MailMessageOut }) {
     <section aria-label="Reply draft" className="flex flex-col gap-2 rounded-card bg-soft p-3">
       <Checkbox label="I am not interested" checked={notInterested} onChange={setNotInterested} />
       <PrimaryButton
-        disabled={draft.isPending}
+        busy={draft.isPending}
         onClick={() => {
           setCopied(null);
           toGmail.reset();
@@ -82,6 +83,9 @@ export function ReplyDraft({ mail }: { mail: MailMessageOut }) {
       )}
       {draft.data && (
         <>
+          <RtrHolders holders={draft.data.rtr_holders ?? []} />
+          {/* No send API: this stays a draft the person copies into Gmail. */}
+          <p className="text-small font-semibold">Draft · not sent</p>
           <label className="flex flex-col gap-1">
             Your reply (check every line and fill each “[please fill: …]”; CareerOS never sends it)
             <textarea

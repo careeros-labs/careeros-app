@@ -9,6 +9,10 @@ import { makeFollowUp } from "../../mocks/timeline";
 import { ApplicationsPage } from "./applications-page";
 
 const application = makeApplication({ stage: "applied" });
+const CALM_LINE = "Silence or a no is normal, not a verdict. Many good applications get no answer.";
+const DAY_MS = 86_400_000;
+// Relative to the real clock, so the 14-day line stays where the test puts it on any date.
+const quietFor = (days: number) => new Date(Date.now() - days * DAY_MS).toISOString();
 const failure = () =>
   HttpResponse.json({ error: { code: "internal_error", message: "" } }, { status: 500 });
 
@@ -54,6 +58,8 @@ describe("Follow-ups on Applications", () => {
     expect(items[0]?.textContent).toContain("Time to follow up");
     expect(items[1]?.textContent).toContain("Looks like no reply is coming");
     expect(within(items[0]!).queryByRole("button", { name: /No reply/ })).toBeNull();
+    expect(within(block).getByText(CALM_LINE)).toBeTruthy();
+    expect(within(block).getByRole("link", { name: "Find the next good match" })).toBeTruthy();
     expect(sent).toHaveLength(0);
 
     fireEvent.click(
@@ -64,6 +70,66 @@ describe("Follow-ups on Applications", () => {
     expect(sent[0]).toEqual({ ifMatch: '"7"', body: { stage: "ghosted" } });
     expect(await screen.findByText("Moved to No reply")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Undo" })).toBeTruthy();
+  });
+
+  it("shows the calm line only when something went quiet, not for a plain follow-up", async () => {
+    api();
+    server.use(
+      http.get("/api/v1/follow-ups", () =>
+        HttpResponse.json({ items: [makeFollowUp({ last_activity_at: quietFor(8) })] }),
+      ),
+    );
+    renderScreens({ "/applications": ApplicationsPage }, "/applications");
+
+    const block = await screen.findByRole("region", { name: "Follow-ups (1)" });
+    expect(within(block).queryByText(CALM_LINE)).toBeNull();
+    expect(within(block).queryByText("No reply (normal)")).toBeNull();
+  });
+
+  it("calls 14 quiet days no reply (normal), with the calm line and its next step", async () => {
+    api();
+    const thirteen = makeFollowUp({ last_activity_at: quietFor(13) });
+    const fourteen = makeFollowUp({
+      application_id: "0193b0a0-0000-7000-8000-0000000000f3",
+      last_activity_at: quietFor(14),
+      job: { ...makeFollowUp().job, id: "j3", title: "Data Analyst" },
+    });
+    server.use(
+      http.get("/api/v1/follow-ups", () => HttpResponse.json({ items: [thirteen, fourteen] })),
+    );
+    renderScreens({ "/applications": ApplicationsPage }, "/applications");
+
+    const block = await screen.findByRole("region", { name: "Follow-ups (2)" });
+    const items = within(block).getAllByRole("listitem");
+    expect(within(items[0]!).queryByText("No reply (normal)")).toBeNull();
+    expect(within(items[1]!).getByText("No reply (normal)")).toBeTruthy();
+    expect(within(items[1]!).getByText(/Time to follow up/)).toBeTruthy();
+    expect(within(block).getByText(CALM_LINE)).toBeTruthy();
+    expect(within(block).getByRole("link", { name: "Find the next good match" })).toBeTruthy();
+  });
+
+  it("never claims an interview or reply rate next to a no or a silence", async () => {
+    server.use(
+      http.get("/api/v1/applications", () =>
+        HttpResponse.json(
+          applicationPage([
+            makeApplication({ stage: "rejected" }),
+            makeApplication({ id: "0193b0a0-0000-7000-8000-0000000000f4", stage: "ghosted" }),
+          ]),
+        ),
+      ),
+      http.get("/api/v1/follow-ups", () =>
+        HttpResponse.json({
+          items: [makeFollowUp({ reason: "maybe_ghosted", last_activity_at: quietFor(30) })],
+        }),
+      ),
+    );
+    renderScreens({ "/applications": ApplicationsPage }, "/applications");
+
+    await screen.findByRole("region", { name: "Follow-ups (1)" });
+    expect(await screen.findAllByText(CALM_LINE)).toHaveLength(2);
+    const shown = document.body.textContent ?? "";
+    expect(shown).not.toMatch(/per 100|%|interviews per/i);
   });
 
   it("says calmly when no follow-ups are due", async () => {
@@ -87,7 +153,7 @@ describe("Follow-ups on Applications", () => {
         return HttpResponse.json({ items: [] });
       }),
     );
-    renderScreens({ "/applications": ApplicationsPage }, "/applications");
+    renderScreens({ "/applications": ApplicationsPage }, "/applications?view=table");
     expect(
       await screen.findByRole("button", { name: "Timeline for Senior Data Engineer" }),
     ).toBeTruthy();

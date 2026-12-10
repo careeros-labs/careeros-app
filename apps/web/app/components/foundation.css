@@ -1,0 +1,20 @@
+/* Foundation component styles. No new colours: every colour comes from the tokens in app.css. */
+
+/* Above the phone tab bar (about 4rem) and the home-indicator safe area; on a wide screen, the corner. */
+.undo-toast {
+  bottom: calc(5rem + env(safe-area-inset-bottom));
+  max-width: calc(100vw - 2rem);
+}
+@media (min-width: 48rem) {
+  .undo-toast {
+    bottom: calc(1rem + env(safe-area-inset-bottom));
+  }
+}
+
+/* Nothing moves for people who asked for less motion. */
+@media (prefers-reduced-motion: reduce) {
+  .undo-toast {
+    transition: none;
+    animation: none;
+  }
+}

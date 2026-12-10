@@ -4,6 +4,7 @@ import type {
   EmploymentFact,
   ExportControlFact,
   JobCard,
+  PassInReason,
   PreferencesOutputWorkStatus,
   SavedSearchOutFrequency,
   SponsorshipFact,
@@ -22,6 +23,19 @@ export const TAX_TERM_LABELS: Record<TaxTerm, string> = {
   w2_only: "W2 only",
   no_c2c: "No C2C",
   corp_to_corp_ok: "C2C ok",
+};
+
+export type PassReason = NonNullable<PassInReason>;
+
+export const PASS_REASON_LABELS: Record<PassReason, string> = {
+  not_my_field: "Not my field",
+  too_junior: "Too junior",
+  too_senior: "Too senior",
+  wrong_place: "Wrong place",
+  pay_too_low: "Pay too low",
+  no_c2c: "No C2C",
+  bad_company: "Bad company",
+  other: "Other reason",
 };
 
 export const WORKPLACE_LABELS: Record<Workplace, string> = {
@@ -49,6 +63,10 @@ export const CITIZENSHIP_LABELS: Record<Citizenship, string> = {
   usc_gc: "US citizens or green card holders",
   us_person: "US persons only",
 };
+
+// The Justice Department's page on green card holders' job rights: citizens-only posts, document abuse.
+export const GREEN_CARD_RIGHTS_URL =
+  "https://www.justice.gov/crt/lawful-permanent-residents-employment-rights-under-immigration-and-nationality-act";
 
 export const SPONSORSHIP_LABELS: Record<Sponsorship, string> = {
   offered: "Offered",

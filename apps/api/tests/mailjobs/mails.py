@@ -1,10 +1,12 @@
 """Fictional job-search mail: vendor requirements, consultant hotlists and board alert digests.
 Every name, company, address and link here is made up."""
 
+import re
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any
+from urllib.parse import quote
 
 from careeros_api.mailjobs import Message
 
@@ -492,6 +494,39 @@ def hiringcafe(rows: list[Row]) -> str:
     )
 
 
+# The tracker host and its "u" parameter are made up; real Monster mail may wrap links differently.
+MONSTER_PAY = ("$60 - $70 Per Hour", "$95,000 - $120,000 Per Year")
+
+
+def monster_link(n: int, title: str, place: str) -> str:
+    slug = re.sub(r"[^a-z0-9]+", "-", f"{title} {place}".lower()).strip("-")
+    return f"https://www.monster.com/job-openings/{slug}--5c1e7a20-9b3d-4f6a-8e2c-{n:012x}"
+
+
+def monster(rows: list[Row]) -> str:
+    """Even rows state pay, between company and place; odd rows go through a click tracker."""
+    parts = ["<p>Your Monster job alert: new jobs that match Python Developer</p>"]
+    for n, (title, company, place) in enumerate(rows):
+        link = monster_link(n, title, place) + f"?mstr_dist=true&utm_source=jobalert&tk=ja{n}"
+        if n % 2:
+            link = f"https://click.monster.com/c?u={quote(link, safe='')}&s=ja{n}"
+        pay = f"<tr><td>{MONSTER_PAY[n // 2 % 2]}</td></tr>" if n % 2 == 0 else ""
+        parts.append(
+            f'<table><tr><td><a href="{link}">{title}</a></td></tr><tr><td>{company}</td></tr>'
+            f"{pay}<tr><td>{place}</td></tr><tr><td>Posted 2 days ago</td></tr>"
+            f'<tr><td><a href="{link}">Apply now</a></td></tr></table>'
+        )
+    parts.append('<a href="https://www.monster.com/jobs/search?q=python&utm_source=ja">See all</a>')
+    return "<html><body>" + "".join(parts) + "<p>Unsubscribe</p></body></html>"
+
+
+def monster_text(rows: list[Row]) -> str:
+    return "\n\n".join(
+        f"{title}\n{company}\n{place}\n{monster_link(n, title, place)}"
+        for n, (title, company, place) in enumerate(rows)
+    )
+
+
 TITLES = [
     "Backend Engineer (Python)",
     "Senior Software Engineer, Platform",
@@ -551,4 +586,42 @@ ALERTS: list[tuple[str, Message, int]] = [
         mail("HiringCafe <alerts@mail.hiring.cafe>", "Jobs", html=hiringcafe(rows(12))),
         12,
     ),
+    (
+        "monster",
+        mail(
+            "Monster <jobalerts@monster.com>",
+            "1 new job for Python Developer",
+            monster_text(rows(1)),
+            monster(rows(1)),
+        ),
+        1,
+    ),
+    (
+        "monster",
+        mail(
+            "Monster Job Alerts <alerts@email.monster.com>",
+            "8 new jobs for Python Developer",
+            monster_text(rows(8)),
+            monster(rows(8)),
+        ),
+        8,
+    ),
+]
+
+
+# Monster mail that must not become jobs: its own newsletter, and look-alike senders.
+MONSTER_NOT_ALERTS = [
+    mail(
+        "Monster <newsletter@monster.com>",
+        "5 resume tips for 2027",
+        "Role: Java Developer | Rate: $60/hr C2C",
+        '<p>Make your resume stand out.</p><a href="https://www.monster.com/career-advice/article/'
+        'resume-tips?utm_source=nl">Resume tips</a><p>Example Bank</p><p>Austin, TX</p>'
+        '<a href="https://www.monster.com/salary/q-software-engineer">Software Engineer</a>'
+        "<p>Example Bank</p><p>$95,000 - $120,000 Per Year</p>"
+        '<a href="https://www.monster.com/company/example-bank">Example Bank</a><p>Remote</p>',
+    ),
+    mail("Monster <alerts@monster-jobs.example>", "8 new jobs", html=monster(rows(8))),
+    mail("Monster <alerts@monster.com.mail-example.net>", "8 new jobs", html=monster(rows(8))),
+    mail("Monster <alerts@notmonster.com>", "8 new jobs", html=monster(rows(8))),
 ]

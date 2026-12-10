@@ -3,7 +3,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
 
-import { makeRtr, makeVendor, networkApi } from "../../mocks/network";
+import { RISKY, UNKNOWN_TRUST, makeRtr, makeVendor, networkApi } from "../../mocks/network";
 import { renderScreens, server } from "../../mocks/test-server";
 import { NetworkPage } from "./network-page";
 
@@ -69,7 +69,12 @@ describe("RTR ledger", () => {
     const fake = api();
     server.use(
       http.post("/api/v1/rtr/check", () =>
-        HttpResponse.json({ conflicts: [held], blocked: true, client_unknown: false }),
+        HttpResponse.json({
+          conflicts: [held],
+          blocked: true,
+          client_unknown: false,
+          vendor_trust: UNKNOWN_TRUST,
+        }),
       ),
     );
     open();
@@ -95,7 +100,7 @@ describe("RTR ledger", () => {
     await logRtr();
 
     const notice = await screen.findByRole("alertdialog", {
-      name: "Another vendor holds this job",
+      name: "Maybe the same job",
     });
     expect(within(notice).getByRole("button", { name: "Keep Arjun Staffing" })).toBeTruthy();
     fireEvent.click(within(notice).getByRole("button", { name: "Log it anyway" }));
@@ -151,6 +156,19 @@ describe("RTR ledger", () => {
 
     await waitFor(() => expect(fake.created).toHaveLength(1));
     expect(fake.created[0]?.body.override_reason ?? null).toBeNull();
+  });
+
+  it("warns about a risky vendor with its trust line, and still lets you log it", async () => {
+    const fake = api();
+    fake.trust.set("meera tech", RISKY);
+    open();
+    await logRtr();
+
+    const notice = await screen.findByRole("alertdialog", { name: "Check this vendor first" });
+    expect(within(notice).getByText(RISKY.summary)).toBeTruthy();
+    fireEvent.click(within(notice).getByRole("button", { name: "Log it anyway" }));
+
+    await waitFor(() => expect(fake.created).toHaveLength(1));
   });
 
   it("sends the same key again for the same RTR and a new key once it changes", async () => {
@@ -262,10 +280,13 @@ describe("Vendors", () => {
     open("/network");
 
     const card = await screen.findByRole("article", { name: "Arjun Staffing" });
-    expect(within(card).getByText("2 RTRs · 1 active")).toBeTruthy();
-    expect(within(card).getByText("$70–$80/hr")).toBeTruthy();
-    expect(within(card).getByText("Example Bank, Lina Health")).toBeTruthy();
-    expect(within(card).getByText("1 Mar 2027 – 2 Apr 2027")).toBeTruthy();
+    expect(within(card).getByText("Open RTRs: 1 · last RTR 2 Apr 2027")).toBeTruthy();
+    expect(within(card).getByText("$70–$80/hr · from your RTRs, last 2 Apr 2027")).toBeTruthy();
+    // The full scorecard is on the vendor's own page.
+    fireEvent.click(within(card).getByRole("link", { name: "Arjun Staffing" }));
+    expect(await screen.findByText("2 RTRs · 1 active")).toBeTruthy();
+    expect(screen.getByText("Example Bank, Lina Health")).toBeTruthy();
+    expect(screen.getByText("1 Mar 2027 – 2 Apr 2027")).toBeTruthy();
   });
 
   it("shows how many of a vendor's submissions got an answer, with a percent only from 30", async () => {
@@ -303,9 +324,11 @@ describe("Vendors", () => {
     open("/network");
 
     const arjun = await screen.findByRole("article", { name: "Arjun Staffing" });
-    expect(within(arjun).getByText("1 of 2 submissions answered")).toBeTruthy();
+    expect(within(arjun).getByText("Your history: 1 of 2 submissions answered")).toBeTruthy();
     const lakeside = screen.getByRole("article", { name: "Lakeside Talent" });
-    expect(within(lakeside).getByText("12 of 36 submissions answered · 33% (20-50%)")).toBeTruthy();
+    expect(
+      within(lakeside).getByText("Your history: 12 of 36 submissions answered · 33% (20-50%)"),
+    ).toBeTruthy();
   });
 
   it("filters to avoided vendors through the URL", async () => {
@@ -327,7 +350,7 @@ describe("Vendors", () => {
     await waitFor(() =>
       expect(screen.queryByRole("article", { name: "Arjun Staffing" })).toBeNull(),
     );
-    expect(await screen.findByText(/Avoid: Paid late/)).toBeTruthy();
+    expect(await screen.findByText("You marked avoid: Paid late")).toBeTruthy();
   });
 
   it("adds a vendor, then marks it avoid with a reason", async () => {
@@ -349,7 +372,7 @@ describe("Vendors", () => {
     fill(edit, "Why avoid?", "Asked for my SSN early");
     fireEvent.click(within(edit).getByRole("button", { name: "Save vendor" }));
 
-    expect(await screen.findByText(/Avoid: Asked for my SSN early/)).toBeTruthy();
+    expect(await screen.findByText("You marked avoid: Asked for my SSN early")).toBeTruthy();
     expect(fake.vendors[0]).toMatchObject({ avoid: true, avoid_reason: "Asked for my SSN early" });
   });
 
@@ -366,5 +389,30 @@ describe("Vendors", () => {
     expect(await screen.findByRole("heading", { level: 2, name: "Arjun Staffing" })).toBeTruthy();
     expect(screen.getByText("Replies the same day")).toBeTruthy();
     expect(await screen.findByRole("article", { name: "Senior Data Engineer" })).toBeTruthy();
+  });
+
+  it("shows the vendor's trust line on its page", async () => {
+    const fake = api();
+    fake.vendors.push(makeVendor());
+    fake.trust.set("arjun staffing", RISKY);
+    open(`/network?vendor=${fake.vendors[0]?.id}`);
+
+    expect(await screen.findByText(RISKY.summary)).toBeTruthy();
+  });
+
+  it("says plainly when the trust line could not be checked", async () => {
+    const fake = api();
+    fake.vendors.push(makeVendor());
+    server.use(
+      http.get("/api/v1/network/vendors/:id/trust", () =>
+        HttpResponse.json(
+          { error: { code: "internal", message: "", details: {} } },
+          { status: 500 },
+        ),
+      ),
+    );
+    open(`/network?vendor=${fake.vendors[0]?.id}`);
+
+    expect(await screen.findByText("Trust could not be checked.")).toBeTruthy();
   });
 });

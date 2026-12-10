@@ -8,7 +8,7 @@ import type { GlossaryWord } from "../../lib/glossary";
 import { SafeLink, safeHref } from "../../lib/safe-link";
 import { EMPLOYMENT_LABELS, TAX_TERM_LABELS, type TaxTerm } from "../../lib/job-labels";
 import { NoAccess, isForbidden } from "../../lib/no-access";
-import { formatPay, seenText } from "./format";
+import { earliestCopy, formatPay, seenText, shownFit } from "./format";
 import {
   CompanyKindProof,
   CompanyLine,
@@ -19,12 +19,18 @@ import {
   placeLine,
 } from "./job-facts";
 import { ApplyAtSource } from "./apply-at-source";
+import { JobRubric } from "./job-rubric";
 import { WarningList } from "./job-warnings";
 import { SkillCoverage } from "./skill-coverage";
 import { KnowYourRights } from "./know-your-rights";
+import { LikelyFirstCopy } from "./likely-first-copy";
 import { HowWeEstimate, RateEstimate } from "./rate-estimate";
+import { PassButton } from "./pass-button";
+import { SameOpening } from "./same-opening";
 import { SaveButton } from "./save-button";
 import { Skeleton } from "./skeleton";
+import { TailorSection } from "./tailor-section";
+import { SponsorHistory } from "./sponsor-history";
 import { WorkAuthorization } from "./work-authorization";
 
 const TAX_TERM_WORDS: Record<TaxTerm, GlossaryWord> = {
@@ -35,6 +41,20 @@ const TAX_TERM_WORDS: Record<TaxTerm, GlossaryWord> = {
   no_c2c: "C2C",
   corp_to_corp_ok: "C2C",
 };
+
+// Shown with the posting's own words in "Before you apply", so not repeated in the facts line.
+const WARNING_PARTS = new Set(["always_open", "scam_signs", "check_signs"]);
+
+/** Plain dated facts, good and bad (CO-ING-08); the quality number is for ranking, never shown. */
+function JobFacts({ job }: { job: Job }) {
+  const facts = job.quality?.parts.filter((p) => !WARNING_PARTS.has(p.code));
+  if (!facts?.length) return null;
+  return (
+    <p aria-label="Job facts" className="text-small text-muted">
+      {facts.map((p) => p.reason).join(" · ")}
+    </p>
+  );
+}
 
 function ContractFacts({ job }: { job: Job }) {
   const employment = job.employment_type.value;
@@ -121,6 +141,7 @@ export function JobDetail({ jobId, listHref, focusRef }: JobDetailProps) {
   }
 
   const apply = safeHref(job.apply_url);
+  const fit = shownFit(job);
   return (
     <article aria-labelledby="job-title" className="flex flex-col gap-4">
       <header className="flex flex-col gap-1">
@@ -143,6 +164,7 @@ export function JobDetail({ jobId, listHref, focusRef }: JobDetailProps) {
         <CompanyKindProof company={job.company} />
         <p className="flex flex-wrap items-center gap-2 text-small text-muted">
           {placeLine(job)} · {seenText(job, now)}
+          {earliestCopy(job) && <> · {earliestCopy(job)}</>}
           {/* copies counts every open posting of the same opening, this one included. */}
           {job.requisition && job.requisition.copies > 1 && (
             <> · Posted {job.requisition.copies} times</>
@@ -157,13 +179,22 @@ export function JobDetail({ jobId, listHref, focusRef }: JobDetailProps) {
           <span className="text-muted">No apply link we can open safely.</span>
         )}
         <SaveButton job={job} />
+        <PassButton job={job} />
       </div>
       <ApplyAtSource source={job.apply_at_source} />
+      <TailorSection key={job.id} jobId={job.id} />
       <WarningList flags={job.quality_flags} />
-      {job.fit ? <WhyThisJob fit={job.fit} /> : <PreferencesHint />}
+      <JobFacts job={job} />
+      {fit ? <WhyThisJob fit={fit} /> : <PreferencesHint job={job} />}
       <SkillCoverage job={job} />
+      <JobRubric key={job.id} jobId={job.id} />
       <ContractFacts job={job} />
+      <SameOpening job={job} now={now} />
+      {(job.same_opening?.length || (job.from_mail?.vendors ?? 0) >= 2) && (
+        <LikelyFirstCopy jobId={job.id} />
+      )}
       <WorkAuthorization facts={job.work_authorization} />
+      <SponsorHistory history={job.sponsor_history} />
       <section aria-labelledby="job-description">
         <h3 id="job-description" className="mb-2 font-semibold">
           Description
@@ -172,8 +203,8 @@ export function JobDetail({ jobId, listHref, focusRef }: JobDetailProps) {
         <p className="whitespace-pre-line">{job.description}</p>
       </section>
       <p className="text-small text-muted">
-        Source: <SafeLink href={job.source.url}>{job.source.name}</SafeLink> · Open{" "}
-        {job.activity.days_open} days
+        Source: <SafeLink href={job.source.url}>{job.source.name}</SafeLink>
+        {!job.quality && <> · Open {job.activity.days_open} days</>}
       </p>
     </article>
   );

@@ -19,6 +19,7 @@ export function makeMail(overrides: Partial<MailMessageOut> = {}): MailMessageOu
     document_mention: null,
     application: makeApplication({ stage: "applied", version: 4 }),
     suggestions: [],
+    moved: null,
     ...overrides,
   };
 }

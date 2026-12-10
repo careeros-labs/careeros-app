@@ -7,6 +7,7 @@ Ported from the old CareerOS careeros/jobs/workauth.py (_verdict) and its tests.
 """
 
 import json
+import re
 from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
@@ -31,6 +32,13 @@ _WHO = {
     "usc_gc": "US citizens and green card holders",
     "us_person": "U.S. persons",
 }
+
+
+# A refusal that names another visa and not the H-1B ("not available for OPT candidates").
+_OTHER_VISA = re.compile(r"\b(?:opt|cpt|f-?1|stem|tn|l-?1|e-?3|j-?1|o-?1|h-?4)\b", re.IGNORECASE)
+_H1B = re.compile(r"\bh-?1-?b", re.IGNORECASE)
+# "for TN or any other visa" refuses every visa, the H-1B too.
+_ANY_VISA = re.compile(r"\b(?:any|all)\s+(?:other\s+)?(?:work\s+)?visas?\b", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -70,6 +78,18 @@ def eligibility(status: str | None, facts: dict[str, Any]) -> Eligibility:
         return Eligibility(
             "miss", f"{names} does not fit your work status ({label}): {cells[0][1]['reason']}"
         )
+    sponsorship, said = _fact(auth, "sponsorship")
+    # An H-1B moves to a new employer only if that employer files for them; a refusal in the
+    # posting's own words closes the job. Other statuses can start now, so it stays a check.
+    about_h1b = said is not None and bool(
+        _H1B.search(said) or _ANY_VISA.search(said) or not _OTHER_VISA.search(said)
+    )
+    if status == "h1b" and sponsorship == "not_offered" and about_h1b:
+        return Eligibility(
+            "miss",
+            f"The posting says “{said}”. Moving an H-1B to a new employer needs them to file a"
+            " transfer petition, so this job is closed to you unless they will.",
+        )
     unsure = [f"{name}: {cell['reason']}" for name, cell in cells if cell["verdict"] != "allowed"]
     unsure += _other_limits(status, label, auth, need)
     if unsure:
@@ -87,7 +107,8 @@ def eligibility(status: str | None, facts: dict[str, Any]) -> Eligibility:
 
 def _other_limits(status: str, label: str, auth: dict[str, Any], need: str | None) -> list[str]:
     """Clearance, export control and sponsorship: each is a reason to check, never a refusal
-    (the posting may be wrong, and the person decides)."""
+    (the posting may be wrong, and the person decides). An H-1B transfer refused in words is a
+    miss, decided before this."""
     table = rules()
     found = []
     clearance, said = _fact(auth, "clearance")

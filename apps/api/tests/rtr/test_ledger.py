@@ -1,7 +1,7 @@
 """The RTR ledger: log each right-to-represent once, warn before a second vendor takes the same
 opening, keep the signed text unchanged, and keep it private."""
 
-from datetime import date, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID, uuid7
 
@@ -57,7 +57,11 @@ def test_co_rtr_01_log_an_rtr_and_find_it(world: World) -> None:
     assert (rtr["status"], rtr["client_unknown"], rtr["blanket"]) == ("active", False, False)
     assert rtr["rate_per_hour"] == "70.00"
     assert (
-        rtr["expires_on"] == (date.fromisoformat(rtr["signed_at"][:10]) + timedelta(90)).isoformat()
+        # The app counts days in UTC; signed_at comes back in the database's own time zone.
+        rtr["expires_on"]
+        == (
+            datetime.fromisoformat(rtr["signed_at"]).astimezone(UTC).date() + timedelta(90)
+        ).isoformat()
     )
     assert [r["id"] for r in listed["items"]] == [rtr["id"]]
     assert one.json() == rtr
@@ -139,7 +143,7 @@ def test_co_rtr_02_no_warning_for_the_same_vendor_or_another_role(world: World) 
 
 def test_co_rtr_02_withdrawn_or_expired_rtrs_do_not_block(world: World) -> None:
     bank, old_bank = client_name(), client_name()
-    long_ago = (date.today() - timedelta(days=200)).isoformat()
+    long_ago = (datetime.now(UTC).date() - timedelta(days=200)).isoformat()
     with signed_in_client("ravi@example.com") as client:
         held = log(client, vendor="Apex Staffing", end_client=bank, title="QA Engineer").json()
         withdrawn = client.patch(f"{URL}/{held['id']}", json={"status": "withdrawn"})
@@ -201,13 +205,17 @@ async def test_co_rtr_02_same_opening_on_two_boards_is_blocked_without_a_client(
 def test_co_rtr_03_check_flags_an_unknown_client(world: World) -> None:
     with signed_in_client("ravi@example.com") as client:
         checked = client.post(f"{URL}/check", json={"vendor": "Apex", "title": "Python Developer"})
-    assert checked.json() == {
+    body = checked.json()
+    trust = body.pop("vendor_trust")  # other tests may log RTRs with Apex; no warning either way
+    assert body == {
         "conflicts": [],
         "client_unknown": True,
         "blocked": False,
         "vendor_avoided": False,
         "avoid_reason": None,
     }
+    assert trust["level"] in {"known", "unknown"}
+    assert trust["summary"].startswith(f"Trust: {trust['level']} — ")
 
 
 def test_co_rtr_04_the_signed_record_cannot_change_or_be_deleted(world: World) -> None:
@@ -275,7 +283,8 @@ def test_co_rtr_05_list_pages_newest_signed_first(world: World) -> None:
 
 
 async def test_co_rtr_02_two_vendors_at_once_cannot_both_pass(world: World) -> None:
-    who = Principal(world.meera.user_id, world.meera.workspace_id, b"")
+    # A person's session: an RTR is never made by a background task (CO-RTR-06).
+    who = Principal(world.meera.user_id, world.meera.workspace_id, b"meera's session")
     bank = client_name()
     outcomes: list[str] = []
 
@@ -325,3 +334,60 @@ def test_co_rtr_04_signed_text_notes_and_reason_are_stored_sealed(
     assert row is not None
     assert secret[-32:] not in row[0]
     assert (read["rtr_text"], read["notes"], read["override_reason"]) == (secret, secret, secret)
+
+
+async def test_co_rtr_07_two_vendors_posting_one_opening_are_warned_by_likeness(
+    ingest_pool: AsyncConnectionPool, admin_db: str, world: World
+) -> None:
+    """No client typed and no shared link or id: the two postings are alike enough to warn."""
+    bank = client_name()
+    text = f"End client: {bank}. Spring Boot. C2C or W2."
+    markers = [await seed(ingest_pool, java_text=text) for _ in range(3)]
+    with psycopg.connect(admin_db, autocommit=True) as conn:
+        ids = [
+            conn.execute(
+                "SELECT id FROM jobs WHERE title = %s", (f"Java Developer {m}",)
+            ).fetchone()
+            for m in markers
+        ]
+        jobs = [row[0] for row in ids if row is not None]
+        conn.execute("UPDATE jobs SET title = 'Senior Java Developer' WHERE id = ANY(%s)", (jobs,))
+        # The third copy is in another city: alike, but not enough to call it one opening.
+        conn.execute(
+            "UPDATE job_facts SET facts = jsonb_set(facts, '{location,value}', '[\"Austin, TX\"]')"
+            " WHERE job_id = %s",
+            (jobs[2],),
+        )
+    with signed_in_client("ravi@example.com") as client:
+        first = log(
+            client, vendor="Apex Staffing", title="Senior Java Developer", job_id=str(jobs[0])
+        )
+        twin = client.post(
+            f"{URL}/check",
+            json={
+                "vendor": "Blue Vendor",
+                "title": "Senior Java Developer",
+                "job_id": str(jobs[1]),
+            },
+        )
+        elsewhere = client.post(
+            f"{URL}/check",
+            json={
+                "vendor": "Blue Vendor",
+                "title": "Senior Java Developer",
+                "job_id": str(jobs[2]),
+            },
+        )
+        same_vendor = client.post(
+            f"{URL}/check",
+            json={
+                "vendor": "Apex Staffing",
+                "title": "Senior Java Developer",
+                "job_id": str(jobs[1]),
+            },
+        )
+    assert first.status_code == 201, first.text
+    assert [c["id"] for c in twin.json()["conflicts"]] == [first.json()["id"]]
+    assert twin.json()["blocked"] is False  # a likeness only warns; a reason can override it
+    assert elsewhere.json()["conflicts"] == []
+    assert same_vendor.json()["conflicts"] == []

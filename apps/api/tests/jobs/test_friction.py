@@ -5,11 +5,16 @@ Ported from careeros jobs/briefing.py (friction) and rules/effort.json: a take-h
 hours or more that is not said to be paid.
 """
 
-import time
+import re
+from collections.abc import Callable
+from functools import partial
 
 import pytest
 
 from careeros_api.jobs.quality import quality_flags
+from careeros_api.jobs.text import MAX_TEXT
+from careeros_api.matching.coverage import job_skills
+from tests.support.timing import best_cpu_seconds
 
 
 def friction(text: str) -> dict[str, str]:
@@ -125,21 +130,41 @@ HOSTILE = [
 ]
 
 
-@pytest.mark.parametrize("text", HOSTILE, ids=lambda t: repr(t[:16]))
-def test_long_hostile_text_is_read_in_well_under_half_a_second(text: str) -> None:
-    from careeros_api.jobs.text import MAX_TEXT
-    from careeros_api.matching.coverage import job_skills
+CEILING = 2.0  # CPU seconds at MAX_TEXT: generous for a busy machine; a real hang still fails
+NOISE = 0.05  # CPU seconds; below this a ratio of two timings is only noise
 
-    text = (text * 2)[:MAX_TEXT]
-    # CPU time, not wall time: a busy machine must not fail this; slow backtracking still does.
-    started = time.process_time()
-    quality_flags(text)
-    flags_cpu = time.process_time() - started
-    started = time.process_time()
-    job_skills(text, ["Fivetran", "R"])
-    skills_cpu = time.process_time() - started
-    assert flags_cpu < 0.5, flags_cpu
-    assert skills_cpu < 0.5, skills_cpu
+
+def cpu_at_n_and_2n(read: Callable[[str], object], text: str) -> tuple[float, float]:
+    """Best-of-two CPU time to read the first MAX_TEXT / 2 characters, then MAX_TEXT. CPU time,
+    not wall time, so a busy machine slows neither; best of two drops a stray pause."""
+    timings = []
+    for size in (MAX_TEXT // 2, MAX_TEXT):
+        part = (text * 2)[:size]
+        timings.append(best_cpu_seconds(partial(read, part), runs=2))
+    return timings[0], timings[1]
+
+
+def grows_linearly(read: Callable[[str], object], text: str) -> bool:
+    """Twice the text costs under three times the CPU (a rule that is quadratic costs about
+    four times), and the full MAX_TEXT stays under CEILING."""
+    half, full = cpu_at_n_and_2n(read, text)
+    return full < CEILING and full < 3 * max(half, NOISE)
+
+
+@pytest.mark.parametrize("text", HOSTILE, ids=lambda t: repr(t[:16]))
+def test_long_hostile_text_costs_grow_linearly(text: str) -> None:
+    assert grows_linearly(quality_flags, text), cpu_at_n_and_2n(quality_flags, text)
+    skills = partial(job_skills, mine=["Fivetran", "R"])
+    assert grows_linearly(skills, text), cpu_at_n_and_2n(skills, text)
+
+
+def test_the_linear_check_catches_a_quadratic_rule() -> None:
+    def quadratic(text: str) -> None:
+        # The old long-task bug: search the whole text before each of many positions.
+        for end in range(0, len(text), 2_000):
+            re.search(r"\bno\s+$", text[:end])
+
+    assert not grows_linearly(quadratic, "no exercise " * 33_000)
 
 
 def test_a_task_named_twice_after_one_no_is_still_no_task() -> None:

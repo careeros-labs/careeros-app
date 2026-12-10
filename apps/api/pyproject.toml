@@ -5,6 +5,7 @@ description = "CareerOS backend API"
 requires-python = ">=3.14,<3.15"
 dependencies = [
     "alembic>=1.17",
+    "anthropic>=2.18.0",
     "cryptography>=51",
     "fastapi>=0.165.2,<0.166",
     "httpx2>=2.18.1",
@@ -29,11 +30,15 @@ line-length = 100
 target-version = "py314"
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "B", "UP", "S", "SIM", "RUF", "PT", "C90", "N", "T20"]
+select = ["E", "F", "W", "I", "B", "UP", "S", "SIM", "RUF", "PT", "C90", "N", "T20", "TID252"]
 ignore = []
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101"]
+
+[tool.ruff.lint.flake8-tidy-imports]
+# Absolute imports only, so the safety scans (CO-RTR-06, CO-MAIL-06) can't be dodged with "from . import x".
+ban-relative-imports = "all"
 
 [tool.ruff.lint.mccabe]
 max-complexity = 10

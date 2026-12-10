@@ -33,18 +33,76 @@ async def job_is_visible(conn: AsyncConnection, job_id: UUID) -> bool:
     return await cur.fetchone() is not None
 
 
-async def create(
-    conn: AsyncConnection, workspace_id: UUID, user_id: UUID, job_id: UUID
-) -> tuple[UUID, bool]:
-    """Returns (application id, created). One application per job per workspace."""
+# The data of a timeline row written by an import of past applications. Insights and follow-ups
+# read no time from it: it is when the import ran, not when anything happened.
+IMPORTED = {"imported": True}
+
+
+async def lock_own(
+    conn: AsyncConnection, workspace_id: UUID, user_id: UUID, application_id: UUID
+) -> bool:
+    """Locks the person's application until the transaction ends, so a note, receipt or mail
+    link added at the same moment waits; False when it is not theirs."""
     cur = await conn.execute(
-        "INSERT INTO applications (workspace_id, user_id, job_id) VALUES (%s, %s, %s)"
-        " ON CONFLICT (workspace_id, job_id) DO NOTHING RETURNING id",
-        (workspace_id, user_id, job_id),
+        "SELECT 1 FROM applications WHERE id = %s AND workspace_id = %s AND user_id = %s"
+        " FOR UPDATE",
+        (application_id, workspace_id, user_id),
+    )
+    return await cur.fetchone() is not None
+
+
+async def delete_saved(
+    conn: AsyncConnection, workspace_id: UUID, user_id: UUID, application_id: UUID
+) -> bool:
+    """Deletes the application only while it is saved and nothing else points at it: no event
+    besides its creation, no interview round, offer, contract, receipt, mail, mail suggestion,
+    contact or call link, or referral ask. Several would go with it (ON DELETE CASCADE), so they
+    must block it. A new table that points at applications must be added here too.
+
+    These checks run under row-level security, so they see only the person's own rows. That is
+    enough while every row pointing at an application is the same person's (person_only on all
+    of them); a shared row would need this check run as the owner role."""
+    cur = await conn.execute(
+        "DELETE FROM applications a WHERE a.id = %(id)s AND a.workspace_id = %(ws)s"
+        " AND a.user_id = %(user)s AND a.stage = 'saved'"
+        " AND NOT EXISTS (SELECT 1 FROM application_events e WHERE e.application_id = a.id"
+        "   AND NOT (e.type = 'stage_changed' AND e.from_stage IS NULL"
+        "            AND e.to_stage IS NOT DISTINCT FROM 'saved'))"
+        " AND NOT EXISTS (SELECT 1 FROM interview_rounds r WHERE r.application_id = a.id)"
+        " AND NOT EXISTS (SELECT 1 FROM offers o WHERE o.application_id = a.id)"
+        " AND NOT EXISTS (SELECT 1 FROM contracts c WHERE c.application_id = a.id)"
+        " AND NOT EXISTS (SELECT 1 FROM application_receipts p WHERE p.application_id = a.id)"
+        " AND NOT EXISTS (SELECT 1 FROM mail_messages m WHERE m.application_id = a.id)"
+        " AND NOT EXISTS (SELECT 1 FROM mail_suggestions s WHERE s.application_id = a.id)"
+        " AND NOT EXISTS (SELECT 1 FROM contact_applications ca WHERE ca.application_id = a.id)"
+        " AND NOT EXISTS (SELECT 1 FROM call_applications cl WHERE cl.application_id = a.id)"
+        " AND NOT EXISTS (SELECT 1 FROM referral_asks ra WHERE ra.application_id = a.id)"
+        " RETURNING a.id",
+        {"id": application_id, "ws": workspace_id, "user": user_id},
+    )
+    return await cur.fetchone() is not None
+
+
+async def create(
+    conn: AsyncConnection,
+    workspace_id: UUID,
+    user_id: UUID,
+    job_id: UUID,
+    stage: str = "saved",
+    applied_at: datetime | None = None,
+    imported: bool = False,
+) -> tuple[UUID, bool]:
+    """Returns (application id, created). One application per job per person. stage,
+    applied_at and imported are for applications brought in from the person's own spreadsheet."""
+    cur = await conn.execute(
+        "INSERT INTO applications (workspace_id, user_id, job_id, stage, applied_at)"
+        " VALUES (%s, %s, %s, %s, %s)"
+        " ON CONFLICT (workspace_id, user_id, job_id) DO NOTHING RETURNING id",
+        (workspace_id, user_id, job_id, stage, applied_at),
     )
     row = await cur.fetchone()
     if row is not None:
-        await _record(conn, workspace_id, row[0], None, "saved")
+        await _record(conn, workspace_id, row[0], None, stage, data=IMPORTED if imported else None)
         return row[0], True
     cur = await conn.execute(
         "SELECT id FROM applications WHERE workspace_id = %s AND job_id = %s",
@@ -144,6 +202,7 @@ async def change_stage(
     version: int,
     stage: str,
     data: dict[str, Any] | None = None,
+    actor: str = "user",
 ) -> str:
     """Returns "changed", "same", "stale" (version is old) or "missing". data: small facts kept
     on the timeline row, such as the mail the move came from."""
@@ -165,7 +224,7 @@ async def change_stage(
         " WHERE workspace_id = %s AND id = %s",
         (stage, stage, workspace_id, application_id),
     )
-    await _record(conn, workspace_id, application_id, current, stage, data=data)
+    await _record(conn, workspace_id, application_id, current, stage, actor, data)
     return "changed"
 
 
@@ -302,12 +361,15 @@ async def event_by_key(
 async def timeline(
     conn: AsyncConnection, workspace_id: UUID, application_id: UUID
 ) -> list[dict[str, Any]]:
+    """With the sender and date of the mail a move by mail came from, while that mail is kept
+    (the sender is read from the mail, never copied into the append-only log)."""
     async with conn.cursor(row_factory=dict_row) as cur:
         await cur.execute(
-            sql.SQL(
-                "SELECT {} FROM application_events"
-                " WHERE workspace_id = %s AND application_id = %s ORDER BY at DESC, id DESC"
-            ).format(_EVENT),
+            "SELECT e.id, e.type, e.at, e.actor, e.from_stage, e.to_stage, e.note_enc, e.data,"
+            " m.from_address AS mail_from, m.received_at AS mail_at FROM application_events e"
+            " LEFT JOIN mail_messages m ON e.actor = 'system' AND m.workspace_id = e.workspace_id"
+            " AND m.id = (e.data->>'mail_id')::uuid"
+            " WHERE e.workspace_id = %s AND e.application_id = %s ORDER BY e.at DESC, e.id DESC",
             (workspace_id, application_id),
         )
         return await cur.fetchall()

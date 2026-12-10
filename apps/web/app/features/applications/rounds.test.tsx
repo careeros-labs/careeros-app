@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { applicationPage, makeApplication } from "../../mocks/applications";
 import { makeRound, roundsApi } from "../../mocks/rounds";
@@ -23,7 +23,7 @@ function api(...rounds: ReturnType<typeof makeRound>[]) {
 }
 
 async function openRounds() {
-  renderScreens({ "/applications": ApplicationsPage }, "/applications");
+  renderScreens({ "/applications": ApplicationsPage }, "/applications?view=table");
   fireEvent.click(await screen.findByRole("button", { name: "Rounds for Senior Data Engineer" }));
   return screen.findByRole("region", { name: "Rounds for Senior Data Engineer" });
 }
@@ -92,7 +92,8 @@ describe("Interview rounds on an application", () => {
   });
 
   it("sends the loaded version and says so when the round changed elsewhere", async () => {
-    const fake = api(makeRound({ starts_at: inDays(2), version: 4 }));
+    // No end: the default end (16 Mar 2027) would come before a start 2 days from now.
+    const fake = api(makeRound({ starts_at: inDays(2), ends_at: null, version: 4 }));
     const sent: (string | null)[] = [];
     server.use(
       http.patch("/api/v1/rounds/:id", ({ request }) => {
@@ -114,6 +115,33 @@ describe("Interview rounds on an application", () => {
     ).toBeTruthy();
     expect(sent).toEqual(['"4"']);
     expect(fake.rounds[0]?.with_whom).toBe("Lina");
+  });
+
+  it("warns about rounds whose times overlap, and saves them anyway", async () => {
+    // The rounds are on 16 Mar 2027; the clock stands before them so the warnings still show.
+    vi.useFakeTimers({ toFake: ["Date"], shouldAdvanceTime: true });
+    vi.setSystemTime(new Date("2027-01-01T12:00:00Z"));
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    api(
+      makeRound({ id: "r-a", starts_at: "2027-03-16T15:00:00Z", ends_at: "2027-03-16T16:00:00Z" }),
+      makeRound({ id: "r-b", round_type: "hr_final", starts_at: "2027-03-16T15:30:00Z" }),
+      makeRound({
+        id: "r-c",
+        round_type: "client_panel",
+        starts_at: "2027-03-16T16:30:00Z",
+        ends_at: null,
+      }),
+    );
+    const panel = await openRounds();
+
+    const warnings = await within(panel).findAllByText(/^Clashes with/);
+    expect(warnings).toHaveLength(2);
+    expect(warnings[0]?.textContent).toMatch(
+      /^Clashes with HR final · Acme Analytics at .+\. Move one of them\.$/,
+    );
+    expect(warnings[1]?.textContent).toMatch(/^Clashes with Client technical · Acme Analytics/);
   });
 
   it("deletes a round after the user confirms", async () => {

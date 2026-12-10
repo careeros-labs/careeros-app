@@ -14,6 +14,7 @@ import { type FormEvent, useId, useRef, useState } from "react";
 import { PrimaryButton, SecondaryButton } from "../components/button";
 import { rateFamily } from "./rates";
 import { SafeLink } from "./safe-link";
+import { ScrollBox } from "../components/scroll-box";
 
 export type From = RateConvertIn["from_tax_type"];
 type Edits = Record<string, string>;
@@ -100,7 +101,7 @@ function CasesTable({ result }: { result: RateConvertOut }) {
   const columns = TYPES.filter((t) => t !== result.from_tax_type);
   const per = result.from_tax_type === "salary" ? "/yr" : "/hr";
   return (
-    <div className="overflow-x-auto">
+    <ScrollBox label="What this pay is worth as other pay">
       <table className="w-full text-left text-small">
         <caption className="pb-2 text-left font-medium">
           What ${result.amount}
@@ -140,7 +141,7 @@ function CasesTable({ result }: { result: RateConvertOut }) {
           ))}
         </tbody>
       </table>
-    </div>
+    </ScrollBox>
   );
 }
 
@@ -201,7 +202,7 @@ export function ComparePay({ initial }: { initial?: { amount: string; from: From
       <dialog
         ref={ref}
         aria-labelledby={`${id}-title`}
-        className="mx-auto mt-[8vh] max-h-[84vh] w-[min(44rem,calc(100%-2rem))] overflow-y-auto rounded-card border border-line bg-surface p-0 text-ink backdrop:bg-ink/40"
+        className="mx-auto mt-[8vh] max-h-[84vh] w-[min(44rem,calc(100%-2rem))] overflow-y-auto rounded-card border border-line bg-surface p-0 text-ink backdrop:bg-soft/80"
       >
         <div className="flex flex-col gap-4 p-5">
           <div className="flex items-start justify-between gap-3">

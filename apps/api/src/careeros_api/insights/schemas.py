@@ -2,7 +2,7 @@ from datetime import date, datetime
 from enum import IntEnum
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from careeros_api.applications import ApplicationStage
 
@@ -73,3 +73,51 @@ class InsightsOut(BaseModel):
     by_tax_term: list[Breakdown]
     by_poster_kind: list[Breakdown]
     weekly: list[WeekCount]
+
+
+WhatIfKey = Literal["hybrid", "any_job_type", "any_tax_term", "any_level", "lower_pay"]
+
+
+class WhatIfChange(BaseModel):
+    key: WhatIfKey
+    text: str
+    more: int  # strong matches this change would add
+    examples: list[str]  # up to 3 job titles, best fit first
+
+
+class WhatIfOut(BaseModel):
+    """Strong matches (excellent or good fit) among the jobs first seen in the last `days`, and
+    how many more each change to the default profile's preferences would bring. Nothing is saved.
+    A change shows only when it would loosen something the person set."""
+
+    days: int
+    matches: int
+    changes: list[WhatIfChange]
+
+
+SignalName = Literal["fit", "sponsorship", "poster"]
+
+
+class SignalGroup(BaseModel):
+    value: str
+    label: str
+    sent: int
+    reply: Rate
+    interview: Rate
+    offer: Rate
+
+
+class SignalRow(BaseModel):
+    signal: SignalName
+    title: str
+    groups: list[SignalGroup] = Field(description="Most applications first")
+
+
+class SignalOutcomesOut(BaseModel):
+    """Applications sent in the last `days`, grouped by each signal their job showed, with what
+    followed. Read only."""
+
+    days: int
+    applications: int
+    signals: list[SignalRow]
+    note: str

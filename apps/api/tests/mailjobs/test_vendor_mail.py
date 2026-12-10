@@ -1,15 +1,25 @@
 """Vendor requirement mail becomes one job posting; consultant hotlists never do."""
 
-import time
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta, timezone
 from decimal import Decimal
+from functools import partial
 from typing import Any
 
 import pytest
 
-from careeros_api.mailjobs import MailJob, Message, jobs_from_mail
-from tests.mailjobs.mails import HOTLISTS, NEAR_MISSES, SAME_REQUIREMENT, T0, VENDOR, Labelled, mail
+from careeros_api.mailjobs import MailJob, Message, jobs_from_mail, might_hold_jobs
+from tests.mailjobs.mails import (
+    HOTLISTS,
+    NEAR_MISSES,
+    SAME_REQUIREMENT,
+    T0,
+    VENDOR,
+    Labelled,
+    mail,
+    requirement,
+)
+from tests.support.timing import best_cpu_seconds
 
 
 def one(message: Message) -> MailJob:
@@ -142,6 +152,39 @@ def test_e6_key_is_stable() -> None:
     assert one(SAME_REQUIREMENT[0]).job.source_job_id == one(SAME_REQUIREMENT[0]).requirement_key
 
 
+def test_b9_same_opening_at_another_rate_shares_an_opening_key() -> None:
+    first = one(SAME_REQUIREMENT[0])
+    cheaper = one(requirement("Sam Lee <sam@quickhire.example>", "table", rate="$58/hr C2C"))
+    assert first.requirement_key != cheaper.requirement_key
+    assert set(first.opening_keys) & set(cheaper.opening_keys)
+    # Another client, title or duration is another opening.
+    for other in NEAR_MISSES[1:]:
+        assert not set(first.opening_keys) & set(one(other).opening_keys)
+
+
+def test_b9_opening_keys_need_a_named_client_or_a_req_id() -> None:
+    no_client = one(requirement("a@v1.example", "pipe", client="Confidential"))
+    assert no_client.opening_keys == ()
+    with_id = one(
+        mail(
+            "Arjun Rao <arjun@talentbridge.example>",
+            "Java Developer",
+            "Role: Java Developer | End Client: Example Bank | Rate: $65/hr C2C | Req ID: JR-4521",
+        )
+    )
+    assert "req example bank JR-4521" in with_id.opening_keys
+
+
+@pytest.mark.parametrize("duration", ["", "long term", "TBD"])
+def test_b9_no_title_client_key_without_a_duration_in_months(duration: str) -> None:
+    text = "Role: Data Engineer | End Client: Example Bank | Rate: {}"
+    if duration:
+        text += f" | Duration: {duration}"
+    first = one(mail("a@v1.example", "Data Engineer", text.format("$60/hr C2C")))
+    second = one(mail("b@v2.example", "Data Engineer", text.format("$55/hr C2C")))
+    assert first.opening_keys == second.opening_keys == ()
+
+
 @pytest.mark.parametrize("message", HOTLISTS, ids=[m.subject for m in HOTLISTS])
 def test_e6_hotlists_are_never_jobs(message: Message) -> None:
     assert jobs_from_mail(message) == []
@@ -219,7 +262,62 @@ def test_e6_hostile_bodies_are_fast(body: str) -> None:
         mail("a@v.example", "Java Developer", body),
         mail("a@v.example", "x", html=body),
     ):
-        # CPU time, not wall time: a busy machine must not fail this; slow backtracking still does.
-        start = time.process_time()
+        assert best_cpu_seconds(partial(jobs_from_mail, message), limit=0.5) < 0.5
+
+
+def test_e6_a_requirement_named_only_in_the_subject_is_read_from_it() -> None:
+    job = one(
+        mail(
+            "Kiran <kiran@peakvendor.example>",
+            "Urgent Requirement || Data Engineer (Snowflake) || Denver, CO (Onsite) || W2 Contract",
+            "Hi, please share your updated resume if you are a fit. Must have: Snowflake, dbt.",
+        )
+    )
+    assert (job.job.title, location_of(job)) == ("Data Engineer", "Denver, CO")
+    assert job.facts["workplace"]["value"] == "onsite"
+    assert job.facts["tax_terms"]["value"] == ["w2"]
+    remote = one(
+        mail(
+            "Lina <lina@crestline-it.example>",
+            "Senior Java Developer - W2 Contract - 100% Remote",
+            "Must have: Java 17, Spring Boot.",
+        )
+    )
+    assert (remote.job.title, location_of(remote)) == ("Senior Java Developer", None)
+    assert remote.facts["workplace"]["value"] == "remote"
+
+
+def test_e6_a_subject_without_a_contract_word_is_not_a_requirement() -> None:
+    assert jobs_from_mail(mail("dana@northwind.example", "Data Engineer - Remote", "Hi!")) == []
+    assert (
+        jobs_from_mail(
+            mail("payroll@example-payroll.example", "Your 2026 W-2 is ready - Austin, TX", "Hi")
+        )
+        == []
+    )
+
+
+def test_e6_a_marketing_mailbox_with_a_real_requirement_still_gives_the_job() -> None:
+    job = one(
+        mail(
+            "Crestline IT <events@crestline-it.example>",
+            "Java Developer roles near you",
+            "Role: Java Developer\nRate: $60/hr C2C",
+        )
+    )
+    assert job.job.title == "Java Developer"
+
+
+@pytest.mark.parametrize(
+    "subject",
+    ["||" * 50_000, "Data Engineer || Denver, CO || " * 4_000, "A" * 100_000, "Aa, " * 25_000],
+    ids=["pipes", "repeated", "capitals", "places"],
+)
+def test_e6_hostile_subjects_are_fast(subject: str) -> None:
+    message = mail("a@v.example", subject, "W2 contract")
+
+    def read() -> None:
         jobs_from_mail(message)
-        assert time.process_time() - start < 0.5
+        might_hold_jobs("a@v.example", subject)
+
+    assert best_cpu_seconds(read, limit=0.5) < 0.5

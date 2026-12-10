@@ -1,0 +1,153 @@
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { HttpResponse, http } from "msw";
+import { describe, expect, it } from "vitest";
+
+import { applicationPage, makeApplication } from "../../mocks/applications";
+import { makeRound, roundsApi } from "../../mocks/rounds";
+import { renderScreens, server } from "../../mocks/test-server";
+import { ApplicationsPage } from "./applications-page";
+
+const application = makeApplication({ stage: "interview" });
+const DAY = 86_400_000;
+const inDays = (days: number) => new Date(Date.now() + days * DAY).toISOString();
+
+function api(...rounds: ReturnType<typeof makeRound>[]) {
+  server.use(
+    http.get("/api/v1/applications", () => HttpResponse.json(applicationPage([application]))),
+  );
+  const fake = roundsApi((id) => (id === application.id ? application.job : undefined));
+  fake.rounds.push(...rounds);
+  server.use(...fake.handlers);
+  return fake;
+}
+
+async function openRounds() {
+  renderScreens({ "/applications": ApplicationsPage }, "/applications?view=table");
+  fireEvent.click(await screen.findByRole("button", { name: "Rounds for Senior Data Engineer" }));
+  return screen.findByRole("region", { name: "Rounds for Senior Data Engineer" });
+}
+
+describe("Debrief after a round", () => {
+  it("is offered only once the round has started", async () => {
+    api(makeRound({ starts_at: inDays(2), ends_at: null }));
+    const panel = await openRounds();
+    expect(await within(panel).findByText("Interview-day checklist (0 of 4)")).toBeTruthy();
+    expect(within(panel).queryByText("Debrief and thank-you note")).toBeNull();
+  });
+
+  it("saves the debrief and its promises, shows open promises, and drafts a thank-you", async () => {
+    const fake = api(makeRound({ starts_at: inDays(-1), ends_at: null }));
+    const copied: string[] = [];
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: (text: string) => Promise.resolve(void copied.push(text)) },
+    });
+    const panel = await openRounds();
+
+    fireEvent.click(await within(panel).findByText("Debrief and thank-you note"));
+    const form = within(panel).getByRole("form", { name: "Debrief" });
+    fireEvent.change(within(form).getByLabelText("What went well"), {
+      target: { value: "Explained the migration." },
+    });
+    fireEvent.change(within(form).getByLabelText(/One thing you talked about/), {
+      target: { value: "their streaming pipelines" },
+    });
+    fireEvent.click(within(form).getByRole("button", { name: "Add a promise" }));
+    fireEvent.change(within(form).getByLabelText("Promise 1"), {
+      target: { value: "Send a code sample" },
+    });
+    fireEvent.change(within(form).getByLabelText("Due date for promise 1"), {
+      target: { value: "2027-01-08" },
+    });
+    fireEvent.click(within(form).getByRole("button", { name: "Save debrief" }));
+
+    await waitFor(() =>
+      expect(fake.rounds[0]?.debrief).toEqual({
+        went_well: "Explained the migration.",
+        questions: null,
+        topic: "their streaming pipelines",
+        interviewer: null,
+        marks: [],
+        promises: [{ text: "Send a code sample", due_on: "2027-01-08", done: false }],
+      }),
+    );
+    const open = await within(panel).findByRole("list", { name: "Promises you made" });
+    expect(open.textContent).toContain("Send a code sample");
+
+    const draft = within(panel).getByLabelText<HTMLTextAreaElement>("Thank-you draft");
+    expect(draft.readOnly).toBe(true);
+    expect(draft.value).toContain("Hi Lina,");
+    expect(draft.value).toContain("the Senior Data Engineer role at Acme Analytics");
+    expect(draft.value).toContain("learning about their streaming pipelines.");
+    expect(draft.value).toContain("Best,\nRavi");
+    fireEvent.click(within(panel).getByRole("button", { name: "Copy draft" }));
+    expect(await within(panel).findByText("Copied. CareerOS never sends it.")).toBeTruthy();
+    expect(copied).toEqual([draft.value]);
+  });
+
+  it("marks questions that felt weak, tags them with a skill, and keeps the interviewer", async () => {
+    const round = makeRound({
+      starts_at: inDays(-1),
+      ends_at: null,
+      debrief: {
+        questions: "Why Kafka?",
+        marks: [{ question: "Why Kafka?", skill: "Kafka", weak: true, reviews: 2 }],
+      },
+    });
+    const fake = api(round);
+    server.use(
+      http.get(`/api/v1/rounds/${round.id}/prep`, () =>
+        HttpResponse.json({
+          minutes: 480,
+          hidden: false,
+          steps: [],
+          ask_them: [],
+          skills: [{ skill: "Spark", level: "proven" }],
+        }),
+      ),
+    );
+    const panel = await openRounds();
+    fireEvent.click(await within(panel).findByText("Debrief and thank-you note"));
+    const form = within(panel).getByRole("form", { name: "Debrief" });
+    fireEvent.change(within(form).getByLabelText("Questions they asked (one per line)"), {
+      target: { value: "Why Kafka?\n  How do you test Spark jobs?\n\n" },
+    });
+    const second = within(form).getByRole("group", { name: "How do you test Spark jobs?" });
+    fireEvent.click(within(second).getByLabelText("Felt weak"));
+    const skill = within(second).getByLabelText("Skill");
+    fireEvent.focus(skill);
+    await waitFor(() =>
+      expect(form.querySelector("datalist option")?.getAttribute("value")).toBe("Spark"),
+    );
+    fireEvent.change(skill, { target: { value: " Spark " } });
+    fireEvent.change(within(form).getByLabelText(/Interviewer and how to reach them/), {
+      target: { value: "Sam, sam@example.com" },
+    });
+    fireEvent.click(within(form).getByRole("button", { name: "Save debrief" }));
+
+    await waitFor(() =>
+      expect(fake.rounds[0]?.debrief).toMatchObject({
+        interviewer: "Sam, sam@example.com",
+        marks: [
+          { question: "Why Kafka?", skill: "Kafka", weak: true, reviews: 2 },
+          { question: "How do you test Spark jobs?", skill: "Spark", weak: true, reviews: 0 },
+        ],
+      }),
+    );
+  });
+
+  it("refuses a due date without the promise and sends nothing", async () => {
+    const fake = api(makeRound({ starts_at: inDays(-1), ends_at: null }));
+    const panel = await openRounds();
+    fireEvent.click(await within(panel).findByText("Debrief and thank-you note"));
+    const form = within(panel).getByRole("form", { name: "Debrief" });
+    fireEvent.click(within(form).getByRole("button", { name: "Add a promise" }));
+    fireEvent.change(within(form).getByLabelText("Due date for promise 1"), {
+      target: { value: "2027-01-08" },
+    });
+    fireEvent.click(within(form).getByRole("button", { name: "Save debrief" }));
+
+    expect(await within(form).findByText("Write what you promised, or remove it.")).toBeTruthy();
+    expect(fake.rounds[0]?.debrief).toBeUndefined();
+  });
+});
