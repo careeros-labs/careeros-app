@@ -91,6 +91,8 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
         "status_unemployment": frozenset({"SELECT", "INSERT", "DELETE"}),
         "application_receipts": frozenset({"SELECT", "INSERT", "DELETE"}),
         "channel_plans": frozenset({"SELECT", "INSERT"}),
+        # UPDATE is a column grant (not listed here): pinning again moves the pin.
+        "resume_pins": frozenset({"SELECT", "INSERT", "DELETE"}),
         "evidence": frozenset({"SELECT", "INSERT", "DELETE"}),
         "case_studies": frozenset({"SELECT", "INSERT", "DELETE"}),
         "project_briefs": frozenset({"SELECT", "INSERT", "DELETE"}),
