@@ -90,7 +90,7 @@ function ShareWeek({ text }: { text: string }) {
 }
 
 /** The week's target against real counts, today's tasks, and small calm reminders. */
-export function PlanSection() {
+export function PlanSection({ showIdeas = true }: { showIdeas?: boolean } = {}) {
   const { plan, save, markFindable, failed } = usePlan();
   let body;
   if (plan.isPending) body = <p className="text-muted">Loading your plan…</p>;
@@ -105,7 +105,7 @@ export function PlanSection() {
         <h3 className="font-semibold">
           Today{data.day.minutes !== null && `: ${data.day.minutes} minutes`}
         </h3>
-        <DayPlan day={data.day} onSave={save} />
+        <DayPlan day={data.day} onSave={save} showIdeas={showIdeas} />
         <Findable plan={data} onAnswer={markFindable} />
         <ShareWeek text={data.weekly_summary} />
         <details open={data.week.applications_target === null}>

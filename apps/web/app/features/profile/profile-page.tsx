@@ -7,6 +7,7 @@ import { PageHeader } from "../../shell/page-header";
 import { placeById } from "../../shell/places";
 import { useDefaultProfile } from "../../lib/default-profile";
 import { AnswersSection } from "./answers-section";
+import { KnownSummary } from "./known-summary";
 import { ContactForm } from "./contact-form";
 import { PreferencesForm } from "./preferences-form";
 import { EMPTY_PREFERENCES } from "./preferences";
@@ -66,6 +67,7 @@ export function ProfilePage() {
   return (
     <>
       <PageHeader title={me.label} purpose={me.purpose} />
+      <KnownSummary />
       <section aria-labelledby="preferences-heading" className="flex flex-col gap-4">
         <h2 id="preferences-heading" className="text-h2 font-semibold">
           What you are looking for
