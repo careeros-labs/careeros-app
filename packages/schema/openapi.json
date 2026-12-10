@@ -6048,6 +6048,73 @@
         "title": "FromMailOut",
         "type": "object"
       },
+      "H1bGraceOut": {
+        "description": "H-1B grace period after work ends (8 CFR 214.1(l)(2)), worked out on read. An estimate.",
+        "properties": {
+          "days_left": {
+            "title": "Days Left",
+            "type": "integer"
+          },
+          "days_used": {
+            "title": "Days Used",
+            "type": "integer"
+          },
+          "ended": {
+            "description": "Today is after the end date",
+            "title": "Ended",
+            "type": "boolean"
+          },
+          "ends_on": {
+            "description": "The earlier of last work day + 60 days and the I-94 end",
+            "format": "date",
+            "title": "Ends On",
+            "type": "string"
+          },
+          "i94_end": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "I94 End"
+          },
+          "last_work_day": {
+            "format": "date",
+            "title": "Last Work Day",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "total_days": {
+            "description": "60, or fewer when the I-94 ends sooner",
+            "title": "Total Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "last_work_day",
+          "i94_end",
+          "ends_on",
+          "total_days",
+          "days_used",
+          "days_left",
+          "ended",
+          "note",
+          "source"
+        ],
+        "title": "H1bGraceOut",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -11214,6 +11281,30 @@
             "title": "Employment Types",
             "type": "array"
           },
+          "h1b_i94_end": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "H1B I94 End"
+          },
+          "h1b_last_work_day": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "H1B Last Work Day"
+          },
           "level_ceiling": {
             "anyOf": [
               {
@@ -11378,6 +11469,30 @@
             "maxItems": 6,
             "title": "Employment Types",
             "type": "array"
+          },
+          "h1b_i94_end": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "H1B I94 End"
+          },
+          "h1b_last_work_day": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "H1B Last Work Day"
           },
           "level_ceiling": {
             "anyOf": [
@@ -15997,6 +16112,17 @@
             },
             "title": "Clocks",
             "type": "array"
+          },
+          "h1b_grace": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/H1bGraceOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only for an H-1B work status with a last work day saved"
           },
           "note": {
             "title": "Note",

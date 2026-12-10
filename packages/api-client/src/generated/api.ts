@@ -2494,6 +2494,24 @@ export interface FormQuestion {
   text: string;
 }
 
+/**
+ * H-1B grace period after work ends (8 CFR 214.1(l)(2)), worked out on read. An estimate.
+ */
+export interface H1bGraceOut {
+  days_left: number;
+  days_used: number;
+  /** Today is after the end date */
+  ended: boolean;
+  /** The earlier of last work day + 60 days and the I-94 end */
+  ends_on: string;
+  i94_end: string | null;
+  last_work_day: string;
+  note: string;
+  source: string;
+  /** 60, or fewer when the I-94 ends sooner */
+  total_days: number;
+}
+
 export type ValidationErrorCtx = { [key: string]: unknown };
 
 export interface ValidationError {
@@ -4159,6 +4177,8 @@ export interface RateFloorInput {
 export interface PreferencesInput {
   /** @maxItems 6 */
   employment_types?: PreferencesInputEmploymentTypesItem[];
+  h1b_i94_end?: string | null;
+  h1b_last_work_day?: string | null;
   level_ceiling?: PreferencesInputLevelCeiling;
   level_floor?: PreferencesInputLevelFloor;
   /**
@@ -4264,6 +4284,8 @@ export const PreferencesOutputWorkplace = {
 export interface PreferencesOutput {
   /** @maxItems 6 */
   employment_types?: PreferencesOutputEmploymentTypesItem[];
+  h1b_i94_end?: string | null;
+  h1b_last_work_day?: string | null;
   level_ceiling?: PreferencesOutputLevelCeiling;
   level_floor?: PreferencesOutputLevelFloor;
   /**
@@ -5556,6 +5578,8 @@ export interface StatusOut {
   checked: string;
   /** Soonest end first */
   clocks: StatusClock[];
+  /** Only for an H-1B work status with a last work day saved */
+  h1b_grace?: H1bGraceOut | null;
   note: string;
   /** The rules were checked over 90 days ago */
   rules_may_have_changed: boolean;
