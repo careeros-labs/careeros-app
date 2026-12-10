@@ -21,7 +21,8 @@ const CHOICES: Choice[] = [
     name: "Work status",
     fields: ["work_status", "work_status_consent"],
     shown: (d) => (d.work_status ? label(WORK_STATUS_LABELS, d.work_status) : ""),
-    changes: "Jobs your status cannot take say “Not open to you”.",
+    changes:
+      "Jobs your status cannot take say “Not open to you”, show no match score, and are never prepared for you.",
     safe: "Not set: every job is shown, and we never guess your status.",
   },
   {
@@ -83,6 +84,7 @@ export function OnboardingChoices({ saved, before, onUndo }: Props) {
           choice={choice}
           picked={choice.shown(saved)}
           undone={undone.includes(choice.name)}
+          hadBefore={Boolean(choice.shown(before))}
           onUndo={() => void undo(choice)}
         />
       ))}
@@ -90,9 +92,15 @@ export function OnboardingChoices({ saved, before, onUndo }: Props) {
   );
 }
 
-type CardProps = { choice: Choice; picked: string; undone: boolean; onUndo: () => void };
+type CardProps = {
+  choice: Choice;
+  picked: string;
+  undone: boolean;
+  hadBefore: boolean;
+  onUndo: () => void;
+};
 
-function ChoiceCard({ choice, picked, undone, onUndo }: CardProps) {
+function ChoiceCard({ choice, picked, undone, hadBefore, onUndo }: CardProps) {
   const id = useId();
   return (
     <article aria-labelledby={id} className="rounded-card border border-line bg-surface p-4">
@@ -103,7 +111,9 @@ function ChoiceCard({ choice, picked, undone, onUndo }: CardProps) {
       <p className="text-small text-muted">What it changes: {choice.changes}</p>
       <p className="text-small text-muted">Safe default: {choice.safe}</p>
       {undone ? (
-        <p className="mt-2 text-small font-medium">Undone: back to the safe default.</p>
+        <p className="mt-2 text-small font-medium">
+          {hadBefore ? "Undone: back to what you had before." : "Undone: back to the safe default."}
+        </p>
       ) : (
         <div className="mt-2">
           <SecondaryButton onClick={onUndo}>Undo</SecondaryButton>

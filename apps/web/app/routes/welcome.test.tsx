@@ -153,6 +153,29 @@ describe("Welcome", () => {
     expect(await within(card).findByText("Undone: back to the safe default.")).toBeTruthy();
   });
 
+  it("says Undo puts back what the person had before, when they had something", async () => {
+    saved = {
+      ...EMPTY_PREFERENCES,
+      rate_floors: [{ tax_term: "c2c", amount: "50", currency: "USD", period: "hour" }],
+    };
+    server.use(http.get("/api/v1/profiles", () => HttpResponse.json([PROFILE])));
+    open("/welcome?step=5");
+    const c2c = await screen.findByRole("textbox", { name: "C2C lowest pay" });
+    await waitFor(() => expect((c2c as HTMLInputElement).value).toBe("50"));
+    fireEvent.change(c2c, { target: { value: "65" } });
+    next();
+    fireEvent.click(await screen.findByRole("button", { name: "Save and see my matches" }));
+
+    const card = await screen.findByRole("article", { name: "Lowest pay" });
+    fireEvent.click(within(card).getByRole("button", { name: "Undo" }));
+    await waitFor(() =>
+      expect(saved?.rate_floors).toEqual([
+        { tax_term: "c2c", amount: "50", currency: "USD", period: "hour" },
+      ]),
+    );
+    expect(await within(card).findByText("Undone: back to what you had before.")).toBeTruthy();
+  });
+
   it("keeps the answers after a reload of the tab", async () => {
     const first = open();
     fireEvent.click(await screen.findByRole("button", { name: /I look for contracts/ }));
