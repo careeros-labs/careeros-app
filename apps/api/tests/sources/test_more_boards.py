@@ -323,7 +323,7 @@ async def test_smartrecruiters_a_page_larger_than_asked_for_is_refused() -> None
 async def test_smartrecruiters_a_spent_budget_keeps_what_was_read() -> None:
     pages = [{"totalFound": 300, "content": [sr_row(f"{p}-{n}") for n in range(100)]} for p in "ab"]
     got = await sr_read(FakeSmartRecruiters(pages, budget=1))
-    assert (len(got.postings), got.complete) == (100, False)
+    assert (len(got.postings), got.complete, got.waiting) == (100, False, False)
 
 
 async def test_smartrecruiters_an_empty_board_is_complete() -> None:
@@ -419,6 +419,7 @@ async def test_smartrecruiters_a_budget_spent_on_details_keeps_the_list() -> Non
     assert len(board.detail_sent) == 2
     assert [job.text for job in got.postings] == ["Job 0", "Job 1", "", ""]
     assert got.complete  # the whole list was read; only some texts are missing
+    assert got.waiting  # jobs 2 and 3 get their text soon
 
 
 async def test_smartrecruiters_details_go_newest_first_and_undated_last() -> None:
