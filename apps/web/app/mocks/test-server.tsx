@@ -90,6 +90,10 @@ export const server = setupServer(
       sources: [],
     }),
   ),
+  // No work status yet, unless a test says otherwise.
+  http.get("/api/v1/bridge-work", () =>
+    HttpResponse.json({ items: [], work_status_set: false, note: "Not legal advice." }),
+  ),
   // The default split and no answers yet, unless a test says otherwise.
   http.get("/api/v1/insights/channels", () =>
     HttpResponse.json({
