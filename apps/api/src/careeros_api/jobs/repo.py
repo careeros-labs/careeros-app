@@ -349,6 +349,8 @@ class JobFilters:
     level: tuple[str, ...] = ()
     posted_within_days: int | None = None
     seen_after: datetime | None = None  # only jobs we first saw after this time (alert digests)
+    watches: tuple[query.Term, ...] = ()  # the person's company: and skill: watches
+    only_watched: bool = False
     include_passed: bool = False  # jobs the person said are not for them
     # CO-SRCH-02 chips: each reads the JOB's own terms (CO-LEGAL-02), never who the person is.
     sponsors_visa: bool = False
@@ -398,6 +400,28 @@ def _search_text(parsed: query.Query) -> tuple[list[sql.Composable], list[object
         parts.append(sql.SQL("NOT coalesce({}, false)").format(piece))
         params += piece_params
     return parts, params
+
+
+def _any_term(terms: tuple[query.Term, ...]) -> tuple[sql.Composable, list[object]]:
+    """True when one of the terms matches; false when there are none."""
+    if not terms:
+        return sql.SQL("false"), []
+    pieces = [_term(t) for t in terms]
+    return sql.SQL("({})").format(sql.SQL(" OR ").join(p[0] for p in pieces)), [
+        v for p in pieces for v in p[1]
+    ]
+
+
+def _watching(terms: tuple[query.Term, ...]) -> tuple[sql.Composable, list[object]]:
+    """A `watching` column: the watched names this job matches, in watch order."""
+    cases: list[sql.Composable] = []
+    params: list[object] = []
+    for term in terms:
+        piece, piece_params = _term(term)
+        cases.append(sql.SQL("CASE WHEN {} THEN %s END").format(piece))
+        params += [*piece_params, term.text]
+    names = sql.SQL(", ").join(cases) if cases else sql.SQL("")
+    return sql.SQL("array_remove(ARRAY[{}]::text[], NULL) AS watching").format(names), params
 
 
 def _where(filters: JobFilters) -> tuple[sql.Composable, list[object]]:
@@ -478,6 +502,10 @@ def _chips(filters: JobFilters) -> tuple[list[sql.Composable], list[object]]:
                 " AND a.user_id = (SELECT app_user_id()) AND a.stage <> 'saved')"
             )
         )
+    if filters.only_watched:
+        watched, watched_params = _any_term(filters.watches)
+        parts.append(watched)
+        params += watched_params
     excluded = [query.Term("company", c) for c in filters.exclude_companies]
     excluded += [query.Term("", w) for w in filters.exclude_words]
     for term in excluded:
@@ -580,6 +608,7 @@ async def search_jobs(
     COUNT_CAP matches; after = (score, date, id), and each row carries its quality_score."""
     where, params = _where(filters)
     page_params = list(params)
+    watching, watching_params = _watching(filters.watches)
     if sort == "quality":
         # The score is read at query time, so a page boundary can move when a job ages a day.
         # Only the newest COUNT_CAP matches are scored: scoring every match of a broad search
@@ -587,12 +616,13 @@ async def search_jobs(
         keyset = sql.SQL("WHERE (q.quality_score, q.sort_at, q.id) < (%s, %s, %s)")
         query = sql.SQL(
             "SELECT * FROM (SELECT s.*, {score} AS quality_score FROM"
-            " (SELECT {cols}, coalesce(j.posted_at, j.first_seen_at) AS sort_at {frm}"
+            " (SELECT {cols}, {watching}, coalesce(j.posted_at, j.first_seen_at) AS sort_at {frm}"
             " WHERE j.id = ANY(ARRAY(SELECT id FROM ({newest}) n))) s)"
             " q {keyset} ORDER BY q.quality_score DESC, q.sort_at DESC, q.id DESC LIMIT %s"
         ).format(
             score=_quality_sql(),
             cols=sql.SQL(_CARD_COLUMNS),
+            watching=watching,
             frm=sql.SQL(_FROM),
             newest=_newest(where, sql.Literal(COUNT_CAP)),
             keyset=keyset if after is not None else sql.SQL(""),
@@ -609,15 +639,16 @@ async def search_jobs(
         # it cannot estimate, the planner joined every table before the limit, reading companies
         # or all jobs once per match. An id list leaves it only a primary key lookup.
         query = sql.SQL(
-            "SELECT {cols} {frm} WHERE j.id = ANY(ARRAY(SELECT id FROM ({newest}) n))"
+            "SELECT {cols}, {watching} {frm} WHERE j.id = ANY(ARRAY(SELECT id FROM ({newest}) n))"
             " ORDER BY coalesce(j.posted_at, j.first_seen_at) DESC, j.id DESC"
         ).format(
             cols=sql.SQL(_CARD_COLUMNS),
+            watching=watching,
             frm=sql.SQL(_FROM),
             newest=_newest(page_where, sql.Placeholder()),
         )
     async with conn.cursor(row_factory=dict_row) as cur:
-        await cur.execute(query, [*page_params, limit])
+        await cur.execute(query, [*watching_params, *page_params, limit])
         rows = await cur.fetchall()
         # The count stops at COUNT_CAP, newest first like the page, so it walks the same index.
         await cur.execute(
@@ -716,13 +747,16 @@ async def jobs_to_apply(
         return await cur.fetchall()
 
 
-async def get_job(conn: AsyncConnection, job_id: UUID) -> dict[str, Any] | None:
+async def get_job(
+    conn: AsyncConnection, job_id: UUID, watches: tuple[query.Term, ...] = ()
+) -> dict[str, Any] | None:
+    watching, watching_params = _watching(watches)
     async with conn.cursor(row_factory=dict_row) as cur:
         await cur.execute(
-            sql.SQL("SELECT {cols} {frm} WHERE j.id = %s").format(
-                cols=sql.SQL(_CARD_COLUMNS), frm=sql.SQL(_FROM)
+            sql.SQL("SELECT {cols}, {watching} {frm} WHERE j.id = %s").format(
+                cols=sql.SQL(_CARD_COLUMNS), watching=watching, frm=sql.SQL(_FROM)
             ),
-            (job_id,),
+            (*watching_params, job_id),
         )
         return await cur.fetchone()
 

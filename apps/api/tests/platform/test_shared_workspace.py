@@ -62,7 +62,14 @@ def sams_records(client: Any, marker: str) -> dict[str, Any]:
     vendor = client.post("/api/v1/network/vendors", json={"name": "Example Staffing"})
     assert vendor.status_code == 201, vendor.text
     rounds = client.get(f"/api/v1/applications/{filled['application']['id']}/rounds").json()
-    return {**filled, "round_id": rounds["items"][0]["id"], "rtr": rtr.json(), "offer": offer}
+    contact = client.get("/api/v1/contacts").json()["items"][0]
+    return {
+        **filled,
+        "round_id": rounds["items"][0]["id"],
+        "rtr": rtr.json(),
+        "offer": offer,
+        "contact_id": contact["id"],
+    }
 
 
 def ids(answer: Any) -> set[str]:
@@ -112,6 +119,10 @@ async def test_a_teammate_never_sees_or_opens_your_personal_rows(
         profiles = client.get("/api/v1/profiles")
         searches = client.get("/api/v1/saved-searches")
         vendors = client.get("/api/v1/network/vendors")
+        contacts = client.get("/api/v1/contacts")
+        referrals = client.get("/api/v1/referrals")
+        sams_contact = client.get(f"/api/v1/contacts/{sams['contact_id']}")
+        sams_calls = client.get(f"/api/v1/contacts/{sams['contact_id']}/calls")
     assert ids(rounds) == {added.json()["id"]}
     assert ids(applications) == {mine.json()["id"]}
     assert (timeline.status_code, sams_round.status_code) == (404, 404)
@@ -121,6 +132,9 @@ async def test_a_teammate_never_sees_or_opens_your_personal_rows(
     assert ids(profiles) == {profile.json()["id"]}
     assert ids(searches) == {fast.json()["id"]}
     assert ids(vendors) == {vendor.json()["id"]}
+    assert ids(contacts) == set()
+    assert ids(referrals) == set()
+    assert (sams_contact.status_code, sams_calls.status_code) == (404, 404)
 
 
 async def test_download_everything_holds_only_your_own_rows(
@@ -142,7 +156,8 @@ async def test_download_everything_holds_only_your_own_rows(
     assert file.status_code == 200, file.text
     data = json.loads(file.content)
     assert data["account"]["email"] == asha
-    for section in ("profiles", "resumes", "applications", "saved_searches", "captured_jobs"):
+    sections = ("profiles", "resumes", "applications", "saved_searches", "captured_jobs")
+    for section in (*sections, "contacts", "calls", "referrals", "journal"):
         assert data[section] == [], section
     text = file.content.decode()
     assert not [words for words in SAMS if words in text]

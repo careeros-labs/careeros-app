@@ -1,10 +1,8 @@
 from datetime import date, datetime
 from typing import Annotated, Literal
 from uuid import UUID
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import (
-    AfterValidator,
     AwareDatetime,
     BaseModel,
     ConfigDict,
@@ -15,6 +13,7 @@ from pydantic import (
 )
 
 from careeros_api.applications import ApplicationJobOut
+from careeros_api.platform.time import TimeZone
 
 # Contract roles usually go vendor screen → prime vendor screen → client rounds → HR → offer.
 RoundType = Literal[
@@ -32,18 +31,6 @@ RoundFormat = Literal["phone", "video", "onsite"]
 RoundOutcome = Literal["pending", "passed", "failed"]
 
 
-def _zone(name: str) -> str:
-    """An IANA time zone name such as America/Chicago."""
-    try:
-        ZoneInfo(name)
-    except ZoneInfoNotFoundError, ValueError:  # ValueError: a path such as ../../etc/passwd
-        raise ValueError("not a known time zone, e.g. America/Chicago") from None
-    return name
-
-
-TimeZone = Annotated[
-    str, StringConstraints(strip_whitespace=True, max_length=64), AfterValidator(_zone)
-]
 Name = Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)]
 # Meeting links are checked in the service (public http(s) only), like contact links.
 Link = Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)]

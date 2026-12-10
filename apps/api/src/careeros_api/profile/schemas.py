@@ -50,6 +50,18 @@ class RateFloor(BaseModel):
     period: PayPeriod
 
 
+MAX_SKILLS = 100
+
+
+class SkillIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    skill: Short
+
+
+class SkillsOut(BaseModel):
+    skills: list[str]
+
+
 class Preferences(BaseModel):
     model_config = ConfigDict(extra="forbid")
     titles: Annotated[list[Short], Field(max_length=20)] = []
@@ -58,7 +70,7 @@ class Preferences(BaseModel):
     employment_types: Annotated[list[EmploymentType], Field(max_length=6)] = []
     tax_terms: Annotated[list[TaxTerm], Field(max_length=6)] = []
     rate_floors: Annotated[list[RateFloor], Field(max_length=4)] = []
-    skills: Annotated[list[Short], Field(max_length=100)] = []
+    skills: Annotated[list[Short], Field(max_length=MAX_SKILLS)] = []
     # The person's own US work status (their word, never guessed); None = not set.
     # Immigration status is sensitive: stored only with the person's explicit OK, sent in the same
     # request, and never sent to an AI step.
