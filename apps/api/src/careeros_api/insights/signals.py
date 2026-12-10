@@ -29,6 +29,7 @@ WORDS: dict[str, dict[str, str]] = {
         "fair": "Fair fit",
         "low": "Low fit",
         "none": "No profile to score",
+        "not_open": "Not open to you",
     },
     "sponsorship": {
         "offered": "Sponsorship offered",
@@ -56,7 +57,11 @@ def _signals(row: dict[str, Any], prefs: dict[str, Any] | None) -> dict[str, str
     card = job_card(row, None, prefs)
     sponsorship = (row["facts"].get("sponsorship") or {}).get("value")
     return {
-        "fit": card.fit.label if card.fit else "none",
+        "fit": card.fit.label
+        if card.fit
+        else "not_open"
+        if card.open_to_you and card.open_to_you.state == "not_open"
+        else "none",
         "sponsorship": sponsorship if sponsorship in WORDS["sponsorship"] else "unknown",
         "poster": card.company.kind if card.company else "unknown",
     }

@@ -88,7 +88,7 @@ export function JobCard({ job, detailsHref, isNew }: JobCardProps) {
           {job.fit ? (
             <MatchRing score={job.fit.score} label={FIT_LABELS[job.fit.label]} />
           ) : (
-            <PreferencesHint />
+            <PreferencesHint job={job} />
           )}
         </div>
         <h2 id={titleId} className="text-h2 font-semibold">

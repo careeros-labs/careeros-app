@@ -48,6 +48,22 @@ it("shows the backend's match number and word, or a preferences hint when there 
   ).toBeTruthy();
 });
 
+it("says a job is not open to you, with the posting's words, not a preferences hint", () => {
+  const open_to_you = {
+    state: "not_open" as const,
+    reason: "The posting limits hiring.",
+    quote: "US citizens only",
+  };
+  const card = renderCard(toCard(makeJob({ fit: null, open_to_you })));
+  expect(card.textContent).toContain("Not open to you: “US citizens only”");
+  expect(card.textContent).not.toContain("Set your preferences");
+  cleanup();
+  const noQuote = { ...open_to_you, quote: null };
+  expect(renderCard(toCard(makeJob({ fit: null, open_to_you: noQuote }))).textContent).toContain(
+    "Not open to you: The posting limits hiring.",
+  );
+});
+
 const company = (kind: CompanyOutKind) => ({
   id: "0193b0a0-0000-7000-8000-00000000c009",
   name: "Example Bank",

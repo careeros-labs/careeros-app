@@ -6448,7 +6448,7 @@ export type SearchJobsParams = {
   hide_ghost?: boolean;
   /** Hide jobs you already applied to */
   hide_applied?: boolean;
-  /** Hide jobs whose posting clearly refuses your work status (open_to_you not_open); needs a saved work status. JobSearchOut.hidden_not_open counts them among the newest 1,000 matches (a lower bound). */
+  /** Hide jobs whose posting clearly refuses your work status (open_to_you not_open); needs a saved work status. It only filters within the newest 1,000 matches, so older jobs can still show, and JobSearchOut.hidden_not_open is a lower bound. */
   hide_not_open?: boolean;
   /** last_visit: only jobs first seen after you last looked at the jobs list before this visit (the `since` of visitJobs); none on a first visit. */
   since?: 'last_visit' | null;

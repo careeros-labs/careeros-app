@@ -93,8 +93,9 @@ async def search_jobs(
         bool,
         Query(
             description="Hide jobs whose posting clearly refuses your work status (open_to_you"
-            " not_open); needs a saved work status. JobSearchOut.hidden_not_open counts them among"
-            f" the newest {COUNT_CAP:,} matches (a lower bound)."
+            " not_open); needs a saved work status. It only filters within the newest"
+            f" {COUNT_CAP:,} matches, so older jobs can still show, and"
+            " JobSearchOut.hidden_not_open is a lower bound."
         ),
     ] = False,
     since: Annotated[
