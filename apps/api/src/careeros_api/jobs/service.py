@@ -265,6 +265,7 @@ def job_card(
         end_client=TextFact(**_fact(facts.get("end_client"))),
         posted_at=row["posted_at"],
         first_seen_at=row["first_seen_at"],
+        last_checked_at=row.get("last_seen_at"),
         fit=None,
         closed=row["status"] != "active",
         my_application=mine,

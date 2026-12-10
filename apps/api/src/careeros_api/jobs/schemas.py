@@ -299,6 +299,8 @@ class JobCard(BaseModel):
     end_client: TextFact
     posted_at: datetime | None
     first_seen_at: datetime
+    # The last time a read saw the posting still open; None for rows built without it.
+    last_checked_at: datetime | None = None
     fit: FitOut | None
     closed: bool
     my_application: MyApplication | None

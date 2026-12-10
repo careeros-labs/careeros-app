@@ -29,6 +29,7 @@ import { SameOpening } from "./same-opening";
 import { SaveButton } from "./save-button";
 import { Skeleton } from "./skeleton";
 import { TailorSection } from "./tailor-section";
+import { Glance, Honesty, StillUnknown } from "./job-glance";
 import { WorkAuthorization } from "./work-authorization";
 
 const TAX_TERM_WORDS: Record<TaxTerm, GlossaryWord> = {
@@ -39,20 +40,6 @@ const TAX_TERM_WORDS: Record<TaxTerm, GlossaryWord> = {
   no_c2c: "C2C",
   corp_to_corp_ok: "C2C",
 };
-
-// Shown with the posting's own words in "Before you apply", so not repeated in the facts line.
-const WARNING_PARTS = new Set(["always_open", "scam_signs", "check_signs"]);
-
-/** Plain dated facts, good and bad (CO-ING-08); the quality number is for ranking, never shown. */
-function JobFacts({ job }: { job: Job }) {
-  const facts = job.quality?.parts.filter((p) => !WARNING_PARTS.has(p.code));
-  if (!facts?.length) return null;
-  return (
-    <p aria-label="Job facts" className="text-small text-muted">
-      {facts.map((p) => p.reason).join(" · ")}
-    </p>
-  );
-}
 
 function ContractFacts({ job }: { job: Job }) {
   const employment = job.employment_type.value;
@@ -175,19 +162,27 @@ export function JobDetail({ jobId, listHref, focusRef }: JobDetailProps) {
         ) : (
           <span className="text-muted">No apply link we can open safely.</span>
         )}
-        <SaveButton job={job} />
-        <PassButton job={job} />
+        {job.my_application && job.my_application.stage !== "saved" ? (
+          <span>You already have an application for this job.</span>
+        ) : (
+          <>
+            <SaveButton job={job} />
+            <PassButton job={job} />
+          </>
+        )}
       </div>
+      <Glance job={job} />
+      <Honesty job={job} now={now} />
       <ApplyAtSource source={job.apply_at_source} />
       <TailorSection key={job.id} jobId={job.id} />
       <WarningList flags={job.quality_flags} />
-      <JobFacts job={job} />
       {job.fit ? <WhyThisJob fit={job.fit} /> : <PreferencesHint />}
       <SkillCoverage job={job} />
       <JobRubric key={job.id} jobId={job.id} />
       <ContractFacts job={job} />
       <SameOpening job={job} now={now} />
       <WorkAuthorization facts={job.work_authorization} />
+      <StillUnknown job={job} />
       <section aria-labelledby="job-description">
         <h3 id="job-description" className="mb-2 font-semibold">
           Description

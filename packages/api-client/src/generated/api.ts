@@ -1088,6 +1088,7 @@ export interface JobCard {
   fit: FitOut | null;
   from_mail?: FromMailOut | null;
   id: string;
+  last_checked_at?: string | null;
   level: LevelFact;
   locations: string[];
   my_application: MyApplication | null;
@@ -3051,6 +3052,7 @@ export interface JobDetail {
   fit: FitOut | null;
   from_mail?: FromMailOut | null;
   id: string;
+  last_checked_at?: string | null;
   level: LevelFact;
   locations: string[];
   my_application: MyApplication | null;

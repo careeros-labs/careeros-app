@@ -308,7 +308,8 @@ async def expire_missing(
 
 _CARD_COLUMNS = """
 j.id, j.title, j.status, j.url, j.apply_url, j.source, j.posted_at, j.first_seen_at,
-c.id AS company_id, c.name AS company_name, coalesce(f.facts, '{}'::jsonb) AS facts, j.raw_text,
+j.last_seen_at, c.id AS company_id, c.name AS company_name,
+coalesce(f.facts, '{}'::jsonb) AS facts, j.raw_text,
 j.description_words,
 r.id AS requisition_id, r.first_seen_at AS requisition_first_seen_at, r.repost_count,
 (SELECT count(*) FROM jobs o WHERE o.requisition_id = r.id AND o.status = 'active') AS copies,
