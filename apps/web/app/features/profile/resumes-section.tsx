@@ -1,10 +1,13 @@
 import {
   ApiError,
   type ResumeOut,
+  type ResumeDateCheck,
   type ResumeWarning,
+  getListResumeDateChecksQueryKey,
   getListResumeWarningsQueryKey,
   getListResumesQueryKey,
   useGetResumeLines,
+  useListResumeDateChecks,
   useListResumeWarnings,
   useListResumes,
   useUploadResume,
@@ -41,6 +44,27 @@ function Warnings({ title, items }: { title: string; items: ResumeWarning[] }) {
           <li key={w.message}>{w.message}</li>
         ))}
       </ul>
+    </div>
+  );
+}
+
+// CO-PARSE-04: notes, not errors. Overlaps and breaks are often right, so the tone stays calm.
+function DateChecks({ items, more }: { items: ResumeDateCheck[]; more: number }) {
+  if (items.length === 0) return null;
+  return (
+    <div className="flex flex-col gap-1 text-small">
+      <p className="font-semibold">Dates to check in your newest file (only you see these notes)</p>
+      <ul className="list-disc pl-5">
+        {items.map((c) => (
+          <li key={`${c.kind} ${c.lines.join(" ")}`}>
+            {c.message}{" "}
+            <span className="text-muted">
+              ({c.lines.length > 1 ? "lines" : "line"} {c.lines.join(" and ")})
+            </span>
+          </li>
+        ))}
+      </ul>
+      {more > 0 && <p className="text-muted">And {more} more like these.</p>}
     </div>
   );
 }
@@ -99,12 +123,14 @@ export function ResumesSection() {
   const openId = url.get("resume");
   const resumes = useListResumes();
   const warnings = useListResumeWarnings().data ?? [];
+  const dateChecks = useListResumeDateChecks().data ?? { items: [], more: 0 };
   const [message, setMessage] = useState("");
   const upload = useUploadResume({
     mutation: {
       onSuccess: (resume) => {
         setMessage(resume.scanned ? SCANNED : `Uploaded. We read ${resume.line_count} lines.`);
         void queryClient.invalidateQueries({ queryKey: getListResumeWarningsQueryKey() });
+        void queryClient.invalidateQueries({ queryKey: getListResumeDateChecksQueryKey() });
         return queryClient.invalidateQueries({ queryKey: getListResumesQueryKey() });
       },
       onError: (error) => setMessage(uploadProblem(error)),
@@ -197,6 +223,7 @@ export function ResumesSection() {
         </ul>
       )}
       <Warnings title={DATES} items={warnings.filter((w) => w.kind === "dates_differ")} />
+      <DateChecks items={dateChecks.items} more={dateChecks.more} />
     </section>
   );
 }

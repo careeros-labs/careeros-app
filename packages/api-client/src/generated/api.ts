@@ -1796,6 +1796,17 @@ export interface DataCountsOut {
   items: DataCount[];
 }
 
+export type DateCheckKind = typeof DateCheckKind[keyof typeof DateCheckKind];
+
+
+export const DateCheckKind = {
+  end_before_start: 'end_before_start',
+  future: 'future',
+  no_month: 'no_month',
+  overlap: 'overlap',
+  gap: 'gap',
+} as const;
+
 /**
  * Your daily time budget
  */
@@ -1944,6 +1955,14 @@ export interface DocumentOut {
   sent_to: string | null;
   status: DocumentOutStatus;
   version: number;
+}
+
+export interface DraftRtrHolder {
+  end_client: string | null;
+  signed_at: string;
+  /** True: the same job or opening; false: it only looks the same */
+  sure: boolean;
+  vendor: string;
 }
 
 export interface EmailStartIn {
@@ -3017,6 +3036,31 @@ export interface SourceOut {
   url: string;
 }
 
+export interface SponsorYearOut {
+  certified: number;
+  /** H-1B LCAs decided that fiscal year */
+  filings: number;
+  fiscal_year: number;
+  /** Positions requested for workers new to this employer, on certified filings (requested, not people hired) */
+  new_positions: number;
+}
+
+/**
+ * The employer's H-1B wage filings, newest fiscal year first. Information with its source
+ * and date; never a grade and never a promise.
+ */
+export interface SponsorHistoryOut {
+  /** The newest decision in those files */
+  as_of: string;
+  /** The newest year's quarter files */
+  files: string;
+  /** The employer's name as filed, matched to the job by name */
+  legal_name: string;
+  note: string;
+  source: string;
+  years: SponsorYearOut[];
+}
+
 export type SponsorshipFactSource = typeof SponsorshipFactSource[keyof typeof SponsorshipFactSource] | null;
 
 
@@ -3082,6 +3126,8 @@ export interface JobDetail {
   same_opening?: OpeningCopyOut[];
   skills: JobSkillsOut;
   source: SourceOut;
+  /** The employer's H-1B filings (DOL LCA data) in the 3 newest loaded fiscal years, 0 for a loaded year without filings; null when none were found. Sent to everyone; the web shows it only to people whose work status needs sponsorship. */
+  sponsor_history?: SponsorHistoryOut | null;
   tax_terms: TaxTermsFact;
   title: string;
   /** Your watched companies and skills this job matches (search and job detail) */
@@ -3195,6 +3241,8 @@ export interface JobRubricOut {
 export interface JobSearchOut {
   /** Jobs that match, counted up to 1,000: 1,000 means that many or more. */
   approx_total: number;
+  /** With min_rate: jobs the other filters keep that min_rate hides because their stated pay is below it, counted among the newest 1,000 jobs that match (a lower bound when approx_total is that large). 0 without min_rate. */
+  hidden_below_floor?: number;
   items: JobCard[];
   next_cursor: string | null;
 }
@@ -3344,6 +3392,8 @@ export interface MailDraftIn {
 export interface MailDraftOut {
   /** Shown next to the draft to help fill a gap, e.g. the rate floor for the job's tax term; the draft never states the floor */
   hints: MailDraftHint[];
+  /** Active RTRs the person gave for this job or one that looks the same; the mail may come from one of these vendors, so the person decides */
+  rtr_holders?: DraftRtrHolder[];
   /** Gaps the person must fill read "[please fill: ...]"; nothing is guessed */
   text: string;
   /** What was filled in from the person's data, in plain words */
@@ -4667,6 +4717,23 @@ export interface ReminderOut {
 
 export interface ReminderListOut {
   items: ReminderOut[];
+}
+
+/**
+ * A job date on the newest resume worth a second look (CO-PARSE-04). Read by code from the
+ * dates as written; nothing is changed. Overlaps and gaps are often right, so they are notes.
+ */
+export interface ResumeDateCheck {
+  kind: DateCheckKind;
+  lines: number[];
+  message: string;
+}
+
+export interface ResumeDateChecksOut {
+  /** At most 20, in resume order then pairs */
+  items: ResumeDateCheck[];
+  /** Notes left out after the first 20 */
+  more: number;
 }
 
 /**
@@ -6448,6 +6515,10 @@ export type SearchJobsParams = {
   hide_ghost?: boolean;
   /** Hide jobs you already applied to */
   hide_applied?: boolean;
+  /** Minimum pay. Hides only jobs whose stated USD pay (its top figure) is below it, compared per hour or per year (2,080 hours a year). A job with no stated pay, another currency or a per-day/week/month figure stays; hidden_below_floor counts the ones hidden. The tax term is not compared: pass the floor you chose. */
+  min_rate?: number | string | null;
+  /** Whether min_rate is per hour or per year */
+  min_rate_unit?: SearchJobsMinRateUnit;
   /** last_visit: only jobs first seen after you last looked at the jobs list before this visit (the `since` of visitJobs); none on a first visit. */
   since?: 'last_visit' | null;
   /** newest (the default): newest first. quality: best job quality first (JobCard.quality.score), then newest, among the newest 1,000 jobs that match; a page link from one sort does not work in the other. */
@@ -6459,6 +6530,14 @@ export type SearchJobsParams = {
   limit?: number;
   cursor?: string | null;
 };
+
+export type SearchJobsMinRateUnit = typeof SearchJobsMinRateUnit[keyof typeof SearchJobsMinRateUnit];
+
+
+export const SearchJobsMinRateUnit = {
+  hour: 'hour',
+  year: 'year',
+} as const;
 
 export type SearchJobsSort = typeof SearchJobsSort[keyof typeof SearchJobsSort];
 
@@ -25481,6 +25560,130 @@ export const useUploadResume = <TError = ErrorOut,
       > => {
       return useMutation(getUploadResumeMutationOptions(options), queryClient);
     }
+
+export const getListResumeDateChecksUrl = () => {
+
+
+
+
+  return `/api/v1/resumes/date-checks`
+}
+
+/**
+ * Job dates on the newest upload worth a second look: an end before its start, a date after
+ * this month, years with no month, jobs that overlap, and long breaks. Read by code from the
+ * dates as written; only notes for the person, nothing is changed or sent.
+ * @summary List Resume Date Checks
+ */
+export const listResumeDateChecks = async ( options?: Parameters<typeof apiFetch>[1]): Promise<ResumeDateChecksOut> => {
+
+  return apiFetch<ResumeDateChecksOut>(getListResumeDateChecksUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListResumeDateChecksQueryKey = () => {
+    return [
+    `/api/v1/resumes/date-checks`
+    ] as const;
+    }
+
+
+export const getListResumeDateChecksQueryOptions = <TData = Awaited<ReturnType<typeof listResumeDateChecks>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listResumeDateChecks>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListResumeDateChecksQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listResumeDateChecks>>> = ({ signal }) => listResumeDateChecks({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listResumeDateChecks>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListResumeDateChecksQueryResult = NonNullable<Awaited<ReturnType<typeof listResumeDateChecks>>>
+export type ListResumeDateChecksQueryError = ErrorOut
+
+
+/**
+ * Job dates on the newest upload worth a second look: an end before its start, a date after
+ * this month, years with no month, jobs that overlap, and long breaks. Read by code from the
+ * dates as written; only notes for the person, nothing is changed or sent.
+ * @summary List Resume Date Checks
+ */
+export function useListResumeDateChecks<TData = Awaited<ReturnType<typeof listResumeDateChecks>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listResumeDateChecks>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listResumeDateChecks>>,
+          TError,
+          Awaited<ReturnType<typeof listResumeDateChecks>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Job dates on the newest upload worth a second look: an end before its start, a date after
+ * this month, years with no month, jobs that overlap, and long breaks. Read by code from the
+ * dates as written; only notes for the person, nothing is changed or sent.
+ * @summary List Resume Date Checks
+ */
+export function useListResumeDateChecks<TData = Awaited<ReturnType<typeof listResumeDateChecks>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listResumeDateChecks>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listResumeDateChecks>>,
+          TError,
+          Awaited<ReturnType<typeof listResumeDateChecks>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Job dates on the newest upload worth a second look: an end before its start, a date after
+ * this month, years with no month, jobs that overlap, and long breaks. Read by code from the
+ * dates as written; only notes for the person, nothing is changed or sent.
+ * @summary List Resume Date Checks
+ */
+export function useListResumeDateChecks<TData = Awaited<ReturnType<typeof listResumeDateChecks>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listResumeDateChecks>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Job dates on the newest upload worth a second look: an end before its start, a date after
+ * this month, years with no month, jobs that overlap, and long breaks. Read by code from the
+ * dates as written; only notes for the person, nothing is changed or sent.
+ * @summary List Resume Date Checks
+ */
+export function useListResumeDateChecks<TData = Awaited<ReturnType<typeof listResumeDateChecks>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listResumeDateChecks>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListResumeDateChecksQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getListResumeWarningsUrl = () => {
 
