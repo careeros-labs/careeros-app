@@ -29,6 +29,15 @@ class BenchCardOut(BaseModel):
     highlights: list[str] = Field(description="At most 3, from case studies with confirmed sources")
     links: list[CardLink]
     missing: list[str] = Field(description="What the person can still fill in; never on the card")
+    current_client: str | None = Field(
+        default=None,
+        description="The client of the one job the person confirmed whose line says Present"
+        " (CO-PARSE-02); never guessed",
+    )
+    employer_of_record: str | None = Field(
+        default=None, description="Who pays the person on that job, as they confirmed it"
+    )
+    tax_type: str | None = Field(default=None, description="W2, C2C or 1099 on that job")
 
 
 CardField = Literal[
@@ -52,6 +61,11 @@ class ShareIn(BaseModel):
     grantee: Name = Field(description="Who the card is for, in the person's words")
     how: Literal["copy", "print", "download"]
     fields: Annotated[list[CardField], Field(min_length=1, max_length=10)]
+    shows_current_job: bool = Field(
+        default=False,
+        description="The card also names the current client, employer of record and tax type"
+        " (CO-PARSE-02); off unless the person ticks it, as many must not name their client",
+    )
 
 
 class ShareOut(BaseModel):
@@ -59,6 +73,7 @@ class ShareOut(BaseModel):
     grantee: str
     how: Literal["copy", "print", "download"]
     fields: list[CardField]
+    shows_current_job: bool = False
     shared_at: datetime
     withdrawn_at: datetime | None
 

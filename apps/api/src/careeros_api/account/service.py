@@ -40,6 +40,7 @@ from careeros_api.identity import Principal, account_of
 from careeros_api.interviews import rounds_of_application
 from careeros_api.jobs.excludes import export_excludes
 from careeros_api.jobs.saved import list_searches
+from careeros_api.live import publish
 from careeros_api.mail import revoke_grant
 from careeros_api.mail.export import export_mail
 from careeros_api.offers.export import export_money
@@ -49,6 +50,7 @@ from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.errors import AppError, NotFoundError
 from careeros_api.platform.pagination import MAX_LIMIT
 from careeros_api.profile import (
+    export_engagements,
     get_contact,
     get_preferences,
     list_profiles,
@@ -92,6 +94,7 @@ EXPORTED = {
     "application_receipts": "receipts",
     "channel_plans": "channel_plans",
     "evidence": "evidence",
+    "resume_engagements": "resume_engagements",
     "case_studies": "case_studies",
     "project_briefs": "project_briefs",
     "hiring_signals": "hiring_signals",
@@ -169,7 +172,9 @@ async def store_export(
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         dek = await crypto.data_key(conn, kek, who.user_id)
         sealed = crypto.seal(dek, body, _export_ad(who, export_id))
-        await repo.finish_export(conn, export_id, sealed, EXPORT_LIFETIME)
+        if await repo.finish_export(conn, export_id, sealed, EXPORT_LIFETIME):
+            done = {"task_id": str(export_id), "state": "succeeded"}
+            await publish(conn, who.workspace_id, who.user_id, "task.done", done)
 
 
 async def build_export(pool: AsyncConnectionPool, kek: Kek, who: Principal, now: datetime) -> bytes:
@@ -214,6 +219,7 @@ async def build_export(pool: AsyncConnectionPool, kek: Kek, who: Principal, now:
         "receipts": await export_receipts(pool, kek, who),
         "channel_plans": await export_plans(pool, who),
         "evidence": await export_evidence(pool, kek, who),
+        "resume_engagements": await export_engagements(pool, kek, who),
         "case_studies": await export_case_studies(pool, kek, who),
         "project_briefs": await export_briefs(pool, who),
         "hiring_signals": await export_signals(pool, who),
