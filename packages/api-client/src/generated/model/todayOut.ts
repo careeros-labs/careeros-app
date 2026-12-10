@@ -8,6 +8,7 @@ import type { InterviewOut } from './interviewOut';
 import type { JobCard } from './jobCard';
 import type { LegalReconfirmOut } from './legalReconfirmOut';
 import type { QuestionReview } from './questionReview';
+import type { RoundNudge } from './roundNudge';
 import type { TodayApplication } from './todayApplication';
 import type { TodayCounts } from './todayCounts';
 
@@ -25,6 +26,8 @@ export interface TodayOut {
   new_matches: JobCard[];
   /** Questions that felt weak, back for review 1, 3, 7 and 14 days after their round; oldest due first; at most 7. Mark one done with markQuestionReviewed */
   reviews_due?: QuestionReview[];
+  /** Thank-you and follow-up notes to send after a round (CO-INT-08); oldest first; at most 7. The drafts are at getAfterRoundDrafts; you send them yourself */
+  round_nudges?: RoundNudge[];
   /** Saved 3 or more days ago and still saved; oldest first; at most 7 */
   saved_not_applied: TodayApplication[];
 }

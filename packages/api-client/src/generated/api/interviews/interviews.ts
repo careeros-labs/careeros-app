@@ -24,6 +24,10 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AfterRoundOut
+} from '../../model/afterRoundOut';
+
+import type {
   ErrorOut
 } from '../../model/errorOut';
 
@@ -677,7 +681,243 @@ export const useUpdateInterviewRound = <TError = ErrorOut,
       > => {
       return useMutation(getUpdateInterviewRoundMutationOptions(options), queryClient);
     }
-    export const getGetInterviewPrepUrl = (roundId: string,
+    export const getGetRoundCalendarFileUrl = (roundId: string,) => {
+
+
+
+
+  return `/api/v1/rounds/${roundId}/calendar.ics`
+}
+
+/**
+ * The round as a calendar file (.ics) to add to any calendar. Holds the times, the job, who
+ * you meet, the place and the link you entered; never your notes or debrief.
+ * @summary Get Calendar File
+ */
+export const getRoundCalendarFile = async (roundId: string, options?: Parameters<typeof apiFetch>[1]): Promise<string> => {
+
+  return apiFetch<string>(getGetRoundCalendarFileUrl(roundId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetRoundCalendarFileQueryKey = (roundId: string,) => {
+    return [
+    `/api/v1/rounds/${roundId}/calendar.ics`
+    ] as const;
+    }
+
+
+export const getGetRoundCalendarFileQueryOptions = <TData = Awaited<ReturnType<typeof getRoundCalendarFile>>, TError = ErrorOut>(roundId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRoundCalendarFile>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetRoundCalendarFileQueryKey(roundId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getRoundCalendarFile>>> = ({ signal }) => getRoundCalendarFile(roundId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: roundId !== null && roundId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getRoundCalendarFile>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetRoundCalendarFileQueryResult = NonNullable<Awaited<ReturnType<typeof getRoundCalendarFile>>>
+export type GetRoundCalendarFileQueryError = ErrorOut
+
+
+/**
+ * The round as a calendar file (.ics) to add to any calendar. Holds the times, the job, who
+ * you meet, the place and the link you entered; never your notes or debrief.
+ * @summary Get Calendar File
+ */
+export function useGetRoundCalendarFile<TData = Awaited<ReturnType<typeof getRoundCalendarFile>>, TError = ErrorOut>(
+ roundId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRoundCalendarFile>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getRoundCalendarFile>>,
+          TError,
+          Awaited<ReturnType<typeof getRoundCalendarFile>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The round as a calendar file (.ics) to add to any calendar. Holds the times, the job, who
+ * you meet, the place and the link you entered; never your notes or debrief.
+ * @summary Get Calendar File
+ */
+export function useGetRoundCalendarFile<TData = Awaited<ReturnType<typeof getRoundCalendarFile>>, TError = ErrorOut>(
+ roundId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRoundCalendarFile>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getRoundCalendarFile>>,
+          TError,
+          Awaited<ReturnType<typeof getRoundCalendarFile>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The round as a calendar file (.ics) to add to any calendar. Holds the times, the job, who
+ * you meet, the place and the link you entered; never your notes or debrief.
+ * @summary Get Calendar File
+ */
+export function useGetRoundCalendarFile<TData = Awaited<ReturnType<typeof getRoundCalendarFile>>, TError = ErrorOut>(
+ roundId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRoundCalendarFile>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The round as a calendar file (.ics) to add to any calendar. Holds the times, the job, who
+ * you meet, the place and the link you entered; never your notes or debrief.
+ * @summary Get Calendar File
+ */
+export function useGetRoundCalendarFile<TData = Awaited<ReturnType<typeof getRoundCalendarFile>>, TError = ErrorOut>(
+ roundId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRoundCalendarFile>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetRoundCalendarFileQueryOptions(roundId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getGetAfterRoundDraftsUrl = (roundId: string,) => {
+
+
+
+
+  return `/api/v1/rounds/${roundId}/drafts`
+}
+
+/**
+ * The thank-you (from the moment the round ends, for a week) and the follow-up (when due;
+ * at most two) as drafts. Nothing is sent: you send them. Mark one sent in the debrief.
+ * @summary Get Drafts
+ */
+export const getAfterRoundDrafts = async (roundId: string, options?: Parameters<typeof apiFetch>[1]): Promise<AfterRoundOut> => {
+
+  return apiFetch<AfterRoundOut>(getGetAfterRoundDraftsUrl(roundId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAfterRoundDraftsQueryKey = (roundId: string,) => {
+    return [
+    `/api/v1/rounds/${roundId}/drafts`
+    ] as const;
+    }
+
+
+export const getGetAfterRoundDraftsQueryOptions = <TData = Awaited<ReturnType<typeof getAfterRoundDrafts>>, TError = ErrorOut>(roundId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAfterRoundDrafts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAfterRoundDraftsQueryKey(roundId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAfterRoundDrafts>>> = ({ signal }) => getAfterRoundDrafts(roundId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: roundId !== null && roundId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAfterRoundDrafts>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAfterRoundDraftsQueryResult = NonNullable<Awaited<ReturnType<typeof getAfterRoundDrafts>>>
+export type GetAfterRoundDraftsQueryError = ErrorOut
+
+
+/**
+ * The thank-you (from the moment the round ends, for a week) and the follow-up (when due;
+ * at most two) as drafts. Nothing is sent: you send them. Mark one sent in the debrief.
+ * @summary Get Drafts
+ */
+export function useGetAfterRoundDrafts<TData = Awaited<ReturnType<typeof getAfterRoundDrafts>>, TError = ErrorOut>(
+ roundId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAfterRoundDrafts>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAfterRoundDrafts>>,
+          TError,
+          Awaited<ReturnType<typeof getAfterRoundDrafts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The thank-you (from the moment the round ends, for a week) and the follow-up (when due;
+ * at most two) as drafts. Nothing is sent: you send them. Mark one sent in the debrief.
+ * @summary Get Drafts
+ */
+export function useGetAfterRoundDrafts<TData = Awaited<ReturnType<typeof getAfterRoundDrafts>>, TError = ErrorOut>(
+ roundId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAfterRoundDrafts>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAfterRoundDrafts>>,
+          TError,
+          Awaited<ReturnType<typeof getAfterRoundDrafts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The thank-you (from the moment the round ends, for a week) and the follow-up (when due;
+ * at most two) as drafts. Nothing is sent: you send them. Mark one sent in the debrief.
+ * @summary Get Drafts
+ */
+export function useGetAfterRoundDrafts<TData = Awaited<ReturnType<typeof getAfterRoundDrafts>>, TError = ErrorOut>(
+ roundId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAfterRoundDrafts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The thank-you (from the moment the round ends, for a week) and the follow-up (when due;
+ * at most two) as drafts. Nothing is sent: you send them. Mark one sent in the debrief.
+ * @summary Get Drafts
+ */
+export function useGetAfterRoundDrafts<TData = Awaited<ReturnType<typeof getAfterRoundDrafts>>, TError = ErrorOut>(
+ roundId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAfterRoundDrafts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAfterRoundDraftsQueryOptions(roundId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getGetInterviewPrepUrl = (roundId: string,
     params: GetInterviewPrepParams,) => {
   const normalizedParams = new URLSearchParams();
 

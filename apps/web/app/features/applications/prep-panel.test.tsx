@@ -119,4 +119,75 @@ describe("Prep by available time", () => {
     open("2020-01-01T10:00:00Z");
     expect(screen.queryByText("Prepare for this round")).toBeNull();
   });
+
+  it("shows each skill's confirmed story in STAR parts, or a visible gap", async () => {
+    fake({
+      ...PREP,
+      star: [
+        {
+          skill: "Kafka",
+          gap: false,
+          evidence_id: "0193b0a0-0000-7000-8000-0000000000e1",
+          situation: "Events arrived late.",
+          action: "Built Kafka consumers.",
+          result: "Events arrive in 2 seconds.",
+        },
+        {
+          skill: "Python",
+          gap: true,
+          evidence_id: null,
+          missing: "No confirmed story yet. Add one in Evidence.",
+        },
+      ],
+    });
+    open();
+    fireEvent.click(screen.getByText("Prepare for this round"));
+    fireEvent.click(screen.getByRole("button", { name: "1 hour" }));
+    const list = await screen.findByRole("list", { name: "Your stories, one per skill" });
+    const [kafka, python] = within(list).getAllByRole("listitem");
+    expect(kafka!.textContent).toContain("Situation: Events arrived late.");
+    expect(kafka!.textContent).toContain("Action: Built Kafka consumers.");
+    expect(kafka!.textContent).toContain("Result: Events arrive in 2 seconds.");
+    expect(within(kafka!).getByRole("link", { name: "See the story" }).getAttribute("href")).toBe(
+      "/evidence#0193b0a0-0000-7000-8000-0000000000e1",
+    );
+    expect(python!.textContent).toContain("Gap: no confirmed story yet");
+    expect(
+      within(python!).getByRole("link", { name: "Add one in Evidence" }).getAttribute("href"),
+    ).toBe("/evidence");
+  });
+
+  it("shows the vendor-screen card with what is not saved yet", async () => {
+    fake({
+      ...PREP,
+      vendor_card: {
+        rates: [{ tax_term: "c2c", text: "85.00 USD per hour" }],
+        work_status: "Green card holder (US permanent resident)",
+        start_date: null,
+        location: "Dallas, TX",
+        rtr: "active",
+        rtr_vendor: "Apex Staffing",
+        rtr_expires_on: "2027-03-01",
+        missing: ["your start date (answer bank)"],
+      },
+    });
+    open();
+    fireEvent.click(screen.getByText("Prepare for this round"));
+    fireEvent.click(screen.getByRole("button", { name: "30 minutes" }));
+    const card = await screen.findByRole("region", { name: "Vendor screen card" });
+    expect(card.textContent).toContain("C2C: 85.00 USD per hour");
+    expect(card.textContent).toContain("Green card holder (US permanent resident)");
+    expect(card.textContent).toContain("Dallas, TX");
+    expect(card.textContent).toContain("Apex Staffing");
+    expect(card.textContent).toContain("Not saved yet: your start date (answer bank)");
+  });
+
+  it("shows no vendor card when the plan has none", async () => {
+    fake(PREP);
+    open();
+    fireEvent.click(screen.getByText("Prepare for this round"));
+    fireEvent.click(screen.getByRole("button", { name: "30 minutes" }));
+    await screen.findByRole("list", { name: "Your plan" });
+    expect(screen.queryByRole("region", { name: "Vendor screen card" })).toBeNull();
+  });
 });
