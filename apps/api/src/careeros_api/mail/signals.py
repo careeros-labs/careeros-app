@@ -48,6 +48,8 @@ CATEGORY: dict[mailrules.Category, MailCategory] = {
     "offer": "offer",
     "document_request": "info_request",
     "hotlist": "unknown",
+    "otp": "otp",
+    "follow_up": "follow_up",
     "unknown": "unknown",
 }
 # Mail of these categories suggests moving its application; the person confirms every move.

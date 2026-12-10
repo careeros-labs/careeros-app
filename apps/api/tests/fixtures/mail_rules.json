@@ -69,7 +69,7 @@
    "from": "Meera <meera@harborline.example>",
    "subject": "Re: Platform Engineer",
    "text": "Thanks for sending your resume, Ravi. I shared it with the hiring manager and will get back to you by Friday.",
-   "want": "recruiter_outreach"
+   "want": "follow_up"
   },
   {
    "name": "free-mail recruiter",
@@ -582,6 +582,74 @@
    "subject": "Re: times",
    "text": "Tuesday at 2 works for me.\nOn Mon, Dec 7, 2026 Pat wrote:\n> Unfortunately I cannot do Monday",
    "want": "unknown"
+  },
+  {
+   "name": "ats sign-in code",
+   "from": "Juniper Transit <juniper@myworkday.com>",
+   "subject": "Your sign-in code",
+   "text": "Hi Ravi,\nYour sign-in code is 30917. It expires in 10 minutes.",
+   "want": "otp",
+   "auto": "auto-generated"
+  },
+  {
+   "name": "verify email to apply",
+   "from": "Harborline Careers <no-reply@harborline.example>",
+   "subject": "Verify your email",
+   "text": "Please verify your email address to continue your application to Harborline.",
+   "want": "otp",
+   "auto": "auto-generated"
+  },
+  {
+   "name": "one-time password",
+   "from": "Talent Portal <noreply@talentportal.example>",
+   "subject": "Your one-time password",
+   "text": "Use this code to sign in: 770412. Do not share it.",
+   "want": "otp",
+   "auto": "auto-generated"
+  },
+  {
+   "name": "magic link",
+   "from": "Jobs at Prairie <jobs@prairie.example>",
+   "subject": "Sign in to Prairie Careers",
+   "text": "Here is your magic link to sign in to your candidate account. It works once.",
+   "want": "otp",
+   "auto": "auto-generated"
+  },
+  {
+   "name": "activate account",
+   "from": "Example Bank Careers <careers@examplebank.example>",
+   "subject": "Welcome",
+   "text": "Thanks for registering, Lina. Activate your account with the link below.",
+   "want": "otp",
+   "auto": "auto-generated"
+  },
+  {
+   "name": "own follow-up on application",
+   "from": "Ravi <ravi@example.com>",
+   "subject": "Following up on my application",
+   "text": "Hi Lee, I am following up on my application for the Data Engineer role. I am still very interested.",
+   "want": "follow_up"
+  },
+  {
+   "name": "vendor no update yet",
+   "from": "Kiran <kiran@peakvendor.example>",
+   "subject": "Re: Java Developer",
+   "text": "Hi Arjun, no update yet from the client. I will update you by Friday.",
+   "want": "follow_up"
+  },
+  {
+   "name": "still waiting on feedback",
+   "from": "Sam <sam@quickhire.example>",
+   "subject": "Status",
+   "text": "Hi Meera, still waiting on feedback from the hiring manager. Will keep you posted.",
+   "want": "follow_up"
+  },
+  {
+   "name": "any update on the role",
+   "from": "Priya <priya@example.com>",
+   "subject": "Any update?",
+   "text": "Hi Sam, any update on the QA Lead role? Thanks, Priya",
+   "want": "follow_up"
   }
  ],
  "senders": [

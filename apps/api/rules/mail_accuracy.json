@@ -12,9 +12,9 @@
   "recruiter_outreach": {
    "mails": 40,
    "caught": 38,
-   "called": 78,
+   "called": 70,
    "unsure": 1,
-   "lower_bound": 0.379,
+   "lower_bound": 0.427,
    "needed": null
   },
   "interview": {
@@ -59,26 +59,26 @@
   },
   "otp": {
    "mails": 30,
-   "caught": 0,
-   "called": 0,
-   "unsure": 30,
-   "lower_bound": 0.0,
+   "caught": 28,
+   "called": 28,
+   "unsure": 2,
+   "lower_bound": 0.879,
    "needed": null
   },
   "follow_up": {
    "mails": 32,
-   "caught": 0,
-   "called": 0,
-   "unsure": 15,
-   "lower_bound": 0.0,
+   "caught": 8,
+   "called": 9,
+   "unsure": 14,
+   "lower_bound": 0.565,
    "needed": null
   },
   "unknown": {
    "mails": 46,
    "caught": 46,
-   "called": 106,
+   "called": 77,
    "unsure": 46,
-   "lower_bound": 0.344,
+   "lower_bound": 0.486,
    "needed": null
   }
  }

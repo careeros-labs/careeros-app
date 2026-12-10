@@ -545,6 +545,23 @@ async def test_e6_hotlist_makes_no_job_and_is_not_kept(
         assert conn.execute("SELECT count(*) FROM jobs WHERE source = 'mail'").fetchone() == (0,)
 
 
+async def test_co_mail_09_a_one_time_code_is_never_stored_even_in_a_kept_thread(
+    app_pool: AsyncConnectionPool, connected: Person, gmail: FakeGmail, admin_db: str
+) -> None:
+    vendor = gmail.add(at(SAME_REQUIREMENT[0], 30), thread="t-req")
+    gmail.add(
+        at(Message("Careers <no-reply@juniper.myworkday.com>", "Code: 48213", T), 20),
+    )
+    gmail.add(
+        at(Message("Arjun <arjun@talentbridge.example>", "Re: code", T, "Your code is 5523."), 10),
+        thread="t-req",
+    )
+
+    await run_sync(app_pool, gmail, connected)
+
+    assert [r["provider_id"] for r in stored(admin_db)] == [vendor]
+
+
 async def test_e5_alert_digest_gives_alert_only_jobs_merged_by_link(
     app_pool: AsyncConnectionPool, connected: Person, gmail: FakeGmail, admin_db: str
 ) -> None:

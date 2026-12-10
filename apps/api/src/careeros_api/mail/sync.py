@@ -195,6 +195,8 @@ async def _read_one(gmail: Gmail, provider_id: str, run: Run) -> None:
         return
     jobs = jobs_from_mail(mail.message)
     found = signals.read(mail.rules)
+    if found.category == "otp":
+        return  # a one-time code is never stored, not even in a kept thread
     # A vendor's hotlist offers consultants, not a job, whatever words it uses.
     job_mail = bool(jobs) or (found.category != "unknown" and not is_hotlist(mail.message))
     if not job_mail:

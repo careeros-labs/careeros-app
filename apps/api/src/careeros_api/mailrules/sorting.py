@@ -5,7 +5,7 @@ The first rule that fires wins. Quoted history is removed first, and only what a
 counts. No AI: anything the rules do not know is "unknown"."""
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Literal
 
 from careeros_api.mailjobs import HOTLIST, ROLE_NOUN, is_marketing, requirement_subject
@@ -31,6 +31,8 @@ Category = Literal[
     "offer",
     "document_request",
     "hotlist",
+    "otp",
+    "follow_up",
     "unknown",
 ]
 
@@ -164,6 +166,25 @@ _CALL = _rule(
     r"|good time (?:to talk|for a call)|(?:availability|available|free) for a (?:quick |short )?"
     r"(?:phone )?call)"
 )
+# A one-time code or a sign-in / verify link. Not a meeting passcode or an application ID.
+_CODE = _rule(
+    r"\b(?:(?:verification|security|one[- ]time|log-?in|sign[- ]?in|access|authentication"
+    r"|temporary) (?:code|pin|password|link)|otp|magic link|\d{4,8} is your (?:\w+ )?code"
+    r"|your (?:\w+ )?code (?:is|below)|(?:use|enter) (?:this |the |the following )?code"
+    r"|(?:verify|confirm) (?:your )?(?:new )?(?:e-?mail|account|identity|registration)"
+    r"|activate your (?:account|profile)|reset (?:your |the )?password)\b"
+)
+_DIGITS = re.compile(r"\d(?:[ -]?\d)*")
+# Chasing an answer or giving a status with no new step: "following up on my application",
+# "no update yet from the client", "I will update you by Friday".
+_FOLLOW_UP = _rule(
+    r"\b(?:follow(?:ing)?[- ]up (?:on|regarding|about)|any (?:update|news)|checking in"
+    r"|touching base|circling back|(?:gentle|friendly) reminder|no (?:update|news|feedback"
+    r"|decision) yet|(?:have|haven)[\u2019']?t heard back|still (?:waiting|reviewing|in review"
+    r"|under review|being (?:reviewed|considered))|(?:feedback|decision) is (?:still )?pending"
+    r"|waiting (?:on|for) (?:the )?(?:client|feedback|decision|an? update)|keep you posted"
+    r"|(?:will|i[\u2019']ll|we[\u2019']ll) (?:update you|get back to you|be in touch))\b"
+)
 _JOB_WORDS = _rule(
     r"\b(?:roles?|positions?|openings?|opportunit\w+|jobs?|resume|cv|candidat\w+|recruit\w*"
     r"|hiring|interview\w*|requirements?|contract|full[- ]time|client|offer|application|salary)\b"
@@ -224,8 +245,10 @@ _BEFORE_DOCUMENTS: tuple[tuple[Category, str, re.Pattern[str]], ...] = (
 _AFTER_DOCUMENTS: tuple[tuple[Category, str, re.Pattern[str]], ...] = (
     ("assessment", "Asks you to take a test or assignment.", _ASSESSMENT),
     ("interview", _INVITES, _INTERVIEW),
+    ("otp", "A one-time code or a sign-in link.", _CODE),
     ("confirmation", "Confirms that an application arrived.", _CONFIRMATION),
     ("vendor_requirement", "A staffing vendor describes an open requirement.", _VENDOR),
+    ("follow_up", "Asks for or gives a status, with no new step.", _FOLLOW_UP),
     ("recruiter_outreach", "A recruiter reaches out about a role.", _OUTREACH),
     ("interview", "Asks for a call about the role.", _CALL),
 )
@@ -283,7 +306,9 @@ def worth_reading(sender: str, subject: str) -> bool:
         return True
     header_only = Message(sender=sender[:MAX_HEADER], subject=subject[:MAX_HEADER])
     return (
-        bool(_JOB_WORDS.search(subject[:MAX_HEADER])) or classify(header_only).category != "unknown"
+        bool(_JOB_WORDS.search(subject[:MAX_HEADER]))
+        # A code subject alone ("Your verification code") is as likely a bank's.
+        or classify(header_only).category not in ("unknown", "otp")
     )
 
 
@@ -310,6 +335,15 @@ def _after_documents(
 ) -> Sorted:
     for category, reason, pattern in _AFTER_DOCUMENTS:
         if evidence := _stated(pattern, deciding, body):
+            # Without a job word it is anyone's "any update?"; a call asked for is a next step.
+            if pattern is _FOLLOW_UP and (
+                not _find(_JOB_WORDS, subject, body) or _stated(_CALL, deciding, body)
+            ):
+                continue
+            if pattern is _CODE:
+                return Sorted(
+                    category, reason, replace(evidence, quote=_DIGITS.sub("[code]", evidence.quote))
+                )
             if (
                 pattern is _INTERVIEW
                 and (receipt := _stated(_CONFIRMATION, deciding, body))

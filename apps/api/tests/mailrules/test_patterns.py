@@ -1,10 +1,12 @@
 """Known miss patterns of the mail sorter, in fresh made-up mail (not the blind set's mail):
 plain or non-native rejections, vendor rejections, short offers, receipts that list future steps,
-a vendor's "I submitted your profile" note and vendor ads written in the body."""
+a vendor's "I submitted your profile" note, vendor ads written in the body, one-time codes
+and follow-ups (a status with no new step, or the person's own "following up on my application")."""
 
 import pytest
 
-from careeros_api.mailrules import Message, classify
+from careeros_api.mail import signals
+from careeros_api.mailrules import Message, classify, worth_reading
 
 PATTERNS = [
     # Rejections in non-native English: a "next round" mention is not an interview.
@@ -319,11 +321,214 @@ NEAR_MISSES = [
 ]
 
 
+# A mail whose main content is a one-time code or a sign-in / verify link.
+CODES = [
+    (
+        "sign-in code",
+        "Your sign-in code",
+        "Hi Priya, your sign-in code for the Example Bank careers site is 48213. It expires in"
+        " 10 minutes.",
+        "otp",
+    ),
+    (
+        "verification code is",
+        "Verify it's you",
+        "Your verification code is 482913. Enter it to continue.",
+        "otp",
+    ),
+    (
+        "code to continue the application",
+        "Finish your application to Northwind",
+        "Use this code to continue your application: 731044. Do not share it with anyone.",
+        "otp",
+    ),
+    (
+        "verify email for a new candidate account",
+        "Confirm your email",
+        "Welcome Sam! Click the link below to verify your email address and finish creating"
+        " your candidate account.",
+        "otp",
+    ),
+    (
+        "one-time sign-in link",
+        "Your sign-in link",
+        "Hi Lina, here is your one-time sign-in link for the Juniper careers portal. It works"
+        " once and expires in 15 minutes.",
+        "otp",
+    ),
+    (
+        "otp in the subject",
+        "OTP: 5521",
+        "Valid for 5 minutes.",
+        "otp",
+    ),
+    (
+        "number before the words",
+        "Applyfast",
+        "551902 is your Applyfast code.",
+        "otp",
+    ),
+]
+# Numbers and codes in mail that is about something else.
+CODE_NEAR_MISSES = [
+    (
+        "interview with a meeting passcode",
+        "Interview invitation - Data Engineer",
+        "Hi Ravi, we would like to invite you to a video interview on Tuesday at 10 AM."
+        " Zoom: https://zoom.example/j/812 Meeting ID: 812 3345 9012. Passcode: 1234.",
+        "interview",
+    ),
+    (
+        "receipt with an application id",
+        "Thank you for applying",
+        "Thank you for applying to Example Bank. Your application ID is 482913. Our team will"
+        " review your profile.",
+        "confirmation",
+    ),
+    (
+        "vendor ad with a job id",
+        "Java Developer needed",
+        "Hi, my client needs a Java Developer in Dallas, TX. Job ID: 77812. $70/hr C2C,"
+        " 12 months. Interested? Send your resume.",
+        "vendor_requirement",
+    ),
+    (
+        "assessment with an access code",
+        "Next step: assessment",
+        "Please complete the online assessment by Friday. Use access code 4417 to start.",
+        "assessment",
+    ),
+    (
+        "offer letter behind an access code",
+        "Your offer",
+        "We are pleased to extend an offer for the QA Lead role. The offer letter is in"
+        " DocuSign; your access code is 7720.",
+        "offer",
+    ),
+    (
+        "rejection that points to the account",
+        "Your application",
+        "We will not move forward with your application. You can sign in to your candidate"
+        " account to see other roles.",
+        "rejection",
+    ),
+]
+# Chasing or giving a status with no new step: the person's own note, or a recruiter's.
+FOLLOW_UPS = [
+    (
+        "own follow-up on an application",
+        "Following up on my application - Data Engineer",
+        "Hi Dana, I am following up on my application for the Data Engineer role I submitted"
+        " on March 3. I am still very interested. Best, Ravi",
+        "follow_up",
+    ),
+    (
+        "own follow-up after an interview",
+        "QA Lead",
+        "Hi Mark, I wanted to follow up on my interview last Tuesday for the QA Lead position."
+        " Is there any update on the decision? Thanks, Meera",
+        "follow_up",
+    ),
+    (
+        "no update yet from the client",
+        "Re: Java Developer submission",
+        "Hi Arjun, no update yet from the client on your submission. I will update you by Friday.",
+        "follow_up",
+    ),
+    (
+        "still waiting on feedback",
+        "Status",
+        "Hi Sam, still waiting on feedback from the hiring manager. Will keep you posted.",
+        "follow_up",
+    ),
+    (
+        "any update",
+        "Any update?",
+        "Hi Kiran, any update on the Java role? Thanks, Lina",
+        "follow_up",
+    ),
+    (
+        "just checking in",
+        "Platform Engineer",
+        "Hi Priya, just checking in on the Platform Engineer role. The team is still reviewing"
+        " candidates and we expect news next week.",
+        "follow_up",
+    ),
+]
+FOLLOW_UP_NEAR_MISSES = [
+    (
+        "follow-up that is a rejection",
+        "Following up",
+        "Hi Ravi, following up on your interview: the team decided to move forward with other"
+        " candidates.",
+        "rejection",
+    ),
+    (
+        "follow-up that schedules an interview",
+        "Following up",
+        "Following up on our chat: the client wants to schedule a technical interview. Please"
+        " share your availability for Thursday.",
+        "interview",
+    ),
+    (
+        "first outreach that promises a follow-up",
+        "Data Analyst at Example Bank",
+        "Hi Meera, I came across your profile and I am hiring for a Data Analyst role. I will"
+        " follow up next week if I do not hear back.",
+        "recruiter_outreach",
+    ),
+    (
+        "follow-up that asks for a call",
+        "Checking in",
+        "Just checking in: do you have time for a quick call tomorrow about the role?",
+        "interview",
+    ),
+    (
+        "follow-up that makes an offer",
+        "Following up on our call",
+        "Following up on our call: we are pleased to extend an offer for the role.",
+        "offer",
+    ),
+    (
+        "receipt that promises news",
+        "Application received",
+        "Thank you for applying. We will be in touch if your profile matches the role.",
+        "confirmation",
+    ),
+]
+
+ALL = PATTERNS + NEAR_MISSES + CODES + CODE_NEAR_MISSES + FOLLOW_UPS + FOLLOW_UP_NEAR_MISSES
+
+
 @pytest.mark.parametrize(
     ("subject", "text", "want"),
-    [case[1:] for case in PATTERNS + NEAR_MISSES],
-    ids=[case[0] for case in PATTERNS + NEAR_MISSES],
+    [case[1:] for case in ALL],
+    ids=[case[0] for case in ALL],
 )
 def test_e2_known_miss_patterns_get_the_right_category(subject: str, text: str, want: str) -> None:
     m = Message(sender="Kiran <kiran@peakvendor.example>", subject=subject, text=text)
     assert classify(m).category == want, classify(m)
+
+
+def test_co_mail_03_a_code_mail_never_quotes_the_code() -> None:
+    m = Message(sender="Careers <no-reply@ats.example>", subject="Code", text="Your code is 5523.")
+    found = classify(m)
+    assert found.category == "otp"
+    assert found.evidence is not None
+    assert "5523" not in found.evidence.quote
+
+
+def test_co_mail_03_a_follow_up_needs_a_job_word() -> None:
+    m = Message(
+        sender="Mom <mom@family.example>", subject="Any update?", text="Any update on the house?"
+    )
+    assert classify(m).category == "unknown"
+
+
+def test_h9_a_code_subject_alone_is_not_read_in_full() -> None:
+    assert not worth_reading("Example Bank <alerts@examplebank.example>", "Your verification code")
+
+
+def test_co_mail_03_codes_and_follow_ups_keep_their_product_names() -> None:
+    assert signals.CATEGORY["otp"] == "otp"
+    assert signals.CATEGORY["follow_up"] == "follow_up"
