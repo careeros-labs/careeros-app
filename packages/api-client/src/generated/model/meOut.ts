@@ -7,9 +7,11 @@
 import type { MeOutFlags } from './meOutFlags';
 
 export interface MeOut {
+  currency: string;
   email: string;
   flags: MeOutFlags;
   id: string;
+  locale: string;
   name: string | null;
   needs_acceptance: boolean;
   role: string;

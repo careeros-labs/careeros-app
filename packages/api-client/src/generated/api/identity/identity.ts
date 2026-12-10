@@ -350,8 +350,10 @@ export const getUpdateMeUrl = () => {
 }
 
 /**
- * Saves the person's time zone (an IANA name such as "America/Chicago"; null clears it).
- * 422 validation_failed for anything else, such as "UTC+5" or "CST".
+ * Saves what is sent, keeps what is left out: the time zone (an IANA name such as
+ * "America/Chicago"; null clears it), and the locale and currency (CO-FND-13). 422
+ * validation_failed for an empty body, a made-up zone such as "UTC+5" or "CST", a locale or
+ * currency the app cannot format yet, or a null locale or currency.
  * @summary Update Me
  */
 export const updateMe = async (meUpdateIn: MeUpdateIn, options?: Parameters<typeof apiFetch>[1]): Promise<MeOut> => {
@@ -404,8 +406,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type UpdateMeMutationVariables = {data: MeUpdateIn}
 
     /**
- * Saves the person's time zone (an IANA name such as "America/Chicago"; null clears it).
- * 422 validation_failed for anything else, such as "UTC+5" or "CST".
+ * Saves what is sent, keeps what is left out: the time zone (an IANA name such as
+ * "America/Chicago"; null clears it), and the locale and currency (CO-FND-13). 422
+ * validation_failed for an empty body, a made-up zone such as "UTC+5" or "CST", a locale or
+ * currency the app cannot format yet, or a null locale or currency.
  * @summary Update Me
  */
 export const useUpdateMe = <TError = ErrorOut | HTTPValidationError,

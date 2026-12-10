@@ -4,10 +4,15 @@
  * CareerOS API
  * OpenAPI spec version: 0.1.0
  */
+import type { MeUpdateInCurrency } from './meUpdateInCurrency';
+import type { MeUpdateInLocale } from './meUpdateInLocale';
 
 /**
- * Only the time zone for now; null clears it.
+ * Leave a field out to keep it; send at least one. timezone: null clears it. locale and
+ * currency (CO-FND-13): null is refused.
  */
 export interface MeUpdateIn {
-  timezone: string | null;
+  currency?: MeUpdateInCurrency;
+  locale?: MeUpdateInLocale;
+  timezone?: string | null;
 }

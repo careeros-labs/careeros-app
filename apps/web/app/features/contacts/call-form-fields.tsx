@@ -12,7 +12,7 @@ import {
   readCallForm,
 } from "./call-form";
 
-const box = "min-h-9 rounded-xl border border-line-strong bg-surface px-3";
+const box = "min-h-11 rounded-xl border border-line-strong bg-surface px-3";
 const MAX_PROMISES = 10;
 
 type CallFormProps = {

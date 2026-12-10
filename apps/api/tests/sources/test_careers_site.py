@@ -3,7 +3,7 @@ pages, each read for its schema.org JobPosting. Fictional site (Example Bank).""
 
 import gzip
 import json
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import uuid7
 
@@ -269,12 +269,31 @@ async def test_c2_new_pages_wait_when_the_page_budget_is_used() -> None:
     assert not got.complete  # nothing may expire on a cut read
 
 
+async def test_c2_pages_left_for_the_next_read_say_so_so_it_comes_soon() -> None:
+    got = await site.read(simple_site(*range(site.MAX_NEW_PAGES + 5)), ROOT, frozenset(), NOW)
+    assert got.waiting
+    got = await site.read(simple_site(*range(site.MAX_NEW_PAGES)), ROOT, frozenset(), NOW)
+    assert not got.waiting  # all of them fit in this read
+
+
+async def test_c2_a_site_whose_new_pages_hold_no_job_never_asks_to_come_soon() -> None:
+    # Pages without a posting are never stored, so they stay "new" on every read; hurrying
+    # back would only fetch the same empty pages again and again.
+    fake = simple_site(*range(site.MAX_NEW_PAGES + 5))
+    for n in range(site.MAX_NEW_PAGES + 5):
+        fake.pages[f"{ROOT}/jobs/{n}"] = b"<html><p>Our teams</p></html>"
+    got = await site.read(fake, ROOT, frozenset(), NOW)
+    assert got.postings == []
+    assert not got.waiting
+
+
 async def test_c2_a_spent_request_budget_ends_the_read_with_what_it_has() -> None:
     fake = simple_site(1, 2, 3)
     fake.budget = 3  # robots, sitemap, one page
     got = await site.read(fake, ROOT, frozenset(), NOW)
     assert [j.source_job_id for j in got.postings] == [f"{ROOT}/jobs/1"]
     assert not got.complete
+    assert got.waiting  # pages 2 and 3 are still to read
 
 
 @pytest.mark.parametrize(
@@ -357,6 +376,46 @@ async def test_c2_a_careers_site_board_is_added_and_read_end_to_end(
     assert board == ("careers_site", root, host, 0)
     assert jobs == [(f"{root}/jobs/1", "Data Engineer 1")]
     assert set(asked) == {host}  # the other site was never asked
+
+
+async def test_c2_a_board_with_pages_left_is_read_again_in_15_minutes_until_caught_up(
+    ingest_pool: AsyncConnectionPool, admin_db: str
+) -> None:
+    root = f"https://careers.example-bank-{uuid7().hex[-12:]}.com"
+    jobs = range(site.MAX_NEW_PAGES + 3)
+    rows = "".join(f"<url><loc>{root}/jobs/{n}</loc></url>" for n in jobs)
+
+    def answer(request: httpx2.Request) -> httpx2.Response:
+        path = request.url.raw_path.decode()
+        if path == "/robots.txt":
+            return httpx2.Response(200, text="User-agent: *\nAllow: /\n")
+        if path == "/sitemap.xml":
+            return httpx2.Response(
+                200,
+                content=f"<urlset>{rows}</urlset>".encode(),
+                headers={"content-type": "application/xml"},
+            )
+        n = int(path.rsplit("/", 1)[1])
+        return httpx2.Response(200, content=job_page(n), headers={"content-type": "text/html"})
+
+    board_id = await service.add_board(ingest_pool, root, "Example Bank", "normal", "careers_site")
+    client = httpx2.AsyncClient(transport=httpx2.MockTransport(answer))
+    read = service.make_read_board(ingest_pool, client, resolver, pause=0)
+
+    def wait_and_count() -> tuple[timedelta, int]:
+        with psycopg.connect(admin_db) as conn:
+            row = conn.execute(
+                "SELECT next_read_at - last_ok_at,"
+                " (SELECT count(*) FROM jobs WHERE board_id = boards.id) FROM boards WHERE id = %s",
+                (board_id,),
+            ).fetchone()
+        assert row is not None
+        return row[0], row[1]
+
+    await read(task_for(board_id))
+    assert wait_and_count() == (service.CATCH_UP, site.MAX_NEW_PAGES)
+    await read(task_for(board_id))
+    assert wait_and_count() == (service.READ_EVERY["normal"], len(jobs))  # caught up
 
 
 async def test_c2_a_changed_page_is_read_again_and_its_job_updated_end_to_end(

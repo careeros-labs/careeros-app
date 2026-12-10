@@ -22,6 +22,8 @@ export interface MailMessageDetailOut {
   direction: MailMessageDetailOutDirection;
   /** An ID, tax or bank paper the mail names (e.g. passport). CareerOS never drafts a reply to such mail: the person answers it */
   document_mention: string | null;
+  /** A vendor requirement that names no end client: ask before any RTR (CO-RTR-03) */
+  end_client_unknown?: boolean;
   /** Who sent it; for sent mail, who it went to */
   from_address: string;
   id: string;

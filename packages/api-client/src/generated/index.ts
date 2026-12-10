@@ -748,6 +748,10 @@ export * from "./model/meOutFlags";
 
 export * from "./model/meUpdateIn";
 
+export * from "./model/meUpdateInCurrency";
+
+export * from "./model/meUpdateInLocale";
+
 export * from "./model/metric";
 
 export * from "./model/money";

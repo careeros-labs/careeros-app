@@ -27,6 +27,8 @@ export interface JobCard {
   company_as_given: TextFact;
   employment_type: EmploymentFact;
   end_client: TextFact;
+  /** A staffing or vendor posting that names no end client: ask before any RTR (CO-RTR-03). False for an employer's own posting */
+  end_client_unknown?: boolean;
   first_seen_at: string;
   fit: FitOut | null;
   from_mail?: FromMailOut | null;
