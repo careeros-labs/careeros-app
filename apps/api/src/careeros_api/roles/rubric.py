@@ -60,6 +60,16 @@ _YEARS = re.compile(
     r"\b\d{1,2}\s*\+?\s*(?:(?:-|\u2013|to)\s*\d{1,2}\s*\+?\s*)?(?:years?|yrs?)\b", re.IGNORECASE
 )
 _EXPERIENCE = re.compile(r"\bexperience\b", re.IGNORECASE)
+_ABOUT_COMPANY = re.compile(
+    r"\b(?:we|we've|we're|our|company has|serving|served|founded)\b", re.IGNORECASE
+)
+_ABOUT_YOU = re.compile(
+    r"\b(?:you|your|candidates?|required|requires?|minimum|must|preferred|plus|ideally"
+    r"|experience (?:with|in))\b",
+    re.IGNORECASE,
+)
+# A requirements bullet: "- 5+ years of ...", "Experience in ...".
+_STARTS_WITH_ASK = re.compile(r"[\s\-*•·]*(?:\d|experience\b)", re.IGNORECASE)
 _WORK_AUTHORIZATION: dict[tuple[str, str], tuple[str, Need]] = {
     ("citizenship", "usc"): ("US citizens only", "must"),
     ("citizenship", "usc_gc"): ("US citizens or green card holders only", "must"),
@@ -176,9 +186,26 @@ def _key(name: str) -> str:
 
 def _says(name: str, sentence: str) -> str | None:
     if name in rules()["exact_case"]:  # "excel at", "spark joy" are not skills
-        found = re.search(rf"(?<![\w#+]){re.escape(name)}(?![\w#+])", sentence)
+        pattern = rf"(?<![\w#+]){re.escape(name)}(?![\w#+])"
+        found = next((m for m in re.finditer(pattern, sentence) if _tool_here(sentence, m)), None)
         return found.group(0) if found else None
     return written(name, sentence)
+
+
+def _tool_here(sentence: str, m: re.Match[str]) -> bool:
+    """First in a sentence a capital proves nothing: "Excel in", "Express interest" are verbs."""
+    if sentence[: m.start()].strip(" -*•·\t"):
+        return True
+    after = sentence[m.end() :].split(maxsplit=1)
+    return not after or after[0].casefold() not in rules()["exact_case_first_not_before"]
+
+
+def _for_candidate(sentence: str) -> bool:
+    """Years and domains are asked of the reader only in a sentence about them, never in one
+    about the company ("our company has 20 years of experience serving healthcare clients")."""
+    if _ABOUT_COMPANY.search(sentence):
+        return False
+    return bool(_ABOUT_YOU.search(sentence) or _STARTS_WITH_ASK.match(sentence))
 
 
 def _skills(sentences: list[str], names: list[str], prove: Prove) -> list[JobPriority]:
@@ -203,7 +230,7 @@ def _years(sentences: list[str]) -> list[JobPriority]:
     age, a contract's length) is left out."""
     out: dict[str, JobPriority] = {}
     for sentence in sentences:
-        if _EXPERIENCE.search(sentence):
+        if _EXPERIENCE.search(sentence) and _for_candidate(sentence):
             for m in _YEARS.finditer(sentence):
                 name = " ".join(m.group().split())
                 out.setdefault(name.casefold(), _item("years", name, sentence, m, None))
@@ -217,7 +244,7 @@ def _domains(sentences: list[str], prove: Prove) -> list[JobPriority]:
     domains, context = _pattern(tuple(names.values())), _pattern(tuple(rules()["domain_context"]))
     out: dict[str, JobPriority] = {}
     for sentence in sentences:
-        if context.search(sentence):
+        if context.search(sentence) and _for_candidate(sentence):
             for m in domains.finditer(sentence):
                 name = names[" ".join(m.group().casefold().split())]
                 if name not in out:

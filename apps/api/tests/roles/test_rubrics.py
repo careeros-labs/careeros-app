@@ -39,6 +39,12 @@ def test_co_role_01_a_title_finds_its_role_family() -> None:
     assert role_family("Zebra Keeper") is None
 
 
+def test_co_role_01_the_team_after_the_comma_names_the_role() -> None:
+    assert role_family("Software Engineer, Data Platform") == "data_engineer"
+    assert role_family("Software Engineer - Data Infrastructure") == "data_engineer"
+    assert role_family("Software Engineer, Payments") == "backend"
+
+
 def test_co_role_01_every_family_has_8_to_15_priorities_with_why_and_proof() -> None:
     for family in rules()["families"].values():
         assert 8 <= len(family["priorities"]) <= 15, family["name"]
@@ -89,6 +95,29 @@ def test_co_role_02_job_priorities_quote_the_posting_and_split_must_from_nice() 
 def test_co_role_02_benefits_and_plain_words_are_not_priorities() -> None:
     text = "We offer healthcare and insurance benefits. Go above and beyond. Founded 20 years ago."
     assert job_priorities(text, {}, ["Go"], nobody_has_proof) == []
+
+
+def test_co_role_02_a_capital_word_first_in_a_sentence_is_not_always_the_tool() -> None:
+    text = "Express interest by May 1.\nExcel in a team that ships.\n- Excel at speed."
+    assert job_priorities(text, {}, [], nobody_has_proof) == []
+    tools = "Excel and Power BI are required.\n- Express or Fastify APIs."
+    assert [p.name for p in job_priorities(tools, {}, [], nobody_has_proof)][:2] == [
+        "Excel",
+        "Power BI",
+    ]
+    assert "Express" in [p.name for p in job_priorities(tools, {}, [], nobody_has_proof)]
+
+
+def test_co_role_02_years_and_domain_about_the_company_are_not_asked_of_you() -> None:
+    text = (
+        "Our company has 20 years of experience serving healthcare clients.\n"
+        "The company has 15 years of experience in banking.\n"
+        "We have served insurance clients for 30 years of industry experience."
+    )
+    assert job_priorities(text, {}, [], nobody_has_proof) == []
+    mine = "You bring 3+ years of experience in healthcare."
+    found = job_priorities(mine, {}, [], nobody_has_proof)
+    assert [(p.kind, p.name) for p in found] == [("years", "3+ years"), ("domain", "Healthcare")]
 
 
 def test_co_role_02_a_skill_and_its_other_name_count_once() -> None:

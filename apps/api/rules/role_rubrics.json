@@ -1,9 +1,9 @@
 {
- "_about": "Role rubrics (what recruiters check for a role family) and the word lists the job rubric reads from one posting. Rules only, no AI. A hand-written starting list per family, NOT yet counted from real postings: the counted, monthly version is still to come. A job title belongs to the first family whose titles it names (whole words, any case). Each priority's words are checked against the person's stories through the shared skill matcher (matching/skills.py) for proof, and every family's words are also the skills the job rubric looks for in a posting. Names that are also plain English and only count with these capitals go in exact_case. Domains count only in a sentence that also has one of domain_context (so 'healthcare benefits' is not a domain). hidden: a posting phrase that points to a priority it does not name. Edit or add families here.",
+ "_about": "Role rubrics (what recruiters check for a role family) and the word lists the job rubric reads from one posting. Rules only, no AI. A hand-written starting list per family, NOT yet counted from real postings: the counted, monthly version is still to come. A job title belongs to the first family whose titles it names (whole words, any case). Each priority's words are checked against the person's stories through the shared skill matcher (matching/skills.py) for proof, and every family's words are also the skills the job rubric looks for in a posting. Names that are also plain English and only count with these capitals go in exact_case; first in a sentence they also must not be followed by one of exact_case_first_not_before ('Excel in', 'Express interest'). A title after a comma or dash names the team ('Software Engineer, Data Platform'): families are tried in this order, so the more specific ones come before backend. Years and domains count only in a sentence about the candidate, never one about the company ('our company has 20 years of experience serving healthcare clients'); domains also need one of domain_context (so 'healthcare benefits' is not a domain). hidden: a posting phrase that points to a priority it does not name. Edit or add families here.",
  "families": {
   "data_engineer": {
    "name": "Data Engineer",
-   "titles": ["data engineer", "etl developer", "etl engineer", "analytics engineer", "big data engineer", "data platform engineer", "data integration engineer"],
+   "titles": ["data engineer", "etl developer", "etl engineer", "analytics engineer", "big data engineer", "data platform", "data infrastructure", "data integration engineer"],
    "priorities": [
     {"name": "SQL", "weight": "high", "words": ["SQL"], "why": "Most data interviews test SQL first: it is how data is read and shaped.", "good_proof": "A query or model you wrote, with the table size or the time it saved."},
     {"name": "Python for data", "weight": "high", "words": ["Python", "pandas", "PySpark"], "why": "Pipelines and checks are mostly written in Python.", "good_proof": "A script or job you wrote, what it moved and how often it runs."},
@@ -90,6 +90,7 @@
   }
  },
  "exact_case": ["Spark", "Flask", "Express", "Vue", "Excel", "React"],
+ "exact_case_first_not_before": ["in", "at", "interest", "your", "yourself", "with", "to", "our", "the", "a", "an", "on", "upon"],
  "domains": ["Healthcare", "Banking", "Fintech", "Financial services", "Insurance", "Payments", "E-commerce", "Retail", "Government", "Public sector", "Telecom", "Pharma", "Life sciences", "Manufacturing", "Logistics", "Supply chain", "Media", "Gaming", "Education", "Energy", "Automotive", "Capital markets"],
  "domain_context": ["experience", "domain", "industry", "background", "knowledge"],
  "hidden": [
