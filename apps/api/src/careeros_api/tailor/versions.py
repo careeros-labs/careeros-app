@@ -86,7 +86,7 @@ async def export_file(
 ) -> tuple[list[str], bytes]:
     """(the paragraphs written, the .docx bytes) of a document in a layout: the Word download and
     the parser view use the very same file."""
-    lines = [line.text for line in document.lines]
+    lines = [without_controls(line.text) for line in document.lines]
     if layout == "plain":
         return lines, as_docx(lines)
     async with _tx(pool, who) as conn:
