@@ -280,6 +280,14 @@ class UsageLimitReachedError(AppError):
     message = "You have used your limit for this. Settings shows when it starts again."
 
 
+class AiNotAllowedForJobError(AppError):
+    """This job's board does not allow its text in AI tools (Remote OK: the owner's rule)."""
+
+    status = 409
+    code = "ai_not_allowed_for_job"
+    message = "This job's board does not allow its text in AI tools. Apply to it yourself."
+
+
 class AiPausedError(AppError):
     """The person paused AI; nothing calls the AI until they turn it back on."""
 

@@ -964,6 +964,8 @@ export * from "./model/questionReview";
 
 export * from "./model/questionReviewIn";
 
+export * from "./model/rankingQualityOut";
+
 export * from "./model/rate";
 
 export * from "./model/rateAssumptions";

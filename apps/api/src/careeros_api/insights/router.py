@@ -3,8 +3,14 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Request
 
 from careeros_api.identity import Principal, signed_in
-from careeros_api.insights import service, signals, whatif
-from careeros_api.insights.schemas import InsightsOut, Period, SignalOutcomesOut, WhatIfOut
+from careeros_api.insights import ranking, service, signals, whatif
+from careeros_api.insights.schemas import (
+    InsightsOut,
+    Period,
+    RankingQualityOut,
+    SignalOutcomesOut,
+    WhatIfOut,
+)
 from careeros_api.platform.errors import ErrorOut
 
 router = APIRouter(
@@ -33,6 +39,16 @@ async def get_what_if(request: Request, who: Annotated[Principal, Depends(signed
     one saved preference were looser: workplace, job type, tax term, level or 10% lower pay. Read
     only: it scores a copy and saves nothing."""
     return await whatif.what_if(request.app.state.pool, request.app.state.kek, who)
+
+
+@router.get("/ranking", operation_id="getRankingQuality")
+async def get_ranking_quality(
+    request: Request, who: Annotated[Principal, Depends(signed_in)]
+) -> RankingQualityOut:
+    """How good the job lists are for you (CO-EVAL-03): of the jobs shown to you in a top 25 in
+    the last 30 days, the share you saved or applied to, weighted because lower places are seen
+    less. Read only; "not enough data yet" below 100 shown jobs."""
+    return await ranking.ranking(request.app.state.pool, who)
 
 
 @router.get("/signals", operation_id="getSignalOutcomes")

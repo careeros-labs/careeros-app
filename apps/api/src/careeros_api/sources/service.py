@@ -313,7 +313,8 @@ def make_read_board(
             # separate last_full_read_at if that ever matters.
             expired = 0
             if got.complete:
-                expired = await jobs_repo.expire_missing(conn, board.id, board.last_ok_at)
+                before = board.last_ok_at and board.last_ok_at - reader.missing_grace
+                expired = await jobs_repo.expire_missing(conn, board.id, before)
             every = READ_EVERY[board.tier]
             await repo.record_ok(
                 conn, board.id, now, min(every, CATCH_UP) if got.waiting else every
