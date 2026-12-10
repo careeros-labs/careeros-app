@@ -7308,7 +7308,7 @@
             "type": "array"
           },
           "mails": {
-            "description": "Made-up test mails in all, written without reading the rules",
+            "description": "Made-up test mails in all, written without reading the rules and never used to fix them. 0 while that blind set is not written yet: nothing moves on its own",
             "title": "Mails",
             "type": "integer"
           }
