@@ -62,6 +62,8 @@ export const server = setupServer(
       note: "Fit is scored with your profile as it is now, not as it was when you applied.",
     }),
   ),
+  // No project briefs yet, unless a test says otherwise.
+  http.get("/api/v1/projects/briefs", () => HttpResponse.json({ items: [] })),
   // The default split and no answers yet, unless a test says otherwise.
   http.get("/api/v1/insights/channels", () =>
     HttpResponse.json({

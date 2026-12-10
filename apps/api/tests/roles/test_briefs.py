@@ -10,7 +10,8 @@ from psycopg_pool import AsyncConnectionPool
 
 from careeros_api.account.service import build_export
 from careeros_api.identity import Principal
-from tests.conftest import KEK, World
+from tests.account.test_export_coverage import KEK
+from tests.conftest import World
 from tests.support.client import signed_in_client
 from tests.today.test_today import fresh_email
 
@@ -22,7 +23,7 @@ ANSWERS = {
 }
 
 
-def test_co_role_04_a_brief_comes_from_the_skill_family_template() -> None:
+def test_co_role_04_a_brief_comes_from_the_skill_family_template(world: World) -> None:
     with signed_in_client(fresh_email()) as client:
         made = client.post(URL, json={"skill": "Kafka"})
         again = client.post(URL, json={"skill": " kafka "})
@@ -32,14 +33,16 @@ def test_co_role_04_a_brief_comes_from_the_skill_family_template() -> None:
     brief = made.json()
     assert again.json()["id"] == brief["id"]
     assert (brief["skill"], brief["status"], brief["hours"]) == ("Kafka", "planned", 12)
-    assert "Kafka" in brief["goal"] and len(brief["steps"]) == 5
+    assert "Kafka" in brief["goal"]
+    assert len(brief["steps"]) == 5
     assert all("{skill}" not in step for step in brief["steps"])
-    assert brief["show"] and brief["evidence_id"] is None
+    assert brief["show"]
+    assert brief["evidence_id"] is None
     assert (len(other["steps"]), other["hours"]) == (4, 8)  # no family: the general brief
     assert [b["skill"] for b in listed] == ["Cobol", "Kafka"]  # newest first
 
 
-def test_co_port_03_status_changes_need_the_current_version() -> None:
+def test_co_port_03_status_changes_need_the_current_version(world: World) -> None:
     with signed_in_client(fresh_email()) as client:
         brief = client.post(URL, json={"skill": "Terraform"}).json()
         moved = client.patch(
@@ -60,7 +63,7 @@ def test_co_port_03_status_changes_need_the_current_version() -> None:
     assert done_by_patch.status_code == 422  # done only with a result, through /done
 
 
-def test_co_port_03_done_makes_a_draft_story_once() -> None:
+def test_co_port_03_done_makes_a_draft_story_once(world: World) -> None:
     with signed_in_client(fresh_email()) as client:
         brief = client.post(URL, json={"skill": "Kafka"}).json()
         missing = client.post(f"{URL}/{brief['id']}/done", json={"built": "x", "tools_how": "y"})
@@ -73,11 +76,15 @@ def test_co_port_03_done_makes_a_draft_story_once() -> None:
     assert twice.status_code == 409
     [story] = bank["items"]
     assert story["id"] == done.json()["evidence_id"]
-    assert (story["verified"], story["skills"], story["built"]) == (False, ["Kafka"], ANSWERS["built"])
+    assert (story["verified"], story["skills"], story["built"]) == (
+        False,
+        ["Kafka"],
+        ANSWERS["built"],
+    )
     assert {p["skill"]: p["level"] for p in bank["proof"]}.get("Kafka") != "proven"
 
 
-def test_co_port_03_briefs_are_private_to_the_person() -> None:
+def test_co_port_03_briefs_are_private_to_the_person(world: World) -> None:
     with signed_in_client(fresh_email()) as owner:
         brief = owner.post(URL, json={"skill": "Airflow"}).json()
     with signed_in_client(fresh_email()) as other:
@@ -91,7 +98,9 @@ def test_co_port_03_briefs_are_private_to_the_person() -> None:
 
 
 @pytest.mark.anyio
-async def test_co_port_03_export_holds_the_briefs(app_pool: AsyncConnectionPool, world: World) -> None:
+async def test_co_port_03_export_holds_the_briefs(
+    app_pool: AsyncConnectionPool, world: World
+) -> None:
     skill = f"Zq{uuid7().hex[-8:]}"
     with signed_in_client("ravi@example.com") as client:
         assert client.post(URL, json={"skill": skill}).status_code == 201

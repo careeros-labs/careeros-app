@@ -1,0 +1,68 @@
+"""Project briefs: /api/v1/projects/briefs."""
+
+from typing import Annotated
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, Request, Response
+
+from careeros_api.identity import Principal, signed_in, signed_in_write
+from careeros_api.platform.errors import ErrorOut
+from careeros_api.platform.versions import IfMatch, wanted_version
+from careeros_api.roles import briefs
+from careeros_api.roles.schemas import BriefDoneIn, BriefIn, BriefListOut, BriefOut, BriefPatch
+
+router = APIRouter(
+    prefix="/api/v1/projects/briefs",
+    tags=["evidence"],
+    responses={
+        401: {"model": ErrorOut},
+        403: {"model": ErrorOut},
+        404: {"model": ErrorOut},
+        409: {"model": ErrorOut},
+        422: {"model": ErrorOut},
+    },
+)
+
+Reader = Annotated[Principal, Depends(signed_in)]
+Writer = Annotated[Principal, Depends(signed_in_write)]
+
+
+@router.get("", operation_id="listProjectBriefs")
+async def list_briefs(request: Request, who: Reader) -> BriefListOut:
+    return await briefs.list_briefs(request.app.state.pool, who)
+
+
+@router.post("", operation_id="createProjectBrief", status_code=201)
+async def create_brief(
+    body: BriefIn, request: Request, response: Response, who: Writer
+) -> BriefOut:
+    """A small project that would prove a skill you have not used yet. 201 new, 200 when you
+    already have a brief for this skill."""
+    brief, made = await briefs.create(request.app.state.pool, who, body.skill)
+    response.status_code = 201 if made else 200
+    return brief
+
+
+@router.patch("/{brief_id}", operation_id="updateProjectBrief")
+async def update_brief(
+    brief_id: UUID,
+    body: BriefPatch,
+    request: Request,
+    response: Response,
+    who: Writer,
+    if_match: IfMatch = None,
+) -> BriefOut:
+    """Planned or in progress. An older If-Match gives 409; a done brief stays done (409)."""
+    changed = await briefs.update(
+        request.app.state.pool, who, brief_id, body, wanted_version(if_match)
+    )
+    response.headers["ETag"] = f'"{changed.version}"'
+    return changed
+
+
+@router.post("/{brief_id}/done", operation_id="finishProjectBrief")
+async def finish_brief(
+    brief_id: UUID, body: BriefDoneIn, request: Request, who: Writer
+) -> BriefOut:
+    """Your result becomes a DRAFT story about the skill; it counts once you confirm it."""
+    return await briefs.done(request.app.state.pool, request.app.state.kek, who, brief_id, body)
