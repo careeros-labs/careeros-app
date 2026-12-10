@@ -3,6 +3,8 @@ plain or non-native rejections, vendor rejections, short offers, receipts that l
 a vendor's "I submitted your profile" note, vendor ads written in the body, one-time codes
 and follow-ups (a status with no new step, or the person's own "following up on my application")."""
 
+import time
+
 import pytest
 
 from careeros_api.mail import signals
@@ -599,3 +601,15 @@ def test_co_mail_13_codes_are_hidden_in_any_form(text: str, hidden: str) -> None
 def test_co_mail_13_hiding_codes_keeps_work_words() -> None:
     text = "H-1B or W2 or C2C at $70/hr, I-140 done. Call at 10:30."
     assert hide_codes(text) == text
+
+
+@pytest.mark.parametrize("chunk", ["a-", "1-", "a1-", "-a", "ab12 ", "1a", "Ab"])
+def test_co_mail_13_hiding_codes_in_hostile_text_is_fast(chunk: str) -> None:
+    text = "access code 4411 " + chunk * (50_000 // len(chunk))
+    # CPU time, best of 3: a busy machine slows one run, never all three; backtracking slows all.
+    best = float("inf")
+    for _ in range(3):
+        start = time.process_time()
+        hide_codes(text)
+        best = min(best, time.process_time() - start)
+    assert best < 0.5

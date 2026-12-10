@@ -178,10 +178,13 @@ _CODE = _rule(
 )
 # What a code looks like: 4+ digits (482 913), a mix of 2+ letters and 2+ digits (AB12-CD34),
 # or capitals right after "code"/"OTP" (Code: ABCDEF). "H-1B", "W2" and "I-140" stay.
+# The look-aheads stop after 20 characters: unbounded, they re-read a long "a-a-a-" chain from
+# every word edge (50k characters took seconds).
 _CODE_VALUE = re.compile(
     r"(?P<label>\b(?i:code|otp|pin|passcode|password)(?:\s+is)?\s*:?\s*)[A-Z0-9][A-Z0-9-]{3,}\b"
     r"|\d(?:[ -]?\d){3,}"
-    r"|\b(?=(?:[A-Za-z-]*\d){2})(?=(?:[\d-]*[A-Za-z]){2})[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*"
+    r"|\b(?=[A-Za-z-]{0,20}\d[A-Za-z-]{0,20}\d)(?=[\d-]{0,20}[A-Za-z][\d-]{0,20}[A-Za-z])"
+    r"[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*"
 )
 # Chasing an answer or giving a status with no new step: "following up on my application",
 # "no update yet from the client", "I will update you by Friday".
