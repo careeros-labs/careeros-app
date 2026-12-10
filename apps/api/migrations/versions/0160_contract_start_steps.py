@@ -11,7 +11,7 @@ start_check_off means "off"; no row means on, the default. New tables only, no d
 from alembic import op
 
 revision = "0160"
-down_revision = "0143"
+down_revision = "0163"
 
 SQL = """
 SET LOCAL lock_timeout = '5s';
