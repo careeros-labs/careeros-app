@@ -678,6 +678,18 @@ export const worker = setupWorker(
       ],
     }),
   ),
+  http.get("/api/v1/bridge-work", () =>
+    HttpResponse.json({
+      items: [
+        {
+          job: toCard(CONTRACT_JOB),
+          why: "Contract, C2C, remote. Your work status (Green card) fits this job's terms: C2C.",
+        },
+      ],
+      work_status_set: true,
+      note: "Based on the work status you gave and the posting's own words. General information, not legal advice: check with your DSO or an immigration attorney.",
+    }),
+  ),
   http.post("/api/v1/insights/channels/plan", async ({ request }) => {
     channelPlan = ((await request.json()) as { shares: Record<string, number> }).shares;
     return HttpResponse.json(
