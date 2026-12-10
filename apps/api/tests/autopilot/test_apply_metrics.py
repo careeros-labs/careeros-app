@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 from psycopg_pool import AsyncConnectionPool
 
 from tests.autopilot.test_runs import GOOD, RUNS, careful, fresh_email, post_jobs, prepare, wants
+from tests.platform.test_shared_workspace import team  # noqa: F401  (fixture)
 from tests.support.client import signed_in_client
 
 pytestmark = pytest.mark.anyio
@@ -110,3 +111,35 @@ def test_co_auto_18_another_persons_runs_never_count(world: object) -> None:
     with signed_in_client(fresh_email()) as client:
         body = client.get(URL).json()
     assert body["rows"] == []
+
+
+async def test_h7_a_teammates_confirmation_mail_never_confirms_your_run(
+    ingest_pool: AsyncConnectionPool,
+    admin_db: str,
+    team: tuple[str, str],  # noqa: F811
+) -> None:
+    """mail_messages links an application by (id, workspace) only, so a teammate's mail can point
+    at your application; it must not count as your confirmation."""
+    asha, sam = team
+    marker = f"zq{uuid7().hex[-10:]}"
+    await post_jobs(ingest_pool, marker, "Example Bank", {"one": GOOD})
+    with signed_in_client(asha) as client:
+        wants(client, marker)
+        careful(client)
+        (run,) = prepare(client)["items"]
+        submit(client, run)
+        app_id = application_of(client, run)
+        me = client.get("/api/v1/me").json()
+        with psycopg.connect(admin_db, autocommit=True) as conn:
+            sams = conn.execute("SELECT id FROM users WHERE email = %s", (sam,)).fetchone()
+            assert sams is not None
+            conn.execute(
+                "INSERT INTO mail_messages (workspace_id, user_id, provider_id, from_address,"
+                " subject, received_at, category, application_id)"
+                " VALUES (%s, %s, %s, 'no-reply@example.com', 'Thank you for applying', now(),"
+                " 'confirmation', %s)",
+                (me["workspace_id"], sams[0], f"m-{uuid7().hex}", app_id),
+            )
+        body = client.get(URL).json()
+    (row,) = [r for r in body["rows"] if r["source"] == "lever"]
+    assert (row["submitted"], row["confirmed"]) == (1, 0)

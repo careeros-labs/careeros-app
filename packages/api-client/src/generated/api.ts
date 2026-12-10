@@ -390,7 +390,7 @@ export interface ApplyMetricsRow {
   confirmed: number;
   /** e.g. "2 of 3 confirmed" */
   confirmed_text: string;
-  /** The day Prepare made the runs (UTC) */
+  /** By the day it was prepared (UTC), not the day you applied */
   day: string;
   /** Runs that needed you, by reason */
   needs_you: Partial<Record<'ready' | 'no_apply_link' | 'legal_question' | 'possible_scam' | 'hidden_company' | 'unknown', number>>;
@@ -10409,10 +10409,11 @@ export const getGetAutopilotApplyMetricsUrl = (params?: GetAutopilotApplyMetrics
 }
 
 /**
- * Your supervised runs of the last `days` days, per day and job source: prepared, needed you
- * (by reason), skipped for your safety (by reason), marked submitted, and confirmed (a
- * confirmation mail or one you pasted). Counts carry their denominator; confirmation_rate only
- * from 10 submitted. There are no automatic submits yet, so nothing compares them.
+ * Your supervised runs of the last `days` days, by the day each was prepared (UTC) and job
+ * source: prepared, needed you (by reason), skipped for your safety (by reason), marked
+ * submitted, and confirmed (a confirmation mail or one you pasted). Counts carry their
+ * denominator; confirmation_rate only from 10 submitted. There are no automatic submits yet, so
+ * nothing compares them.
  * @summary Apply Metrics
  */
 export const getAutopilotApplyMetrics = async (params?: GetAutopilotApplyMetricsParams, options?: Parameters<typeof apiFetch>[1]): Promise<ApplyMetricsOut> => {
@@ -10460,10 +10461,11 @@ export type GetAutopilotApplyMetricsQueryError = ErrorOut
 
 
 /**
- * Your supervised runs of the last `days` days, per day and job source: prepared, needed you
- * (by reason), skipped for your safety (by reason), marked submitted, and confirmed (a
- * confirmation mail or one you pasted). Counts carry their denominator; confirmation_rate only
- * from 10 submitted. There are no automatic submits yet, so nothing compares them.
+ * Your supervised runs of the last `days` days, by the day each was prepared (UTC) and job
+ * source: prepared, needed you (by reason), skipped for your safety (by reason), marked
+ * submitted, and confirmed (a confirmation mail or one you pasted). Counts carry their
+ * denominator; confirmation_rate only from 10 submitted. There are no automatic submits yet, so
+ * nothing compares them.
  * @summary Apply Metrics
  */
 export function useGetAutopilotApplyMetrics<TData = Awaited<ReturnType<typeof getAutopilotApplyMetrics>>, TError = ErrorOut>(
@@ -10477,10 +10479,11 @@ export function useGetAutopilotApplyMetrics<TData = Awaited<ReturnType<typeof ge
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * Your supervised runs of the last `days` days, per day and job source: prepared, needed you
- * (by reason), skipped for your safety (by reason), marked submitted, and confirmed (a
- * confirmation mail or one you pasted). Counts carry their denominator; confirmation_rate only
- * from 10 submitted. There are no automatic submits yet, so nothing compares them.
+ * Your supervised runs of the last `days` days, by the day each was prepared (UTC) and job
+ * source: prepared, needed you (by reason), skipped for your safety (by reason), marked
+ * submitted, and confirmed (a confirmation mail or one you pasted). Counts carry their
+ * denominator; confirmation_rate only from 10 submitted. There are no automatic submits yet, so
+ * nothing compares them.
  * @summary Apply Metrics
  */
 export function useGetAutopilotApplyMetrics<TData = Awaited<ReturnType<typeof getAutopilotApplyMetrics>>, TError = ErrorOut>(
@@ -10494,10 +10497,11 @@ export function useGetAutopilotApplyMetrics<TData = Awaited<ReturnType<typeof ge
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * Your supervised runs of the last `days` days, per day and job source: prepared, needed you
- * (by reason), skipped for your safety (by reason), marked submitted, and confirmed (a
- * confirmation mail or one you pasted). Counts carry their denominator; confirmation_rate only
- * from 10 submitted. There are no automatic submits yet, so nothing compares them.
+ * Your supervised runs of the last `days` days, by the day each was prepared (UTC) and job
+ * source: prepared, needed you (by reason), skipped for your safety (by reason), marked
+ * submitted, and confirmed (a confirmation mail or one you pasted). Counts carry their
+ * denominator; confirmation_rate only from 10 submitted. There are no automatic submits yet, so
+ * nothing compares them.
  * @summary Apply Metrics
  */
 export function useGetAutopilotApplyMetrics<TData = Awaited<ReturnType<typeof getAutopilotApplyMetrics>>, TError = ErrorOut>(
@@ -10505,10 +10509,11 @@ export function useGetAutopilotApplyMetrics<TData = Awaited<ReturnType<typeof ge
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * Your supervised runs of the last `days` days, per day and job source: prepared, needed you
- * (by reason), skipped for your safety (by reason), marked submitted, and confirmed (a
- * confirmation mail or one you pasted). Counts carry their denominator; confirmation_rate only
- * from 10 submitted. There are no automatic submits yet, so nothing compares them.
+ * Your supervised runs of the last `days` days, by the day each was prepared (UTC) and job
+ * source: prepared, needed you (by reason), skipped for your safety (by reason), marked
+ * submitted, and confirmed (a confirmation mail or one you pasted). Counts carry their
+ * denominator; confirmation_rate only from 10 submitted. There are no automatic submits yet, so
+ * nothing compares them.
  * @summary Apply Metrics
  */
 export function useGetAutopilotApplyMetrics<TData = Awaited<ReturnType<typeof getAutopilotApplyMetrics>>, TError = ErrorOut>(

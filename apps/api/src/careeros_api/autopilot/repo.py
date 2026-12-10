@@ -174,10 +174,13 @@ async def metric_runs(
             " r.reason_code, r.state = 'submitted' AND EXISTS ("
             "  SELECT 1 FROM applications a WHERE a.workspace_id = r.workspace_id"
             "  AND a.user_id = r.user_id AND a.job_id = r.job_id AND ("
+            # The person's own mail and receipts only: a teammate's mail may point at this
+            # application (the link checks the workspace, not the person).
             "   EXISTS (SELECT 1 FROM mail_messages m WHERE m.application_id = a.id"
-            "           AND m.category = 'confirmation')"
+            "           AND m.user_id = r.user_id AND m.category = 'confirmation')"
             "   OR EXISTS (SELECT 1 FROM application_receipts c WHERE c.application_id = a.id"
-            "              AND c.kind = 'confirmation_text'))) AS confirmed"
+            "              AND c.user_id = r.user_id AND c.kind = 'confirmation_text')))"
+            " AS confirmed"
             " FROM autopilot_runs r JOIN jobs j ON j.id = r.job_id"
             " LEFT JOIN boards b ON b.id = j.board_id"
             " WHERE r.workspace_id = %s AND r.user_id = %s AND r.created_at >= %s",

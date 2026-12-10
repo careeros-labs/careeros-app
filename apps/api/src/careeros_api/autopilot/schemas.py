@@ -104,7 +104,7 @@ class RunUpdateIn(BaseModel):
 
 
 class ApplyMetricsRow(BaseModel):
-    day: date = Field(description="The day Prepare made the runs (UTC)")
+    day: date = Field(description="By the day it was prepared (UTC), not the day you applied")
     source: str = Field(description="Where the job came from: the ATS or board, e.g. lever")
     prepared: int
     submitted: int = Field(description="Marked submitted by you")

@@ -114,8 +114,9 @@ async def update_run(
 async def apply_metrics(
     request: Request, who: Reader, days: Annotated[int, Query(ge=1, le=90)] = 30
 ) -> ApplyMetricsOut:
-    """Your supervised runs of the last `days` days, per day and job source: prepared, needed you
-    (by reason), skipped for your safety (by reason), marked submitted, and confirmed (a
-    confirmation mail or one you pasted). Counts carry their denominator; confirmation_rate only
-    from 10 submitted. There are no automatic submits yet, so nothing compares them."""
+    """Your supervised runs of the last `days` days, by the day each was prepared (UTC) and job
+    source: prepared, needed you (by reason), skipped for your safety (by reason), marked
+    submitted, and confirmed (a confirmation mail or one you pasted). Counts carry their
+    denominator; confirmation_rate only from 10 submitted. There are no automatic submits yet, so
+    nothing compares them."""
     return await service.apply_metrics(request.app.state.pool, who, days)

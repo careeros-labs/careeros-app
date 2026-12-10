@@ -938,7 +938,7 @@
             "type": "string"
           },
           "day": {
-            "description": "The day Prepare made the runs (UTC)",
+            "description": "By the day it was prepared (UTC), not the day you applied",
             "format": "date",
             "title": "Day",
             "type": "string"
@@ -22778,7 +22778,7 @@
     },
     "/api/v1/autopilot/metrics": {
       "get": {
-        "description": "Your supervised runs of the last `days` days, per day and job source: prepared, needed you\n(by reason), skipped for your safety (by reason), marked submitted, and confirmed (a\nconfirmation mail or one you pasted). Counts carry their denominator; confirmation_rate only\nfrom 10 submitted. There are no automatic submits yet, so nothing compares them.",
+        "description": "Your supervised runs of the last `days` days, by the day each was prepared (UTC) and job\nsource: prepared, needed you (by reason), skipped for your safety (by reason), marked\nsubmitted, and confirmed (a confirmation mail or one you pasted). Counts carry their\ndenominator; confirmation_rate only from 10 submitted. There are no automatic submits yet, so\nnothing compares them.",
         "operationId": "getAutopilotApplyMetrics",
         "parameters": [
           {
