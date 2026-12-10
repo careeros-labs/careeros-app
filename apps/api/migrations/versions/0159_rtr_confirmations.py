@@ -8,7 +8,7 @@ RTR itself never changes. Rows are the person's own (workspace and person in the
 from alembic import op
 
 revision = "0159"
-down_revision = "0141"
+down_revision = "0148"
 
 SQL = """
 SET LOCAL lock_timeout = '5s';
