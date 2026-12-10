@@ -299,9 +299,11 @@ export const AskedBeforeRoundType = {
 export interface AskedBefore {
   /** When that round started; show its day in the person's zone */
   asked_at: string;
+  felt_weak?: boolean;
   job_title: string;
   question: string;
   round_type: AskedBeforeRoundType;
+  skill?: string | null;
 }
 
 export type AssumptionOutLabel = typeof AssumptionOutLabel[keyof typeof AssumptionOutLabel];
@@ -1446,6 +1448,25 @@ export interface DataCountsOut {
 }
 
 /**
+ * One line of `questions`: whether the answer felt weak, and the skill it tested.
+ */
+export interface QuestionMark {
+  /**
+     * @minLength 1
+     * @maxLength 1000
+     */
+  question: string;
+  /**
+     * Reviews done so far; changed by markQuestionReviewed
+     * @minimum 0
+     * @maximum 4
+     */
+  reviews?: number;
+  skill?: string | null;
+  weak?: boolean;
+}
+
+/**
  * Something the person said they would do, e.g. send a code sample by Friday.
  */
 export interface DebriefPromise {
@@ -1463,6 +1484,13 @@ export interface DebriefPromise {
  * for the thank-you note, and the promises made.
  */
 export interface Debrief {
+  /** Who interviewed you and how to reach them, in your words */
+  interviewer?: string | null;
+  /**
+     * Per question line: felt weak and skill; a mark without its line is dropped
+     * @maxItems 100
+     */
+  marks?: QuestionMark[];
   /** @maxItems 20 */
   promises?: DebriefPromise[];
   questions?: string | null;
@@ -3445,6 +3473,33 @@ export interface ProfileOut {
 }
 
 /**
+ * A question that felt weak, due for review again.
+ */
+export interface QuestionReview {
+  due_on: string;
+  job: ApplicationJobOut;
+  question: string;
+  round_id: string;
+  skill: string | null;
+  /** Reviews done so far, 0 to 3 */
+  step: number;
+}
+
+export interface QuestionReviewIn {
+  /**
+     * @minLength 1
+     * @maxLength 1000
+     */
+  question: string;
+  /**
+     * The review being marked done: the `step` Today showed
+     * @minimum 0
+     * @exclusiveMaximum 4
+     */
+  step: number;
+}
+
+/**
  * Leave a field out to use the default; GET-free: the defaults come back in every answer.
  */
 export interface RateAssumptions {
@@ -4592,20 +4647,26 @@ export interface TodayApplication {
  * candidates scored per request, and interviews_soon among the next 50 rounds.
  */
 export interface TodayCounts {
+  debriefs_due?: number;
   follow_ups_due: number;
   interviews_soon: number;
   new_matches: number;
+  reviews_due?: number;
   saved_not_applied: number;
 }
 
 export interface TodayOut {
   counts: TodayCounts;
+  /** Rounds that ended 2 hours to 7 days ago with no questions written down: ask 'which questions did they ask?'; latest first; at most 7 */
+  debriefs_due?: InterviewOut[];
   /** Applied, submitted by a vendor or screening, no change for 7 days; oldest first; at most 7 */
   follow_ups_due: TodayApplication[];
   /** Interview rounds not ended yet that start within 7 days; soonest first; at most 7 */
   interviews_soon: InterviewOut[];
   /** Open jobs first seen in the last 24 hours with an excellent or good fit, not saved yet; best first; at most 5. Empty until the person has a profile */
   new_matches: JobCard[];
+  /** Questions that felt weak, back for review 1, 3, 7 and 14 days after their round; oldest due first; at most 7. Mark one done with markQuestionReviewed */
+  reviews_due?: QuestionReview[];
   /** Saved 3 or more days ago and still saved; oldest first; at most 7 */
   saved_not_applied: TodayApplication[];
 }
@@ -4794,6 +4855,29 @@ export interface VersionOut {
 export interface VersionListOut {
   items: VersionOut[];
   next_cursor: string | null;
+}
+
+export interface WarmContactOut {
+  /** non_solicitation: the end client; a vendor agreement may forbid going around the vendor to it, so it is always listed last */
+  caution?: 'non_solicitation' | null;
+  firm: string;
+  last_contact: string | null;
+  /** A person, when one is known; null for a firm only */
+  name: string | null;
+  /** For example "RTR signed 3 Mar 2026 for Example Bank" */
+  why: string;
+}
+
+export interface WarmContactsOut {
+  contract_id: string;
+  end_date: string | null;
+  ends_in_days: number | null;
+  /** The contract ends in 4 to 6 weeks (28 to 42 days) */
+  in_window: boolean;
+  /** Most recent contact first, at most 10 */
+  items: WarmContactOut[];
+  /** A short note to copy: your name and the day you are free. Never sent. */
+  note: string | null;
 }
 
 export type WhatIfChangeKey = typeof WhatIfChangeKey[keyof typeof WhatIfChangeKey];
@@ -8775,6 +8859,130 @@ export const useUpdateContractTerms = <TError = ErrorOut,
       > => {
       return useMutation(getUpdateContractTermsMutationOptions(options), queryClient);
     }
+
+export const getGetWarmContactsUrl = (contractId: string,) => {
+
+
+
+
+  return `/api/v1/contracts/${contractId}/warm-contacts`
+}
+
+/**
+ * Vendors and clients who helped you before, to tell them you are free again: the most
+ * recent good contact first (RTR signed, reply, interview, offer, this contract), at most 10. For
+ * 4 to 6 weeks before the end; readable any time before it. Read only: nothing is sent.
+ * @summary Get Warm Contacts
+ */
+export const getWarmContacts = async (contractId: string, options?: Parameters<typeof apiFetch>[1]): Promise<WarmContactsOut> => {
+
+  return apiFetch<WarmContactsOut>(getGetWarmContactsUrl(contractId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetWarmContactsQueryKey = (contractId: string,) => {
+    return [
+    `/api/v1/contracts/${contractId}/warm-contacts`
+    ] as const;
+    }
+
+
+export const getGetWarmContactsQueryOptions = <TData = Awaited<ReturnType<typeof getWarmContacts>>, TError = ErrorOut>(contractId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWarmContacts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetWarmContactsQueryKey(contractId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getWarmContacts>>> = ({ signal }) => getWarmContacts(contractId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: contractId !== null && contractId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getWarmContacts>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetWarmContactsQueryResult = NonNullable<Awaited<ReturnType<typeof getWarmContacts>>>
+export type GetWarmContactsQueryError = ErrorOut
+
+
+/**
+ * Vendors and clients who helped you before, to tell them you are free again: the most
+ * recent good contact first (RTR signed, reply, interview, offer, this contract), at most 10. For
+ * 4 to 6 weeks before the end; readable any time before it. Read only: nothing is sent.
+ * @summary Get Warm Contacts
+ */
+export function useGetWarmContacts<TData = Awaited<ReturnType<typeof getWarmContacts>>, TError = ErrorOut>(
+ contractId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWarmContacts>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getWarmContacts>>,
+          TError,
+          Awaited<ReturnType<typeof getWarmContacts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Vendors and clients who helped you before, to tell them you are free again: the most
+ * recent good contact first (RTR signed, reply, interview, offer, this contract), at most 10. For
+ * 4 to 6 weeks before the end; readable any time before it. Read only: nothing is sent.
+ * @summary Get Warm Contacts
+ */
+export function useGetWarmContacts<TData = Awaited<ReturnType<typeof getWarmContacts>>, TError = ErrorOut>(
+ contractId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWarmContacts>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getWarmContacts>>,
+          TError,
+          Awaited<ReturnType<typeof getWarmContacts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Vendors and clients who helped you before, to tell them you are free again: the most
+ * recent good contact first (RTR signed, reply, interview, offer, this contract), at most 10. For
+ * 4 to 6 weeks before the end; readable any time before it. Read only: nothing is sent.
+ * @summary Get Warm Contacts
+ */
+export function useGetWarmContacts<TData = Awaited<ReturnType<typeof getWarmContacts>>, TError = ErrorOut>(
+ contractId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWarmContacts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Vendors and clients who helped you before, to tell them you are free again: the most
+ * recent good contact first (RTR signed, reply, interview, offer, this contract), at most 10. For
+ * 4 to 6 weeks before the end; readable any time before it. Read only: nothing is sent.
+ * @summary Get Warm Contacts
+ */
+export function useGetWarmContacts<TData = Awaited<ReturnType<typeof getWarmContacts>>, TError = ErrorOut>(
+ contractId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWarmContacts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetWarmContactsQueryOptions(contractId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getGetDocumentUrl = (documentId: string,) => {
 
@@ -20261,6 +20469,87 @@ export function useGetInterviewPrep<TData = Awaited<ReturnType<typeof getIntervi
 
 
 
+
+export const getMarkQuestionReviewedUrl = (roundId: string,) => {
+
+
+
+
+  return `/api/v1/rounds/${roundId}/question-reviews`
+}
+
+/**
+ * You went over a question that felt weak: it comes back on its next review day (1, 3, 7
+ * and 14 days after the round), and stops after the fourth. A `step` already done changes
+ * nothing. 422 when the debrief has no weak question with this text.
+ * @summary Mark Question Reviewed
+ */
+export const markQuestionReviewed = async (roundId: string,
+    questionReviewIn: QuestionReviewIn, options?: Parameters<typeof apiFetch>[1]): Promise<RoundOut> => {
+
+  return apiFetch<RoundOut>(getMarkQuestionReviewedUrl(roundId),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(questionReviewIn)
+  }
+);}
+
+
+
+
+
+export const getMarkQuestionReviewedMutationKey = () => ['markQuestionReviewed'] as const;
+
+export const getMarkQuestionReviewedMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markQuestionReviewed>>, TError,MarkQuestionReviewedMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof markQuestionReviewed>>, TError,MarkQuestionReviewedMutationVariables, TContext> => {
+
+const mutationKey = getMarkQuestionReviewedMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof markQuestionReviewed>>, MarkQuestionReviewedMutationVariables> = (props) => {
+          const {roundId,data} = props ?? {};
+
+          return  markQuestionReviewed(roundId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MarkQuestionReviewedMutationResult = NonNullable<Awaited<ReturnType<typeof markQuestionReviewed>>>
+    export type MarkQuestionReviewedMutationBody = QuestionReviewIn
+    export type MarkQuestionReviewedMutationError = ErrorOut
+    export type MarkQuestionReviewedMutationVariables = {roundId: string;data: QuestionReviewIn}
+
+    /**
+ * You went over a question that felt weak: it comes back on its next review day (1, 3, 7
+ * and 14 days after the round), and stops after the fourth. A `step` already done changes
+ * nothing. 422 when the debrief has no weak question with this text.
+ * @summary Mark Question Reviewed
+ */
+export const useMarkQuestionReviewed = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markQuestionReviewed>>, TError,MarkQuestionReviewedMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof markQuestionReviewed>>,
+        TError,
+        MarkQuestionReviewedMutationVariables,
+        TContext
+      > => {
+      return useMutation(getMarkQuestionReviewedMutationOptions(options), queryClient);
+    }
 
 export const getListRtrsUrl = (params?: ListRtrsParams,) => {
   const normalizedParams = new URLSearchParams();

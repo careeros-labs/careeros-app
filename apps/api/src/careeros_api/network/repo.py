@@ -44,7 +44,7 @@ async def ensure(
     cur = await conn.execute(
         "INSERT INTO vendor_records (workspace_id, user_id, name, vendor_key, kind, notes, avoid,"
         " avoid_reason) VALUES (%(ws)s, %(user)s, %(name)s, %(vendor_key)s, %(kind)s, %(notes)s,"
-        " %(avoid)s, %(avoid_reason)s) ON CONFLICT (workspace_id, vendor_key) DO NOTHING"
+        " %(avoid)s, %(avoid_reason)s) ON CONFLICT (workspace_id, user_id, vendor_key) DO NOTHING"
         " RETURNING id",
         {"kind": None, "notes": None, "avoid": False, "avoid_reason": None}
         | row

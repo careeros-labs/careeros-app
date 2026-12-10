@@ -8,7 +8,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Header, Query, Request, Response
 
 from careeros_api.identity import Principal, signed_in, signed_in_write
-from careeros_api.offers import contracts, rates, service, terms
+from careeros_api.offers import contracts, rates, service, terms, warm_contacts
 from careeros_api.offers.schemas import (
     AcceptIn,
     ContractListOut,
@@ -224,6 +224,16 @@ async def extend_contract(
         request.app.state.pool, who, contract_id, body, wanted_version(if_match)
     )
     return _tagged(response, changed)
+
+
+@contracts_router.get("/{contract_id}/warm-contacts", operation_id="getWarmContacts")
+async def get_warm_contacts(
+    contract_id: UUID, request: Request, who: Reader
+) -> warm_contacts.WarmContactsOut:
+    """Vendors and clients who helped you before, to tell them you are free again: the most
+    recent good contact first (RTR signed, reply, interview, offer, this contract), at most 10. For
+    4 to 6 weeks before the end; readable any time before it. Read only: nothing is sent."""
+    return await warm_contacts.warm_contacts(request.app.state.pool, who, contract_id)
 
 
 reminders_router = APIRouter(

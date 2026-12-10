@@ -155,6 +155,10 @@ async def test_co_ing_06_the_sql_score_equals_the_python_score_for_every_job(
     assert sql == [card.quality.score for card in cards if card.quality]
     assert sql == sorted(sql, reverse=True)
     assert len(set(sql)) > 8  # the jobs are really mixed
+    # The stored word count (a generated column, so never stale) counts words as str.split() does.
+    assert [row["description_words"] for row in rows] == [
+        len(row["raw_text"].split()) for row in rows
+    ]
     # Every rule took points from some job, so the test reaches each branch of the SQL copy.
     took = {p.code for card in cards if card.quality for p in card.quality.parts if p.points}
     assert took == set(get_args(QualityPart))
