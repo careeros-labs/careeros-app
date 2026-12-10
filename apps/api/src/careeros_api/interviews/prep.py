@@ -183,14 +183,18 @@ def asked_before(
         if job is None or (job.company_name or "").casefold() != company.casefold():
             continue
         text = one.debrief.questions if one.debrief else None
+        marks = {m.question: m for m in one.debrief.marks} if one.debrief else {}
         for line in (text or "").splitlines():
             if line.strip():
+                mark = marks.get(line.strip())
                 found.append(
                     AskedBefore(
                         question=line.strip(),
                         asked_at=one.starts_at,
                         round_type=one.round_type,
                         job_title=job.title,
+                        skill=mark.skill if mark else None,
+                        felt_weak=mark.weak if mark else False,
                     )
                 )
     return found[:ASKED_MAX]

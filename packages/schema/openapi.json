@@ -751,6 +751,11 @@
             "title": "Asked At",
             "type": "string"
           },
+          "felt_weak": {
+            "default": false,
+            "title": "Felt Weak",
+            "type": "boolean"
+          },
           "job_title": {
             "title": "Job Title",
             "type": "string"
@@ -772,6 +777,17 @@
             ],
             "title": "Round Type",
             "type": "string"
+          },
+          "skill": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Skill"
           }
         },
         "required": [
@@ -3142,6 +3158,29 @@
         "additionalProperties": false,
         "description": "Written after the round: what went well, the questions asked (one per line), one topic\nfor the thank-you note, and the promises made.",
         "properties": {
+          "interviewer": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who interviewed you and how to reach them, in your words",
+            "title": "Interviewer"
+          },
+          "marks": {
+            "default": [],
+            "description": "Per question line: felt weak and skill; a mark without its line is dropped",
+            "items": {
+              "$ref": "#/components/schemas/QuestionMark"
+            },
+            "maxItems": 100,
+            "title": "Marks",
+            "type": "array"
+          },
           "promises": {
             "default": [],
             "items": {
@@ -9439,6 +9478,120 @@
         "title": "Question",
         "type": "object"
       },
+      "QuestionMark": {
+        "additionalProperties": false,
+        "description": "One line of `questions`: whether the answer felt weak, and the skill it tested.",
+        "properties": {
+          "question": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Question",
+            "type": "string"
+          },
+          "reviews": {
+            "default": 0,
+            "description": "Reviews done so far; changed by markQuestionReviewed",
+            "maximum": 4.0,
+            "minimum": 0.0,
+            "title": "Reviews",
+            "type": "integer"
+          },
+          "skill": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Skill"
+          },
+          "weak": {
+            "default": false,
+            "title": "Weak",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "question"
+        ],
+        "title": "QuestionMark",
+        "type": "object"
+      },
+      "QuestionReview": {
+        "description": "A question that felt weak, due for review again.",
+        "properties": {
+          "due_on": {
+            "format": "date",
+            "title": "Due On",
+            "type": "string"
+          },
+          "job": {
+            "$ref": "#/components/schemas/ApplicationJobOut"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "round_id": {
+            "format": "uuid",
+            "title": "Round Id",
+            "type": "string"
+          },
+          "skill": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Skill"
+          },
+          "step": {
+            "description": "Reviews done so far, 0 to 3",
+            "title": "Step",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "round_id",
+          "question",
+          "skill",
+          "step",
+          "due_on",
+          "job"
+        ],
+        "title": "QuestionReview",
+        "type": "object"
+      },
+      "QuestionReviewIn": {
+        "additionalProperties": false,
+        "properties": {
+          "question": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Question",
+            "type": "string"
+          },
+          "step": {
+            "description": "The review being marked done: the `step` Today showed",
+            "exclusiveMaximum": 4.0,
+            "minimum": 0.0,
+            "title": "Step",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "question",
+          "step"
+        ],
+        "title": "QuestionReviewIn",
+        "type": "object"
+      },
       "Rate": {
         "description": "numerator of denominator, shown by one small-number rule: under 5 only \"x of n\"; 5 to 29\n\"x of n\" with the 95% Wilson range; 30 or more the percent with the range. rate is null below\n30 (enough_data false); the range is null below 5. maturity is final once every counted\napplication is old enough for most answers to have come (30 days; offers 60).",
         "properties": {
@@ -13297,6 +13450,11 @@
       "TodayCounts": {
         "description": "How many items each list has before its cap. new_matches counts among the up to 200 newest\ncandidates scored per request, and interviews_soon among the next 50 rounds.",
         "properties": {
+          "debriefs_due": {
+            "default": 0,
+            "title": "Debriefs Due",
+            "type": "integer"
+          },
           "follow_ups_due": {
             "title": "Follow Ups Due",
             "type": "integer"
@@ -13307,6 +13465,11 @@
           },
           "new_matches": {
             "title": "New Matches",
+            "type": "integer"
+          },
+          "reviews_due": {
+            "default": 0,
+            "title": "Reviews Due",
             "type": "integer"
           },
           "saved_not_applied": {
@@ -13327,6 +13490,15 @@
         "properties": {
           "counts": {
             "$ref": "#/components/schemas/TodayCounts"
+          },
+          "debriefs_due": {
+            "default": [],
+            "description": "Rounds that ended 2 hours to 7 days ago with no questions written down: ask 'which questions did they ask?'; latest first; at most 7",
+            "items": {
+              "$ref": "#/components/schemas/InterviewOut"
+            },
+            "title": "Debriefs Due",
+            "type": "array"
           },
           "follow_ups_due": {
             "description": "Applied, submitted by a vendor or screening, no change for 7 days; oldest first; at most 7",
@@ -13350,6 +13522,15 @@
               "$ref": "#/components/schemas/JobCard"
             },
             "title": "New Matches",
+            "type": "array"
+          },
+          "reviews_due": {
+            "default": [],
+            "description": "Questions that felt weak, back for review 1, 3, 7 and 14 days after their round; oldest due first; at most 7. Mark one done with markQuestionReviewed",
+            "items": {
+              "$ref": "#/components/schemas/QuestionReview"
+            },
+            "title": "Reviews Due",
             "type": "array"
           },
           "saved_not_applied": {
@@ -30081,6 +30262,118 @@
           }
         },
         "summary": "Get Prep",
+        "tags": [
+          "interviews"
+        ]
+      }
+    },
+    "/api/v1/rounds/{round_id}/question-reviews": {
+      "post": {
+        "description": "You went over a question that felt weak: it comes back on its next review day (1, 3, 7\nand 14 days after the round), and stops after the fourth. A `step` already done changes\nnothing. 422 when the debrief has no weak question with this text.",
+        "operationId": "markQuestionReviewed",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "round_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Round Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuestionReviewIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoundOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Mark Question Reviewed",
         "tags": [
           "interviews"
         ]
