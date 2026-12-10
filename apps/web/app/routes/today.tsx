@@ -9,6 +9,7 @@ import { LegalReconfirm, useLegalReconfirmStatus } from "../features/profile/leg
 import { RunwayLine, useRunwayLine } from "../features/money/runway";
 import { SetupBlock, useSetupStatus } from "../features/profile/setup-block";
 import { H1bGraceLine, useH1bGraceStatus } from "../features/status/h1b-grace-line";
+import { DigestCard } from "../features/today/digest-card";
 import { TodayBoard } from "../features/today/today-board";
 import { placeById } from "../shell/places";
 
@@ -42,6 +43,7 @@ export default function Today() {
       </div>
       <div className="flex flex-col gap-6">
         <TodayBoard quiet={done} />
+        <DigestCard />
         <RunwayLine />
         <SetupBlock />
         <LegalReconfirm />
