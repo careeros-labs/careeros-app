@@ -29,6 +29,7 @@ from careeros_api.sources.readers import (
     BadExtractionError,
     Reader,
     board_url,
+    careers_site,
     parse_board_url,
     reader_for_board,
 )
@@ -235,7 +236,11 @@ def make_read_board(
         fetch = fetcher(http, resolver, reader.max_bytes, spacing, reader.same_host)
         try:
             # No transaction is open while we wait on the network.
-            if reader.paged is not None:
+            if reader.name == careers_site.NAME:
+                # Only a careers site says when a page changed (sitemap lastmod), so only it is
+                # told when the board was last read well.
+                got = await careers_site.read(fetch, slug, known, now, board.last_ok_at)
+            elif reader.paged is not None:
                 got = await reader.paged(fetch, slug, known, now)
             else:
                 got = BoardRead(reader.parse(await fetch("GET", reader.api_url(slug), None), slug))

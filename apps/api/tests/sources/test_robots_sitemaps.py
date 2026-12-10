@@ -3,11 +3,13 @@ the files are untrusted, so junk gives "nothing found", never a crash."""
 
 import gzip
 import time
+from datetime import UTC, datetime
 
 from careeros_api.sources.readers.sitemaps import (
     MAX_LOCATIONS,
     MAX_UNPACKED,
     Robots,
+    parse_lastmods,
     parse_robots,
     parse_sitemap,
     unpack,
@@ -124,3 +126,34 @@ def test_c2_a_gzip_bomb_is_cut_at_the_limit_quickly() -> None:
 def test_c2_a_broken_gzip_file_is_junk_not_a_crash() -> None:
     assert unpack(b"\x1f\x8b" + b"not really gzip") == (b"", True)
     assert parse_sitemap(unpack(b"\x1f\x8b\x08\x00broken")[0], SITE) == ((), ())
+
+
+def test_c2_lastmod_is_read_per_page_in_the_usual_forms() -> None:
+    body = (
+        f"<urlset><url><loc>{SITE}/jobs/1</loc><lastmod>2027-01-05</lastmod></url>"
+        f"<url><loc>{SITE}/jobs/2</loc><lastmod>2027-01-06T10:30:00Z</lastmod></url>"
+        f"<url><loc>{SITE}/jobs/3</loc><lastmod>2027-01-07T10:30:00+05:30</lastmod></url>"
+        f"<url><loc>{SITE}/jobs/4</loc></url>"
+        f"<url><loc>{SITE}/jobs/5</loc><lastmod>last tuesday</lastmod></url>"
+        f"<url><lastmod>2027-01-08</lastmod></url>"
+        f"<url><loc>https://elsewhere.example.com/jobs/6</loc><lastmod>2027-01-08</lastmod></url>"
+        "</urlset>"
+    ).encode()
+    assert parse_lastmods(body, SITE) == {
+        f"{SITE}/jobs/1": datetime(2027, 1, 5, tzinfo=UTC),
+        f"{SITE}/jobs/2": datetime(2027, 1, 6, 10, 30, tzinfo=UTC),
+        f"{SITE}/jobs/3": datetime(2027, 1, 7, 5, 0, tzinfo=UTC),
+    }
+
+
+def test_c2_lastmod_of_a_sitemap_index_or_junk_is_nothing() -> None:
+    index = f"<sitemapindex><sitemap><loc>{SITE}/s.xml</loc><lastmod>2027-01-05</lastmod>"
+    assert parse_lastmods((index + "</sitemap></sitemapindex>").encode(), SITE) == {}
+    assert parse_lastmods(b"\x00junk", SITE) == {}
+
+
+def test_c2_lastmod_is_read_in_linear_time() -> None:
+    body = b"<urlset>" + b"<lastmod>2027-01-05</lastmod><url>" * 50_000 + b"</urlset>"
+    started = time.process_time()
+    assert parse_lastmods(body, SITE) == {}
+    assert time.process_time() - started < 0.5
