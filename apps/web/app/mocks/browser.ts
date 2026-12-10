@@ -17,6 +17,8 @@ import type {
   FollowUpWaits,
   FindableIn,
   Health,
+  HiringSignalIn,
+  HiringSignalOut,
   JobCaptureIn,
   JournalEntryIn,
   JournalEntryOut,
@@ -253,6 +255,18 @@ const timeline = timelineApi();
 const exportsChecked = new Map<string, number>();
 let deletion: DeletionOut | null = null;
 let waits: FollowUpWaits = { follow_up_days: 7, ghost_days: 21 };
+// A made-up award and no noted signals, for the "Before it is posted" page.
+const AWARD: HiringSignalOut = {
+  id: "0193b0a0-0000-7000-8000-0000000007a1",
+  kind: "award",
+  company: "Example Systems",
+  summary: "Cloud data platform support for the Department of Example",
+  source_url: "https://www.usaspending.gov/search",
+  happened_on: "2026-12-03",
+  amount_usd: "4000000.00",
+  created_at: "2026-12-04T06:00:00Z",
+};
+let noted: HiringSignalOut[] = [];
 const QUIET = new Set(["follow_up_sent", "reply_received", "follow_up_snoozed"]);
 
 // shortcut: no clock here. Applied counts as quiet for weeks and Screening as due for a follow-up,
@@ -575,6 +589,31 @@ export const worker = setupWorker(
       { headers: { "Content-Disposition": 'attachment; filename="careeros-export.json"' } },
     ),
   ),
+  http.get("/api/v1/signals", ({ request }) => {
+    const kind = new URL(request.url).searchParams.get("kind");
+    // Like the API: one kind at a time; without a kind, the ones you noted.
+    const items = kind === "award" ? [AWARD] : noted;
+    return HttpResponse.json({ items, next_cursor: null });
+  }),
+  http.post("/api/v1/signals", async ({ request }) => {
+    const body = (await request.json()) as HiringSignalIn;
+    const made: HiringSignalOut = {
+      id: crypto.randomUUID(),
+      kind: "mine",
+      company: body.company,
+      summary: body.summary,
+      source_url: body.source_url ?? null,
+      happened_on: body.happened_on ?? null,
+      amount_usd: null,
+      created_at: new Date().toISOString(),
+    };
+    noted = [made, ...noted];
+    return HttpResponse.json(made, { status: 201 });
+  }),
+  http.delete("/api/v1/signals/:id", ({ params }) => {
+    noted = noted.filter((s) => s.id !== params.id);
+    return new HttpResponse(null, { status: 204 });
+  }),
   http.get("/api/v1/follow-ups/settings", () => HttpResponse.json(waits)),
   http.put("/api/v1/follow-ups/settings", async ({ request }) => {
     waits = (await request.json()) as FollowUpWaits;
