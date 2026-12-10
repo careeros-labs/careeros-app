@@ -10,6 +10,7 @@ from typing import Any
 import httpx2
 
 from careeros_api.jobs.schemas import RawJob
+from careeros_api.platform.errors import AppError
 from careeros_api.sources.readers.common import (
     BadExtractionError,
     BoardRead,
@@ -77,7 +78,9 @@ async def read(fetch: Fetch, slug: str, known: frozenset[str], now: datetime) ->
                 if exc.code in ("http_404", "http_410"):
                     closed.add(job.source_job_id)  # closed between the list and its page
                 continue  # any other error: keep the job with no text, ask again next read
-            except httpx2.TransportError:
+            except httpx2.TransportError, AppError:
+                # A reset, or a page the safe fetcher refuses (too big, an address we never
+                # ask): that one job waits, the rest of the board is still read.
                 continue
             if found:
                 texts[job.source_job_id] = found[0].text

@@ -13,6 +13,7 @@ import {
   CompanyKindProof,
   CompanyLine,
   FactItem,
+  EligibilityRule,
   PreferencesHint,
   StatusPills,
   WhyThisJob,
@@ -187,6 +188,7 @@ export function JobDetail({ jobId, listHref, focusRef }: JobDetailProps) {
       {!job.closed && <TailorSection key={job.id} jobId={job.id} />}
       <WarningList flags={job.quality_flags} />
       {fit ? <WhyThisJob fit={fit} /> : <PreferencesHint job={job} />}
+      <EligibilityRule job={job} />
       <SkillCoverage job={job} />
       <JobRubric key={job.id} jobId={job.id} />
       <ContractFacts job={job} />
