@@ -7,7 +7,8 @@ from typing import Any
 import pytest
 
 from careeros_api.tailor.parser_view import SIZE_LIMIT, read_back
-from careeros_api.tailor.versions import as_docx
+from careeros_api.tailor.schemas import DocumentLine, DocumentOut
+from careeros_api.tailor.versions import as_docx, export_file
 from tests.conftest import World
 from tests.support.client import signed_in_client
 from tests.tailor.test_tailoring import KEY
@@ -42,6 +43,15 @@ def test_co_ats_03_our_own_file_reads_back_whole_and_in_order() -> None:
     assert (view.columns, view.unreadable_lines) == (1, 0)
     assert view.size_bytes < SIZE_LIMIT
     assert view.over_size_limit is False
+
+
+async def test_co_ats_03_the_plain_lines_drop_control_characters_like_the_file() -> None:
+    # Stored before uploads dropped control characters; the file drops them, so the list must too.
+    lines = [DocumentLine.model_construct(text=t) for t in ["Ravi Kumar\x07", *LINES[1:]]]
+    document = DocumentOut.model_construct(lines=lines)
+    texts, exported = await export_file(None, None, None, document, "plain")  # type: ignore[arg-type]
+    assert texts == LINES
+    assert read_back(texts, exported).unreadable_lines == 0
 
 
 def test_co_ats_03_lost_lines_lower_the_score_and_are_counted() -> None:
