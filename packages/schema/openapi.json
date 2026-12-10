@@ -6486,6 +6486,29 @@
         "title": "MailDraftOut",
         "type": "object"
       },
+      "MailLinkIn": {
+        "additionalProperties": false,
+        "properties": {
+          "application_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "One of the person's own applications; null removes the link",
+            "title": "Application Id"
+          }
+        },
+        "required": [
+          "application_id"
+        ],
+        "title": "MailLinkIn",
+        "type": "object"
+      },
       "MailMessageDetailOut": {
         "properties": {
           "application": {
@@ -22166,6 +22189,98 @@
           }
         },
         "summary": "Get Mail Message",
+        "tags": [
+          "mail"
+        ]
+      },
+      "patch": {
+        "description": "Link the mail to one of your own applications, change the link, or remove it with null\n(cookie + CSRF). A linked interview mail's round can then be added. 404 not_found when the\nmail or the application is not yours. Returns the mail as it is now.",
+        "operationId": "updateMailMessage",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "mail_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Mail Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MailLinkIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailMessageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Update Mail Message",
         "tags": [
           "mail"
         ]

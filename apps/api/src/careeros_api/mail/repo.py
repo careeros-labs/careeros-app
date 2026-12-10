@@ -447,8 +447,11 @@ async def decide(conn: AsyncConnection, who: Scope, suggestion_id: UUID, status:
     )
 
 
-async def link(conn: AsyncConnection, who: Scope, mail_id: UUID, application_id: UUID) -> None:
-    """Links the mail, and dismisses its other "is it about this application?" questions."""
+async def link(
+    conn: AsyncConnection, who: Scope, mail_id: UUID, application_id: UUID | None
+) -> None:
+    """Links the mail (None unlinks it), and dismisses its "is it about this application?"
+    questions and any move suggested for another application."""
     await conn.execute(
         "UPDATE mail_messages SET application_id = %s"
         " WHERE workspace_id = %s AND user_id = %s AND id = %s",
@@ -456,9 +459,9 @@ async def link(conn: AsyncConnection, who: Scope, mail_id: UUID, application_id:
     )
     await conn.execute(
         "UPDATE mail_suggestions SET status = 'dismissed', decided_at = now()"
-        " WHERE workspace_id = %s AND user_id = %s AND mail_id = %s AND kind = 'link'"
-        " AND status = 'proposed'",
-        (who.workspace_id, who.user_id, mail_id),
+        " WHERE workspace_id = %s AND user_id = %s AND mail_id = %s AND status = 'proposed'"
+        " AND (kind = 'link' OR (kind = 'stage' AND application_id IS DISTINCT FROM %s))",
+        (who.workspace_id, who.user_id, mail_id, application_id),
     )
 
 
