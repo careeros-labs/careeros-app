@@ -52,3 +52,9 @@ export function makeToday(overrides: Partial<Omit<TodayOut, "counts">> = {}): To
     },
   };
 }
+
+// Demo only: the work-status answer waits for "still true" until the person confirms it on Today.
+export const demoLegal = {
+  stale: true,
+  question: "Are you legally authorized to work in the United States?",
+};

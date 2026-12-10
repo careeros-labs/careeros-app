@@ -17,9 +17,8 @@ _NOT_CONTRACT_TO = r"(?![- ]to[- ])"
 # "full-time employees", "full-time hours": about people or hours, not this job. "Full-time employee
 # role" is still the job.
 _NOT_PEOPLE = (
-    # "full-time employees" is the team; a lone "Full-time employee, …" is this job's type.
-    r"(?!\s+(?:employees\b|employee\b(?!\s*(?:[,.;:(]|with\b|role\b|position\b|job\b))"
-    r"|hours?\b|hrs\b|schedule\b|availability\b"
+    # "full-time employees" is the team; a singular "employee" is decided by _employee_is_this_job.
+    r"(?!\s+(?:employees\b|hours?\b|hrs\b|schedule\b|availability\b"
     r"|equivalent\b|staff\b|students?\b|workers?\b|team\s+members?\b))"
 )
 _RULES = (
@@ -116,13 +115,58 @@ def _types_in(sentence: str) -> tuple[set[str], re.Match[str]] | None:
     if field := _FIELD.search(sentence):
         value = field["value"]
         for kind, pattern in _FIELD_COMPILED:
-            if pattern.search(value):
+            if (said := pattern.search(value)) and (
+                kind != "full_time" or _employee_is_this_job(value, said)
+            ):
                 found.add(kind)
                 first = first or field
     for kind, pattern in _COMPILED:
         for m in pattern.finditer(sentence):
+            if kind == "full_time" and not _employee_is_this_job(sentence, m):
+                continue
             if not _REFUSED_BEFORE.search(sentence, max(0, m.start() - 40), m.start()):
                 found.add(kind)
                 first = first or m
                 break
     return (found, first) if first else None
+
+
+# "Full-time employee" is this job's type when it opens a sentence ("Full-time employee, salary …"),
+# follows a label ("Position: Full-time employee") or follows "hiring a", "as a", "is a". It is not
+# when "employee" only describes the next word ("referral bonus", "benefit"), in a question or a
+# "no", or after a negation ("will not be hired as a full-time employee"). A wrong type is worse
+# than none, so anything else counts as about the staff.
+_EMPLOYEE_AFTER = re.compile(
+    r"\s+employee\b(?P<no>\s*:\s*(?:no|none|n/?a)\b)?(?:\s+(?P<next>[a-z]+))?", re.IGNORECASE
+)
+_MODIFIED = {
+    "referral",
+    "benefit",
+    "benefits",
+    "handbook",
+    "program",
+    "discount",
+    "perk",
+    "perks",
+    "plan",
+    "policy",
+    "bonus",
+}
+_THIS_JOB_BEFORE = re.compile(
+    r"(?:\b(?:position|job\s+type|type|employment)\s*:|\b(?:hiring|as|is)\s+an?)\s*$",
+    re.IGNORECASE,
+)
+_NEGATED_BEFORE = re.compile(r"\b(?:not|never|no\s+longer|won't|will\s+not|cannot|can't)\b", re.I)
+_NO_AFTER = re.compile(r"\?|\bno\b", re.IGNORECASE)
+
+
+def _employee_is_this_job(sentence: str, m: re.Match[str]) -> bool:
+    after = _EMPLOYEE_AFTER.match(sentence, m.end())
+    if after is None:
+        return True
+    rest, before = sentence[after.end() :], sentence[: m.start()]
+    if after["no"] or (after["next"] or "").lower() in _MODIFIED:
+        return False
+    if _NO_AFTER.search(rest) or _NEGATED_BEFORE.search(before):
+        return False
+    return not before.strip() or bool(_THIS_JOB_BEFORE.search(before))

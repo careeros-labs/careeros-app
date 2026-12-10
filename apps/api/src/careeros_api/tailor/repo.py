@@ -184,6 +184,21 @@ async def versions(
         return await cur.fetchall()
 
 
+async def version_for_application(
+    conn: AsyncConnection, workspace_id: UUID, user_id: UUID, application_id: UUID
+) -> UUID | None:
+    """The resume the person sent for this application's job, else the newest approved one."""
+    cur = await conn.execute(
+        "SELECT d.id FROM applications a JOIN documents d ON d.job_id = a.job_id"
+        " WHERE a.workspace_id = %s AND a.user_id = %s AND a.id = %s AND d.workspace_id = %s"
+        " AND d.user_id = %s AND d.kind = 'resume' AND d.status IN ('approved', 'sent')"
+        " ORDER BY d.status = 'sent' DESC, coalesce(d.approved_at, d.created_at) DESC LIMIT 1",
+        (workspace_id, user_id, application_id, workspace_id, user_id),
+    )
+    row = await cur.fetchone()
+    return row[0] if row else None
+
+
 async def version(conn: AsyncConnection, document_id: UUID) -> dict[str, Any] | None:
     return await _one(conn, _VERSION + " WHERE d.id = %s", (document_id,))
 

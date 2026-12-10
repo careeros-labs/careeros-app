@@ -18,6 +18,7 @@ const ravi: MeOut = {
   workspace_id: "0193b0a0-0000-7000-8000-000000000002",
   flags: { jobs: true, tracker: true, profile: true },
   needs_acceptance: false,
+  timezone: "America/New_York",
 };
 // No mailbox connected, and this person may not connect one, unless a test says otherwise.
 export const NO_MAILBOX: MailStatusOut = {
@@ -30,10 +31,14 @@ export const NO_MAILBOX: MailStatusOut = {
   last_sync_at: null,
   needs_reconnect: false,
   paused: false,
+  keep_mail: "until_deleted",
+  older_mail: null,
   auto_move: false,
   rejections_to_confirm: 10,
   rejections_warmup_total: 10,
   last_run: null,
+  skip_streak: 0,
+  reading_broken: false,
   counts: { messages: 0, jobs: 0, by_category: [] },
   unknown_share: null,
   accuracy: { mails: 0, categories: [] },
@@ -78,10 +83,23 @@ export const server = setupServer(
   // No warnings about the resumes, unless a test says otherwise.
   http.get("/api/v1/resumes/warnings", () => HttpResponse.json([])),
   http.get("/api/v1/resumes/date-checks", () => HttpResponse.json({ items: [], more: 0 })),
+  http.get("/api/v1/resumes/background-check-sheet", () =>
+    HttpResponse.json({ resume_id: null, periods: [], warnings: [], more_lines: false }),
+  ),
   // No contract details read from a resume, unless a test says otherwise.
   http.get("/api/v1/resumes/:id/engagements", () => HttpResponse.json({ items: [] })),
   // No proof kept, unless a test says otherwise.
   http.get("/api/v1/applications/:id/receipts", () => HttpResponse.json({ items: [] })),
+  // No posting copy from applying, unless a test says otherwise.
+  http.get("/api/v1/applications/:id/posting-changes", () =>
+    HttpResponse.json({
+      has_copy: false,
+      applied_at: null,
+      checked_at: null,
+      board_unchecked_since: null,
+      changes: [],
+    }),
+  ),
   // No RTR or offer to compare, unless a test says otherwise.
   http.get("/api/v1/applications/:id/story-check", ({ params }) =>
     HttpResponse.json({
@@ -137,6 +155,10 @@ export const server = setupServer(
   // A posting that names nothing we know, unless a test says otherwise.
   http.get("/api/v1/jobs/:jobId/rubric", () =>
     HttpResponse.json({ role: null, priorities: [], note: "Rules only." }),
+  ),
+  // Fewer than two vendor copies to compare, unless a test says otherwise.
+  http.get("/api/v1/jobs/:jobId/likely-first-copy", () =>
+    HttpResponse.json({ copies: 0, likely_first: null, reasons: [], highest_rates: [], note: "" }),
   ),
   // No project briefs yet, unless a test says otherwise.
   http.get("/api/v1/projects/briefs", () => HttpResponse.json({ items: [] })),
@@ -213,11 +235,20 @@ export const server = setupServer(
   ),
   // No contracts, so Today shows no runway line, unless a test says otherwise.
   http.get("/api/v1/contracts", () => HttpResponse.json({ items: [], next_cursor: null })),
+  // No people yet, unless a test says otherwise.
+  http.get("/api/v1/contacts", () => HttpResponse.json({ items: [], next_cursor: null })),
   // No account deletion waiting.
   http.get("/api/v1/me/deletion", () => HttpResponse.json(null)),
   http.get("/api/v1/mail/status", () => HttpResponse.json(NO_MAILBOX)),
   // No pinned resume versions, unless a test says otherwise.
   http.get("/api/v1/jobs/:jobId/resume-pins", () => HttpResponse.json([])),
+  http.get("/api/v1/fill/question-map/sharing", () =>
+    HttpResponse.json({
+      share: true,
+      disclosure:
+        "Help others fill forms: share which saved-answer KEY fits a form question (never your answers; counted only when 10+ people agree)",
+    }),
+  ),
   http.get("/api/v1/usage", () => HttpResponse.json(NO_AI_USE)),
   // No resumes, so a job shows "Add a resume" instead of "Tailor my resume".
   http.get("/api/v1/resumes", () => HttpResponse.json([])),

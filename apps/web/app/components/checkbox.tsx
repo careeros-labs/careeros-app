@@ -12,7 +12,7 @@ export function Checkbox({ label, checked, error, onChange }: CheckboxProps) {
   const errorId = useId();
   return (
     <div className="flex flex-col gap-1">
-      <label className="inline-flex items-start gap-2">
+      <label className="inline-flex min-h-11 items-start gap-2 py-2.5">
         <input
           type="checkbox"
           checked={checked}

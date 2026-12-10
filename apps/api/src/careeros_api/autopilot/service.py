@@ -22,10 +22,13 @@ from careeros_api.autopilot.schemas import (
     AutopilotSettingsOut,
     PrepareOut,
     ReasonCode,
+    ReviewAnswerOut,
+    ReviewResumeOut,
     RunCounts,
     RunJobOut,
     RunListOut,
     RunOut,
+    RunReviewOut,
     RunState,
     RunUpdateIn,
     StopCode,
@@ -40,6 +43,9 @@ from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.errors import AppError, ConflictError, NotFoundError
 from careeros_api.platform.pagination import read_cursor, write_cursor
 from careeros_api.profile import default_preferences, legal_reconfirm
+from careeros_api.profile.schemas import FormQuestion
+from careeros_api.profile.service import match_answers
+from careeros_api.tailor.versions import job_pins
 
 CAP_WINDOW = timedelta(hours=24)  # "a day" for the caps: any 24 hours, whatever the time zone
 INTERVIEW_PAUSE = timedelta(hours=48)
@@ -47,6 +53,18 @@ INTERVIEW_PAUSE = timedelta(hours=48)
 # the newest); store a fit per profile at ingest when a day brings more.
 CANDIDATES = 200
 CLOSED = ("submitted", "skipped")
+IF_IGNORED = "If you do nothing, we will not apply."
+# The questions most forms ask, worded so the answer bank's rules know each one (legal ones only
+# on their exact wording). key -> question.
+REVIEW_QUESTIONS = {
+    "authorized_to_work": "Are you legally authorized to work in the United States?",
+    "sponsorship": "Will you now or in the future require visa sponsorship?",
+    "desired_rate": "What is your desired hourly rate?",
+    "salary_expectation": "What are your salary expectations?",
+    "start_date": "What is your earliest start date?",
+    "notice_period": "What is your notice period?",
+    "relocate": "Are you willing to relocate?",
+}
 NO_PROFILE = "Add the roles you want to your profile first, so CareerOS can judge fit."
 LEGAL_RECONFIRM = (
     "Needs you: some legal answers or your work status were not confirmed for 90 days. Nothing"
@@ -153,12 +171,75 @@ async def change(
             raise ConflictError
         if row["state"] in CLOSED:
             raise RunClosedError
-        await repo.set_state(conn, who.workspace_id, run_id, body.state, reason)
+        skipped = (row["state"], row["reason"]) if body.state == "skipped" else None
+        await repo.set_state(conn, who.workspace_id, run_id, body.state, reason, skipped)
         if body.state == "submitted":
             await mark_applied(conn, who.workspace_id, who.user_id, row["job_id"])
         changed = await repo.run(conn, who.workspace_id, who.user_id, run_id)
     if changed is None:
         raise RuntimeError("run vanished during its update")
+    return _run(changed)
+
+
+async def review(pool: AsyncConnectionPool, kek: Kek, who: Principal, run_id: UUID) -> RunReviewOut:
+    """What applying would use: the resume and the usual form answers, each from the person's
+    own saved answer or left for them. Read only; never an AI answer."""
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        row = await repo.run(conn, who.workspace_id, who.user_id, run_id)
+        upload = await repo.newest_resume(conn, who.workspace_id, who.user_id)
+    if row is None:
+        raise NotFoundError
+    questions = [FormQuestion(text=text) for text in REVIEW_QUESTIONS.values()]
+    matched = await match_answers(pool, kek, who, questions, row["job_id"])
+    answers = [
+        ReviewAnswerOut(
+            key=key,
+            label=label,
+            answer=item.value if item.status == "filled" else None,
+            source="profile" if item.status == "filled" else "needs_you",
+            legal=item.legal,
+            needs_reconfirm=item.needs_reconfirm,
+        )
+        for (key, label), item in zip(REVIEW_QUESTIONS.items(), matched.items, strict=True)
+    ]
+    return RunReviewOut(
+        run=_run(row),
+        resume=await _resume(pool, who, row["job_id"], upload),
+        answers=answers,
+        if_ignored=IF_IGNORED,
+    )
+
+
+async def _resume(
+    pool: AsyncConnectionPool, who: Principal, job_id: UUID, upload: dict[str, Any] | None
+) -> ReviewResumeOut | None:
+    """A tailored version pinned for this company or end client, else the newest upload."""
+    pins = await job_pins(pool, who, job_id)
+    if pins:
+        return ReviewResumeOut(kind="pinned_version", id=pins[0].document_id, name=pins[0].name)
+    if upload is None:
+        return None
+    return ReviewResumeOut(kind="newest_upload", id=upload["id"], name=upload["filename"])
+
+
+async def undo_skip(
+    pool: AsyncConnectionPool, who: Principal, run_id: UUID, version: int
+) -> RunOut:
+    """Puts a run the person skipped back where it was. A safety skip or a submitted run is
+    closed for good; a run that is not skipped has nothing to undo."""
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        row = await repo.run(conn, who.workspace_id, who.user_id, run_id, lock=True)
+        if row is None:
+            raise NotFoundError
+        if row["version"] != version or row["state"] not in CLOSED:
+            raise ConflictError
+        if row["skipped_from"] is None:
+            raise RunClosedError
+        reason = row["reason_before_skip"] or "Back in your list: you undid the skip."
+        await repo.set_state(conn, who.workspace_id, run_id, row["skipped_from"], reason)
+        changed = await repo.run(conn, who.workspace_id, who.user_id, run_id)
+    if changed is None:
+        raise RuntimeError("run vanished during its undo")
     return _run(changed)
 
 
@@ -271,6 +352,7 @@ def _run(row: dict[str, Any]) -> RunOut:
             company_name=row["company_name"],
             apply_url=row["job_apply_url"],
         ),
+        undoable=row["state"] == "skipped" and row["skipped_from"] is not None,
         version=row["version"],
         created_at=row["created_at"],
         updated_at=row["updated_at"],

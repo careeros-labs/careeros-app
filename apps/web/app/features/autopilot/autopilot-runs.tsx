@@ -108,6 +108,14 @@ function PrepareButton() {
       </PrimaryButton>
       <output>
         {prepare.data?.message}
+        {prepare.data?.stopped === "off" && (
+          <>
+            {" "}
+            <a href="#autopilot-settings-heading" className="font-medium text-primary underline">
+              Go to the autopilot settings
+            </a>
+          </>
+        )}
         {prepare.isError && "Could not prepare the list. Try again."}
       </output>
     </div>

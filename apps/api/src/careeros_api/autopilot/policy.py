@@ -138,7 +138,11 @@ def first_step(card: JobCard, facts: dict[str, Any]) -> tuple[RunState, ReasonCo
                 "questions for you: answer them yourself, then submit."
             ),
         )
-    return "ready_for_you", "ready", "Open the apply link, check the form and submit it yourself."
+    return (
+        "ready_for_you",
+        "ready",
+        "Use Open to apply myself, check the form and submit it yourself.",
+    )
 
 
 def _known(stored: Any) -> bool:

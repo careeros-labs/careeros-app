@@ -111,7 +111,7 @@ def test_e2_hostile_subjects_are_fast(subject: str) -> None:
         classify(m)
         worth_reading(m.sender, subject)
 
-    assert best_cpu_seconds(read) < 0.5
+    assert best_cpu_seconds(read, limit=0.5) < 0.5
 
 
 def test_e2_a_vendor_subject_wins_over_interview_words_in_the_body() -> None:

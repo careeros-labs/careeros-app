@@ -100,7 +100,7 @@ def _timed(m: Message) -> float:
     """The slowest of the rules on this mail, in seconds: each rule's best of 3 CPU-time runs,
     so a busy CI runner does not fail it, while catastrophic backtracking (seconds every run)
     still does."""
-    return max(best_cpu_seconds(partial(rule, m)) for rule in RULES)
+    return max(best_cpu_seconds(partial(rule, m), limit=LIMIT_SECONDS) for rule in RULES)
 
 
 REPEATED = ["<", "a", " ", "@", ".", "-", "1", "\n", ":", "on ", "<style>", "&", "> ", "x@y."]
@@ -132,7 +132,11 @@ def test_e2_deeply_nested_tags_are_fast() -> None:
 def test_e2_a_one_megabyte_mail_is_cut_and_fast() -> None:
     body = "Please send the requirement details. " * 30_000
     assert len(body) > 1_000_000
-    assert best_cpu_seconds(lambda: _all_rules(parse_eml(_eml(body)))) < LIMIT_SECONDS * 2
+
+    def read() -> None:
+        _all_rules(parse_eml(_eml(body)))
+
+    assert best_cpu_seconds(read, limit=LIMIT_SECONDS * 2) < LIMIT_SECONDS * 2
     m = parse_eml(_eml(body))
     assert _timed(m) < LIMIT_SECONDS
     assert len(m.text) <= 400_000
@@ -158,7 +162,7 @@ HOSTILE_EML = {
 
 @pytest.mark.parametrize("raw", HOSTILE_EML.values(), ids=HOSTILE_EML.keys())
 def test_e2_hostile_eml_files_are_read_fast(raw: bytes) -> None:
-    assert best_cpu_seconds(lambda: parse_eml(raw)) < LIMIT_SECONDS
+    assert best_cpu_seconds(lambda: parse_eml(raw), limit=LIMIT_SECONDS) < LIMIT_SECONDS
     m = parse_eml(raw)
     assert _timed(m) < LIMIT_SECONDS
 
@@ -259,7 +263,7 @@ def test_e2_gmail_payload_too_big_or_too_deep_is_cut_and_fast() -> None:
             parse_gmail({"mimeType": "multipart/mixed", "parts": [huge]}, datetime.now(UTC)),
         )
 
-    assert best_cpu_seconds(read) < LIMIT_SECONDS
+    assert best_cpu_seconds(read, limit=LIMIT_SECONDS) < LIMIT_SECONDS
     nested, big = read()
     assert nested.truncated
     assert (big.text, big.truncated) == ("", True)

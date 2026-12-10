@@ -62,6 +62,8 @@ export function ReplyDraft({ mail }: { mail: MailMessageOut }) {
       {draft.data && (
         <>
           <RtrHolders holders={draft.data.rtr_holders ?? []} />
+          {/* No send API: this stays a draft the person copies into Gmail. */}
+          <p className="text-small font-semibold">Draft · not sent</p>
           <label className="flex flex-col gap-1">
             Your reply (check every line and fill each “[please fill: …]”; CareerOS never sends it)
             <textarea

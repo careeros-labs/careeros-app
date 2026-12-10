@@ -131,6 +131,7 @@ describe("Watching on Jobs", () => {
     expect(chip.textContent).toBe("Watching: Acme Analytics");
     expect(screen.getAllByText(/^Watching:/)).toHaveLength(1);
 
+    fireEvent.click(screen.getByRole("button", { name: "Filters" }));
     fireEvent.click(screen.getByRole("button", { name: "Only watched" }));
     await screen.findByText("watched=true", { exact: false, selector: "output" });
     expect(asked.at(-1)?.get("watched")).toBe("true");

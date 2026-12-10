@@ -32,7 +32,6 @@ const PAIRS: [string, string, number][] = [
   ["muted", "page", 4.5],
   ["muted", "surface", 4.5],
   ["muted", "soft", 4.5],
-  ["button-primary-fg", "button-primary-bg", 4.5],
   ["button-primary-border", "surface", 3],
   ["button-primary-border", "page", 3],
   ["button-secondary-fg", "button-secondary-bg", 4.5],
@@ -52,6 +51,18 @@ const PAIRS: [string, string, number][] = [
   ["tag-c2c", "tag-c2c-bg", 4.5],
   ["tag-w2", "tag-w2-bg", 4.5],
   ["tag-1099", "tag-1099-bg", 4.5],
+  ["button-primary-fg", "button-primary-bg", 4.5],
+  ["primary", "tag-c2c-bg", 4.5],
+  ["stage-saved", "stage-saved-bg", 4.5],
+  ["stage-applied", "stage-applied-bg", 4.5],
+  ["stage-screen", "stage-screen-bg", 4.5],
+  ["stage-interview", "stage-interview-bg", 4.5],
+  ["stage-offer", "stage-offer-bg", 4.5],
+  ["stage-saved", "surface", 4.5],
+  ["stage-applied", "surface", 4.5],
+  ["stage-screen", "surface", 4.5],
+  ["stage-interview", "surface", 4.5],
+  ["stage-offer", "surface", 4.5],
 ];
 
 describe("colour contrast of the tokens in app.css", () => {

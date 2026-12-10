@@ -1,4 +1,13 @@
-export { detectField, type Confidence, type Detection, type FormField } from "./detect";
+export {
+  detectField,
+  questionKey,
+  questionParts,
+  type Confidence,
+  type DetectContext,
+  type Detection,
+  type FormField,
+  type QuestionMap,
+} from "./detect";
 export { jobFromJsonLd, safeHttpUrl, type JobPosting } from "./job-posting";
 export {
   applySwitches,
@@ -17,3 +26,4 @@ export {
 } from "./profile";
 export { readForm, type FoundField } from "./read-form";
 export { uploadShowsFile } from "./upload-check";
+export { SITE_NOTES, atsOf, type Ats, type SiteNote } from "./site-notes";

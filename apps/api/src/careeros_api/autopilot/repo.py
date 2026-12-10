@@ -18,7 +18,9 @@ _SETTINGS = (
     "pause_until",
 )
 _RUN = sql.SQL(
-    "SELECT r.id, r.state, r.reason, r.version, r.created_at, r.updated_at, r.job_id,"
+    "SELECT r.id, r.state, r.reason, r.skipped_from, r.reason_before_skip, r.version,"
+    " r.created_at, r.updated_at,"
+    " r.job_id,"
     " j.title AS job_title, j.apply_url AS job_apply_url,"
     # A captured job has no shared company; it shows the name its page gave.
     " coalesce(c.name, f.facts->'company_as_given'->>'value') AS company_name"
@@ -152,12 +154,20 @@ async def counts(conn: AsyncConnection, workspace_id: UUID, user_id: UUID) -> di
 
 
 async def set_state(
-    conn: AsyncConnection, workspace_id: UUID, run_id: UUID, state: str, reason: str
+    conn: AsyncConnection,
+    workspace_id: UUID,
+    run_id: UUID,
+    state: str,
+    reason: str,
+    skipped: tuple[str, str] | None = None,
 ) -> None:
+    """skipped: the state and reason a person's skip left, so Undo can put them back."""
+    skipped_from, reason_before = skipped or (None, None)
     await conn.execute(
-        "UPDATE autopilot_runs SET state = %s, reason = %s, version = version + 1,"
-        " updated_at = now() WHERE workspace_id = %s AND id = %s",
-        (state, reason, workspace_id, run_id),
+        "UPDATE autopilot_runs SET state = %s, reason = %s, skipped_from = %s,"
+        " reason_before_skip = %s, version = version + 1, updated_at = now()"
+        " WHERE workspace_id = %s AND id = %s",
+        (state, reason, skipped_from, reason_before, workspace_id, run_id),
     )
 
 
@@ -187,3 +197,16 @@ async def metric_runs(
             (workspace_id, user_id, since),
         )
         return await cur.fetchall()
+
+
+async def newest_resume(
+    conn: AsyncConnection, workspace_id: UUID, user_id: UUID
+) -> dict[str, Any] | None:
+    """The person's own newest upload: id and file name only."""
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(
+            "SELECT id, filename FROM resumes WHERE workspace_id = %s AND user_id = %s"
+            " ORDER BY created_at DESC, id DESC LIMIT 1",
+            (workspace_id, user_id),
+        )
+        return await cur.fetchone()

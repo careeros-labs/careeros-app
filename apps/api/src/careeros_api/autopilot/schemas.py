@@ -63,6 +63,7 @@ class RunOut(BaseModel):
     state: RunState
     reason: str = Field(description="Why it is in this state, in plain words")
     job: RunJobOut
+    undoable: bool = Field(description="Skipped by you: undoAutopilotSkip puts it back")
     version: int
     created_at: datetime
     updated_at: datetime
@@ -123,3 +124,30 @@ class ApplyMetricsOut(BaseModel):
     rows: list[ApplyMetricsRow] = Field(description="Newest day first, then by source")
     auto_submits: str
     not_counted: list[str] = Field(description="What these numbers do not include yet")
+
+
+class ReviewResumeOut(BaseModel):
+    kind: Literal["pinned_version", "newest_upload"]
+    id: UUID = Field(description="The tailored version's document id, or the upload's resume id")
+    name: str = Field(description="The company it is pinned for, or the upload's file name")
+
+
+class ReviewAnswerOut(BaseModel):
+    key: str
+    label: str = Field(description="The question as forms usually ask it")
+    answer: str | None
+    source: Literal["profile", "needs_you"] = Field(
+        description="profile: your saved answer. needs_you: not saved, or waiting for your"
+        " 'still true?'; you answer it on the form. Never an AI answer."
+    )
+    legal: bool = Field(description="Work status or sponsorship: only ever typed by you")
+    needs_reconfirm: bool = Field(
+        description="A saved legal answer waiting for your 'still true' (confirmLegalCore)"
+    )
+
+
+class RunReviewOut(BaseModel):
+    run: RunOut
+    resume: ReviewResumeOut | None = Field(description="null: no resume uploaded yet")
+    answers: list[ReviewAnswerOut]
+    if_ignored: str = Field(description="What happens if you do nothing")

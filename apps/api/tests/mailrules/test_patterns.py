@@ -1,6 +1,6 @@
 """Known miss patterns of the mail sorter, in fresh made-up mail (not the blind set's mail):
-plain or non-native rejections, vendor rejections, short offers, receipts that list future steps
-and a vendor's "I submitted your profile" note."""
+plain or non-native rejections, vendor rejections, short offers, receipts that list future steps,
+a vendor's "I submitted your profile" note and vendor ads written in the body."""
 
 import pytest
 
@@ -87,6 +87,63 @@ PATTERNS = [
         "Final round outcome",
         "Thanks for the final round. The team has decided not to extend an offer at this time.",
         "rejection",
+    ),
+    # Staffing vendor ads written in the body: a role, two job terms and an ask.
+    (
+        "ad on W2 with my client",
+        "Java Developer opportunity",
+        "Hi, my client is hiring a Java developer in Dallas. Rate $70/hr W2, 12 months."
+        " Interested? Send your resume.",
+        "vendor_requirement",
+    ),
+    (
+        "short ad on 1099",
+        "Need Python Developer",
+        "Hi, Need Python Developer for 6 months contract, remote. Pay $60-65/hr on 1099."
+        " Kindly share your resume asap.",
+        "vendor_requirement",
+    ),
+    (
+        "ad without a rate or tax term",
+        "QA Analyst - quick question",
+        "Hi Meera, my client is looking for a QA Analyst in Phoenix, AZ. 9 months contract."
+        " Interested?",
+        "vendor_requirement",
+    ),
+    (
+        "very short ad",
+        "Opening",
+        "Hi, Scrum Master needed. W2, $58/hr, 12 months, Remote. Interested?",
+        "vendor_requirement",
+    ),
+    (
+        "non-native ad asks for rate confirmation",
+        "Urgent need",
+        "Greetings of the day! We are having urgent need for Oracle DBA at Columbus, OH onsite."
+        " It is 6+ months project on W2. Kindly revert with updated resume and rate"
+        " confirmation.",
+        "vendor_requirement",
+    ),
+    (
+        "ad on W2 with a place",
+        "Role for you",
+        "Hi Arjun, I have a Business Analyst role on W2 at $55 per hour, onsite in Plano, TX."
+        " Interested? Please share your resume.",
+        "vendor_requirement",
+    ),
+    (
+        "ad with a rate range on 1099",
+        "Salesforce Admin",
+        "Hello Lina, Salesforce Admin, long term contract, hybrid in Atlanta, GA, $60-65/hr on"
+        " 1099. Send me your updated resume if interested.",
+        "vendor_requirement",
+    ),
+    (
+        "ad with an end client",
+        "Data Engineer position",
+        "Hello Ravi, we have a Data Engineer position with our end client in Charlotte, NC"
+        " (hybrid). $65 per hour on W2, long term. Please send your updated resume.",
+        "vendor_requirement",
     ),
     # Short or plain offers.
     (
@@ -215,6 +272,42 @@ NEAR_MISSES = [
         "Java Developer - Austin, TX",
         "We have a contract role. Rate: $65/hr C2C, 12 months. Are you open to it?",
         "vendor_requirement",
+    ),
+    # Vendor-ad words in mail that is not an ad.
+    (
+        "hotlist with rates",
+        "Available consultants",
+        "Hi, our bench consultants are ready: Java Developer, $70/hr W2, Dallas, TX, 12 months."
+        " Interested? Send your requirements.",
+        "hotlist",
+    ),
+    (
+        "offer with a rate on 1099",
+        "Great news!",
+        "Great news! The client is offering you the role at $88/hr on 1099 for 9 months."
+        " Please confirm today.",
+        "offer",
+    ),
+    (
+        "receipt with a rate on W2",
+        "Java Developer - submitted",
+        "Hi Sam, I have submitted your profile to the client at $68/hr W2 for the Java"
+        " Developer role, 12 months, remote. Send your updated resume for more roles.",
+        "confirmation",
+    ),
+    (
+        "interview with a rate",
+        "Java Developer - next step",
+        "Hi Ravi, the client wants to schedule a technical interview for the Java Developer"
+        " role ($70/hr W2, 12 months, Dallas, TX). Interested? Share your availability.",
+        "interview",
+    ),
+    (
+        "job alert newsletter",
+        "New jobs for you",
+        "Are you open to new roles? Java Developer - Dallas, TX - $70/hr W2 - 12 months"
+        " contract. Send your updated resume. Unsubscribe from this weekly digest.",
+        "recruiter_outreach",
     ),
     (
         "submit needs papers",
