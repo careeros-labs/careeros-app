@@ -28,6 +28,11 @@ function paste(text: string, from = "telegram") {
 }
 
 describe("Paste a job post", () => {
+  it("tells someone with a job email to paste it here", () => {
+    renderScreens({ "/jobs/paste": PastePage }, "/jobs/paste");
+    expect(screen.getByText(/job email/)).toBeTruthy();
+  });
+
   it("saves the post as a private job and links to it", async () => {
     const sent = answer(201, { job_id: JOB, created: true, title: "Java Developer" });
     paste("Role: Java Developer\nRate: $65/hr C2C");

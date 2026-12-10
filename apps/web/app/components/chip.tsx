@@ -15,9 +15,7 @@ export function Chip({
       aria-pressed={selected}
       onClick={onClick}
       className={`inline-flex min-h-8 items-center gap-1.5 rounded-full border px-3 font-medium ${
-        selected
-          ? "border-primary bg-primary text-primary-ink"
-          : "border-line-strong text-ink hover:bg-soft"
+        selected ? "btn-main" : "border-line-strong text-ink hover:bg-soft"
       }`}
     >
       {children}

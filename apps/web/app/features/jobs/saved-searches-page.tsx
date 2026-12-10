@@ -19,6 +19,7 @@ import { placeById } from "../../shell/places";
 import { describeFilters, writeFilters } from "./filters";
 import { ALERT_CAP_REACHED } from "./save-search";
 import { Skeleton } from "./skeleton";
+import { Watchlist } from "./watchlist";
 
 const place = placeById("saved-searches");
 
@@ -77,7 +78,7 @@ function SavedSearchRow({ search, refresh, onGone }: RowProps) {
         </h2>
         <Link
           to={`/jobs?${writeFilters(search.filters, new URLSearchParams())}`}
-          className="ml-auto inline-flex min-h-11 items-center rounded-full bg-primary px-4 font-medium text-primary-ink md:min-h-9"
+          className="ml-auto inline-flex min-h-11 items-center rounded-full btn-main px-4 md:min-h-9"
         >
           Open{forThis}
         </Link>
@@ -96,7 +97,7 @@ function SavedSearchRow({ search, refresh, onGone }: RowProps) {
         >
           <span
             aria-hidden="true"
-            className={`h-5 w-9 rounded-full p-0.5 ${search.notify ? "bg-primary" : "bg-line-strong"}`}
+            className={`h-5 w-9 rounded-full p-0.5 ${search.notify ? "bg-bar" : "bg-line-strong"}`}
           >
             <span
               className={`block size-4 rounded-full bg-surface ${search.notify ? "translate-x-4" : ""}`}
@@ -198,6 +199,7 @@ export function SavedSearchesPage() {
           ))}
         </ul>
       )}
+      <Watchlist />
     </>
   );
 }

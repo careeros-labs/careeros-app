@@ -14,8 +14,15 @@ from careeros_api.applications.schemas import (
     ApplicationOut,
     ApplicationStage,
     ApplicationUpdateIn,
+    ApplicationViewIn,
+    ApplicationViewOut,
+    BulkUpdateIn,
+    BulkUpdateOut,
     EventIn,
     ImportField,
+    ListFilters,
+    ListSort,
+    Tag,
     TimelineEventOut,
     TimelineOut,
 )
@@ -54,17 +61,62 @@ async def create_application(
     return _with_etag(response, application)
 
 
+@router.delete("/{application_id}", operation_id="deleteApplication", status_code=204)
+async def delete_application(application_id: UUID, request: Request, who: Writer) -> Response:
+    """Unsave a job: removes an application that is only saved and has nothing else yet (no step,
+    note, interview, offer, contract, receipt or mail). 409 application_has_history otherwise, 404
+    for anyone else's."""
+    await service.unsave(request.app.state.pool, who, application_id)
+    return Response(status_code=204)
+
+
 @router.get("", operation_id="listApplications")
 async def list_applications(
     request: Request,
     who: Reader,
     stage: Annotated[list[ApplicationStage] | None, Query(max_length=12)] = None,
+    tag: Annotated[Tag | None, Query()] = None,
+    archived: Annotated[bool, Query(description="true lists only archived ones")] = False,
+    sort: ListSort = "changed_desc",
     limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = DEFAULT_LIMIT,
     cursor: Annotated[str | None, Query(max_length=300)] = None,
 ) -> ApplicationListOut:
-    return await service.list_applications(
-        request.app.state.pool, who, tuple(stage or ()), cursor, limit
-    )
+    """Newest stage change first (sort=changed_asc: oldest first). Archived ones are left out
+    unless archived=true, which lists only them. A cursor belongs to the sort it came from."""
+    filters = ListFilters(stages=tuple(stage or ()), tag=tag, archived=archived, sort=sort)
+    return await service.list_applications(request.app.state.pool, who, filters, cursor, limit)
+
+
+@router.post("/bulk", operation_id="bulkUpdateApplications")
+async def bulk_update_applications(
+    body: BulkUpdateIn, request: Request, who: Writer
+) -> BulkUpdateOut:
+    """One action on up to 100 applications, each with the version you loaded. Always 200: every
+    row has its own outcome, so a conflict on one row never stops the others. Undo = send the
+    opposite action with the versions this answer gave."""
+    return BulkUpdateOut(results=await service.bulk_update(request.app.state.pool, who, body))
+
+
+@router.get("/views", operation_id="listApplicationViews")
+async def list_application_views(request: Request, who: Reader) -> list[ApplicationViewOut]:
+    return await service.list_views(request.app.state.pool, who)
+
+
+@router.post("/views", operation_id="saveApplicationView", status_code=201)
+async def save_application_view(
+    body: ApplicationViewIn, request: Request, response: Response, who: Writer
+) -> ApplicationViewOut:
+    """201 for a new name; 200 when you already have a view with this name (it is replaced).
+    409 view_cap_reached past 30 views."""
+    view, created = await service.save_view(request.app.state.pool, who, body)
+    response.status_code = 201 if created else 200
+    return view
+
+
+@router.delete("/views/{view_id}", operation_id="deleteApplicationView", status_code=204)
+async def delete_application_view(view_id: UUID, request: Request, who: Writer) -> Response:
+    await service.delete_view(request.app.state.pool, who, view_id)
+    return Response(status_code=204)
 
 
 @router.get(

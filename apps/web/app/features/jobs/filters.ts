@@ -14,6 +14,9 @@ const KEYS = [
   "employment_type",
   "tax_terms",
   "posted_within",
+  "min_rate",
+  "min_rate_unit",
+  "watched",
   ...([
     "sponsors_visa",
     "no_citizenship_required",
@@ -45,15 +48,25 @@ function known<T extends string>(url: URLSearchParams, key: string, allowed: Rec
   return values.length > 0 ? values : undefined;
 }
 
+/** "$70/hr" or "$145,600/yr". */
+export function rateText(rate: number | string, unit?: string): string {
+  return `$${Number(rate).toLocaleString("en-US")}/${unit === "year" ? "yr" : "hr"}`;
+}
+
 export function readFilters(url: URLSearchParams): JobFilters {
   const days = url.get("posted_within");
+  const rate = Number(url.get("min_rate"));
+  const minRate = Number.isFinite(rate) && rate > 0 && rate < 1e7 ? rate : undefined;
   return {
+    min_rate: minRate,
+    min_rate_unit: url.get("min_rate_unit") === "year" ? "year" : undefined,
     q: text(url, "q", MAX_Q),
     location: text(url, "location", MAX_LOCATION),
     workplace: known(url, "workplace", WORKPLACE_LABELS),
     employment_type: known(url, "employment_type", EMPLOYMENT_LABELS),
     tax_terms: known(url, "tax_terms", TAX_TERM_LABELS),
     posted_within: Object.values(PostedWithin).find((d) => String(d) === days),
+    watched: url.get("watched") === "true" || undefined,
     ...Object.fromEntries(CHIP_KEYS.map((key) => [key, url.get(key) === "true" || undefined])),
     sort: url.get("sort") === "quality" ? "quality" : undefined,
   };
@@ -76,14 +89,14 @@ export function toggleValue<T>(list: T[] | null | undefined, value: T): T[] {
   return list?.includes(value) ? list.filter((v) => v !== value) : [...(list ?? []), value];
 }
 
-/** The sort is not a filter: it hides nothing. */
-export function hasFilters({ sort: _sort, ...filters }: JobFilters): boolean {
+/** The sort and the pay unit alone are not filters: they hide nothing. */
+export function hasFilters({ sort: _sort, min_rate_unit: _unit, ...filters }: JobFilters): boolean {
   return Object.values(filters).some((v) => (Array.isArray(v) ? v.length > 0 : v != null));
 }
 
 /** The filters in a few words, such as "python · C2C · Remote · Last 7 days". */
 export function describeFilters(filters: JobFilters): string {
-  const { q, tax_terms, employment_type, workplace, location, posted_within } = filters;
+  const { q, tax_terms, employment_type, workplace, location, posted_within, watched } = filters;
   const days = posted_within === 1 ? "Last 1 day" : `Last ${posted_within} days`;
   const words = [
     q,
@@ -92,6 +105,7 @@ export function describeFilters(filters: JobFilters): string {
     ...(workplace ?? []).map((w) => WORKPLACE_LABELS[w]),
     location,
     posted_within ? days : null,
+    watched ? "Only watched" : null,
     ...CHIP_KEYS.filter((key) => filters[key]).map((key) => CHIPS[key]),
   ];
   return words.filter(Boolean).join(" · ") || "All jobs";

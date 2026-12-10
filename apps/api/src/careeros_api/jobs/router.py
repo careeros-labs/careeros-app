@@ -1,4 +1,5 @@
-from typing import Annotated
+from decimal import Decimal
+from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Request, Response
@@ -68,6 +69,9 @@ async def search_jobs(
     tax_terms: Annotated[list[TaxTerm] | None, Query(max_length=6)] = None,
     level: Annotated[list[Level] | None, Query(max_length=12)] = None,
     posted_within: Annotated[PostedWithin | None, Query(description="days")] = None,
+    watched: Annotated[
+        bool, Query(description="Only jobs that match a company or skill you watch")
+    ] = False,
     include_passed: Annotated[
         bool, Query(description="Also jobs you passed (said are not for you)")
     ] = False,
@@ -86,6 +90,20 @@ async def search_jobs(
         bool, Query(description="Hide likely ghost jobs (talent pools, general applications)")
     ] = False,
     hide_applied: Annotated[bool, Query(description="Hide jobs you already applied to")] = False,
+    min_rate: Annotated[
+        Decimal | None,
+        Query(
+            gt=0,
+            lt=10_000_000,
+            description="Minimum pay. Hides only jobs whose stated USD pay (its top figure) is"
+            " below it, compared per hour or per year (2,080 hours a year). A job with no stated"
+            " pay, another currency or a per-day/week/month figure stays; hidden_below_floor"
+            " counts the ones hidden. The tax term is not compared: pass the floor you chose.",
+        ),
+    ] = None,
+    min_rate_unit: Annotated[
+        Literal["hour", "year"], Query(description="Whether min_rate is per hour or per year")
+    ] = "hour",
     since: Annotated[
         Since | None,
         Query(
@@ -112,12 +130,15 @@ async def search_jobs(
         tax_terms=tuple(tax_terms or ()),
         level=tuple(level or ()),
         posted_within_days=int(posted_within) if posted_within else None,
+        only_watched=watched,
         include_passed=include_passed,
         sponsors_visa=sponsors_visa,
         no_citizenship_required=no_citizenship_required,
         hide_staffing=hide_staffing,
         hide_ghost=hide_ghost,
         hide_applied=hide_applied,
+        min_rate=min_rate,
+        min_rate_unit=min_rate_unit,
     )
     return await service.search(
         _pool(request),

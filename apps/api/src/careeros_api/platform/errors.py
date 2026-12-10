@@ -148,6 +148,15 @@ class CsrfFailedError(AppError):
     message = "This request was blocked for your safety. Reload the page and try again."
 
 
+class ApplicationHasHistoryError(AppError):
+    status = 409
+    code = "application_has_history"
+    message = (
+        "This job has history now (a step, a note, an interview or mail), so it stays in"
+        " Applications. Move it to Withdrawn instead."
+    )
+
+
 class ConflictError(AppError):
     """Someone changed it after you loaded it (If-Match version is old)."""
 
@@ -160,6 +169,12 @@ class AlertCapReachedError(AppError):
     status = 409
     code = "alert_cap_reached"
     message = "You have 20 alerts. Pause one first."
+
+
+class ViewCapReachedError(AppError):
+    status = 409
+    code = "view_cap_reached"
+    message = "You have 30 saved views. Delete one first."
 
 
 class FastLaneTakenError(AppError):
@@ -175,7 +190,7 @@ class RtrConflictError(AppError):
     status = 409
     code = "rtr_conflict"
     message = (
-        "Another vendor already holds your RTR for this opening. "
+        "Another vendor holds your RTR for this opening, or for one that looks the same. "
         "A second submission can get you rejected."
     )
 
@@ -184,6 +199,18 @@ class UndoWindowPassedError(AppError):
     status = 409
     code = "undo_window_passed"
     message = "The time to undo this has passed."
+
+
+class WatchCapReachedError(AppError):
+    status = 422
+    code = "validation_failed"
+    message = "You watch 50 names. Remove one first."
+
+
+class TooManySkillsError(AppError):
+    status = 422
+    code = "validation_failed"
+    message = "Your profile has 100 skills. Remove one first."
 
 
 class InvalidVersionError(AppError):
@@ -196,6 +223,21 @@ class InvalidCursorError(AppError):
     status = 422
     code = "validation_failed"
     message = "This page link is not valid any more. Start the list again."
+
+
+class UnknownBoardError(AppError):
+    status = 422
+    code = "validation_failed"
+    message = (
+        "CareerOS cannot read that link yet. Use a public Greenhouse, Lever, Ashby, Workday,"
+        " Workable, Recruitee or SmartRecruiters board link."
+    )
+
+
+class BoardPausedError(AppError):
+    status = 409
+    code = "board_paused"
+    message = "This board is paused. Resume it first."
 
 
 class NothingToCaptureError(AppError):

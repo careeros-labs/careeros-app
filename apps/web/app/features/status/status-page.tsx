@@ -1,4 +1,5 @@
 import {
+  type H1bGraceOut,
   type StatusClock,
   getGetStatusClocksQueryKey,
   useDeleteStatusDates,
@@ -14,6 +15,7 @@ import { focusOnOpen, useAskFirst } from "../../lib/focus-later";
 import { LoadError } from "../../lib/load-error";
 import { PageHeader } from "../../shell/page-header";
 import { dateText } from "../money/words";
+import { graceWords } from "./h1b-grace-line";
 import { OptCounterCard, OptCounterForm } from "./opt-counter";
 
 const KINDS: Record<StatusClock["kind"], string> = {
@@ -67,6 +69,31 @@ function ClockCard({ clock }: { clock: StatusClock }) {
           </SecondaryButton>
         </div>
       )}
+    </article>
+  );
+}
+
+/** H-1B grace period: calm words, never an alarm. An estimate (8 CFR 214.1(l)(2)). */
+function GraceCard({ grace }: { grace: H1bGraceOut }) {
+  const id = useId();
+  return (
+    <article
+      aria-labelledby={id}
+      className="flex flex-col gap-1 rounded-2xl border border-line p-4"
+    >
+      <h3 id={id} className="font-semibold">
+        H-1B grace period
+      </h3>
+      <p className="font-medium">
+        {graceWords(grace)}
+        {grace.ended && ". Talk to an immigration lawyer about what comes next."}
+      </p>
+      <p className="text-small text-muted">
+        {grace.note} Source: {grace.source}
+      </p>
+      <p className="text-small text-muted">
+        Change your last day of work in Me, under Work status.
+      </p>
     </article>
   );
 }
@@ -187,6 +214,7 @@ export function StatusPage() {
           <p>{data.note}</p>
           <p>Rules checked {dateText(data.checked)}.</p>
         </div>
+        {data.h1b_grace && <GraceCard grace={data.h1b_grace} />}
         {data.clocks.length === 0 ? (
           <p>No dates stored. Add one below if you want a countdown.</p>
         ) : (
