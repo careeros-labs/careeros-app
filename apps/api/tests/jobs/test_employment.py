@@ -90,6 +90,18 @@ def read(title: str, text: str) -> list[str] | None:
             ["full_time"],
         ),
         ("Python Developer", "Join as a full-time employee.", ["full_time"]),
+        # In a W2 contract job these are about the staff, a question or a "no" (review of pass 4).
+        *(
+            ("Python Developer", f"Contract, W2 $60/hr. {line}", ["contract"])
+            for line in (
+                "Full-time employee referral bonus available.",
+                "Full-time employee? No, this is a contract.",
+                "As a full-time employee benefit, you get free lunch.",
+                "Is a full-time employee required? No.",
+                "Type: Full-time employee referral program",
+                "You will not be hired as a full-time employee.",
+            )
+        ),
         (
             "Python Developer",
             f"Contract, C2C $85/hr. {STAFF_BENEFITS}",
