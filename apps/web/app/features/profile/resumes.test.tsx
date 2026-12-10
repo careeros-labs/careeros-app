@@ -159,4 +159,29 @@ describe("Resumes", () => {
     ).toBeTruthy();
     expect(screen.queryByRole("button", { name: /dismiss/i })).toBeNull();
   });
+  it("lists dates to check calmly, with the lines they are about", async () => {
+    resumesAre();
+    server.use(
+      http.get("/api/v1/resumes/date-checks", () =>
+        HttpResponse.json({
+          items: [
+            {
+              kind: "overlap",
+              lines: [3, 5],
+              message:
+                "Python Developer, Example Bank and Data Engineer, Example Retail overlap from Jun 2021 to Dec 2021. Two contracts at once can be right; check it is what you mean.",
+            },
+          ],
+          more: 2,
+        }),
+      ),
+    );
+    open();
+
+    expect(await screen.findByText(/Dates to check in your newest file/)).toBeTruthy();
+    expect(screen.getByText(/overlap from Jun 2021 to Dec 2021/)).toBeTruthy();
+    expect(screen.getByText("(lines 3 and 5)")).toBeTruthy();
+    expect(screen.getByText("And 2 more like these.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /dismiss|explain/i })).toBeNull();
+  });
 });

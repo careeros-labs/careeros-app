@@ -3797,6 +3797,16 @@
         "title": "DataCountsOut",
         "type": "object"
       },
+      "DateCheckKind": {
+        "enum": [
+          "end_before_start",
+          "future",
+          "no_month",
+          "overlap",
+          "gap"
+        ],
+        "type": "string"
+      },
       "DatedWindow": {
         "additionalProperties": false,
         "description": "Only on this date.",
@@ -7944,6 +7954,17 @@
           },
           "source": {
             "$ref": "#/components/schemas/SourceOut"
+          },
+          "sponsor_history": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SponsorHistoryOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The employer's H-1B filings (DOL LCA data) in the 3 newest loaded fiscal years, 0 for a loaded year without filings; null when none were found. Sent to everyone; the web shows it only to people whose work status needs sponsorship."
           },
           "tax_terms": {
             "$ref": "#/components/schemas/TaxTermsFact"
@@ -13327,6 +13348,55 @@
         "title": "RequisitionOut",
         "type": "object"
       },
+      "ResumeDateCheck": {
+        "description": "A job date on the newest resume worth a second look (CO-PARSE-04). Read by code from the\ndates as written; nothing is changed. Overlaps and gaps are often right, so they are notes.",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/DateCheckKind"
+          },
+          "lines": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "lines",
+          "message"
+        ],
+        "title": "ResumeDateCheck",
+        "type": "object"
+      },
+      "ResumeDateChecksOut": {
+        "properties": {
+          "items": {
+            "description": "At most 20, in resume order then pairs",
+            "items": {
+              "$ref": "#/components/schemas/ResumeDateCheck"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "more": {
+            "description": "Notes left out after the first 20",
+            "title": "More",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "more"
+        ],
+        "title": "ResumeDateChecksOut",
+        "type": "object"
+      },
       "ResumeEngagementOut": {
         "description": "One experience entry's contractor fields, read by rules from its lines (CO-PARSE-02). A\ndraft: the person confirms or fixes each value; null = the resume does not say it for sure.\nThe employer of record is only read where the resume names one, never guessed from a vendor.",
         "properties": {
@@ -15955,6 +16025,82 @@
           }
         },
         "title": "SourceUpdateIn",
+        "type": "object"
+      },
+      "SponsorHistoryOut": {
+        "description": "The employer's H-1B wage filings, newest fiscal year first. Information with its source\nand date; never a grade and never a promise.",
+        "properties": {
+          "as_of": {
+            "description": "The newest decision in those files",
+            "format": "date",
+            "title": "As Of",
+            "type": "string"
+          },
+          "files": {
+            "description": "The newest year's quarter files",
+            "title": "Files",
+            "type": "string"
+          },
+          "legal_name": {
+            "description": "The employer's name as filed, matched to the job by name",
+            "title": "Legal Name",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "years": {
+            "items": {
+              "$ref": "#/components/schemas/SponsorYearOut"
+            },
+            "title": "Years",
+            "type": "array"
+          }
+        },
+        "required": [
+          "legal_name",
+          "years",
+          "source",
+          "files",
+          "as_of",
+          "note"
+        ],
+        "title": "SponsorHistoryOut",
+        "type": "object"
+      },
+      "SponsorYearOut": {
+        "properties": {
+          "certified": {
+            "title": "Certified",
+            "type": "integer"
+          },
+          "filings": {
+            "description": "H-1B LCAs decided that fiscal year",
+            "title": "Filings",
+            "type": "integer"
+          },
+          "fiscal_year": {
+            "title": "Fiscal Year",
+            "type": "integer"
+          },
+          "new_positions": {
+            "description": "Positions requested for workers new to this employer, on certified filings (requested, not people hired)",
+            "title": "New Positions",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "fiscal_year",
+          "filings",
+          "certified",
+          "new_positions"
+        ],
+        "title": "SponsorYearOut",
         "type": "object"
       },
       "SponsorshipFact": {
@@ -38750,6 +38896,106 @@
           }
         },
         "summary": "Upload Resume",
+        "tags": [
+          "profile"
+        ]
+      }
+    },
+    "/api/v1/resumes/date-checks": {
+      "get": {
+        "description": "Job dates on the newest upload worth a second look: an end before its start, a date after\nthis month, years with no month, jobs that overlap, and long breaks. Read by code from the\ndates as written; only notes for the person, nothing is changed or sent.",
+        "operationId": "listResumeDateChecks",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResumeDateChecksOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "List Resume Date Checks",
         "tags": [
           "profile"
         ]
