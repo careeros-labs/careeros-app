@@ -14366,6 +14366,19 @@
       },
       "WarmContactOut": {
         "properties": {
+          "caution": {
+            "anyOf": [
+              {
+                "const": "non_solicitation",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "non_solicitation: the end client; a vendor agreement may forbid going around the vendor to it, so it is always listed last",
+            "title": "Caution"
+          },
           "firm": {
             "title": "Firm",
             "type": "string"

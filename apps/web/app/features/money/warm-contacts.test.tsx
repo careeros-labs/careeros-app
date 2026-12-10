@@ -36,6 +36,8 @@ describe("Line up your next contract", () => {
     expect(people.map((p) => p.textContent)).toEqual([
       "Arjun Staffing: Your vendor on this contract at Example Bank · last contact 20 Jan 2027",
       "Lakeside Talent: RTR signed 3 Mar 2026 for Example Air · last contact 3 Mar 2026",
+      "Careful: Example Bank: Your client on this contract. Check your vendor agreement's" +
+        " non-solicitation clause before contacting them directly. · last contact 20 Jan 2027",
     ]);
     fireEvent.click(within(box).getByRole("button", { name: "Copy a short note" }));
     expect(await within(box).findByText(/CareerOS sends nothing/)).toBeTruthy();

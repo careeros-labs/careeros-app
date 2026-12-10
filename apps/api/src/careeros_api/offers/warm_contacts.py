@@ -5,7 +5,7 @@ note and writes to each one themself."""
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
-from typing import Any, LiteralString
+from typing import Any, Literal, LiteralString
 from uuid import UUID
 
 from psycopg import AsyncConnection
@@ -25,11 +25,23 @@ _GOOD_STAGES = ["screening", "assessment", "interview", "offer", "negotiating", 
 _EVENT_WORDS = {"interview": "Interview", "offer": "Offer", "negotiating": "Offer"}
 
 
+Caution = Literal["non_solicitation"]
+_CLIENT_WHY = (
+    "Your client on this contract. Check your vendor agreement's non-solicitation clause before"
+    " contacting them directly."
+)
+
+
 class WarmContactOut(BaseModel):
     name: str | None = Field(description="A person, when one is known; null for a firm only")
     firm: str
     why: str = Field(description='For example "RTR signed 3 Mar 2026 for Example Bank"')
     last_contact: date | None
+    caution: Caution | None = Field(
+        default=None,
+        description="non_solicitation: the end client; a vendor agreement may forbid going"
+        " around the vendor to it, so it is always listed last",
+    )
 
 
 class WarmContactsOut(BaseModel):
@@ -49,6 +61,7 @@ class Lead:
     why: str
     at: datetime
     name: str | None = None
+    caution: Caution | None = None
 
 
 def _day(day: date) -> str:
@@ -117,7 +130,7 @@ async def from_contract(
 ) -> list[Lead]:
     """The client and the vendors of this contract: they know your work best."""
     client, at = contract["client"], contract["created_at"]
-    leads = [Lead(client, "Your client on this contract", at)] if client else []
+    leads = [Lead(client, _CLIENT_WHY, at, caution="non_solicitation")] if client else []
     return leads + [
         Lead(v, f"Your vendor on this contract at {client or 'the client'}", at)
         for v in contract["vendor_chain"]
@@ -131,13 +144,16 @@ _SOURCES: list[Source] = [from_rtrs, from_offers, from_contract]
 
 
 def pick(leads: list[Lead], avoid: set[str]) -> list[Lead]:
-    """One lead per firm (its most recent), none marked avoid, newest first, at most 10."""
+    """One lead per firm (its most recent), none marked avoid, newest first, at most 10. A lead
+    with a caution goes after every other one, and drops out first when there are more than 10."""
     best: dict[str, Lead] = {}
     for lead in leads:
         key = norm_company(lead.firm)
         if key and key not in avoid and (key not in best or lead.at > best[key].at):
             best[key] = lead
-    return sorted(best.values(), key=lambda x: (-x.at.timestamp(), x.firm))[:MOST]
+    return sorted(best.values(), key=lambda x: (x.caution is not None, -x.at.timestamp(), x.firm))[
+        :MOST
+    ]
 
 
 def note(name: str | None, end: date) -> str:
@@ -189,7 +205,9 @@ async def warm_contacts(
         ends_in_days=days,
         in_window=WINDOW_DAYS[0] <= days <= WINDOW_DAYS[1],
         items=[
-            WarmContactOut(name=x.name, firm=x.firm, why=x.why, last_contact=x.at.date())
+            WarmContactOut(
+                name=x.name, firm=x.firm, why=x.why, last_contact=x.at.date(), caution=x.caution
+            )
             for x in chosen
         ],
         note=note(me[0]["name"] if me else None, end),

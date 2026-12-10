@@ -4780,6 +4780,8 @@ export interface VersionListOut {
 }
 
 export interface WarmContactOut {
+  /** non_solicitation: the end client; a vendor agreement may forbid going around the vendor to it, so it is always listed last */
+  caution?: 'non_solicitation' | null;
   firm: string;
   last_contact: string | null;
   /** A person, when one is known; null for a firm only */

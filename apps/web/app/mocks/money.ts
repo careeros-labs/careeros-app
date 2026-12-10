@@ -181,6 +181,13 @@ export function moneyApi(start: OfferOut[] = [], startContracts: ContractOut[] =
       why: "RTR signed 3 Mar 2026 for Example Air",
       last_contact: "2026-03-03",
     },
+    {
+      name: null,
+      firm: "Example Bank",
+      why: "Your client on this contract. Check your vendor agreement's non-solicitation clause before contacting them directly.",
+      last_contact: "2027-01-20",
+      caution: "non_solicitation",
+    },
   ];
   const timesheets: TimesheetOut[] = [];
   const invoices: InvoiceOut[] = [];

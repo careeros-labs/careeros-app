@@ -92,8 +92,14 @@ async def test_f6_the_most_recent_positive_contact_comes_first(
         made = contract(client, 35, vendor_chain=["Prime Corp"])
         found = warm(client, made["id"])
     firms = [i["firm"] for i in found["items"]]
-    assert firms[2:] == ["Lakeside Talent", "Blue Talent", "Apex Staffing"]
-    assert set(firms[:2]) == {"Example Bank", "Prime Corp"}  # this contract, accepted last
+    # The contract's vendor is newest; the end client comes last although it is as new.
+    assert firms == [
+        "Prime Corp",
+        "Lakeside Talent",
+        "Blue Talent",
+        "Apex Staffing",
+        "Example Bank",
+    ]
     assert "Shady Staffing" not in firms  # marked avoid
     by_firm = {i["firm"]: i for i in found["items"]}
     assert by_firm["Blue Talent"]["why"] == "RTR signed 1 Jun 2026 for Example Shop"
@@ -101,6 +107,12 @@ async def test_f6_the_most_recent_positive_contact_comes_first(
     assert by_firm["Lakeside Talent"]["why"].startswith("Interview on ")
     assert by_firm["Lakeside Talent"]["why"].endswith(" for Example Air")
     assert by_firm["Apex Staffing"]["why"] == "RTR signed 3 Mar 2026 for QA"
+    assert by_firm["Example Bank"]["why"] == (
+        "Your client on this contract. Check your vendor agreement's non-solicitation clause"
+        " before contacting them directly."
+    )
+    assert by_firm["Example Bank"]["caution"] == "non_solicitation"
+    assert {by_firm[f]["caution"] for f in firms[:-1]} == {None}
 
 
 def test_f6_the_4_to_6_week_window() -> None:
@@ -129,6 +141,7 @@ def test_f6_never_more_than_10() -> None:
             log_rtr(client, vendor=f"Vendor {n}", title="Java")
         found = warm(client, contract(client, 30)["id"])
     assert len(found["items"]) == 10
+    assert "Example Bank" not in [i["firm"] for i in found["items"]]  # the client goes after
 
 
 def test_f6_only_my_own_vendors_are_listed() -> None:

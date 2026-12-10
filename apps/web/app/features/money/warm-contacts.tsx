@@ -37,6 +37,10 @@ function ContactList({ contractId }: { contractId: string }) {
         <ul className="list-disc pl-5 text-small">
           {items.map((p) => (
             <li key={p.firm}>
+              {/* The end client: a vendor agreement may forbid going around the vendor. */}
+              {p.caution === "non_solicitation" && (
+                <span className="font-medium text-warn">Careful: </span>
+              )}
               <bdi className="font-medium">{p.firm}</bdi>
               {p.name && (
                 <>
