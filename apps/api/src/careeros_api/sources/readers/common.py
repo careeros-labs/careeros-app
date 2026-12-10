@@ -57,6 +57,7 @@ class Reader:
     paged: PagedRead | None = None  # set when one GET cannot hold the board (Workday)
     reread_textless: bool = False  # stored jobs with no text are not "known", so read again
     same_host: bool = False  # a redirect to another site is refused (robots.txt covers one site)
+    known_open_only: bool = False  # the paged reader is told only the stored jobs still open
 
 
 def load_json(body: bytes) -> Any:

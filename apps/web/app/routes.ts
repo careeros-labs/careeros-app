@@ -40,6 +40,7 @@ export default [
       route("me", "routes/me.tsx"),
       route("me/status", "routes/me-status.tsx"),
       route("evidence", "routes/evidence.tsx"),
+      route("events", "routes/events.tsx"),
       route("settings", "routes/settings.tsx"),
       route("autopilot", "routes/autopilot.tsx"),
       // The other places share one placeholder page; the route id tells it which place to show.
