@@ -1,8 +1,9 @@
 """CO-PROF-09 with CO-FND-04: who the person gave their submit card to. Each copy, print or save
 for a named vendor is a `consents` row (no new table): grantee, which fields, when. The consent
 record is append-only (CO-PRIV-01: the app may never change a row), so withdrawing adds a second
-row that names the share it withdraws. After 14 days with no share and no "still looking" answer,
-sharing waits for that answer (LinkedIn likewise drops a stale "Open to Work")."""
+row that names the share it withdraws. After 14 days with no activity in CareerOS (no other session
+used, no share, no "still looking" answer), sharing waits for that answer (LinkedIn likewise drops
+a stale "Open to Work"); see still_looking_due."""
 
 from datetime import timedelta
 from typing import Any, cast
