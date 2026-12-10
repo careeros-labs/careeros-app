@@ -1,11 +1,15 @@
 import type { MailStatusOut, MeOut, UsageOut } from "@careeros/api-client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render } from "@testing-library/react";
+import { cleanup, configure, render } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
 import type { ComponentType } from "react";
 import { createRoutesStub, useLocation } from "react-router";
 import { afterAll, afterEach, beforeAll } from "vitest";
+
+// Several builders run their checks on one Mac at once; a screen that needs two or three answers
+// can then take more than the default 1 s to appear. A missing element still fails, after 3 s.
+configure({ asyncUtilTimeout: 3000 });
 
 // Fake API for screen tests: Ravi is signed in; each test adds the handlers it needs. Fictional data only.
 const ravi: MeOut = {
