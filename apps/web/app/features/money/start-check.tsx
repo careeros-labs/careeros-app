@@ -118,7 +118,7 @@ export function StartCheck({ contractId }: { contractId: string }) {
             {vendors.length === 1 ? "this vendor" : `these ${vendors.length} vendors`} answered you
             most recently.
           </p>
-          <ul className="list-disc pl-5">
+          <ul className="list-disc pl-5 *:py-1">
             {vendors.map((v) => (
               <li key={v.firm}>
                 <Link

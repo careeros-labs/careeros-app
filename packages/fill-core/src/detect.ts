@@ -1,4 +1,5 @@
 import type { ProfileKey } from "./profile";
+import { SITE_NOTES, type Ats } from "./site-notes";
 
 /** One question on a form, described without the DOM. */
 export type FormField = {
@@ -99,7 +100,42 @@ export function normalise(text: string): string {
     .trim();
 }
 
-export function detectField(field: FormField): Detection {
+/**
+ * What the page is: its ATS, the questions this person confirmed there, and the ones 10+ other
+ * people confirmed (`shared`: only "Check", since "Sure" is for the person's own data).
+ */
+export type DetectContext = { ats?: Ats | null; confirmed?: QuestionMap; shared?: QuestionMap };
+
+/**
+ * The shared map (CO-APP-14): (ats, field path, hash of the question's words) → an answer key,
+ * saved once a person confirms it. It holds keys only, never an answer.
+ */
+export type QuestionMap = ReadonlyMap<string, ProfileKey>;
+
+// FNV-1a, 32 bits: the same few lines give the same hash on the server.
+function fnv1a(text: string): string {
+  let hash = 0x811c9dc5;
+  for (const byte of new TextEncoder().encode(text)) {
+    hash ^= byte;
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return hash.toString(16).padStart(8, "0");
+}
+
+/** "lever|q_17|9f3a…": the ATS, the field's name (or id), and a hash of its normalised words. */
+export function questionKey(ats: Ats, field: FormField): string {
+  const words = normalise(
+    [field.label, field.ariaLabel, field.nearbyText].filter(Boolean).join(" "),
+  );
+  return `${ats}|${field.name ?? field.id ?? ""}|${fnv1a(words)}`;
+}
+
+/**
+ * The ladder: safety blocks first, always; then a question this person confirmed; then the ATS
+ * template; then autocomplete; then rules on the label, then on name, id and placeholder; and
+ * last other people's mapping (Check).
+ */
+export function detectField(field: FormField, context: DetectContext = {}): Detection {
   const seen = [field.label, field.ariaLabel, field.nearbyText];
   const hidden = [field.name, field.id, field.placeholder];
   const all = normalise([...seen, ...hidden].filter(Boolean).join(" "));
@@ -120,6 +156,15 @@ export function detectField(field: FormField): Detection {
   if (field.type === "checkbox") return { kind: "blocked", reason: "Always ask me: tick boxes" };
   if (SOMEONE_ELSE.test(all)) return { kind: "unknown" };
 
+  const question = context.ats ? questionKey(context.ats, field) : null;
+  if (context.ats && question) {
+    const mapped = context.confirmed?.get(question);
+    if (mapped) return { kind: "profile", key: mapped, confidence: "Sure" };
+    const name = field.name ?? "";
+    const template = SITE_NOTES[context.ats].fields.find((f) => f.name.test(name));
+    if (template) return { kind: "profile", key: template.key, confidence: "Sure" };
+  }
+
   const found = (rule: Rule): Detection => ({
     kind: "profile",
     key: rule.key,
@@ -138,5 +183,8 @@ export function detectField(field: FormField): Detection {
     const rule = text && usable.find((r) => r.text.test(normalise(text)));
     if (rule) return { kind: "profile", key: rule.key, confidence: "Check" };
   }
+  // Last: other people's mapping, only when the page itself gives no answer.
+  const shared = question ? context.shared?.get(question) : undefined;
+  if (shared) return { kind: "profile", key: shared, confidence: "Check" };
   return { kind: "unknown" };
 }

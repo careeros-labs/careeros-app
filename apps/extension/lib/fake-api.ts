@@ -38,6 +38,7 @@ export function fakeApi() {
     // Forced answers for the next capture requests, before the normal ones.
     captureAnswers: [] as Response[],
     snapshotAnswers: [] as Response[],
+    questionMapAnswers: [] as Response[],
     // Forced answers for the next refresh requests; like the real server, they leave the token unused.
     refreshAnswers: [] as Response[],
     // What the sign-in window hands back.
@@ -145,6 +146,12 @@ export function fakeApi() {
         if (!signedIn) return new Response(null, { status: 401 });
         return Response.json(MEERA_SNAPSHOT, { headers: { "Cache-Control": "no-store" } });
       }
+      if (path.startsWith("/api/v1/fill/question-map?")) {
+        const forced = api.questionMapAnswers.shift();
+        if (forced) return forced;
+        if (!signedIn) return new Response(null, { status: 401 });
+        return Response.json(QUESTION_MAP);
+      }
       if (path === "/api/v1/applications" && init.method === "POST") {
         if (!signedIn) return new Response(null, { status: 401 });
         if (fieldsOf(json).get("job_id") !== "job-1") return problem(404, "not_found");
@@ -217,6 +224,22 @@ export function fakeApi() {
 }
 
 /** A fill snapshot as the API sends it: every field may be null; nothing about work status. */
+/** GET /api/v1/fill/question-map: yours first, then what 10+ people confirmed. Keys, never answers. */
+export const QUESTION_MAP = {
+  items: [
+    { field_path: "q_17", question_hash: "0a1b2c3d", answer_key: "firstName", source: "you" },
+    { field_path: "q_17", question_hash: "0a1b2c3d", answer_key: "lastName", source: "people" },
+    {
+      field_path: "q_18",
+      question_hash: "11112222",
+      answer_key: "notice_period",
+      source: "people",
+    },
+    { field_path: "q_19", question_hash: "Meera Iyer", answer_key: "email", source: "people" },
+    { field_path: "q_20", question_hash: "33334444", answer_key: "city", source: "people" },
+  ],
+};
+
 export const MEERA_SNAPSHOT = {
   first_name: "Meera",
   last_name: "Iyer",

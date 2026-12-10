@@ -89,10 +89,16 @@ async def set_locale(
 
 async def get_user(
     conn: AsyncConnection, user_id: UUID
-) -> tuple[UUID, str, str | None, str] | None:
-    cur = await conn.execute("SELECT id, email, name, role FROM users WHERE id = %s", (user_id,))
+) -> tuple[UUID, str, str | None, str, str | None] | None:
+    cur = await conn.execute(
+        "SELECT id, email, name, role, time_zone FROM users WHERE id = %s", (user_id,)
+    )
     row = await cur.fetchone()
-    return (row[0], row[1], row[2], row[3]) if row else None
+    return (row[0], row[1], row[2], row[3], row[4]) if row else None
+
+
+async def set_time_zone(conn: AsyncConnection, user_id: UUID, zone: str | None) -> None:
+    await conn.execute("UPDATE users SET time_zone = %s WHERE id = %s", (zone, user_id))
 
 
 async def has_accepted(conn: AsyncConnection, user_id: UUID, terms: str, privacy: str) -> bool:

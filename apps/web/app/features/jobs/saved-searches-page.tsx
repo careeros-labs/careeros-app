@@ -185,7 +185,7 @@ export function SavedSearchesPage() {
           </Link>
         </div>
       ) : (
-        <ul className="flex max-w-3xl flex-col gap-3">
+        <ul className="flex flex-col gap-3">
           {searches.data.map((search) => (
             <SavedSearchRow
               key={search.id}

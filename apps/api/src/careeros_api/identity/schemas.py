@@ -3,6 +3,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, StringConstraints, field_validator
 
+from careeros_api.platform.clock import TimeZone
+
 EmailText = Annotated[
     str,
     StringConstraints(
@@ -44,10 +46,20 @@ class MeOut(BaseModel):
     # True until the person accepts the current terms and privacy notice; most routes answer 403
     # acceptance_required until then.
     needs_acceptance: bool
+    # The person's IANA time zone, such as America/Chicago; null until they set one (days then
+    # count in UTC).
+    timezone: str | None
     # CO-FND-13: how numbers and money are written for the person, and the currency they think in.
     # Plain strings here, so a value added later never breaks an older app.
     locale: str
     currency: str
+
+
+class MeUpdateIn(BaseModel):
+    """Only the time zone for now; null clears it."""
+
+    model_config = ConfigDict(extra="forbid")
+    timezone: TimeZone | None
 
 
 # The values the web can format today; the database keeps only their shape.
@@ -55,7 +67,7 @@ Locale = Literal["en-US", "en-IN", "en-CA", "en-GB"]
 Currency = Literal["USD", "INR", "CAD", "GBP", "EUR"]
 
 
-class MeUpdateIn(BaseModel):
+class MeLocaleIn(BaseModel):
     """Leave a field out to keep it; null is refused."""
 
     model_config = ConfigDict(extra="forbid")

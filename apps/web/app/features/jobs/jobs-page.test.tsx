@@ -403,4 +403,68 @@ describe("New since your last visit", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Filters/ }));
     expect(screen.getByRole("button", { name: "Newest first" }).textContent).toBe("Newest first");
   });
+
+  it("v3_table_view_shows_the_deal_table_and_keeps_it_in_the_address", async () => {
+    searchReturns(searchPage(JOBS));
+    openJobs("/jobs");
+    await waitFor(() => expect(rows()).toHaveLength(3));
+    fireEvent.click(screen.getByRole("button", { name: "Table" }));
+    expect(address()).toBe("/jobs?view=table");
+    const table = await screen.findByRole("table");
+    expect(within(table).getAllByRole("row")).toHaveLength(4); // header + 3 jobs
+    expect(within(table).getByRole("checkbox", { name: `Select ${acme.title}` })).toBeTruthy();
+  });
+
+  it("v3_a_table_row_opens_its_deal_sheet_and_esc_closes_it", async () => {
+    searchReturns(searchPage(JOBS));
+    openJobs("/jobs?view=table");
+    const table = await screen.findByRole("table");
+    fireEvent.click(within(table).getByRole("button", { name: `Open ${acme.title}` }));
+    const sheet = await screen.findByRole("complementary", { name: "Deal sheet" });
+    expect(within(sheet).getByRole("heading", { name: acme.title })).toBeTruthy();
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    await waitFor(() =>
+      expect(screen.queryByRole("complementary", { name: "Deal sheet" })).toBeNull(),
+    );
+  });
+
+  it("v3_compact_density_is_kept_in_the_address_and_tightens_the_table", async () => {
+    searchReturns(searchPage(JOBS));
+    openJobs("/jobs?view=table");
+    const table = await screen.findByRole("table");
+    expect(within(table).getByText("Example Bank")).toBeTruthy(); // roomy: the end client line
+    fireEvent.click(screen.getByRole("button", { name: "Compact" }));
+    expect(address()).toBe("/jobs?view=table&density=compact");
+    await waitFor(() => expect(within(table).queryByText("Example Bank")).toBeNull());
+    expect(screen.getByRole("button", { name: "Compact" }).getAttribute("aria-pressed")).toBe(
+      "true",
+    );
+  });
+
+  it("v3_v_switches_between_cards_and_table_but_not_while_typing", async () => {
+    searchReturns(searchPage(JOBS));
+    openJobs("/jobs");
+    await waitFor(() => expect(rows()).toHaveLength(3));
+    fireEvent.keyDown(screen.getByRole("searchbox"), { key: "v" });
+    expect(address()).toBe("/jobs");
+    fireEvent.keyDown(document.body, { key: "v" });
+    expect(address()).toBe("/jobs?view=table");
+    fireEvent.keyDown(document.body, { key: "v" });
+    expect(address()).toBe("/jobs?view=cards");
+  });
+
+  it("v3_a_phone_shows_cards_even_when_the_table_was_chosen", async () => {
+    const real = window.matchMedia;
+    window.matchMedia = (query: string) =>
+      Object.defineProperty(real.call(window, query), "matches", { value: false });
+    try {
+      searchReturns(searchPage(JOBS));
+      openJobs("/jobs?view=table");
+      // A wide table does not fit a phone (design v3): the same jobs as cards.
+      expect(await screen.findAllByRole("article")).toHaveLength(3);
+      expect(screen.queryByRole("table")).toBeNull();
+    } finally {
+      window.matchMedia = real;
+    }
+  });
 });
