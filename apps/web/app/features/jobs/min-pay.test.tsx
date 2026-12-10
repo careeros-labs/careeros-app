@@ -56,4 +56,14 @@ describe("Minimum pay", () => {
     openJobs("/jobs?min_rate=145600&min_rate_unit=year");
     expect(await screen.findByText(/Hiding 1 job below \$145,600\/yr/)).toBeTruthy();
   });
+
+  it("says at least N when the list is cut at 1,000 matches, so the count is a lower bound", async () => {
+    server.use(
+      http.get("/api/v1/jobs/search", () =>
+        HttpResponse.json({ ...searchPage(JOBS), approx_total: 1000, hidden_below_floor: 40 }),
+      ),
+    );
+    openJobs("/jobs?min_rate=70");
+    expect(await screen.findByText(/Hiding at least 40 jobs below \$70\/hr/)).toBeTruthy();
+  });
 });

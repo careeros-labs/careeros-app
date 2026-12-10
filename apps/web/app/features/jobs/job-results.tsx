@@ -81,7 +81,9 @@ export function JobResults({
   // Only stated pay below the floor hides a job; "pay not stated" jobs are never counted here.
   const hiddenLine = hidden > 0 && filters.min_rate && (
     <p className="text-small text-muted">
-      Hiding {hidden >= 1000 ? "1,000 or more" : hidden} {hidden === 1 ? "job" : "jobs"} below{" "}
+      {/* 1,000 matches is the cap: the count then covers only the newest 1,000, a lower bound. */}
+      Hiding {total >= 1000 ? "at least " : ""}
+      {hidden} {hidden === 1 ? "job" : "jobs"} below{" "}
       {rateText(filters.min_rate, filters.min_rate_unit)} ·{" "}
       <button type="button" onClick={onShowBelow} className="font-medium text-primary underline">
         Show them
