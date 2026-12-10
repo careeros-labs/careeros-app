@@ -118,4 +118,45 @@ describe("Resumes", () => {
     expect(await screen.findByText("ravi-resume.pdf")).toBeTruthy();
     expect(screen.queryByText("Loading your resumes…")).toBeNull();
   });
+
+  it("warns calmly about hidden text on its file and lists both date ranges", async () => {
+    const resume = makeResume();
+    resumesAre([
+      resume,
+      makeResume({ id: "0193b0a0-0000-7000-8000-0000000000e3", filename: "ravi-old.pdf" }),
+    ]);
+    server.use(
+      http.get("/api/v1/resumes/warnings", () =>
+        HttpResponse.json([
+          {
+            kind: "hidden_text",
+            resume_id: resume.id,
+            message: "4 words in white text in 'Skills': \"Kubernetes Terraform\"",
+          },
+          {
+            kind: "dates_differ",
+            resume_id: null,
+            message:
+              "Example Bank: 2021 - 2024 in 'ravi-resume.pdf', 2020 - 2024 in 'ravi-old.pdf'.",
+          },
+        ]),
+      ),
+    );
+    open();
+
+    const item = (await screen.findByText("ravi-resume.pdf")).closest("li");
+    expect(item).toBeTruthy();
+    expect(
+      await within(item as HTMLElement).findByText(
+        "Hidden text found: recruiters and screening tools treat this as a red flag. Remove it in your file and upload again.",
+      ),
+    ).toBeTruthy();
+    expect(within(item as HTMLElement).getByText(/4 words in white text in 'Skills'/)).toBeTruthy();
+    const old = screen.getByText("ravi-old.pdf").closest("li") as HTMLElement;
+    expect(within(old).queryByText(/Hidden text found/)).toBeNull();
+    expect(
+      screen.getByText(/2021 - 2024 in 'ravi-resume.pdf', 2020 - 2024 in 'ravi-old.pdf'/),
+    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /dismiss/i })).toBeNull();
+  });
 });

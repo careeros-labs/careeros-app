@@ -97,6 +97,14 @@ class ResumeOut(BaseModel):
     already_uploaded: bool = False  # the same file was uploaded before; this is that earlier copy
 
 
+class ResumeWarning(BaseModel):
+    """Something in the person's own files a recruiter may read as dishonest. Only a warning."""
+
+    kind: Literal["hidden_text", "dates_differ"]
+    resume_id: UUID | None  # the upload it is about; null when it compares two files
+    message: str
+
+
 class ResumeLine(BaseModel):
     n: int
     text: str
