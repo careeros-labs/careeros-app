@@ -1,11 +1,13 @@
-from typing import Annotated
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Query, Request
 
 from careeros_api.identity import Principal, signed_in
+from careeros_api.insights import compare as comparison
 from careeros_api.insights import metrics, service, signals, whatif
 from careeros_api.insights.dictionary import DICTIONARY
 from careeros_api.insights.schemas import (
+    CompareOut,
     InsightsOut,
     MetricDefOut,
     MetricDictionaryOut,
@@ -72,3 +74,18 @@ async def get_metrics(
     applications you sent in the last 7, 30 or 90 days. Each number is defined in the metric
     dictionary and follows its small-number rule."""
     return await metrics.metrics(request.app.state.pool, who, int(days))
+
+
+@router.get("/compare", operation_id="compareInsights")
+async def compare_insights(
+    request: Request,
+    who: Annotated[Principal, Depends(signed_in)],
+    by: Literal["source", "resume"],
+    a: Annotated[str, Query(min_length=1, max_length=200)],
+    b: Annotated[str, Query(min_length=1, max_length=200)],
+    days: Period = Period.quarter,
+) -> CompareOut:
+    """Source A against source B (a board name such as greenhouse), or resume A against resume B (a
+    file name, or "not recorded"), on the reply rate. Only when each side has 20 applications; a
+    winner only at P(A better) of 0.9 or more."""
+    return await comparison.compare(request.app.state.pool, who, by, a, b, int(days))

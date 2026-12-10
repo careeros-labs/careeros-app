@@ -185,3 +185,22 @@ class MetricsOut(BaseModel):
     interviews_per_week: list[WeekInterviews]
     by_resume: list[ResumeGroup]
     vendor_reply_speed: list[VendorSpeed]
+
+
+class CompareSide(BaseModel):
+    key: str
+    applied: int
+    reply: Rate
+
+
+class CompareOut(BaseModel):
+    """Two sources, or two resumes, side by side on the reply rate. Each side needs 20 applications.
+    p_a_better is the chance A's true reply rate is higher, from a Beta(1+replies, 1+silent) model
+    of each side; a winner is named only at 0.9 or more (0.1 or less for B)."""
+
+    by: Literal["source", "resume"]
+    days: int
+    a: CompareSide
+    b: CompareSide
+    p_a_better: float | None = Field(description="Null until both sides have 20 applications")
+    verdict: Literal["a_better", "b_better", "no_clear_winner", "not_enough_data"]

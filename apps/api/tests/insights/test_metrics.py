@@ -6,6 +6,7 @@ from typing import Any
 from uuid import UUID, uuid7
 
 import psycopg
+import pytest
 from fastapi.testclient import TestClient
 
 from careeros_api.insights.dictionary import DICTIONARY
@@ -46,7 +47,7 @@ def get(client: TestClient, path: str = METRICS, days: int = 90) -> dict[str, An
     return body
 
 
-def test_co_met_01_dictionary_defines_every_number() -> None:
+def test_co_met_01_dictionary_defines_every_number(admin_db: str) -> None:
     with signed_in_client(new_email()) as client:
         body = get(client, f"{METRICS}/dictionary")
     metrics = {m["key"]: m for m in body["metrics"]}
@@ -68,7 +69,7 @@ def test_co_met_01_dictionary_defines_every_number() -> None:
     assert "thank you for applying" in metrics["reply"]["definition"]
 
 
-def test_co_met_01_dictionary_needs_sign_in() -> None:
+def test_co_met_01_dictionary_needs_sign_in(admin_db: str) -> None:
     with signed_in_client(new_email()) as client:
         client.cookies.clear()
         assert client.get(f"{METRICS}/dictionary").status_code == 401
@@ -268,3 +269,79 @@ def test_co_met_07_a_teammates_vendor_is_never_counted(admin_db: str) -> None:
             )
             seed_vendor(conn, (member[0], who[1]), "Sam Staffing", 5)
         assert get(client)["vendor_reply_speed"] == []
+
+
+def seed_group(
+    conn: psycopg.Connection[Any], who: tuple[UUID, UUID], source: str, replied: int, n: int
+) -> None:
+    """n applications from `source`, sent 40 days ago, `replied` of them with a rejection."""
+    for i in range(n):
+        path: Path = [("rejected", day(3))] if i < replied else []
+        add(conn, who, day(-1), [("applied", APPLY), *path], source)
+
+
+def compare(client: TestClient, by: str, a: str, b: str) -> dict[str, Any]:
+    response = client.get(f"{INSIGHTS}/compare", params={"by": by, "a": a, "b": b, "days": 90})
+    assert response.status_code == 200, response.text
+    body: dict[str, Any] = response.json()
+    return body
+
+
+def test_co_met_04_a_winner_needs_20_each_and_p_of_0_9(admin_db: str) -> None:
+    email = new_email()
+    with signed_in_client(email) as client:
+        with psycopg.connect(admin_db, autocommit=True) as conn:
+            who = owner(conn, email)
+            seed_group(conn, who, "greenhouse", 15, 20)
+            seed_group(conn, who, "lever", 4, 20)
+            seed_group(conn, who, "ashby", 13, 20)
+            seed_group(conn, who, "smallco", 3, 19)
+        clear = compare(client, "source", "greenhouse", "lever")
+        flipped = compare(client, "source", "lever", "greenhouse")
+        close = compare(client, "source", "greenhouse", "ashby")
+        thin = compare(client, "source", "greenhouse", "smallco")
+        same_rate = compare(client, "source", "lever", "lever")
+    assert clear["verdict"] == "a_better"
+    assert clear["p_a_better"] > 0.99
+    assert flipped["verdict"] == "b_better"
+    assert abs(flipped["p_a_better"] - (1 - clear["p_a_better"])) < 1e-9
+    assert counts(clear["a"]["reply"]) == (15, 20)
+    assert clear["a"]["reply"]["text"] == "15 of 20 (53-89%)"
+    assert close["verdict"] == "no_clear_winner"
+    assert 0.9 > close["p_a_better"] > 0.1
+    # 19 cases is one short: no probability, no winner.
+    assert thin["verdict"] == "not_enough_data"
+    assert thin["p_a_better"] is None
+    assert thin["b"]["applied"] == 19
+    assert same_rate["p_a_better"] == pytest.approx(0.5)
+
+
+def test_co_met_04_compares_resumes_and_never_a_teammates_data(admin_db: str) -> None:
+    email = new_email()
+    with signed_in_client(email) as client:
+        with psycopg.connect(admin_db, autocommit=True) as conn:
+            who = owner(conn, email)
+            member = conn.execute(
+                "INSERT INTO users (email, name) VALUES (%s, 'Sam') RETURNING id", (new_email(),)
+            ).fetchone()
+            assert member is not None
+            conn.execute(
+                "INSERT INTO memberships (workspace_id, user_id, role) VALUES (%s, %s, 'member')",
+                (who[1], member[0]),
+            )
+            seed_group(conn, (member[0], who[1]), "greenhouse", 20, 20)
+            for _ in range(20):
+                add(conn, who, day(-1), [("applied", APPLY)], "ashby")
+                add_resume_document(conn, who, "resume-a.docx", "sent")
+        body = compare(client, "resume", "resume-a.docx", "not recorded")
+        none = compare(client, "source", "greenhouse", "lever")
+    assert (body["a"]["applied"], body["b"]["applied"]) == (20, 0)
+    assert body["verdict"] == "not_enough_data"
+    assert none["a"]["applied"] == 0
+
+
+def test_co_met_04_needs_two_different_sides(admin_db: str) -> None:
+    with signed_in_client(new_email()) as client:
+        bad = client.get(f"{INSIGHTS}/compare", params={"by": "color", "a": "x", "b": "y"})
+        missing = client.get(f"{INSIGHTS}/compare", params={"by": "source", "a": "x"})
+    assert bad.status_code == missing.status_code == 422
