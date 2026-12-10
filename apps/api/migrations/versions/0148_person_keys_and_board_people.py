@@ -17,8 +17,11 @@ SQL = """
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '60s';
 
+-- calls is a small, new table (0135) and lock_timeout is 5 s, so a plain index build is safe.
+-- squawk-ignore require-concurrent-index-creation
 CREATE UNIQUE INDEX calls_person_idempotency_key ON calls (workspace_id, user_id, idempotency_key)
   WHERE idempotency_key IS NOT NULL;
+-- squawk-ignore require-concurrent-index-deletion
 DROP INDEX calls_idempotency_key;
 
 -- careeros_admin owns the function (0133), so only it may replace it; the owner role may act as it.
