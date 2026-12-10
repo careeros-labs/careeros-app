@@ -102,3 +102,15 @@ def test_removing_or_changing_the_status_deletes_every_version_of_the_dates(
         assert client.put(PREFS.format(pid), json={}).status_code == 200
         with psycopg.connect(admin_db) as conn:
             assert conn.execute(sql, (pid, keys)).fetchall() == []
+
+
+def test_a_last_work_day_after_today_is_refused(world: World) -> None:
+    tomorrow = (datetime.now(UTC).date() + timedelta(days=1)).isoformat()
+    with signed_in_client(f"h1b-{uuid7().hex[-10:]}@example.com") as client:
+        pid = new_profile(client)
+        body = {"work_status": "h1b", "work_status_consent": True, "h1b_last_work_day": tomorrow}
+        refused = client.put(PREFS.format(pid), json=body)
+        assert refused.status_code == 422
+        assert "h1b_last_work_day" in refused.text
+        body["h1b_last_work_day"] = datetime.now(UTC).date().isoformat()
+        assert client.put(PREFS.format(pid), json=body).status_code == 200

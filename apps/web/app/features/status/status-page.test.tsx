@@ -124,6 +124,34 @@ describe("Work permit dates", () => {
     expect(card.querySelector(".text-danger")).toBeNull();
   });
 
+  it("says it calmly when the I-94 date came first, and on the last day", async () => {
+    const base = {
+      last_work_day: "2026-12-01",
+      i94_end: "2026-12-20",
+      ends_on: "2026-12-20",
+      total_days: 19,
+      days_used: 19,
+      days_left: 0,
+      ended: true,
+      note: "n",
+      source: "s",
+    };
+    fake([], { h1b_grace: base });
+    const view = open();
+    const card = await screen.findByRole("article", { name: "H-1B grace period" });
+    expect(card.textContent).toContain(
+      "Your grace period ended 20 Dec 2026 (your I-94 date came first)",
+    );
+    expect(card.textContent).not.toContain("The 60 days ended");
+    view.unmount();
+
+    fake([], { h1b_grace: { ...base, ended: false, i94_end: null, total_days: 60 } });
+    open();
+    expect(
+      (await screen.findByRole("article", { name: "H-1B grace period" })).textContent,
+    ).toContain("Last day today");
+  });
+
   it("stores a date only after the box is ticked", async () => {
     const sent = fake([]);
     open();

@@ -15,6 +15,7 @@ import { focusOnOpen, useAskFirst } from "../../lib/focus-later";
 import { LoadError } from "../../lib/load-error";
 import { PageHeader } from "../../shell/page-header";
 import { dateText } from "../money/words";
+import { graceWords } from "./h1b-grace-line";
 import { OptCounterCard, OptCounterForm } from "./opt-counter";
 
 const KINDS: Record<StatusClock["kind"], string> = {
@@ -84,9 +85,8 @@ function GraceCard({ grace }: { grace: H1bGraceOut }) {
         H-1B grace period
       </h3>
       <p className="font-medium">
-        {grace.ended
-          ? `The 60 days ended ${dateText(grace.ends_on)}. Talk to an immigration lawyer about what comes next.`
-          : `${grace.days_left} of ${grace.total_days} days left · ends ${dateText(grace.ends_on)}`}
+        {graceWords(grace)}
+        {grace.ended && ". Talk to an immigration lawyer about what comes next."}
       </p>
       <p className="text-small text-muted">
         {grace.note} Source: {grace.source}

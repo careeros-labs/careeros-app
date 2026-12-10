@@ -8,7 +8,7 @@ removing the work status removes every earlier version of both. Nothing is dropp
 from alembic import op
 
 revision = "0144"
-down_revision = "0129"
+down_revision = "0141"
 
 SQL = """
 SET LOCAL lock_timeout = '5s';

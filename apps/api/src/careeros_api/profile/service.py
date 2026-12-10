@@ -125,6 +125,9 @@ async def put_preferences(
     that withdrawing the work status deletes every earlier status and consent version."""
     if wanted.work_status is not None and not wanted.work_status_consent:
         raise ConsentRequiredError(field="work_status_consent")
+    # "Today" is the UTC date, like the other clocks.
+    if wanted.h1b_last_work_day and wanted.h1b_last_work_day > datetime.now(UTC).date():
+        raise AnswerNotValidError("h1b_last_work_day", "Last day of work is in the future")
     new_values = wanted.model_dump(mode="json")
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         owner = await repo.profile_owner(conn, who.workspace_id, profile_id)

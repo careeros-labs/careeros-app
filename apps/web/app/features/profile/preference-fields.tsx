@@ -243,6 +243,8 @@ export function RateFloorsField({ draft, errors, onChange }: FieldProps) {
   );
 }
 
+const todayIso = () => new Date().toISOString().slice(0, 10); // UTC, like the API
+
 export function WorkStatusField({
   draft,
   errors,
@@ -293,6 +295,7 @@ export function WorkStatusField({
             Your last day of work
             <input
               type="date"
+              max={todayIso()}
               value={draft.h1b_last_work_day ?? ""}
               onChange={(e) => onChange({ h1b_last_work_day: e.target.value || null })}
               className="min-h-9 w-fit rounded-full border border-line-strong bg-surface px-3"
