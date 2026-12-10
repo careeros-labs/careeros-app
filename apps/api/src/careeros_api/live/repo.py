@@ -1,6 +1,7 @@
 """SQL for live events. publish runs as careeros_app in the writer's own transaction; the
 relay's two functions run as careeros_relay."""
 
+import re
 from datetime import timedelta
 from typing import Any
 from uuid import UUID
@@ -13,6 +14,8 @@ from psycopg.types.json import Jsonb
 CHANNEL = sql.Identifier("careeros_events")
 KEEP = timedelta(days=7)
 RELAY_BATCH = 1000
+# A key, or a value that is a word such as a state or kind; anything longer could be someone's text.
+_WORD = re.compile(r"[a-z_.]{1,32}")
 
 
 async def publish(
@@ -25,10 +28,31 @@ async def publish(
     ids and counts; pages then ask GET /notifications again, so the stream never becomes a second
     place the items come from.
     """
+    _only_ids_and_words(data)
     await conn.execute(
         "INSERT INTO live_events (workspace_id, user_id, type, data) VALUES (%s, %s, %s, %s)",
         (workspace_id, user_id, kind, Jsonb(data)),
     )
+
+
+def _only_ids_and_words(data: dict[str, Any]) -> None:
+    """Raises unless every value is an id, a whole number, a yes/no or a short lower-case word,
+    so no personal text can ever reach the outbox."""
+    for key, value in data.items():
+        if not (isinstance(key, str) and _WORD.fullmatch(key) and _is_id_or_word(value)):
+            raise ValueError("live event data may hold only ids, numbers and short words")
+
+
+def _is_id_or_word(value: Any) -> bool:
+    if isinstance(value, bool | int):
+        return True
+    if not isinstance(value, str):
+        return False
+    try:
+        UUID(value)
+    except ValueError:
+        return _WORD.fullmatch(value) is not None
+    return True
 
 
 async def newest(conn: AsyncConnection, user_id: UUID) -> int:

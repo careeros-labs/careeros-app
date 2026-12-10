@@ -309,3 +309,27 @@ async def test_co_api_03_the_relay_numbers_new_events_and_forgets_them_after_7_d
     assert forgotten >= 1
     assert left == (0,)
     assert unnumbered == (0,)
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        {"note": "Ravi Kumar, Data Engineer at Example Bank"},
+        {"state": "Succeeded"},
+        {"state": "a" * 33},
+        {"pay": 82.5},
+        {"ids": [str(uuid7())]},
+        {"job": {"id": str(uuid7())}},
+        {"Company Name": "x"},
+    ],
+    ids=["text", "capitals", "long-word", "float", "list", "nested", "key"],
+)
+async def test_co_api_03_publish_refuses_anything_but_ids_counts_and_short_words(
+    app_pool: AsyncConnectionPool, world: World, data: dict[str, Any]
+) -> None:
+    ravi = world.ravi
+    async with scoped_tx(app_pool, user_id=ravi.user_id, workspace_id=ravi.workspace_id) as conn:
+        with pytest.raises(ValueError, match="live event data"):
+            await live.publish(conn, ravi.workspace_id, ravi.user_id, "task.done", data)
+        fine = {"task_id": str(uuid7()), "state": "succeeded", "count": 3, "first": True}
+        await live.publish(conn, ravi.workspace_id, ravi.user_id, "task.done", fine)

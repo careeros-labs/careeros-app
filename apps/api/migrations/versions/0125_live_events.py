@@ -5,6 +5,8 @@ The code that changes data writes a row in the same transaction (seq empty). One
 processes read rows with a bigger seq for the people they hold open. seq, not the row's id, is the
 stream position: an id follows the insert time, so a row that commits late could be skipped.
 Rows are kept 7 days for replay; history lives in action_events, never here.
+seq is one counter for everybody, so the gaps between a person's own ids show roughly how many
+events all people get; accepted for now (no one's ids or content can be read from it).
 """
 
 from alembic import op
