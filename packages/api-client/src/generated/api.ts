@@ -5797,6 +5797,24 @@ export interface SourceUpdateIn {
   tier?: SourceUpdateInTier;
 }
 
+/**
+ * How far reading the public job boards has got. Counts only: no board, company or job.
+ */
+export interface SourcesSummary {
+  /** Job boards we read (paused ones left out) */
+  boards: number;
+  /** True while some board was never read: an empty search may fill up soon */
+  collecting: boolean;
+  /** Of those, whose last read failed */
+  failing: number;
+  /** The newest good read of any board */
+  last_read_at: string | null;
+  /** Of those, read at least once, well or not */
+  read: number;
+  /** Of those, never read yet */
+  waiting: number;
+}
+
 export type StartCheckStepOutKey = typeof StartCheckStepOutKey[keyof typeof StartCheckStepOutKey];
 
 
@@ -29695,6 +29713,125 @@ export function useListSources<TData = Awaited<ReturnType<typeof listSources>>, 
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getListSourcesQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetSourcesSummaryUrl = () => {
+
+
+
+
+  return `/api/v1/sources/summary`
+}
+
+/**
+ * How far reading the job boards has got, in a few counts: cheap enough to ask again every
+ * few seconds while `collecting` is true, so the Jobs page can say "still collecting jobs".
+ * @summary Get Sources Summary
+ */
+export const getSourcesSummary = async ( options?: Parameters<typeof apiFetch>[1]): Promise<SourcesSummary> => {
+
+  return apiFetch<SourcesSummary>(getGetSourcesSummaryUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetSourcesSummaryQueryKey = () => {
+    return [
+    `/api/v1/sources/summary`
+    ] as const;
+    }
+
+
+export const getGetSourcesSummaryQueryOptions = <TData = Awaited<ReturnType<typeof getSourcesSummary>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSourcesSummary>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetSourcesSummaryQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSourcesSummary>>> = ({ signal }) => getSourcesSummary({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSourcesSummary>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetSourcesSummaryQueryResult = NonNullable<Awaited<ReturnType<typeof getSourcesSummary>>>
+export type GetSourcesSummaryQueryError = ErrorOut
+
+
+/**
+ * How far reading the job boards has got, in a few counts: cheap enough to ask again every
+ * few seconds while `collecting` is true, so the Jobs page can say "still collecting jobs".
+ * @summary Get Sources Summary
+ */
+export function useGetSourcesSummary<TData = Awaited<ReturnType<typeof getSourcesSummary>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSourcesSummary>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSourcesSummary>>,
+          TError,
+          Awaited<ReturnType<typeof getSourcesSummary>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * How far reading the job boards has got, in a few counts: cheap enough to ask again every
+ * few seconds while `collecting` is true, so the Jobs page can say "still collecting jobs".
+ * @summary Get Sources Summary
+ */
+export function useGetSourcesSummary<TData = Awaited<ReturnType<typeof getSourcesSummary>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSourcesSummary>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSourcesSummary>>,
+          TError,
+          Awaited<ReturnType<typeof getSourcesSummary>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * How far reading the job boards has got, in a few counts: cheap enough to ask again every
+ * few seconds while `collecting` is true, so the Jobs page can say "still collecting jobs".
+ * @summary Get Sources Summary
+ */
+export function useGetSourcesSummary<TData = Awaited<ReturnType<typeof getSourcesSummary>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSourcesSummary>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * How far reading the job boards has got, in a few counts: cheap enough to ask again every
+ * few seconds while `collecting` is true, so the Jobs page can say "still collecting jobs".
+ * @summary Get Sources Summary
+ */
+export function useGetSourcesSummary<TData = Awaited<ReturnType<typeof getSourcesSummary>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSourcesSummary>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetSourcesSummaryQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
