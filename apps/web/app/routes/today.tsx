@@ -7,6 +7,7 @@ import {
   useWaitingStatus,
 } from "../features/applications/waiting-applications";
 import { TodayJobs, useTodayJobsStatus } from "../features/jobs/today-jobs";
+import { PlanSection } from "../features/plan/plan-section";
 import { LegalReconfirm, useLegalReconfirmStatus } from "../features/profile/legal-reconfirm";
 import { SetupBlock, useSetupStatus } from "../features/profile/setup-block";
 import { PageHeader } from "../shell/page-header";
@@ -40,6 +41,7 @@ export default function Today() {
         <WaitingApplications />
         <TodayJobs />
         <ComingUp />
+        <PlanSection />
         {done && seenNothing && (
           <p className="text-h1 font-semibold">
             Nothing to show yet.

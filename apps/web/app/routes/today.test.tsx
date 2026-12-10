@@ -138,6 +138,22 @@ describe("Today", () => {
     expect(screen.queryByText("You're done for today.")).toBeNull();
   });
 
+  it("says the real totals when a list shows only its first items", async () => {
+    const today = makeToday({ follow_ups_due: [makeTodayApplication()] });
+    api({
+      today: { ...today, counts: { ...today.counts, follow_ups_due: 9, saved_not_applied: 4 } },
+    });
+    open();
+
+    const block = await screen.findByRole("region", { name: "Waiting on you" });
+    expect(
+      await within(block).findByText("9 follow-ups due · 4 saved jobs not applied to"),
+    ).toBeTruthy();
+    expect(
+      within(block).getByText("Showing 1 of 13. All of them are in Applications."),
+    ).toBeTruthy();
+  });
+
   it("shows interviews coming up with the job, the round, the time, the link and a calendar file", async () => {
     api({ today: makeToday({ interviews_soon: [makeInterview()] }) });
     open();
@@ -203,6 +219,20 @@ describe("Today", () => {
     expect(screen.getByText("Nothing is waiting on you.")).toBeTruthy();
     expect(screen.getByText("No new jobs that fit you well since yesterday.")).toBeTruthy();
     expect(screen.getByText("No interviews in the next 7 days.")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: /look(s)? ghosted/ })).toBeNull();
+  });
+
+  it("points to Applications when some applications look ghosted", async () => {
+    const today = makeToday();
+    api({ today: { ...today, counts: { ...today.counts, maybe_ghosted: 3 } } });
+    open();
+
+    const block = await screen.findByRole("region", { name: "Waiting on you" });
+    const link = await within(block).findByRole("link", {
+      name: "3 applications look ghosted — review",
+    });
+    expect(link.getAttribute("href")).toBe("/applications#follow-ups-heading");
+    expect(screen.queryByText("You're done for today.")).toBeNull();
   });
 
   it("does not say done when there is no data yet: it says what is missing and the next step", async () => {

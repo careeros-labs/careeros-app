@@ -13,7 +13,7 @@ from psycopg_pool import AsyncConnectionPool
 import careeros_api
 from careeros_api.platform.worker import queue
 from careeros_api.platform.worker.queue import NewTask, Task
-from careeros_api.platform.worker.runner import run_once, task_tx
+from careeros_api.platform.worker.runner import run_once, task_tx, work
 from tests.conftest import World
 
 pytestmark = pytest.mark.anyio
@@ -211,7 +211,8 @@ async def test_nfr_09_queue_role_reads_only_the_queue(
             " WHERE n.nspname = 'public' AND c.relkind = 'r'"
             " AND has_table_privilege('careeros_queue', c.oid, 'SELECT')"
         ).fetchall()
-    assert {r[0] for r in readable} == {"tasks", "leader_leases"}
+    # worker_heartbeats is the queue's own "still alive" row, never user data.
+    assert {r[0] for r in readable} == {"tasks", "leader_leases", "worker_heartbeats"}
     async with queue_pool.connection() as conn:
         with pytest.raises(psycopg.errors.InsufficientPrivilege):
             await conn.execute(sql.SQL("SELECT 1 FROM {}").format(sql.Identifier("users")))
@@ -346,3 +347,19 @@ def test_only_the_task_runner_may_open_a_workspace_without_a_user() -> None:
         "platform/db/session.py",
         "platform/worker/runner.py",
     }
+
+
+async def test_co_adm_03_the_worker_loop_says_it_is_alive(
+    queue_pool: AsyncConnectionPool, admin_db: str
+) -> None:
+    with psycopg.connect(admin_db) as conn:
+        started = conn.execute("SELECT now()").fetchone()
+    assert started is not None
+    with anyio.move_on_after(0.5):
+        await work(queue_pool, {}, idle=timedelta(seconds=0.05))
+    with psycopg.connect(admin_db) as conn:
+        seen = conn.execute(
+            "SELECT seen_at FROM worker_heartbeats WHERE name = 'worker'"
+        ).fetchone()
+    assert seen is not None
+    assert seen[0] >= started[0]

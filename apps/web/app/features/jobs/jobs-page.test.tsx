@@ -19,6 +19,11 @@ function showJob(job: typeof acme) {
   server.use(http.get(`/api/v1/jobs/${job.id}`, () => HttpResponse.json(job)));
 }
 
+// The key goes to the focused element, as in a browser.
+function pressKey(key: string) {
+  fireEvent.keyDown(document.activeElement ?? document.body, { key });
+}
+
 describe("Jobs list", () => {
   it("lists the jobs as links and tells the screen reader about how many there are", async () => {
     searchReturns(searchPage(JOBS));
@@ -75,6 +80,32 @@ describe("Jobs list", () => {
     await waitFor(() => expect(document.activeElement).toBe(heading));
     const facts = screen.getByRole("region", { name: "Contract facts" });
     expect(within(facts).getByText("Pay").nextElementSibling?.textContent).toBe("Not stated");
+  });
+
+  it("J and K move through the jobs, O opens one and S saves the chosen job", async () => {
+    searchReturns(searchPage(JOBS));
+    const saved: unknown[] = [];
+    server.use(
+      http.post("/api/v1/applications", async ({ request }) => {
+        saved.push(await request.json());
+        return HttpResponse.json({}, { status: 201 });
+      }),
+    );
+    openJobs("/jobs");
+    await screen.findByText("About 3 jobs");
+
+    pressKey("j");
+    pressKey("j");
+    pressKey("k");
+    expect(document.activeElement).toBe(rows()[0]);
+
+    pressKey("j");
+    pressKey("s");
+    expect(await screen.findByText("Saved to Applications.")).toBeTruthy();
+    expect(saved).toEqual([{ job_id: lakeside.id }]);
+
+    pressKey("o");
+    expect(address()).toContain(lakeside.id);
   });
 
   it("puts each pressed filter into the URL and the search", async () => {

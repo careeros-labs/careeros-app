@@ -3,6 +3,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { letterKeysOn } from "../lib/letter-keys";
 import { resetGap, storedGap } from "../lib/rate-gap";
 import { SOURCES } from "../mocks/sources";
 import { NO_MAILBOX, NO_AI_USE, renderScreens, server } from "../mocks/test-server";
@@ -18,19 +19,30 @@ beforeEach(() => {
 });
 
 describe("Settings", () => {
-  it("switches the theme and shows the choice as checked", async () => {
+  it("does not show the Appearance control (light only by owner's choice, 10 Dec)", async () => {
     open();
-    const appearance = await screen.findByRole("group", { name: "Appearance" });
-    expect(
-      within(appearance).getByRole<HTMLInputElement>("radio", { name: "System" }).checked,
-    ).toBe(true);
+    await screen.findByRole("heading", { name: "Settings" });
+    expect(screen.queryByRole("group", { name: "Appearance" })).toBeNull();
+    expect(screen.queryByRole("radio", { name: "Dark" })).toBeNull();
+  });
 
-    fireEvent.click(within(appearance).getByRole("radio", { name: "Dark" }));
+  it("turns single-letter keyboard shortcuts off and on with a labelled switch", async () => {
+    open();
+    const toggle = await screen.findByRole<HTMLInputElement>("switch", {
+      name: "Single-letter keyboard shortcuts",
+    });
+    expect(toggle.checked).toBe(true);
+    // A real form control, so Tab reaches it and Space flips it.
+    toggle.focus();
+    expect(document.activeElement).toBe(toggle);
 
-    expect(document.documentElement.dataset.theme).toBe("dark");
-    expect(within(appearance).getByRole<HTMLInputElement>("radio", { name: "Dark" }).checked).toBe(
-      true,
-    );
+    fireEvent.click(toggle);
+    expect(toggle.checked).toBe(false);
+    expect(letterKeysOn()).toBe(false);
+    expect(screen.getByText("Off")).toBeTruthy();
+
+    fireEvent.click(toggle);
+    expect(letterKeysOn()).toBe(true);
   });
 
   it("shows the signed-in email and signs out", async () => {
@@ -423,6 +435,30 @@ describe("Mail", () => {
     caught,
     wrong,
     moves_on_its_own: moves,
+  });
+
+  it("says nothing moves on its own before the blind test mail exists", async () => {
+    server.use(
+      http.get("/api/v1/mail/status", () =>
+        HttpResponse.json({
+          ...CONNECTED,
+          accuracy: {
+            mails: 0,
+            categories: ["confirmation", "interview", "offer", "rejection"].map((c) =>
+              tested(c, 0, 0),
+            ),
+          },
+        }),
+      ),
+    );
+    open();
+    const section = await screen.findByRole("region", { name: "Mail" });
+    expect(
+      await within(section).findByText(
+        "Not enough proof yet, so every stage change asks you first.",
+      ),
+    ).toBeTruthy();
+    expect(within(section).queryByText(/Tested on/)).toBeNull();
   });
 
   it("says honestly when no category has enough proof to move on its own", async () => {
