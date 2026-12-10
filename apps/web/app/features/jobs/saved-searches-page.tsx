@@ -19,6 +19,7 @@ import { placeById } from "../../shell/places";
 import { describeFilters, writeFilters } from "./filters";
 import { ALERT_CAP_REACHED } from "./save-search";
 import { Skeleton } from "./skeleton";
+import { Watchlist } from "./watchlist";
 
 const place = placeById("saved-searches");
 
@@ -198,6 +199,7 @@ export function SavedSearchesPage() {
           ))}
         </ul>
       )}
+      <Watchlist />
     </>
   );
 }

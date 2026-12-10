@@ -7,7 +7,14 @@ import { rememberJob } from "../../lib/recent-jobs";
 import { SafeLink, safeHref } from "../../lib/safe-link";
 import { FIT_LABELS, payLine, seenText } from "./format";
 import { FromMailLine } from "./from-mail";
-import { CompanyLine, PreferencesHint, StatusPills, TaxTags, placeLine } from "./job-facts";
+import {
+  CompanyLine,
+  PreferencesHint,
+  StatusPills,
+  TaxTags,
+  WatchingChip,
+  placeLine,
+} from "./job-facts";
 import { WarningChips } from "./job-warnings";
 import { RateEstimate } from "./rate-estimate";
 import { PassButton } from "./pass-button";
@@ -76,6 +83,7 @@ export function JobCard({ job, detailsHref, isNew }: JobCardProps) {
             <span>{placeLine(job)}</span>
             <span>{seenText(job, now)}</span>
             <StatusPills job={job} isNew={isNew} />
+            <WatchingChip names={job.watching} />
           </div>
           {job.fit ? (
             <MatchRing score={job.fit.score} label={FIT_LABELS[job.fit.label]} />
