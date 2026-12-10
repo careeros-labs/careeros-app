@@ -22,7 +22,12 @@ test("the main pages fit a small screen and pass the accessibility check", async
   // A new user lands on the welcome steps first.
   await page.goto("/");
   await expect(page).toHaveURL("/welcome");
-  await expect(page.getByText("Step 1 of 6")).toBeVisible();
+  await expect(page.getByText("Step 1 of 7")).toBeVisible();
+  await checkPage(page);
+  // The work-status step: skip it with "Prefer not to say".
+  await page.getByRole("button", { name: /I look for contracts/ }).click();
+  await expect(page.getByText("Step 2 of 7")).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Your work status" })).toHaveValue("");
   await checkPage(page);
   await page.getByRole("link", { name: "Skip for now" }).click();
 
@@ -56,8 +61,8 @@ test("the main pages fit a small screen and pass the accessibility check", async
   await expect(page.getByRole("region", { name: "Saved", exact: true })).toBeVisible();
   await checkPage(page);
 
-  await page.goto("/welcome?step=4");
-  await expect(page.getByText("Step 4 of 6")).toBeVisible();
+  await page.goto("/welcome?step=5");
+  await expect(page.getByText("Step 5 of 7")).toBeVisible();
   await checkPage(page);
 
   await page.goto("/autopilot");

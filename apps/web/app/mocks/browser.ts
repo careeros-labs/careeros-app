@@ -63,7 +63,15 @@ import { makeSavedSearch } from "./saved-searches";
 import { makeEvent, timelineApi } from "./timeline";
 import { makeToday } from "./today";
 import { watchesApi } from "./watches";
-import { CONTRACT_JOB, JOB_RUBRIC, JOBS as TEST_JOBS, makeJob, searchPage, toCard } from "./jobs";
+import {
+  CONTRACT_JOB,
+  JOB_RUBRIC,
+  JOBS as TEST_JOBS,
+  makeJob,
+  rubricFor,
+  searchPage,
+  toCard,
+} from "./jobs";
 
 const JOBS = [...TEST_JOBS, CONTRACT_JOB];
 
@@ -454,8 +462,11 @@ export const worker = setupWorker(
     passes.delete(String(params.jobId));
     return new HttpResponse(null, { status: 204 });
   }),
-  // shortcut: every job shows the same fictional data-job rubric.
-  http.get("/api/v1/jobs/:jobId/rubric", () => HttpResponse.json(JOB_RUBRIC)),
+  // shortcut: every job shows the same fictional data-job rubric, except its work-authorization line.
+  http.get("/api/v1/jobs/:jobId/rubric", ({ params }) => {
+    const job = JOBS.find((j) => j.id === params.jobId);
+    return HttpResponse.json(job ? rubricFor(job) : JOB_RUBRIC);
+  }),
   http.get("/api/v1/jobs/:jobId", ({ params }) => {
     const job = JOBS.find((j) => j.id === params.jobId);
     return job
