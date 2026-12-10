@@ -3,6 +3,7 @@ the signals a person notes. Fictional companies only; dates far ahead keep these
 
 from collections.abc import Iterator
 from contextlib import contextmanager
+from dataclasses import replace
 from datetime import date
 from decimal import Decimal
 
@@ -88,3 +89,26 @@ async def test_r_070_reading_an_award_again_updates_it_in_place(
                 "SELECT amount_usd FROM award_signals WHERE award_key = %s", (key,)
             ).fetchall()
     assert rows == [(Decimal("300000.00"),)]
+
+
+async def test_r_070_an_award_that_does_not_fit_is_dropped_or_cut(
+    ingest_pool: AsyncConnectionPool, world: World, admin_db: str
+) -> None:
+    keys = ("CONT_AWD_T3_A", "CONT_AWD_T3_B", "CONT_AWD_T3_C", "CONT_AWD_T3_D")
+    on = date(2097, 1, 1)
+    long = replace(award(keys[0], "E" * 300, on), summary="S" * 600)
+    elsewhere = replace(award(keys[1], "Ravi Labs", on), source_url="https://evil.example.com/x")
+    plain_http = replace(
+        award(keys[2], "Meera Labs", on),
+        source_url=f"http://www.usaspending.gov/award/{keys[2]}",
+    )
+    blank = award(keys[3], "   ", on)
+    with removed_after(admin_db, *keys):
+        await store(ingest_pool, [long, elsewhere, plain_http, blank])
+        with psycopg.connect(admin_db) as conn:
+            rows = conn.execute(
+                "SELECT award_key, length(company), length(summary) FROM award_signals"
+                " WHERE award_key = ANY(%s)",
+                (list(keys),),
+            ).fetchall()
+    assert rows == [(keys[0], 200, 500)]
