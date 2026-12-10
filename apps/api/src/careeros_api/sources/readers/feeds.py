@@ -9,6 +9,7 @@ import html
 import re
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
+from itertools import islice
 from urllib.parse import urlsplit
 
 from careeros_api.jobs.schemas import RawJob
@@ -17,6 +18,8 @@ from careeros_api.sources.readers.careers_site import site_root
 from careeros_api.sources.readers.common import (
     MAX_LINK,
     BadExtractionError,
+    BoardRead,
+    Fetch,
     Reader,
     checked,
     iso_time,
@@ -41,15 +44,26 @@ def feed_address(url: str) -> str:
 
 
 def parse(body: bytes, feed: str) -> list[RawJob]:
+    return _parse(body, feed)[0]
+
+
+async def read(fetch: Fetch, feed: str, known: frozenset[str], now: datetime) -> BoardRead:
+    """One GET. A feed cut at the cap is an incomplete read: the jobs past it were not seen."""
+    jobs, whole = _parse(await fetch("GET", feed, None), feed)
+    return BoardRead(jobs, complete=whole)
+
+
+def _parse(body: bytes, feed: str) -> tuple[list[RawJob], bool]:
+    """The jobs, and whether every item of the feed was read."""
     if not _ROOT.search(body[:5_000]):
         raise BadExtractionError("not an RSS or Atom feed")
     host = (urlsplit(feed).hostname or "").lower()
-    starts = [found.start() for found in _ITEM.finditer(body)][: MAX_ITEMS + 1]
+    starts = [found.start() for found in islice(_ITEM.finditer(body), MAX_ITEMS + 1)]
     jobs = []
     for n, start in enumerate(starts[:MAX_ITEMS]):
         end = starts[n + 1] if n + 1 < len(starts) else len(body)
         jobs.append(_job(body[start : min(end, start + MAX_ITEM_BYTES)], host))
-    return checked(jobs)
+    return checked(jobs), len(starts) <= MAX_ITEMS
 
 
 def _job(item: bytes, host: str) -> RawJob:
@@ -115,4 +129,4 @@ def _rss_date(value: str) -> datetime | None:
     return when if when.tzinfo else when.replace(tzinfo=UTC)
 
 
-READER = Reader(NAME, "", lambda feed: feed, parse, same_host=True)
+READER = Reader(NAME, "", lambda feed: feed, parse, paged=read, same_host=True)

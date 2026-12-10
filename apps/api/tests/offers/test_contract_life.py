@@ -1,7 +1,7 @@
 """Contract life: extensions kept as rows with the rate history, status changes, and reminders
 60, 45 and 30 days before the end and on the last day."""
 
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 from uuid import uuid7
 
@@ -80,7 +80,7 @@ def test_co_ctr_01_an_ended_contract_cannot_be_extended(world: World) -> None:
 
 
 def test_co_ctr_02_reminders_at_60_45_30_days_and_the_last_day(world: World) -> None:
-    today = date.today()
+    today = datetime.now(UTC).date()
     end = today + timedelta(days=50)
     with signed_in_client("ravi@example.com") as client:
         made = contract(client, start_date=today.isoformat(), end_date=end.isoformat())
@@ -117,7 +117,7 @@ def test_co_ctr_02_the_book_example_dates() -> None:
 
 
 def test_h7_another_workspace_cannot_extend_change_or_see_reminders(world: World) -> None:
-    today = date.today()
+    today = datetime.now(UTC).date()
     with signed_in_client("ravi@example.com") as ravi:
         made = contract(
             ravi, start_date=today.isoformat(), end_date=(today + timedelta(days=20)).isoformat()

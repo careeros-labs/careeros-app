@@ -10,6 +10,7 @@ from urllib.parse import urlsplit
 
 from careeros_api.sources.readers import (
     ashby,
+    bullhorn,
     careers_site,
     feeds,
     greenhouse,
@@ -35,6 +36,7 @@ READERS: dict[str, Reader] = {
         smartrecruiters.READER,
         careers_site.READER,
         feeds.READER,
+        bullhorn.READER,
     )
 }
 
@@ -68,7 +70,7 @@ def board_url(reader: str, slug: str) -> str:
         return recruitee.board_url(slug)
     if reader == "oracle":
         return oracle.board_url(slug)
-    if reader in (careers_site.NAME, feeds.NAME):
+    if reader in (careers_site.NAME, feeds.NAME, bullhorn.NAME):
         return slug  # the site root or the feed address itself
     return f"{_BOARD_PAGES[reader]}/{slug}"
 
@@ -98,7 +100,7 @@ def parse_board_url(url: str) -> tuple[Reader, str]:
 
 
 # Boards that are never guessed from a link: their reader comes from the stored or chosen name.
-CHOSEN_READERS = (careers_site.NAME, feeds.NAME)
+CHOSEN_READERS = (careers_site.NAME, feeds.NAME, bullhorn.NAME)
 
 
 def reader_for_board(reader: str, url: str) -> tuple[Reader, str]:
@@ -107,6 +109,8 @@ def reader_for_board(reader: str, url: str) -> tuple[Reader, str]:
         return careers_site.READER, careers_site.site_root(url)
     if reader == feeds.NAME:
         return feeds.READER, feeds.feed_address(url)
+    if reader == bullhorn.NAME:
+        return bullhorn.READER, bullhorn.portal_address(url)
     return parse_board_url(url)
 
 
