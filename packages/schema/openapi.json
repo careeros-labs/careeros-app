@@ -8525,6 +8525,18 @@
             "description": "Your proof; null when stories cannot prove it (work status, years)",
             "title": "Proof"
           },
+          "proof_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where a \"mentioned\" proof comes from, e.g. \"mentioned on your resume (line 6)\": a tool on a confirmed entry's Environment line (CO-PARSE-05). Never makes it proven",
+            "title": "Proof Note"
+          },
           "quote": {
             "description": "The posting's own words it came from",
             "title": "Quote",
