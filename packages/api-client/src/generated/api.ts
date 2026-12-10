@@ -477,6 +477,44 @@ export interface AutopilotSettingsOut {
   tax_terms: AutopilotSettingsOutTaxTermsItem[];
 }
 
+/**
+ * Only on this date.
+ */
+export interface DatedWindow {
+  ends: string;
+  on: string;
+  starts: string;
+}
+
+/**
+ * Every week on this day; 0 is Monday, 6 is Sunday.
+ */
+export interface WeeklyWindow {
+  ends: string;
+  starts: string;
+  /**
+     * @minimum 0
+     * @maximum 6
+     */
+  weekday: number;
+}
+
+/**
+ * When the person can take calls, in their own time zone. Saving replaces the whole set;
+ * nothing saved means no times are offered.
+ */
+export interface Availability {
+  /** @maxItems 60 */
+  dates?: DatedWindow[];
+  /**
+     * @minLength 1
+     * @maxLength 64
+     */
+  time_zone?: string;
+  /** @maxItems 28 */
+  weekly?: WeeklyWindow[];
+}
+
 export interface CardLink {
   label: string;
   url: string;
@@ -8501,6 +8539,196 @@ export const usePutAutopilotSettings = <TError = ErrorOut,
         TContext
       > => {
       return useMutation(getPutAutopilotSettingsMutationOptions(options), queryClient);
+    }
+
+export const getGetAvailabilityUrl = () => {
+
+
+
+
+  return `/api/v1/availability`
+}
+
+/**
+ * The person's own times for calls; time zone UTC and no windows until saved.
+ * @summary Get Availability
+ */
+export const getAvailability = async ( options?: Parameters<typeof apiFetch>[1]): Promise<Availability> => {
+
+  return apiFetch<Availability>(getGetAvailabilityUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAvailabilityQueryKey = () => {
+    return [
+    `/api/v1/availability`
+    ] as const;
+    }
+
+
+export const getGetAvailabilityQueryOptions = <TData = Awaited<ReturnType<typeof getAvailability>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAvailability>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAvailabilityQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAvailability>>> = ({ signal }) => getAvailability({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAvailability>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAvailabilityQueryResult = NonNullable<Awaited<ReturnType<typeof getAvailability>>>
+export type GetAvailabilityQueryError = ErrorOut
+
+
+/**
+ * The person's own times for calls; time zone UTC and no windows until saved.
+ * @summary Get Availability
+ */
+export function useGetAvailability<TData = Awaited<ReturnType<typeof getAvailability>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAvailability>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAvailability>>,
+          TError,
+          Awaited<ReturnType<typeof getAvailability>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The person's own times for calls; time zone UTC and no windows until saved.
+ * @summary Get Availability
+ */
+export function useGetAvailability<TData = Awaited<ReturnType<typeof getAvailability>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAvailability>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAvailability>>,
+          TError,
+          Awaited<ReturnType<typeof getAvailability>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The person's own times for calls; time zone UTC and no windows until saved.
+ * @summary Get Availability
+ */
+export function useGetAvailability<TData = Awaited<ReturnType<typeof getAvailability>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAvailability>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The person's own times for calls; time zone UTC and no windows until saved.
+ * @summary Get Availability
+ */
+export function useGetAvailability<TData = Awaited<ReturnType<typeof getAvailability>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAvailability>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAvailabilityQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getPutAvailabilityUrl = () => {
+
+
+
+
+  return `/api/v1/availability`
+}
+
+/**
+ * Replaces all the person's windows. Interview-scheduling replies offer only these times.
+ * @summary Put Availability
+ */
+export const putAvailability = async (availability: Availability, options?: Parameters<typeof apiFetch>[1]): Promise<Availability> => {
+
+  return apiFetch<Availability>(getPutAvailabilityUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(availability)
+  }
+);}
+
+
+
+
+
+export const getPutAvailabilityMutationKey = () => ['putAvailability'] as const;
+
+export const getPutAvailabilityMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putAvailability>>, TError,PutAvailabilityMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof putAvailability>>, TError,PutAvailabilityMutationVariables, TContext> => {
+
+const mutationKey = getPutAvailabilityMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof putAvailability>>, PutAvailabilityMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  putAvailability(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PutAvailabilityMutationResult = NonNullable<Awaited<ReturnType<typeof putAvailability>>>
+    export type PutAvailabilityMutationBody = Availability
+    export type PutAvailabilityMutationError = ErrorOut
+    export type PutAvailabilityMutationVariables = {data: Availability}
+
+    /**
+ * Replaces all the person's windows. Interview-scheduling replies offer only these times.
+ * @summary Put Availability
+ */
+export const usePutAvailability = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putAvailability>>, TError,PutAvailabilityMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof putAvailability>>,
+        TError,
+        PutAvailabilityMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPutAvailabilityMutationOptions(options), queryClient);
     }
 
 export const getGetBridgeWorkUrl = () => {

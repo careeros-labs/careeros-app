@@ -31,6 +31,7 @@ from careeros_api.activity import export_activity
 from careeros_api.applications import list_applications, timeline
 from careeros_api.autopilot import get_settings as autopilot_settings
 from careeros_api.autopilot import list_runs as autopilot_runs
+from careeros_api.availability import export_availability
 from careeros_api.channels.service import export_plans
 from careeros_api.events.service import export_events
 from careeros_api.evidence.case_studies import export_case_studies
@@ -82,6 +83,7 @@ EXPORTED = {
     "consents": "consents",
     "jobs": "captured_jobs",
     "follow_up_settings": "follow_up_settings",
+    "availability_windows": "availability",
     "rtr_records": "money.rtrs",
     "vendor_records": "money.vendors",
     "offers": "money.offers",
@@ -205,6 +207,7 @@ async def build_export(pool: AsyncConnectionPool, kek: Kek, who: Principal, now:
         "resumes": resumes,
         "applications": await _applications(pool, kek, who),
         "follow_up_settings": (await get_waits(pool, who)).model_dump(mode="json"),
+        "availability": await export_availability(pool, who),
         "autopilot": {
             "settings": (await autopilot_settings(pool, who)).model_dump(mode="json"),
             "runs": await _autopilot_runs(pool, who),

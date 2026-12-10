@@ -51,6 +51,8 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
         "interview_rounds": frozenset({"SELECT", "INSERT", "DELETE"}),
         # UPDATE is a column grant: the two waits, never the owner.
         "follow_up_settings": frozenset({"SELECT", "INSERT"}),
+        # Saving replaces the whole set, so no UPDATE.
+        "availability_windows": frozenset({"SELECT", "INSERT", "DELETE"}),
         # UPDATE is a column grant on both: the rules or the run's state, never its owner.
         "autopilot_settings": frozenset({"SELECT", "INSERT"}),
         "autopilot_runs": frozenset({"SELECT", "INSERT"}),

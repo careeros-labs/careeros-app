@@ -1144,6 +1144,37 @@
         "title": "AutopilotSettingsOut",
         "type": "object"
       },
+      "Availability": {
+        "additionalProperties": false,
+        "description": "When the person can take calls, in their own time zone. Saving replaces the whole set;\nnothing saved means no times are offered.",
+        "properties": {
+          "dates": {
+            "items": {
+              "$ref": "#/components/schemas/DatedWindow"
+            },
+            "maxItems": 60,
+            "title": "Dates",
+            "type": "array"
+          },
+          "time_zone": {
+            "default": "UTC",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Time Zone",
+            "type": "string"
+          },
+          "weekly": {
+            "items": {
+              "$ref": "#/components/schemas/WeeklyWindow"
+            },
+            "maxItems": 28,
+            "title": "Weekly",
+            "type": "array"
+          }
+        },
+        "title": "Availability",
+        "type": "object"
+      },
       "BenchCardOut": {
         "description": "What a vendor needs to submit the person, from their own records only. Never an SSN, birth\ndate, visa number or ID copy. Nothing is sent: the person prints, copies or downloads it.",
         "properties": {
@@ -3203,6 +3234,34 @@
           "items"
         ],
         "title": "DataCountsOut",
+        "type": "object"
+      },
+      "DatedWindow": {
+        "additionalProperties": false,
+        "description": "Only on this date.",
+        "properties": {
+          "ends": {
+            "format": "time",
+            "title": "Ends",
+            "type": "string"
+          },
+          "on": {
+            "format": "date",
+            "title": "On",
+            "type": "string"
+          },
+          "starts": {
+            "format": "time",
+            "title": "Starts",
+            "type": "string"
+          }
+        },
+        "required": [
+          "starts",
+          "ends",
+          "on"
+        ],
+        "title": "DatedWindow",
         "type": "object"
       },
       "Debrief": {
@@ -15706,6 +15765,35 @@
         "title": "WeekCount",
         "type": "object"
       },
+      "WeeklyWindow": {
+        "additionalProperties": false,
+        "description": "Every week on this day; 0 is Monday, 6 is Sunday.",
+        "properties": {
+          "ends": {
+            "format": "time",
+            "title": "Ends",
+            "type": "string"
+          },
+          "starts": {
+            "format": "time",
+            "title": "Starts",
+            "type": "string"
+          },
+          "weekday": {
+            "maximum": 6.0,
+            "minimum": 0.0,
+            "title": "Weekday",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "starts",
+          "ends",
+          "weekday"
+        ],
+        "title": "WeeklyWindow",
+        "type": "object"
+      },
       "WhatIfChange": {
         "properties": {
           "examples": {
@@ -18578,6 +18666,154 @@
         "summary": "Put Settings",
         "tags": [
           "autopilot"
+        ]
+      }
+    },
+    "/api/v1/availability": {
+      "get": {
+        "description": "The person's own times for calls; time zone UTC and no windows until saved.",
+        "operationId": "getAvailability",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Availability"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Availability",
+        "tags": [
+          "availability"
+        ]
+      },
+      "put": {
+        "description": "Replaces all the person's windows. Interview-scheduling replies offer only these times.",
+        "operationId": "putAvailability",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Availability"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Availability"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Put Availability",
+        "tags": [
+          "availability"
         ]
       }
     },
