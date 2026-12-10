@@ -1585,6 +1585,25 @@ export interface EmailVerifyIn {
   token: string;
 }
 
+export type EngagementTaxTypeValue = typeof EngagementTaxTypeValue[keyof typeof EngagementTaxTypeValue];
+
+
+export const EngagementTaxTypeValue = {
+  w2: 'w2',
+  c2c: 'c2c',
+  NUMBER_1099: '1099',
+} as const;
+
+export interface EngagementTaxType {
+  line: number;
+  value: EngagementTaxTypeValue;
+}
+
+export interface EngagementText {
+  line: number;
+  value: string;
+}
+
 export type ErrorBodyDetails = { [key: string]: unknown };
 
 export interface ErrorBody {
@@ -3740,6 +3759,25 @@ export interface ReminderOut {
 
 export interface ReminderListOut {
   items: ReminderOut[];
+}
+
+/**
+ * One experience entry's contractor fields, read by rules from its lines (CO-PARSE-02). A
+ * draft: the person confirms or fixes each value; null = the resume does not say it for sure.
+ * The employer of record is only read where the resume names one, never guessed from a vendor.
+ */
+export interface ResumeEngagementOut {
+  client: EngagementText | null;
+  employer_of_record: EngagementText | null;
+  environment_tools: EngagementText[];
+  implementation_partner: EngagementText | null;
+  line: number;
+  tax_type: EngagementTaxType | null;
+  vendor: EngagementText | null;
+}
+
+export interface ResumeEngagementsOut {
+  items: ResumeEngagementOut[];
 }
 
 export interface ResumeLine {
@@ -20197,6 +20235,125 @@ export function useListResumeWarnings<TData = Awaited<ReturnType<typeof listResu
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getListResumeWarningsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetResumeEngagementsUrl = (resumeId: string,) => {
+
+
+
+
+  return `/api/v1/resumes/${resumeId}/engagements`
+}
+
+/**
+ * Contractor fields per experience entry (employer of record, client, vendor, implementation
+ * partner, tax type, Environment tools), each cited by line; drafts for the person to confirm.
+ * @summary Get Resume Engagements
+ */
+export const getResumeEngagements = async (resumeId: string, options?: Parameters<typeof apiFetch>[1]): Promise<ResumeEngagementsOut> => {
+
+  return apiFetch<ResumeEngagementsOut>(getGetResumeEngagementsUrl(resumeId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetResumeEngagementsQueryKey = (resumeId: string,) => {
+    return [
+    `/api/v1/resumes/${resumeId}/engagements`
+    ] as const;
+    }
+
+
+export const getGetResumeEngagementsQueryOptions = <TData = Awaited<ReturnType<typeof getResumeEngagements>>, TError = ErrorOut>(resumeId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getResumeEngagements>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetResumeEngagementsQueryKey(resumeId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getResumeEngagements>>> = ({ signal }) => getResumeEngagements(resumeId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: resumeId !== null && resumeId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getResumeEngagements>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetResumeEngagementsQueryResult = NonNullable<Awaited<ReturnType<typeof getResumeEngagements>>>
+export type GetResumeEngagementsQueryError = ErrorOut
+
+
+/**
+ * Contractor fields per experience entry (employer of record, client, vendor, implementation
+ * partner, tax type, Environment tools), each cited by line; drafts for the person to confirm.
+ * @summary Get Resume Engagements
+ */
+export function useGetResumeEngagements<TData = Awaited<ReturnType<typeof getResumeEngagements>>, TError = ErrorOut>(
+ resumeId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getResumeEngagements>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getResumeEngagements>>,
+          TError,
+          Awaited<ReturnType<typeof getResumeEngagements>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Contractor fields per experience entry (employer of record, client, vendor, implementation
+ * partner, tax type, Environment tools), each cited by line; drafts for the person to confirm.
+ * @summary Get Resume Engagements
+ */
+export function useGetResumeEngagements<TData = Awaited<ReturnType<typeof getResumeEngagements>>, TError = ErrorOut>(
+ resumeId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getResumeEngagements>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getResumeEngagements>>,
+          TError,
+          Awaited<ReturnType<typeof getResumeEngagements>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Contractor fields per experience entry (employer of record, client, vendor, implementation
+ * partner, tax type, Environment tools), each cited by line; drafts for the person to confirm.
+ * @summary Get Resume Engagements
+ */
+export function useGetResumeEngagements<TData = Awaited<ReturnType<typeof getResumeEngagements>>, TError = ErrorOut>(
+ resumeId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getResumeEngagements>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Contractor fields per experience entry (employer of record, client, vendor, implementation
+ * partner, tax type, Environment tools), each cited by line; drafts for the person to confirm.
+ * @summary Get Resume Engagements
+ */
+export function useGetResumeEngagements<TData = Awaited<ReturnType<typeof getResumeEngagements>>, TError = ErrorOut>(
+ resumeId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getResumeEngagements>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetResumeEngagementsQueryOptions(resumeId,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

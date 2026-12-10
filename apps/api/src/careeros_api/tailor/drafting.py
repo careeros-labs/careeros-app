@@ -97,7 +97,7 @@ _NUMBER = re.compile(
 _TOKEN = re.compile(r"[^\W_](?:[\w+#'.&]*[\w+#])?")
 # A plausible year anywhere on a line: "2016", "Summer 2016", "(2016)", "06/2018", "Mar 2018".
 _YEAR = re.compile(r"(?<![\d.,$])(?:19[5-9]\d|20\d\d)(?![\d,%])")
-_BULLET = re.compile(r"^\s*[-*\u2022\u00b7\u2023\u25e6\u25aa\u2013\u2014]")
+BULLET = re.compile(r"^\s*[-*\u2022\u00b7\u2023\u25e6\u25aa\u2013\u2014]")
 _CONTACT = re.compile(
     r"@|https?://|www\.|linkedin|github|\(?\b\d{3}\)?[\s.-]?\d{3}[\s.-]\d{4}\b|\b\d{3}-\d{4}\b",
     re.IGNORECASE,
@@ -416,12 +416,12 @@ def _is_heading(line: str) -> bool:
 
 
 def is_job_line(line: str) -> bool:
-    return not _BULLET.match(line) and _YEAR.search(line) is not None
+    return not BULLET.match(line) and _YEAR.search(line) is not None
 
 
 def _is_employer(line: str) -> bool:
     short = 0 < len(line.split()) <= 6 and not line.endswith(".")
-    return short and not _BULLET.match(line) and not _CONTACT.search(line)
+    return short and not BULLET.match(line) and not _CONTACT.search(line)
 
 
 def _numbers(text: str) -> set[str]:
