@@ -29,6 +29,7 @@ export default [
     route("welcome", "routes/welcome.tsx"),
     // Outside the shell, so the printout holds only the resume.
     route("me/versions/:documentId/print", "routes/me-version-print.tsx"),
+    route("network/rtr/:rtrId/proof", "routes/rtr-proof.tsx"),
     layout("routes/shell.tsx", [
       index("routes/today.tsx"),
       route("jobs", "routes/jobs.tsx"),
