@@ -184,7 +184,8 @@ export function AvailabilitySection() {
         When can you take calls?
       </h2>
       <p className="text-muted">
-        When a recruiter asks for a time, CareerOS offers only these times, in your time zone.
+        When a recruiter asks for a time, CareerOS offers only these times, in your time zone. A
+        time ends on the day it starts; for a late call, end it at 23:59.
       </p>
       {saved.isPending ? (
         <p className="text-muted">Loading…</p>
