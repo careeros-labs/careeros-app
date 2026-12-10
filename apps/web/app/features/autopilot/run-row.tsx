@@ -119,7 +119,7 @@ export function RunRow({ run }: { run: RunOut }) {
               value={reason}
               maxLength={200}
               onChange={(event) => setReason(event.target.value)}
-              className="min-h-9 rounded-full border border-line-strong bg-surface px-3"
+              className="min-h-11 rounded-full border border-line-strong bg-surface px-3"
             />
           </label>
           <PrimaryButton type="submit" busy={update.isPending}>
