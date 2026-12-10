@@ -4,6 +4,7 @@ import { Link } from "react-router";
 
 import { SecondaryButton } from "../../components/button";
 import { NoAccess, isForbidden } from "../../lib/no-access";
+import { WarmContacts } from "./warm-contacts";
 import { CONTRACT_STATUS_LABELS, dateText, endText, payText } from "./words";
 
 const pill = "rounded-full bg-soft px-2 text-small font-medium";
@@ -36,6 +37,7 @@ function ContractCard({ contract }: { contract: ContractOut }) {
       >
         Open
       </Link>
+      <WarmContacts contract={contract} />
     </article>
   );
 }
