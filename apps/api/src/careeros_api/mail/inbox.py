@@ -224,7 +224,7 @@ async def message(
         **out.model_dump(),
         body=(body := mailrules.visible_text(mail)),
         interview_unclear=unclear,
-        end_client_unknown=out.kind == "vendor_requirement" and end_client(body) is None,
+        end_client_unknown=out.kind == "vendor_requirement" and end_client(body[:20_000]) is None,
     )
 
 

@@ -251,6 +251,10 @@ def job_card(
     )
     places = _value(facts.get("location"))
     client = _fact(facts.get("end_client")) or _client_in(row.get("raw_text"))
+    if client and requisitions.norm_company(client["value"]) == requisitions.norm_company(
+        row["company_name"]
+    ):
+        client = {}  # the poster's own name is not its client
     from_vendor = bool(row.get("from_mail") and row["from_mail"].get("vendors"))
     card = JobCard(
         id=row["id"],

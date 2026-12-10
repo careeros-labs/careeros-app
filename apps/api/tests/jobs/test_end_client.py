@@ -48,3 +48,56 @@ async def test_co_rtr_03_a_staffing_post_without_a_client_says_so(
     assert cards[named]["end_client"]["value"] == "Example Bank"
     assert cards[named]["end_client"]["quote"] == "End client: Example Bank"
     assert cards[direct]["end_client_unknown"] is False  # the employer is its own client
+
+
+@pytest.mark.parametrize(
+    "words",
+    [
+        "End client: Confidential",
+        "End Client: Fortune 500 company",
+        "End client is not disclosed",
+        "End client: a leading bank in Texas",
+        "End client: TBD",
+        "End client: N/A",
+        "End client: Will be disclosed on call",
+        "End client: Undisclosed",
+        "End client: One of the big four",
+        "End client: shared after the call",
+        "End client: TBA",
+        "End client: an Example Bank",
+    ],
+)
+def test_co_rtr_03_a_hidden_client_is_not_a_named_one(words: str) -> None:
+    from careeros_api.jobs.requisitions import end_client_said
+
+    assert end_client_said(f"Java role. {words}. Dallas.") is None
+
+
+def test_co_rtr_03_client_words_are_read_whole() -> None:
+    from careeros_api.jobs.requisitions import end_client_said
+
+    assert end_client_said("End client: Example Bank N.A. Dallas.") == (
+        "Example Bank N.A",
+        "End client: Example Bank N.A",
+    )
+    said = end_client_said("Role: Java. Client: Example Bank. Dallas.")
+    assert said is not None
+    assert said[0] == "Example Bank"
+    assert end_client_said("Strong client facing skills needed.") is None
+
+
+async def test_co_rtr_03_the_posters_own_name_is_not_a_client(
+    ingest_pool: AsyncConnectionPool, admin_db: str, world: World
+) -> None:
+    job = await posted(ingest_pool, admin_db, "Java role.", "staffing_agency")
+    with psycopg.connect(admin_db) as conn:
+        row = conn.execute(
+            "SELECT c.name FROM jobs j JOIN companies c ON c.id = j.company_id WHERE j.id = %s",
+            (job,),
+        ).fetchone()
+    assert row is not None
+    with psycopg.connect(admin_db, autocommit=True) as conn:
+        conn.execute("UPDATE jobs SET raw_text = %s WHERE id = %s", (f"End client: {row[0]}.", job))
+    with signed_in_client("ravi@example.com") as client:
+        card = client.get(f"/api/v1/jobs/{job}").json()
+    assert card["end_client_unknown"] is True

@@ -31,9 +31,20 @@ _REQ_ID = re.compile(
     r"([a-z]{0,5}[-_]?\d[a-z0-9_-]{0,30})",
     re.IGNORECASE,
 )
+# "End client: X", "End client is X", "Client: X"; a dot inside a name ("N.A") is kept.
 _END_CLIENT = re.compile(
-    r"\bend[ -]client\s{0,3}(?::|-|is)\s{0,3}([^.\n,;|<>]{2,60})", re.IGNORECASE
+    r"(?:\bend[ -]client\s{0,3}(?::|-|is)|\bclient\s{0,3}:)\s{0,3}"
+    r"((?:[^.\n,;|<>]|\.(?=[a-z])){2,60})",
+    re.IGNORECASE,
 )
+# Words that hide the client instead of naming it (CO-RTR-03): never read as a name.
+_HIDDEN_CLIENT = re.compile(
+    r"confidential|undisclosed|not disclosed|will be|to be (?:shared|disclosed|confirmed)"
+    r"|shared (?:after|on|later|upon|once)|fortune\s*\d+"
+    r"|^(?:a|an|one of|some|our|top|leading|major|big)\b",
+    re.IGNORECASE,
+)
+_NOT_NAMES = {"n/a", "na", "tbd", "tba", "none", "unknown", "not applicable", "various", "multiple"}
 # The board's own posting id in a job link: Greenhouse /jobs/<digits>, Lever and Ashby /<uuid>.
 _POSTING_ID = re.compile(
     r"(\d+)(?:-.*)?|([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})", re.IGNORECASE
@@ -58,7 +69,12 @@ def end_client(text: str | None) -> str | None:
 def end_client_said(text: str | None) -> tuple[str, str] | None:
     """(the end client, the posting's words that name it), or None."""
     found = _END_CLIENT.search(text or "")
-    return (found[1].strip(), " ".join(found[0].split()).rstrip(" .,;")) if found else None
+    if not found:
+        return None
+    name = found[1].strip()
+    if name.casefold() in _NOT_NAMES or _HIDDEN_CLIENT.search(name):
+        return None
+    return name, " ".join(found[0].split()).rstrip(" .,;")
 
 
 def norm_title(title: str | None) -> str:
