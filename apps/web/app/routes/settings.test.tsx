@@ -19,19 +19,11 @@ beforeEach(() => {
 });
 
 describe("Settings", () => {
-  it("switches the theme and shows the choice as checked", async () => {
+  it("does not show the Appearance control (light only by owner's choice, 10 Dec)", async () => {
     open();
-    const appearance = await screen.findByRole("group", { name: "Appearance" });
-    expect(
-      within(appearance).getByRole<HTMLInputElement>("radio", { name: "System" }).checked,
-    ).toBe(true);
-
-    fireEvent.click(within(appearance).getByRole("radio", { name: "Dark" }));
-
-    expect(document.documentElement.dataset.theme).toBe("dark");
-    expect(within(appearance).getByRole<HTMLInputElement>("radio", { name: "Dark" }).checked).toBe(
-      true,
-    );
+    await screen.findByRole("heading", { name: "Settings" });
+    expect(screen.queryByRole("group", { name: "Appearance" })).toBeNull();
+    expect(screen.queryByRole("radio", { name: "Dark" })).toBeNull();
   });
 
   it("turns single-letter keyboard shortcuts off and on with a labelled switch", async () => {

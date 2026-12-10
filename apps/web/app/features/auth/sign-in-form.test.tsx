@@ -19,6 +19,15 @@ function submitEmail(email: string) {
 }
 
 describe("SignInForm", () => {
+  it("explains what CareerOS is and what signing in is used for", () => {
+    server.use(signedOut);
+    renderRoutes([{ path: "/sign-in", Component: SignInForm }], "/sign-in");
+
+    expect(screen.getByText(/CareerOS helps you run a job search/)).toBeTruthy();
+    expect(screen.getByText(/only to sign you in/)).toBeTruthy();
+    expect(screen.getByText(/Nothing is sent or applied for you/)).toBeTruthy();
+  });
+
   it("shows Check your email after start answers 202", async () => {
     let sent: unknown;
     server.use(

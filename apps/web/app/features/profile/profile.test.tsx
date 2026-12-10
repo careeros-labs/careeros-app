@@ -249,6 +249,23 @@ describe("Work status", () => {
     expect(sent[0]?.titles).toEqual(["Data Engineer"]);
   });
 
+  it("asks for the last day of work only for H-1B, and sends it with the status", async () => {
+    const sent = savedProfile();
+    open();
+
+    const status = await screen.findByRole("combobox", { name: "Your work status" });
+    expect(screen.queryByLabelText("Your last day of work")).toBeNull();
+    fireEvent.change(status, { target: { value: "h1b" } });
+    fireEvent.change(screen.getByLabelText("Your last day of work"), {
+      target: { value: "2026-12-01" },
+    });
+    fireEvent.click(screen.getByRole("checkbox", { name: CONSENT }));
+    save();
+
+    expect(await screen.findByText("Saved. Jobs now show how well they fit you.")).toBeTruthy();
+    expect(sent[0]).toMatchObject({ work_status: "h1b", h1b_last_work_day: "2026-12-01" });
+  });
+
   it("asks for the consent in the browser before sending a status", async () => {
     const sent = savedProfile();
     open();
