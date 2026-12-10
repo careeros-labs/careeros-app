@@ -433,7 +433,7 @@ def _learned(
 ) -> MatchItem | None:
     """A learned answer (CO-PROF-10) for exactly this normalised question, with a warning when
     it names the company it was written for or a date that has passed."""
-    if not learned or not answers.learnable(question.text):
+    if not learned or not answers.learnable(question.text, company):
         return None
     key = answers.learned_key(answers.normalise(question.text, company))
     found = learned.get(key)

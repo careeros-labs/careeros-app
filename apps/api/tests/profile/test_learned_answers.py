@@ -4,11 +4,13 @@ is reused only on the exact same normalised question (lower case, no punctuation
 questions are never learned this way (H2). Suggesting never saves. Fictional people and jobs."""
 
 from typing import Any
+from uuid import uuid7
 
 import pytest
 from fastapi.testclient import TestClient
 from psycopg_pool import AsyncConnectionPool
 
+from tests.autopilot.test_runs import post_jobs
 from tests.conftest import World
 from tests.profile.test_answers import MATCH, answers_url, question
 from tests.profile.test_contact import new_profile, person
@@ -80,6 +82,12 @@ async def test_co_prof_10_a_saved_answer_comes_back_only_on_the_same_question(
         "Describe your security clearance",
         "Do you have a disability?",
         "Have you ever been convicted of a crime?",
+        # 81 on #225: standard wordings without the usual words
+        "Will you now or in the future require an employer to file a petition on your behalf?",
+        "Have you ever been charged with a crime?",
+        "Have you ever been arrested?",
+        "Do you consent to a background check?",
+        "What are your pronouns?",
     ],
 )
 def test_co_prof_10_legal_questions_are_never_learned(world: World, text: str) -> None:
@@ -117,3 +125,21 @@ def test_co_prof_10_a_made_up_learned_key_is_refused(world: World) -> None:
         profile_id = new_profile(client)
         bad = client.put(answers_url(profile_id, "q_not_a_hash"), json={"answer": "x"})
     assert bad.status_code == 422
+
+
+async def test_co_prof_10_a_company_name_is_never_read_as_part_of_the_question(
+    ingest_pool: AsyncConnectionPool, world: World
+) -> None:
+    """ "Example Bank" once made the question look like one about a bank account (81 on #225)."""
+    marker = f"zq{uuid7().hex[-10:]}"
+    await post_jobs(ingest_pool, marker, "Example Bank", {"one": "C2C only."})
+    with person(fresh_email()) as client:
+        new_profile(client)
+        job = client.get("/api/v1/jobs/search", params={"q": marker}).json()["items"][0]
+        company = job["company"]["name"]
+        offer = suggest(client, f"Why do you want to work at {company}?", job["id"])
+        plain = suggest(client, f"Why do you want to work at {company}?")
+    assert offer["key"] is not None
+    assert offer["key"].startswith("q_")
+    assert offer["normalised"] == "why do you want to work at {company}"
+    assert plain["key"] is None  # without the job, "bank" stays a private-number word

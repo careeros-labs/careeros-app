@@ -233,7 +233,8 @@ _LEGAL_TOPIC = re.compile(
     r"\b(visa|immigra\w*|citizen\w*|sponsor\w*|authori[sz]\w*|green card|h ?1 ?b|opt|ead"
     r"|clearance|criminal|convict\w*|felon\w*|disab\w*|veteran\w*|gender|race|ethnic\w*"
     r"|hispanic|sex|birth|ssn|social security|eligib\w*|legal\w*|lawful\w*|permanent resident"
-    r"|work permit|right to work)\b"
+    r"|work permit|right to work|petition\w*|on your behalf|crimes?|charged|arrest\w*"
+    r"|misdemean\w*|background check\w*|pronoun\w*)\b"
 )
 
 
@@ -252,16 +253,19 @@ def suggest(question: str, company: str | None = None) -> tuple[str | None, str,
     """(the key to save a typed answer under, or None; the normalised question; legal). Never
     a key for a legal question or one the person always answers."""
     normalised = normalise(question, company)
-    key = classify(question)
-    legal = is_legal(key) or (key is None and _LEGAL_TOPIC.search(_clean(question)) is not None)
+    # The rules read the question with the company as {company}: "Example Bank" is a name here,
+    # not a bank account question.
+    key = classify(normalised)
+    legal = is_legal(key) or (key is None and _LEGAL_TOPIC.search(normalised) is not None)
     if legal or key in NEVER:
         return None, normalised, legal
     return key or learned_key(normalised), normalised, False
 
 
-def learnable(question: str) -> bool:
+def learnable(question: str, company: str | None = None) -> bool:
     """A question the rules do not know and that is not legal: a learned answer may fill it."""
-    return classify(question) is None and _LEGAL_TOPIC.search(_clean(question)) is None
+    normalised = normalise(question, company)
+    return classify(normalised) is None and _LEGAL_TOPIC.search(normalised) is None
 
 
 def key_info(key: str) -> tuple[Kind, bool] | None:
