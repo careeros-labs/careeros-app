@@ -8,7 +8,7 @@ accepts a short known list; the checks here keep only the shape.
 from alembic import op
 
 revision = "0178"
-down_revision = "0177"
+down_revision = "0155"
 
 SQL = """
 SET LOCAL lock_timeout = '5s';
