@@ -38,6 +38,15 @@ const PREP: PrepOut = {
   stories: [{ case_study_id: STUDY.id, title: "Faster events", skills: ["Kafka"] }],
   say_for: "long",
   notes: ["Recruiter said the team uses Kafka a lot."],
+  asked_before: [
+    {
+      question: "How do you size Kafka partitions?",
+      // 20 Nov, 10 am in New York: the same day in any US zone the test runs in.
+      asked_at: "2026-11-20T15:00:00Z",
+      round_type: "client_technical",
+      job_title: "Data Engineer",
+    },
+  ],
 };
 
 function fake(prep: PrepOut) {
@@ -85,6 +94,9 @@ describe("Prep by available time", () => {
       ),
     ).toBeTruthy();
     expect(screen.getByText("What would I work on in the first month?")).toBeTruthy();
+    expect(screen.getByRole("list", { name: "Asked before at this company" }).textContent).toBe(
+      "How do you size Kafka partitions? (Nov 20, 2026, Client technical, Data Engineer)",
+    );
   });
 
   it("says the plan is hidden while the interview is on", async () => {

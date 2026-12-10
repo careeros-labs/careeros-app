@@ -175,6 +175,17 @@ class PrepStory(BaseModel):
     skills: list[str] = Field(description="The job's skills its confirmed stories show")
 
 
+class AskedBefore(BaseModel):
+    """CO-INT-05: one question from the person's own debrief of an earlier round there."""
+
+    question: str
+    asked_at: datetime = Field(
+        description="When that round started; show its day in the person's zone"
+    )
+    round_type: RoundType
+    job_title: str
+
+
 class PrepOut(BaseModel):
     """A prep plan sized to the time the person has. While the round is on, `hidden` is true and
     the plan is empty: CareerOS gives no help during a real interview."""
@@ -194,4 +205,8 @@ class PrepOut(BaseModel):
     notes: list[str] = Field(
         default=[],
         description="The round's notes, then your notes on this application, newest first",
+    )
+    asked_before: list[AskedBefore] = Field(
+        default=[],
+        description="Questions asked at this company before, from your own debriefs, newest first",
     )
