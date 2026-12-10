@@ -26,7 +26,11 @@ const isCurrent = (pathname: string, id: string, to: string) =>
 function PlaceLink({ id, to, className, children }: PlaceLinkProps) {
   const current = isCurrent(useLocation().pathname, id, to);
   return (
-    <Link to={to} aria-current={current ? "page" : undefined} className={placeClass(className, current)}>
+    <Link
+      to={to}
+      aria-current={current ? "page" : undefined}
+      className={placeClass(className, current)}
+    >
       {children}
     </Link>
   );
@@ -109,14 +113,16 @@ export function PhoneTabBar() {
       className="fixed inset-x-0 bottom-0 border-t border-line bg-surface p-1 md:hidden"
     >
       <ul className="flex">
-        {SEVEN_PLACES.filter((place) => place.onPhoneTabBar).map(({ id, path, label, icon: Icon }) => (
-          <li key={id} className="flex-1">
-            <PlaceLink id={id} to={path} className={tabClass}>
-              <Icon {...icon} />
-              {label}
-            </PlaceLink>
-          </li>
-        ))}
+        {SEVEN_PLACES.filter((place) => place.onPhoneTabBar).map(
+          ({ id, path, label, icon: Icon }) => (
+            <li key={id} className="flex-1">
+              <PlaceLink id={id} to={path} className={tabClass}>
+                <Icon {...icon} />
+                {label}
+              </PlaceLink>
+            </li>
+          ),
+        )}
         <li className="flex-1">
           <MoreTab />
         </li>
@@ -128,14 +134,16 @@ export function PhoneTabBar() {
 export function MoreLinks() {
   return (
     <ul className="flex flex-col gap-1">
-      {SEVEN_PLACES.filter((place) => !place.onPhoneTabBar).map(({ id, path, label, icon: Icon }) => (
-        <li key={id}>
-          <PlaceLink id={id} to={path} className="flex min-h-11 items-center gap-3 px-4">
-            <Icon {...icon} />
-            {label}
-          </PlaceLink>
-        </li>
-      ))}
+      {SEVEN_PLACES.filter((place) => !place.onPhoneTabBar).map(
+        ({ id, path, label, icon: Icon }) => (
+          <li key={id}>
+            <PlaceLink id={id} to={path} className="flex min-h-11 items-center gap-3 px-4">
+              <Icon {...icon} />
+              {label}
+            </PlaceLink>
+          </li>
+        ),
+      )}
     </ul>
   );
 }

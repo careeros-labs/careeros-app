@@ -17,6 +17,15 @@ export function ShellClock() {
   for (const c of status.data?.clocks ?? []) {
     if (c.days_left >= 0) found.push({ name: c.label, daysLeft: c.days_left, href: "/me/status" });
   }
+  const grace = status.data?.h1b_grace;
+  if (grace && !grace.ended) {
+    found.push({
+      name: "H-1B grace",
+      daysLeft: grace.days_left,
+      totalDays: grace.total_days,
+      href: "/me/status",
+    });
+  }
   for (const c of contracts.data?.items ?? []) {
     if (c.status !== "active" && c.status !== "extended") continue;
     if (!c.end_date || c.end_date < today) continue;

@@ -79,7 +79,15 @@ function renderTabsAt(path: string) {
 
 describe("PhoneTabBar", () => {
   it("marks More as current on the places that live on the More page", () => {
-    for (const path of ["/more", "/network", "/events", "/money", "/me", "/settings", "/me?resume=1"]) {
+    for (const path of [
+      "/more",
+      "/network",
+      "/events",
+      "/money",
+      "/me",
+      "/settings",
+      "/me?resume=1",
+    ]) {
       cleanup();
       expect(renderTabsAt(path)).toEqual(["More"]);
     }

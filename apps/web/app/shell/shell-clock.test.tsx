@@ -36,6 +36,22 @@ describe("ShellClock", () => {
     expect(link.getAttribute("href")).toBe("/me/status");
   });
 
+  it("shows the H-1B grace count when the 60 days are running", async () => {
+    server.use(
+      http.get("/api/v1/me/status", () =>
+        HttpResponse.json({
+          checked: day(-1),
+          clocks: [],
+          note: "",
+          rules_may_have_changed: false,
+          h1b_grace: { ended: false, days_left: 20, total_days: 60, ends_on: day(20) },
+        }),
+      ),
+    );
+    open();
+    expect(await screen.findByText("H-1B grace: 20 of 60 days left · estimate")).toBeTruthy();
+  });
+
   it("shows a contract end from Money", async () => {
     status([]);
     server.use(

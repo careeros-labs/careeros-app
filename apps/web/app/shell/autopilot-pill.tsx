@@ -44,7 +44,11 @@ export function AutopilotPill() {
   if (!settings.data) return null;
 
   const { paused, mode } = settings.data;
-  const label = paused ? "Paused" : mode === "careful" ? "Autopilot: Ask each time" : "Autopilot: Off";
+  const label = paused
+    ? "Paused"
+    : mode === "careful"
+      ? "Autopilot: Ask each time"
+      : "Autopilot: Off";
   const close = () => {
     setOpen(false);
     setConfirming(false);

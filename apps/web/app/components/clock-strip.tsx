@@ -3,7 +3,7 @@ import { Link } from "react-router";
 export type Clock = {
   name: string;
   daysLeft?: number;
-  totalDays: number;
+  totalDays?: number;
   href: string;
   missing?: string;
 };
@@ -12,7 +12,7 @@ export type Clock = {
 export function ClockStrip({ clock }: { clock?: Clock }) {
   if (!clock) return null;
   const known = clock.daysLeft !== undefined;
-  const text = `${clock.name}: ${known ? clock.daysLeft : "?"} of ${clock.totalDays} days left · ${
+  const text = `${clock.name}: ${known ? clock.daysLeft : "?"}${clock.totalDays === undefined ? "" : ` of ${clock.totalDays}`} days left · ${
     known ? "estimate" : (clock.missing ?? "add your start date")
   }`;
   return (
