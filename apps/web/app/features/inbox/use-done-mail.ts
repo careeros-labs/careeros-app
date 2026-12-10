@@ -1,38 +1,34 @@
+import {
+  getListMailMessagesQueryKey,
+  useMarkMailDone,
+  useUndoMailDone,
+} from "@careeros/api-client";
+import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
-const KEY = "careeros.inbox.done";
-
-function load(): string[] {
-  try {
-    const saved: unknown = JSON.parse(localStorage.getItem(KEY) ?? "[]");
-    return Array.isArray(saved) ? saved.filter((id): id is string => typeof id === "string") : [];
-  } catch {
-    return [];
-  }
-}
-
-/** "Done" only hides a mail on this browser (no API changes mail); it stays in Gmail. */
+/** "Done" hides a mail in CareerOS on every device (the API keeps it); it stays in Gmail, which
+ * is never changed. The mail is hidden at once and shown again if the API refuses. */
 export function useDoneMail() {
-  const [done, setDone] = useState<string[]>(load);
+  const queryClient = useQueryClient();
+  const [hidden, setHidden] = useState<string[]>([]);
   const [last, setLast] = useState<string | null>(null);
-  const save = (next: string[]) => {
-    setDone(next);
-    try {
-      localStorage.setItem(KEY, JSON.stringify(next.slice(-500)));
-    } catch {
-      // Storage blocked: Done still works until the page is reloaded.
-    }
-  };
+  const refresh = () => queryClient.invalidateQueries({ queryKey: getListMailMessagesQueryKey() });
+  const mark = useMarkMailDone({ mutation: { onSettled: refresh } });
+  const unmark = useUndoMailDone({ mutation: { onSettled: refresh } });
+  const show = (id: string) => setHidden((ids) => ids.filter((x) => x !== id));
   return {
-    done: new Set(done),
+    done: new Set(hidden),
     last,
     markDone: (id: string) => {
-      if (done.includes(id)) return;
-      save([...done, id]);
+      if (hidden.includes(id)) return;
+      setHidden((ids) => [...ids, id]);
       setLast(id);
+      mark.mutate({ mailId: id }, { onError: () => show(id) });
     },
     undo: () => {
-      save(done.filter((id) => id !== last));
+      if (!last) return;
+      show(last);
+      unmark.mutate({ mailId: last });
       setLast(null);
     },
     clearLast: () => setLast(null),

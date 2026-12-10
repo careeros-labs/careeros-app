@@ -22,6 +22,7 @@ const receipt = makeMail({
 const vendor = makeMail({
   id: "m-vendor",
   from_address: "anita@nexora.example",
+  from_name: "Anita Rao",
   subject: "Data Engineer, Dallas",
   category: "recruiter_outreach",
   kind: "vendor_requirement",
@@ -30,17 +31,35 @@ const vendor = makeMail({
   understood: { tax_terms: { value: [] }, pay: null, end_client: { value: "Fenwick" } },
 });
 
-function connected() {
+// What the screens asked the API to mark done or undo, like the server: done mail is left out.
+let doneCalls: string[] = [];
+
+function connected(detail: Record<string, unknown> = {}) {
+  const done = new Set<string>();
   server.use(
+    http.put("/api/v1/mail/messages/:id/done", ({ params }) => {
+      doneCalls.push(`done ${String(params.id)}`);
+      done.add(String(params.id));
+      return HttpResponse.json({ ...offer, done_at: "2026-12-10T15:00:00Z" });
+    }),
+    http.delete("/api/v1/mail/messages/:id/done", ({ params }) => {
+      doneCalls.push(`undo ${String(params.id)}`);
+      done.delete(String(params.id));
+      return HttpResponse.json(offer);
+    }),
     http.get("/api/v1/mail/status", () => HttpResponse.json(CONNECTED)),
     http.get("/api/v1/mail/messages/:id", ({ params }) =>
       HttpResponse.json({
         ...[offer, receipt, vendor].find((m) => m.id === params.id),
         body: "Hello",
+        ...detail,
       }),
     ),
     http.get("/api/v1/mail/messages", () =>
-      HttpResponse.json({ items: [offer, receipt, vendor], next_cursor: null }),
+      HttpResponse.json({
+        items: [offer, receipt, vendor].filter((m) => !done.has(m.id)),
+        next_cursor: null,
+      }),
     ),
   );
 }
@@ -48,7 +67,10 @@ function connected() {
 const pressE = () => fireEvent.keyDown(document.activeElement ?? document.body, { key: "e" });
 
 describe("Inbox two panes (v4.1)", () => {
-  beforeEach(() => localStorage.clear());
+  beforeEach(() => {
+    localStorage.clear();
+    doneCalls = [];
+  });
 
   it("shows the list and the open mail side by side, and marks the open row", async () => {
     connected();
@@ -89,10 +111,11 @@ describe("Inbox two panes (v4.1)", () => {
     link.focus();
     pressE();
     await waitFor(() => expect(screen.queryByText("Offer details")).toBeNull());
-    expect(JSON.parse(localStorage.getItem("careeros.inbox.done") ?? "[]")).toEqual(["m-offer"]);
+    // Kept by the API, so Done holds on every device; Gmail is not changed.
+    await waitFor(() => expect(doneCalls).toEqual(["done m-offer"]));
     fireEvent.click(screen.getByRole("button", { name: /^Undo/ }));
     expect(await screen.findByText("Offer details")).toBeTruthy();
-    expect(localStorage.getItem("careeros.inbox.done")).toBe("[]");
+    expect(doneCalls).toEqual(["done m-offer", "undo m-offer"]);
   });
 
   it("J moves to the next mail's link, K back", async () => {
@@ -127,6 +150,36 @@ describe("Inbox two panes (v4.1)", () => {
     expect(within(facts).queryByText("Rate")).toBeNull();
     expect(within(facts).queryByText("Tax terms")).toBeNull();
     expect(screen.getByText(/Nothing is sent/)).toBeTruthy();
+  });
+
+  it("shows the sender's own name with the address, and only the address when there is none", async () => {
+    connected();
+    renderScreens({ "/inbox": InboxPage }, "/inbox?mail=m-vendor");
+    const pane = await screen.findByRole("region", { name: "Open mail" });
+    expect(await within(pane).findByText("Anita Rao")).toBeTruthy();
+    expect(pane.textContent).toContain("anita@nexora.example");
+    expect((await screen.findAllByText("marcus@pinecrest.example")).length).toBeGreaterThan(0);
+  });
+
+  it("Deal facts show each fact with how sure it is and the mail's own line", async () => {
+    connected({
+      deal_facts: [
+        {
+          name: "location",
+          value: "Charlotte, NC",
+          quote: "Location: Charlotte, NC",
+          certainty: "fairly_sure",
+        },
+        { name: "start", value: "ASAP", quote: "Start Date: ASAP", certainty: "fairly_sure" },
+      ],
+    });
+    renderScreens({ "/inbox": InboxPage }, "/inbox?mail=m-vendor");
+    const facts = await screen.findByRole("region", { name: "Deal facts" });
+    expect(within(facts).getByText("Location")).toBeTruthy();
+    expect(within(facts).getByText("Charlotte, NC")).toBeTruthy();
+    expect(within(facts).getByText("Start")).toBeTruthy();
+    expect(facts.textContent).toContain("“Location: Charlotte, NC”");
+    expect(within(facts).getAllByText("Fairly sure")).toHaveLength(2);
   });
 
   it("Track goes to the existing paste flow, or to Applications when already linked", async () => {

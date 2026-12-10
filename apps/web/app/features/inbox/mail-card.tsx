@@ -17,6 +17,7 @@ import {
   understood,
 } from "./inbox-words";
 import { MovedByMail } from "./moved-by-mail";
+import { Sender } from "./sender";
 import { SuggestionRow } from "./suggestion-row";
 
 /** Warnings about the sender and ID papers, in plain words; the same on the card and the open mail. */
@@ -89,7 +90,7 @@ export function MailCard({
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <div className="flex items-baseline justify-between gap-2">
             <span className="truncate font-semibold">
-              <bdi>{mail.from_address}</bdi>
+              <bdi>{mail.from_name ?? mail.from_address}</bdi>
             </span>
             <time dateTime={mail.received_at} className="shrink-0 text-small text-muted">
               {shortWhen(mail.received_at)}
@@ -153,7 +154,7 @@ export function MailCard({
               </p>
             )}
             <p className="text-muted">
-              From <bdi>{mail.from_address}</bdi>
+              From <Sender mail={mail} />
               {mail.reason && ` · ${mail.reason}`}
             </p>
             {app && <p>Stage: {STAGE_LABELS[app.stage]}</p>}

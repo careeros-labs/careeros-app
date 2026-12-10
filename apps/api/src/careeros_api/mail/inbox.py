@@ -32,6 +32,7 @@ from careeros_api.interviews import RoundIn, add_round
 from careeros_api.jobs.schemas import TextFact
 from careeros_api.jobs.service import pay_out, tax_terms_fact
 from careeros_api.mail import repo, signals
+from careeros_api.mail.deal_facts import deal_facts
 from careeros_api.mail.reader import (
     Fetched,
     Gmail,
@@ -198,11 +199,12 @@ async def messages(
     category: str | None,
     cursor: str | None,
     limit: int,
+    include_done: bool = False,
 ) -> MailMessageListOut:
-    """Newest first; never a body."""
+    """Newest first; never a body; mail marked done only when asked for."""
     after = read_cursor(cursor) if cursor else None
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
-        rows = await repo.page(conn, _scope(who), category, after, limit + 1)
+        rows = await repo.page(conn, _scope(who), category, after, limit + 1, include_done)
         items = await _outs(conn, kek, who, rows[:limit])
     last = rows[limit - 1] if len(rows) > limit else None
     return MailMessageListOut(
@@ -224,9 +226,20 @@ async def message(
     if out.category == "interview":
         proposal, why = mailrules.propose_interview(mail)
         unclear = why[:200] if proposal is None else None
+    body = mailrules.visible_text(mail)
     return MailMessageDetailOut(
-        **out.model_dump(), body=mailrules.visible_text(mail), interview_unclear=unclear
+        **out.model_dump(), body=body, interview_unclear=unclear, deal_facts=deal_facts(body)
     )
+
+
+async def done(
+    pool: AsyncConnectionPool, kek: Kek, who: Principal, mail_id: UUID, is_done: bool
+) -> MailMessageOut:
+    """Marks the mail done in CareerOS, or not done again; Gmail stays as it is."""
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        if not await repo.set_done(conn, _scope(who), mail_id, is_done):
+            raise NotFoundError
+        return (await _one(conn, kek, who, mail_id))[0]
 
 
 async def draft(
@@ -555,6 +568,8 @@ async def _outs(
             suggestions=by_mail.get(r["id"], []),
             moved=MailMoveOut.model_validate(moved[r["id"]]) if r["id"] in moved else None,
             understood=_understood(r["vendor_facts"]),
+            from_name=r["from_name"],
+            done_at=r["done_at"],
         )
         for r in rows
     ]

@@ -311,6 +311,8 @@ const timeline = timelineApi();
 // Each export is "preparing" the first time it is checked and ready after that.
 const exportsChecked = new Map<string, number>();
 let deletion: DeletionOut | null = null;
+// The demo's mail marked done in CareerOS (the API keeps it in the real app).
+const doneMail = new Set<string>();
 let waits: FollowUpWaits = { follow_up_days: 7, ghost_days: 21 };
 let callTimes: Availability = {
   time_zone: "America/Chicago",
@@ -1543,13 +1545,28 @@ export const worker = setupWorker(
     }),
   ),
   http.get("/api/v1/mail/messages", ({ request }) => {
-    const category = new URL(request.url).searchParams.get("category");
-    const items = PIPELINE
-      ? PIPELINE_MAIL
-      : MAIL_ON
-        ? DEMO_MAIL.filter((m) => !category || m.category === category)
-        : [];
+    const url = new URL(request.url);
+    const category = url.searchParams.get("category");
+    const withDone = url.searchParams.get("include_done") === "true";
+    const items = (
+      PIPELINE
+        ? PIPELINE_MAIL
+        : MAIL_ON
+          ? DEMO_MAIL.filter((m) => !category || m.category === category)
+          : []
+    ).filter((m) => withDone || !doneMail.has(m.id));
     return HttpResponse.json({ items, next_cursor: null });
+  }),
+  // Done is kept by the API in CareerOS only; Gmail is never changed.
+  http.put("/api/v1/mail/messages/:id/done", ({ params }) => {
+    doneMail.add(String(params.id));
+    const mail = [...PIPELINE_MAIL, ...DEMO_MAIL].find((m) => m.id === params.id);
+    return HttpResponse.json({ ...mail, done_at: new Date().toISOString() });
+  }),
+  http.delete("/api/v1/mail/messages/:id/done", ({ params }) => {
+    doneMail.delete(String(params.id));
+    const mail = [...PIPELINE_MAIL, ...DEMO_MAIL].find((m) => m.id === params.id);
+    return HttpResponse.json({ ...mail, done_at: null });
   }),
   http.get("/api/v1/mail/messages/:id", ({ params }) => {
     const mail = (PIPELINE ? PIPELINE_MAIL : DEMO_MAIL).find((m) => m.id === params.id);

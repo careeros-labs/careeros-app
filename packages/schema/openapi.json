@@ -4146,6 +4146,51 @@
         "title": "DayTask",
         "type": "object"
       },
+      "DealFactOut": {
+        "description": "One deal fact a mail states, with the mail's own line it came from (no quote, no fact).\ncertainty: \"sure\" only for the person's own records; a fact read from someone else's words is\n\"fairly_sure\"; a worked-out number is an \"estimate\" (frontend/design.md rule 10, CO-UX-15).",
+        "properties": {
+          "certainty": {
+            "enum": [
+              "sure",
+              "fairly_sure",
+              "estimate"
+            ],
+            "title": "Certainty",
+            "type": "string"
+          },
+          "name": {
+            "enum": [
+              "rate",
+              "tax_terms",
+              "end_client",
+              "location",
+              "length",
+              "start",
+              "ask"
+            ],
+            "title": "Name",
+            "type": "string"
+          },
+          "quote": {
+            "description": "The mail's own line, word for word, cut to 200 characters",
+            "title": "Quote",
+            "type": "string"
+          },
+          "value": {
+            "description": "As the mail says it, cut to 120 characters",
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "value",
+          "quote",
+          "certainty"
+        ],
+        "title": "DealFactOut",
+        "type": "object"
+      },
       "Debrief": {
         "additionalProperties": false,
         "description": "Written after the round: what went well, the questions asked (one per line), one topic\nfor the thank-you note, and the promises made.",
@@ -9099,6 +9144,14 @@
             "title": "Category",
             "type": "string"
           },
+          "deal_facts": {
+            "description": "The deal the mail states (rate, tax terms, end client, location, length, start, the ask), each with its own line; empty when it states none",
+            "items": {
+              "$ref": "#/components/schemas/DealFactOut"
+            },
+            "title": "Deal Facts",
+            "type": "array"
+          },
           "document_mention": {
             "anyOf": [
               {
@@ -9111,9 +9164,34 @@
             "description": "An ID, tax or bank paper the mail names (e.g. passport). CareerOS never drafts a reply to such mail: the person answers it",
             "title": "Document Mention"
           },
+          "done_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the person marked it done in CareerOS (hidden from the inbox by default). Gmail is not changed: the mail stays there",
+            "title": "Done At"
+          },
           "from_address": {
             "title": "From Address",
             "type": "string"
+          },
+          "from_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The display name in the From line (\"Anita Rao\"), never guessed; null when the line has none or the mail was kept before names were saved",
+            "title": "From Name"
           },
           "id": {
             "format": "uuid",
@@ -9297,9 +9375,34 @@
             "description": "An ID, tax or bank paper the mail names (e.g. passport). CareerOS never drafts a reply to such mail: the person answers it",
             "title": "Document Mention"
           },
+          "done_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the person marked it done in CareerOS (hidden from the inbox by default). Gmail is not changed: the mail stays there",
+            "title": "Done At"
+          },
           "from_address": {
             "title": "From Address",
             "type": "string"
+          },
+          "from_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The display name in the From line (\"Anita Rao\"), never guessed; null when the line has none or the mail was kept before names were saved",
+            "title": "From Name"
           },
           "id": {
             "format": "uuid",
@@ -34212,7 +34315,7 @@
     },
     "/api/v1/mail/messages": {
       "get": {
-        "description": "The person's kept job mail, newest first, with each mail's open suggestions; never a\nbody. 429 rate_limited with Retry-After when over the per-minute reads.",
+        "description": "The person's kept job mail, newest first, with each mail's open suggestions; never a\nbody. Mail marked done in CareerOS is left out unless include_done. 429 rate_limited with\nRetry-After when over the per-minute reads.",
         "operationId": "listMailMessages",
         "parameters": [
           {
@@ -34270,6 +34373,16 @@
               "minimum": 1,
               "title": "Limit",
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_done",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Done",
+              "type": "boolean"
             }
           }
         ],
@@ -34532,6 +34645,172 @@
           }
         },
         "summary": "Update Mail Message",
+        "tags": [
+          "mail"
+        ]
+      }
+    },
+    "/api/v1/mail/messages/{mail_id}/done": {
+      "delete": {
+        "description": "Back in the inbox (cookie + CSRF). 404 not_found when it is not yours.",
+        "operationId": "undoMailDone",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "mail_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Mail Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailMessageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Undo Mail Done",
+        "tags": [
+          "mail"
+        ]
+      },
+      "put": {
+        "description": "Done in CareerOS: the inbox hides it on every device (cookie + CSRF). Gmail is read-only:\nthe mail stays there, unchanged. 404 not_found when it is not yours.",
+        "operationId": "markMailDone",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "mail_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Mail Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailMessageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Mark Mail Done",
         "tags": [
           "mail"
         ]

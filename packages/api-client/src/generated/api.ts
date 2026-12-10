@@ -1937,6 +1937,42 @@ export interface DayOut {
   tasks: DayTask[];
 }
 
+export type DealFactOutCertainty = typeof DealFactOutCertainty[keyof typeof DealFactOutCertainty];
+
+
+export const DealFactOutCertainty = {
+  sure: 'sure',
+  fairly_sure: 'fairly_sure',
+  estimate: 'estimate',
+} as const;
+
+export type DealFactOutName = typeof DealFactOutName[keyof typeof DealFactOutName];
+
+
+export const DealFactOutName = {
+  rate: 'rate',
+  tax_terms: 'tax_terms',
+  end_client: 'end_client',
+  location: 'location',
+  length: 'length',
+  start: 'start',
+  ask: 'ask',
+} as const;
+
+/**
+ * One deal fact a mail states, with the mail's own line it came from (no quote, no fact).
+ * certainty: "sure" only for the person's own records; a fact read from someone else's words is
+ * "fairly_sure"; a worked-out number is an "estimate" (frontend/design.md rule 10, CO-UX-15).
+ */
+export interface DealFactOut {
+  certainty: DealFactOutCertainty;
+  name: DealFactOutName;
+  /** The mail's own line, word for word, cut to 200 characters */
+  quote: string;
+  /** As the mail says it, cut to 120 characters */
+  value: string;
+}
+
 /**
  * One line of `questions`: whether the answer felt weak, and the skill it tested.
  */
@@ -3645,9 +3681,15 @@ export interface MailMessageDetailOut {
   /** The mail as plain text (a job alert: its short preview). Untrusted: show it as text, never as HTML, and never turn its addresses into links */
   body: string;
   category: MailMessageDetailOutCategory;
+  /** The deal the mail states (rate, tax terms, end client, location, length, start, the ask), each with its own line; empty when it states none */
+  deal_facts?: DealFactOut[];
   /** An ID, tax or bank paper the mail names (e.g. passport). CareerOS never drafts a reply to such mail: the person answers it */
   document_mention: string | null;
+  /** When the person marked it done in CareerOS (hidden from the inbox by default). Gmail is not changed: the mail stays there */
+  done_at?: string | null;
   from_address: string;
+  /** The display name in the From line ("Anita Rao"), never guessed; null when the line has none or the mail was kept before names were saved */
+  from_name?: string | null;
   id: string;
   /** An interview mail whose time CareerOS could not read clearly: why, in plain words. CareerOS never guesses a time, so such a mail proposes no round. Null otherwise */
   interview_unclear?: string | null;
@@ -3704,7 +3746,11 @@ export interface MailMessageOut {
   category: MailMessageOutCategory;
   /** An ID, tax or bank paper the mail names (e.g. passport). CareerOS never drafts a reply to such mail: the person answers it */
   document_mention: string | null;
+  /** When the person marked it done in CareerOS (hidden from the inbox by default). Gmail is not changed: the mail stays there */
+  done_at?: string | null;
   from_address: string;
+  /** The display name in the From line ("Anita Rao"), never guessed; null when the line has none or the mail was kept before names were saved */
+  from_name?: string | null;
   id: string;
   /** Set when the mail held jobs: a vendor's requirement or a job site's alert */
   kind: MailMessageOutKind;
@@ -7103,6 +7149,7 @@ export type ListMailMessagesParams = {
    * @maximum 100
    */
   limit?: number;
+  include_done?: boolean;
 };
 
 export type ListMailMessagesCategory = typeof ListMailMessagesCategory[keyof typeof ListMailMessagesCategory] | null;
@@ -20360,7 +20407,8 @@ export const getListMailMessagesUrl = (params?: ListMailMessagesParams,) => {
 
 /**
  * The person's kept job mail, newest first, with each mail's open suggestions; never a
- * body. 429 rate_limited with Retry-After when over the per-minute reads.
+ * body. Mail marked done in CareerOS is left out unless include_done. 429 rate_limited with
+ * Retry-After when over the per-minute reads.
  * @summary List Mail Messages
  */
 export const listMailMessages = async (params?: ListMailMessagesParams, options?: Parameters<typeof apiFetch>[1]): Promise<MailMessageListOut> => {
@@ -20409,7 +20457,8 @@ export type ListMailMessagesQueryError = ErrorOut | HTTPValidationError
 
 /**
  * The person's kept job mail, newest first, with each mail's open suggestions; never a
- * body. 429 rate_limited with Retry-After when over the per-minute reads.
+ * body. Mail marked done in CareerOS is left out unless include_done. 429 rate_limited with
+ * Retry-After when over the per-minute reads.
  * @summary List Mail Messages
  */
 export function useListMailMessages<TData = Awaited<ReturnType<typeof listMailMessages>>, TError = ErrorOut | HTTPValidationError>(
@@ -20424,7 +20473,8 @@ export function useListMailMessages<TData = Awaited<ReturnType<typeof listMailMe
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
  * The person's kept job mail, newest first, with each mail's open suggestions; never a
- * body. 429 rate_limited with Retry-After when over the per-minute reads.
+ * body. Mail marked done in CareerOS is left out unless include_done. 429 rate_limited with
+ * Retry-After when over the per-minute reads.
  * @summary List Mail Messages
  */
 export function useListMailMessages<TData = Awaited<ReturnType<typeof listMailMessages>>, TError = ErrorOut | HTTPValidationError>(
@@ -20439,7 +20489,8 @@ export function useListMailMessages<TData = Awaited<ReturnType<typeof listMailMe
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
  * The person's kept job mail, newest first, with each mail's open suggestions; never a
- * body. 429 rate_limited with Retry-After when over the per-minute reads.
+ * body. Mail marked done in CareerOS is left out unless include_done. 429 rate_limited with
+ * Retry-After when over the per-minute reads.
  * @summary List Mail Messages
  */
 export function useListMailMessages<TData = Awaited<ReturnType<typeof listMailMessages>>, TError = ErrorOut | HTTPValidationError>(
@@ -20448,7 +20499,8 @@ export function useListMailMessages<TData = Awaited<ReturnType<typeof listMailMe
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
  * The person's kept job mail, newest first, with each mail's open suggestions; never a
- * body. 429 rate_limited with Retry-After when over the per-minute reads.
+ * body. Mail marked done in CareerOS is left out unless include_done. 429 rate_limited with
+ * Retry-After when over the per-minute reads.
  * @summary List Mail Messages
  */
 export function useListMailMessages<TData = Awaited<ReturnType<typeof listMailMessages>>, TError = ErrorOut | HTTPValidationError>(
@@ -20687,6 +20739,160 @@ export const useUpdateMailMessage = <TError = ErrorOut | HTTPValidationError,
         TContext
       > => {
       return useMutation(getUpdateMailMessageMutationOptions(options), queryClient);
+    }
+
+export const getUndoMailDoneUrl = (mailId: string,) => {
+
+
+
+
+  return `/api/v1/mail/messages/${mailId}/done`
+}
+
+/**
+ * Back in the inbox (cookie + CSRF). 404 not_found when it is not yours.
+ * @summary Undo Mail Done
+ */
+export const undoMailDone = async (mailId: string, options?: Parameters<typeof apiFetch>[1]): Promise<MailMessageOut> => {
+
+  return apiFetch<MailMessageOut>(getUndoMailDoneUrl(mailId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getUndoMailDoneMutationKey = () => ['undoMailDone'] as const;
+
+export const getUndoMailDoneMutationOptions = <TError = ErrorOut | HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof undoMailDone>>, TError,UndoMailDoneMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof undoMailDone>>, TError,UndoMailDoneMutationVariables, TContext> => {
+
+const mutationKey = getUndoMailDoneMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof undoMailDone>>, UndoMailDoneMutationVariables> = (props) => {
+          const {mailId} = props ?? {};
+
+          return  undoMailDone(mailId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UndoMailDoneMutationResult = NonNullable<Awaited<ReturnType<typeof undoMailDone>>>
+
+    export type UndoMailDoneMutationError = ErrorOut | HTTPValidationError
+    export type UndoMailDoneMutationVariables = {mailId: string}
+
+    /**
+ * Back in the inbox (cookie + CSRF). 404 not_found when it is not yours.
+ * @summary Undo Mail Done
+ */
+export const useUndoMailDone = <TError = ErrorOut | HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof undoMailDone>>, TError,UndoMailDoneMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof undoMailDone>>,
+        TError,
+        UndoMailDoneMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUndoMailDoneMutationOptions(options), queryClient);
+    }
+
+export const getMarkMailDoneUrl = (mailId: string,) => {
+
+
+
+
+  return `/api/v1/mail/messages/${mailId}/done`
+}
+
+/**
+ * Done in CareerOS: the inbox hides it on every device (cookie + CSRF). Gmail is read-only:
+ * the mail stays there, unchanged. 404 not_found when it is not yours.
+ * @summary Mark Mail Done
+ */
+export const markMailDone = async (mailId: string, options?: Parameters<typeof apiFetch>[1]): Promise<MailMessageOut> => {
+
+  return apiFetch<MailMessageOut>(getMarkMailDoneUrl(mailId),
+  {
+    ...options,
+    method: 'PUT'
+
+
+  }
+);}
+
+
+
+
+
+export const getMarkMailDoneMutationKey = () => ['markMailDone'] as const;
+
+export const getMarkMailDoneMutationOptions = <TError = ErrorOut | HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markMailDone>>, TError,MarkMailDoneMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof markMailDone>>, TError,MarkMailDoneMutationVariables, TContext> => {
+
+const mutationKey = getMarkMailDoneMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof markMailDone>>, MarkMailDoneMutationVariables> = (props) => {
+          const {mailId} = props ?? {};
+
+          return  markMailDone(mailId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MarkMailDoneMutationResult = NonNullable<Awaited<ReturnType<typeof markMailDone>>>
+
+    export type MarkMailDoneMutationError = ErrorOut | HTTPValidationError
+    export type MarkMailDoneMutationVariables = {mailId: string}
+
+    /**
+ * Done in CareerOS: the inbox hides it on every device (cookie + CSRF). Gmail is read-only:
+ * the mail stays there, unchanged. 404 not_found when it is not yours.
+ * @summary Mark Mail Done
+ */
+export const useMarkMailDone = <TError = ErrorOut | HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markMailDone>>, TError,MarkMailDoneMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof markMailDone>>,
+        TError,
+        MarkMailDoneMutationVariables,
+        TContext
+      > => {
+      return useMutation(getMarkMailDoneMutationOptions(options), queryClient);
     }
 
 export const getDraftMailReplyUrl = (mailId: string,) => {

@@ -186,12 +186,13 @@ async def keep(
     # again from Gmail when the person opens it.
     vendor = kind == "vendor_requirement"
     body = mailrules.visible_text(mail.rules) if vendor else ""
-    _, address = sender_of(mail.message.sender)
+    # The From line's own display name, if it has one; never guessed from the address.
+    name, address = sender_of(mail.message.sender)
     cur = await conn.execute(
         "INSERT INTO mail_messages (id, workspace_id, user_id, provider_id, thread_id,"
-        " from_address, subject, received_at, kind, snippet_enc, body_enc, category, reason,"
-        " sender_flags, document_item, application_id)"
-        " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)"
+        " from_address, from_name, subject, received_at, kind, snippet_enc, body_enc, category,"
+        " reason, sender_flags, document_item, application_id)"
+        " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)"
         " ON CONFLICT (workspace_id, user_id, provider_id) DO NOTHING RETURNING id",
         (
             row_id,
@@ -200,6 +201,7 @@ async def keep(
             mail.provider_id,
             mail.thread_id,
             address[:320],
+            name[:120] or None,
             " ".join(mail.message.subject.split())[:300],
             mail.message.date,
             kind,
@@ -402,7 +404,7 @@ def _seal(dek: bytes, text: str, who: Scope, row_id: UUID, column: str) -> bytes
 
 _MAIL = (
     "SELECT id, received_at, from_address, subject, coalesce(category, 'unknown') AS category,"
-    " reason, kind, sender_flags, document_item, application_id,"
+    " reason, kind, sender_flags, document_item, application_id, from_name, done_at,"
     # The facts the vendor reader saved on the job this requirement mail made (same key = same
     # requirement, pay included); none when the mail made more than one, rather than half.
     " (SELECT f.facts FROM mail_job_sources s JOIN job_facts f ON f.job_id = s.job_id"
@@ -421,15 +423,18 @@ async def page(
     category: str | None,
     after: tuple[datetime, UUID] | None,
     limit: int,
+    include_done: bool = False,
 ) -> list[dict[str, Any]]:
-    """Newest first."""
+    """Newest first; mail marked done in CareerOS only when asked for."""
     async with conn.cursor(row_factory=dict_row) as cur:
         await cur.execute(
             _MAIL + " FROM mail_messages WHERE workspace_id = %(ws)s AND user_id = %(user)s"
             " AND (%(category)s::text IS NULL OR coalesce(category, 'unknown') = %(category)s)"
             " AND (%(at)s::timestamptz IS NULL OR (received_at, id) < (%(at)s, %(id)s))"
+            " AND (%(done)s OR done_at IS NULL)"
             " ORDER BY received_at DESC, id DESC LIMIT %(limit)s",
             {
+                "done": include_done,
                 "ws": who.workspace_id,
                 "user": who.user_id,
                 "category": category,
@@ -546,6 +551,16 @@ async def move(conn: AsyncConnection, who: Scope, event_id: UUID) -> dict[str, A
             {"ws": who.workspace_id, "user": who.user_id, "event": event_id},
         )
         return await cur.fetchone()
+
+
+async def set_done(conn: AsyncConnection, who: Scope, mail_id: UUID, done: bool) -> bool:
+    """Marks the mail done in CareerOS, or clears it; Gmail is not touched. False: not theirs."""
+    cur = await conn.execute(
+        "UPDATE mail_messages SET done_at = CASE WHEN %s THEN coalesce(done_at, now()) END"
+        " WHERE workspace_id = %s AND user_id = %s AND id = %s RETURNING id",
+        (done, who.workspace_id, who.user_id, mail_id),
+    )
+    return await cur.fetchone() is not None
 
 
 async def link(
