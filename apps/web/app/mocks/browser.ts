@@ -64,7 +64,7 @@ import { makeDocument, tailorApi } from "./tailor";
 import { makeSavedSearch } from "./saved-searches";
 import { makeEvent, timelineApi } from "./timeline";
 import { makeToday, makeTodayApplication } from "./today";
-import { makePendingAction } from "./pending-actions";
+import { makeAssistantChange, makePendingAction } from "./pending-actions";
 import { watchesApi } from "./watches";
 import {
   CONTRACT_JOB,
@@ -256,6 +256,8 @@ let searches: SavedSearchOut[] = [];
 const watches = watchesApi();
 // One change an assistant asked for, waiting on Today.
 let pending = [makePendingAction()];
+// One change it made after an OK, still undoable.
+let changes = [makeAssistantChange()];
 const timeline = timelineApi();
 // Each export is "preparing" the first time it is checked and ready after that.
 const exportsChecked = new Map<string, number>();
@@ -458,6 +460,17 @@ export const worker = setupWorker(
       return HttpResponse.json({ ...found, status, decided_at: new Date().toISOString() });
     }),
   ),
+  http.get("/api/v1/assistant/changes", () => HttpResponse.json({ items: changes })),
+  // shortcut: the mock only marks the row undone; nothing is unsaved or moved back.
+  http.post("/api/v1/assistant/changes/:actionId/undo", ({ params }) => {
+    changes = changes.map((c) =>
+      c.id === params.actionId ? { ...c, status: "undone" as const, can_undo: false } : c,
+    );
+    const found = changes.find((c) => c.id === params.actionId);
+    if (!found)
+      return HttpResponse.json({ error: { code: "not_found", message: "" } }, { status: 404 });
+    return HttpResponse.json(found);
+  }),
   http.get("/api/v1/watches", () => HttpResponse.json(watches.list())),
   http.post("/api/v1/watches", async ({ request }) => {
     const [watch, created] = watches.add((await request.json()) as WatchIn);

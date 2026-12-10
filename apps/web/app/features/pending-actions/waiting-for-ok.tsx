@@ -26,7 +26,7 @@ const time = new Intl.DateTimeFormat(undefined, {
 });
 
 /** Who asked, in plain words; the id after the colon means nothing to a person. */
-function asker(proposedBy: string): string {
+export function asker(proposedBy: string): string {
   if (proposedBy === "system") return "CareerOS";
   if (proposedBy.startsWith("mcp:")) return "a connected AI app";
   if (proposedBy.startsWith("agent:")) return "a connected agent";

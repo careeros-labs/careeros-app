@@ -201,6 +201,12 @@ class UndoWindowPassedError(AppError):
     message = "The time to undo this has passed."
 
 
+class CannotUndoError(AppError):
+    status = 409
+    code = "cannot_undo"
+    message = "This change cannot be undone here. Change it yourself on the application."
+
+
 class WatchCapReachedError(AppError):
     status = 422
     code = "validation_failed"

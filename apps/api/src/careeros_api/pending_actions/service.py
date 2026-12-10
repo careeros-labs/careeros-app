@@ -3,6 +3,7 @@ Approving runs the tracker's own code as the person, in the same transaction as 
 it runs once or not at all. They expire 24 hours after the proposal (the table's default; book
 api.md §12.6 and the pending_action_expired error)."""
 
+from contextlib import suppress
 from typing import Any
 from uuid import UUID
 
@@ -11,22 +12,38 @@ from psycopg_pool import AsyncConnectionPool
 from pydantic import ValidationError
 
 from careeros_api import activity
-from careeros_api.applications import EventIn, add_event_in, move_in, save_job_in
+from careeros_api.applications import (
+    EventIn,
+    add_event_in,
+    applications_by_id,
+    change_stage,
+    move_in,
+    save_job_in,
+    unsave_in,
+)
 from careeros_api.identity import Principal
 from careeros_api.live import publish
 from careeros_api.pending_actions import repo
 from careeros_api.pending_actions.schemas import (
+    UNDO_STATES,
+    AssistantChangeListOut,
+    AssistantChangeOut,
+    MoveStageUndo,
     PendingActionIn,
     PendingActionListOut,
     PendingActionOut,
+    SaveJobUndo,
 )
 from careeros_api.platform.crypto import Kek
 from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.errors import (
+    CannotUndoError,
+    ConflictError,
     NotFoundError,
     PendingActionDecidedError,
     PendingActionExpiredError,
     PendingActionTargetGoneError,
+    UndoWindowPassedError,
 )
 
 # shortcut: the list shows the newest 100 and has no pages; add a cursor if people get more.
@@ -68,10 +85,52 @@ async def confirm(
             return _out(row), False
         _still_open(row)
         try:
-            await _carry_out(conn, kek, who, row)
+            undo_state = await _carry_out(conn, kek, who, row)
         except NotFoundError:
             raise PendingActionTargetGoneError from None
+        await repo.remember_undo(conn, who, action_id, undo_state)
         return await _decide(conn, who, row, "confirmed", key), True
+
+
+async def changes(pool: AsyncConnectionPool, who: Principal) -> AssistantChangeListOut:
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        rows = await repo.changes(conn, who, MAX_SHOWN)
+    return AssistantChangeListOut(items=[_change(row) for row in rows])
+
+
+async def undo(
+    pool: AsyncConnectionPool, who: Principal, action_id: UUID, key: UUID
+) -> tuple[AssistantChangeOut, bool]:
+    """Runs the inverse of what the approval ran, within 24 hours of it (book CO-UX-07). Returns
+    the change and whether this call undid it; the same key again gives the same answer. Only an
+    approved change is one: anything else is 404."""
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        row = await repo.lock(conn, who, action_id)
+        if row is None or row["status"] not in ("confirmed", "undone"):
+            raise NotFoundError
+        if row["status"] == "undone":
+            if row["undone_key"] == key:
+                return _change(row), False
+            raise PendingActionDecidedError
+        if not row["in_undo_window"]:
+            raise UndoWindowPassedError
+        state = _undo_state(row)
+        if state is None:
+            raise CannotUndoError
+        await _reverse(conn, who, row["target_id"], state)
+        await repo.mark_undone(conn, who, action_id, key)
+        on_job = row["kind"] == "save_job"
+        await activity.record(
+            conn,
+            "pending.undone",
+            job_id=row["target_id"] if on_job else None,
+            application_id=None if on_job else row["target_id"],
+            data={"pending_action_id": str(action_id), "kind": row["kind"]},
+        )
+        undone = await repo.lock(conn, who, action_id)
+        if undone is None:
+            raise RuntimeError("pending action vanished while undoing")
+        return _change(undone), True
 
 
 async def reject(pool: AsyncConnectionPool, who: Principal, action_id: UUID) -> PendingActionOut:
@@ -96,19 +155,50 @@ def _still_open(row: dict[str, Any]) -> None:
         raise PendingActionDecidedError
 
 
-async def _carry_out(conn: AsyncConnection, kek: Kek, who: Principal, row: dict[str, Any]) -> None:
-    """The same calls as the person's own Save, stage move and "remind me on"."""
+async def _carry_out(
+    conn: AsyncConnection, kek: Kek, who: Principal, row: dict[str, Any]
+) -> dict[str, Any]:
+    """The same calls as the person's own Save, stage move and "remind me on". Returns what an
+    undo needs to put things back."""
     target, payload = row["target_id"], row["payload"]
     if row["kind"] == "save_job":
-        await save_job_in(conn, who, target)
-    elif row["kind"] == "move_stage":
+        application_id, created = await save_job_in(conn, who, target)
+        return {"application_id": str(application_id), "created": created}
+    if row["kind"] == "move_stage":
+        before = (await applications_by_id(conn, who.workspace_id, [target])).get(target)
+        if before is None:
+            raise NotFoundError
         await move_in(conn, who, target, payload["version"], payload["stage"])
-    else:
-        try:
-            body = EventIn(type="follow_up_snoozed", remind_on=payload["remind_on"])
-        except ValidationError:  # the day came while it waited
-            raise PendingActionExpiredError from None
-        await add_event_in(conn, kek, who, target, body, None)
+        after = (await applications_by_id(conn, who.workspace_id, [target]))[target]
+        return {"from_stage": before.stage, "version": after.version}
+    try:
+        body = EventIn(type="follow_up_snoozed", remind_on=payload["remind_on"])
+    except ValidationError:  # the day came while it waited
+        raise PendingActionExpiredError from None
+    event, _ = await add_event_in(conn, kek, who, target, body, None)
+    return {"event_id": str(event.id)}
+
+
+def _undo_state(row: dict[str, Any]) -> Any:
+    """The kept "before" facts, checked again by kind; None when they do not fit (then no undo)."""
+    try:
+        return UNDO_STATES[row["kind"]].model_validate(row["undo_state"])
+    except KeyError, ValidationError:
+        return None
+
+
+async def _reverse(conn: AsyncConnection, who: Principal, target: UUID, state: Any) -> None:
+    """The person's own unsave or stage move. A snooze needs no write: marking the action undone
+    makes follow-ups skip its reminder row."""
+    if isinstance(state, MoveStageUndo):
+        result = await change_stage(conn, who.workspace_id, target, state.version, state.from_stage)
+        if result == "stale":  # the person changed it since; theirs wins
+            raise ConflictError
+        if result == "missing":
+            raise PendingActionTargetGoneError
+    elif isinstance(state, SaveJobUndo) and state.created:
+        with suppress(NotFoundError):  # unsaved by the person already: the state before
+            await unsave_in(conn, who, state.application_id)
 
 
 async def _decide(
@@ -143,7 +233,32 @@ def _out(row: dict[str, Any]) -> PendingActionOut:
     )
 
 
-def _summary(row: dict[str, Any]) -> str:
+def _change(row: dict[str, Any]) -> AssistantChangeOut:
+    can_undo = row["status"] == "confirmed" and row["in_undo_window"]
+    return AssistantChangeOut(
+        id=row["id"],
+        kind=row["kind"],
+        summary=_summary(row, done=True),
+        proposed_by=row["proposed_by"],
+        reason=row["reason"],
+        status=row["status"],
+        decided_at=row["decided_at"],
+        undo_until=row["undo_until"],
+        can_undo=can_undo and _undo_state(row) is not None,
+    )
+
+
+_WORDS = {
+    "save_job": ("Save {what} to your list", "Saved {what} to your list"),
+    "move_stage": ("Move {what} to {stage}", "Moved {what} to {stage}"),
+    "snooze_follow_up": (
+        "Remind you about {what} on {day}",
+        "Set a reminder about {what} for {day}",
+    ),
+}
+
+
+def _summary(row: dict[str, Any], done: bool = False) -> str:
     """What will happen, built only from the typed fields and the person's own records, never
     from the proposer's words. Plain strings here: move to notify.messages.render when CO-NTF-05
     lands."""
@@ -151,8 +266,5 @@ def _summary(row: dict[str, Any]) -> str:
     if row["title"] and row["company_name"]:
         what = f"{row['title']} at {row['company_name']}"
     payload = row["payload"]
-    if row["kind"] == "save_job":
-        return f"Save {what} to your list"
-    if row["kind"] == "move_stage":
-        return f"Move {what} to {payload['stage'].replace('_', ' ').capitalize()}"
-    return f"Remind you about {what} on {payload['remind_on']}"
+    stage = str(payload.get("stage", "")).replace("_", " ").capitalize()
+    return _WORDS[row["kind"]][done].format(what=what, stage=stage, day=payload.get("remind_on"))

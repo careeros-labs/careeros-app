@@ -69,6 +69,8 @@ export const server = setupServer(
   http.get("/api/v1/watches", () => HttpResponse.json({ items: [] })),
   // Nothing waits for an OK, unless a test says otherwise.
   http.get("/api/v1/pending-actions", () => HttpResponse.json({ items: [] })),
+  // No assistant changes, unless a test says otherwise.
+  http.get("/api/v1/assistant/changes", () => HttpResponse.json({ items: [] })),
   // No referral asks, unless a test says otherwise.
   http.get("/api/v1/referrals", () => HttpResponse.json({ items: [] })),
   // No applications, unless a test says otherwise.

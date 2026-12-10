@@ -23,6 +23,7 @@ from careeros_api.applications.service import (
     round_added,
     save_job_in,
     timeline,
+    unsave_in,
 )
 
 __all__ = [
@@ -46,4 +47,5 @@ __all__ = [
     "round_added",
     "save_job_in",
     "timeline",
+    "unsave_in",
 ]

@@ -35,11 +35,16 @@ SELECT a.id, a.stage,
              WHERE r.workspace_id = a.workspace_id AND r.application_id = a.id)
   ) AS last_activity_at,
   max((e.data->>'remind_on')::date)
-    FILTER (WHERE e.type = 'follow_up_snoozed' AND e.at >= a.stage_changed_at) AS snoozed_until,
+    FILTER (WHERE e.type = 'follow_up_snoozed' AND e.at >= a.stage_changed_at AND u.id IS NULL)
+    AS snoozed_until,
   coalesce(bool_or((e.type = 'follow_up_sent' OR {reply})
                    AND e.at >= a.stage_changed_at), false) AS answered
 FROM applications a
 LEFT JOIN application_events e ON e.workspace_id = a.workspace_id AND e.application_id = a.id
+-- The timeline is append-only, so a reminder an assistant set and the person undid stays there;
+-- it just no longer counts.
+LEFT JOIN pending_actions u ON u.workspace_id = a.workspace_id AND u.status = 'undone'
+  AND u.kind = 'snooze_follow_up' AND u.undo_state->>'event_id' = e.id::text
 WHERE a.workspace_id = %(workspace_id)s AND a.user_id = %(user_id)s AND a.stage = ANY(%(stages)s)
   AND a.archived_at IS NULL
 GROUP BY a.id

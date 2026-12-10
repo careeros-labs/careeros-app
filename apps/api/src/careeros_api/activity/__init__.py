@@ -26,6 +26,7 @@ ActionType = Literal[
     "interview.scheduled",
     "pending.confirmed",
     "pending.rejected",
+    "pending.undone",
 ]
 
 # A search reloaded all day must not fill the log: impressions stop for the day after this many.

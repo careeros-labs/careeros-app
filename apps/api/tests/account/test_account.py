@@ -437,9 +437,12 @@ async def test_co_adm_01_after_the_grace_every_row_goes_and_the_key_is_shredded(
         fill_account(client, marker)
         job = client.get("/api/v1/jobs/search", params={"q": marker}).json()["items"][1]
         asked = {"kind": "save_job", "target_id": job["id"], "proposed_by": "assistant"}
-        await propose(
+        made = await propose(
             app_pool, Principal(user_id, workspace_id, b""), PendingActionIn.model_validate(asked)
         )
+        # Approved, so the row also keeps what an undo would need; it must go too.
+        headers = {"Idempotency-Key": str(uuid7())}
+        assert client.post(f"/api/v1/pending-actions/{made.id}/confirm", headers=headers).is_success
         client.post("/api/v1/me/export")
         assert client.delete("/api/v1/me").status_code == 202
         # Someone else with the same kinds of data, and a deletion of their own not due yet.

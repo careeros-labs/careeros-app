@@ -5,7 +5,12 @@ from fastapi import APIRouter, Depends, Header, Request, Response
 
 from careeros_api.identity import Principal, signed_in, signed_in_write
 from careeros_api.pending_actions import service
-from careeros_api.pending_actions.schemas import PendingActionListOut, PendingActionOut
+from careeros_api.pending_actions.schemas import (
+    AssistantChangeListOut,
+    AssistantChangeOut,
+    PendingActionListOut,
+    PendingActionOut,
+)
 from careeros_api.platform.errors import ErrorOut, IdempotencyKeyRequiredError
 
 router = APIRouter(
@@ -59,3 +64,49 @@ async def confirm_pending_action(
 async def reject_pending_action(action_id: UUID, request: Request, who: Writer) -> PendingActionOut:
     """Say no (cookie + CSRF); nothing else changes. 409 when answered already or expired."""
     return await service.reject(request.app.state.pool, who, action_id)
+
+
+# The book's path for the same rows once approved (architecture/api.md §12.6).
+changes_router = APIRouter(
+    prefix="/api/v1/assistant/changes",
+    tags=["pending-actions"],
+    responses={
+        401: {"model": ErrorOut},
+        403: {"model": ErrorOut},
+        404: {"model": ErrorOut},
+        409: {"model": ErrorOut},
+    },
+)
+
+
+@changes_router.get("", operation_id="listAssistantChanges")
+async def list_assistant_changes(request: Request, who: Reader) -> AssistantChangeListOut:
+    """What your assistant changed: the actions you approved in the last 7 days (and those you
+    undid), newest first, at most 100. can_undo until undo_until, 24 hours after approval."""
+    return await service.changes(request.app.state.pool, who)
+
+
+@changes_router.post(
+    "/{action_id}/undo",
+    operation_id="undoAssistantChange",
+    responses={400: {"model": ErrorOut}},
+)
+async def undo_assistant_change(
+    action_id: UUID,
+    request: Request,
+    response: Response,
+    who: Writer,
+    idempotency_key: Annotated[UUID | None, Header(alias="Idempotency-Key")] = None,
+) -> AssistantChangeOut:
+    """Put things back as they were before you approved it (cookie + CSRF + Idempotency-Key): a
+    job the approval saved is unsaved, a stage goes back, a reminder no longer counts. The same key
+    again gives the same answer with Idempotent-Replayed: true. 409 undo_window_passed after 24
+    hours; conflict when the application changed since; application_has_history when the saved job
+    has history now; cannot_undo; pending_action_decided when undone already. Nothing changes then.
+    404 for anything not approved."""
+    if idempotency_key is None:
+        raise IdempotencyKeyRequiredError
+    change, new = await service.undo(request.app.state.pool, who, action_id, idempotency_key)
+    if not new:
+        response.headers["Idempotent-Replayed"] = "true"
+    return change

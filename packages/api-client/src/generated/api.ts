@@ -410,6 +410,40 @@ export interface AskedBefore {
   skill?: string | null;
 }
 
+export type AssistantChangeOutStatus = typeof AssistantChangeOutStatus[keyof typeof AssistantChangeOutStatus];
+
+
+export const AssistantChangeOutStatus = {
+  confirmed: 'confirmed',
+  undone: 'undone',
+} as const;
+
+/**
+ * A change an assistant asked for and the person approved.
+ */
+export interface AssistantChangeOut {
+  /** Approved, not undone yet, and before undo_until */
+  can_undo: boolean;
+  /** When the person approved it */
+  decided_at: string;
+  id: string;
+  /** What it did, e.g. save_job; new kinds may be added */
+  kind: string;
+  /** system, assistant, or assistant:/mcp:/agent:<id> */
+  proposed_by: string;
+  /** The proposer's own words: untrusted, show as a quote */
+  reason: string | null;
+  status: AssistantChangeOutStatus;
+  /** What happened, in plain words, built by CareerOS */
+  summary: string;
+  /** 24 hours after decided_at */
+  undo_until: string;
+}
+
+export interface AssistantChangeListOut {
+  items: AssistantChangeOut[];
+}
+
 export type AssumptionOutLabel = typeof AssumptionOutLabel[keyof typeof AssumptionOutLabel];
 
 
@@ -10304,6 +10338,211 @@ export function useGetApplicationTimeline<TData = Awaited<ReturnType<typeof getA
 
 
 
+
+export const getListAssistantChangesUrl = () => {
+
+
+
+
+  return `/api/v1/assistant/changes`
+}
+
+/**
+ * What your assistant changed: the actions you approved in the last 7 days (and those you
+ * undid), newest first, at most 100. can_undo until undo_until, 24 hours after approval.
+ * @summary List Assistant Changes
+ */
+export const listAssistantChanges = async ( options?: Parameters<typeof apiFetch>[1]): Promise<AssistantChangeListOut> => {
+
+  return apiFetch<AssistantChangeListOut>(getListAssistantChangesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListAssistantChangesQueryKey = () => {
+    return [
+    `/api/v1/assistant/changes`
+    ] as const;
+    }
+
+
+export const getListAssistantChangesQueryOptions = <TData = Awaited<ReturnType<typeof listAssistantChanges>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAssistantChanges>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListAssistantChangesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listAssistantChanges>>> = ({ signal }) => listAssistantChanges({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAssistantChanges>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListAssistantChangesQueryResult = NonNullable<Awaited<ReturnType<typeof listAssistantChanges>>>
+export type ListAssistantChangesQueryError = ErrorOut
+
+
+/**
+ * What your assistant changed: the actions you approved in the last 7 days (and those you
+ * undid), newest first, at most 100. can_undo until undo_until, 24 hours after approval.
+ * @summary List Assistant Changes
+ */
+export function useListAssistantChanges<TData = Awaited<ReturnType<typeof listAssistantChanges>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAssistantChanges>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAssistantChanges>>,
+          TError,
+          Awaited<ReturnType<typeof listAssistantChanges>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * What your assistant changed: the actions you approved in the last 7 days (and those you
+ * undid), newest first, at most 100. can_undo until undo_until, 24 hours after approval.
+ * @summary List Assistant Changes
+ */
+export function useListAssistantChanges<TData = Awaited<ReturnType<typeof listAssistantChanges>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAssistantChanges>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAssistantChanges>>,
+          TError,
+          Awaited<ReturnType<typeof listAssistantChanges>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * What your assistant changed: the actions you approved in the last 7 days (and those you
+ * undid), newest first, at most 100. can_undo until undo_until, 24 hours after approval.
+ * @summary List Assistant Changes
+ */
+export function useListAssistantChanges<TData = Awaited<ReturnType<typeof listAssistantChanges>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAssistantChanges>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * What your assistant changed: the actions you approved in the last 7 days (and those you
+ * undid), newest first, at most 100. can_undo until undo_until, 24 hours after approval.
+ * @summary List Assistant Changes
+ */
+export function useListAssistantChanges<TData = Awaited<ReturnType<typeof listAssistantChanges>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAssistantChanges>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListAssistantChangesQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUndoAssistantChangeUrl = (actionId: string,) => {
+
+
+
+
+  return `/api/v1/assistant/changes/${actionId}/undo`
+}
+
+/**
+ * Put things back as they were before you approved it (cookie + CSRF + Idempotency-Key): a
+ * job the approval saved is unsaved, a stage goes back, a reminder no longer counts. The same key
+ * again gives the same answer with Idempotent-Replayed: true. 409 undo_window_passed after 24
+ * hours; conflict when the application changed since; application_has_history when the saved job
+ * has history now; cannot_undo; pending_action_decided when undone already. Nothing changes then.
+ * 404 for anything not approved.
+ * @summary Undo Assistant Change
+ */
+export const undoAssistantChange = async (actionId: string, options?: Parameters<typeof apiFetch>[1]): Promise<AssistantChangeOut> => {
+
+  return apiFetch<AssistantChangeOut>(getUndoAssistantChangeUrl(actionId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getUndoAssistantChangeMutationKey = () => ['undoAssistantChange'] as const;
+
+export const getUndoAssistantChangeMutationOptions = <TError = ErrorOut | HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof undoAssistantChange>>, TError,UndoAssistantChangeMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof undoAssistantChange>>, TError,UndoAssistantChangeMutationVariables, TContext> => {
+
+const mutationKey = getUndoAssistantChangeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof undoAssistantChange>>, UndoAssistantChangeMutationVariables> = (props) => {
+          const {actionId} = props ?? {};
+
+          return  undoAssistantChange(actionId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UndoAssistantChangeMutationResult = NonNullable<Awaited<ReturnType<typeof undoAssistantChange>>>
+
+    export type UndoAssistantChangeMutationError = ErrorOut | HTTPValidationError
+    export type UndoAssistantChangeMutationVariables = {actionId: string}
+
+    /**
+ * Put things back as they were before you approved it (cookie + CSRF + Idempotency-Key): a
+ * job the approval saved is unsaved, a stage goes back, a reminder no longer counts. The same key
+ * again gives the same answer with Idempotent-Replayed: true. 409 undo_window_passed after 24
+ * hours; conflict when the application changed since; application_has_history when the saved job
+ * has history now; cannot_undo; pending_action_decided when undone already. Nothing changes then.
+ * 404 for anything not approved.
+ * @summary Undo Assistant Change
+ */
+export const useUndoAssistantChange = <TError = ErrorOut | HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof undoAssistantChange>>, TError,UndoAssistantChangeMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof undoAssistantChange>>,
+        TError,
+        UndoAssistantChangeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUndoAssistantChangeMutationOptions(options), queryClient);
+    }
 
 export const getGetAuthOptionsUrl = () => {
 

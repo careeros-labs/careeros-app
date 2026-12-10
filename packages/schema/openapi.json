@@ -934,6 +934,97 @@
         "title": "AskedBefore",
         "type": "object"
       },
+      "AssistantChangeListOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AssistantChangeOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "AssistantChangeListOut",
+        "type": "object"
+      },
+      "AssistantChangeOut": {
+        "description": "A change an assistant asked for and the person approved.",
+        "properties": {
+          "can_undo": {
+            "description": "Approved, not undone yet, and before undo_until",
+            "title": "Can Undo",
+            "type": "boolean"
+          },
+          "decided_at": {
+            "description": "When the person approved it",
+            "format": "date-time",
+            "title": "Decided At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "description": "What it did, e.g. save_job; new kinds may be added",
+            "title": "Kind",
+            "type": "string"
+          },
+          "proposed_by": {
+            "description": "system, assistant, or assistant:/mcp:/agent:<id>",
+            "title": "Proposed By",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The proposer's own words: untrusted, show as a quote",
+            "title": "Reason"
+          },
+          "status": {
+            "enum": [
+              "confirmed",
+              "undone"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "summary": {
+            "description": "What happened, in plain words, built by CareerOS",
+            "title": "Summary",
+            "type": "string"
+          },
+          "undo_until": {
+            "description": "24 hours after decided_at",
+            "format": "date-time",
+            "title": "Undo Until",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "summary",
+          "proposed_by",
+          "reason",
+          "status",
+          "decided_at",
+          "undo_until",
+          "can_undo"
+        ],
+        "title": "AssistantChangeOut",
+        "type": "object"
+      },
       "AssumptionOut": {
         "properties": {
           "checked_on": {
@@ -22816,6 +22907,215 @@
         "summary": "Get Timeline",
         "tags": [
           "applications"
+        ]
+      }
+    },
+    "/api/v1/assistant/changes": {
+      "get": {
+        "description": "What your assistant changed: the actions you approved in the last 7 days (and those you\nundid), newest first, at most 100. can_undo until undo_until, 24 hours after approval.",
+        "operationId": "listAssistantChanges",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantChangeListOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "List Assistant Changes",
+        "tags": [
+          "pending-actions"
+        ]
+      }
+    },
+    "/api/v1/assistant/changes/{action_id}/undo": {
+      "post": {
+        "description": "Put things back as they were before you approved it (cookie + CSRF + Idempotency-Key): a\njob the approval saved is unsaved, a stage goes back, a reminder no longer counts. The same key\nagain gives the same answer with Idempotent-Replayed: true. 409 undo_window_passed after 24\nhours; conflict when the application changed since; application_has_history when the saved job\nhas history now; cannot_undo; pending_action_decided when undone already. Nothing changes then.\n404 for anything not approved.",
+        "operationId": "undoAssistantChange",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "action_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Action Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantChangeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Undo Assistant Change",
+        "tags": [
+          "pending-actions"
         ]
       }
     },
