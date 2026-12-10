@@ -210,3 +210,51 @@ def test_co_ans_06_this_company_by_any_name_is_filled(text: str) -> None:
     )
     entry = [(4, EngagementIn(employer_of_record="Acme Corp", tax_type="w2"))]
     assert worked_before(base, q, "Acme Corp", None, entry).value == "Yes"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Have you been employed by Acme Corp in the last 12 months?",
+        "Have you worked for us in the past 6 months?",
+        "Have you worked for this company within the last 2 years?",
+        "Have you worked for Acme Corp since 2023?",
+        "Are you currently employed by Acme Corp?",
+        "Have you recently worked for us?",
+    ],
+)
+def test_co_ans_06_a_time_window_is_only_a_check(text: str) -> None:
+    from careeros_api.profile.schemas import EngagementIn, FormQuestion, MatchItem
+    from careeros_api.profile.worked_before import worked_before
+
+    q = FormQuestion(text=text, field_type="radio", options=["Yes", "No"])
+    base = MatchItem(
+        key="worked_here_before",
+        status="needs_answer",
+        value=None,
+        legal=False,
+        reason="never_filled",
+    )
+    entry = [(4, EngagementIn(employer_of_record="Acme Corp", tax_type="w2"))]
+    item = worked_before(base, q, "Acme Corp", None, entry)
+    assert item.status == "needs_answer"
+    assert item.proof is not None
+    assert "time" in item.proof
+
+
+def test_co_ans_06_a_leading_the_still_names_this_company() -> None:
+    from careeros_api.profile.schemas import EngagementIn, FormQuestion, MatchItem
+    from careeros_api.profile.worked_before import worked_before
+
+    q = FormQuestion(
+        text="Have you been employed by the Acme Corp?", field_type="radio", options=["Yes", "No"]
+    )
+    base = MatchItem(
+        key="worked_here_before",
+        status="needs_answer",
+        value=None,
+        legal=False,
+        reason="never_filled",
+    )
+    entry = [(4, EngagementIn(employer_of_record="Acme Corp", tax_type="w2"))]
+    assert worked_before(base, q, "Acme Corp", None, entry).value == "Yes"

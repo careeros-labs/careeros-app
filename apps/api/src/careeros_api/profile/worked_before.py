@@ -18,7 +18,7 @@ _DIRECT_TAX = {"w2", None}
 # at/by" name a company ("google", "iRobot" too), unless they only mean this company.
 _NAMED = re.compile(
     r"\b(?:worked|employed)\s+(?:for|at|by|with)\s+(.{1,80}?)"
-    r"\s*(?:\?|$|\(|\bbefore\b|\bin\b|\bor\b|\bpreviously\b|\bever\b)",
+    r"\s*(?:\?|$|\(|\b(?:before|in|or|previously|ever|within|since|during|last|past|currently)\b)",
     re.IGNORECASE,
 )
 _THIS = {
@@ -33,6 +33,10 @@ _THIS = {
     "our organization",
     "the organization",
 }
+# "in the last 12 months", "since 2023", "currently": the entry's dates are not checked here.
+_WINDOW = re.compile(
+    r"\b(?:last|past|within|since|currently|current|recent(?:ly)?|now)\b", re.IGNORECASE
+)
 
 
 def worked_before(
@@ -55,15 +59,7 @@ def worked_before(
             " (W2)" if e.tax_type == "w2" else ""
         )
         if poster and norm_company(eor) == norm_company(poster):
-            proof = f'{said[0].upper()}{said[1:]}; this job: "{poster}".'
-            if item.status == "filled":  # the person's own saved answer is kept
-                return _check(item, f'{said} matches this job ("{poster}").')
-            value = answers.pick(True, question.options) if question.options else "Yes"
-            if value is None:
-                return item.model_copy(update={"reason": "no_matching_option", "proof": proof})
-            return item.model_copy(
-                update={"status": "filled", "value": value, "reason": None, "proof": proof}
-            )
+            return _this_company(item, question, said, poster)
         if client and norm_company(eor) == norm_company(client):
             form = f' ("{named or poster}")' if (named or poster) else ""
             return _check(
@@ -84,6 +80,22 @@ def worked_before(
     return item
 
 
+def _this_company(item: MatchItem, question: FormQuestion, said: str, poster: str) -> MatchItem:
+    """A direct job at this very company: Yes, unless the person saved their own answer or the
+    question asks about a time the entry's dates are not checked against."""
+    if item.status == "filled":  # the person's own saved answer is kept
+        return _check(item, f'{said} matches this job ("{poster}").')
+    if _WINDOW.search(question.text):  # a job there long ago is no "in the last year"
+        return _check(item, f"{said} matches this job; the question asks about a time.")
+    proof = f'{said[0].upper()}{said[1:]}; this job: "{poster}".'
+    value = answers.pick(True, question.options) if question.options else "Yes"
+    if value is None:
+        return item.model_copy(update={"reason": "no_matching_option", "proof": proof})
+    return item.model_copy(
+        update={"status": "filled", "value": value, "reason": None, "proof": proof}
+    )
+
+
 def _check(item: MatchItem, why: str) -> MatchItem:
     return item.model_copy(update={"proof": f"Check: {why} You choose."})
 
@@ -92,5 +104,5 @@ def _named(text: str) -> str | None:
     found = _NAMED.search(text)
     if not found:
         return None
-    name = found[1].strip(" ,.'")
-    return None if name.casefold() in _THIS else name
+    name = re.sub(r"^the\s+", "", found[1].strip(" ,.'"), flags=re.IGNORECASE)
+    return None if name.casefold() in _THIS or f"the {name}".casefold() in _THIS else name
