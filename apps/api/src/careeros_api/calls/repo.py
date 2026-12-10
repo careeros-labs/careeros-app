@@ -25,7 +25,7 @@ async def insert_call(conn: AsyncConnection, values: dict[str, Any]) -> bool:
         "INSERT INTO calls (id, workspace_id, user_id, contact_id, called_at, rtr_given,"
         " private_enc, idempotency_key) VALUES (%(id)s, %(workspace_id)s, %(user_id)s,"
         " %(contact_id)s, %(called_at)s, %(rtr_given)s, %(private_enc)s, %(idempotency_key)s)"
-        " ON CONFLICT (workspace_id, idempotency_key) WHERE idempotency_key IS NOT NULL"
+        " ON CONFLICT (workspace_id, user_id, idempotency_key) WHERE idempotency_key IS NOT NULL"
         " DO NOTHING RETURNING id",
         values,
     )

@@ -4,8 +4,8 @@ A board that fails is recorded on the board and the task still finishes; only da
 raised, so the queue retries them.
 """
 
+import hmac
 import logging
-import secrets
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
@@ -505,14 +505,17 @@ NOT_BOARDS = frozenset(
 )
 
 
-# A number built from other people's saves is shown only from this many people up, give or take a
-# little noise, so it never points at one person.
+# A number built from other people's saves is shown only from this many people up (not counting
+# the viewer), give or take a little noise, so it never points at one person.
 SHARED_MIN_PEOPLE = 10
 SHARED_NOISE = 2
 
 
-def shared_noise() -> int:
-    return secrets.randbelow(2 * SHARED_NOISE + 1) - SHARED_NOISE
+def shared_noise(secret: bytes, board: str, jobs: int) -> int:
+    """The same board and count always get the same noise: noise drawn fresh on every read would
+    average out to the true count after enough reads."""
+    digest = hmac.new(secret, f"{board}\n{jobs}".encode(), "sha256").digest()
+    return digest[0] % (2 * SHARED_NOISE + 1) - SHARED_NOISE
 
 
 def suggestion_from(links: repo.BoardLinks, noise: int = 0) -> SourceSuggestion | None:
@@ -536,7 +539,9 @@ def suggestion_from(links: repo.BoardLinks, noise: int = 0) -> SourceSuggestion 
     )
 
 
-async def suggest_sources(pool: AsyncConnectionPool, who: Principal) -> list[SourceSuggestion]:
+async def suggest_sources(
+    pool: AsyncConnectionPool, who: Principal, secret: bytes
+) -> list[SourceSuggestion]:
     """Boards we do not read yet that job links point at, most jobs first. Found boards wait for
     an admin (Ported from careeros sources/crawl.py: "never auto-activated"); nothing is fetched."""
     async with _admin_tx(pool, who) as conn:
@@ -544,7 +549,7 @@ async def suggest_sources(pool: AsyncConnectionPool, who: Principal) -> list[Sou
         known = await repo.known_board_urls(conn)
     found: dict[str, SourceSuggestion] = {}
     for group in groups:
-        s = suggestion_from(group, shared_noise())
+        s = suggestion_from(group, shared_noise(secret, group.prefix, group.jobs))
         if s is None or s.url in known:
             continue
         if s.url in found:  # "/acme" and "/acme/" or two locales: one board
