@@ -8,6 +8,8 @@ from uuid import UUID
 from psycopg import AsyncConnection
 from psycopg.rows import dict_row
 
+from careeros_api import live
+
 _RUN = (
     "SELECT id, kind, state, progress, step, error_code, error_message, document_id,"
     " created_at, updated_at FROM tailor_runs"
@@ -82,15 +84,21 @@ async def end_run(
     document_id: UUID | None,
     error: tuple[str, str] | None = None,
 ) -> bool:
-    """Succeeded with a document, or failed with (code, message). False if it was not running."""
+    """Succeeded with a document, or failed with (code, message), and the person's open pages
+    hear of it in the same transaction. False if it was not running."""
     code, message = error or (None, None)
+    state = "failed" if error else "succeeded"
     cur = await conn.execute(
         "UPDATE tailor_runs SET state = %s, progress = 100, step = NULL, document_id = %s,"
         " error_code = %s, error_message = %s, updated_at = now()"
-        " WHERE id = %s AND state IN ('queued', 'running')",
-        ("failed" if error else "succeeded", document_id, code, message, run_id),
+        " WHERE id = %s AND state IN ('queued', 'running') RETURNING workspace_id, user_id",
+        (state, document_id, code, message, run_id),
     )
-    return cur.rowcount == 1
+    row = await cur.fetchone()
+    if row is None:
+        return False
+    await live.publish(conn, row[0], row[1], "task.done", {"task_id": str(run_id), "state": state})
+    return True
 
 
 async def add_document(conn: AsyncConnection, row: dict[str, Any]) -> None:

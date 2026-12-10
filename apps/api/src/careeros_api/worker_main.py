@@ -2,6 +2,7 @@
 
 python -m careeros_api.worker_main worker      # boards, mail, digests, account data, tailoring
 python -m careeros_api.worker_main scheduler   # queue all of that when due; one leader at a time
+python -m careeros_api.worker_main relay       # number new live events, wake the API; one leader
 python -m careeros_api.worker_main add-board https://jobs.lever.co/example --company "Example"
 python -m careeros_api.worker_main add-board https://careers.example.com --company X --careers-site
 python -m careeros_api.worker_main add-board https://careers.example.com/feed --company X --feed
@@ -23,6 +24,7 @@ import logging
 import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from time import monotonic
 from uuid import UUID
 
 import httpx2
@@ -31,6 +33,7 @@ import psycopg
 from careeros_api.account import tasks as account_tasks
 from careeros_api.jobs import re_enrich
 from careeros_api.jobs.saved import alerts
+from careeros_api.live import repo as live_events
 from careeros_api.mail import sync as mail_sync
 from careeros_api.platform import crypto, legal_log
 from careeros_api.platform.db import make_pool, scoped_tx
@@ -45,6 +48,9 @@ from careeros_api.tailor.ai import AnthropicModel
 
 SCHEDULER_EVERY = timedelta(seconds=10)
 LEADER_LEASE = timedelta(seconds=30)
+# Live events reach open pages within about this long after their transaction commits.
+RELAY_EVERY = timedelta(milliseconds=250)
+FORGET_EVERY = timedelta(hours=1)
 
 logger = logging.getLogger(__name__)
 
@@ -114,6 +120,34 @@ async def run_scheduler() -> None:
             except (psycopg.Error, OSError) as exc:  # e.g. the database restarts; keep going
                 logger.warning("scheduler.loop_error", extra={"error": type(exc).__name__})
             await asyncio.sleep(SCHEDULER_EVERY.total_seconds())
+
+
+async def run_relay() -> None:
+    """Whoever holds the relay lease numbers committed live events every 250 ms (one NOTIFY per
+    batch wakes the API processes) and forgets week-old ones every hour."""
+    settings = get_settings()
+    me = new_worker_id()
+    async with (
+        make_pool(settings.queue_database_url, max_size=1) as queue_pool,
+        make_pool(settings.relay_database_url, max_size=1) as relay_pool,
+    ):
+        leading, renew_at, forget_at = False, 0.0, 0.0
+        while True:
+            try:
+                if monotonic() >= renew_at:
+                    async with queue_pool.connection() as conn:
+                        leading = await queue.lead(conn, "live_relay", me, LEADER_LEASE) is not None
+                    renew_at = monotonic() + SCHEDULER_EVERY.total_seconds()
+                if leading:
+                    async with relay_pool.connection() as conn:
+                        await live_events.number_new(conn)
+                        if monotonic() >= forget_at:
+                            await live_events.forget_old(conn)
+                            forget_at = monotonic() + FORGET_EVERY.total_seconds()
+            except (psycopg.Error, OSError) as exc:  # e.g. the database restarts; keep going
+                leading, renew_at = False, 0.0
+                logger.warning("relay.loop_error", extra={"error": type(exc).__name__})
+            await asyncio.sleep(RELAY_EVERY.total_seconds())
 
 
 async def run_add_board(url: str, company: str, tier: str, reader: str | None = None) -> None:
@@ -205,6 +239,7 @@ def main() -> None:
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("worker", help="read boards from the queue")
     commands.add_parser("scheduler", help="queue due boards")
+    commands.add_parser("relay", help="send live events on to the API processes")
     add = commands.add_parser(
         "add-board",
         help="add a Greenhouse, Lever, Ashby, Workday, Workable, Recruitee or SmartRecruiters link",
@@ -267,20 +302,20 @@ def main() -> None:
     export.add_argument("--until", type=_moment, required=True, help="up to, not including")
     export.add_argument("--json", action="store_true", help="JSON instead of CSV")
     args = parser.parse_args()
-    if args.command == "worker":
-        asyncio.run(run_worker())
-    elif args.command == "scheduler":
-        asyncio.run(run_scheduler())
+    no_arguments = {
+        "worker": run_worker,
+        "scheduler": run_scheduler,
+        "relay": run_relay,
+        "read-now": run_read_now,
+        "re-enrich": run_re_enrich,
+        "encrypt-existing": run_encrypt_existing,
+    }
+    if args.command in no_arguments:
+        asyncio.run(no_arguments[args.command]())
     elif args.command == "add-boards":
         asyncio.run(run_add_boards(args.path, args.tier))
     elif args.command == "export-boards":
         asyncio.run(run_export_boards(args.path))
-    elif args.command == "read-now":
-        asyncio.run(run_read_now())
-    elif args.command == "re-enrich":
-        asyncio.run(run_re_enrich())
-    elif args.command == "encrypt-existing":
-        asyncio.run(run_encrypt_existing())
     elif args.command == "shred-key":
         asyncio.run(run_shred_key(args.user_id))
     elif args.command == "legal-log-export":
