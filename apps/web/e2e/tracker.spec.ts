@@ -31,3 +31,24 @@ test("Ravi saves a job, sees it in Applications, moves it to Applied and undoes"
   await expect(page.getByRole("region", { name: "Saved", exact: true })).toBeVisible();
   await expectNoSeriousAccessibilityProblems(page);
 });
+
+test("F3.1: on a 390x844 phone the first application starts within 250 px of the top", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/jobs");
+  await page.getByRole("list", { name: "Jobs" }).getByRole("link").first().click();
+  await page.getByRole("button", { name: "Save Senior Data Engineer" }).click();
+  await expect(page.getByRole("link", { name: "Open in Applications" })).toBeVisible();
+  await page.getByRole("link", { name: "Open in Applications" }).click();
+  await expect(page).toHaveURL("/applications");
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  const row = page.locator("[data-list-item]").first();
+  await expect(row).toBeVisible();
+  const rowTop = (await row.boundingBox())!.y;
+  const mainTop = (await page.locator("main").boundingBox())!.y;
+  // The shell's top bar is 56 px on a phone; everything below it is this page's to keep short.
+  expect(rowTop - mainTop).toBeLessThanOrEqual(250 - 56);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+});
