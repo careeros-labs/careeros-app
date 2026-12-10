@@ -51,7 +51,16 @@ APPLICATIONS = (
     "Tax terms",
     "Job link",
     "Apply link",
+    "Source",
+    "Posted at (UTC)",
+    "Employment type",
+    "Place",
+    "Resume version",
+    "Job description",
 )
+# Excel holds at most 32,767 characters in one cell.
+CELL_LIMIT = 32_767
+CUT_NOTE = " (cut: a cell holds 32,767 characters; the job page has it all)"
 ROUNDS = (
     "Job title",
     "Company",
@@ -149,7 +158,26 @@ def _application(row: dict[str, Any]) -> Row:
         ", ".join(_terms(row)),
         row["job_url"],
         row["job_apply_url"],
+        row["job_source"],
+        row["job_posted_at"],
+        _listed(row["job_employment"]),
+        _listed(row["job_location"]),
+        f"{row['resume_status']} {row['resume_at']:%Y-%m-%d}" if row["resume_status"] else None,
+        _whole_or_cut(row["job_text"]),
     )
+
+
+def _listed(value: object) -> str | None:
+    """A fact that is one word or a list ("contract"; ["Dallas, TX", "Remote"]); never "unknown"."""
+    items = value if isinstance(value, list) else [value]
+    shown = [str(item) for item in items if item not in (None, "unknown")]
+    return "; ".join(shown) or None
+
+
+def _whole_or_cut(text: str | None) -> str | None:
+    if text is None or len(text) <= CELL_LIMIT:
+        return text
+    return text[: CELL_LIMIT - len(CUT_NOTE)].rstrip() + CUT_NOTE
 
 
 def _round(r: InterviewOut) -> Row:

@@ -109,6 +109,9 @@ async def test_co_api_03_finished_work_reaches_only_its_owners_stream(
         next(ravis), next(meeras)
         ravi_task = await announce(app_pool, relay_pool, world.ravi)
         _, heard = next_event(ravis)
+        # Ravi's earlier work (another test's) may still wait in the outbox and arrive first.
+        while heard["data"].get("task_id") != ravi_task:
+            _, heard = next_event(ravis)
         meera_task = await announce(app_pool, relay_pool, world.meera)
         _, meera_heard = next_event(meeras)
     assert heard["type"] == "task.done"
