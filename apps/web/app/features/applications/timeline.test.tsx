@@ -27,6 +27,30 @@ async function openTimeline() {
 }
 
 describe("Timeline of an application", () => {
+  it("marks rows brought in by an import, and only those", async () => {
+    const fake = api();
+    fake.add(
+      application.id,
+      makeEvent({
+        id: "i1",
+        type: "stage_changed",
+        at: "2026-12-01T09:00:00Z",
+        from_stage: "saved",
+        to_stage: "applied",
+        imported: true,
+      }),
+    );
+    fake.add(
+      application.id,
+      makeEvent({ id: "i2", type: "note", at: "2026-12-02T09:00:00Z", note: "Called them." }),
+    );
+    const panel = await openTimeline();
+    const [newest, older] = await within(panel).findAllByRole("listitem");
+    if (!newest || !older) throw new Error("two timeline rows expected");
+    expect(within(older).getByText("Imported")).toBeTruthy();
+    expect(within(newest).queryByText("Imported")).toBeNull();
+  });
+
   it("lists what happened newest first, in plain words, with the notes", async () => {
     const fake = api();
     fake.add(
