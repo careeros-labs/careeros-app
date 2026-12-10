@@ -53,6 +53,12 @@ def test_l2_ordinary_text_is_no_event(text: str) -> None:
     assert radar.found_in(text, SEEN) is None
 
 
+def test_l2_a_day_that_next_year_lacks_is_no_day() -> None:
+    # Feb 29 seen after February 2028 would roll to 2029, which has no Feb 29.
+    found = radar.found_in("Career fair on Feb 29", date(2028, 3, 10))
+    assert found == radar.Found(kind="career fair", day=None, online=False)
+
+
 def test_l2_a_far_date_is_not_taken_from_unrelated_text() -> None:
     text = "Career fair this spring. " + "x " * 300 + "Benefits start March 1, 2027."
     assert radar.found_in(text, SEEN) == radar.Found(kind="career fair", day=None, online=False)

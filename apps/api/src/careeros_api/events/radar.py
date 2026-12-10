@@ -51,6 +51,6 @@ def _day(m: re.Match[str], seen: date) -> date | None:
         if m[3]:
             return date(int(m[3]), month, number)
         day = date(seen.year, month, number)
+        return day if day >= seen - timedelta(days=1) else day.replace(year=day.year + 1)
     except ValueError:
-        return None  # "Feb 30" is no day
-    return day if day >= seen - timedelta(days=1) else day.replace(year=day.year + 1)
+        return None  # "Feb 30" is no day, nor "Feb 29" rolled into a year without one
