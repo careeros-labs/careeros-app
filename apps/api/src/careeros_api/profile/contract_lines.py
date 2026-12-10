@@ -60,9 +60,16 @@ _TAX_TYPES = {"w2": "w2", "w-2": "w2", "c2c": "c2c", "1099": "1099"}
 _END = re.compile(r"\s*(?:\||;|\s/\s|\s[-\u2013\u2014]\s)")
 _SPLIT = re.compile(r"\s*(?:\||;|,|\s/\s|\s[-\u2013\u2014]\s|\s+at\s+)\s*")
 _MONTH = r"(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?"
+_WHEN = rf"(?:{_MONTH}\s*'?\d{{2,4}}|\d{{1,2}}/\d{{4}}|(?:19|20)\d\d)"
+_UNTIL = rf"(?:{_WHEN}|present|current|now|till date|to date)"
+# A date at the very end of a value: a month and year, or a range. A year inside a name stays.
 _DATE_TAIL = re.compile(
-    rf"\s*[(,]?\s*(?:{_MONTH}\s*'?\d{{2,4}}|\d{{1,2}}/\d{{4}}|(?:19|20)\d\d)\b.*$", re.IGNORECASE
+    rf"\s*[(,]?\s*(?:{_MONTH}\s*'?\d{{2,4}}|\d{{1,2}}/\d{{4}}|{_WHEN}\s*(?:-|\u2013|\u2014|to|until)"
+    rf"\s*{_UNTIL})\s*\)?\s*$",
+    re.IGNORECASE,
 )
+# A description written as sentences, not bullets: it ends the entry's header (81 on #201).
+MAX_HEADER_WORDS = 12
 
 
 def engagements(lines: list[str]) -> list[Engagement]:
@@ -81,9 +88,10 @@ def engagements(lines: list[str]) -> list[Engagement]:
         found = _read(start, block)
         named = found.client or found.vendor or found.implementation_partner
         if found.tax_type and found.employer_of_record and not named:
-            group = (found.employer_of_record, found.tax_type)
             if not [line for n, line in block if n != start and line.strip()]:
+                group = (found.employer_of_record, found.tax_type)
                 continue  # only a heading over the client entries below it (P1)
+            group = None  # a job with lines of its own heads no group
         elif named and group and not found.employer_of_record:
             found.employer_of_record, found.tax_type = group[0], found.tax_type or group[1]
         elif not named:
@@ -111,10 +119,11 @@ def _parts(lines: list[str]) -> list[int]:
 def _read(start: int, block: list[tuple[int, str]]) -> Engagement:
     found = Engagement(line=start)
     wrap, open_list = 0, False  # an Environment list may wrap after a trailing comma (P6)
+    header = True  # contractor fields are read only from the lines above the description
     for n, raw in block:
         line = raw.strip()
         if not line or BULLET.match(line):
-            wrap = 0
+            wrap, header = 0, header and not line
             continue
         if env := _ENVIRONMENT.match(line):
             found.environment_tools += _tools(line[env.end() :], n)
@@ -125,9 +134,19 @@ def _read(start: int, block: list[tuple[int, str]]) -> Engagement:
             wrap, open_list = wrap - 1, line.endswith(",")
             continue
         wrap = 0
-        _labels(found, line, n)
-        _inline(found, line, n)
+        if header and n != start and _sentence(line):
+            header = False
+        if header:
+            _labels(found, line, n)
+            _inline(found, line, n)
     return found
+
+
+def _sentence(line: str) -> bool:
+    words = re.findall(r"[a-z0-9]+", line, re.IGNORECASE)
+    return line.endswith(".") or (
+        len(words) > MAX_HEADER_WORDS and "|" not in line and not _LABEL.search(line)
+    )
 
 
 def _tools(text: str, n: int) -> list[Cited]:

@@ -246,3 +246,53 @@ def test_co_parse_02_the_api_lists_the_drafts_with_their_lines(world: World) -> 
         }
     ]
     assert missing.status_code == 404
+
+
+def test_description_sentences_are_never_read_as_contractor_fields() -> None:
+    lines = [  # 81's probe on #201: paragraphs, not bullets
+        *TOP,
+        "Data Engineer, Example Bank, 2021 - 2024",
+        "Shared weekly dashboards with leaders (via Tableau Server) and cut report time by half.",
+        "Payroll Analyst, Example Shop, 2018 - 2021",
+        "Processed employee tax forms (W-2 and 1099) for 5,000 staff each year.",
+        "Worked with the client: a large retailer, on demand forecasts.",
+    ]
+    assert found(lines) == []
+
+
+def test_a_tagged_job_with_its_own_lines_is_no_group_for_later_clients() -> None:
+    lines = [
+        *TOP,
+        "Northwind Corp (W-2) 2021 - 2023",
+        "- Ran the team",
+        "Client: Client Z Air | 2018 - 2020",
+        "- Built fare loads",
+    ]
+    assert found(lines) == [
+        {"line": 4, "employer_of_record": ("Northwind Corp", 4), "tax_type": ("w2", 4)},
+        {"line": 6, "client": ("Client Z Air", 6)},
+    ]
+
+
+def test_only_a_date_at_the_end_of_a_value_is_cut() -> None:
+    lines = [
+        *TOP,
+        "Client: Bank 2000 Corp | Data Engineer | 2022 - 2023",
+        "- Built loads",
+        "Client: Client K Health Mar 2019 - Present",
+        "- Built claims",
+    ]
+    assert [row["client"] for row in found(lines)] == [
+        ("Bank 2000 Corp", 4),
+        ("Client K Health", 6),
+    ]
+
+
+def test_co_parse_02_another_persons_resume_answers_404(world: World) -> None:
+    with signed_in_client("ravi@example.com") as client:
+        resume = client.post(
+            "/api/v1/resumes",
+            files={"file": ("r.pdf", pdf_with_lines(*TOP, f"Ref {uuid7().hex}"), "x")},
+        ).json()
+    with signed_in_client("meera@example.com") as client:
+        assert client.get(f"/api/v1/resumes/{resume['id']}/engagements").status_code == 404
