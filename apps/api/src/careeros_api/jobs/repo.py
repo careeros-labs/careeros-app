@@ -490,6 +490,9 @@ def _quality_sql() -> sql.Composable:
         "pay_max": some.format(pay, sql.Literal("max")),
         "places": places,
         # str.split(): runs of white space, none at the ends.
+        # shortcut: the quality sort scores every matching job per page, and this regex over each
+        # description is most of it (about 2.7 s for 20,000 descriptions of 3,000 characters);
+        # before the index nears 100,000 jobs, store the word count in the facts at enrich time.
         "words": sql.SQL(
             r"CASE WHEN {text} ~ '^\s*$' THEN 0 ELSE array_length(regexp_split_to_array("
             r"regexp_replace({text}, '^\s+|\s+$', '', 'g'), '\s+'), 1) END"
