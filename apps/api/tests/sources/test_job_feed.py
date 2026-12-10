@@ -115,7 +115,7 @@ def test_c2_a_hostile_feed_is_read_in_linear_time(body: bytes) -> None:
         with contextlib.suppress(BadExtractionError):
             feeds.parse(body, FEED)
 
-    assert best_cpu_seconds(read) < 0.5
+    assert best_cpu_seconds(read, limit=0.5) < 0.5
 
 
 def items(count: int) -> bytes:

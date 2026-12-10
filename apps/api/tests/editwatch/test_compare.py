@@ -1,12 +1,12 @@
 """N8: what changed in a posting since the person applied, in key fields only (pay, workplace,
 tax terms, open or closed). Small wording changes are not changes. Fictional postings only."""
 
-import time
 from typing import Any
 
 import pytest
 
 from careeros_api.editwatch.compare import posting_changes
+from tests.support.timing import best_cpu_seconds
 
 TITLE = "Java Developer"
 APPLIED = (
@@ -130,9 +130,5 @@ HOSTILE_PAIRS = [(text, text[::-1]) for text in HOSTILE] + [
 def test_n8_hostile_text_is_compared_quickly(before: str, now: str) -> None:
     # The best of 3 CPU-time runs: a busy machine must not fail this, while slow backtracking
     # (slow every run) still does.
-    best = float("inf")
-    for _ in range(3):
-        started = time.process_time()
-        posting_changes({"title": TITLE, "text": before}, TITLE, now, "active")
-        best = min(best, time.process_time() - started)
-    assert best < 0.5
+    posting = {"title": TITLE, "text": before}
+    assert best_cpu_seconds(lambda: posting_changes(posting, TITLE, now, "active"), limit=0.5) < 0.5
