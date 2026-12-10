@@ -4,6 +4,7 @@ import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from decimal import Decimal
 from typing import Any, Literal, get_args
 from uuid import UUID
 
@@ -20,7 +21,7 @@ from careeros_api.jobs.facts import (
     content_hash,
     to_facts,
 )
-from careeros_api.jobs.schemas import COUNT_CAP, QualityCode, RawJob, Workplace
+from careeros_api.jobs.schemas import COUNT_CAP, Pay, QualityCode, RawJob, Workplace
 
 # Changes only when the content changed, so an unchanged job keeps its facts and first_seen_at.
 _UPSERT = """
@@ -914,3 +915,49 @@ async def add_private_job(
     )
     job_id: UUID = row[0]
     return job_id
+
+
+async def openings(
+    conn: AsyncConnection, job_ids: Sequence[UUID]
+) -> dict[UUID, requisitions.Opening]:
+    """The visible jobs as the likeness scorer sees them (CO-ING-13): title, text, first place and
+    stored pay. Skills are not stored per job yet, so the score leaves them out."""
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(
+            "SELECT j.id, j.title, j.raw_text, j.first_seen_at, c.name AS company, f.facts"
+            " FROM jobs j LEFT JOIN companies c ON c.id = j.company_id"
+            " LEFT JOIN job_facts f ON f.job_id = j.id WHERE j.id = ANY(%s)",
+            (list(job_ids),),
+        )
+        rows = await cur.fetchall()
+    return {
+        r["id"]: requisitions.opening(
+            r["company"],
+            r["raw_text"] or "",
+            r["title"],
+            _first_place((r["facts"] or {}).get("location")),
+            _stored_pay((r["facts"] or {}).get("pay")),
+            (),
+            r["first_seen_at"],
+        )
+        for r in rows
+    }
+
+
+def _first_place(stored: Any) -> str | None:
+    value = stored.get("value") if isinstance(stored, dict) else None
+    return value[0] if isinstance(value, list) and value and isinstance(value[0], str) else None
+
+
+def _stored_pay(stored: Any) -> Pay | None:
+    value = stored.get("value") if isinstance(stored, dict) else None
+    if not isinstance(value, dict):
+        return None
+    low, high = value.get("min"), value.get("max")
+    return Pay(
+        None if low is None else Decimal(str(low)),
+        None if high is None else Decimal(str(high)),
+        value.get("currency"),
+        str(value.get("period")),
+        str(value.get("raw_text") or ""),
+    )
