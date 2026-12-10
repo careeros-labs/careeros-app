@@ -19262,7 +19262,7 @@
     },
     "/api/v1/admin/sources/suggestions": {
       "get": {
-        "description": "Boards we do not read yet that public jobs' links point at; people's saves add to the\ncount only when 10 or more people saved there, give or take 2 of noise. Nothing is fetched;\nadd one with addSource.",
+        "description": "Boards we do not read yet that public jobs' links point at; people's saves add to the\ncount only when 10 or more other people saved there, give or take 2 of noise (the same each\ntime). Nothing is fetched; add one with addSource.",
         "operationId": "listSourceSuggestions",
         "responses": {
           "200": {
