@@ -94,5 +94,6 @@ including AGENTS.md, CODEOWNERS, docs/decisions/log.md and the architecture book
 or approval: he may approve and merge his own PRs, and change anything Phanindra wrote, in the code, the docs or the book
 (owner, 10 Dec 2026: "He can do whatever he wants", "Change anything if I write in the architecture or anything"). Please tell the coordinator before
 merging a migration, so the migration order stays one line.
-The safety rules still apply to everyone, Achyuth included: no real data in code or tests, honest labels, the legal
-rules H1-H16, and nothing leaves the person's device without their click unless they turned it on.
+Every "Never" rule above still applies to everyone, Achyuth included, except the review/merge and rules-file limits:
+no real data in code or tests, honest labels, the legal rules H1-H16, and nothing leaves the person's device without
+their click unless they turned it on. When Achyuth's AI helpers edit a rules file, they quote his dated words.
