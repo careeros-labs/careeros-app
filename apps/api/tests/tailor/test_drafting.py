@@ -134,6 +134,19 @@ def test_nfr_11_known_skills_and_titles_count_in_any_case(text: str, source: str
             "Ran drips of norepinephrine and propofol",
             True,
         ),
+        # A skill that is also an everyday word keeps its capital: the line's "airflow" is air.
+        (
+            "Built data pipelines in Airflow.",
+            "Improved airflow in the clean room by 20 percent.",
+            False,
+        ),
+        ("Built patient screens in React.", "Helped the team react to outages.", False),
+        (
+            "Built data pipelines in Spark.",
+            "Helped spark interest in the data pipelines program.",
+            False,
+        ),
+        ("Ran workloads on Azure.", "Painted the workloads room azure.", False),
         ("Taught 40 nurses as an acls instructor", "Taught 40 nurses", False),
         ("Kept bls and acls current", "Kept BLS and ACLS current", True),
         ("Loaded and checked hazmat freight", "Loaded and checked freight", False),

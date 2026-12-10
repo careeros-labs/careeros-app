@@ -63,8 +63,9 @@ _REGULATED = re.compile(
     rf"(?<![\w-])(?:{'|'.join(map(re.escape, _REGULATED_TERMS))})(?![\w-])", re.IGNORECASE
 )
 _AWARD = re.compile(r"\b(?:award|awards|awarded|prize|prizes|medal|medals)\b", re.IGNORECASE)
-# One-word names that count in any case, also for the name rule ("Propofol" = "propofol").
-_ANY_CASE = frozenset(t.lower() for t in (*_REGULATED_TERMS, *KNOWN_SKILLS) if " " not in t)
+# One-word drugs, vaccines and rules count in any case, also for the name rule ("Propofol" =
+# "propofol"). Never skills: "airflow" in a line is air, not Airflow.
+_ANY_CASE = frozenset(t.lower() for t in _REGULATED_TERMS if " " not in t)
 # "As charge nurse, ..." states a role: its words must be in the source too.
 _AS_ROLE = re.compile(r"\bas (?:a |an |the )?([^\W\d_][\w&/ -]{1,40}?),", re.IGNORECASE)
 
@@ -332,7 +333,7 @@ def _long_title(m: re.Match[str]) -> str:
 
 
 def _any_case(token: str, source: str) -> bool:
-    """A known one-word name the source writes in another case."""
+    """A one-word drug, vaccine or rule the source writes in another case."""
     return token.lower() in _ANY_CASE and _says(source.lower(), token.lower())
 
 
