@@ -10,7 +10,7 @@ import {
 } from "@careeros/api-client";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 
 import { PrimaryButton, SecondaryButton } from "../../components/button";
 import { Chip } from "../../components/chip";
@@ -66,6 +66,24 @@ function PauseControl({ settings }: { settings: AutopilotSettingsOut }) {
       >
         Resume now
       </SecondaryButton>
+    </output>
+  );
+}
+
+/** CO-PROF-09: 14 quiet days pause the list too, until the person answers on their card. */
+function StillLooking() {
+  return (
+    <output
+      aria-label="Autopilot waits for your answer"
+      className="flex flex-wrap items-center gap-3 rounded-card bg-warn-bg px-4 py-3"
+    >
+      <span>
+        Still looking? You have not shared your card or checked in for 14 days, so nothing new is
+        prepared.
+      </span>
+      <Link to="/money?tab=card" className="font-medium text-primary underline">
+        Answer &quot;Still looking?&quot; to restart
+      </Link>
     </output>
   );
 }
@@ -156,6 +174,7 @@ export function AutopilotRuns() {
   else form = <SettingsForm initial={settings.data} />;
   return (
     <div className="flex flex-col gap-8">
+      {settings.data?.still_looking_due && <StillLooking />}
       {settings.data && <PauseControl settings={settings.data} />}
       <section aria-labelledby="autopilot-runs-heading" className="flex flex-col gap-3">
         <h2 id="autopilot-runs-heading" className="text-h2 font-semibold">

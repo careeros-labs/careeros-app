@@ -49,11 +49,12 @@ def _out(row: Any) -> ShareOut:
     )
 
 
-async def _needed(conn: AsyncConnection, who: Principal) -> bool:
+async def still_looking_due(conn: AsyncConnection, who: Principal) -> bool:
     """CO-PROF-09: 14 days with no activity before this visit. Every request moves this session's
     last_seen_at to now, so this session counts from when it started; a session idles out after
     14 days (identity IDLE), so someone back after 14+ days is in a new one. Activity is any other
-    session's last use, a card share or a "still looking" answer. Nobody new is ever asked."""
+    session's last use, a card share or a "still looking" answer. Nobody new is ever asked.
+    While due, the card waits and auto-apply prepares nothing new."""
     cur = await conn.execute(
         "SELECT coalesce((SELECT created_at FROM sessions WHERE id = %s), now()),"  # noqa: S608
         " (SELECT max(last_seen_at) FROM sessions WHERE user_id = %s AND id <> %s),"
@@ -79,12 +80,12 @@ async def shares(pool: AsyncConnectionPool, who: Principal) -> ShareListOut:
             (who.user_id, who.workspace_id),
         )
         items = [_out(row) for row in await cur.fetchall()]
-        return ShareListOut(items=items, still_looking_needed=await _needed(conn, who))
+        return ShareListOut(items=items, still_looking_needed=await still_looking_due(conn, who))
 
 
 async def share(pool: AsyncConnectionPool, who: Principal, body: ShareIn) -> ShareOut:
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
-        if await _needed(conn, who):
+        if await still_looking_due(conn, who):
             raise StillLookingError
         cur = await conn.execute(
             "INSERT INTO consents (workspace_id, user_id, grantee, data_kind, purpose, scope,"
