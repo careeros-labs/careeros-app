@@ -54,9 +54,12 @@ it("says a job is not open to you, with the posting's words, not a preferences h
     reason: "The posting limits hiring.",
     quote: "US citizens only",
   };
-  const card = renderCard(toCard(makeJob({ fit: null, open_to_you })));
+  // The API still sends the capped Low fit; the card shows the refusal in its place.
+  const low = { score: 40, label: "low" as const, reasons: [] };
+  const card = renderCard(toCard(makeJob({ fit: low, open_to_you })));
   expect(card.textContent).toContain("Not open to you: “US citizens only”");
   expect(card.textContent).not.toContain("Set your preferences");
+  expect(card.textContent).not.toContain("Low");
   cleanup();
   const noQuote = { ...open_to_you, quote: null };
   expect(renderCard(toCard(makeJob({ fit: null, open_to_you: noQuote }))).textContent).toContain(

@@ -314,8 +314,6 @@ def job_card(
     if prefs is None:
         return card
     card.open_to_you = open_to_you(prefs.get("work_status"), facts)
-    if card.open_to_you and card.open_to_you.state == "not_open":
-        return card  # no score for a job you cannot take
     # Fit reads the same facts the card and the job detail show, so a reason never cites something
     # the user can't see.
     shown = card.model_dump(mode="json")

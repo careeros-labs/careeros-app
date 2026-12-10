@@ -183,7 +183,11 @@ export function JobDetail({ jobId, listHref, focusRef }: JobDetailProps) {
       <TailorSection key={job.id} jobId={job.id} />
       <WarningList flags={job.quality_flags} />
       <JobFacts job={job} />
-      {job.fit ? <WhyThisJob fit={job.fit} /> : <PreferencesHint job={job} />}
+      {job.fit && job.open_to_you?.state !== "not_open" ? (
+        <WhyThisJob fit={job.fit} />
+      ) : (
+        <PreferencesHint job={job} />
+      )}
       <SkillCoverage job={job} />
       <JobRubric key={job.id} jobId={job.id} />
       <ContractFacts job={job} />

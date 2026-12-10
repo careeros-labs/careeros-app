@@ -85,7 +85,7 @@ export function JobCard({ job, detailsHref, isNew }: JobCardProps) {
             <StatusPills job={job} isNew={isNew} />
             <WatchingChip names={job.watching} />
           </div>
-          {job.fit ? (
+          {job.fit && job.open_to_you?.state !== "not_open" ? (
             <MatchRing score={job.fit.score} label={FIT_LABELS[job.fit.label]} />
           ) : (
             <PreferencesHint job={job} />

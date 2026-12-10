@@ -33,11 +33,14 @@ def test_citizen_only_is_open_to_a_citizen() -> None:
     assert got.state == "open"
 
 
-def test_no_sponsorship_is_a_check_for_h1b_and_for_opt_with_the_quote() -> None:
-    for status in ("h1b", "opt"):
-        got = open_to_you(status, NO_SPONSOR)
-        assert got is not None
-        assert (got.state, got.quote) == ("check", "No visa sponsorship")
+def test_no_sponsorship_closes_an_h1b_transfer_and_is_a_check_for_opt_with_the_quote() -> None:
+    # An H-1B move needs a transfer petition, so a refusal naming a visa is a clear no (fit traps-1).
+    got = open_to_you("h1b", NO_SPONSOR)
+    assert got is not None
+    assert (got.state, got.quote) == ("not_open", "No visa sponsorship")
+    got = open_to_you("opt", NO_SPONSOR)
+    assert got is not None
+    assert (got.state, got.quote) == ("check", "No visa sponsorship")
     assert "transfer petition" in open_to_you("h1b", NO_SPONSOR).reason  # type: ignore[union-attr]
     assert "sponsor your visa later" in open_to_you("opt", NO_SPONSOR).reason  # type: ignore[union-attr]
 
@@ -83,12 +86,11 @@ async def test_search_and_detail_say_open_to_you_and_hide_and_count(
         other = lina.get(SEARCH, params={"q": marker}).json()  # lina saved no status
     assert java["open_to_you"]["state"] == "not_open"
     assert java["open_to_you"]["quote"] == "US citizens only"
-    assert java["fit"] is None  # no score for a job you cannot take
+    assert java["fit"]["label"] == "low"  # still scored: capped at Low with the posting's words
     assert shown["hidden_not_open"] == 0  # nothing hidden unless asked
     assert detail["open_to_you"] == java["open_to_you"]
-    assert detail["fit"] is None
-    others = [i for i in shown["items"] if i is not java]
-    assert all(i["fit"] is not None for i in others if i["open_to_you"]["state"] != "not_open")
+    assert detail["fit"] == java["fit"]
+    assert all(i["fit"] is not None for i in shown["items"])
     assert [i["title"].split(" zq")[0] for i in hidden["items"]] == [
         "Data Analyst",
         "React Engineer",
