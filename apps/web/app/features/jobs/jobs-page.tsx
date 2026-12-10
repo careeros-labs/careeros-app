@@ -47,6 +47,7 @@ export function JobsPage() {
     prefs?.work_status === "opt" || (prefs?.employment_types ?? []).includes("internship");
   const asked = url.get("view");
   const view = asked === "cards" || asked === "table" ? asked : "list";
+  const compact = url.get("density") === "compact";
   const selected = url.get("job");
   const split = view === "list" && wide;
 
@@ -137,6 +138,25 @@ export function JobsPage() {
             Table
           </Chip>
         </fieldset>
+        {view === "table" && (
+          <fieldset className="flex gap-1.5">
+            <legend className="sr-only">Density</legend>
+            <Chip
+              kind="choice"
+              selected={!compact}
+              onClick={() => setUrl(withParam("density", null))}
+            >
+              Roomy
+            </Chip>
+            <Chip
+              kind="choice"
+              selected={compact}
+              onClick={() => setUrl(withParam("density", "compact"))}
+            >
+              Compact
+            </Chip>
+          </fieldset>
+        )}
       </div>
       <SaveSearch filters={filters} />
     </>
@@ -183,6 +203,7 @@ export function JobsPage() {
           onPick={() => (focusRef.current = true)}
           onShowBelow={() => change({ min_rate: undefined, min_rate_unit: undefined })}
           floor={myFloor(prefs?.rate_floors ?? [], filters.tax_terms)}
+          compact={compact}
           onClear={() => setUrl(writeFilters({ sort: filters.sort }, url))}
           more={
             !wide && (

@@ -54,6 +54,8 @@ type JobResultsProps = {
   onShowBelow: () => void;
   /** The person's floor for the tax term chosen, for the deal sheet. */
   floor?: Floor;
+  /** Compact rows in the table view. */
+  compact?: boolean;
   /** On a phone, the folded extras; they share the count's line. */
   more?: ReactNode;
 };
@@ -69,6 +71,7 @@ export function JobResults({
   onClear,
   onShowBelow,
   floor,
+  compact = false,
   more,
 }: JobResultsProps) {
   const pages = useJobPages(filters, onlyNew, newSince !== undefined);
@@ -176,6 +179,7 @@ export function JobResults({
               now={now}
               current={current}
               onOpen={setCurrent}
+              compact={compact}
             />
             {currentJob && (
               <DealSheet

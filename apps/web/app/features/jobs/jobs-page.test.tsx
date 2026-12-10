@@ -427,4 +427,17 @@ describe("New since your last visit", () => {
       expect(screen.queryByRole("complementary", { name: "Deal sheet" })).toBeNull(),
     );
   });
+
+  it("v3_compact_density_is_kept_in_the_address_and_tightens_the_table", async () => {
+    searchReturns(searchPage(JOBS));
+    openJobs("/jobs?view=table");
+    const table = await screen.findByRole("table");
+    expect(within(table).getByText("Example Bank")).toBeTruthy(); // roomy: the end client line
+    fireEvent.click(screen.getByRole("button", { name: "Compact" }));
+    expect(address()).toBe("/jobs?view=table&density=compact");
+    await waitFor(() => expect(within(table).queryByText("Example Bank")).toBeNull());
+    expect(screen.getByRole("button", { name: "Compact" }).getAttribute("aria-pressed")).toBe(
+      "true",
+    );
+  });
 });

@@ -82,9 +82,19 @@ type Props = {
   /** The job whose deal sheet is open, and how to open one. */
   current?: string | null;
   onOpen?: (id: string) => void;
+  /** Tighter rows without the end-client line (the design's Compact). */
+  compact?: boolean;
 };
 
-export function JobsTable({ jobs, selected, onSelect, now, current = null, onOpen }: Props) {
+export function JobsTable({
+  jobs,
+  selected,
+  onSelect,
+  now,
+  current = null,
+  onOpen,
+  compact = false,
+}: Props) {
   const [sort, setSort] = useState<Sort>(null);
   const [open, setOpen] = useState<string | null>(null);
   const shown = sortBy(jobs, sort, now);
@@ -161,6 +171,7 @@ export function JobsTable({ jobs, selected, onSelect, now, current = null, onOpe
               onSelect={onSelect}
               isCurrent={current === job.id}
               onOpen={onOpen}
+              compact={compact}
               expanded={open === job.id}
               onExpand={() => setOpen(open === job.id ? null : job.id)}
             />
@@ -180,6 +191,7 @@ function Row({
   onExpand,
   isCurrent,
   onOpen,
+  compact,
 }: {
   job: JobCard;
   now: Date;
@@ -189,6 +201,7 @@ function Row({
   onExpand: () => void;
   isCurrent: boolean;
   onOpen: Props["onOpen"];
+  compact: boolean;
 }) {
   const fit = shownFit(job);
   const vendor = vendorOf(job);
@@ -225,7 +238,7 @@ function Row({
           ) : (
             <bdi className="font-semibold">{job.title}</bdi>
           )}
-          {client && (
+          {client && !compact && (
             <span className="block text-muted">
               <bdi>{client}</bdi>
             </span>
