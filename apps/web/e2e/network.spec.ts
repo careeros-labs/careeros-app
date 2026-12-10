@@ -25,7 +25,7 @@ test("Ravi logs an RTR, and a second vendor for the same opening is stopped with
   await expectNoSeriousAccessibilityProblems(page);
 
   await logRtr(page, "Meera Tech");
-  const notice = page.getByRole("alertdialog", { name: "Another vendor holds this job" });
+  const notice = page.getByRole("alertdialog", { name: "Maybe the same job" });
   await expect(notice).toBeVisible();
   await expect(notice.getByText("Arjun Staffing", { exact: true })).toBeVisible();
   await expectNoSeriousAccessibilityProblems(page);

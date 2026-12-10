@@ -109,7 +109,7 @@ function ResumeLines({ resume }: { resume: ResumeOut }) {
       className="list-decimal rounded-2xl bg-soft py-3 pr-4 pl-12 text-small marker:text-muted"
     >
       {lines.data.lines.map((line) => (
-        <li key={line.n} value={line.n} className="whitespace-pre-wrap">
+        <li key={line.n} value={line.n} className="whitespace-pre-wrap [overflow-wrap:anywhere]">
           {line.text}
         </li>
       ))}
@@ -191,7 +191,7 @@ export function ResumesSection() {
               className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-4"
             >
               <div className="flex flex-wrap items-center gap-3">
-                <bdi className="font-medium">{resume.filename}</bdi>
+                <bdi className="font-medium [overflow-wrap:anywhere]">{resume.filename}</bdi>
                 <span className="text-small text-muted">
                   {size.format(Math.ceil(resume.size_bytes / 1024))} · {resume.line_count} lines
                 </span>

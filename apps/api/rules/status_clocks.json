@@ -24,6 +24,10 @@
       "source": "Your school's DSO"
     }
   },
+  "h1b_grace": {
+    "source": "8 CFR 214.1(l)(2): up to 60 consecutive days or until the I-94 end date, whichever is shorter. DHS proposed ending this grace period (Federal Register 2026-18631, 11 Sep 2026); it is a proposal and not in force, so the 60 days still apply today.",
+    "note": "This is an estimate, not legal advice. Ask an immigration lawyer about your own case."
+  },
   "unemployment": {
     "opt_limit": 90,
     "total_limit": 150,
