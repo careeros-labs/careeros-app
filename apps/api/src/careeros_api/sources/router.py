@@ -11,6 +11,7 @@ from careeros_api.sources.schemas import (
     DismissIn,
     SourceHealth,
     SourceIn,
+    SourcesSummary,
     SourceSuggestion,
     SourceUpdateIn,
     SystemHealth,
@@ -33,6 +34,15 @@ async def list_sources(
     """Every public job board we read and how healthy it is: ok, then failing, then paused,
     by company. Admins change boards through /api/v1/admin/sources."""
     return await service.source_health(request.app.state.pool, who)
+
+
+@router.get("/summary", operation_id="getSourcesSummary")
+async def get_sources_summary(
+    request: Request, who: Annotated[Principal, Depends(signed_in)]
+) -> SourcesSummary:
+    """How far reading the job boards has got, in a few counts: cheap enough to ask again every
+    few seconds while `collecting` is true, so the Jobs page can say "still collecting jobs"."""
+    return await service.sources_summary(request.app.state.pool, who)
 
 
 async def _admin_reader(
@@ -72,9 +82,9 @@ async def add_source(
 @admin_router.get("/sources/suggestions", operation_id="listSourceSuggestions")
 async def list_source_suggestions(request: Request, who: AdminReader) -> list[SourceSuggestion]:
     """Boards we do not read yet that public jobs' links point at; people's saves add to the
-    count only when 10 or more people saved there, give or take 2 of noise. Nothing is fetched;
-    add one with addSource."""
-    return await service.suggest_sources(request.app.state.pool, who)
+    count only when 10 or more other people saved there, give or take 2 of noise (the same each
+    time). Nothing is fetched; add one with addSource."""
+    return await service.suggest_sources(request.app.state.pool, who, request.app.state.secret)
 
 
 @admin_router.post(

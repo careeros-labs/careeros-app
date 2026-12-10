@@ -5,9 +5,12 @@ import {
   type PrepareOut,
   type RunListOut,
   type RunOut,
+  type RunReviewOut,
   type RunUpdateIn,
 } from "@careeros/api-client";
 import { HttpResponse, http } from "msw";
+
+import { demoLegal } from "./today";
 
 // Fictional autopilot settings and runs for the mock API and the tests.
 export const SETTINGS: AutopilotSettingsOut = {
@@ -26,13 +29,14 @@ export function makeRun(overrides: Partial<RunOut> = {}): RunOut {
   return {
     id: "0193b0a0-0000-7000-8000-0000000000a1",
     state: "ready_for_you",
-    reason: "Open the apply link, check the form and submit it yourself.",
+    reason: "Use Open to apply myself, check the form and submit it yourself.",
     job: {
       id: "0193b0a0-0000-7000-8000-0000000000b1",
       title: "Java Developer",
       company_name: "Example Bank",
       apply_url: "https://jobs.example.com/java/apply",
     },
+    undoable: false,
     version: 1,
     created_at: "2026-12-09T15:00:00Z",
     updated_at: "2026-12-09T15:00:00Z",
@@ -88,10 +92,47 @@ export function runList(runs: RunOut[], state: string | null): RunListOut {
 const today = () => new Date().toISOString().slice(0, 10);
 
 /** Autopilot endpoints that keep everything in memory and answer like the API. */
+// What applying would use, for the demo: a made-up resume and the usual answers.
+export function reviewOf(run: RunOut): RunReviewOut {
+  return {
+    run,
+    resume: { kind: "newest_upload", id: "0193b0a0-0000-7000-8000-0000000000c1", name: "ravi.pdf" },
+    answers: [
+      {
+        key: "authorized_to_work",
+        label: demoLegal.question,
+        answer: demoLegal.stale ? null : "Yes",
+        source: demoLegal.stale ? "needs_you" : "profile",
+        legal: true,
+        needs_reconfirm: demoLegal.stale,
+      },
+      {
+        key: "sponsorship",
+        label: "Will you now or in the future require visa sponsorship?",
+        answer: null,
+        source: "needs_you",
+        legal: true,
+        needs_reconfirm: false,
+      },
+      {
+        key: "desired_rate",
+        label: "What is your desired hourly rate?",
+        answer: "$80/hr C2C",
+        source: "profile",
+        legal: false,
+        needs_reconfirm: false,
+      },
+    ],
+    if_ignored: "If you do nothing, we will not apply.",
+  };
+}
+
 export function autopilotApi(start: { settings?: AutopilotSettingsOut; runs?: RunOut[] } = {}) {
   let settings = start.settings ?? SETTINGS;
   let runs = start.runs ?? [];
   const keys = new Set<string>();
+  // Where each run was before the person skipped it, so Undo can put it back.
+  const before = new Map<string, Pick<RunOut, "state" | "reason">>();
   // What the screens sent, for the tests: the path, body and headers of every change.
   const sent: { path: string; body: unknown; headers: Headers }[] = [];
   const note = (request: Request, body: unknown) =>
@@ -157,7 +198,29 @@ export function autopilotApi(start: { settings?: AutopilotSettingsOut; runs?: Ru
           : reason
             ? `Skipped by you: ${reason}`
             : "Skipped by you.";
-      const next = { ...current, state, reason: words, version: current.version + 1 };
+      if (state === "skipped")
+        before.set(current.id, { state: current.state, reason: current.reason });
+      const undoable = state === "skipped";
+      const next = { ...current, state, reason: words, undoable, version: current.version + 1 };
+      runs = runs.map((run) => (run.id === current.id ? next : run));
+      return HttpResponse.json(next);
+    }),
+    http.get("/api/v1/autopilot/runs/:id/review", ({ params }) => {
+      const run = runs.find((item) => item.id === params.id);
+      if (!run)
+        return HttpResponse.json({ error: { code: "not_found", message: "" } }, { status: 404 });
+      return HttpResponse.json(reviewOf(run));
+    }),
+    http.post("/api/v1/autopilot/runs/:id/undo-skip", ({ request, params }) => {
+      const current = runs.find((run) => run.id === params.id);
+      const was = current && before.get(current.id);
+      if (!current || !was)
+        return HttpResponse.json({ error: { code: "run_closed", message: "" } }, { status: 409 });
+      if (request.headers.get("If-Match") !== `"${current.version}"`)
+        return HttpResponse.json({ error: { code: "conflict", message: "" } }, { status: 409 });
+      note(request, null);
+      before.delete(current.id);
+      const next = { ...current, ...was, undoable: false, version: current.version + 1 };
       runs = runs.map((run) => (run.id === current.id ? next : run));
       return HttpResponse.json(next);
     }),

@@ -1,5 +1,5 @@
 import type { PreferencesOutput } from "@careeros/api-client";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
 import { PrimaryButton } from "../../components/button";
 import {
@@ -17,6 +17,17 @@ import { type Draft, toDraft } from "./preferences";
 import { useSavePreferences } from "./use-save-preferences";
 
 type PreferencesFormProps = { profileId: string | undefined; initial: PreferencesOutput };
+
+/** Each part of the form is its own card; wide ones take the full row. */
+function Part({ wide = false, children }: { wide?: boolean; children: ReactNode }) {
+  return (
+    <div
+      className={`min-w-0 rounded-2xl border border-line bg-surface p-4 shadow-sm ${wide ? "xl:col-span-2" : ""}`}
+    >
+      {children}
+    </div>
+  );
+}
 
 export function PreferencesForm({ profileId, initial }: PreferencesFormProps) {
   const [draft, setDraft] = useState(() => toDraft(initial));
@@ -48,17 +59,33 @@ export function PreferencesForm({ profileId, initial }: PreferencesFormProps) {
         event.preventDefault();
         void submit(draft);
       }}
-      className="flex max-w-3xl flex-col gap-6"
+      className="grid items-start gap-4 xl:grid-cols-2"
     >
-      <TitlesField {...fields} />
-      <PlacesField {...fields} />
-      <WorkplaceField {...fields} />
-      <JobTypesField {...fields} choices={CONTRACT_JOB_TYPES} />
-      <TaxTermsField {...fields} />
-      <RateFloorsField {...fields} />
-      <SkillsField {...fields} />
-      <WorkStatusField {...fields} onRemove={removeStatus} />
-      <div className="flex flex-wrap items-center gap-3">
+      <Part>
+        <TitlesField {...fields} />
+      </Part>
+      <Part>
+        <PlacesField {...fields} />
+      </Part>
+      <Part>
+        <WorkplaceField {...fields} />
+      </Part>
+      <Part>
+        <JobTypesField {...fields} choices={CONTRACT_JOB_TYPES} />
+      </Part>
+      <Part>
+        <TaxTermsField {...fields} />
+      </Part>
+      <Part>
+        <RateFloorsField {...fields} />
+      </Part>
+      <Part wide>
+        <SkillsField {...fields} />
+      </Part>
+      <Part wide>
+        <WorkStatusField {...fields} onRemove={removeStatus} />
+      </Part>
+      <div className="flex flex-wrap items-center gap-3 xl:col-span-2">
         <PrimaryButton type="submit" busy={saving}>
           {saving ? "Saving…" : "Save preferences"}
         </PrimaryButton>

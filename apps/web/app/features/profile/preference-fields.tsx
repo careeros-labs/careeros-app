@@ -113,7 +113,7 @@ export function WorkplaceField({ draft, errors, onChange }: FieldProps) {
       <legend className="mb-1 font-medium">Where you want to work</legend>
       <div className="flex flex-wrap gap-x-4 gap-y-2">
         {WORKPLACES.map(([value, label]) => (
-          <label key={label} className="inline-flex min-h-6 items-center gap-2">
+          <label key={label} className="inline-flex min-h-11 items-center gap-2">
             <input
               type="radio"
               name="workplace"
@@ -139,6 +139,7 @@ export function JobTypesField({
     <Pills label="Job types" error={errors.employment_types}>
       {choices.map((type) => (
         <Chip
+          large
           key={type}
           selected={draft.employment_types?.includes(type) ?? false}
           onClick={() => onChange({ employment_types: toggle(draft.employment_types, type) })}
@@ -155,6 +156,7 @@ export function TaxTermsField({ draft, errors, onChange }: FieldProps) {
     <Pills label="Tax terms" error={errors.tax_terms}>
       {TAX_PILLS.map((term) => (
         <Chip
+          large
           key={term}
           selected={draft.tax_terms?.includes(term) ?? false}
           onClick={() => onChange({ tax_terms: toggle(draft.tax_terms, term) })}
@@ -194,7 +196,7 @@ function RateRow({
           placeholder="No floor"
           value={row.amount}
           onChange={(event) => onChange({ ...row, amount: event.target.value })}
-          className="min-h-9 w-32 rounded-full border border-line-strong bg-surface px-3"
+          className="min-h-11 w-32 rounded-full border border-line-strong bg-surface px-3"
         />
         <select
           aria-label={`${label} pay per`}
@@ -205,7 +207,7 @@ function RateRow({
             );
             if (period) onChange({ ...row, period });
           }}
-          className="min-h-9 rounded-full border border-line-strong bg-surface px-3"
+          className="min-h-11 rounded-full border border-line-strong bg-surface px-3"
         >
           {Object.values(RateFloorInputPeriod).map((period) => (
             <option key={period} value={period}>
@@ -243,6 +245,8 @@ export function RateFloorsField({ draft, errors, onChange }: FieldProps) {
   );
 }
 
+const todayIso = () => new Date().toISOString().slice(0, 10); // UTC, like the API
+
 export function WorkStatusField({
   draft,
   errors,
@@ -254,7 +258,10 @@ export function WorkStatusField({
     <fieldset className="flex flex-col gap-3">
       <legend className="mb-1 font-medium">Work status</legend>
       {!hideRemove && (
-        <Link to="/me/status" className="self-start font-medium text-primary underline">
+        <Link
+          to="/me/status"
+          className="inline-flex min-h-11 items-center self-start font-medium text-primary underline"
+        >
           Your permit dates and days left →
         </Link>
       )}
@@ -267,10 +274,20 @@ export function WorkStatusField({
               (s) => s === event.target.value,
             );
             onChange(
-              status ? { work_status: status } : { work_status: null, work_status_consent: false },
+              status
+                ? {
+                    work_status: status,
+                    ...(status === "h1b" ? {} : { h1b_last_work_day: null, h1b_i94_end: null }),
+                  }
+                : {
+                    work_status: null,
+                    work_status_consent: false,
+                    h1b_last_work_day: null,
+                    h1b_i94_end: null,
+                  },
             );
           }}
-          className="min-h-9 w-fit rounded-full border border-line-strong bg-surface px-3"
+          className="min-h-11 w-fit rounded-full border border-line-strong bg-surface px-3"
         >
           <option value="">Prefer not to say</option>
           {Object.values(PreferencesInputWorkStatus).map((status) => (
@@ -280,6 +297,32 @@ export function WorkStatusField({
           ))}
         </select>
       </label>
+      {draft.work_status === "h1b" && (
+        <>
+          <label className="flex flex-col gap-1">
+            Your last day of work
+            <input
+              type="date"
+              max={todayIso()}
+              value={draft.h1b_last_work_day ?? ""}
+              onChange={(e) => onChange({ h1b_last_work_day: e.target.value || null })}
+              className="min-h-11 w-fit rounded-full border border-line-strong bg-surface px-3"
+            />
+          </label>
+          <label className="flex flex-col gap-1">
+            I-94 end date (optional)
+            <input
+              type="date"
+              value={draft.h1b_i94_end ?? ""}
+              onChange={(e) => onChange({ h1b_i94_end: e.target.value || null })}
+              className="min-h-11 w-fit rounded-full border border-line-strong bg-surface px-3"
+            />
+          </label>
+          <p className="text-small text-muted">
+            Only if your job has ended. We count your 60-day grace period from it.
+          </p>
+        </>
+      )}
       {draft.work_status && (
         <>
           <Checkbox

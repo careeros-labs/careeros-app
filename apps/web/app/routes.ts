@@ -16,6 +16,8 @@ const placesWithAScreen = new Set([
 ]);
 
 export default [
+  // Component gallery with fake data; exists only on the dev server.
+  ...(import.meta.env.DEV ? [route("dev/foundation", "routes/dev-foundation.tsx")] : []),
   route("sign-in", "routes/sign-in.tsx"),
   route("sign-in/link", "routes/sign-in-link.tsx"),
   route("terms", "routes/legal.tsx", { id: "terms" }),
@@ -50,6 +52,7 @@ export default [
       route("evidence", "routes/evidence.tsx"),
       route("events", "routes/events.tsx"),
       route("settings", "routes/settings.tsx"),
+      route("settings/boards", "routes/settings-boards.tsx"),
       route("autopilot", "routes/autopilot.tsx"),
       // The other places share one placeholder page; the route id tells it which place to show.
       ...PLACES.filter((place) => !placesWithAScreen.has(place.id)).map((place) =>

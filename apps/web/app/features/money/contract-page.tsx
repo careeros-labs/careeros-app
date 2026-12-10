@@ -17,6 +17,7 @@ import { serverReason } from "../../lib/server-reason";
 import { PageHeader } from "../../shell/page-header";
 import { InsuranceSection } from "./insurance-section";
 import { RunwaySection } from "./runway";
+import { StartCheck } from "./start-check";
 import { TimesheetsSection } from "./timesheets-section";
 import {
   CONTRACT_STATUS_LABELS,
@@ -306,6 +307,7 @@ export function ContractPage() {
             </p>
           )}
         </section>
+        {!over && <StartCheck contractId={c.id} />}
         {!over && <RunwaySection contractId={c.id} />}
         <TermsSection contractId={c.id} version={c.version} />
         <TimesheetsSection contractId={c.id} />

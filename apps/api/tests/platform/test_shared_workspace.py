@@ -239,3 +239,24 @@ def test_existing_private_jobs_go_to_their_workspaces_only_member(admin_db: str)
             for job_id, _ in jobs
         ]
     assert owners == [(jobs[0][1][0],), (None,)]
+
+
+def test_teammates_may_use_the_same_idempotency_key_for_a_call(team: tuple[str, str]) -> None:
+    """A key is the person's own: a teammate's call with the same key is a new call, not a 500."""
+    key = str(uuid7())
+    made = []
+    for email in team:
+        with signed_in_client(email) as client:
+            contact = client.post(
+                "/api/v1/contacts", json={"name": "Priya Example", "role": "recruiter"}
+            )
+            assert contact.status_code == 201, contact.text
+            made.append(
+                client.post(
+                    f"/api/v1/contacts/{contact.json()['id']}/calls",
+                    json={"called_at": "2026-12-09T15:00:00Z"},
+                    headers={"Idempotency-Key": key},
+                )
+            )
+    assert [m.status_code for m in made] == [201, 201], [m.text for m in made]
+    assert made[0].json()["id"] != made[1].json()["id"]

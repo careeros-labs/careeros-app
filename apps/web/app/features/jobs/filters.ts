@@ -13,7 +13,10 @@ const KEYS = [
   "workplace",
   "employment_type",
   "tax_terms",
+  "level",
   "posted_within",
+  "min_rate",
+  "min_rate_unit",
   "watched",
   ...([
     "sponsors_visa",
@@ -24,6 +27,25 @@ const KEYS = [
   ] as const),
   "sort",
 ] as const satisfies readonly (keyof JobFilters)[];
+
+type Level = NonNullable<JobFilters["level"]>[number];
+// Every level the API knows, so an unknown one in an old link is dropped.
+const LEVELS: Record<Level, string> = {
+  internship: "",
+  entry_level: "",
+  junior: "",
+  mid_level: "",
+  senior: "",
+  staff: "",
+  principal: "",
+  lead: "",
+  architect: "",
+  manager: "",
+  director: "",
+  executive: "",
+};
+/** "Entry level": the levels a student or new graduate applies for. */
+export const ENTRY_LEVELS: Level[] = ["internship", "entry_level", "junior"];
 
 /** CO-SRCH-02 chips: each one is on or off; on is "true" in the URL. */
 export const CHIPS = {
@@ -46,14 +68,39 @@ function known<T extends string>(url: URLSearchParams, key: string, allowed: Rec
   return values.length > 0 ? values : undefined;
 }
 
+export type Floor = { amount: string; period: "hour" | "year" };
+
+/** The person's own floor for the first tax type chosen (else their first floor), per hour or
+ * year; undefined when none is saved. */
+export function myFloor(
+  floors: { amount: string; period: string; tax_term: string }[],
+  taxTerms?: string[] | null,
+): Floor | undefined {
+  const usable = floors.filter(
+    (f): f is typeof f & Floor => f.period === "hour" || f.period === "year",
+  );
+  const found = usable.find((f) => f.tax_term === taxTerms?.[0]) ?? usable[0];
+  return found && { amount: found.amount, period: found.period };
+}
+
+/** "$70/hr" or "$145,600/yr". */
+export function rateText(rate: number | string, unit?: string): string {
+  return `$${Number(rate).toLocaleString("en-US")}/${unit === "year" ? "yr" : "hr"}`;
+}
+
 export function readFilters(url: URLSearchParams): JobFilters {
   const days = url.get("posted_within");
+  const rate = Number(url.get("min_rate"));
+  const minRate = Number.isFinite(rate) && rate > 0 && rate < 1e7 ? rate : undefined;
   return {
+    min_rate: minRate,
+    min_rate_unit: url.get("min_rate_unit") === "year" ? "year" : undefined,
     q: text(url, "q", MAX_Q),
     location: text(url, "location", MAX_LOCATION),
     workplace: known(url, "workplace", WORKPLACE_LABELS),
     employment_type: known(url, "employment_type", EMPLOYMENT_LABELS),
     tax_terms: known(url, "tax_terms", TAX_TERM_LABELS),
+    level: known(url, "level", LEVELS),
     posted_within: Object.values(PostedWithin).find((d) => String(d) === days),
     watched: url.get("watched") === "true" || undefined,
     ...Object.fromEntries(CHIP_KEYS.map((key) => [key, url.get(key) === "true" || undefined])),
@@ -78,8 +125,8 @@ export function toggleValue<T>(list: T[] | null | undefined, value: T): T[] {
   return list?.includes(value) ? list.filter((v) => v !== value) : [...(list ?? []), value];
 }
 
-/** The sort is not a filter: it hides nothing. */
-export function hasFilters({ sort: _sort, ...filters }: JobFilters): boolean {
+/** The sort and the pay unit alone are not filters: they hide nothing. */
+export function hasFilters({ sort: _sort, min_rate_unit: _unit, ...filters }: JobFilters): boolean {
   return Object.values(filters).some((v) => (Array.isArray(v) ? v.length > 0 : v != null));
 }
 

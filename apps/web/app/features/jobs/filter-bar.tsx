@@ -1,10 +1,20 @@
 import { PostedWithin } from "@careeros/api-client";
-import type { ReactNode } from "react";
+import { type ReactNode, useId, useState } from "react";
 
 import { Chip } from "../../components/chip";
 import { SafeLink } from "../../lib/safe-link";
 import { useDebouncedText } from "../../lib/use-debounced-text";
-import { CHIPS, type ChipKey, type JobFilters, toggleValue } from "./filters";
+import { useDefaultProfile } from "../../lib/default-profile";
+import {
+  CHIPS,
+  type ChipKey,
+  ENTRY_LEVELS,
+  type Floor,
+  type JobFilters,
+  myFloor,
+  rateText,
+  toggleValue,
+} from "./filters";
 import {
   EMPLOYMENT_LABELS,
   type EmploymentType,
@@ -14,10 +24,10 @@ import {
   type Workplace,
 } from "../../lib/job-labels";
 
-// The pills shown; the rest of each list waits for the "More filters" drawer.
 const TAX_PILLS: TaxTerm[] = ["c2c", "w2", "1099"];
 const EMPLOYMENT_PILLS: EmploymentType[] = ["contract", "contract_to_hire", "full_time"];
-const WORKPLACE_PILLS: Workplace[] = ["remote", "hybrid", "onsite"];
+// Remote is on the top row; the other places wait in Filters.
+const OTHER_PLACES: Workplace[] = ["hybrid", "onsite"];
 // CO-LEGAL-02: these read the JOB's own words, never who the person is.
 const TERM_CHIPS: ChipKey[] = ["sponsors_visa", "no_citizenship_required"];
 const HIDE_CHIPS: ChipKey[] = ["hide_staffing", "hide_ghost", "hide_applied"];
@@ -26,10 +36,70 @@ const HIDE_WORDS: Record<string, string> = {
   hide_ghost: "Likely ghost jobs",
   hide_applied: "Jobs I applied to",
 };
+const PILL_WORDS: Record<string, string> = {
+  sponsors_visa: "Sponsors visas",
+  no_citizenship_required: "No citizenship needed",
+  hide_staffing: "Hide staffing agencies",
+  hide_ghost: "Hide likely ghost jobs",
+  hide_applied: "Hide jobs I applied to",
+};
+
+type Pill = { label: string; remove: JobFilters };
+
+function onFloor(f: JobFilters, floor?: Floor): boolean {
+  return (
+    Boolean(floor) &&
+    Number(floor?.amount) === f.min_rate &&
+    floor?.period === (f.min_rate_unit ?? "hour")
+  );
+}
+
+/** Every filter that lives in Filters and is on, each with the change that turns it off. */
+function activePills(f: JobFilters, lead: "tax" | "level", floor?: Floor): Pill[] {
+  const pills: Pill[] = [];
+  // The chip that is not on this person's top row still shows when it is on.
+  if (lead === "tax" && f.level?.length) {
+    pills.push({ label: "Entry level", remove: { level: undefined } });
+  }
+  if (lead === "level") {
+    for (const term of f.tax_terms ?? []) {
+      pills.push({
+        label: TAX_TERM_LABELS[term],
+        remove: { tax_terms: f.tax_terms?.filter((t) => t !== term) },
+      });
+    }
+  }
+  for (const type of f.employment_type ?? []) {
+    pills.push({
+      label: EMPLOYMENT_LABELS[type],
+      remove: { employment_type: f.employment_type?.filter((t) => t !== type) },
+    });
+  }
+  for (const place of (f.workplace ?? []).filter((p) => OTHER_PLACES.includes(p))) {
+    pills.push({
+      label: WORKPLACE_LABELS[place],
+      remove: { workplace: f.workplace?.filter((p) => p !== place) },
+    });
+  }
+  if (f.watched) pills.push({ label: "Only watched", remove: { watched: undefined } });
+  for (const key of [...TERM_CHIPS, ...HIDE_CHIPS]) {
+    if (f[key]) pills.push({ label: PILL_WORDS[key] ?? CHIPS[key], remove: { [key]: undefined } });
+  }
+  if (f.location) pills.push({ label: `Near ${f.location}`, remove: { location: undefined } });
+  if (f.min_rate && !onFloor(f, floor)) {
+    pills.push({
+      label: `Above ${rateText(f.min_rate, f.min_rate_unit ?? "hour")}`,
+      remove: { min_rate: undefined, min_rate_unit: undefined },
+    });
+  }
+  if (f.sort === "quality")
+    pills.push({ label: "Best quality first", remove: { sort: undefined } });
+  return pills;
+}
 
 function Group({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <fieldset className="flex shrink-0 items-center gap-1.5">
+    <fieldset className="flex shrink-0 flex-wrap items-center gap-1.5">
       <legend className="float-left mr-1 text-small text-muted">{label}</legend>
       {children}
     </fieldset>
@@ -50,101 +120,268 @@ function LocationField({ value, onChange }: { value: string; onChange: (text: st
   );
 }
 
-// onChange gets only the changed filters, so a late debounced edit never undoes a newer click.
-type FilterBarProps = { filters: JobFilters; onChange: (changed: JobFilters) => void };
-
-// One row of toggle pills; on a phone it scrolls sideways instead of pushing the jobs down.
-export function FilterBar({ filters, onChange }: FilterBarProps) {
-  const { tax_terms, employment_type, workplace, posted_within } = filters;
+function MinPay({ filters, onChange }: FilterBarProps) {
+  const { preferences } = useDefaultProfile();
+  const { text, type } = useDebouncedText(String(filters.min_rate ?? ""), (value) =>
+    onChange({ min_rate: Number(value) > 0 ? Number(value) : undefined }),
+  );
+  const floor = myFloor(preferences.data?.rate_floors ?? [], filters.tax_terms);
   return (
-    <div className="flex gap-4 overflow-x-auto py-1 md:flex-wrap">
-      <Group label="Contract">
-        {TAX_PILLS.map((term) => (
-          <Chip
-            key={term}
-            selected={tax_terms?.includes(term) ?? false}
-            onClick={() => onChange({ tax_terms: toggleValue(tax_terms, term) })}
-          >
-            {TAX_TERM_LABELS[term]}
-          </Chip>
-        ))}
-      </Group>
-      <Group label="Job type">
-        {EMPLOYMENT_PILLS.map((type) => (
-          <Chip
-            key={type}
-            selected={employment_type?.includes(type) ?? false}
-            onClick={() => onChange({ employment_type: toggleValue(employment_type, type) })}
-          >
-            {EMPLOYMENT_LABELS[type]}
-          </Chip>
-        ))}
-      </Group>
-      <Group label="Workplace">
-        {WORKPLACE_PILLS.map((place) => (
-          <Chip
-            key={place}
-            selected={workplace?.includes(place) ?? false}
-            onClick={() => onChange({ workplace: toggleValue(workplace, place) })}
-          >
-            {WORKPLACE_LABELS[place]}
-          </Chip>
-        ))}
-      </Group>
-      <Group label="Posted within">
-        {Object.values(PostedWithin).map((days) => (
-          <Chip
-            key={days}
-            selected={posted_within === days}
-            onClick={() => onChange({ posted_within: posted_within === days ? undefined : days })}
-          >
-            {days === 1 ? "1 day" : `${days} days`}
-          </Chip>
-        ))}
-      </Group>
-      <Chip
-        selected={filters.watched ?? false}
-        onClick={() => onChange({ watched: !filters.watched || undefined })}
+    <Group label="Min pay">
+      <span className="flex items-center gap-1">
+        $
+        <input
+          type="number"
+          aria-label="Minimum pay"
+          min={1}
+          value={text}
+          onChange={(event) => type(event.target.value)}
+          className="min-h-8 w-24 rounded-full border border-line-strong bg-surface px-3"
+        />
+      </span>
+      <select
+        aria-label="Pay unit"
+        value={filters.min_rate_unit ?? "hour"}
+        onChange={(event) =>
+          onChange({ min_rate_unit: event.target.value === "year" ? "year" : undefined })
+        }
+        className="min-h-8 rounded-full border border-line-strong bg-surface px-2"
       >
-        Only watched
-      </Chip>
-      <Group label="Job terms">
-        {TERM_CHIPS.map((key) => (
-          <Chip
-            key={key}
-            selected={filters[key] ?? false}
-            onClick={() => onChange({ [key]: filters[key] ? undefined : true })}
-          >
-            {CHIPS[key]}
-          </Chip>
-        ))}
-      </Group>
-      <Group label="Hide">
-        {HIDE_CHIPS.map((key) => (
-          <Chip
-            key={key}
-            selected={filters[key] ?? false}
-            onClick={() => onChange({ [key]: filters[key] ? undefined : true })}
-          >
-            {HIDE_WORDS[key]}
-          </Chip>
-        ))}
-      </Group>
-      {/* CO-ING-06: the quality number orders the list; it is never shown. */}
-      <Group label="Sort">
-        <Chip selected={!filters.sort} onClick={() => onChange({ sort: undefined })}>
-          Newest first
+        <option value="hour">per hour</option>
+        <option value="year">per year</option>
+      </select>
+      {floor && (
+        <Chip
+          selected={
+            Number(floor.amount) === filters.min_rate &&
+            floor.period === (filters.min_rate_unit ?? "hour")
+          }
+          onClick={() =>
+            onChange({
+              min_rate: Number(floor.amount),
+              min_rate_unit: floor.period === "year" ? "year" : undefined,
+            })
+          }
+        >
+          My floor {rateText(floor.amount, floor.period)}
         </Chip>
-        <Chip selected={filters.sort === "quality"} onClick={() => onChange({ sort: "quality" })}>
-          Best quality first
+      )}
+    </Group>
+  );
+}
+
+// onChange gets only the changed filters, so a late debounced edit never undoes a newer click.
+type FilterBarProps = {
+  filters: JobFilters;
+  onChange: (changed: JobFilters) => void;
+  // The one chip that follows the person: tax terms for contract work, Entry level for students.
+  lead?: "tax" | "level";
+  // The person's saved floor: "Above my floor" on the top row only when there is one.
+  floor?: Floor;
+};
+
+/** Research/10: a short top row (the person's chip, Remote, Posted within, Filters (n)), the
+ * rest in Filters, and every filter that is on as a pill that removes it. */
+export function FilterBar({ filters, onChange, lead = "tax", floor }: FilterBarProps) {
+  const [open, setOpen] = useState(false);
+  const moreId = useId();
+  const { tax_terms, workplace, posted_within } = filters;
+  const pills = activePills(filters, lead, floor);
+  const floorOn = onFloor(filters, floor);
+  const entry = Boolean(filters.level?.length);
+  return (
+    <div className="flex flex-col gap-2 lg:py-1">
+      {/* On a phone the quick filters are one row that scrolls sideways; py-1 keeps focus rings. */}
+      <fieldset className="flex min-w-0 items-center gap-1.5 overflow-x-auto py-1 *:shrink-0 lg:flex-wrap lg:overflow-visible">
+        <legend className="sr-only">Quick filters</legend>
+        {/* A disclosure, not a toggle: it opens the rest of the filters below. */}
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={moreId}
+          onClick={() => setOpen(!open)}
+          className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-line-strong px-3 font-medium text-ink hover:bg-soft"
+        >
+          {pills.length > 0 ? `Filters (${pills.length})` : "Filters"}
+        </button>
+        {lead === "tax" ? (
+          TAX_PILLS.map((term) => (
+            <Chip
+              key={term}
+              selected={tax_terms?.includes(term) ?? false}
+              onClick={() => onChange({ tax_terms: toggleValue(tax_terms, term) })}
+            >
+              {TAX_TERM_LABELS[term]}
+            </Chip>
+          ))
+        ) : (
+          <Chip
+            selected={entry}
+            onClick={() => onChange({ level: entry ? undefined : ENTRY_LEVELS })}
+          >
+            Entry level
+          </Chip>
+        )}
+        <Chip
+          selected={workplace?.includes("remote") ?? false}
+          onClick={() => onChange({ workplace: toggleValue(workplace, "remote") })}
+        >
+          {WORKPLACE_LABELS.remote}
         </Chip>
-      </Group>
-      <LocationField
-        value={filters.location ?? ""}
-        onChange={(location) => onChange({ location })}
-      />
+        {floor && (
+          <Chip
+            selected={floorOn}
+            onClick={() =>
+              onChange(
+                floorOn
+                  ? { min_rate: undefined, min_rate_unit: undefined }
+                  : {
+                      min_rate: Number(floor.amount),
+                      min_rate_unit: floor.period === "year" ? "year" : undefined,
+                    },
+              )
+            }
+          >
+            {`Above my floor (${rateText(floor.amount, floor.period)})`}
+          </Chip>
+        )}
+        <select
+          aria-label="Posted within"
+          value={posted_within ?? ""}
+          onChange={(event) =>
+            onChange({
+              posted_within: Object.values(PostedWithin).find(
+                (d) => String(d) === event.target.value,
+              ),
+            })
+          }
+          className="min-h-8 rounded-full border border-line-strong bg-surface px-3"
+        >
+          <option value="">Posted any time</option>
+          {Object.values(PostedWithin).map((days) => (
+            <option key={days} value={days}>
+              {days === 1 ? "Posted in the last day" : `Posted in the last ${days} days`}
+            </option>
+          ))}
+        </select>
+      </fieldset>
+      {pills.length > 0 && (
+        <ul aria-label="Active filters" className="flex flex-wrap gap-1.5">
+          {pills.map((pill) => (
+            <li
+              key={pill.label}
+              className="inline-flex items-center gap-1 rounded-full bg-soft px-3 py-1 text-small"
+            >
+              {pill.label}
+              <button
+                type="button"
+                aria-label={`Remove ${pill.label}`}
+                onClick={() => onChange(pill.remove)}
+                className="min-h-6 min-w-6"
+              >
+                ✕
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {open && (
+        <section
+          id={moreId}
+          aria-label="More filters"
+          className="flex flex-col gap-3 rounded-card border border-line p-3"
+        >
+          <Group label="Job type">
+            {EMPLOYMENT_PILLS.map((type) => (
+              <Chip
+                key={type}
+                selected={filters.employment_type?.includes(type) ?? false}
+                onClick={() =>
+                  onChange({ employment_type: toggleValue(filters.employment_type, type) })
+                }
+              >
+                {EMPLOYMENT_LABELS[type]}
+              </Chip>
+            ))}
+          </Group>
+          <Group label="Workplace">
+            {OTHER_PLACES.map((place) => (
+              <Chip
+                key={place}
+                selected={workplace?.includes(place) ?? false}
+                onClick={() => onChange({ workplace: toggleValue(workplace, place) })}
+              >
+                {WORKPLACE_LABELS[place]}
+              </Chip>
+            ))}
+          </Group>
+          {lead === "level" && (
+            <Group label="Contract">
+              {TAX_PILLS.map((term) => (
+                <Chip
+                  key={term}
+                  selected={tax_terms?.includes(term) ?? false}
+                  onClick={() => onChange({ tax_terms: toggleValue(tax_terms, term) })}
+                >
+                  {TAX_TERM_LABELS[term]}
+                </Chip>
+              ))}
+            </Group>
+          )}
+          <MinPay filters={filters} onChange={onChange} />
+          <Chip
+            selected={filters.watched ?? false}
+            onClick={() => onChange({ watched: !filters.watched || undefined })}
+          >
+            Only watched
+          </Chip>
+          <Group label="Job terms">
+            {TERM_CHIPS.map((key) => (
+              <Chip
+                key={key}
+                selected={filters[key] ?? false}
+                onClick={() => onChange({ [key]: filters[key] ? undefined : true })}
+              >
+                {CHIPS[key]}
+              </Chip>
+            ))}
+          </Group>
+          <Group label="Hide">
+            {HIDE_CHIPS.map((key) => (
+              <Chip
+                key={key}
+                selected={filters[key] ?? false}
+                onClick={() => onChange({ [key]: filters[key] ? undefined : true })}
+              >
+                {HIDE_WORDS[key]}
+              </Chip>
+            ))}
+          </Group>
+          {/* CO-ING-06: the quality number orders the list; it is never shown. */}
+          <Group label="Sort">
+            <Chip
+              kind="choice"
+              selected={!filters.sort}
+              onClick={() => onChange({ sort: undefined })}
+            >
+              Newest first
+            </Chip>
+            <Chip
+              kind="choice"
+              selected={filters.sort === "quality"}
+              onClick={() => onChange({ sort: "quality" })}
+            >
+              Best quality first
+            </Chip>
+          </Group>
+          <LocationField
+            value={filters.location ?? ""}
+            onChange={(location) => onChange({ location })}
+          />
+        </section>
+      )}
       {filters.no_citizenship_required && (
-        <p className="basis-full text-small text-muted">
+        <p className="text-small text-muted">
           A job that says &quot;citizens only&quot; may be unlawful unless a law requires it.{" "}
           <SafeLink href="https://www.justice.gov/crt/immigrant-and-employee-rights-section">
             Your rights (US Department of Justice)

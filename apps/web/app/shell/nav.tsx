@@ -1,27 +1,38 @@
 import { Ellipsis, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import type { ReactNode } from "react";
-import { Link, NavLink, useLocation } from "react-router";
+import { Link, useLocation } from "react-router";
 
-import { MORE, PLACES } from "./places";
+import { MORE } from "./places";
+import { ALSO_UNDER, SEVEN_PLACES } from "./places-seven";
 import { toggleSidebar, useSidebarFolded } from "./sidebar-state";
 
-type PlaceLinkProps = { to: string; className: string; children: ReactNode };
+type PlaceLinkProps = { id: string; to: string; className: string; children: ReactNode };
+
+const isOn = (pathname: string, path: string) =>
+  path === "/" ? pathname === "/" : pathname === path || pathname.startsWith(`${path}/`);
 
 function placeClass(className: string, isActive: boolean): string {
-  return `${className} relative rounded-full font-medium ${
+  return `${className} relative rounded-full font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
     isActive
-      ? "bg-primary-soft font-semibold text-ink before:absolute before:inset-y-2 before:left-0 before:w-0.75 before:rounded-full before:bg-bar"
+      ? "bg-primary-soft font-semibold text-ink before:absolute before:inset-y-2 before:left-0 before:w-0.75 before:rounded-full before:bg-primary"
       : "text-muted hover:bg-soft hover:text-ink"
   }`;
 }
 
-function PlaceLink({ to, className, children }: PlaceLinkProps) {
-  // NavLink sets aria-current="page" on the active link and on pages inside it (/jobs/J-12);
-  // `end` on "/" stops Today from matching every page.
+// Current on its own pages and on the pages that moved under it (Saved searches under Jobs).
+const isCurrent = (pathname: string, id: string, to: string) =>
+  isOn(pathname, to) || (ALSO_UNDER[id] ?? []).some((path) => isOn(pathname, path));
+
+function PlaceLink({ id, to, className, children }: PlaceLinkProps) {
+  const current = isCurrent(useLocation().pathname, id, to);
   return (
-    <NavLink to={to} end={to === "/"} className={({ isActive }) => placeClass(className, isActive)}>
+    <Link
+      to={to}
+      aria-current={current ? "page" : undefined}
+      className={placeClass(className, current)}
+    >
       {children}
-    </NavLink>
+    </Link>
   );
 }
 
@@ -37,8 +48,8 @@ export function Sidebar({ children }: { children?: ReactNode }) {
   const ToggleIcon = collapsed ? PanelLeftOpen : PanelLeftClose;
   return (
     <div
-      className={`sticky top-0 hidden h-dvh shrink-0 flex-col gap-4 border-r border-line bg-sidebar p-3 md:flex ${
-        collapsed ? "w-18" : "w-64"
+      className={`sticky top-0 hidden h-dvh shrink-0 flex-col gap-3 border-r border-line bg-sidebar p-3 md:flex ${
+        collapsed ? "w-16" : "w-52"
       }`}
     >
       <div className="flex items-center justify-between gap-2">
@@ -52,16 +63,20 @@ export function Sidebar({ children }: { children?: ReactNode }) {
           aria-label={collapsed ? "Expand the sidebar" : "Collapse the sidebar"}
           aria-keyshortcuts="Meta+B Control+B"
           onClick={toggleSidebar}
-          className="grid size-11 place-items-center rounded-full text-muted hover:bg-soft hover:text-ink"
+          className="grid size-11 place-items-center md:size-8 rounded-full text-muted hover:bg-soft hover:text-ink"
         >
           <ToggleIcon {...icon} />
         </button>
       </div>
       <nav aria-label="Main" className="flex flex-1">
         <ul className="flex flex-1 flex-col gap-1">
-          {PLACES.map(({ id, path, label, icon: Icon }) => (
+          {SEVEN_PLACES.map(({ id, path, label, icon: Icon }) => (
             <li key={id} className={id === "settings" ? "mt-auto" : undefined}>
-              <PlaceLink to={path} className="group flex items-center gap-3 px-3 py-2.5">
+              <PlaceLink
+                id={id}
+                to={path}
+                className="group flex items-center gap-3 px-3 py-2.5 text-small md:gap-2 md:py-1.5"
+              >
                 <Icon {...icon} />
                 <span className={collapsed ? collapsedLabel : undefined}>{label}</span>
               </PlaceLink>
@@ -74,13 +89,14 @@ export function Sidebar({ children }: { children?: ReactNode }) {
   );
 }
 
-const MORE_PATHS = [MORE.path, ...PLACES.filter((p) => !p.onPhoneTabBar).map((p) => p.path)];
+const MORE_PLACES = SEVEN_PLACES.filter((p) => !p.onPhoneTabBar);
 const tabClass = "flex min-h-12 flex-col items-center justify-center px-1 text-caption";
 
-// More is current on its own page and on every place it lists (Network, Me, Autopilot, Settings).
+// More is current on its own page and on every place it lists (Network, Money, Me, Settings).
 function MoreTab() {
   const { pathname } = useLocation();
-  const active = MORE_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`));
+  const active =
+    isOn(pathname, MORE.path) || MORE_PLACES.some((p) => isCurrent(pathname, p.id, p.path));
   return (
     <Link
       to={MORE.path}
@@ -101,14 +117,16 @@ export function PhoneTabBar() {
       className="fixed inset-x-0 bottom-0 border-t border-line bg-surface p-1 md:hidden"
     >
       <ul className="flex">
-        {PLACES.filter((place) => place.onPhoneTabBar).map(({ id, path, label, icon: Icon }) => (
-          <li key={id} className="flex-1">
-            <PlaceLink to={path} className={tabClass}>
-              <Icon {...icon} />
-              {label}
-            </PlaceLink>
-          </li>
-        ))}
+        {SEVEN_PLACES.filter((place) => place.onPhoneTabBar).map(
+          ({ id, path, label, icon: Icon }) => (
+            <li key={id} className="flex-1">
+              <PlaceLink id={id} to={path} className={tabClass}>
+                <Icon {...icon} />
+                {label}
+              </PlaceLink>
+            </li>
+          ),
+        )}
         <li className="flex-1">
           <MoreTab />
         </li>
@@ -120,14 +138,16 @@ export function PhoneTabBar() {
 export function MoreLinks() {
   return (
     <ul className="flex flex-col gap-1">
-      {PLACES.filter((place) => !place.onPhoneTabBar).map(({ id, path, label, icon: Icon }) => (
-        <li key={id}>
-          <PlaceLink to={path} className="flex min-h-11 items-center gap-3 px-4">
-            <Icon {...icon} />
-            {label}
-          </PlaceLink>
-        </li>
-      ))}
+      {SEVEN_PLACES.filter((place) => !place.onPhoneTabBar).map(
+        ({ id, path, label, icon: Icon }) => (
+          <li key={id}>
+            <PlaceLink id={id} to={path} className="flex min-h-11 items-center gap-3 px-4">
+              <Icon {...icon} />
+              {label}
+            </PlaceLink>
+          </li>
+        ),
+      )}
     </ul>
   );
 }
