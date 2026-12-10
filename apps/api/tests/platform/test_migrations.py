@@ -9,6 +9,13 @@ from alembic.script import ScriptDirectory
 from tests.conftest import API_DIR
 
 
+def test_migrations_have_exactly_one_head() -> None:
+    """Two PRs can each add a migration on the same parent; each alone has one head, together two.
+    Then `alembic upgrade head` fails on every database, so main must never hold two heads."""
+    heads = ScriptDirectory.from_config(Config(str(API_DIR / "alembic.ini"))).get_heads()
+    assert len(heads) == 1, f"alembic heads: {sorted(heads)}; add a merge migration"
+
+
 def test_migrations_reach_head_from_an_empty_database(admin_db: str) -> None:
     with psycopg.connect(admin_db) as conn:
         head = conn.execute("SELECT version_num FROM alembic_version").fetchall()
