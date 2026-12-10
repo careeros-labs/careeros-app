@@ -88,7 +88,7 @@ export function AcceptanceScreen() {
             type="checkbox"
             aria-invalid={invalid || undefined}
             aria-describedby={describedBy || undefined}
-            className="mt-1 size-5 shrink-0 accent-primary"
+            className="mt-1 size-5 shrink-0 accent-bar"
           />
           <label htmlFor={box} className="font-medium">
             {label}
