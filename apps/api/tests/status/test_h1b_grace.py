@@ -22,37 +22,37 @@ def some(found: H1bGraceOut | None) -> H1bGraceOut:
 
 
 def test_sixty_days_cap() -> None:
-    g = some(grace(date(2026, 12, 1), None, date(2026, 12, 10)))
+    g = some(grace(date(2026, 12, 1), None, date(2026, 12, 10), 60))
     assert (g.days_used, g.days_left, g.total_days, g.ends_on) == (9, 51, 60, date(2027, 1, 30))
     assert g.ended is False
 
 
 def test_i94_earlier_wins() -> None:
-    g = some(grace(date(2026, 12, 1), date(2026, 12, 20), date(2026, 12, 10)))
+    g = some(grace(date(2026, 12, 1), date(2026, 12, 20), date(2026, 12, 10), 60))
     assert (g.ends_on, g.total_days, g.days_left, g.days_used) == (date(2026, 12, 20), 19, 10, 9)
 
 
 def test_i94_later_is_ignored() -> None:
-    g = some(grace(date(2026, 12, 1), date(2027, 6, 1), date(2026, 12, 1)))
+    g = some(grace(date(2026, 12, 1), date(2027, 6, 1), date(2026, 12, 1), 60))
     assert g.ends_on == date(2027, 1, 30)
 
 
 def test_leap_day_counts() -> None:
-    assert some(grace(date(2028, 1, 1), None, date(2028, 1, 1))).ends_on == date(2028, 3, 1)
+    assert some(grace(date(2028, 1, 1), None, date(2028, 1, 1), 60)).ends_on == date(2028, 3, 1)
 
 
 def test_today_is_the_last_day() -> None:
-    g = some(grace(date(2026, 12, 10), None, date(2026, 12, 10)))
+    g = some(grace(date(2026, 12, 10), None, date(2026, 12, 10), 60))
     assert (g.days_used, g.days_left, g.ended) == (0, 60, False)
 
 
 def test_past_the_end_is_zero_and_calm() -> None:
-    g = some(grace(date(2026, 9, 1), None, date(2026, 12, 10)))
+    g = some(grace(date(2026, 9, 1), None, date(2026, 12, 10), 60))
     assert (g.days_used, g.days_left, g.ended) == (60, 0, True)
 
 
 def test_future_last_day_is_unknown_never_more_than_the_total() -> None:
-    assert grace(date(2026, 12, 20), None, date(2026, 12, 10)) is None
+    assert grace(date(2026, 12, 20), None, date(2026, 12, 10), 60) is None
 
 
 def _save(client: Any, status: str | None, last: str | None, i94: str | None = None) -> None:

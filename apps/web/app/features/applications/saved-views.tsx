@@ -13,7 +13,7 @@ import { SecondaryButton } from "../../components/button";
 import { LoadError } from "../../lib/load-error";
 import { readLayout, readSettings, settingsToUrl } from "./list-settings";
 
-const field = "min-h-9 rounded-full border border-line-strong bg-surface px-3 text-body";
+const field = "min-h-11 rounded-full border border-line-strong bg-surface px-3 text-body";
 
 /** Pick a saved view (it sets the page's filters, sort and columns), save the current one, delete one. */
 export function SavedViews() {
