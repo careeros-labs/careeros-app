@@ -195,6 +195,71 @@ async def test_co_trk_01_an_excel_file_is_read_with_its_dates(world: World) -> N
     ]
 
 
+LINKEDIN_HEAD = (
+    "Application Date,Contact Email,Contact Phone Number,Company Name,Job Title,Job Url,"
+    "Resume Name,Question And Answers"
+)
+
+
+async def test_co_prof_06_linkedin_job_applications_file_is_read(world: World) -> None:
+    m = marker()
+    text = "\n".join(
+        [
+            LINKEDIN_HEAD,
+            f'"12/5/24, 10:31 AM",ravi@example.com,555-0100,Example Bank {m},Backend Engineer,'
+            f'https://www.linkedin.com/jobs/view/{m[2:]}1/,Ravi resume.pdf,"Q: Years? A: 5"',
+            f'"11/7/26, 1:02 PM",ravi@example.com,,Example Health {m},Data Analyst,'
+            f"https://www.linkedin.com/jobs/view/{m[2:]}2/?trk=x&utm_source=y,,",
+        ]
+    )
+    with signed_in_client("ravi@example.com") as client:
+        body = preview(client, text)
+    assert body["format"] == "linkedin"
+    assert body["month_first_dates"] is True
+    assert body["mapping"] == {
+        "company": "Company Name",
+        "title": "Job Title",
+        "link": "Job Url",
+        "stage": None,
+        "applied_on": "Application Date",
+        "notes": None,
+    }
+    assert "ravi@example.com" not in str(body["rows"])  # contact details are never read
+    assert (
+        [
+            (r["action"], r["company"], r["title"], r["stage"], r["applied_on"], r["link"])
+            for r in body["rows"]
+        ]
+        == [
+            (
+                "create",
+                f"Example Bank {m}",
+                "Backend Engineer",
+                "applied",
+                "2024-12-05",  # month first: 5 December, never 12 May
+                f"https://www.linkedin.com/jobs/view/{m[2:]}1/",
+            ),
+            (
+                "create",
+                f"Example Health {m}",
+                "Data Analyst",
+                "applied",
+                "2026-11-07",
+                f"https://www.linkedin.com/jobs/view/{m[2:]}2/?trk=x",
+            ),
+        ]
+    )
+
+
+async def test_co_trk_01_preview_says_when_dates_were_read_month_first(world: World) -> None:
+    with signed_in_client("ravi@example.com") as client:
+        slashes = preview(client, "Title,Company,Applied\nRole,Example Bank,11/3/2026\n")
+        iso = preview(client, "Title,Company,Applied\nRole,Example Bank,2026-11-03\n")
+    assert (slashes["format"], slashes["month_first_dates"]) == ("spreadsheet", True)
+    assert slashes["rows"][0]["applied_on"] == "2026-11-03"
+    assert (iso["format"], iso["month_first_dates"]) == ("spreadsheet", False)
+
+
 async def test_co_trk_01_other_files_too_big_files_and_too_many_rows_are_refused(
     world: World,
 ) -> None:
@@ -369,3 +434,51 @@ async def test_h7_import_needs_sign_in_and_the_csrf_token(world: World) -> None:
         out = client.post(IMPORT, json={"rows": []})
     assert no_csrf.status_code == 403
     assert out.status_code == 401
+
+
+def imported(title: str, stage: str, applied_on: date | None = None) -> dict[str, Any]:
+    on = applied_on.isoformat() if applied_on else None
+    return {"company": "Example Bank", "title": title, "stage": stage, "applied_on": on}
+
+
+def test_co_trk_01_imported_timeline_rows_are_marked_as_imported(world: World) -> None:
+    m = marker()
+    with signed_in_client("ravi@example.com") as client:
+        rows = [imported(f"Marked {m}", "interview", date(2026, 9, 10)) | {"notes": "From Lina"}]
+        assert client.post(IMPORT, json={"rows": rows}).json()["created"] == 1
+        (made,) = mine(client, f"Marked {m}")
+        timeline = f"/api/v1/applications/{made['id']}/timeline"
+        events = client.get(timeline).json()["items"]
+        moved = client.patch(
+            f"/api/v1/applications/{made['id']}",
+            json={"stage": "offer"},
+            headers={"If-Match": f'"{made["version"]}"'},
+        )
+        later = client.get(timeline).json()["items"]
+    assert {(e["type"], e["imported"]) for e in events} == {
+        ("stage_changed", True),
+        ("note", True),
+    }
+    assert moved.status_code == 200, moved.text
+    assert [e["imported"] for e in later if e["to_stage"] == "offer"] == [False]
+
+
+def test_co_trk_01_imported_rows_never_bend_reply_timing(world: World) -> None:
+    today = datetime.now(UTC).date()
+    with signed_in_client(f"imp-{uuid7().hex[-10:]}@example.com") as client:
+        rows = [imported("Interviewed Role", "interview", today - timedelta(days=60))]
+        assert client.post(IMPORT, json={"rows": rows}).json()["created"] == 1
+        numbers = client.get("/api/v1/insights", params={"days": 90}).json()
+    assert numbers["applied"] == 1  # sent on the given applied date
+    assert numbers["applied_to_interview"]["numerator"] == 1  # it still reached an interview
+    assert numbers["timed_replies"] == 0  # but when the reply came is not known
+    assert numbers["median_days_to_first_reply"] is None
+
+
+def test_co_trk_01_old_imported_applications_are_not_follow_ups_due_at_once(world: World) -> None:
+    today = datetime.now(UTC).date()
+    with signed_in_client(f"imp-{uuid7().hex[-10:]}@example.com") as client:
+        rows = [imported("Old Applied Role", "applied", today - timedelta(days=200))]
+        assert client.post(IMPORT, json={"rows": rows}).json()["created"] == 1
+        due = client.get("/api/v1/follow-ups").json()["items"]
+    assert due == []

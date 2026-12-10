@@ -348,4 +348,5 @@ def _event_out(row: dict[str, Any], note: str | None) -> TimelineEventOut:
         note=note,
         remind_on=data.get("remind_on"),
         round_id=data.get("round_id"),
+        imported=bool(data.get("imported")),
     )
