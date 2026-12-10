@@ -204,7 +204,8 @@ export function buildBrief(today: TodayOut, mail: MailMessageOut[]): BriefAction
       button: "Open prep",
       to: "/applications?tab=interviews",
     });
-  const replies = mail.filter((m) => NEEDS_ANSWER.has(m.category)).length;
+  // Mail marked done in CareerOS waits for nothing (the API leaves it out of the list too).
+  const replies = mail.filter((m) => !m.done_at && NEEDS_ANSWER.has(m.category)).length;
   if (replies > 0)
     all.push({
       id: "replies",

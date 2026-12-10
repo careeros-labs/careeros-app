@@ -90,7 +90,9 @@ export function MailCard({
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <div className="flex items-baseline justify-between gap-2">
             <span className="truncate font-semibold">
-              <bdi>{mail.from_name ?? mail.from_address}</bdi>
+              <bdi title={mail.from_name ? mail.from_address : undefined}>
+                {mail.from_name ?? mail.from_address}
+              </bdi>
             </span>
             <time dateTime={mail.received_at} className="shrink-0 text-small text-muted">
               {shortWhen(mail.received_at)}

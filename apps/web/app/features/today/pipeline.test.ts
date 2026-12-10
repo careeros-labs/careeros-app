@@ -138,6 +138,14 @@ describe("buildBrief", () => {
     expect(buildBrief(makeToday(), [])).toEqual([]);
   });
 
+  it("never counts mail marked done in CareerOS", () => {
+    const brief = buildBrief(makeToday(), [
+      makeMail({ id: "1", category: "recruiter_outreach", done_at: "2026-12-10T15:00:00Z" }),
+      makeMail({ id: "2", category: "recruiter_outreach" }),
+    ]);
+    expect(brief.find((b) => b.id === "replies")?.title).toBe("Check 1 recruiter message");
+  });
+
   it("only counts mail that waits for an answer", () => {
     const brief = buildBrief(makeToday(), [
       makeMail({ category: "rejection" }),
