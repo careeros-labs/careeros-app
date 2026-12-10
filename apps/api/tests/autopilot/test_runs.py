@@ -29,7 +29,11 @@ def fresh_email() -> str:
 
 
 async def post_jobs(
-    ingest_pool: AsyncConnectionPool, marker: str, company: str, texts: dict[str, str]
+    ingest_pool: AsyncConnectionPool,
+    marker: str,
+    company: str,
+    texts: dict[str, str],
+    posted_at: datetime | None = None,
 ) -> None:
     """Remote contract jobs titled "<marker> Keeper <name>" at one company, seen just now."""
     async with scoped_tx(ingest_pool, user_id=None, workspace_id=None) as conn:
@@ -50,6 +54,7 @@ async def post_jobs(
                 text=f"{marker}. {text}",
                 workplace="remote",
                 employment="Contract",
+                posted_at=posted_at,
             )
             for name, text in texts.items()
         ]
