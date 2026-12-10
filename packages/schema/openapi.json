@@ -7945,6 +7945,17 @@
           "source": {
             "$ref": "#/components/schemas/SourceOut"
           },
+          "sponsor_history": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SponsorHistoryOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The employer's H-1B filings (DOL LCA data) in the 3 newest loaded fiscal years, 0 for a loaded year without filings; null when none were found. Sent to everyone; the web shows it only to people whose work status needs sponsorship."
+          },
           "tax_terms": {
             "$ref": "#/components/schemas/TaxTermsFact"
           },
@@ -15955,6 +15966,82 @@
           }
         },
         "title": "SourceUpdateIn",
+        "type": "object"
+      },
+      "SponsorHistoryOut": {
+        "description": "The employer's H-1B wage filings, newest fiscal year first. Information with its source\nand date; never a grade and never a promise.",
+        "properties": {
+          "as_of": {
+            "description": "The newest decision in those files",
+            "format": "date",
+            "title": "As Of",
+            "type": "string"
+          },
+          "files": {
+            "description": "The newest year's quarter files",
+            "title": "Files",
+            "type": "string"
+          },
+          "legal_name": {
+            "description": "The employer's name as filed, matched to the job by name",
+            "title": "Legal Name",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "years": {
+            "items": {
+              "$ref": "#/components/schemas/SponsorYearOut"
+            },
+            "title": "Years",
+            "type": "array"
+          }
+        },
+        "required": [
+          "legal_name",
+          "years",
+          "source",
+          "files",
+          "as_of",
+          "note"
+        ],
+        "title": "SponsorHistoryOut",
+        "type": "object"
+      },
+      "SponsorYearOut": {
+        "properties": {
+          "certified": {
+            "title": "Certified",
+            "type": "integer"
+          },
+          "filings": {
+            "description": "H-1B LCAs decided that fiscal year",
+            "title": "Filings",
+            "type": "integer"
+          },
+          "fiscal_year": {
+            "title": "Fiscal Year",
+            "type": "integer"
+          },
+          "new_positions": {
+            "description": "Positions requested for workers new to this employer, on certified filings (requested, not people hired)",
+            "title": "New Positions",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "fiscal_year",
+          "filings",
+          "certified",
+          "new_positions"
+        ],
+        "title": "SponsorYearOut",
         "type": "object"
       },
       "SponsorshipFact": {
