@@ -48,13 +48,16 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
         "jobs": frozenset({"SELECT", "INSERT", "DELETE"}),
         "job_facts": frozenset({"SELECT", "INSERT"}),
         "sessions": frozenset({"SELECT", "INSERT"}),
-        "applications": frozenset({"SELECT", "INSERT"}),
+        # DELETE only for unsaving: a restrictive policy allows it in the "saved" stage only.
+        "applications": frozenset({"SELECT", "INSERT", "DELETE"}),
         "application_events": frozenset({"SELECT", "INSERT"}),
         # UPDATE is a column grant (not listed here): the round's fields, never its owner.
         "interview_rounds": frozenset({"SELECT", "INSERT", "DELETE"}),
         "application_views": frozenset({"SELECT", "INSERT", "DELETE"}),
         # UPDATE is a column grant: the two waits, never the owner.
         "follow_up_settings": frozenset({"SELECT", "INSERT"}),
+        # Saving replaces the whole set, so no UPDATE.
+        "availability_windows": frozenset({"SELECT", "INSERT", "DELETE"}),
         # UPDATE is a column grant: the text and its time, never the owner or the date.
         "journal_entries": frozenset({"SELECT", "INSERT", "DELETE"}),
         # UPDATE is a column grant on both: the rules or the run's state, never its owner.

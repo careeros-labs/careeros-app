@@ -142,7 +142,7 @@ def pick(me: Copy, others: Iterable[tuple[UUID, Copy]]) -> UUID | None:
 BLOCK_DAYS = 60
 SUGGEST_AT = 0.85
 WEIGHTS = {"title": 0.3, "skills": 0.3, "place": 0.2, "pay": 0.2}
-_MIN_KNOWN = 0.5  # parts both sides state, by weight: a title alone is too little to suggest
+_MIN_KNOWN = 0.5  # parts both sides state, by weight: title + city alone (0.5) is too little
 _SHORT_WORDS = {"sr": "senior", "jr": "junior"}
 _RATE_SLACK = Decimal("1.1")  # vendors mark one client rate up or down by about 10%
 
@@ -192,7 +192,8 @@ def opening(
 
 def similarity(a: Opening, b: Opening) -> float | None:
     """0..1, how alike two postings of one employer are; None when they are never compared: other
-    employer, first seen over BLOCK_DAYS apart, or different stated requisition ids (proven two)."""
+    employer, first seen over BLOCK_DAYS apart, different stated requisition ids (proven two), or
+    too little that both state (the least: title and skills, or title, place and pay)."""
     if not a.employer or a.employer != b.employer:
         return None
     if abs(a.first_seen - b.first_seen) > timedelta(days=BLOCK_DAYS):
@@ -210,7 +211,7 @@ def similarity(a: Opening, b: Opening) -> float | None:
     if a.pay and b.pay:
         parts["pay"] = float(_rates_meet(a.pay, b.pay))
     known = sum(WEIGHTS[k] for k in parts)
-    if "title" not in parts or known < _MIN_KNOWN:
+    if "title" not in parts or known <= _MIN_KNOWN:
         return None
     return round(sum(WEIGHTS[k] * v for k, v in parts.items()) / known, 3)
 

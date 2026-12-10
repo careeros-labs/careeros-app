@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { makeApplication } from "../../mocks/applications";
 import { CONNECTED, makeMail } from "../../mocks/mail";
-import { renderScreens, server } from "../../mocks/test-server";
+import { NO_MAILBOX, renderScreens, server } from "../../mocks/test-server";
 import { whenText } from "../applications/round-words";
 import { InboxPage } from "./inbox-page";
 
@@ -119,7 +119,39 @@ describe("Inbox", () => {
     expect(undone[0]!.ifMatch).toBe('"5"');
   });
 
+  it("says plainly that mail is not open to this person yet, and offers the paste page", async () => {
+    server.use(http.get("/api/v1/auth/options", () => HttpResponse.json({ google: true })));
+    renderScreens({ "/inbox": InboxPage }, "/inbox");
+
+    expect(await screen.findByText(/open to a few test users for now/)).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Go to Settings → Mail" })).toBeNull();
+    const paste = screen.getByRole("link", { name: "paste a job email" });
+    expect(paste.getAttribute("href")).toBe("/jobs/paste");
+  });
+
+  it("does not blame a test-user list when the server has no Google sign-in", async () => {
+    server.use(http.get("/api/v1/auth/options", () => HttpResponse.json({ google: false })));
+    renderScreens({ "/inbox": InboxPage }, "/inbox");
+
+    expect(await screen.findByText(/not set up on this server yet/)).toBeTruthy();
+    expect(screen.queryByText(/few test users/)).toBeNull();
+  });
+
+  it("gives no reason while the sign-in options have not loaded", async () => {
+    server.use(http.get("/api/v1/auth/options", () => HttpResponse.error()));
+    renderScreens({ "/inbox": InboxPage }, "/inbox");
+
+    expect(await screen.findByRole("link", { name: "paste a job email" })).toBeTruthy();
+    expect(screen.queryByText(/few test users/)).toBeNull();
+    expect(screen.queryByText(/not set up on this server/)).toBeNull();
+  });
+
   it("asks to connect Gmail in Settings when no mailbox is connected", async () => {
+    server.use(
+      http.get("/api/v1/mail/status", () =>
+        HttpResponse.json({ ...NO_MAILBOX, can_connect: true }),
+      ),
+    );
     renderScreens({ "/inbox": InboxPage }, "/inbox");
 
     const link = await screen.findByRole("link", { name: "Go to Settings → Mail" });
