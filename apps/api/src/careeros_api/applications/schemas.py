@@ -5,6 +5,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
+from careeros_api.jobs.deal import PayOut, TaxTerm
+
 # The job's workplace values; jobs imports this module, so it cannot import them back.
 JobWorkplace = Literal["remote", "hybrid", "onsite"]
 ApplicationStage = Literal[
@@ -38,6 +40,13 @@ class ApplicationJobOut(BaseModel):
     title: str
     company_name: str | None
     workplace: JobWorkplace | None
+    # The deal, as the job states it (the same facts as the job card); empty when it says nothing.
+    pay: PayOut | None = None
+    tax_terms: list[TaxTerm] = []
+    vendor_name: str | None = Field(
+        default=None, description="The company, when a staffing go-between posted the job"
+    )
+    end_client: str | None = None
 
 
 class ApplicationOut(BaseModel):

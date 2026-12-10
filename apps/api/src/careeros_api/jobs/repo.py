@@ -14,6 +14,7 @@ from psycopg.types.json import Jsonb
 
 from careeros_api.jobs import quality_score as w
 from careeros_api.jobs import query, requisitions
+from careeros_api.jobs.deal import STAFFING_KINDS
 from careeros_api.jobs.facts import (
     RULES_VERSION,
     SCHEMA_VERSION,
@@ -474,10 +475,6 @@ def _where(filters: JobFilters) -> tuple[sql.Composable, list[object]]:
         parts.append(sql.SQL("p.job_id IS NULL"))
     chips, chip_params = _chips(filters)
     return sql.SQL(" AND ").join(parts + chips), params + chip_params
-
-
-# Who posted the job, as the channel split counts it: any kind of staffing go-between.
-STAFFING_KINDS = ["staffing_agency", "prime_vendor", "implementation_partner", "consulting"]
 
 
 def _below_floor(filters: JobFilters, rate: Decimal) -> tuple[sql.Composable, list[object]]:

@@ -223,6 +223,18 @@ export interface ApplicationImportPreviewOut {
   rows: ApplicationImportRowOut[];
 }
 
+export type ApplicationJobOutTaxTermsItem = typeof ApplicationJobOutTaxTermsItem[keyof typeof ApplicationJobOutTaxTermsItem];
+
+
+export const ApplicationJobOutTaxTermsItem = {
+  w2: 'w2',
+  c2c: 'c2c',
+  NUMBER_1099: '1099',
+  w2_only: 'w2_only',
+  no_c2c: 'no_c2c',
+  corp_to_corp_ok: 'corp_to_corp_ok',
+} as const;
+
 export type ApplicationJobOutWorkplace = typeof ApplicationJobOutWorkplace[keyof typeof ApplicationJobOutWorkplace] | null;
 
 
@@ -232,10 +244,39 @@ export const ApplicationJobOutWorkplace = {
   onsite: 'onsite',
 } as const;
 
+export type MoneyPeriod = typeof MoneyPeriod[keyof typeof MoneyPeriod];
+
+
+export const MoneyPeriod = {
+  hour: 'hour',
+  day: 'day',
+  week: 'week',
+  month: 'month',
+  year: 'year',
+  unknown: 'unknown',
+} as const;
+
+export interface Money {
+  amount: string;
+  currency: string;
+  period: MoneyPeriod;
+}
+
+export interface PayOut {
+  max: Money | null;
+  min: Money | null;
+  quote: string | null;
+}
+
 export interface ApplicationJobOut {
   company_name: string | null;
+  end_client?: string | null;
   id: string;
+  pay?: PayOut | null;
+  tax_terms?: ApplicationJobOutTaxTermsItem[];
   title: string;
+  /** The company, when a staffing go-between posted the job */
+  vendor_name?: string | null;
   workplace: ApplicationJobOutWorkplace;
 }
 
@@ -942,30 +983,6 @@ export interface PassedOut {
   at: string;
   note: string | null;
   reason: PassedOutReason;
-}
-
-export type MoneyPeriod = typeof MoneyPeriod[keyof typeof MoneyPeriod];
-
-
-export const MoneyPeriod = {
-  hour: 'hour',
-  day: 'day',
-  week: 'week',
-  month: 'month',
-  year: 'year',
-  unknown: 'unknown',
-} as const;
-
-export interface Money {
-  amount: string;
-  currency: string;
-  period: MoneyPeriod;
-}
-
-export interface PayOut {
-  max: Money | null;
-  min: Money | null;
-  quote: string | null;
 }
 
 export type QualityPartOutCode = typeof QualityPartOutCode[keyof typeof QualityPartOutCode];

@@ -28,6 +28,7 @@ from careeros_api.applications.schemas import (
     TimelineOut,
 )
 from careeros_api.identity import Principal
+from careeros_api.jobs.deal import deal_facts
 from careeros_api.platform import crypto, legal_log
 from careeros_api.platform.crypto import Kek
 from careeros_api.platform.db import scoped_tx
@@ -334,6 +335,7 @@ def _out(row: dict[str, Any]) -> ApplicationOut:
             title=row["job_title"],
             company_name=row["company_name"],
             workplace=_workplace(row["job_workplace"]),
+            **deal_facts(row["job_facts"] or {}, row["company_name"]),
         ),
     )
 

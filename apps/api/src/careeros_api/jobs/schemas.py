@@ -9,6 +9,10 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from careeros_api.applications import MyApplication
 from careeros_api.apply_source.schemas import ApplyAtSourceOut
+from careeros_api.jobs.deal import Money as Money
+from careeros_api.jobs.deal import PayOut as PayOut
+from careeros_api.jobs.deal import PayPeriod as PayPeriod
+from careeros_api.jobs.deal import TaxTerm as TaxTerm
 from careeros_api.matching.fit import Fact as FitFact
 
 
@@ -64,8 +68,6 @@ Level = Literal[
     "director",
     "executive",
 ]
-TaxTerm = Literal["w2", "c2c", "1099", "w2_only", "no_c2c", "corp_to_corp_ok"]
-PayPeriod = Literal["hour", "day", "week", "month", "year", "unknown"]
 CompanyKind = Literal[
     "employer", "staffing_agency", "prime_vendor", "implementation_partner", "consulting", "unknown"
 ]
@@ -148,18 +150,6 @@ class WorkAuthorizationOut(BaseModel):
     clearance: ClearanceFact
     export_control: ExportControlFact
     note: str = "General information from the posting text, not legal advice."
-
-
-class Money(BaseModel):
-    amount: str
-    currency: str
-    period: PayPeriod
-
-
-class PayOut(BaseModel):
-    min: Money | None
-    max: Money | None
-    quote: str | None
 
 
 class CompanyOut(BaseModel):

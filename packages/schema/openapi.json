@@ -599,14 +599,63 @@
             ],
             "title": "Company Name"
           },
+          "end_client": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Client"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
             "type": "string"
           },
+          "pay": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PayOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tax_terms": {
+            "default": [],
+            "items": {
+              "enum": [
+                "w2",
+                "c2c",
+                "1099",
+                "w2_only",
+                "no_c2c",
+                "corp_to_corp_ok"
+              ],
+              "type": "string"
+            },
+            "title": "Tax Terms",
+            "type": "array"
+          },
           "title": {
             "title": "Title",
             "type": "string"
+          },
+          "vendor_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The company, when a staffing go-between posted the job",
+            "title": "Vendor Name"
           },
           "workplace": {
             "anyOf": [

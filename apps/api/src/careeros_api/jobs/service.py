@@ -1,6 +1,5 @@
 """Job search and job detail for a signed-in user."""
 
-from collections.abc import Collection
 from dataclasses import replace
 from datetime import UTC, datetime
 from typing import Any, Literal, get_args
@@ -13,6 +12,10 @@ from careeros_api.applications import MyApplication, my_applications
 from careeros_api.apply_source import service as apply_source
 from careeros_api.identity import Principal, jobs_visit_since, visit_jobs
 from careeros_api.jobs import capture, excludes, repo
+from careeros_api.jobs.deal import fact_of as _fact
+from careeros_api.jobs.deal import list_fact as _list_fact
+from careeros_api.jobs.deal import pay_out as _pay
+from careeros_api.jobs.deal import value_of as _value
 from careeros_api.jobs.quality_score import opened_at, quality_score
 from careeros_api.jobs.repo import JobFilters
 from careeros_api.jobs.schemas import (
@@ -38,13 +41,10 @@ from careeros_api.jobs.schemas import (
     JobsVisitOut,
     Level,
     LevelFact,
-    Money,
     OpeningCopyOut,
     PassedJobsOut,
     PassedOut,
     PassIn,
-    PayOut,
-    PayPeriod,
     QualityCode,
     QualityFlagOut,
     RequisitionOut,
@@ -315,35 +315,6 @@ def job_card(
     return card
 
 
-def _value(stored: Any) -> Any:
-    """Stored facts say {"value": "unknown"} when there is no proof; the API says null."""
-    if not isinstance(stored, dict):
-        return None
-    value = stored.get("value")
-    return None if value == "unknown" else value
-
-
-def _fact(stored: Any) -> dict[str, Any]:
-    value = _value(stored)
-    if value is None or not isinstance(stored, dict):
-        return {}
-    return {
-        "value": value,
-        "quote": stored.get("quote"),
-        "source": stored.get("source"),
-        "confidence": stored.get("confidence"),
-    }
-
-
-def _list_fact(stored: Any, allowed: Collection[str]) -> dict[str, Any]:
-    fact = _fact(stored)
-    if not fact:
-        return {}
-    values = fact["value"] if isinstance(fact["value"], list) else [fact["value"]]
-    known = [v for v in values if v in allowed]
-    return {**fact, "value": known} if known else {}
-
-
 def _one_of(stored: Any, allowed: Any) -> dict[str, Any]:
     """A stored value this API version does not know reads as null, never as an error."""
     fact = _fact(stored)
@@ -365,24 +336,6 @@ def _quality_flags(stored: Any) -> list[QualityFlagOut]:
         and f.get("code") in get_args(QualityCode)
         and f.get("level") in ("high", "check")
     ]
-
-
-def _pay(stored: Any) -> PayOut | None:
-    value = _value(stored)
-    if not isinstance(value, dict) or not isinstance(stored, dict):
-        return None
-    currency = value.get("currency") or "unknown"
-    period = _PERIODS.get(str(value.get("period")), "unknown")
-
-    def money(amount: Any) -> Money | None:
-        return Money(amount=str(amount), currency=currency, period=period) if amount else None
-
-    return PayOut(
-        min=money(value.get("min")), max=money(value.get("max")), quote=stored.get("quote")
-    )
-
-
-_PERIODS: dict[str, PayPeriod] = {p: p for p in get_args(PayPeriod)}
 
 
 def _next_cursor(page: list[dict[str, Any]]) -> str | None:
