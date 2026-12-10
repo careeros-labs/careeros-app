@@ -24,6 +24,7 @@ import asyncio
 import csv
 import json
 import logging
+import re
 import sys
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -58,6 +59,9 @@ LEADER_LEASE = timedelta(seconds=30)
 # Live events reach open pages within about this long after their transaction commits.
 RELAY_EVERY = timedelta(milliseconds=250)
 FORGET_EVERY = timedelta(hours=1)
+# A person's text printed to a founder's terminal: escape codes, carriage returns and C1 controls
+# could rewrite what the screen shows. Only tab and line feed stay.
+_TERMINAL_UNSAFE = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]")
 
 logger = logging.getLogger(__name__)
 
@@ -247,7 +251,8 @@ async def run_support_tickets() -> None:
         rows = await support.waiting(conn)
     for row in rows:
         when = f"{row['updated_at']:%Y-%m-%d %H:%M}"
-        sys.stdout.write(f"{row['id']}  {row['state']:<15}  {when}  {row['page'] or ''}\n")
+        line = f"{row['id']}  {row['state']:<15}  {when}  {row['page'] or ''}"
+        sys.stdout.write(_TERMINAL_UNSAFE.sub("", line) + "\n")
     sys.stdout.write(f"{len(rows)} waiting.\n")
 
 
@@ -258,13 +263,14 @@ async def run_support_ticket(ticket_id: UUID) -> None:
         sys.stdout.write("No such ticket.\n")
         return
     records = ", ".join(str(r) for r in ticket["record_ids"]) or "none"
-    sys.stdout.write(
+    text = (
         f"{ticket['state']}, asked {ticket['created_at']:%Y-%m-%d %H:%M} on "
         f"{ticket['page'] or 'no page'}, records: {records}\n\n{ticket['question']}\n"
     )
     for reply in ticket["replies"]:
         who = "Team" if reply["from_team"] else "Person"
-        sys.stdout.write(f"\n{who}, {reply['created_at']:%Y-%m-%d %H:%M}:\n{reply['body']}\n")
+        text += f"\n{who}, {reply['created_at']:%Y-%m-%d %H:%M}:\n{reply['body']}\n"
+    sys.stdout.write(_TERMINAL_UNSAFE.sub("", text))
 
 
 async def run_support_reply(ticket_id: UUID, path: Path, solved: bool, mailer: Mailer) -> None:

@@ -125,3 +125,18 @@ async def test_co_help_03_an_unknown_ticket_sends_nothing(
     await worker_main.run_support_ticket(uuid7())
     assert mailer.sent == []
     assert capsys.readouterr().out.count("No such ticket.") == 2
+
+
+async def test_co_help_03_the_persons_text_can_never_steer_the_founders_terminal(
+    world: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    with signed_in_client(fresh_email()) as client:
+        made = ask(client, "Title\x1b]0;x\x07 and\r a \x9b2J bell\x07 here")
+        client.post(f"{URL}/{made['id']}/replies", json={"body": "More\x1b[2J text"})
+    use_founder_settings(monkeypatch)
+    await worker_main.run_support_ticket(UUID(made["id"]))
+    await worker_main.run_support_tickets()
+    printed = capsys.readouterr().out
+    assert not [c for c in printed if c not in "\n\t" and (c < " " or "\x7f" <= c <= "\x9f")]
+    assert "Title]0;x and a 2J bell here" in printed
+    assert "More[2J text" in printed
