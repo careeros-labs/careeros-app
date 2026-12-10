@@ -248,3 +248,12 @@ export const JOB_RUBRIC: JobRubricOut = {
   ],
   note: "Read by rules from the posting's own words, not by AI.",
 };
+
+/** The rubric for one job. Like the real API, a work-authorization priority comes from the job's own facts: same answer, same quote. */
+export function rubricFor(job: JobDetail): JobRubricOut {
+  const quote = job.work_authorization.sponsorship.quote;
+  const priorities = JOB_RUBRIC.priorities.flatMap((p) =>
+    p.kind !== "work_authorization" ? [p] : quote ? [{ ...p, quote }] : [],
+  );
+  return { ...JOB_RUBRIC, priorities };
+}
