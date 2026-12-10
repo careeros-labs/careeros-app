@@ -2,6 +2,7 @@
 can shred it again in an older keys file (docs/decisions/keys-out-of-backups.md). Fictional
 people."""
 
+from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID, uuid7
 
@@ -82,9 +83,9 @@ def test_co_priv_04_the_migration_writes_down_keys_shredded_before_it() -> None:
             )
         command.upgrade(cfg, "0177")
         with psycopg.connect(url, autocommit=True) as conn:
-            rows = conn.execute("SELECT user_id, shredded_at::text FROM key_shreds").fetchall()
+            rows = conn.execute("SELECT user_id, shredded_at FROM key_shreds").fetchall()
             forced = conn.execute(
                 "SELECT relforcerowsecurity FROM pg_class WHERE relname = 'user_keys'"
             ).fetchone()
-    assert rows == [(shredded, "2026-12-01 10:00:00+00")]
+    assert rows == [(shredded, datetime(2026, 12, 1, 10, tzinfo=UTC))]  # any session time zone
     assert forced == (True,)  # row security is forced again after the copy
