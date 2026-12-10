@@ -1,62 +1,111 @@
 @import "tailwindcss";
 
-/* Colour tokens. light-dark(light, dark) follows the system; data-theme="light" | "dark" on <html> wins.
-   Contrast was checked with the WCAG formula: ink, muted and primary text pass 4.5:1 on every surface and tone;
-   line-strong passes 3:1 on the page, surface, sidebar and soft. */
+/* Colour tokens: set "F" (warm sand + light indigo), research 13b, 10 Dec 2026. No green, no dark fills, no bright colours.
+   shortcut: light only by owner's choice (10 Dec); dark theme later if he asks. (The Appearance setting still stores a
+   choice, but nothing reads it.)
+   app/lib/contrast.test.ts checks the main pairs from these exact values. */
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url("./fonts/atkinson-hyperlegible-next-latin-wght-normal.woff2") format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url("./fonts/atkinson-hyperlegible-next-latin-ext-wght-normal.woff2") format("woff2");
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F,
+    U+A720-A7FF;
+}
+/* Shown until the font arrives: Arial stretched to about Atkinson's width, so the page barely jumps. */
+@font-face {
+  font-family: "Atkinson Fallback";
+  src: local("Arial"), local("Helvetica");
+  size-adjust: 104%;
+  ascent-override: 92%;
+  descent-override: 24%;
+  line-gap-override: 0%;
+}
 :root {
-  color-scheme: light dark;
-  --page: light-dark(#fafaf7, #121413);
-  --surface: light-dark(#ffffff, #1a1d1b);
-  --soft: light-dark(#efefe9, #242825);
-  /* one step dimmer than the content */
-  --sidebar: light-dark(#f3f3ee, #0f1110);
-  --primary-soft: light-dark(#dcebe1, #1f3328);
-  --ink: light-dark(#1c1f1d, #eceeec);
-  --muted: light-dark(#555b57, #a9b0ab);
-  --line: light-dark(#e6e6e1, #2b302d);
-  --line-strong: light-dark(#7f8681, #6b736e);
-  --primary: light-dark(#1f3d2f, #8fd1ad);
-  --primary-ink: light-dark(#ffffff, #10241a);
-  --ok: light-dark(#1a6a3a, #7fd19b);
-  --ok-bg: light-dark(#e5f3ea, #173524);
-  --warn: light-dark(#7f5300, #f0c16a);
-  --warn-bg: light-dark(#fcefd6, #3a2c10);
-  --danger: light-dark(#b3261e, #f59a92);
-  --danger-bg: light-dark(#fbe9e7, #3d1c1a);
-  --info: light-dark(#1f4f8f, #93b9f0);
-  --info-bg: light-dark(#e7effa, #172a45);
-}
-:root[data-theme="light"] {
   color-scheme: light;
-}
-:root[data-theme="dark"] {
-  color-scheme: dark;
+  --page: #faf8f4;
+  --surface: #ffffff;
+  --soft: #f1eee8;
+  --sidebar: #f2efe9;
+  --primary-soft: #ecebf7; /* active nav, chips, hover */
+  --ink: #3b3842;
+  --muted: #625e6b;
+  --line: #e7e3dc;
+  --line-strong: #b9b3a8; /* input border */
+  --primary: #3f3b7a; /* links and emphasis text */
+  --focus: #5f5b9e;
+  --bar: #7d79bc; /* progress bar, switch "on" */
+  /* Main button: the only place to change it. Mid-tone alternative: bg #5f5b9e, fg #ffffff, border #5f5b9e. */
+  --button-primary-bg: #dcdaf3;
+  --button-primary-fg: #34306e;
+  --button-primary-border: #8c88c8;
+  --button-secondary-bg: #ffffff;
+  --button-secondary-fg: #3f3b7a;
+  --button-secondary-border: #d9d5cc;
+  /* Status: always an icon and a word as well. ok and info share the blue on purpose (13b section 4). */
+  --ok: #2f5e8c;
+  --ok-bg: #e5eef7;
+  --warn: #7a5410;
+  --warn-bg: #fbf0dc;
+  --danger: #8a3b4a;
+  --danger-bg: #f8e6ea;
+  --info: #2f5e8c;
+  --info-bg: #e5eef7;
+  --neutral: #4f5563;
+  --neutral-bg: #eef0f3;
+  --tag-c2c: #6e3f7e;
+  --tag-c2c-bg: #f3e9f6;
+  --tag-w2: #345c7a;
+  --tag-w2-bg: #e4eef5;
+  --tag-1099: #74580f;
+  --tag-1099-bg: #f6eed6;
 }
 
-/* Pastel card tones: the body colour and a slightly darker footer. */
+/* Pastel card tones: the body colour and a slightly darker footer. The names are old; none is green any more. */
 [data-tone="mint"] {
-  --tone: light-dark(#ddf5ea, #1b2a23);
-  --tone-footer: light-dark(#c8ecdb, #22352c);
+  --tone: #e5eef7;
+  --tone-footer: #d6e4f2;
 }
 [data-tone="rose"] {
-  --tone: light-dark(#f8e1e4, #2e1f22);
-  --tone-footer: light-dark(#f0cdd2, #3a282c);
+  --tone: #f5e2e4;
+  --tone-footer: #eed0d4;
 }
 [data-tone="butter"] {
-  --tone: light-dark(#fbf0c9, #2c2816);
-  --tone-footer: light-dark(#f3e3a8, #38331d);
+  --tone: #f6eed6;
+  --tone-footer: #eee0b9;
 }
 [data-tone="peach"] {
-  --tone: light-dark(#f6e3d1, #2e241b);
-  --tone-footer: light-dark(#eed2b8, #3a2e23);
+  --tone: #f7e2d4;
+  --tone-footer: #efd0ba;
 }
 [data-tone="lavender"] {
-  --tone: light-dark(#e9e4f7, #24203a);
-  --tone-footer: light-dark(#dbd3f0, #2e2948);
+  --tone: #ece7f2;
+  --tone-footer: #ded6ea;
 }
 [data-tone="sky"] {
-  --tone: light-dark(#ddebf7, #1a2633);
-  --tone-footer: light-dark(#c9def0, #213141);
+  --tone: #eee6da;
+  --tone-footer: #e3d8c8;
+}
+
+/* The main button look in one class; the three --button-primary-* tokens above decide the colours. */
+@utility btn-main {
+  background-color: var(--button-primary-bg);
+  color: var(--button-primary-fg);
+  border: 1px solid var(--button-primary-border);
+  font-weight: 600;
 }
 
 @theme inline {
@@ -72,7 +121,10 @@
   --color-line: var(--line);
   --color-line-strong: var(--line-strong);
   --color-primary: var(--primary);
-  --color-primary-ink: var(--primary-ink);
+  --color-bar: var(--bar);
+  --color-secondary-bg: var(--button-secondary-bg);
+  --color-secondary-fg: var(--button-secondary-fg);
+  --color-secondary-border: var(--button-secondary-border);
   --color-ok: var(--ok);
   --color-ok-bg: var(--ok-bg);
   --color-warn: var(--warn);
@@ -81,35 +133,50 @@
   --color-danger-bg: var(--danger-bg);
   --color-info: var(--info);
   --color-info-bg: var(--info-bg);
+  --color-neutral: var(--neutral);
+  --color-neutral-bg: var(--neutral-bg);
+  --color-tag-c2c: var(--tag-c2c);
+  --color-tag-c2c-bg: var(--tag-c2c-bg);
+  --color-tag-w2: var(--tag-w2);
+  --color-tag-w2-bg: var(--tag-w2-bg);
+  --color-tag-1099: var(--tag-1099);
+  --color-tag-1099-bg: var(--tag-1099-bg);
 }
 
 @theme {
   --spacing: 4px;
   --radius-card: 20px;
-  --text-caption: 12px;
-  --text-caption--line-height: 16px;
+  --font-sans: "Atkinson Hyperlegible Next", "Atkinson Fallback", system-ui, sans-serif;
+  /* Never under 13 px (13b). small = tags and counts; body = secondary lines; body-l = body text. */
+  --text-caption: 13px;
+  --text-caption--line-height: 18px;
   --text-small: 13px;
   --text-small--line-height: 18px;
   --text-body: 14px;
   --text-body--line-height: 20px;
   --text-body-l: 16px;
   --text-body-l--line-height: 24px;
-  --text-h2: 18px;
-  --text-h2--line-height: 24px;
-  --text-h1: 24px;
+  --text-h2: 20px;
+  --text-h2--line-height: 26px;
+  --text-h1: 26px;
   --text-h1--line-height: 32px;
 }
 
 @layer base {
   body {
-    @apply bg-page font-sans text-body text-ink;
+    @apply bg-page font-sans text-body-l text-ink;
+    font-variant-numeric: tabular-nums; /* rates and dates line up */
   }
   /* On a phone the fixed tab bar must not hide the focused element. */
   html {
     @apply max-md:scroll-pb-18;
   }
   :focus-visible {
-    outline: 2px solid var(--primary);
+    outline: 2px solid var(--focus);
     outline-offset: 2px;
+  }
+  /* Links were the browser's bright blue; now indigo. */
+  a {
+    color: var(--primary);
   }
 }

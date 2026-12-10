@@ -15,7 +15,7 @@ export function TaxTags({ terms }: { terms: JobCard["tax_terms"] }) {
   return (
     <ul aria-label="Tax terms" className="inline-flex flex-wrap gap-1">
       {terms.value.map((term) => (
-        <li key={term} className={`${pill} bg-primary text-primary-ink`}>
+        <li key={term} className={`${pill} bg-primary-soft text-primary`}>
           {TAX_TERM_LABELS[term]}
         </li>
       ))}
