@@ -27,7 +27,9 @@ test("the main pages fit a small screen and pass the accessibility check", async
   // The work-status step: skip it with "Prefer not to say".
   await page.getByRole("button", { name: /I look for contracts/ }).click();
   await expect(page.getByText("Step 2 of 7")).toBeVisible();
-  await expect(page.getByRole("combobox", { name: "Your work status" })).toHaveValue("");
+  // CO-PRIV-06: the opt-in comes first; the question waits for a yes.
+  await expect(page.getByRole("checkbox", { name: /may keep my work status/ })).not.toBeChecked();
+  await expect(page.getByRole("combobox", { name: "Your work status" })).toHaveCount(0);
   await checkPage(page);
   await page.getByRole("link", { name: "Skip for now" }).click();
 
