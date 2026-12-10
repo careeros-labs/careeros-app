@@ -76,9 +76,19 @@ async def export_mail(pool: AsyncConnectionPool, kek: Kek, who: Principal) -> di
             # The round is sealed as JSON text; the export carries it as data.
             text = open_field(dek, s, scope, "mail_suggestions", "round_enc")
             s["proposed_round"] = json.loads(text) if text else None
+        outbox = await _rows(
+            conn,
+            "SELECT id, mail_id, reply_type, body_enc, status, reason, created_at, send_after,"
+            " decided_at, sent_at FROM mail_outbox"
+            " WHERE workspace_id = %s AND user_id = %s ORDER BY created_at, id",
+            who,
+        )
+        for r in outbox:
+            r["body"] = open_field(dek, r, scope, "mail_outbox", "body_enc")
     return {
         "mailbox": mailbox[0] if mailbox else None,
         "messages": messages,
         "job_sources": sources,
         "suggestions": suggestions,
+        "outbox": outbox,
     }
