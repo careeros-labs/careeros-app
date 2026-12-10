@@ -14657,7 +14657,7 @@
         "type": "object"
       },
       "ResumeGroup": {
-        "description": "Applications sent with one resume (its file name), or \"not recorded\".",
+        "description": "Applications sent with one resume file, or \"not recorded\". key is the resume's id (two files\nmay share a name); label is the file name, with the day it was added when names clash.",
         "properties": {
           "applied": {
             "title": "Applied",
@@ -14675,10 +14675,15 @@
           "key": {
             "title": "Key",
             "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
           }
         },
         "required": [
           "key",
+          "label",
           "applied",
           "applied_to_reply",
           "applied_to_positive",

@@ -7,7 +7,8 @@
 import type { Rate } from './rate';
 
 /**
- * Applications sent with one resume (its file name), or "not recorded".
+ * Applications sent with one resume file, or "not recorded". key is the resume's id (two files
+ * may share a name); label is the file name, with the day it was added when names clash.
  */
 export interface ResumeGroup {
   applied: number;
@@ -15,4 +16,5 @@ export interface ResumeGroup {
   applied_to_positive: Rate;
   applied_to_reply: Rate;
   key: string;
+  label: string;
 }
