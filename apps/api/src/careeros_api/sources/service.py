@@ -29,6 +29,7 @@ from careeros_api.sources.readers import (
     BadExtractionError,
     Reader,
     board_url,
+    careers_site,
     parse_board_url,
     reader_for_board,
 )
@@ -62,6 +63,10 @@ CODE_WORDS = {
     "BadExtractionError": UNREADABLE,
     "redirect_off_site": "the site sent CareerOS to another site",
     "crawl_delay": "the site asks for a longer wait between requests than one read can take",
+    "bot_check": (
+        "the site asks for a browser check before it shows jobs, and CareerOS never gets"
+        " around such checks; save its jobs from your browser with the extension"
+    ),
 }
 
 logger = logging.getLogger(__name__)
@@ -228,10 +233,14 @@ def make_read_board(
                 known = await jobs_repo.board_job_ids(
                     conn, board.id, reader.reread_textless, reader.known_open_only
                 )
-        fetch = _fetcher(http, resolver, reader.max_bytes, spacing, reader.same_host)
+        fetch = fetcher(http, resolver, reader.max_bytes, spacing, reader.same_host)
         try:
             # No transaction is open while we wait on the network.
-            if reader.paged is not None:
+            if reader.name == careers_site.NAME:
+                # Only a careers site says when a page changed (sitemap lastmod), so only it is
+                # told when the board was last read well.
+                got = await careers_site.read(fetch, slug, known, now, board.last_ok_at)
+            elif reader.paged is not None:
                 got = await reader.paged(fetch, slug, known, now)
             else:
                 got = BoardRead(reader.parse(await fetch("GET", reader.api_url(slug), None), slug))
@@ -273,7 +282,7 @@ def failure_wait(exc: Exception, fail_count: int) -> tuple[str, timedelta]:
     if isinstance(exc, BoardReadError) and exc.code in ("http_429", "http_503"):
         wait = max(exc.retry_after or timedelta(0), timedelta(minutes=30))
         return exc.code, min(wait, MAX_WAIT)
-    if isinstance(exc, BoardReadError) and exc.code in ("http_401", "http_403"):
+    if isinstance(exc, BoardReadError) and exc.code in ("http_401", "http_403", "bot_check"):
         return exc.code, MAX_WAIT
     code = exc.code if isinstance(exc, BoardReadError | AppError) else type(exc).__name__
     return code, min(MAX_WAIT, timedelta(minutes=5) * 2**fail_count)
@@ -293,7 +302,7 @@ def retry_after(value: str | None, now: datetime) -> timedelta | None:
     return min(max(when - now, timedelta(0)), MAX_WAIT)
 
 
-def _fetcher(
+def fetcher(
     http: httpx2.AsyncClient,
     resolver: Resolver,
     max_bytes: int,
@@ -332,6 +341,8 @@ def _fetcher(
 def _body(fetched: Fetched) -> bytes:
     if fetched.status == 200:
         return fetched.body
+    if fetched.challenged:
+        raise BoardReadError("bot_check")
     raise BoardReadError(
         f"http_{fetched.status}", retry_after(fetched.retry_after, datetime.now(UTC))
     )
