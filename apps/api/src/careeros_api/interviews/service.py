@@ -5,7 +5,7 @@ of the application's owner (platform/crypto.py) and opened only here.
 """
 
 import json
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID, uuid7
 
@@ -13,14 +13,17 @@ from psycopg import AsyncConnection
 from psycopg.errors import UniqueViolation
 from psycopg_pool import AsyncConnectionPool
 
-from careeros_api.applications import application_owner, jobs_of, round_added
+from careeros_api.applications import application_owner, jobs_of, round_added, timeline
+from careeros_api.evidence.case_studies import list_case_studies
+from careeros_api.evidence.service import list_evidence
 from careeros_api.identity import Principal
-from careeros_api.interviews import repo
+from careeros_api.interviews import prep, repo
 from careeros_api.interviews.schemas import (
     PRIVATE,
     REQUIRED,
     InterviewListOut,
     InterviewOut,
+    PrepOut,
     RoundIn,
     RoundListOut,
     RoundOut,
@@ -194,3 +197,41 @@ async def _opened(
 
 def _ad(workspace_id: UUID, owner: UUID, round_id: UUID) -> bytes:
     return crypto.bound_to("interview_rounds", "private_enc", workspace_id, owner, round_id)
+
+
+async def prep_plan(
+    pool: AsyncConnectionPool, kek: Kek, who: Principal, round_id: UUID, minutes: prep.Minutes
+) -> PrepOut:
+    """Hidden while the round is on (no end = one hour), so nobody uses it as live help.
+    Otherwise filled from the person's own records (G3), cut to the time they have."""
+    found = await get(pool, kek, who, round_id)
+    now = datetime.now(UTC)
+    end = found.ends_at or found.starts_at + timedelta(hours=1)
+    if found.starts_at <= now < end:
+        return PrepOut(minutes=minutes, hidden=True, steps=[], ask_them=[])
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        cur = await conn.execute(
+            "SELECT j.title || ' ' || j.raw_text FROM applications a JOIN jobs j ON j.id = a.job_id"
+            " WHERE a.workspace_id = %s AND a.id = %s",
+            (who.workspace_id, found.application_id),
+        )
+        job = await cur.fetchone()
+    bank = await list_evidence(pool, kek, who)
+    skills = prep.job_skills(minutes, job[0] if job else "", bank.proof)
+    studies = (await list_case_studies(pool, kek, who)).items
+    stories = prep.stories_for(minutes, skills, studies, {i.id: i for i in bank.items})
+    events = (await timeline(pool, kek, who, found.application_id)).items
+    notes = [found.notes] if found.notes else []
+    notes += [e.note for e in events if e.type == "note" and e.note]
+    unproven = [s.skill for s in skills if s.level != "proven"]
+    steps, ask_them = prep.plan(minutes, found.round_type, unproven)
+    return PrepOut(
+        minutes=minutes,
+        hidden=False,
+        steps=steps,
+        ask_them=ask_them,
+        skills=skills,
+        stories=stories,
+        say_for=prep.SAY[minutes],
+        notes=notes[: prep.NOTES[minutes]],
+    )

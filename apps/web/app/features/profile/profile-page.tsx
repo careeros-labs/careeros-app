@@ -1,4 +1,6 @@
-import { useGetContact, useGetMe } from "@careeros/api-client";
+import { useGetContact, useGetMe, useListCaseStudies } from "@careeros/api-client";
+
+import { Link } from "react-router";
 
 import { SecondaryButton } from "../../components/button";
 import { PageHeader } from "../../shell/page-header";
@@ -9,6 +11,8 @@ import { ContactForm } from "./contact-form";
 import { PreferencesForm } from "./preferences-form";
 import { EMPTY_PREFERENCES } from "./preferences";
 import { ResumesSection } from "./resumes-section";
+import { LinkedInCheck } from "../linkedin-check/linkedin-check";
+import { JsonResumeLink } from "../resume-export/json-resume";
 
 const me = placeById("me");
 
@@ -34,6 +38,7 @@ export function ProfilePage() {
   const account = useGetMe();
   const { profiles, profile, preferences } = useDefaultProfile();
   const contact = useGetContact(profile?.id ?? "", { query: { enabled: !!profile } });
+  const caseStudies = useListCaseStudies();
 
   if (account.data && !account.data.flags.profile) {
     return <PageHeader title={me.label} purpose="Your profile is not turned on yet." />;
@@ -75,6 +80,20 @@ export function ProfilePage() {
           The browser extension uses these to fill job applications. Only fields you fill are used.
         </p>
         {contactBody}
+        {account.data && contact.data && preferences.isSuccess && caseStudies.isSuccess && (
+          <p className="text-small">
+            <JsonResumeLink
+              email={account.data.email}
+              contact={contact.data}
+              preferences={preferences.data}
+              caseStudies={caseStudies.data?.items}
+            />{" "}
+            <span className="text-muted">
+              Your name, contact links, title and skills in a standard file; never your work status
+              or pay.
+            </span>
+          </p>
+        )}
       </section>
       <section aria-labelledby="answers-heading" className="mt-10 flex flex-col gap-4">
         <h2 id="answers-heading" className="text-h2 font-semibold">
@@ -89,6 +108,14 @@ export function ProfilePage() {
       <div className="mt-10">
         <ResumesSection />
       </div>
+      <div className="mt-10">
+        <LinkedInCheck />
+      </div>
+      <p className="mt-10">
+        <Link to="/evidence" className="font-medium text-primary underline">
+          Your evidence bank: true stories that prove your skills →
+        </Link>
+      </p>
     </>
   );
 }

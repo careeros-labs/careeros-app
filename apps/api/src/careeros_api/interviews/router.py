@@ -2,11 +2,14 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Query, Request, Response
+from pydantic import BeforeValidator
 
 from careeros_api.identity import Principal, signed_in, signed_in_write
 from careeros_api.interviews import service
+from careeros_api.interviews.prep import Minutes
 from careeros_api.interviews.schemas import (
     InterviewListOut,
+    PrepOut,
     RoundIn,
     RoundListOut,
     RoundOut,
@@ -60,6 +63,24 @@ async def list_rounds(application_id: UUID, request: Request, who: Reader) -> Ro
 async def get_round(round_id: UUID, request: Request, response: Response, who: Reader) -> RoundOut:
     state = request.app.state
     return _with_etag(response, await service.get(state.pool, state.kek, who, round_id))
+
+
+@router.get("/rounds/{round_id}/prep", operation_id="getInterviewPrep")
+async def get_prep(
+    round_id: UUID,
+    request: Request,
+    who: Reader,
+    minutes: Annotated[
+        Minutes,
+        BeforeValidator(int),
+        Query(description="The time you have to prepare: 10, 30, 60, 180 or 480 (a day)"),
+    ],
+) -> PrepOut:
+    """Fixed prep steps that add up to the time chosen, questions to ask them by round type, and
+    your own records cut to fit: the job's skills with their proof, case studies to say out loud,
+    and your notes. Rules only. Empty with `hidden` while the round is on."""
+    state = request.app.state
+    return await service.prep_plan(state.pool, state.kek, who, round_id, minutes)
 
 
 @router.patch("/rounds/{round_id}", operation_id="updateInterviewRound")

@@ -1,0 +1,285 @@
+"""A company's own careers site as a board: robots.txt, then sitemaps, then a budget of new job
+pages, each read for its schema.org JobPosting. Fictional site (Example Bank)."""
+
+import json
+from datetime import UTC, datetime
+from typing import Any
+from uuid import uuid7
+
+import httpx2
+import psycopg
+import pytest
+from psycopg_pool import AsyncConnectionPool
+
+from careeros_api.sources import service
+from careeros_api.sources.readers import careers_site as site
+from careeros_api.sources.readers import parse_board_url, reader_for_board
+from careeros_api.sources.readers.common import (
+    BadExtractionError,
+    BoardReadError,
+    ReadBudgetSpentError,
+)
+from tests.sources.test_read_board import resolver, task_for
+
+pytestmark = pytest.mark.anyio
+
+ROOT = "https://careers.example-bank.com"
+NOW = datetime(2027, 1, 10, tzinfo=UTC)
+
+
+def job_page(n: int) -> bytes:
+    posting = {
+        "@context": "https://schema.org",
+        "@type": "JobPosting",
+        "title": f"Data Engineer {n}",
+        "description": "<p>Build pipelines.</p>",
+        "identifier": f"REQ-{n}",
+        "datePosted": "2027-01-04",
+    }
+    return f'<script type="application/ld+json">{json.dumps(posting)}</script>'.encode()
+
+
+def sitemap(*paths: str, index: bool = False) -> bytes:
+    tag, outer = ("sitemap", "sitemapindex") if index else ("url", "urlset")
+    rows = "".join(f"<{tag}><loc>{ROOT}{p}</loc></{tag}>" for p in paths)
+    return f"<{outer}>{rows}</{outer}>".encode()
+
+
+class FakeSite:
+    """Answers by address: bytes = 200, an int = that status, a text = that error code, a missing
+    address = 404."""
+
+    def __init__(self, pages: dict[str, bytes | int | str], budget: int = 1_000) -> None:
+        self.pages = pages
+        self.asked: list[str] = []
+        self.budget = budget
+
+    async def __call__(self, method: str, url: str, body: dict[str, Any] | None) -> bytes:
+        if len(self.asked) >= self.budget:
+            raise ReadBudgetSpentError
+        self.asked.append(url)
+        answer = self.pages.get(url, 404)
+        if isinstance(answer, int):
+            raise BoardReadError(f"http_{answer}")
+        if isinstance(answer, str):
+            raise BoardReadError(answer)
+        return answer
+
+
+ROBOTS = f"Sitemap: {ROOT}/sitemap.xml".encode()
+
+
+def simple_site(*jobs: int, robots: bytes | int | str = ROBOTS) -> FakeSite:
+    pages: dict[str, bytes | int | str] = {
+        f"{ROOT}/robots.txt": robots,
+        f"{ROOT}/sitemap.xml": sitemap("/about", *(f"/jobs/{n}" for n in jobs)),
+        f"{ROOT}/about": b"<html>About us</html>",
+    }
+    pages.update({f"{ROOT}/jobs/{n}": job_page(n) for n in jobs})
+    return FakeSite(pages)
+
+
+async def test_c2_a_careers_site_is_read_from_its_sitemap() -> None:
+    fake = simple_site(1, 2)
+    got = await site.read(fake, ROOT, frozenset(), NOW)
+    assert [(j.source_job_id, j.title) for j in got.postings] == [
+        (f"{ROOT}/jobs/1", "Data Engineer 1"),
+        (f"{ROOT}/jobs/2", "Data Engineer 2"),
+    ]
+    assert got.complete
+    assert f"{ROOT}/about" not in fake.asked  # not a job page
+
+
+async def test_c2_known_pages_are_seen_not_fetched_again() -> None:
+    fake = simple_site(1, 2)
+    got = await site.read(fake, ROOT, frozenset({f"{ROOT}/jobs/1"}), NOW)
+    assert got.seen_ids == (f"{ROOT}/jobs/1",)
+    assert [j.source_job_id for j in got.postings] == [f"{ROOT}/jobs/2"]
+    assert f"{ROOT}/jobs/1" not in fake.asked
+
+
+async def test_c2_robots_rules_are_kept() -> None:
+    robots = b"User-agent: *\nDisallow: /jobs/2\nSitemap: " + ROOT.encode() + b"/sitemap.xml"
+    fake = simple_site(1, 2, robots=robots)
+    got = await site.read(fake, ROOT, frozenset(), NOW)
+    assert [j.source_job_id for j in got.postings] == [f"{ROOT}/jobs/1"]
+    assert f"{ROOT}/jobs/2" not in fake.asked
+
+
+async def test_c2_everything_blocked_reads_no_page() -> None:
+    fake = simple_site(1, robots=b"User-agent: *\nDisallow: /\n")
+    with pytest.raises(BadExtractionError):
+        await site.read(fake, ROOT, frozenset(), NOW)
+    assert fake.asked == [f"{ROOT}/robots.txt"]
+
+
+async def test_c2_no_robots_file_uses_the_usual_sitemap_address() -> None:
+    got = await site.read(simple_site(1, robots=404), ROOT, frozenset(), NOW)
+    assert [j.source_job_id for j in got.postings] == [f"{ROOT}/jobs/1"]
+
+
+@pytest.mark.parametrize("status", [403, 503])
+async def test_c2_a_refused_or_failing_robots_file_stops_the_read(status: int) -> None:
+    fake = simple_site(1, robots=status)
+    with pytest.raises(BoardReadError):
+        await site.read(fake, ROOT, frozenset(), NOW)
+    assert fake.asked == [f"{ROOT}/robots.txt"]
+
+
+async def test_c2_robots_crawl_delay_is_kept_between_requests(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    waits: list[float] = []
+
+    async def wait(seconds: float) -> None:
+        waits.append(seconds)
+
+    monkeypatch.setattr(site, "_wait", wait)
+    robots = b"User-agent: *\nCrawl-delay: 5\nSitemap: " + ROOT.encode() + b"/sitemap.xml"
+    got = await site.read(simple_site(1, 2, robots=robots), ROOT, frozenset(), NOW)
+    assert len(got.postings) == 2
+    assert waits == [5.0, 5.0, 5.0]  # before the sitemap and each page, not before robots.txt
+
+
+async def test_c2_a_crawl_delay_longer_than_a_read_can_wait_skips_the_site() -> None:
+    robots = b"User-agent: *\nCrawl-delay: 120\n"
+    fake = simple_site(1, robots=robots)
+    with pytest.raises(BoardReadError, match="crawl_delay"):
+        await site.read(fake, ROOT, frozenset(), NOW)
+    assert fake.asked == [f"{ROOT}/robots.txt"]
+
+
+async def test_c2_a_job_page_that_moves_to_another_site_is_skipped() -> None:
+    fake = simple_site(1, 2)
+    fake.pages[f"{ROOT}/jobs/1"] = "redirect_off_site"
+    got = await site.read(fake, ROOT, frozenset(), NOW)
+    assert [j.source_job_id for j in got.postings] == [f"{ROOT}/jobs/2"]
+    off_site_robots = simple_site(1, robots="redirect_off_site")
+    with pytest.raises(BoardReadError, match="redirect_off_site"):
+        await site.read(off_site_robots, ROOT, frozenset(), NOW)
+
+
+async def test_c2_a_sitemap_index_is_followed() -> None:
+    fake = FakeSite(
+        {
+            f"{ROOT}/robots.txt": 404,
+            f"{ROOT}/sitemap.xml": sitemap("/sitemap-jobs.xml", index=True),
+            f"{ROOT}/sitemap-jobs.xml": sitemap("/jobs/7"),
+            f"{ROOT}/jobs/7": job_page(7),
+        }
+    )
+    got = await site.read(fake, ROOT, frozenset(), NOW)
+    assert [j.source_job_id for j in got.postings] == [f"{ROOT}/jobs/7"]
+
+
+async def test_c2_no_sitemap_or_no_job_pages_is_a_bad_read_not_an_empty_board() -> None:
+    with pytest.raises(BadExtractionError):
+        await site.read(FakeSite({f"{ROOT}/robots.txt": 404}), ROOT, frozenset(), NOW)
+    only_about = FakeSite({f"{ROOT}/robots.txt": 404, f"{ROOT}/sitemap.xml": sitemap("/about")})
+    with pytest.raises(BadExtractionError):
+        await site.read(only_about, ROOT, frozenset(), NOW)
+
+
+async def test_c2_a_closed_job_page_is_skipped() -> None:
+    fake = simple_site(1, 2)
+    fake.pages[f"{ROOT}/jobs/2"] = 404
+    got = await site.read(fake, ROOT, frozenset(), NOW)
+    assert [j.source_job_id for j in got.postings] == [f"{ROOT}/jobs/1"]
+    assert got.complete
+
+
+async def test_c2_new_pages_wait_when_the_page_budget_is_used() -> None:
+    fake = simple_site(*range(site.MAX_NEW_PAGES + 5))
+    got = await site.read(fake, ROOT, frozenset(), NOW)
+    assert len(got.postings) == site.MAX_NEW_PAGES
+    assert not got.complete  # nothing may expire on a cut read
+
+
+async def test_c2_a_spent_request_budget_ends_the_read_with_what_it_has() -> None:
+    fake = simple_site(1, 2, 3)
+    fake.budget = 3  # robots, sitemap, one page
+    got = await site.read(fake, ROOT, frozenset(), NOW)
+    assert [j.source_job_id for j in got.postings] == [f"{ROOT}/jobs/1"]
+    assert not got.complete
+
+
+@pytest.mark.parametrize(
+    ("url", "root"),
+    [
+        ("https://careers.example-bank.com/jobs?x=1", ROOT),
+        ("https://Careers.Example-Bank.com", ROOT),
+    ],
+)
+def test_c2_a_careers_site_board_is_its_https_root(url: str, root: str) -> None:
+    assert site.site_root(url) == root
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://careers.example-bank.com",
+        "https://careers.example-bank.com:8443",
+        "https://user@careers.example-bank.com",
+        "https://localhost",
+        "https://10.0.0.1",
+        "ftp://careers.example-bank.com",
+    ],
+)
+def test_c2_only_a_public_https_site_can_be_a_careers_site(url: str) -> None:
+    with pytest.raises(ValueError, match="Not a public https careers site"):
+        site.site_root(url)
+
+
+def test_c2_the_stored_reader_name_picks_the_careers_site_reader() -> None:
+    reader, slug = reader_for_board("careers_site", ROOT)
+    assert (reader.name, slug) == ("careers_site", ROOT)
+    lever, lever_slug = reader_for_board("lever", "https://jobs.lever.co/example")
+    assert (lever.name, lever_slug) == ("lever", "example")
+    with pytest.raises(ValueError, match="board link"):
+        parse_board_url(ROOT)  # never guessed from an ordinary link
+
+
+async def test_c2_a_careers_site_board_is_added_and_read_end_to_end(
+    ingest_pool: AsyncConnectionPool, admin_db: str
+) -> None:
+    host = f"careers.example-bank-{uuid7().hex[-12:]}.com"
+    root = f"https://{host}"
+    pages = {
+        f"{root}/robots.txt": b"User-agent: *\nAllow: /\n",
+        f"{root}/sitemap.xml": (
+            f"<urlset><url><loc>{root}/jobs/1</loc></url>"
+            f"<url><loc>{root}/jobs/2</loc></url></urlset>"
+        ).encode(),
+        f"{root}/jobs/1": job_page(1),
+    }
+
+    kinds = {".txt": "text/plain", ".xml": "application/xml; charset=utf-8"}
+    asked: list[str] = []
+
+    def answer(request: httpx2.Request) -> httpx2.Response:
+        # safe_fetch connects to the checked address and names the site in the Host header.
+        path = request.url.raw_path.decode()
+        asked.append(request.headers["host"])
+        if path == "/jobs/2":  # this job moved to an ATS on another site
+            return httpx2.Response(302, headers={"location": "https://boards.example.net/x/2"})
+        body = pages.get(f"https://{request.headers['host']}{path}")
+        if body is None:
+            return httpx2.Response(404)
+        kind = kinds.get(path[path.rfind(".") :], "text/html")
+        return httpx2.Response(200, content=body, headers={"content-type": kind})
+
+    board_id = await service.add_board(
+        ingest_pool, f"{root}/careers", "Example Bank", "normal", "careers_site"
+    )
+    client = httpx2.AsyncClient(transport=httpx2.MockTransport(answer))
+    await service.make_read_board(ingest_pool, client, resolver, pause=0)(task_for(board_id))
+    with psycopg.connect(admin_db) as conn:
+        board = conn.execute(
+            "SELECT reader, url, host, fail_count FROM boards WHERE id = %s", (board_id,)
+        ).fetchone()
+        jobs = conn.execute(
+            "SELECT source_job_id, title FROM jobs WHERE board_id = %s", (board_id,)
+        ).fetchall()
+    assert board == ("careers_site", root, host, 0)
+    assert jobs == [(f"{root}/jobs/1", "Data Engineer 1")]
+    assert set(asked) == {host}  # the other site was never asked

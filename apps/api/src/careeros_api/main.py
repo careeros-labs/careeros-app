@@ -15,6 +15,11 @@ from starlette.types import Scope
 from careeros_api.account.router import router as account_router
 from careeros_api.applications.router import router as applications_router
 from careeros_api.autopilot.router import router as autopilot_router
+from careeros_api.bench.router import router as bench_router
+from careeros_api.career_paths.router import router as career_paths_router
+from careeros_api.channels.router import router as channels_router
+from careeros_api.evidence.case_studies_router import router as case_studies_router
+from careeros_api.evidence.router import router as evidence_router
 from careeros_api.export.router import router as export_router
 from careeros_api.followups.router import router as followups_router
 from careeros_api.identity.google import KeyCache
@@ -24,21 +29,26 @@ from careeros_api.insights.router import router as insights_router
 from careeros_api.interviews.router import router as interviews_router
 from careeros_api.jobs.router import router as jobs_router
 from careeros_api.jobs.saved.router import router as saved_searches_router
+from careeros_api.linkedin.router import router as linkedin_router
 from careeros_api.mail.router import router as mail_router
 from careeros_api.network.router import router as vendors_router
 from careeros_api.offers.invoice_router import router as invoices_router
 from careeros_api.offers.router import contracts_router, offers_router, reminders_router
 from careeros_api.offers.router import router as rates_router
 from careeros_api.offers.timesheet_router import router as timesheets_router
+from careeros_api.paste.router import router as paste_router
 from careeros_api.platform import crypto, errors, legal_log
 from careeros_api.platform.db import make_pool
 from careeros_api.platform.logs import drop_query_strings
 from careeros_api.platform.mail import Mailer, mailer_for
 from careeros_api.profile.router import router as profile_router
+from careeros_api.receipts.router import router as receipts_router
+from careeros_api.roles.router import router as briefs_router
 from careeros_api.rtr.router import router as rtr_router
 from careeros_api.security_headers import SecurityHeaders
 from careeros_api.settings import Settings, get_settings
 from careeros_api.sources.router import router as sources_router
+from careeros_api.status.router import router as status_router
 from careeros_api.tailor.router import router as tailor_router
 from careeros_api.today.router import router as today_router
 
@@ -111,11 +121,15 @@ def create_app(
         )
         app.state.google_keys = KeyCache()
         app.state.pool = make_pool(settings.database_url)
+        # Only tailoring queues work from the API; no connection is made until it does.
+        app.state.queue_pool = make_pool(settings.queue_database_url, min_size=0, max_size=2)
         await app.state.pool.open()
+        await app.state.queue_pool.open()
         try:
             await crypto.check_kek(app.state.pool, app.state.kek)
             yield
         finally:
+            await app.state.queue_pool.close()
             await app.state.pool.close()
             if google_http is None:
                 await app.state.google_http.aclose()
@@ -156,6 +170,16 @@ def create_app(
     app.include_router(reminders_router, responses=errors.COUNTED)
     app.include_router(invoices_router, responses=errors.COUNTED)
     app.include_router(timesheets_router, responses=errors.COUNTED)
+    app.include_router(paste_router, responses=errors.COUNTED)
+    app.include_router(evidence_router, responses=errors.COUNTED)
+    app.include_router(case_studies_router, responses=errors.COUNTED)
+    app.include_router(status_router, responses=errors.COUNTED)
+    app.include_router(receipts_router, responses=errors.COUNTED)
+    app.include_router(channels_router, responses=errors.COUNTED)
+    app.include_router(bench_router, responses=errors.COUNTED)
+    app.include_router(briefs_router, responses=errors.COUNTED)
+    app.include_router(career_paths_router, responses=errors.COUNTED)
+    app.include_router(linkedin_router, responses=errors.COUNTED)
     app.add_middleware(SecurityHeaders, env=settings.env, web_dir=settings.web_dir)
     if settings.web_dir is not None:
         mount_web(app, settings.web_dir)

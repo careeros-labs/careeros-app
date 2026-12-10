@@ -1,4 +1,5 @@
 import type {
+  BenchCardOut,
   ContactDetails,
   PreferencesOutput,
   ProfileOut,
@@ -37,6 +38,26 @@ export const CONTACT: ContactDetails = {
   years_experience: 8,
   current_title: "Data Engineer",
   current_company: "Example Bank",
+};
+
+// The server's card for the person above: their own records, checked for private numbers.
+export const BENCH_CARD: BenchCardOut = {
+  name: "Ravi Kumar",
+  title: "Data Engineer",
+  years_experience: 8,
+  work_status: null,
+  available_from: null,
+  notice: null,
+  location: "Austin, TX",
+  workplace: "Remote preferred",
+  relocate: null,
+  skills: [
+    { skill: "Python", level: "mentioned" },
+    { skill: "Spark", level: "mentioned" },
+  ],
+  highlights: [],
+  links: [{ label: "LinkedIn", url: "https://www.linkedin.com/in/ravi-example" }],
+  missing: ["your start date (answer bank)", "a confirmed story for a skill (Evidence)"],
 };
 
 export function makeResume(overrides: Partial<ResumeOut> = {}): ResumeOut {

@@ -1,0 +1,73 @@
+from datetime import date, datetime
+from typing import Literal, Self
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+StatusKind = Literal["ead_end", "opt_end", "stem_opt_end"]
+
+
+class StatusDateIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    ends_on: date = Field(ge=date(2000, 1, 1), le=date(2100, 12, 31))
+    consent: bool = Field(
+        description="Must be true: an immigration date is stored only with the person's OK"
+    )
+
+
+class StatusClock(BaseModel):
+    id: UUID
+    kind: StatusKind
+    label: str
+    ends_on: date
+    days_left: int = Field(description="Days from today (UTC) to the end date; below 0 = passed")
+    act: str | None = Field(description="What the person can do now, when a rule says so")
+    source: str
+    needs_confirm: bool = Field(description="Not confirmed for 90 days: ask the person again")
+    confirmed_at: datetime
+    version: int
+
+
+class UnemploymentIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    opt_start: date = Field(ge=date(2000, 1, 1), le=date(2100, 12, 31))
+    sevis_days: int | None = Field(
+        default=None, ge=0, le=400, description="Days without work as your DSO's SEVIS record says"
+    )
+    sevis_as_of: date | None = Field(default=None, description="The date that count is from")
+    consent: bool
+
+    @model_validator(mode="after")
+    def count_with_its_date(self) -> Self:
+        if (self.sevis_days is None) != (self.sevis_as_of is None):
+            raise ValueError("send sevis_days and sevis_as_of together")
+        return self
+
+
+class UnemploymentOut(BaseModel):
+    """Worked out on read. An estimate from the contracts in Money unless a DSO count was typed."""
+
+    id: UUID
+    opt_start: date
+    days_used: int
+    limit: int = Field(description="90 on OPT; 150 in total once a STEM OPT end date is stored")
+    days_left: int
+    from_sevis: bool
+    sevis_days: int | None
+    sevis_as_of: date | None
+    warning: str | None = Field(description="From 30, 15 and 5 days before the limit")
+    note: str
+    source: str
+    needs_confirm: bool
+    confirmed_at: datetime
+    version: int
+
+
+class StatusOut(BaseModel):
+    """Worked out on read from the person's own dates; nothing here is stored."""
+
+    clocks: list[StatusClock] = Field(description="Soonest end first")
+    checked: date = Field(description="When the rules behind these clocks were last checked")
+    rules_may_have_changed: bool = Field(description="The rules were checked over 90 days ago")
+    note: str
+    unemployment: UnemploymentOut | None = None

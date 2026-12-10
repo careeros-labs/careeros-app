@@ -99,6 +99,22 @@ def test_co_fit_01_each_part_reads_the_facts(facts: dict[str, Any], part: str, s
     assert reasons(PREFS, facts)[part] == status
 
 
+@pytest.mark.parametrize(
+    ("wanted", "stated", "status"),
+    [
+        (["w2"], ["w2_only"], "match"),
+        (["c2c"], ["corp_to_corp_ok"], "match"),
+        (["c2c"], ["no_c2c"], "miss"),
+        (["c2c"], ["w2_only"], "miss"),
+    ],
+)
+def test_co_fit_01_a_posting_s_tax_wording_counts_as_the_term_it_names(
+    wanted: list[str], stated: list[str], status: str
+) -> None:
+    facts = JAVA_FACTS | {"tax_terms": {"value": stated}}
+    assert reasons(PREFS | {"tax_terms": wanted}, facts)["tax_terms"] == status
+
+
 def test_co_fit_01_remote_only_misses_an_onsite_job() -> None:
     prefs = PREFS | {"workplace": "remote_only"}
     assert reasons(prefs, JAVA_FACTS | {"workplace": "onsite"})["workplace"] == "miss"

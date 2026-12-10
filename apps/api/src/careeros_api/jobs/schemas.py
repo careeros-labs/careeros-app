@@ -193,6 +193,33 @@ class RequisitionOut(BaseModel):
     repost_count: int  # times it came back after every copy had closed
 
 
+PassReason = Literal[
+    "not_my_field",
+    "too_junior",
+    "too_senior",
+    "wrong_place",
+    "pay_too_low",
+    "no_c2c",
+    "bad_company",
+    "other",
+]
+MAX_PASS_NOTE = 200
+
+
+class PassIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    reason: PassReason | None = None
+    note: str | None = Field(default=None, max_length=MAX_PASS_NOTE)
+
+
+class PassedOut(BaseModel):
+    """You said this job is not for you. Search and Today hide it from you until you undo."""
+
+    reason: PassReason | None
+    note: str | None
+    at: datetime
+
+
 class FromMailOut(BaseModel):
     """A private job read from the person's own job mail (a vendor requirement or a board alert)."""
 
@@ -202,6 +229,24 @@ class FromMailOut(BaseModel):
     alert_only: bool = Field(
         description="Only from board alert mail: title, company, place and link, nothing more"
     )
+
+
+SAME_OPENING_CAP = 20
+
+
+class OpeningCopyOut(BaseModel):
+    """Another copy of the same opening that you may see, with what it states. Unknown is null."""
+
+    job_id: UUID
+    match: Literal["req", "likely"] = Field(
+        description="req: the same requisition or the same Req ID for the end client (proof);"
+        " likely: only the same title, named end client and duration (a guess, show it as one)"
+    )
+    source_kind: Literal["vendor_mail", "job_board", "company_site"]
+    poster: str | None = Field(description="The vendor's name as its mail gave it, or the company")
+    pay: PayOut | None  # as stated: never converted between hourly and yearly
+    tax_terms: list[TaxTerm]
+    first_seen_at: datetime  # when its mail arrived, or when we first saw the posting
 
 
 class JobCard(BaseModel):
@@ -226,6 +271,7 @@ class JobCard(BaseModel):
     apply_url: str | None
     quality_flags: list[QualityFlagOut]  # high first; empty when there are none
     requisition: RequisitionOut | None = None  # None for a private job
+    passed: PassedOut | None = None  # only ever your own pass
     from_mail: FromMailOut | None = None  # None unless the job came from the person's mail
 
 
@@ -243,12 +289,24 @@ class JobDetail(JobCard):
     source: SourceOut
     activity: ActivityOut
     work_authorization: WorkAuthorizationOut
+    same_opening: list[OpeningCopyOut] = Field(
+        default=[],
+        description="Other copies of this opening (other vendors' mail, the company's own posting),"
+        f" newest first, at most {SAME_OPENING_CAP}. Copies join on a requisition id for the end"
+        " client, a board's proof, or (mail only, match likely) the same title, named end client"
+        " and duration in months.",
+    )
 
 
 class JobSearchOut(BaseModel):
     items: list[JobCard]
     next_cursor: str | None
     approx_total: int
+
+
+class PassedJobsOut(BaseModel):
+    items: list[JobCard]  # the latest pass first
+    next_cursor: str | None
 
 
 # Capture: everything here came from a page the person was reading, so all of it is untrusted.

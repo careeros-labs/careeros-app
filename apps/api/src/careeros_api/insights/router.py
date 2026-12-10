@@ -3,8 +3,8 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Request
 
 from careeros_api.identity import Principal, signed_in
-from careeros_api.insights import service, whatif
-from careeros_api.insights.schemas import InsightsOut, Period, WhatIfOut
+from careeros_api.insights import service, signals, whatif
+from careeros_api.insights.schemas import InsightsOut, Period, SignalOutcomesOut, WhatIfOut
 from careeros_api.platform.errors import ErrorOut
 
 router = APIRouter(
@@ -33,3 +33,16 @@ async def get_what_if(request: Request, who: Annotated[Principal, Depends(signed
     one saved preference were looser: workplace, job type, tax term, level or 10% lower pay. Read
     only: it scores a copy and saves nothing."""
     return await whatif.what_if(request.app.state.pool, request.app.state.kek, who)
+
+
+@router.get("/signals", operation_id="getSignalOutcomes")
+async def get_signal_outcomes(
+    request: Request,
+    who: Annotated[Principal, Depends(signed_in)],
+    days: Period = Period.quarter,
+) -> SignalOutcomesOut:
+    """For each signal a job showed (fit, sponsorship in the posting, who posted it): the replies,
+    interviews and offers that followed the applications you sent. Read only."""
+    return await signals.signal_outcomes(
+        request.app.state.pool, request.app.state.kek, who, int(days)
+    )

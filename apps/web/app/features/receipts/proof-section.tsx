@@ -1,0 +1,157 @@
+import {
+  type ReceiptOut,
+  getDownloadReceiptUrl,
+  getListReceiptsQueryKey,
+  useAddFileReceipt,
+  useAddTextReceipt,
+  useDeleteReceipt,
+  useListReceipts,
+  useSavePostingReceipt,
+} from "@careeros/api-client";
+import { useQueryClient } from "@tanstack/react-query";
+import { type FormEvent, useId, useState } from "react";
+
+import { SecondaryButton } from "../../components/button";
+import { dateText } from "../money/words";
+
+const MAX_FILE = 10_000_000;
+
+function kindText(receipt: ReceiptOut) {
+  if (receipt.kind === "posting") {
+    return receipt.automatic
+      ? "The posting as it was when you applied"
+      : "The posting as it was when you saved it";
+  }
+  if (receipt.kind === "confirmation_text") return "Confirmation you pasted";
+  return receipt.content_type === "application/pdf" ? "PDF you added" : "Screenshot you added";
+}
+
+function ReceiptItem({ applicationId, receipt }: { applicationId: string; receipt: ReceiptOut }) {
+  const queryClient = useQueryClient();
+  const [asking, setAsking] = useState(false);
+  const remove = useDeleteReceipt({
+    mutation: {
+      onSettled: () =>
+        queryClient.invalidateQueries({ queryKey: getListReceiptsQueryKey(applicationId) }),
+    },
+  });
+  return (
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <span>
+        {kindText(receipt)} · {dateText(receipt.happened_at)}
+      </span>
+      <a
+        href={getDownloadReceiptUrl(applicationId, receipt.id)}
+        className="font-medium text-primary underline"
+      >
+        Download
+      </a>
+      {asking ? (
+        <>
+          <button
+            type="button"
+            disabled={remove.isPending}
+            onClick={() => remove.mutate({ applicationId, receiptId: receipt.id })}
+            className="font-medium text-danger underline"
+          >
+            Yes, delete
+          </button>
+          <button type="button" onClick={() => setAsking(false)} className="underline">
+            Keep it
+          </button>
+        </>
+      ) : (
+        <button type="button" onClick={() => setAsking(true)} className="underline">
+          Delete
+        </button>
+      )}
+    </li>
+  );
+}
+
+/** Proof of one application: the posting as it was, a pasted confirmation, a screenshot or PDF. */
+export function ProofSection({ applicationId }: { applicationId: string }) {
+  const id = useId();
+  const queryClient = useQueryClient();
+  const reload = () =>
+    queryClient.invalidateQueries({ queryKey: getListReceiptsQueryKey(applicationId) });
+  const receipts = useListReceipts(applicationId);
+  const [message, setMessage] = useState("");
+  const [text, setText] = useState("");
+  const done = (words: string) => ({
+    onSuccess: () => setMessage(words),
+    onError: () => setMessage("That could not be saved. Try again."),
+    onSettled: reload,
+  });
+  const posting = useSavePostingReceipt({ mutation: done("The posting is kept.") });
+  const pasted = useAddTextReceipt({ mutation: done("The confirmation is kept.") });
+  const file = useAddFileReceipt({ mutation: done("The file is kept.") });
+
+  function saveText(event: FormEvent) {
+    event.preventDefault();
+    if (!text.trim()) return setMessage("Paste the confirmation first.");
+    pasted.mutate({ applicationId, data: { text } }, { onSuccess: () => setText("") });
+  }
+
+  function choose(picked: File | undefined) {
+    if (!picked) return;
+    if (picked.size > MAX_FILE) return setMessage("That file is over 10 MB.");
+    file.mutate({ applicationId, data: { file: picked } });
+  }
+
+  const items = receipts.data?.items ?? [];
+  return (
+    <section aria-labelledby={id} className="flex flex-col gap-3 rounded-2xl bg-soft p-3">
+      <h3 id={id} className="font-semibold">
+        Proof
+      </h3>
+      {receipts.isError ? (
+        <p role="alert">The proof could not be loaded.</p>
+      ) : items.length === 0 ? (
+        <p className="text-muted">
+          Nothing kept yet. The posting is kept when you mark this applied.
+        </p>
+      ) : (
+        <ul aria-label="Proof kept" className="flex flex-col gap-1">
+          {items.map((receipt) => (
+            <ReceiptItem key={receipt.id} applicationId={applicationId} receipt={receipt} />
+          ))}
+        </ul>
+      )}
+      <div>
+        <SecondaryButton
+          disabled={posting.isPending}
+          onClick={() => posting.mutate({ applicationId })}
+        >
+          Save the posting now
+        </SecondaryButton>
+      </div>
+      <form onSubmit={saveText} className="flex flex-col gap-2">
+        <label className="flex flex-col gap-1">
+          Paste the confirmation
+          <textarea
+            value={text}
+            maxLength={20000}
+            onChange={(e) => setText(e.target.value)}
+            rows={3}
+            className="rounded-2xl border border-line-strong bg-surface p-2"
+          />
+        </label>
+        <div>
+          <SecondaryButton type="submit" disabled={pasted.isPending}>
+            Save confirmation
+          </SecondaryButton>
+        </div>
+      </form>
+      <label className="flex flex-col gap-1">
+        Add a screenshot or PDF
+        <input
+          type="file"
+          accept="image/png,image/jpeg,image/webp,application/pdf"
+          onChange={(e) => choose(e.target.files?.[0])}
+        />
+      </label>
+      <output className="text-small">{message}</output>
+    </section>
+  );
+}

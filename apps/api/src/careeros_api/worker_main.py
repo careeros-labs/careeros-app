@@ -1,9 +1,13 @@
 """Background processes.
 
-python -m careeros_api.worker_main worker      # boards, mail, digests, account exports, deletions
+python -m careeros_api.worker_main worker      # boards, mail, digests, account data, tailoring
 python -m careeros_api.worker_main scheduler   # queue all of that when due; one leader at a time
 python -m careeros_api.worker_main add-board https://jobs.lever.co/example --company "Example"
+python -m careeros_api.worker_main add-board https://careers.example.com --company X --careers-site
+python -m careeros_api.worker_main add-board https://careers.example.com/feed --company X --feed
+python -m careeros_api.worker_main add-board https://jobs.example.com --company X --bullhorn
 python -m careeros_api.worker_main add-boards infra/seed/boards.json   # a list of {company, url}
+python -m careeros_api.worker_main export-boards boards.json   # with reader, tier and status
 python -m careeros_api.worker_main read-now    # every board due now (after fact rules change)
 python -m careeros_api.worker_main re-enrich   # stored jobs get the current fact rules
 python -m careeros_api.worker_main encrypt-existing   # seal resumes/work status stored before
@@ -36,6 +40,8 @@ from careeros_api.platform.worker.runner import new_worker_id, work
 from careeros_api.profile.service import encrypt_existing
 from careeros_api.settings import get_settings
 from careeros_api.sources import service
+from careeros_api.tailor import service as tailoring
+from careeros_api.tailor.ai import AnthropicModel
 
 SCHEDULER_EVERY = timedelta(seconds=10)
 LEADER_LEASE = timedelta(seconds=30)
@@ -64,6 +70,12 @@ async def run_worker() -> None:
             re_enrich.TASK_KIND: re_enrich.make_handler(ingest_pool, queue_pool),
             mail_sync.TASK_KIND: sync_mail,
         }
+        if settings.anthropic_api_key is not None:
+            model = AnthropicModel(settings.anthropic_api_key.get_secret_value())
+            kek = crypto.load_kek(settings)
+            handlers[tailoring.TASK_KIND] = tailoring.make_run_tailoring(
+                app_pool, kek, model, settings
+            )
         try:
             await work(queue_pool, handlers)
         finally:
@@ -104,10 +116,21 @@ async def run_scheduler() -> None:
             await asyncio.sleep(SCHEDULER_EVERY.total_seconds())
 
 
-async def run_add_board(url: str, company: str, tier: str) -> None:
+async def run_add_board(url: str, company: str, tier: str, reader: str | None = None) -> None:
     async with make_pool(get_settings().ingest_database_url, max_size=1) as pool:
-        board_id = await service.add_board(pool, url, company, tier)
+        board_id = await service.add_board(pool, url, company, tier, reader)
     sys.stdout.write(f"Board added: {board_id}\n")
+
+
+async def run_export_boards(path: str | None) -> None:
+    async with make_pool(get_settings().ingest_database_url, max_size=1) as pool:
+        pack = await service.export_boards(pool)
+    text = json.dumps(pack, indent=2) + "\n"
+    if path:
+        Path(path).write_text(text)
+        sys.stdout.write(f"Boards written: {len(pack)}\n")
+    else:
+        sys.stdout.write(text)
 
 
 async def run_add_boards(path: str, tier: str) -> None:
@@ -158,7 +181,7 @@ async def run_legal_log_export(since: datetime, until: datetime, as_json: bool) 
     settings = get_settings()
     key = legal_log.load_key(settings)
     async with await psycopg.AsyncConnection.connect(
-        settings.migrate_database_url, autocommit=True
+        settings.migrate_database_url, autocommit=True, options="-c TimeZone=UTC"
     ) as conn:
         await conn.execute("SET ROLE careeros_owner")
         rows = await legal_log.export(conn, key, since, until)
@@ -189,9 +212,36 @@ def main() -> None:
     add.add_argument("url")
     add.add_argument("--company", required=True)
     add.add_argument("--tier", default="normal", choices=sorted(service.READ_EVERY))
-    many = commands.add_parser("add-boards", help="add a JSON list of {company, url} boards")
+    own = add.add_mutually_exclusive_group()
+    own.add_argument(
+        "--careers-site",
+        dest="reader",
+        action="store_const",
+        const="careers_site",
+        help="the company's own https site, by its sitemaps",
+    )
+    own.add_argument(
+        "--feed",
+        dest="reader",
+        action="store_const",
+        const="job_feed",
+        help="the company's own RSS or Atom job feed",
+    )
+    own.add_argument(
+        "--bullhorn",
+        dest="reader",
+        action="store_const",
+        const="bullhorn",
+        help="a staffing firm's Bullhorn career portal",
+    )
+    many = commands.add_parser(
+        "add-boards",
+        help="add a JSON list of {company, url, reader?, tier?, status?} (a board pack)",
+    )
     many.add_argument("path")
     many.add_argument("--tier", default="normal", choices=sorted(service.READ_EVERY))
+    pack = commands.add_parser("export-boards", help="write every board as a JSON board pack")
+    pack.add_argument("path", nargs="?", help="file to write; standard output when left out")
     commands.add_parser("read-now", help="make every active board due now")
     commands.add_parser("re-enrich", help="give stored jobs the current fact rules")
     commands.add_parser("encrypt-existing", help="seal resumes and work status stored in plain")
@@ -209,6 +259,8 @@ def main() -> None:
         asyncio.run(run_scheduler())
     elif args.command == "add-boards":
         asyncio.run(run_add_boards(args.path, args.tier))
+    elif args.command == "export-boards":
+        asyncio.run(run_export_boards(args.path))
     elif args.command == "read-now":
         asyncio.run(run_read_now())
     elif args.command == "re-enrich":
@@ -220,7 +272,7 @@ def main() -> None:
     elif args.command == "legal-log-export":
         asyncio.run(run_legal_log_export(args.since, args.until, args.json))
     else:
-        asyncio.run(run_add_board(args.url, args.company, args.tier))
+        asyncio.run(run_add_board(args.url, args.company, args.tier, args.reader))
 
 
 if __name__ == "__main__":
