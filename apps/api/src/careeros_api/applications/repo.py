@@ -19,7 +19,11 @@ _COLUMNS = sql.SQL(
     " j.id AS job_id, j.title AS job_title,"
     # A captured job has no shared company; it shows the name its page gave.
     " coalesce(c.name, f.facts->'company_as_given'->>'value') AS company_name,"
-    " f.facts->'workplace'->>'value' AS job_workplace"
+    " f.facts->'workplace'->>'value' AS job_workplace,"
+    # The soonest round still ahead, and all rounds; both use the (application_id, ...) index.
+    " (SELECT min(r.starts_at) FROM interview_rounds r"
+    "  WHERE r.application_id = a.id AND r.starts_at > now()) AS next_round_at,"
+    " (SELECT count(*) FROM interview_rounds r WHERE r.application_id = a.id) AS round_count"
 )
 _FROM = sql.SQL(
     "FROM applications a JOIN jobs j ON j.id = a.job_id"

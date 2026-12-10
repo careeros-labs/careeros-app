@@ -329,6 +329,8 @@ def _out(row: dict[str, Any]) -> ApplicationOut:
         version=row["version"],
         tags=row["tags"],
         archived_at=row["archived_at"],
+        next_round_at=row["next_round_at"],
+        round_count=row["round_count"],
         job=ApplicationJobOut(
             id=row["job_id"],
             title=row["job_title"],

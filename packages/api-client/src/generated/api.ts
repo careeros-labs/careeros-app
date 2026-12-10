@@ -263,6 +263,10 @@ export interface ApplicationOut {
   created_at: string;
   id: string;
   job: ApplicationJobOut;
+  /** When the soonest interview round still ahead starts */
+  next_round_at?: string | null;
+  /** All interview rounds, past and ahead */
+  round_count?: number;
   stage: ApplicationOutStage;
   stage_changed_at: string;
   tags: string[];

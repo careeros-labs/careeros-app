@@ -701,6 +701,25 @@
           "job": {
             "$ref": "#/components/schemas/ApplicationJobOut"
           },
+          "next_round_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the soonest interview round still ahead starts",
+            "title": "Next Round At"
+          },
+          "round_count": {
+            "default": 0,
+            "description": "All interview rounds, past and ahead",
+            "title": "Round Count",
+            "type": "integer"
+          },
           "stage": {
             "enum": [
               "saved",

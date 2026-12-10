@@ -50,6 +50,10 @@ class ApplicationOut(BaseModel):
     tags: list[str]
     archived_at: datetime | None
     job: ApplicationJobOut
+    next_round_at: datetime | None = Field(
+        default=None, description="When the soonest interview round still ahead starts"
+    )
+    round_count: int = Field(default=0, description="All interview rounds, past and ahead")
 
 
 class ApplicationListOut(BaseModel):
