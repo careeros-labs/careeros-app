@@ -28,7 +28,7 @@ from careeros_api.jobs import repo as jobs_repo
 from careeros_api.jobs.schemas import RawJob
 from careeros_api.mail import service, sync
 from careeros_api.mailjobs import Message, jobs_from_mail
-from careeros_api.platform import crypto
+from careeros_api.platform import crypto, limits
 from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.worker import queue
 from careeros_api.platform.worker.queue import Task
@@ -798,8 +798,10 @@ async def test_co_mail_scheduler_queues_due_mailboxes_and_sync_now(
 
 
 def test_co_mail_sync_now_needs_a_mailbox_and_is_limited_to_one_a_minute(
-    world: World, gmail: FakeGmail, admin_db: str
+    world: World, gmail: FakeGmail, admin_db: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    # A day-long window, so a slow machine never puts the two calls in two different minutes.
+    monkeypatch.setattr(limits, "MINUTE", 86_400)
     email = f"sync-{secrets.token_hex(4)}@example.com"
     with signed_in_client(email, limit_mail_sync_per_user=1) as client:
         first = client.post("/api/v1/mail/sync")

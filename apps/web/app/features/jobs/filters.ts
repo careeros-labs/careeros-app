@@ -15,6 +15,8 @@ const KEYS = [
   "tax_terms",
   "level",
   "posted_within",
+  "min_rate",
+  "min_rate_unit",
   "watched",
   ...([
     "sponsors_visa",
@@ -66,9 +68,18 @@ function known<T extends string>(url: URLSearchParams, key: string, allowed: Rec
   return values.length > 0 ? values : undefined;
 }
 
+/** "$70/hr" or "$145,600/yr". */
+export function rateText(rate: number | string, unit?: string): string {
+  return `$${Number(rate).toLocaleString("en-US")}/${unit === "year" ? "yr" : "hr"}`;
+}
+
 export function readFilters(url: URLSearchParams): JobFilters {
   const days = url.get("posted_within");
+  const rate = Number(url.get("min_rate"));
+  const minRate = Number.isFinite(rate) && rate > 0 && rate < 1e7 ? rate : undefined;
   return {
+    min_rate: minRate,
+    min_rate_unit: url.get("min_rate_unit") === "year" ? "year" : undefined,
     q: text(url, "q", MAX_Q),
     location: text(url, "location", MAX_LOCATION),
     workplace: known(url, "workplace", WORKPLACE_LABELS),
@@ -99,8 +110,8 @@ export function toggleValue<T>(list: T[] | null | undefined, value: T): T[] {
   return list?.includes(value) ? list.filter((v) => v !== value) : [...(list ?? []), value];
 }
 
-/** The sort is not a filter: it hides nothing. */
-export function hasFilters({ sort: _sort, ...filters }: JobFilters): boolean {
+/** The sort and the pay unit alone are not filters: they hide nothing. */
+export function hasFilters({ sort: _sort, min_rate_unit: _unit, ...filters }: JobFilters): boolean {
   return Object.values(filters).some((v) => (Array.isArray(v) ? v.length > 0 : v != null));
 }
 

@@ -143,6 +143,7 @@ export function JobsPage() {
           selected={split ? selected : null}
           jobHref={jobHref}
           onPick={() => (focusRef.current = true)}
+          onShowBelow={() => change({ min_rate: undefined, min_rate_unit: undefined })}
           onClear={() => setUrl(writeFilters({ sort: filters.sort }, url))}
         />
         {split && (
