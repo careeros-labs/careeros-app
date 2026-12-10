@@ -4,6 +4,7 @@ Worked out on each request from the person's own debrief; nothing is scheduled, 
 sent: the person sends every note themselves. Weekends are skipped; holidays are not.
 """
 
+import re
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 
@@ -54,10 +55,20 @@ def nudges(one: RoundOut, now: datetime) -> list[Nudge]:
     return found
 
 
+def _greet(interviewer: str | None, with_whom: str | None) -> str | None:
+    """The interviewer the person wrote down (without a bracket or contact part), else the first
+    name of `with_whom`: "Sam Lee (Example Staffing)" greets "Sam", never the firm."""
+    for text, first_only in ((interviewer, False), (with_whom, True)):
+        name = re.split(r"[(,]", text or "")[0].strip()
+        if name:
+            return name.split()[0] if first_only else name
+    return None
+
+
 def draft(one: RoundOut, job: ApplicationJobOut, nudge: Nudge) -> RoundDraft:
     """Only what the person wrote down: their interviewer, the job, the topic."""
     debrief = one.debrief
-    name = (debrief.interviewer if debrief else None) or one.with_whom
+    name = _greet(debrief.interviewer if debrief else None, one.with_whom)
     topic = debrief.topic if debrief else None
     said = render(
         "ROUND_THANK_YOU" if nudge.kind == "thank_you" else "ROUND_FOLLOW_UP",

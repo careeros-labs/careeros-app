@@ -7,7 +7,8 @@ from uuid import uuid4
 import pytest
 from psycopg_pool import AsyncConnectionPool
 
-from careeros_api.interviews.after import add_business_days, nudges
+from careeros_api.applications import ApplicationJobOut
+from careeros_api.interviews.after import Nudge, add_business_days, draft, nudges
 from careeros_api.interviews.schemas import Debrief, RoundOut
 from tests.conftest import World
 from tests.interviews.test_debrief_checklist import past_round
@@ -44,6 +45,22 @@ def a_round(debrief: Debrief | None = None, outcome: str = "pending") -> RoundOu
 
 def kinds(one: RoundOut, now: datetime) -> list[tuple[str, date]]:
     return [(n.kind, n.due_on) for n in nudges(one, now)]
+
+
+def greeting(with_whom: str | None, interviewer: str | None = None) -> str:
+    one = a_round(Debrief(interviewer=interviewer)).model_copy(update={"with_whom": with_whom})
+    job = ApplicationJobOut(id=uuid4(), title="Data Engineer", company_name="Acme", workplace=None)
+    return draft(one, job, Nudge("thank_you", date(2027, 3, 2))).body.split("\n")[0]
+
+
+def test_co_int_08_the_greeting_names_the_person_not_their_firm() -> None:
+    assert greeting("Sam Lee (Example Staffing)") == "Hello Sam,"
+    assert greeting("Priya, Example Staffing") == "Hello Priya,"
+    assert greeting("(panel)") == "Hello,"
+    assert greeting(None) == "Hello,"
+    # the interviewer the person wrote down wins, minus any bracket or contact part
+    assert greeting("Sam Lee (Example Staffing)", "Priya Rao") == "Hello Priya Rao,"
+    assert greeting(None, "Priya Rao (Acme), priya@example.com") == "Hello Priya Rao,"
 
 
 def test_co_int_08_business_days_skip_weekends() -> None:
