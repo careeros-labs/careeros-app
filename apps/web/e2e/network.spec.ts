@@ -25,7 +25,7 @@ test("Ravi logs an RTR, and a second vendor for the same opening is stopped with
   await expectNoSeriousAccessibilityProblems(page);
 
   await logRtr(page, "Meera Tech");
-  const notice = page.getByRole("alertdialog", { name: "Another vendor holds this job" });
+  const notice = page.getByRole("alertdialog", { name: "Maybe the same job" });
   await expect(notice).toBeVisible();
   await expect(notice.getByText("Arjun Staffing", { exact: true })).toBeVisible();
   await expectNoSeriousAccessibilityProblems(page);
@@ -36,7 +36,7 @@ test("Ravi logs an RTR, and a second vendor for the same opening is stopped with
 
   await page.getByRole("button", { name: "Vendors" }).click();
   const vendor = page.getByRole("article", { name: "Arjun Staffing" });
-  await expect(vendor.getByText("1 RTR · 1 active")).toBeVisible();
+  await expect(vendor.getByText(/^Open RTRs: 1 · last RTR /)).toBeVisible();
   await expectNoSeriousAccessibilityProblems(page);
 });
 
@@ -54,4 +54,51 @@ test("Ravi compares a C2C rate across bench weeks", async ({ page }) => {
   await expectNoSeriousAccessibilityProblems(page);
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
+});
+
+test("Ravi checks his runway and whether to wait two months for $10/hour more", async ({
+  page,
+}) => {
+  await page.goto("/network");
+  await page.getByRole("button", { name: "Take now or wait?" }).click();
+  const dialog = page.getByRole("dialog", { name: "Take now or wait?" });
+  await dialog.getByLabel("Savings, in $").fill("30000");
+  await dialog.getByLabel("Costs a month, in $").fill("5000");
+  await dialog
+    .getByRole("group", { name: "Offer A" })
+    .getByLabel("Pay", { exact: true })
+    .fill("65");
+  await dialog
+    .getByRole("group", { name: "Offer B" })
+    .getByLabel("Pay", { exact: true })
+    .fill("75");
+  await dialog.getByRole("button", { name: "Compare", exact: true }).click();
+
+  await expect(dialog.getByText(/you have 6 months/)).toBeVisible();
+  await expect(dialog.getByRole("region", { name: "Offer B" })).toContainText("$20,000 left");
+  await expect(dialog.getByText(/Offer B draws level by month/)).toBeVisible();
+  await expectNoSeriousAccessibilityProblems(page);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+});
+
+test("F3.1: on a 390x844 phone the first vendor starts within 250 px of the top", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/network");
+  await page.getByRole("button", { name: "Add a vendor" }).click();
+  const form = page.getByRole("form", { name: "Add a vendor" });
+  await form.getByLabel("Name").fill("Arjun Staffing");
+  await form.getByRole("button", { name: "Save vendor" }).click();
+  const row = page.getByRole("article", { name: "Arjun Staffing" });
+  await expect(row).toBeVisible();
+  // Measured from the top of the screen, shell bar included (research/10).
+  expect((await row.boundingBox())!.y).toBeLessThanOrEqual(250);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  for (const tab of ["Vendors", "RTR"]) {
+    // A thumb taps these often: 44 px (WCAG 2.5.5).
+    const box = await page.getByRole("button", { name: tab, exact: true }).boundingBox();
+    expect(box!.height).toBeGreaterThanOrEqual(44);
+  }
 });

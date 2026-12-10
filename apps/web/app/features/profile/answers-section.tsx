@@ -221,7 +221,7 @@ function AnswerForm({ profileId, saved, onSaved, onCancel }: FormProps) {
       <div className="flex flex-wrap items-center gap-3">
         <PrimaryButton
           type="submit"
-          disabled={put.isPending}
+          busy={put.isPending}
           aria-label={saved ? `Save answer: ${question}` : undefined}
         >
           {put.isPending ? "Saving…" : saved ? "Save" : "Save answer"}
@@ -274,7 +274,7 @@ function AnswerRow({
         </SecondaryButton>
         <SecondaryButton
           aria-label={`Delete answer: ${question}`}
-          disabled={remove.isPending}
+          busy={remove.isPending}
           onClick={() => {
             if (window.confirm(`Delete your answer to "${question}"? Earlier versions go too.`))
               remove.mutate({ profileId, key: saved.key });

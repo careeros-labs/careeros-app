@@ -3,6 +3,7 @@ import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
 
 import { makeContract, makeOffer, moneyApi } from "../../mocks/money";
+import { makeSavedSearch } from "../../mocks/saved-searches";
 import { renderScreens, server } from "../../mocks/test-server";
 import { MoneyPage } from "./money-page";
 
@@ -19,6 +20,22 @@ function api(start = [bank, shop]) {
   const fake = moneyApi(start);
   server.use(...fake.handlers);
   return fake;
+}
+
+/** One saved search that sends alerts (with Fast lane); records each change to it. */
+function loudSearch() {
+  let search = makeSavedSearch({ id: "s1", notify: true, fast_lane: true });
+  const patched: unknown[] = [];
+  server.use(
+    http.get("/api/v1/saved-searches", () => HttpResponse.json([search])),
+    http.patch("/api/v1/saved-searches/s1", async ({ request }) => {
+      const body = (await request.json()) as Record<string, boolean>;
+      patched.push(body);
+      search = { ...search, ...body };
+      return HttpResponse.json(search);
+    }),
+  );
+  return patched;
 }
 
 function open(path = "/money") {
@@ -68,7 +85,24 @@ describe("Offers", () => {
     const bankRow = within(table).getByRole("row", { name: /Example Bank/ });
     expect(within(bankRow).getByText("Below your rate floor")).toBeTruthy();
     expect(within(table).getAllByText(/\$/).length).toBeGreaterThan(0);
-    expect(within(table.parentElement as HTMLElement).getByText(/not tax advice/i)).toBeTruthy();
+    expect(table.nextElementSibling?.textContent).toMatch(/not tax advice/i);
+  });
+
+  it("opens Take now or wait with the 2 compared offers filled in", async () => {
+    api();
+    open();
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Compare Example Bank" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Compare Example Shop" }));
+    fireEvent.click(screen.getByRole("button", { name: "Compare 2 offers" }));
+
+    fireEvent.click(await screen.findByRole("button", { name: "Take these 2 now or wait?" }));
+
+    const dialog = screen.getByRole("dialog", { name: "Take now or wait?" });
+    const a = within(dialog).getByRole("group", { name: "Offer A" });
+    const b = within(dialog).getByRole("group", { name: "Offer B" });
+    expect(within(a).getByLabelText<HTMLInputElement>("Pay").value).toBe("85.00");
+    expect(within(a).getByLabelText<HTMLSelectElement>("Pay type").value).toBe("c2c");
+    expect(within(b).getByLabelText<HTMLInputElement>("Pay").value).toBe("95.00");
   });
 
   it("lets at most 4 offers be compared", async () => {
@@ -109,6 +143,40 @@ describe("Offers", () => {
     await waitFor(() => expect(fake.undone).toEqual([bank.id]));
     const acceptButton = await within(again).findByRole("button", { name: "Accept" });
     await waitFor(() => expect(document.activeElement).toBe(acceptButton));
+  });
+
+  it("offers to go quiet only right after an Accept, never on a later visit", async () => {
+    api([bank]);
+    const patched = loudSearch();
+    const first = open();
+    const card = await screen.findByRole("article", { name: "Example Bank" });
+    fireEvent.click(within(card).getByRole("button", { name: "Accept" }));
+    expect(await within(card).findByRole("button", { name: "Go quiet" })).toBeTruthy();
+
+    first.unmount();
+    open();
+    const later = await screen.findByRole("article", { name: "Example Bank" });
+    expect(await within(later).findByText("Accepted. Contract made.")).toBeTruthy();
+    expect(within(later).queryByRole("button", { name: "Go quiet" })).toBeNull();
+    expect(patched).toEqual([]);
+  });
+
+  it("keeps the way back to alerts after the Accept is undone", async () => {
+    api([bank]);
+    const patched = loudSearch();
+    open();
+    const card = await screen.findByRole("article", { name: "Example Bank" });
+    fireEvent.click(within(card).getByRole("button", { name: "Accept" }));
+    fireEvent.click(await within(card).findByRole("button", { name: "Go quiet" }));
+    await within(card).findByRole("button", { name: "Turn alerts back on" });
+    fireEvent.click(within(card).getByRole("button", { name: "Undo" }));
+    await within(card).findByRole("button", { name: "Accept" });
+
+    fireEvent.click(within(card).getByRole("button", { name: "Turn alerts back on" }));
+
+    await waitFor(() =>
+      expect(patched).toEqual([{ notify: false }, { notify: true, fast_lane: true }]),
+    );
   });
 
   it("shows no Undo once the 30 minutes have passed, and says so if it was too late", async () => {

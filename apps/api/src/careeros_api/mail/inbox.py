@@ -1,16 +1,17 @@
 """The job-mail inbox: keep a mail with its signals and its application, suggest what it means,
 and let the person confirm or dismiss each suggestion.
 
-Nothing moves on its own: a rejection, interview, offer or assessment mail only suggests a stage
-move, and an interview invite only suggests a round. Confirming a move goes through the
-tracker's change_stage (the person is the actor; the If-Match version as on the tracker) and the
-timeline row names the mail it came from. Mail text is untrusted: only a vendor
+A rejection, interview, offer or assessment mail suggests a stage move, and an interview invite
+suggests a round. Only when the person turned on "move stages automatically" does a sure, forward
+move happen during sync (signals.moves_on_its_own), with a reason and an Undo. Confirming a move
+goes through the tracker's change_stage (the person is the actor; the If-Match version as on the
+tracker) and the timeline row names the mail it came from. Mail text is untrusted: only a vendor
 requirement's text is stored (sealed); any other mail is read again from Gmail when opened, and
 it is returned as plain text only.
 """
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID, uuid7
@@ -20,9 +21,16 @@ from psycopg import AsyncConnection
 from psycopg_pool import AsyncConnectionPool
 
 from careeros_api import mailrules
-from careeros_api.applications import applications_by_id, change_stage
-from careeros_api.identity import Principal
+from careeros_api.applications import (
+    application_owner,
+    applications_by_id,
+    change_stage,
+    on_applied,
+)
+from careeros_api.identity import Principal, account_of
 from careeros_api.interviews import RoundIn, add_round
+from careeros_api.jobs.schemas import TextFact
+from careeros_api.jobs.service import pay_out, tax_terms_fact
 from careeros_api.mail import repo, signals
 from careeros_api.mail.reader import (
     Fetched,
@@ -32,13 +40,19 @@ from careeros_api.mail.reader import (
     ReconnectNeededError,
     access_token,
 )
+from careeros_api.mail.replies import ReplyFacts, reply_draft
 from careeros_api.mail.repo import Scope
 from careeros_api.mail.schemas import (
+    DraftRtrHolder,
     InterviewProposalOut,
+    MailDraftHint,
+    MailDraftOut,
     MailMessageDetailOut,
     MailMessageListOut,
     MailMessageOut,
+    MailMoveOut,
     MailSuggestionOut,
+    MailUnderstoodOut,
 )
 from careeros_api.mailjobs import MailJob
 from careeros_api.mailrules import ITEM_NAMES, InterviewProposal
@@ -47,6 +61,7 @@ from careeros_api.platform.crypto import Kek
 from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.errors import (
     ConflictError,
+    DraftNotAllowedError,
     InvalidVersionError,
     MailGoneError,
     MailNotConnectedError,
@@ -57,6 +72,9 @@ from careeros_api.platform.errors import (
     UpstreamUnavailableError,
 )
 from careeros_api.platform.pagination import read_cursor, write_cursor
+from careeros_api.profile import default_preferences
+from careeros_api.profile.schemas import Preferences
+from careeros_api.rtr import service as rtr_service
 from careeros_api.settings import Settings
 
 MAX_LINK_QUESTIONS = 3
@@ -77,6 +95,7 @@ async def keep(conn: AsyncConnection, kek: Kek, who: Scope, kept: Kept) -> None:
         if kept.mail.thread_id
         else None
     )
+    by_thread = linked is not None
     maybe: list[UUID] = []
     if linked is None:
         found = signals.matching(await repo.candidates(conn, who), kept.mail.rules)
@@ -84,14 +103,57 @@ async def keep(conn: AsyncConnection, kek: Kek, who: Scope, kept: Kept) -> None:
     mail_id = await repo.keep(conn, kek, who, kept.mail, kept.jobs, kept.signals, linked)
     if mail_id is None:
         return
-    if linked is not None:
+    # Words alone are not sure enough: only a thread already linked may move on its own.
+    if linked is not None and not (
+        by_thread and await _move_on_its_own(conn, who, mail_id, kept, linked)
+    ):
         direction: signals.MailDirection = "sent" if kept.mail.sent else "received"
-        await _suggest_stage(conn, who, mail_id, (kept.signals.category, direction), linked)
+        sort = (kept.signals.category, direction)
+        await _suggest_stage(conn, who, mail_id, sort, linked, kept.signals.vendor_submission)
     for application_id in maybe[:MAX_LINK_QUESTIONS]:
         values = {"id": uuid7(), "mail_id": mail_id, "kind": "link"}
         await repo.add_suggestion(conn, who, values | {"application_id": application_id})
     if kept.signals.interview is not None:
         await _suggest_round(conn, kek, who, mail_id, kept.signals.interview)
+
+
+async def _move_on_its_own(
+    conn: AsyncConnection,
+    who: Scope,
+    mail_id: UUID,
+    kept: Kept,
+    application_id: UUID,
+) -> bool:
+    """With "move stages automatically" on and a sender with no warnings: a sure, forward move,
+    by the system, on the timeline. False leaves it to a suggestion. A move already waiting for
+    the person, or an interview earlier in the thread, makes it unsure: a wrong automatic
+    rejection would hide a live job; so does a rejection before the person's warm-up is done."""
+    found = kept.signals
+    # Any flag holds the move, a weak one too: a weak flag alone still allows a reply draft (the
+    # person reads and sends it), but a stage moves by itself only for a clean sender.
+    if found.sender_flags or found.mailing or not await repo.auto_move(conn, who.user_id):
+        return False
+    if found.category == "rejection" and (
+        await repo.confirmed_rejections(conn, who) < signals.WARMUP_REJECTIONS
+    ):
+        return False
+    if await repo.unsure(conn, who, application_id, kept.mail.thread_id or "", mail_id):
+        return False
+    app = (await applications_by_id(conn, who.workspace_id, [application_id])).get(application_id)
+    target = (
+        signals.moves_on_its_own(app.stage, found.category, found.vendor_submission)
+        if app
+        else None
+    )
+    if app is None or target is None:
+        return False
+    data = {"mail_id": str(mail_id), "category": found.category}
+    result = await change_stage(
+        conn, who.workspace_id, application_id, app.version, target, data=data, actor="system"
+    )
+    if result == "changed" and target == "applied":
+        await on_applied(conn, who.workspace_id, who.user_id, application_id)
+    return result == "changed"
 
 
 async def _suggest_stage(
@@ -100,10 +162,11 @@ async def _suggest_stage(
     mail_id: UUID,
     sort: tuple[str, signals.MailDirection],
     application_id: UUID,
+    vendor_submission: bool = False,
 ) -> None:
     """sort: the mail's category and direction."""
     current = await repo.application_stage(conn, who.workspace_id, application_id)
-    stage = signals.stage_for(*sort, current)
+    stage = signals.stage_for(*sort, current, vendor_submission)
     if stage is None:
         return
     values = {"id": uuid7(), "mail_id": mail_id, "kind": "stage", "proposed_stage": stage}
@@ -158,10 +221,103 @@ async def message(
     who: Principal,
     mail_id: UUID,
 ) -> MailMessageDetailOut:
-    """One mail as plain text: a vendor requirement from its sealed text, any other mail read
-    again from Gmail now and never stored. Raises MailNotConnectedError (no mailbox, or Google
-    refused it: then it is marked as needing a reconnect), MailPausedError, MailGoneError (no
-    longer in Gmail) or UpstreamUnavailableError (Gmail failed or is busy)."""
+    """One mail as plain text; an interview mail whose time is unclear also says why."""
+    out, _, mail = await _read(pool, kek, google, who, mail_id)
+    unclear = None
+    if out.category == "interview":
+        proposal, why = mailrules.propose_interview(mail)
+        unclear = why[:200] if proposal is None else None
+    return MailMessageDetailOut(
+        **out.model_dump(), body=mailrules.visible_text(mail), interview_unclear=unclear
+    )
+
+
+async def draft(
+    pool: AsyncConnectionPool,
+    kek: Kek,
+    google: Google,
+    who: Principal,
+    mail_id: UUID,
+    interested: bool,
+) -> MailDraftOut:
+    """A reply the person copies, built from the mail rules and what the person saved; nothing
+    is stored or sent. The mail is read again now and the rules decide on that text: raises
+    DraftNotAllowedError with the plain reason, and the errors of message()."""
+    _, row, mail = await _read(pool, kek, google, who, mail_id)
+    allowed, reason = mailrules.may_draft(mail)
+    # A vendor mail kept only its address: the flags read at sync saw its full sender. A weak
+    # flag alone is only a note and leaves the draft (mailrules/senders.py).
+    if allowed and (strong := signals.strong(row["sender_flags"])):
+        allowed, reason = False, f"Check the sender first: {signals.warnings(strong)[0]}"
+    if not allowed:
+        raise DraftNotAllowedError(reason=reason)
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        job = await repo.reply_job(conn, _scope(who), row["provider_id"], row["application_id"])
+        prefs = Preferences.model_validate(
+            await default_preferences(conn, kek, who.workspace_id) or {}
+        )
+        _, name = await account_of(conn, who.user_id)
+        holders = await _rtr_holders(conn, who, job)
+    found = reply_draft(replace(_reply_facts(row, mail, job, prefs, name), interested=interested))
+    hints = [MailDraftHint(field=h.field, text=h.text) for h in found.hints]
+    return MailDraftOut(text=found.text, used=found.used, hints=hints, rtr_holders=holders)
+
+
+async def _rtr_holders(
+    conn: AsyncConnection, who: Principal, job: dict[str, Any] | None
+) -> list[DraftRtrHolder]:
+    """CO-RTR-02: the RTRs already given for the job this mail is about, shown before replying."""
+    if job is None:
+        return []
+    # A vendor mail's job holds the end client it names as its company; for an agency posting the
+    # likeness check reads the posting's own "End client:" line, so the company is only a hint.
+    found = await rtr_service.holders_for_job(
+        conn, who.workspace_id, job["id"], job["title"], job["company"]
+    )
+    return [
+        DraftRtrHolder(
+            vendor=r["vendor"],
+            end_client=r["end_client"],
+            signed_at=r["signed_at"],
+            sure=how == "block",
+        )
+        for r, how in found
+    ]
+
+
+def _reply_facts(
+    row: dict[str, Any],
+    mail: mailrules.Message,
+    job: dict[str, Any] | None,
+    prefs: Preferences,
+    name: str | None,
+) -> ReplyFacts:
+    facts: dict[str, Any] = (job or {}).get("facts") or {}
+    terms = facts.get("tax_terms", {}).get("value")
+    full_time = facts.get("employment_type", {}).get("value") == "full_time"
+    category = mailrules.classify(mail).category
+    vendor = row["kind"] == "vendor_requirement" or category == "vendor_requirement"
+    return ReplyFacts(
+        kind="vendor" if vendor else "interview" if category == "interview" else "outreach",
+        interested=True,
+        mail_text=mailrules.unquoted(mailrules.visible_text(mail)),
+        title=job["title"] if job else None,
+        end_client=job["company"] if job else None,
+        job_states_rate=facts.get("pay", {}).get("value", "unknown") != "unknown",
+        job_terms=(*(terms if isinstance(terms, list) else []), *(["full_time"] * full_time)),
+        floors=tuple(prefs.rate_floors),
+        work_status=prefs.work_status if prefs.work_status_consent else None,
+        name=name,
+    )
+
+
+async def _read(
+    pool: AsyncConnectionPool, kek: Kek, google: Google, who: Principal, mail_id: UUID
+) -> tuple[MailMessageOut, dict[str, Any], mailrules.Message]:
+    """A vendor requirement from its sealed text, any other mail read again from Gmail now and
+    never stored. Raises MailNotConnectedError (no mailbox, or Google refused it: then it is
+    marked as needing a reconnect), MailPausedError, MailGoneError (no longer in Gmail) or
+    UpstreamUnavailableError (Gmail failed or is busy)."""
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         out, row = await _one(conn, kek, who, mail_id)
         if row["body_enc"]:
@@ -169,12 +325,12 @@ async def message(
             body = repo.unseal(
                 dek, row["body_enc"], _scope(who), "mail_messages", "body_enc", mail_id
             )
-            return MailMessageDetailOut(**out.model_dump(), body=body)
+            mail = mailrules.Message(row["from_address"], row["subject"], body)
+            return out, row, mail
         mailbox = await repo.account(conn, kek, _scope(who))
         if mailbox is None:
             raise MailPausedError if await repo.paused(conn, _scope(who)) else MailNotConnectedError
-    body = await _from_gmail(pool, google, who, mailbox.refresh_token, row["provider_id"])
-    return MailMessageDetailOut(**out.model_dump(), body=body)
+    return out, row, await _from_gmail(pool, google, who, mailbox.refresh_token, row["provider_id"])
 
 
 @dataclass(frozen=True)
@@ -189,7 +345,7 @@ async def _no_wait(_: float) -> None:
 
 async def _from_gmail(
     pool: AsyncConnectionPool, google: Google, who: Principal, token: str, provider_id: str
-) -> str:
+) -> mailrules.Message:
     """No transaction is open during these calls."""
     try:
         gmail = Gmail(
@@ -205,7 +361,7 @@ async def _from_gmail(
         raise UpstreamUnavailableError from None
     if fetched is None:
         raise MailGoneError
-    return mailrules.visible_text(fetched.rules)
+    return fetched.rules
 
 
 async def confirm(
@@ -243,6 +399,32 @@ async def _apply(
     if mail is not None:
         sort = (mail["category"], mail["direction"])
         await _suggest_stage(conn, _scope(who), mail_id, sort, application_id)
+
+
+async def link(
+    pool: AsyncConnectionPool,
+    kek: Kek,
+    who: Principal,
+    mail_id: UUID,
+    application_id: UUID | None,
+) -> MailMessageOut:
+    """The person's own pick: links the mail to one of their own applications (as a confirmed
+    link question does, with the move it may suggest), or unlinks it with None. Another person's
+    application is NotFoundError, as is a mail that is not theirs."""
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        mail = await repo.one(conn, _scope(who), mail_id)
+        if mail is None:
+            raise NotFoundError
+        # Same rule as the matcher: only the mail owner's own applications, never a member's.
+        if application_id is not None and (
+            await application_owner(conn, who.workspace_id, application_id) != who.user_id
+        ):
+            raise NotFoundError
+        await repo.link(conn, _scope(who), mail_id, application_id)
+        if application_id is not None:
+            sort = (mail["category"], mail["direction"])
+            await _suggest_stage(conn, _scope(who), mail_id, sort, application_id)
+        return (await _one(conn, kek, who, mail_id))[0]
 
 
 async def dismiss(
@@ -285,6 +467,30 @@ async def _move(
         raise ConflictError
 
 
+async def undo_move(
+    pool: AsyncConnectionPool, kek: Kek, who: Principal, event_id: UUID, version: int | None
+) -> MailMessageOut:
+    """Puts the application back where it was before a move by mail; the person is the actor
+    and nothing is sent anywhere. The mail suggests nothing more."""
+    if version is None:
+        raise InvalidVersionError
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        found = await repo.move(conn, _scope(who), event_id)
+        if found is None:
+            raise NotFoundError
+        result = await change_stage(
+            conn,
+            who.workspace_id,
+            found["application_id"],
+            version,
+            found["from_stage"],
+            data={"mail_id": str(found["mail_id"]), "undo_of": str(event_id)},
+        )
+        if result == "stale":
+            raise ConflictError
+        return (await _one(conn, kek, who, found["mail_id"]))[0]
+
+
 def _round_form(proposal: InterviewProposalOut) -> RoundIn:
     return RoundIn(
         round_type="other",
@@ -322,6 +528,7 @@ async def _outs(
     conn: AsyncConnection, kek: Kek, who: Principal, rows: list[dict[str, Any]]
 ) -> list[MailMessageOut]:
     found = await repo.open_suggestions(conn, _scope(who), [r["id"] for r in rows])
+    moved = {m["mail_id"]: m for m in await repo.moves(conn, _scope(who), [r["id"] for r in rows])}
     wanted = {r["application_id"] for r in [*rows, *found] if r["application_id"]}
     apps = await applications_by_id(conn, who.workspace_id, list(wanted))
     by_mail: dict[UUID, list[MailSuggestionOut]] = {}
@@ -350,9 +557,27 @@ async def _outs(
             document_mention=ITEM_NAMES.get(r["document_item"] or ""),
             application=apps.get(r["application_id"]) if r["application_id"] else None,
             suggestions=by_mail.get(r["id"], []),
+            moved=MailMoveOut.model_validate(moved[r["id"]]) if r["id"] in moved else None,
+            understood=_understood(r["vendor_facts"]),
         )
         for r in rows
     ]
+
+
+def _understood(facts: dict[str, Any] | None) -> MailUnderstoodOut | None:
+    if not facts:
+        return None
+    client = facts.get("company_as_given")
+    end_client = (
+        TextFact(value=client.get("value"), quote=client.get("quote"))
+        if isinstance(client, dict) and client.get("value")
+        else None
+    )
+    return MailUnderstoodOut(
+        tax_terms=tax_terms_fact(facts.get("tax_terms")),
+        pay=pay_out(facts.get("pay")),
+        end_client=end_client,
+    )
 
 
 def _scope(who: Principal) -> Scope:

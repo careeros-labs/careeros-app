@@ -3,35 +3,47 @@ import {
   useCancelAccountDeletion,
   useDeleteAccount,
   useGetAccountDeletion,
+  useGetDataCounts,
 } from "@careeros/api-client";
 import { useQueryClient } from "@tanstack/react-query";
 import { type RefObject, useId, useRef } from "react";
 
 import { PrimaryButton, SecondaryButton } from "../../components/button";
+import { countsText } from "../../lib/data-counts";
+import { useFocusLater } from "../../lib/focus-later";
 import { errorCode } from "./query-client";
 import { SignInAgain } from "./sign-in-again";
 
 const day = new Intl.DateTimeFormat(undefined, { dateStyle: "long" });
 
 /** The confirm step: says plainly what goes, when, and that the extension is signed out now. */
-function ConfirmDelete({ dialog }: { dialog: RefObject<HTMLDialogElement | null> }) {
+function ConfirmDelete({
+  dialog,
+  onDeleted,
+}: {
+  dialog: RefObject<HTMLDialogElement | null>;
+  onDeleted: () => void;
+}) {
   const queryClient = useQueryClient();
   const titleId = useId();
   const remove = useDeleteAccount({
     mutation: {
       onSuccess: (deletion) => {
+        onDeleted();
         queryClient.setQueryData(getGetAccountDeletionQueryKey(), deletion);
         dialog.current?.close();
       },
     },
   });
   const code = errorCode(remove.error);
+  const counts = useGetDataCounts();
+  const what = countsText(counts.data?.items ?? []);
   return (
     <dialog
       ref={dialog}
       aria-labelledby={titleId}
       onClose={() => remove.reset()}
-      className="mx-auto mt-[12vh] w-[min(36rem,calc(100%-2rem))] rounded-card border border-line bg-surface p-6 text-ink backdrop:bg-ink/40"
+      className="mx-auto mt-[12vh] w-[min(36rem,calc(100%-2rem))] rounded-card border border-line bg-surface p-6 text-ink backdrop:bg-soft/80"
     >
       <div className="flex flex-col gap-3">
         <h2 id={titleId} className="text-h2 font-semibold">
@@ -40,6 +52,7 @@ function ConfirmDelete({ dialog }: { dialog: RefObject<HTMLDialogElement | null>
         <p>
           We erase everything you keep in CareerOS: your profiles, resumes, applications, timelines,
           interview rounds, saved searches and settings.
+          {what && ` That includes ${what}.`}
         </p>
         <p>
           You have 30 days to change your mind: until then, Cancel deletion on this page keeps
@@ -59,7 +72,7 @@ function ConfirmDelete({ dialog }: { dialog: RefObject<HTMLDialogElement | null>
           <SecondaryButton autoFocus onClick={() => dialog.current?.close()}>
             Keep my account
           </SecondaryButton>
-          <PrimaryButton disabled={remove.isPending} onClick={() => remove.mutate()}>
+          <PrimaryButton busy={remove.isPending} onClick={() => remove.mutate()}>
             Delete my account
           </PrimaryButton>
         </div>
@@ -73,9 +86,14 @@ export function DeleteAccount() {
   const queryClient = useQueryClient();
   const deletion = useGetAccountDeletion();
   const dialog = useRef<HTMLDialogElement>(null);
+  // Each step removes the button just pressed, so the focus moves to the button that takes its place.
+  const next = useFocusLater();
   const cancel = useCancelAccountDeletion({
     mutation: {
-      onSuccess: () => queryClient.setQueryData(getGetAccountDeletionQueryKey(), null),
+      onSuccess: () => {
+        next.soon();
+        queryClient.setQueryData(getGetAccountDeletionQueryKey(), null);
+      },
     },
   });
 
@@ -97,7 +115,7 @@ export function DeleteAccount() {
           Your account will be deleted on {day.format(new Date(deletion.data.due_at))}. Until then
           you can change your mind.
         </p>
-        <PrimaryButton disabled={cancel.isPending} onClick={() => cancel.mutate()}>
+        <PrimaryButton ref={next.ref} busy={cancel.isPending} onClick={() => cancel.mutate()}>
           Cancel deletion
         </PrimaryButton>
         {cancel.isError && (
@@ -113,7 +131,7 @@ export function DeleteAccount() {
         <p className="text-muted">
           Erases everything you keep here, after 30 days to change your mind.
         </p>
-        <SecondaryButton onClick={() => dialog.current?.showModal()}>
+        <SecondaryButton ref={next.ref} onClick={() => dialog.current?.showModal()}>
           Delete my account…
         </SecondaryButton>
         {cancel.isSuccess && <p>Deletion cancelled. Your account stays.</p>}
@@ -127,7 +145,7 @@ export function DeleteAccount() {
       <div aria-live="polite" className="flex flex-col items-start gap-2">
         {body}
       </div>
-      <ConfirmDelete dialog={dialog} />
+      <ConfirmDelete dialog={dialog} onDeleted={next.soon} />
     </div>
   );
 }

@@ -4,6 +4,7 @@ A board that fails is recorded on the board and the task still finishes; only da
 raised, so the queue retries them.
 """
 
+import hmac
 import logging
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
@@ -29,18 +30,29 @@ from careeros_api.platform.errors import (
     UnknownBoardError,
 )
 from careeros_api.platform.net import make_client, safe_fetch
-from careeros_api.platform.net.fetch import Fetched, Resolver, resolve
+from careeros_api.platform.net.fetch import (
+    MAX_BYTES,
+    Fetched,
+    OffSiteRedirectError,
+    Resolver,
+    resolve,
+)
 from careeros_api.platform.worker import queue
 from careeros_api.platform.worker.queue import NewTask, Task
-from careeros_api.sources import repo
+from careeros_api.sources import portfolio, repo
 from careeros_api.sources.readers import (
     BOARD_LINK_PATTERN,
+    CHOSEN_READERS,
     BadExtractionError,
+    Reader,
     board_url,
+    careers_site,
     parse_board_url,
+    reader_for_board,
 )
 from careeros_api.sources.readers.common import BoardRead, Fetch, ReadBudgetSpentError
 from careeros_api.sources.readers.common import BoardReadError as BoardReadError  # old home
+from careeros_api.sources.readers.sitemaps import parse_robots
 from careeros_api.sources.schemas import (
     SourceHealth,
     SourceIn,
@@ -56,7 +68,7 @@ MAX_WAIT = timedelta(hours=24)
 # One read of one board (Workday: 1 request a second, at most 120 a read).
 MAX_REQUESTS = 60  # Workday: 10 list pages and 50 job texts
 READ_SECONDS = 90.0  # checked before each request; each request also stops after 15 s
-PAUSE_SECONDS = 1.0  # between the requests of one read
+PAUSE_SECONDS = 2.0  # at least, between two requests to one host, also across reads
 
 HTTP_WORDS = {
     401: "the site refused access",
@@ -72,48 +84,98 @@ CODE_WORDS = {
     "payload_too_large": UNREADABLE,
     "unsupported_media_type": UNREADABLE,
     "BadExtractionError": UNREADABLE,
+    "redirect_off_site": "the site sent CareerOS to another site",
+    "crawl_delay": "the site asks for a longer wait between requests than one read can take",
+    "bot_check": (
+        "the site asks for a browser check before it shows jobs, and CareerOS never gets"
+        " around such checks; save its jobs from your browser with the extension"
+    ),
 }
 
 logger = logging.getLogger(__name__)
 
 
 def board_parts(url: str) -> tuple[str, str, str]:
-    """(reader, stored link, host to read) for a board link; ValueError for a site we cannot read.
-    One stored form per board, so ".../acme" and ".../acme/" are the same board."""
-    reader, slug = parse_board_url(url)
+    """(reader, stored link, host to read) for a board link; ValueError for a site we cannot
+    read."""
+    return _stored(*parse_board_url(url))
+
+
+def _stored(reader: Reader, slug: str) -> tuple[str, str, str]:
+    """One stored form per board, so ".../acme" and ".../acme/" are the same board."""
     host = httpx2.URL(reader.api_url(slug)).host  # Workday's host differs per company
     return reader.name, board_url(reader.name, slug), host
 
 
-async def add_board(ingest_pool: AsyncConnectionPool, url: str, company: str, tier: str) -> UUID:
-    reader, canonical, host = board_parts(url)
+async def add_board(
+    ingest_pool: AsyncConnectionPool,
+    url: str,
+    company: str,
+    tier: str,
+    reader_name: str | None = None,
+) -> UUID:
+    """reader_name: a reader never guessed from a link (a careers site or a job feed)."""
+    if reader_name is None:
+        reader, slug = parse_board_url(url)
+    elif reader_name in CHOSEN_READERS:
+        reader, slug = reader_for_board(reader_name, url)
+    else:
+        raise ValueError(f"reader must be one of {sorted(CHOSEN_READERS)}")
     if tier not in READ_EVERY:
         raise ValueError(f"tier must be one of {sorted(READ_EVERY)}")
+    name, canonical, host = _stored(reader, slug)
     async with scoped_tx(ingest_pool, user_id=None, workspace_id=None) as conn:
         company_id = await jobs_repo.ensure_company(conn, company)
-        return await repo.add_board(conn, company_id, reader, canonical, host, tier)
+        return await repo.add_board(conn, company_id, name, canonical, host, tier)
 
 
 async def add_boards(
     ingest_pool: AsyncConnectionPool, rows: list[dict[str, str]], tier: str
 ) -> tuple[int, list[str]]:
-    """Adds a list of {company, url}; returns how many were new and the links that were skipped:
-    no company name, or a site we cannot read yet. Boards we already have are left alone, so a
+    """Adds a list (a board pack) of {company, url} with an optional reader, tier and status.
+    Returns how many were new and the links that were skipped: no company name, an unknown tier,
+    status or reader, or a site we cannot read yet. Boards we already have are left alone, so a
     re-run never wakes up boards that were paused after repeated failures."""
     added, skipped = 0, []
     for row in rows:
         url, company = str(row.get("url", "")), str(row.get("company", "")).strip()
+        row_tier = row.get("tier") or tier
+        status = row.get("status") or "active"
         try:
             if not company:
                 raise ValueError("no company name")
-            reader, canonical, host = board_parts(url)
+            if row_tier not in READ_EVERY:
+                raise ValueError("unknown tier")
+            if status not in ("active", "paused"):
+                raise ValueError("unknown status")  # a paused board stays paused in a new install
+            reader, slug = _pack_reader(row.get("reader"), url)
         except ValueError:
             skipped.append(url)
             continue
         async with scoped_tx(ingest_pool, user_id=None, workspace_id=None) as conn:
             company_id = await jobs_repo.ensure_company(conn, company)
-            added += await repo.add_new_board(conn, company_id, reader, canonical, host, tier)
+            name, canonical, host = _stored(reader, slug)
+            added += await repo.add_new_board(
+                conn, company_id, name, canonical, host, row_tier, status
+            )
     return added, skipped
+
+
+def _pack_reader(name: object, url: str) -> tuple[Reader, str]:
+    """A chosen reader by its name; an ATS board from its link, which must agree with a named
+    reader. An unknown name is refused, never guessed."""
+    if name in CHOSEN_READERS:
+        return reader_for_board(str(name), url)
+    reader, slug = parse_board_url(url)
+    if name is not None and name != reader.name:
+        raise ValueError("the link is not a board of that reader")
+    return reader, slug
+
+
+async def export_boards(ingest_pool: AsyncConnectionPool) -> list[dict[str, str]]:
+    """Every board as a pack that add_boards reads back."""
+    async with scoped_tx(ingest_pool, user_id=None, workspace_id=None) as conn:
+        return await repo.board_pack(conn)
 
 
 async def read_all_now(ingest_pool: AsyncConnectionPool) -> int:
@@ -121,6 +183,26 @@ async def read_all_now(ingest_pool: AsyncConnectionPool) -> int:
     read re-writes stored jobs with the current rules. Boards resting after errors stay resting."""
     async with scoped_tx(ingest_pool, user_id=None, workspace_id=None) as conn:
         return await repo.make_all_due(conn)
+
+
+async def find_portfolio_boards(
+    ingest_pool: AsyncConnectionPool,
+    companies: list[str],
+    client: httpx2.AsyncClient | None = None,
+    resolver: Resolver = resolve,
+    pause: float = PAUSE_SECONDS,
+) -> list[portfolio.Found]:
+    """The public ATS boards of a portfolio's companies (plan row C10). Reads nothing into the
+    database; boards we already read are not asked for."""
+    async with scoped_tx(ingest_pool, user_id=None, workspace_id=None) as conn:
+        cur = await conn.execute("SELECT url FROM boards")
+        known = frozenset(row[0] for row in await cur.fetchall())
+    http = client or make_client()
+    spacing = HostSpacing(pause)
+    found: list[portfolio.Found] = []
+    for company in dict.fromkeys(name.strip() for name in companies if name.strip()):
+        found += await portfolio.find(fetcher(http, resolver, MAX_BYTES, spacing), company, known)
+    return found
 
 
 async def enqueue_due_boards(
@@ -137,6 +219,49 @@ async def enqueue_due_boards(
     return queued
 
 
+class HostSpacing:
+    """At least `gap` seconds between two requests to one host, across every read of this worker:
+    many boards share one host (Greenhouse, Lever, Bullhorn's public-restN). A site whose
+    robots.txt asks for a longer Crawl-delay gets that instead: one gap per host. Workers on other
+    machines keep their own spacing, and a redirect to another host is not spaced."""
+
+    def __init__(
+        self,
+        gap: float,
+        clock: Callable[[], float] = anyio.current_time,
+        sleep: Callable[[float], Awaitable[None]] = anyio.sleep,
+    ) -> None:
+        self.gap = gap
+        self._clock = clock
+        self._sleep = sleep
+        self._last: dict[str, float] = {}  # host -> the moment of its latest request
+        self._gaps: dict[str, float] = {}  # host -> its own longer gap (Crawl-delay)
+
+    def slow_down(self, host: str, seconds: float) -> None:
+        """From now on, including the very next request, the host's gap is at least `seconds`."""
+        if seconds > self.gap:
+            self._gaps[host] = max(seconds, self._gaps.get(host, 0.0))
+
+    def reserve(self, host: str) -> float:
+        """Takes the host's next slot (before any sleep, so callers line up); seconds to wait."""
+        now = self._clock()
+        last = self._last.get(host)
+        slot = now if last is None else max(now, last + self._gaps.get(host, self.gap))
+        self._last[host] = slot
+        return slot - now
+
+    async def wait(self, host: str) -> None:
+        if (seconds := self.reserve(host)) > 0:
+            await self._sleep(seconds)
+
+
+def learn_crawl_delay(spacing: HostSpacing, url: str, body: bytes) -> None:
+    """A robots.txt any read fetched sets its site's gap, so the delay holds across reads too."""
+    parts = httpx2.URL(url)
+    if parts.path == "/robots.txt":
+        spacing.slow_down(parts.host, parse_robots(body, f"https://{parts.host}").delay())
+
+
 def make_read_board(
     ingest_pool: AsyncConnectionPool,
     client: httpx2.AsyncClient | None = None,
@@ -144,6 +269,7 @@ def make_read_board(
     pause: float = PAUSE_SECONDS,
 ) -> Callable[[Task], Awaitable[None]]:
     http = client or make_client()
+    spacing = HostSpacing(pause)
 
     async def read_board(task: Task) -> None:
         board_id = UUID(str(task.payload["board_id"]))
@@ -152,15 +278,21 @@ def make_read_board(
         now = datetime.now(UTC)
         if board is None or board.status != "active" or (board.backoff_until or now) > now:
             return
-        reader, slug = parse_board_url(board.url)
+        reader, slug = reader_for_board(board.reader, board.url)
         known: frozenset[str] = frozenset()
         if reader.paged is not None:
             async with scoped_tx(ingest_pool, user_id=None, workspace_id=None) as conn:
-                known = await jobs_repo.board_job_ids(conn, board.id, reader.reread_textless)
-        fetch = _fetcher(http, resolver, reader.max_bytes, pause)
+                known = await jobs_repo.board_job_ids(
+                    conn, board.id, reader.reread_textless, reader.known_open_only
+                )
+        fetch = fetcher(http, resolver, reader.max_bytes, spacing, reader.same_host)
         try:
             # No transaction is open while we wait on the network.
-            if reader.paged is not None:
+            if reader.name == careers_site.NAME:
+                # Only a careers site says when a page changed (sitemap lastmod), so only it is
+                # told when the board was last read well.
+                got = await careers_site.read(fetch, slug, known, now, board.last_ok_at)
+            elif reader.paged is not None:
                 got = await reader.paged(fetch, slug, known, now)
             else:
                 got = BoardRead(reader.parse(await fetch("GET", reader.api_url(slug), None), slug))
@@ -202,7 +334,7 @@ def failure_wait(exc: Exception, fail_count: int) -> tuple[str, timedelta]:
     if isinstance(exc, BoardReadError) and exc.code in ("http_429", "http_503"):
         wait = max(exc.retry_after or timedelta(0), timedelta(minutes=30))
         return exc.code, min(wait, MAX_WAIT)
-    if isinstance(exc, BoardReadError) and exc.code in ("http_401", "http_403"):
+    if isinstance(exc, BoardReadError) and exc.code in ("http_401", "http_403", "bot_check"):
         return exc.code, MAX_WAIT
     code = exc.code if isinstance(exc, BoardReadError | AppError) else type(exc).__name__
     return code, min(MAX_WAIT, timedelta(minutes=5) * 2**fail_count)
@@ -222,7 +354,13 @@ def retry_after(value: str | None, now: datetime) -> timedelta | None:
     return min(max(when - now, timedelta(0)), MAX_WAIT)
 
 
-def _fetcher(http: httpx2.AsyncClient, resolver: Resolver, max_bytes: int, pause: float) -> Fetch:
+def fetcher(
+    http: httpx2.AsyncClient,
+    resolver: Resolver,
+    max_bytes: int,
+    spacing: HostSpacing,
+    same_host: bool = False,
+) -> Fetch:
     """One read's requests: each through safe_fetch, at most MAX_REQUESTS within READ_SECONDS."""
     sent = 0
     deadline = anyio.current_time() + READ_SECONDS
@@ -231,13 +369,23 @@ def _fetcher(http: httpx2.AsyncClient, resolver: Resolver, max_bytes: int, pause
         nonlocal sent
         if sent >= MAX_REQUESTS or anyio.current_time() >= deadline:
             raise ReadBudgetSpentError
-        if sent:
-            await anyio.sleep(pause)
+        await spacing.wait(httpx2.URL(url).host)
         sent += 1
-        fetched = await safe_fetch(
-            http, url, max_bytes=max_bytes, resolver=resolver, method=method, json_body=body
-        )
-        return _body(fetched)
+        try:
+            fetched = await safe_fetch(
+                http,
+                url,
+                max_bytes=max_bytes,
+                resolver=resolver,
+                method=method,
+                json_body=body,
+                same_host=same_host,
+            )
+        except OffSiteRedirectError as exc:
+            raise BoardReadError("redirect_off_site") from exc
+        found = _body(fetched)
+        learn_crawl_delay(spacing, url, found)
+        return found
 
     return fetch
 
@@ -245,6 +393,8 @@ def _fetcher(http: httpx2.AsyncClient, resolver: Resolver, max_bytes: int, pause
 def _body(fetched: Fetched) -> bytes:
     if fetched.status == 200:
         return fetched.body
+    if fetched.challenged:
+        raise BoardReadError("bot_check")
     raise BoardReadError(
         f"http_{fetched.status}", retry_after(fetched.retry_after, datetime.now(UTC))
     )
@@ -381,8 +531,24 @@ NOT_BOARDS = frozenset(
 )
 
 
-def suggestion_from(links: repo.BoardLinks) -> SourceSuggestion | None:
-    """The board a group of job links points at, or None when it names no board we can read."""
+# A number built from other people's saves is shown only from this many people up (not counting
+# the viewer), give or take a little noise, so it never points at one person.
+SHARED_MIN_PEOPLE = 10
+SHARED_NOISE = 2
+
+
+def shared_noise(secret: bytes, board: str, jobs: int) -> int:
+    """The same board and count always get the same noise: noise drawn fresh on every read would
+    average out to the true count after enough reads."""
+    # A key of its own, so the app secret itself is never used here.
+    key = hmac.new(secret, b"board-noise", "sha256").digest()
+    digest = hmac.new(key, f"{board}\n{jobs}".encode(), "sha256").digest()
+    return digest[0] % (2 * SHARED_NOISE + 1) - SHARED_NOISE
+
+
+def suggestion_from(links: repo.BoardLinks, noise: int = 0) -> SourceSuggestion | None:
+    """The board a group of job links points at, or None when it names no board we can read.
+    `noise` moves only the part of the count that comes from people's saves."""
     try:
         reader, slug = parse_board_url(links.prefix)
     except ValueError:
@@ -394,22 +560,24 @@ def suggestion_from(links: repo.BoardLinks) -> SourceSuggestion | None:
         url=board_url(reader.name, slug),
         reader=reader.name,
         company_guess=name[:1].upper() + name[1:],
-        jobs=links.jobs,
+        jobs=links.jobs + (noise if links.jobs > links.public_jobs else 0),
         public_jobs=links.public_jobs,
         example_title=links.example_title,
         example_url=links.example_url,
     )
 
 
-async def suggest_sources(pool: AsyncConnectionPool, who: Principal) -> list[SourceSuggestion]:
+async def suggest_sources(
+    pool: AsyncConnectionPool, who: Principal, secret: bytes
+) -> list[SourceSuggestion]:
     """Boards we do not read yet that job links point at, most jobs first. Found boards wait for
     an admin (Ported from careeros sources/crawl.py: "never auto-activated"); nothing is fetched."""
     async with _admin_tx(pool, who) as conn:
-        groups = await repo.admin_board_links(conn, BOARD_LINK_PATTERN)
+        groups = await repo.admin_board_links(conn, BOARD_LINK_PATTERN, SHARED_MIN_PEOPLE)
         known = await repo.known_board_urls(conn)
     found: dict[str, SourceSuggestion] = {}
     for group in groups:
-        s = suggestion_from(group)
+        s = suggestion_from(group, shared_noise(secret, group.prefix, group.jobs))
         if s is None or s.url in known:
             continue
         if s.url in found:  # "/acme" and "/acme/" or two locales: one board

@@ -15,7 +15,14 @@ from psycopg_pool import AsyncConnectionPool
 from careeros_api.identity import Principal
 from careeros_api.insights import repo as insights_repo
 from careeros_api.plan import repo
-from careeros_api.plan.schemas import DayOut, DayTask, FindableOut, PlanIn, PlanOut, WeekOut
+from careeros_api.plan.schemas import (
+    DayOut,
+    DayTask,
+    FindableOut,
+    WeeklyPlanIn,
+    WeeklyPlanOut,
+    WeekOut,
+)
 from careeros_api.platform.db import scoped_tx
 
 LOOK_BACK = timedelta(days=30)  # for the rejection line; longer than any week
@@ -27,7 +34,7 @@ SNOOZE = timedelta(days=7)
 Row = dict[str, Any]
 
 
-async def plan(pool: AsyncConnectionPool, who: Principal, tz: str) -> PlanOut:
+async def plan(pool: AsyncConnectionPool, who: Principal, tz: str) -> WeeklyPlanOut:
     now = datetime.now(UTC)
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         row = await repo.get(conn, who.workspace_id, who.user_id)
@@ -41,7 +48,9 @@ async def stored_plan(pool: AsyncConnectionPool, who: Principal) -> Row | None:
         return await repo.get(conn, who.workspace_id, who.user_id)
 
 
-async def save(pool: AsyncConnectionPool, who: Principal, tz: str, body: PlanIn) -> PlanOut:
+async def save(
+    pool: AsyncConnectionPool, who: Principal, tz: str, body: WeeklyPlanIn
+) -> WeeklyPlanOut:
     values = body.model_dump()
     values["day_tasks"] = values.pop("tasks")
     values["day"] = datetime.now(ZoneInfo(tz)).date()
@@ -52,7 +61,7 @@ async def save(pool: AsyncConnectionPool, who: Principal, tz: str, body: PlanIn)
 
 async def findable(
     pool: AsyncConnectionPool, who: Principal, tz: str, action: Literal["done", "snooze"]
-) -> PlanOut:
+) -> WeeklyPlanOut:
     now = datetime.now(UTC)
     values = {"done_at": now, "snoozed_until": None}
     if action == "snooze":
@@ -64,7 +73,7 @@ async def findable(
     return await plan(pool, who, tz)
 
 
-def build(row: Row | None, apps: list[Row], now: datetime, zone: ZoneInfo) -> PlanOut:
+def build(row: Row | None, apps: list[Row], now: datetime, zone: ZoneInfo) -> WeeklyPlanOut:
     """The plan from the stored row (None = nothing set yet) and the insights rows."""
     row = row or {}
     today = now.astimezone(zone).date()
@@ -86,7 +95,7 @@ def build(row: Row | None, apps: list[Row], now: datetime, zone: ZoneInfo) -> Pl
         applied=_since(apps, "sent", day_from),
         summary=_day_summary(tasks, _since(apps, "sent", day_from)),
     )
-    return PlanOut(
+    return WeeklyPlanOut(
         time_zone=zone.key,
         week=week,
         day=day,

@@ -10,6 +10,7 @@ import { useSearchParams } from "react-router";
 
 import { PrimaryButton, SecondaryButton } from "../../components/button";
 import { Chip } from "../../components/chip";
+import { useFocusLater } from "../../lib/focus-later";
 import { NoAccess, isForbidden } from "../../lib/no-access";
 import { useDebouncedText } from "../../lib/use-debounced-text";
 import { RtrCard } from "./rtr-card";
@@ -66,6 +67,7 @@ function useRtrPages(params: { status?: Status; vendor?: string; end_client?: st
 export function RtrTab() {
   const [url, setUrl] = useSearchParams();
   const [logging, setLogging] = useState(false);
+  const back = useFocusLater();
   const status = STATUSES.find((s) => s === url.get("status"));
   const vendor = url.get("vendor") || undefined;
   const client = url.get("client") || undefined;
@@ -115,7 +117,7 @@ export function RtrTab() {
         {pages.hasNextPage && (
           <div>
             <SecondaryButton
-              disabled={pages.isFetchingNextPage}
+              busy={pages.isFetchingNextPage}
               onClick={() => void pages.fetchNextPage()}
             >
               Show more
@@ -133,21 +135,32 @@ export function RtrTab() {
       </h2>
       <p className="text-muted">{RTR_MEANING}</p>
       <div className="flex flex-wrap items-center gap-3">
-        {!logging && <PrimaryButton onClick={() => setLogging(true)}>Log an RTR</PrimaryButton>}
+        {!logging && (
+          <PrimaryButton ref={back.ref} onClick={() => setLogging(true)}>
+            Log an RTR
+          </PrimaryButton>
+        )}
         {/* A plain link: the browser saves the CSV file; the generated client would read it as JSON. */}
         <a href={getExportRtrsUrl()} download className="font-medium text-primary underline">
           Download RTR list (CSV)
         </a>
       </div>
-      {logging && <RtrForm onDone={() => setLogging(false)} />}
+      {logging && (
+        <RtrForm
+          onDone={() => {
+            back.soon();
+            setLogging(false);
+          }}
+        />
+      )}
       <div className="flex flex-wrap items-end gap-3">
         <fieldset className="flex flex-wrap gap-1.5">
           <legend className="sr-only">Status</legend>
-          <Chip selected={!status} onClick={() => chooseStatus(undefined)}>
+          <Chip kind="choice" selected={!status} onClick={() => chooseStatus(undefined)}>
             All
           </Chip>
           {STATUSES.map((s) => (
-            <Chip key={s} selected={status === s} onClick={() => chooseStatus(s)}>
+            <Chip kind="choice" key={s} selected={status === s} onClick={() => chooseStatus(s)}>
               {STATUS_LABELS[s]}
             </Chip>
           ))}

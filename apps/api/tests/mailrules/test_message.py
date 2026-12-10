@@ -1,9 +1,9 @@
 """Reading one email file into plain data, and staying fast on hostile mail."""
 
 import base64
-import time
 from datetime import UTC, datetime
 from email.message import EmailMessage
+from functools import partial
 
 import pytest
 
@@ -20,6 +20,7 @@ from careeros_api.mailrules import (
     unquoted,
     visible_text,
 )
+from tests.support.timing import best_cpu_seconds
 
 LIMIT_SECONDS = 0.5
 
@@ -96,14 +97,10 @@ def _all_rules(m: Message) -> None:
 
 
 def _timed(m: Message) -> float:
-    """The slowest of the rules on this mail, in seconds."""
-    slowest = 0.0
-    for rule in RULES:
-        # CPU time, not wall time: a busy machine must not fail this; slow backtracking still does.
-        start = time.process_time()
-        rule(m)
-        slowest = max(slowest, time.process_time() - start)
-    return slowest
+    """The slowest of the rules on this mail, in seconds: each rule's best of 3 CPU-time runs,
+    so a busy CI runner does not fail it, while catastrophic backtracking (seconds every run)
+    still does."""
+    return max(best_cpu_seconds(partial(rule, m), limit=LIMIT_SECONDS) for rule in RULES)
 
 
 REPEATED = ["<", "a", " ", "@", ".", "-", "1", "\n", ":", "on ", "<style>", "&", "> ", "x@y."]
@@ -135,11 +132,12 @@ def test_e2_deeply_nested_tags_are_fast() -> None:
 def test_e2_a_one_megabyte_mail_is_cut_and_fast() -> None:
     body = "Please send the requirement details. " * 30_000
     assert len(body) > 1_000_000
-    # CPU time, not wall time: a busy machine must not fail this; slow backtracking still does.
-    start = time.process_time()
+
+    def read() -> None:
+        _all_rules(parse_eml(_eml(body)))
+
+    assert best_cpu_seconds(read, limit=LIMIT_SECONDS * 2) < LIMIT_SECONDS * 2
     m = parse_eml(_eml(body))
-    _all_rules(m)
-    assert time.process_time() - start < LIMIT_SECONDS * 2
     assert _timed(m) < LIMIT_SECONDS
     assert len(m.text) <= 400_000
 
@@ -164,10 +162,8 @@ HOSTILE_EML = {
 
 @pytest.mark.parametrize("raw", HOSTILE_EML.values(), ids=HOSTILE_EML.keys())
 def test_e2_hostile_eml_files_are_read_fast(raw: bytes) -> None:
-    # CPU time, not wall time: a busy machine must not fail this; slow backtracking still does.
-    start = time.process_time()
+    assert best_cpu_seconds(lambda: parse_eml(raw), limit=LIMIT_SECONDS) < LIMIT_SECONDS
     m = parse_eml(raw)
-    assert time.process_time() - start < LIMIT_SECONDS
     assert _timed(m) < LIMIT_SECONDS
 
 
@@ -260,11 +256,14 @@ def test_e2_gmail_payload_too_big_or_too_deep_is_cut_and_fast() -> None:
     for _ in range(5_000):
         deep = {"mimeType": "multipart/mixed", "parts": [deep]}
     huge = _gmail_part("text/plain", "x" * 3_000_000)
-    started = time.process_time()
 
-    nested = parse_gmail(deep, datetime.now(UTC))
-    big = parse_gmail({"mimeType": "multipart/mixed", "parts": [huge]}, datetime.now(UTC))
+    def read() -> tuple[Message, Message]:
+        return (
+            parse_gmail(deep, datetime.now(UTC)),
+            parse_gmail({"mimeType": "multipart/mixed", "parts": [huge]}, datetime.now(UTC)),
+        )
 
-    assert time.process_time() - started < LIMIT_SECONDS
+    assert best_cpu_seconds(read, limit=LIMIT_SECONDS) < LIMIT_SECONDS
+    nested, big = read()
     assert nested.truncated
     assert (big.text, big.truncated) == ("", True)

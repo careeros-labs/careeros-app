@@ -3,6 +3,7 @@ import { CircleCheck, CirclePause, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 
 import { NoAccess, isForbidden } from "../../lib/no-access";
+import { ScrollBox } from "../../components/scroll-box";
 import { AddBoardForm, BoardActions } from "./source-admin";
 import { SuggestedBoards } from "./suggested-boards";
 
@@ -21,7 +22,7 @@ type AdminTools = { checks: Checks; onChecked: (id: string, lastCheckedAt: strin
 function SourcesTable({ sources, admin }: { sources: SourceHealth[]; admin: AdminTools | null }) {
   return (
     // On a narrow screen the table scrolls inside its own box, never the whole page.
-    <div className="overflow-x-auto">
+    <ScrollBox label="Every board">
       <table className="w-full text-left text-small">
         <thead className="text-muted">
           <tr>
@@ -74,7 +75,7 @@ function SourcesTable({ sources, admin }: { sources: SourceHealth[]; admin: Admi
           })}
         </tbody>
       </table>
-    </div>
+    </ScrollBox>
   );
 }
 

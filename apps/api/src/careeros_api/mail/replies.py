@@ -1,0 +1,175 @@
+# Rules ported from the old CareerOS inbox/intake.py (reply_draft, ASKS, VENDOR_ASKS, GAP).
+"""A short reply the person copies, built by code from what the person saved. Pure: no database,
+no network, no AI.
+
+The mail is read only to see what it asks; its words are never copied. Only a job title and an
+end client the job already holds may appear, and only when they look like plain names. Anything
+not saved becomes a "[please fill: ...]" gap: a rate, a start date, a work status or a time is
+never guessed. Work status appears only when the person saved it with their OK. The rate is
+always a gap: sending one's minimum anchors the deal at the bottom, so the person's floor is only
+a hint shown next to the draft.
+"""
+
+import re
+from dataclasses import dataclass
+from decimal import Decimal
+from typing import Literal
+
+from careeros_api.matching.eligibility import rules
+from careeros_api.profile.schemas import RateFloor
+
+Kind = Literal["vendor", "outreach", "interview"]
+GAP = "[please fill: {}]"
+ASKS = {
+    "rate": re.compile(r"\b(?:rate|salary|compensation|pay|ctc)\b", re.I),
+    "start": re.compile(r"notice|start date|availab|when can you (?:start|join)|joining", re.I),
+    "work": re.compile(
+        r"\bvisa|work auth|authori[sz]|sponsor|\bh-?1b\b|\bopt\b|green card|citizen|work status"
+        r"|\bead\b",
+        re.I,
+    ),
+}
+# What a vendor always needs before it submits a profile.
+VENDOR_ASKS = frozenset(ASKS)
+_DESCRIBES = re.compile(
+    r"responsibilit|requirement|must have|skills|qualification|description|experience", re.I
+)
+_UNSAFE_NAME = re.compile(
+    r"https?:|www\.|@|\d{5,}|\b(?:ignore|instructions?|disregard|send|ssn|password|passport"
+    r"|click|reply|forward|prompt|system|assistant|pay|payment|deposit|fee|wire|transfer|call"
+    r"|text|whatsapp|gift ?cards?|crypto|buy)\b",
+    re.I,
+)
+MAX_NAME_WORDS = 8
+_NAME_CHARS = re.compile(r"[\w .+#/&,()'-]{2,80}")
+# How a job's tax terms read as the person's rate floors.
+_FLOOR_FOR = {
+    "c2c": "c2c",
+    "corp_to_corp_ok": "c2c",
+    "w2": "w2",
+    "w2_only": "w2",
+    "1099": "1099",
+    "full_time": "full_time",
+}
+_TERM_WORDS = {"c2c": "C2C", "w2": "W2", "1099": "1099", "full_time": "full-time"}
+_PER = {"hour": " an hour", "day": " a day", "week": " a week", "month": " a month"}
+
+
+@dataclass(frozen=True)
+class ReplyFacts:
+    kind: Kind
+    interested: bool
+    mail_text: str  # read only to see what the mail asks; never copied
+    title: str | None = None
+    end_client: str | None = None
+    job_states_rate: bool = False
+    job_terms: tuple[str, ...] = ()  # the job's tax terms, and "full_time" for a full-time job
+    floors: tuple[RateFloor, ...] = ()
+    work_status: str | None = None  # only when the person saved it with their OK
+    name: str | None = None
+
+
+@dataclass(frozen=True)
+class Hint:
+    field: Literal["rate"]
+    text: str
+
+
+@dataclass(frozen=True)
+class Draft:
+    text: str
+    used: list[str]  # what was filled in from the person's data, in plain words
+    hints: list[Hint]  # shown next to the draft, never in it
+
+
+def reply_draft(f: ReplyFacts) -> Draft:
+    title, client = _plain(f.title), _plain(f.end_client)
+    about = f"the {title} role" if title else "this role"
+    about += f" with {client}" if client else ""
+    used = [f"the job: {title}" + (f" with {client}" if client else "")] if title else []
+    hints: list[Hint] = []
+    if not f.interested:
+        lines = [
+            f"Thank you for your email about {about}. I am not interested in this role at this"
+            " time, but please keep me in mind for similar roles."
+        ]
+    else:
+        lines = [f"Thank you for your email about {about}. I am interested."]
+        if f.kind == "interview":
+            lines.append(
+                "I would be glad to talk. I am free at these times: "
+                + GAP.format("two or three times you are free, with your time zone")
+                + "."
+            )
+        asks = (
+            VENDOR_ASKS
+            if f.kind == "vendor"
+            else {k for k, p in ASKS.items() if p.search(f.mail_text)}
+        )
+        lines += _answers(f, asks, used)
+        if "rate" in asks:
+            hints = [Hint("rate", _floor_hint(fl)) for fl in _floors_for(f.floors, f.job_terms)]
+        if f.kind == "vendor" and (missing := _missing(f, client)):
+            lines.append(f"Could you share {_listed(missing)}?")
+    name = (f.name or "").strip()
+    if name:
+        used.append("your name (your account)")
+    sign = name or GAP.format("your name")
+    return Draft("Hello,\n\n" + "\n".join(lines) + f"\n\nBest regards,\n{sign}", used, hints)
+
+
+def _answers(f: ReplyFacts, asks: frozenset[str] | set[str], used: list[str]) -> list[str]:
+    lines = []
+    if "rate" in asks:
+        lines.append(f"My rate: {GAP.format('your rate')}.")
+    if "start" in asks:
+        lines.append(f"I can start: {GAP.format('your start date or notice period')}.")
+    if "work" in asks:
+        label = rules()["statuses"].get(f.work_status or "") if f.work_status != "other" else None
+        lines.append(f"Work status: {label or GAP.format('your work status')}.")
+        used += ["your work status (saved with your OK)"] if label else []
+    return lines
+
+
+def _floors_for(floors: tuple[RateFloor, ...], job_terms: tuple[str, ...]) -> list[RateFloor]:
+    """The person's floors for the tax terms the job allows, in the person's order."""
+    terms = {_FLOOR_FOR[t] for t in job_terms if t in _FLOOR_FOR}
+    return [floor for floor in floors if floor.tax_term in terms]
+
+
+def _floor_hint(floor: RateFloor) -> str:
+    per = _PER.get(floor.period, "")
+    return (
+        f"Your {_TERM_WORDS[floor.tax_term]} floor is {_money(floor.amount, floor.currency)}{per}"
+    )
+
+
+def _money(amount: Decimal, currency: str) -> str:
+    number = f"{amount:,.2f}".removesuffix(".00")
+    return f"${number}" if currency == "USD" else f"{number} {currency}"
+
+
+def _missing(f: ReplyFacts, client: str | None) -> list[str]:
+    return [
+        what
+        for what, known in (
+            ("the end client", client),
+            ("the rate", f.job_states_rate),
+            ("the full job description", _DESCRIBES.search(f.mail_text)),
+        )
+        if not known
+    ]
+
+
+def _listed(items: list[str]) -> str:
+    return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
+
+
+def _plain(value: str | None) -> str | None:
+    """A job title or company name the mail gave, only when it is a short plain name with no
+    link, address, long number, order, or money or contact word."""
+    text = " ".join((value or "").split())
+    too_long = len(text.split()) > MAX_NAME_WORDS
+    if too_long or not _NAME_CHARS.fullmatch(text) or _UNSAFE_NAME.search(text):
+        return None
+    return text

@@ -1,5 +1,6 @@
 """Job search and job detail for a signed-in user."""
 
+from collections.abc import Collection
 from dataclasses import replace
 from datetime import UTC, datetime
 from typing import Any, Literal, get_args
@@ -7,12 +8,16 @@ from uuid import UUID
 
 from psycopg_pool import AsyncConnectionPool
 
+from careeros_api import activity, sponsors
 from careeros_api.applications import MyApplication, my_applications
 from careeros_api.apply_source import service as apply_source
-from careeros_api.identity import Principal
-from careeros_api.jobs import capture, repo
+from careeros_api.identity import Principal, jobs_visit_since, visit_jobs
+from careeros_api.jobs import capture, excludes, repo
+from careeros_api.jobs.open_to_you import open_to_you
+from careeros_api.jobs.quality_score import opened_at, quality_score
 from careeros_api.jobs.repo import JobFilters
 from careeros_api.jobs.schemas import (
+    SAME_OPENING_CAP,
     ActivityOut,
     Citizenship,
     CitizenshipFact,
@@ -31,17 +36,24 @@ from careeros_api.jobs.schemas import (
     JobDetail,
     JobSearchOut,
     JobSkillsOut,
+    JobsVisitOut,
     Level,
     LevelFact,
     Money,
+    OpeningCopyOut,
+    PassedJobsOut,
+    PassedOut,
+    PassIn,
     PayOut,
     PayPeriod,
     QualityCode,
     QualityFlagOut,
     RequisitionOut,
     SourceOut,
+    SponsorHistoryOut,
     Sponsorship,
     SponsorshipFact,
+    TaxTerm,
     TaxTermsFact,
     TextFact,
     WorkAuthorizationOut,
@@ -52,7 +64,7 @@ from careeros_api.matching.coverage import job_skills
 from careeros_api.platform.crypto import Kek
 from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.errors import NotBuiltError, NotFoundError, NothingToCaptureError
-from careeros_api.platform.pagination import read_cursor, write_cursor
+from careeros_api.platform.pagination import read_cursor, read_ranked_cursor, write_cursor
 from careeros_api.profile import default_preferences
 from careeros_api.watches.service import search_terms
 
@@ -64,37 +76,82 @@ async def search(
     filters: JobFilters,
     cursor: str | None,
     limit: int,
+    since_last_visit: bool = False,
+    sort: repo.JobSort = "newest",
 ) -> JobSearchOut:
-    after = read_cursor(cursor) if cursor else None
+    """The first page is logged as shown (impressions with their positions); later pages are
+    not, as a cursor does not tell the position."""
+    read = read_ranked_cursor if sort == "quality" else read_cursor
+    after = read(cursor) if cursor else None
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
-        filters = replace(filters, watches=await search_terms(conn, who.workspace_id))
-        rows, total = await repo.search_jobs(conn, filters, after, limit + 1)
-        page = rows[:limit]
-        mine = await my_applications(conn, who.workspace_id, [row["id"] for row in page])
+        companies, words = await excludes.lists(conn, who)
+        watches = await search_terms(conn, who.workspace_id)
+        filters = replace(
+            filters, watches=watches, exclude_companies=companies, exclude_words=words
+        )
+        if since_last_visit:
+            seen = await jobs_visit_since(conn, who.user_id)
+            if seen is None:  # a first visit: nothing is new yet
+                return JobSearchOut(items=[], next_cursor=None, approx_total=0)
+            filters = replace(filters, seen_after=seen)
         prefs = await default_preferences(conn, kek, who.workspace_id)
+        status = (prefs or {}).get("work_status")
+        hidden_open = 0
+        if filters.hide_not_open and status:
+            # Eligibility runs only on the newest COUNT_CAP matches' facts, never on all jobs.
+            found = await repo.eligibility_facts(conn, filters)
+            closed = tuple(i for i, facts in found if _not_open(status, facts))
+            filters, hidden_open = replace(filters, exclude_ids=closed), len(closed)
+        rows, total = await repo.search_jobs(conn, filters, after, limit + 1, sort)
+        hidden = await repo.count_below_floor(conn, filters) if after is None else 0
+        page = rows[:limit]
+        if after is None and page:
+            await activity.jobs_shown(conn, "search", [row["id"] for row in page])
+        mine = await my_applications(conn, who.workspace_id, [row["id"] for row in page])
     more = len(rows) > limit
     return JobSearchOut(
         items=[job_card(row, mine.get(row["id"]), prefs) for row in page],
         next_cursor=_next_cursor(page) if more else None,
         approx_total=total,
+        hidden_not_open=hidden_open,
+        hidden_below_floor=hidden,
     )
+
+
+def _not_open(status: str, facts: dict[str, Any]) -> bool:
+    got = open_to_you(status, facts)
+    return got is not None and got.state == "not_open"
+
+
+async def visit(pool: AsyncConnectionPool, who: Principal) -> JobsVisitOut:
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        since = await visit_jobs(conn, who.user_id)
+        count = 0
+        if since is not None:
+            companies, words = await excludes.lists(conn, who)
+            new = JobFilters(seen_after=since, exclude_companies=companies, exclude_words=words)
+            _, count = await repo.search_jobs(conn, new, None, 0)
+    return JobsVisitOut(since=since, count=count)
 
 
 async def get(pool: AsyncConnectionPool, kek: Kek, who: Principal, job_id: UUID) -> JobDetail:
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         row = await repo.get_job(conn, job_id, await search_terms(conn, who.workspace_id))
+        if row:
+            await activity.job_opened(conn, job_id)
         mine = await my_applications(conn, who.workspace_id, [job_id]) if row else {}
         at_source = await apply_source.find(conn, row) if row else None
         prefs = await default_preferences(conn, kek, who.workspace_id)
+        copies = await repo.same_opening(conn, who.workspace_id, job_id, SAME_OPENING_CAP)
+        sponsor = await sponsors.history(conn, row["company_name"]) if row else None
     if row is None:
         raise NotFoundError
     card = job_card(row, mine.get(job_id), prefs)
-    opened = row["posted_at"] or row["first_seen_at"]
     return JobDetail(
         **card.model_dump(),
         description=row["raw_text"],
         source=SourceOut(name=row["source"], url=row["url"]),
-        activity=ActivityOut(days_open=max(0, (datetime.now(UTC) - opened).days)),
+        activity=ActivityOut(days_open=max(0, (datetime.now(UTC) - opened_at(card)).days)),
         work_authorization=_work_authorization(row["facts"]),
         apply_at_source=at_source,
         skills=JobSkillsOut(
@@ -104,6 +161,57 @@ async def get(pool: AsyncConnectionPool, kek: Kek, who: Principal, job_id: UUID)
                 row["company_name"],
             )
         ),
+        same_opening=[_opening_copy(c) for c in copies],
+        sponsor_history=SponsorHistoryOut.model_validate(sponsor) if sponsor else None,
+    )
+
+
+def _opening_copy(row: dict[str, Any]) -> OpeningCopyOut:
+    facts: dict[str, Any] = row["facts"]
+    return OpeningCopyOut(
+        job_id=row["id"],
+        match=row["match"],
+        source_kind=row["source_kind"],
+        poster=row["poster"],
+        pay=pay_out(facts.get("pay")),
+        tax_terms=_list_fact(facts.get("tax_terms"), get_args(TaxTerm)).get("value", []),
+        first_seen_at=row["first_seen_at"],
+    )
+
+
+async def pass_job(pool: AsyncConnectionPool, who: Principal, job_id: UUID, body: PassIn) -> None:
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        found = await repo.pass_job(
+            conn, (who.workspace_id, who.user_id), job_id, body.reason, body.note
+        )
+        if found:  # the reason only; the note stays in the person's own pass
+            await activity.record(conn, "job.pass", job_id=job_id, data={"reason": body.reason})
+    if not found:
+        raise NotFoundError
+
+
+async def undo_pass(pool: AsyncConnectionPool, who: Principal, job_id: UUID) -> None:
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        found = await repo.undo_pass(conn, (who.workspace_id, who.user_id), job_id)
+    if not found:
+        raise NotFoundError
+
+
+async def passed(
+    pool: AsyncConnectionPool, kek: Kek, who: Principal, cursor: str | None, limit: int
+) -> PassedJobsOut:
+    after = read_cursor(cursor) if cursor else None
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        rows = await repo.passed_jobs(conn, after, limit + 1)
+        page = rows[:limit]
+        mine = await my_applications(conn, who.workspace_id, [row["id"] for row in page])
+        prefs = await default_preferences(conn, kek, who.workspace_id)
+    last = page[-1] if page else None
+    return PassedJobsOut(
+        items=[job_card(row, mine.get(row["id"]), prefs) for row in page],
+        next_cursor=write_cursor(last["passed_at"], last["id"])
+        if last and len(rows) > limit
+        else None,
     )
 
 
@@ -125,7 +233,7 @@ async def capture_job(
             if found is None:
                 raise NotBuiltError  # only a link: reading the page ourselves comes later
             job_id = await repo.add_private_job(
-                conn, who.workspace_id, found.job, found.facts, found.raw
+                conn, who.workspace_id, who.user_id, found.job, found.facts, found.raw
             )
         row = await repo.get_job(conn, job_id)
         mine = await my_applications(conn, who.workspace_id, [job_id])
@@ -170,10 +278,12 @@ def job_card(
         locations=places if isinstance(places, list) else [],
         workplace=_allowed(_value(facts.get("workplace")), Workplace),
         workplace_quote=_fact(facts.get("workplace")).get("quote"),
-        employment_type=EmploymentFact(**_list_fact(facts.get("employment_type"), EmploymentType)),
-        tax_terms=TaxTermsFact(**_list_fact(facts.get("tax_terms"), None)),
+        employment_type=EmploymentFact(
+            **_list_fact(facts.get("employment_type"), get_args(EmploymentType))
+        ),
+        tax_terms=tax_terms_fact(facts.get("tax_terms")),
         level=LevelFact(**_one_of(facts.get("level"), Level)),
-        pay=_pay(facts.get("pay")),
+        pay=pay_out(facts.get("pay")),
         end_client=TextFact(**_fact(facts.get("end_client"))),
         posted_at=row["posted_at"],
         first_seen_at=row["first_seen_at"],
@@ -191,14 +301,26 @@ def job_card(
         )
         if row["requisition_id"]
         else None,
+        passed=PassedOut(reason=row["passed_reason"], note=row["passed_note"], at=row["passed_at"])
+        if row.get("passed_at")  # rows built elsewhere carry no pass
+        else None,
         from_mail=FromMailOut.model_validate(row["from_mail"]) if row.get("from_mail") else None,
     )
+    # Rows built without the card columns count the words here, the same way (test_quality_sort).
+    words = row.get("description_words")
+    if words is None:
+        words = len((row.get("raw_text") or "").split())
+    card.quality = quality_score(card, words, datetime.now(UTC))
     if prefs is None:
         return card
+    card.open_to_you = open_to_you(prefs.get("work_status"), facts)
     # Fit reads the same facts the card and the job detail show, so a reason never cites something
     # the user can't see.
     shown = card.model_dump(mode="json")
     shown["work_authorization"] = _work_authorization(facts).model_dump(mode="json")
+    # Fit also reads no_w2, which the API does not send: a new value in a response enum would
+    # break clients that switch on it.
+    shown["tax_terms"] = _list_fact(facts.get("tax_terms"), (*get_args(TaxTerm), "no_w2"))
     result = score(prefs, card.title, row.get("raw_text") or "", shown)
     card.fit = FitOut(
         score=result.score,
@@ -228,12 +350,12 @@ def _fact(stored: Any) -> dict[str, Any]:
     }
 
 
-def _list_fact(stored: Any, allowed: Any) -> dict[str, Any]:
+def _list_fact(stored: Any, allowed: Collection[str]) -> dict[str, Any]:
     fact = _fact(stored)
     if not fact:
         return {}
     values = fact["value"] if isinstance(fact["value"], list) else [fact["value"]]
-    known = [v for v in values if allowed is None or v in get_args(allowed)]
+    known = [v for v in values if v in allowed]
     return {**fact, "value": known} if known else {}
 
 
@@ -260,7 +382,12 @@ def _quality_flags(stored: Any) -> list[QualityFlagOut]:
     ]
 
 
-def _pay(stored: Any) -> PayOut | None:
+def tax_terms_fact(stored: Any) -> TaxTermsFact:
+    return TaxTermsFact(**_list_fact(stored, get_args(TaxTerm)))
+
+
+def pay_out(stored: Any) -> PayOut | None:
+    """The stored pay fact as on the job card (and a vendor mail's "understood")."""
     value = _value(stored)
     if not isinstance(value, dict) or not isinstance(stored, dict):
         return None
@@ -282,4 +409,5 @@ def _next_cursor(page: list[dict[str, Any]]) -> str | None:
     if not page:
         return None
     last = page[-1]
-    return write_cursor(last["posted_at"] or last["first_seen_at"], last["id"])
+    when = last["posted_at"] or last["first_seen_at"]
+    return write_cursor(when, last["id"], last.get("quality_score"))

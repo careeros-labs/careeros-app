@@ -6,7 +6,7 @@ Two public postings are one opening only with proof, written as keys they share:
 - "url <employer> <link>": the same page or apply link (cleaned) for the same employer.
 - "post <ats>:<board>:<posting id>": the same ATS posting, read from a link.
 Two postings on one board are always two openings. The same title, place or text alone never links:
-at most a possible duplicate for a person to judge (not built). A posting that matches two
+at most a possible duplicate for a person to judge (`similarity`). A posting that matches two
 requisitions joins neither: we never guess.
 
 Ported from the old CareerOS careeros/jobs/requisitions.py and its tests.
@@ -15,12 +15,15 @@ Ported from the old CareerOS careeros/jobs/requisitions.py and its tests.
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from urllib.parse import parse_qsl, urlencode, urlsplit
 from uuid import UUID
 
+from careeros_api.jobs.schemas import Pay
 from careeros_api.sources.readers import parse_board_url
 
-_SUFFIXES = {"inc", "llc", "ltd", "corp", "corporation", "co", "company", "plc", "lp"}
+COMPANY_SUFFIXES = {"inc", "llc", "ltd", "corp", "corporation", "co", "company", "plc", "lp"}
 # "Req ID 4521", "Requisition ID: R-12345", "Req #77", "Job Requisition ID JR-0042". A label is
 # required and the value needs a digit. Every gap is bounded, so hostile text stays linear.
 _REQ_ID = re.compile(
@@ -41,9 +44,15 @@ _MAX_LINK = 2048
 def norm_company(name: str | None) -> str:
     """'Acme, Inc.' -> 'acme'."""
     words = re.sub(r"[^a-z0-9 ]+", " ", (name or "").casefold()).split()
-    while words and words[-1] in _SUFFIXES:
+    while words and words[-1] in COMPANY_SUFFIXES:
         words.pop()
     return " ".join(words)
+
+
+def end_client(text: str | None) -> str | None:
+    """'End client: Example Bank.' -> 'Example Bank'; None when the posting names none."""
+    found = _END_CLIENT.search(text or "")
+    return found[1].strip() if found else None
 
 
 def norm_title(title: str | None) -> str:
@@ -90,8 +99,7 @@ def posting_key(url: str | None) -> str:
 def proof_keys(company: str | None, url: str, apply_url: str | None, text: str) -> frozenset[str]:
     """The keys two postings must share to be one opening (see the module rules)."""
     employer = norm_company(company)
-    client = _END_CLIENT.search(text)
-    employers = {employer, norm_company(client[1]) if client else ""} - {""}
+    employers = {employer, norm_company(end_client(text))} - {""}
     ids = req_ids(text)
     # Several ids: we cannot tell which opening it is, and using each would chain openings.
     keys = {f"req {e} {i}" for e in employers for i in ids} if len(ids) == 1 else set()
@@ -127,3 +135,90 @@ def pick(me: Copy, others: Iterable[tuple[UUID, Copy]]) -> UUID | None:
     blocked = {r for r, other in others if me.board is not None and other.board == me.board}
     found = {r for r, other in others if evidence(me, other)} - blocked
     return found.pop() if len(found) == 1 else None
+
+
+# CO-ING-13: one opening from several vendors, scored without AI. A score only suggests;
+# auto-merge needs proof (above) or a bar measured at >= 0.97 precision on labelled pairs (none).
+BLOCK_DAYS = 60
+SUGGEST_AT = 0.85
+WEIGHTS = {"title": 0.3, "skills": 0.3, "place": 0.2, "pay": 0.2}
+_MIN_KNOWN = 0.5  # parts both sides state, by weight: title + city alone (0.5) is too little
+_SHORT_WORDS = {"sr": "senior", "jr": "junior"}
+_RATE_SLACK = Decimal("1.1")  # vendors mark one client rate up or down by about 10%
+
+
+@dataclass(frozen=True)
+class Opening:
+    """One posting as the scorer sees it. employer is the end client when the posting names one."""
+
+    employer: str
+    title: str
+    skills: frozenset[str]
+    place: str
+    pay: tuple[Decimal, Decimal] | None  # hourly low, high
+    first_seen: datetime
+    ids: frozenset[str]
+
+
+def opening(
+    company: str | None,
+    text: str,
+    title: str | None,
+    place: str | None,
+    pay: Pay | None,
+    skills: Iterable[str],
+    first_seen: datetime,
+) -> Opening:
+    words = [_SHORT_WORDS.get(w, w) for w in norm_title(title).split()]
+    hourly = None
+    if pay and pay.period == "hour":
+        low = pay.min if pay.min is not None else pay.max
+        high = pay.max if pay.max is not None else pay.min
+        if low is not None and high is not None and 0 < low <= high:
+            hourly = (low, high)
+    if first_seen.tzinfo is None:  # stored times are UTC; a bare one is read as UTC
+        first_seen = first_seen.replace(tzinfo=UTC)
+    return Opening(
+        employer=norm_company(end_client(text) or company),
+        title=" ".join(words),
+        skills=frozenset(s.casefold() for s in skills),
+        # shortcut: "Texas" and "TX" differ; reuse a state table when places come from many sources
+        place=" ".join(re.sub(r"[^a-z0-9 ]+", " ", (place or "").casefold()).split()),
+        pay=hourly,
+        first_seen=first_seen,
+        ids=frozenset(req_ids(text)),
+    )
+
+
+def similarity(a: Opening, b: Opening) -> float | None:
+    """0..1, how alike two postings of one employer are; None when they are never compared: other
+    employer, first seen over BLOCK_DAYS apart, different stated requisition ids (proven two), or
+    too little that both state (the least: title and skills, or title, place and pay)."""
+    if not a.employer or a.employer != b.employer:
+        return None
+    if abs(a.first_seen - b.first_seen) > timedelta(days=BLOCK_DAYS):
+        return None
+    if a.ids and b.ids and not a.ids & b.ids:
+        return None
+    # Only what both sides state counts: a vendor that leaves out the pay is not marked down.
+    parts: dict[str, float] = {}
+    if a.title and b.title:
+        parts["title"] = _overlap(set(a.title.split()), set(b.title.split()))
+    if a.skills and b.skills:
+        parts["skills"] = _overlap(a.skills, b.skills)
+    if a.place and b.place:
+        parts["place"] = float(a.place == b.place)
+    if a.pay and b.pay:
+        parts["pay"] = float(_rates_meet(a.pay, b.pay))
+    known = sum(WEIGHTS[k] for k in parts)
+    if "title" not in parts or known <= _MIN_KNOWN:
+        return None
+    return round(sum(WEIGHTS[k] * v for k, v in parts.items()) / known, 3)
+
+
+def _overlap(a: set[str] | frozenset[str], b: set[str] | frozenset[str]) -> float:
+    return len(a & b) / len(a | b)
+
+
+def _rates_meet(a: tuple[Decimal, Decimal], b: tuple[Decimal, Decimal]) -> bool:
+    return a[0] <= b[1] * _RATE_SLACK and b[0] <= a[1] * _RATE_SLACK

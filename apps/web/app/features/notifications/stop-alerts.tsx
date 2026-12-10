@@ -45,7 +45,7 @@ export function StopAlerts({ token }: { token: string | null }) {
         </p>
       )}
       <div className="mt-6">
-        <PrimaryButton disabled={stop.isPending} onClick={() => stop.mutate({ data: { token } })}>
+        <PrimaryButton busy={stop.isPending} onClick={() => stop.mutate({ data: { token } })}>
           Stop all alert emails
         </PrimaryButton>
       </div>

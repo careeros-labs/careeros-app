@@ -3,6 +3,7 @@ import {
   getListApplicationsQueryKey,
   listApplications,
   useGetMe,
+  useListFollowUps,
   useUpdateApplication,
 } from "@careeros/api-client";
 import { keepPreviousData, useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
@@ -15,12 +16,14 @@ import { NoAccess, isForbidden } from "../../lib/no-access";
 import { STAGE_LABELS } from "../../lib/stages";
 import { PageHeader } from "../../shell/page-header";
 import { placeById } from "../../shell/places";
+import { useWideScreen } from "../jobs/use-wide-screen";
 import { useApplicationKeys } from "./application-keys";
+import { ApplicationsList } from "./application-list";
 import { ApplicationsBoard, ApplicationsTable } from "./application-views";
 import { BulkBar } from "./bulk-bar";
 import { InterviewsTab } from "./interviews-tab";
-import { FollowUps } from "./follow-ups";
-import { type ListSettings, readSettings } from "./list-settings";
+import { FollowUps, SilenceIsNormal } from "./follow-ups";
+import { type ListSettings, readLayout, readSettings } from "./list-settings";
 import { ListFilters } from "./list-filters";
 import { SavedViews } from "./saved-views";
 import { cacheApplication, reloadTracker } from "./stage-select";
@@ -63,7 +66,10 @@ export function ApplicationsPage() {
   const settings = readSettings(url);
   const interviews = settings.tab === "interviews";
   const tab: Tab = settings.tab === "closed" ? "closed" : "active";
-  const view = settings.layout;
+  const view = readLayout(url);
+  const wide = useWideScreen();
+  const followUps = useListFollowUps({ query: { enabled: !interviews && view === "list" } });
+  const [now] = useState(() => new Date());
   const pages = useApplicationPages(tab, settings, !interviews);
   const queryClient = useQueryClient();
   const [selection, setSelection] = useState<ReadonlySet<string>>(new Set());
@@ -118,24 +124,52 @@ export function ApplicationsPage() {
 
   const views = { onMoved: showMoved, items };
   const selected = items.filter((item) => selection.has(item.id));
+  const importLink = (
+    <Link
+      to="/applications/import"
+      className="inline-flex min-h-11 items-center font-medium text-primary underline"
+    >
+      Import from a spreadsheet
+    </Link>
+  );
+  const filters = !interviews && (
+    <ListFilters key={settings.tag} settings={settings} choose={choose} table={view === "table"} />
+  );
+  const followUpsPanel = !interviews && tab === "active" && <FollowUps onMoved={showMoved} />;
+  const silence = !interviews &&
+    items.some((a) => a.stage === "rejected" || a.stage === "ghosted") && (
+      <div className="mb-4">
+        <SilenceIsNormal />
+      </div>
+    );
 
   return (
     <>
-      <PageHeader title={applications.label} purpose={applications.purpose} />
-      <SavedViews />
-      <div className="mb-4 flex flex-wrap items-center gap-4">
+      {/* A phone already names the page in the bottom bar; the heading stays for screen readers. */}
+      <div className={wide ? undefined : "sr-only"}>
+        <PageHeader title={applications.label} purpose={applications.purpose} />
+      </div>
+      {wide && <SavedViews />}
+      {/* On a phone the choices are one row that scrolls sideways; py-1 keeps focus rings. */}
+      <div className="mb-2 flex items-center gap-4 overflow-x-auto py-1 *:shrink-0 lg:mb-4 lg:flex-wrap lg:overflow-visible">
         <fieldset className="flex gap-1.5">
           <legend className="sr-only">Show</legend>
           <Chip
+            kind="choice"
             selected={!interviews && tab === "active"}
             onClick={() => choose("tab", "active", "active")}
           >
             Active
           </Chip>
-          <Chip selected={interviews} onClick={() => choose("tab", "interviews", "active")}>
+          <Chip
+            kind="choice"
+            selected={interviews}
+            onClick={() => choose("tab", "interviews", "active")}
+          >
             Interviews
           </Chip>
           <Chip
+            kind="choice"
             selected={!interviews && tab === "closed"}
             onClick={() => choose("tab", "closed", "active")}
           >
@@ -144,15 +178,47 @@ export function ApplicationsPage() {
         </fieldset>
         <fieldset hidden={interviews} className="ml-auto flex gap-1.5">
           <legend className="sr-only">View</legend>
-          <Chip selected={view === "table"} onClick={() => choose("view", "table", "table")}>
+          <Chip
+            kind="choice"
+            selected={view === "list"}
+            onClick={() => choose("view", "list", "list")}
+          >
+            List
+          </Chip>
+          <Chip
+            kind="choice"
+            selected={view === "table"}
+            onClick={() => choose("view", "table", "list")}
+          >
             Table
           </Chip>
-          <Chip selected={view === "board"} onClick={() => choose("view", "board", "table")}>
+          <Chip
+            kind="choice"
+            selected={view === "board"}
+            onClick={() => choose("view", "board", "list")}
+          >
             Board
           </Chip>
         </fieldset>
+        {wide && importLink}
       </div>
-      {!interviews && <ListFilters key={settings.tag} settings={settings} choose={choose} />}
+      {wide ? (
+        filters
+      ) : (
+        // Research/10: the first row starts high up on a phone, so the rest folds into one "More".
+        <details className="mb-2">
+          <summary className="min-h-11 cursor-pointer content-center font-medium text-primary">
+            Filters and more
+          </summary>
+          <div className="mt-2 flex flex-col gap-3">
+            <SavedViews />
+            {importLink}
+            {filters}
+            {followUpsPanel}
+            {silence}
+          </div>
+        </details>
+      )}
       {!interviews && view === "table" && (
         <BulkBar
           selected={selected}
@@ -162,7 +228,7 @@ export function ApplicationsPage() {
       )}
       <output className="block">
         {moved && !undo.isPending && (
-          <span className="inline-flex items-center gap-3 rounded-full bg-ink px-4 py-2 text-page">
+          <span className="inline-flex items-center gap-3 rounded-full border border-line bg-surface px-4 py-2 text-ink">
             Moved to {STAGE_LABELS[moved.to]}
             <button
               type="button"
@@ -180,7 +246,8 @@ export function ApplicationsPage() {
           Could not change the stage. Try again.
         </p>
       )}
-      {!interviews && tab === "active" && <FollowUps onMoved={showMoved} />}
+      {wide && followUpsPanel}
+      {wide && silence}
       {interviews ? (
         <InterviewsTab />
       ) : pages.isPending ? (
@@ -210,6 +277,8 @@ export function ApplicationsPage() {
         )
       ) : view === "board" ? (
         <ApplicationsBoard {...views} stages={stagesIn(tab)} />
+      ) : view === "list" ? (
+        <ApplicationsList {...views} followUps={followUps.data?.items ?? []} now={now} />
       ) : (
         <ApplicationsTable
           {...views}
@@ -221,7 +290,7 @@ export function ApplicationsPage() {
       {!interviews && pages.hasNextPage && (
         <div className="mt-4">
           <SecondaryButton
-            disabled={pages.isFetchingNextPage}
+            busy={pages.isFetchingNextPage}
             onClick={() => void pages.fetchNextPage()}
           >
             Show more

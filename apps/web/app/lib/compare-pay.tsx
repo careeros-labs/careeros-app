@@ -14,18 +14,24 @@ import { type FormEvent, useId, useRef, useState } from "react";
 import { PrimaryButton, SecondaryButton } from "../components/button";
 import { rateFamily } from "./rates";
 import { SafeLink } from "./safe-link";
+import { ScrollBox } from "../components/scroll-box";
 
-type From = RateConvertIn["from_tax_type"];
+export type From = RateConvertIn["from_tax_type"];
 type Edits = Record<string, string>;
 
-const FROM_LABELS: Record<From, string> = {
+export const FROM_LABELS: Record<From, string> = {
   c2c: "C2C per hour",
   "1099": "1099 per hour",
   w2: "W2 per hour",
   salary: "Salary per year",
 };
-const TYPE_WORDS: Record<From, string> = { c2c: "C2C", "1099": "1099", w2: "W2", salary: "Salary" };
-const TYPES = Object.keys(FROM_LABELS).filter((t): t is From => t in FROM_LABELS);
+export const TYPE_WORDS: Record<From, string> = {
+  c2c: "C2C",
+  "1099": "1099",
+  w2: "W2",
+  salary: "Salary",
+};
+export const TYPES = Object.keys(FROM_LABELS).filter((t): t is From => t in FROM_LABELS);
 const LABEL_WORDS: Record<AssumptionOutLabel, string> = {
   fact: "Fact",
   guess: "Guess",
@@ -53,13 +59,13 @@ const WORDS: Record<string, string> = {
   medicare_rate: "Medicare tax rate",
 };
 
-const hourly = new Intl.NumberFormat("en-US", {
+export const hourly = new Intl.NumberFormat("en-US", {
   style: "currency",
   currency: "USD",
   minimumFractionDigits: 2,
   trailingZeroDisplay: "stripIfInteger",
 });
-const yearly = new Intl.NumberFormat("en-US", {
+export const yearly = new Intl.NumberFormat("en-US", {
   style: "currency",
   currency: "USD",
   maximumFractionDigits: 0,
@@ -95,7 +101,7 @@ function CasesTable({ result }: { result: RateConvertOut }) {
   const columns = TYPES.filter((t) => t !== result.from_tax_type);
   const per = result.from_tax_type === "salary" ? "/yr" : "/hr";
   return (
-    <div className="overflow-x-auto">
+    <ScrollBox label="What this pay is worth as other pay">
       <table className="w-full text-left text-small">
         <caption className="pb-2 text-left font-medium">
           What ${result.amount}
@@ -135,7 +141,7 @@ function CasesTable({ result }: { result: RateConvertOut }) {
           ))}
         </tbody>
       </table>
-    </div>
+    </ScrollBox>
   );
 }
 
@@ -158,7 +164,7 @@ function Assumptions({ result }: { result: RateConvertOut }) {
   );
 }
 
-const box = "min-h-9 rounded-xl border border-line-strong bg-surface px-3";
+export const box = "min-h-9 rounded-xl border border-line-strong bg-surface px-3";
 
 /** "Compare pay": one amount in, what it is worth as C2C, 1099, W2 and salary for 0, 4 and 8 bench weeks. */
 export function ComparePay({ initial }: { initial?: { amount: string; from: From } }) {
@@ -196,7 +202,7 @@ export function ComparePay({ initial }: { initial?: { amount: string; from: From
       <dialog
         ref={ref}
         aria-labelledby={`${id}-title`}
-        className="mx-auto mt-[8vh] max-h-[84vh] w-[min(44rem,calc(100%-2rem))] overflow-y-auto rounded-card border border-line bg-surface p-0 text-ink backdrop:bg-ink/40"
+        className="mx-auto mt-[8vh] max-h-[84vh] w-[min(44rem,calc(100%-2rem))] overflow-y-auto rounded-card border border-line bg-surface p-0 text-ink backdrop:bg-soft/80"
       >
         <div className="flex flex-col gap-4 p-5">
           <div className="flex items-start justify-between gap-3">

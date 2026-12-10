@@ -21,6 +21,7 @@ test("Ravi adds an interview round, sees it under Interviews and on Today, and s
   await page.getByRole("list", { name: "Jobs" }).getByRole("link").first().click();
   await page.getByRole("button", { name: "Save Senior Data Engineer" }).click();
   await page.getByRole("link", { name: "Open in Applications" }).click();
+  await page.getByRole("button", { name: "Table" }).click(); // rounds, history and bulk live in the table
 
   await page.getByRole("button", { name: "Rounds for Senior Data Engineer" }).click();
   const panel = page.getByRole("region", { name: "Rounds for Senior Data Engineer" });
@@ -43,6 +44,16 @@ test("Ravi adds an interview round, sees it under Interviews and on Today, and s
   );
   await expectNoSeriousAccessibilityProblems(page);
 
+  await panel.getByText("Prepare for this round").click();
+  await panel.getByRole("button", { name: "30 minutes" }).click();
+  await expect(panel.getByRole("list", { name: "Your plan" })).toContainText(
+    "25 min · Go through the likely questions.",
+  );
+  await expect(panel.getByRole("list", { name: "Skills the job names" })).toContainText(
+    "Airflow: no confirmed story yet: answer honestly",
+  );
+  await expectNoSeriousAccessibilityProblems(page);
+
   const saving = page.waitForEvent("download");
   await panel.getByRole("link", { name: "Download .ics" }).click();
   const file = await saving;
@@ -53,7 +64,7 @@ test("Ravi adds an interview round, sees it under Interviews and on Today, and s
   expect(text).toContain("URL:https://meet.example.com/abc");
 
   await page.getByRole("button", { name: "Interviews" }).click();
-  await expect(page).toHaveURL("/applications?tab=interviews");
+  await expect(page).toHaveURL("/applications?view=table&tab=interviews");
   const upcoming = page.getByRole("region", { name: "Upcoming interviews" });
   await expect(upcoming.getByRole("link", { name: "Senior Data Engineer" })).toBeVisible();
   await expect(upcoming.getByText("Client technical · Video · Pending")).toBeVisible();

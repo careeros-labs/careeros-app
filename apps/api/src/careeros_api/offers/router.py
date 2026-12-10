@@ -1,18 +1,29 @@
 """The rate converter (pure maths, nothing stored) and offer cards with a side-by-side compare."""
 
 from datetime import date
+from decimal import Decimal
 from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Query, Request, Response
 
 from careeros_api.identity import Principal, signed_in, signed_in_write
-from careeros_api.offers import contracts, rates, service, terms
+from careeros_api.offers import (
+    contracts,
+    rates,
+    runway,
+    service,
+    start_check,
+    terms,
+    warm_contacts,
+)
+from careeros_api.offers.runway import RunwayOut
 from careeros_api.offers.schemas import (
     AcceptIn,
     ContractListOut,
     ContractOut,
     ContractPatch,
+    CounterDraftOut,
     ExtensionIn,
     OfferCompareOut,
     OfferIn,
@@ -95,6 +106,22 @@ async def compare_offers(
 @offers_router.get("/{offer_id}", operation_id="getOffer")
 async def get_offer(offer_id: UUID, request: Request, who: Reader) -> OfferOut:
     return await service.get_offer(request.app.state.pool, request.app.state.kek, who, offer_id)
+
+
+@offers_router.get("/{offer_id}/counter-draft", operation_id="getCounterDraft")
+async def get_counter_draft(
+    offer_id: UUID,
+    request: Request,
+    who: Reader,
+    ask: Annotated[
+        Decimal | None,
+        Query(gt=0, le=10_000_000, description="Your own number; else the rules pick one"),
+    ] = None,
+) -> CounterDraftOut:
+    """A draft reply asking for a higher number, from your floors and confirmed stories. Rules
+    only; it never mentions another offer; nothing is sent."""
+    state = request.app.state
+    return await service.counter_draft(state.pool, state.kek, who, offer_id, ask)
 
 
 @offers_router.patch("/{offer_id}", operation_id="updateOffer")
@@ -206,6 +233,60 @@ async def extend_contract(
         request.app.state.pool, who, contract_id, body, wanted_version(if_match)
     )
     return _tagged(response, changed)
+
+
+@contracts_router.get("/{contract_id}/warm-contacts", operation_id="getWarmContacts")
+async def get_warm_contacts(
+    contract_id: UUID, request: Request, who: Reader
+) -> warm_contacts.WarmContactsOut:
+    """Vendors and clients who helped you before, to tell them you are free again: the most
+    recent good contact first (RTR signed, reply, interview, offer, this contract), at most 10. For
+    4 to 6 weeks before the end; readable any time before it. Read only: nothing is sent."""
+    return await warm_contacts.warm_contacts(request.app.state.pool, who, contract_id)
+
+
+@contracts_router.get("/{contract_id}/runway", operation_id="getContractRunway")
+async def get_contract_runway(contract_id: UUID, request: Request, who: Reader) -> RunwayOut:
+    """Weeks left and a week-by-week plan to line up the next contract, from fixed rules. With no
+    end date it asks for one; for an ended contract it has no steps. Read only."""
+    return await runway.runway(request.app.state.pool, who, contract_id)
+
+
+@contracts_router.put("/start-check", operation_id="putStartCheckSwitch")
+async def put_start_check_switch(
+    body: start_check.StartCheckSwitchIn, request: Request, who: Writer
+) -> start_check.StartCheckSwitchOut:
+    """Your one switch for the start check on every contract. On by default; off hides the
+    checklist, the quiet marks and the vendors to keep warm."""
+    return await start_check.switch(request.app.state.pool, who, body.on)
+
+
+@contracts_router.get("/{contract_id}/start-check", operation_id="getContractStartCheck")
+async def get_contract_start_check(
+    contract_id: UUID, request: Request, who: Reader
+) -> start_check.StartCheckOut:
+    """From the accept until the first approved timesheet: 4 start steps (each quiet after 5 days
+    with no tick on this contract) and at most 3 vendors who answered most recently, to keep warm.
+    After the first approved timesheet, for an ended contract, or with the switch off, active is
+    false and both lists are empty. Read only: nothing is sent."""
+    return await start_check.get(request.app.state.pool, who, contract_id)
+
+
+@contracts_router.put("/{contract_id}/start-check/{step}", operation_id="tickContractStartStep")
+async def tick_contract_start_step(
+    contract_id: UUID, step: start_check.Step, request: Request, who: Writer
+) -> start_check.StartCheckOut:
+    """Tick one step; a second tick keeps the first time."""
+    return await start_check.mark(request.app.state.pool, who, contract_id, step, True)
+
+
+@contracts_router.delete(
+    "/{contract_id}/start-check/{step}", operation_id="untickContractStartStep"
+)
+async def untick_contract_start_step(
+    contract_id: UUID, step: start_check.Step, request: Request, who: Writer
+) -> start_check.StartCheckOut:
+    return await start_check.mark(request.app.state.pool, who, contract_id, step, False)
 
 
 reminders_router = APIRouter(

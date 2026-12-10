@@ -179,6 +179,7 @@ def test_co_prof_03_match_fills_saved_answers_and_says_what_needs_the_person(
             "value": "Two weeks",
             "legal": False,
             "reason": None,
+            "needs_reconfirm": False,
         },
         {
             "key": "years_with_python",
@@ -186,14 +187,23 @@ def test_co_prof_03_match_fills_saved_answers_and_says_what_needs_the_person(
             "value": "6",
             "legal": False,
             "reason": None,
+            "needs_reconfirm": False,
         },
-        {"key": "relocate", "status": "filled", "value": "No", "legal": False, "reason": None},
+        {
+            "key": "relocate",
+            "status": "filled",
+            "value": "No",
+            "legal": False,
+            "reason": None,
+            "needs_reconfirm": False,
+        },
         {
             "key": "sponsorship",
             "status": "needs_answer",
             "value": None,
             "legal": True,
             "reason": "no_matching_option",
+            "needs_reconfirm": False,
         },
         {
             "key": "sponsorship",
@@ -201,6 +211,7 @@ def test_co_prof_03_match_fills_saved_answers_and_says_what_needs_the_person(
             "value": None,
             "legal": True,
             "reason": "no_matching_option",
+            "needs_reconfirm": False,
         },
         {
             "key": "criminal_history",
@@ -208,6 +219,7 @@ def test_co_prof_03_match_fills_saved_answers_and_says_what_needs_the_person(
             "value": None,
             "legal": True,
             "reason": "never_filled",
+            "needs_reconfirm": False,
         },
         {
             "key": "start_date",
@@ -215,6 +227,7 @@ def test_co_prof_03_match_fills_saved_answers_and_says_what_needs_the_person(
             "value": None,
             "legal": False,
             "reason": "no_saved_answer",
+            "needs_reconfirm": False,
         },
         {
             "key": None,
@@ -222,6 +235,7 @@ def test_co_prof_03_match_fills_saved_answers_and_says_what_needs_the_person(
             "value": None,
             "legal": False,
             "reason": "unknown_question",
+            "needs_reconfirm": False,
         },
         {
             "key": "years_experience",
@@ -229,8 +243,16 @@ def test_co_prof_03_match_fills_saved_answers_and_says_what_needs_the_person(
             "value": "7",
             "legal": False,
             "reason": None,
+            "needs_reconfirm": False,
         },
-        {"key": "sponsorship", "status": "filled", "value": "No", "legal": True, "reason": None},
+        {
+            "key": "sponsorship",
+            "status": "filled",
+            "value": "No",
+            "legal": True,
+            "reason": None,
+            "needs_reconfirm": False,
+        },
     ]
 
 
@@ -354,6 +376,14 @@ def test_h2_a_negated_legal_question_is_never_filled(world: World) -> None:
             "value": None,
             "legal": False,
             "reason": "unknown_question",
+            "needs_reconfirm": False,
         },
-        {"key": "us_citizen", "status": "filled", "value": "No", "legal": True, "reason": None},
+        {
+            "key": "us_citizen",
+            "status": "filled",
+            "value": "No",
+            "legal": True,
+            "reason": None,
+            "needs_reconfirm": False,
+        },
     ]

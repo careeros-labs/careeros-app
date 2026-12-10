@@ -1,7 +1,7 @@
 import type { ExportOut } from "@careeros/api-client";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { renderScreens, server } from "../../mocks/test-server";
 import { ExportData } from "./export-data";
@@ -43,8 +43,12 @@ async function startExport() {
   return screen.getAllByRole("status").find((s) => s.getAttribute("aria-label") !== "Address")!;
 }
 
+afterEach(() => vi.useRealTimers());
+
 describe("Export all my data", () => {
   it("prepares the file, checks again, then offers the download for 24 hours", async () => {
+    // The page checks every 2 s; a fake clock moves time on, so the test never waits for it.
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     const asked = api(() => HttpResponse.json(job(), { status: 202 }), job(), READY);
     const status = await startExport();
 
@@ -52,18 +56,15 @@ describe("Export all my data", () => {
     expect(
       screen.getByRole<HTMLButtonElement>("button", { name: "Export all my data" }).disabled,
     ).toBe(true);
-    const link = await screen.findByRole(
-      "link",
-      { name: "Download my data (JSON)" },
-      { timeout: 4000 },
-    );
+    await act(() => vi.advanceTimersByTimeAsync(2000));
+    const link = await screen.findByRole("link", { name: "Download my data (JSON)" });
     expect(link.getAttribute("href")).toBe(`/api/v1/me/exports/${ID}/file`);
     expect(link.hasAttribute("download")).toBe(true);
     expect(status.textContent).toMatch(/Your file is ready/);
     expect(screen.getByText(/The link works for 24 hours, until/)).toBeTruthy();
     const checks = asked();
-    await new Promise((resolve) => setTimeout(resolve, 2500));
-    expect(asked()).toBe(checks);
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    expect(asked()).toBe(checks); // no more checks once the file is ready
   });
 
   it("says so when the file expired", async () => {

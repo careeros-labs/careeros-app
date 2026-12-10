@@ -1,4 +1,5 @@
-import { useGetContact, useGetMe } from "@careeros/api-client";
+import { useGetContact, useGetMe, useListCaseStudies } from "@careeros/api-client";
+
 import { Link } from "react-router";
 
 import { SecondaryButton } from "../../components/button";
@@ -6,10 +7,13 @@ import { PageHeader } from "../../shell/page-header";
 import { placeById } from "../../shell/places";
 import { useDefaultProfile } from "../../lib/default-profile";
 import { AnswersSection } from "./answers-section";
+import { KnownSummary } from "./known-summary";
 import { ContactForm } from "./contact-form";
 import { PreferencesForm } from "./preferences-form";
 import { EMPTY_PREFERENCES } from "./preferences";
 import { ResumesSection } from "./resumes-section";
+import { LinkedInCheck } from "../linkedin-check/linkedin-check";
+import { JsonResumeLink } from "../resume-export/json-resume";
 
 const me = placeById("me");
 
@@ -35,6 +39,7 @@ export function ProfilePage() {
   const account = useGetMe();
   const { profiles, profile, preferences } = useDefaultProfile();
   const contact = useGetContact(profile?.id ?? "", { query: { enabled: !!profile } });
+  const caseStudies = useListCaseStudies();
 
   if (account.data && !account.data.flags.profile) {
     return <PageHeader title={me.label} purpose="Your profile is not turned on yet." />;
@@ -62,6 +67,7 @@ export function ProfilePage() {
   return (
     <>
       <PageHeader title={me.label} purpose={me.purpose} />
+      <KnownSummary />
       <section aria-labelledby="preferences-heading" className="flex flex-col gap-4">
         <h2 id="preferences-heading" className="text-h2 font-semibold">
           What you are looking for
@@ -76,6 +82,20 @@ export function ProfilePage() {
           The browser extension uses these to fill job applications. Only fields you fill are used.
         </p>
         {contactBody}
+        {account.data && contact.data && preferences.isSuccess && caseStudies.isSuccess && (
+          <p className="text-small">
+            <JsonResumeLink
+              email={account.data.email}
+              contact={contact.data}
+              preferences={preferences.data}
+              caseStudies={caseStudies.data?.items}
+            />{" "}
+            <span className="text-muted">
+              Your name, contact links, title and skills in a standard file; never your work status
+              or pay.
+            </span>
+          </p>
+        )}
       </section>
       <section aria-labelledby="answers-heading" className="mt-10 flex flex-col gap-4">
         <h2 id="answers-heading" className="text-h2 font-semibold">
@@ -89,12 +109,34 @@ export function ProfilePage() {
       </section>
       <div className="mt-10">
         <ResumesSection />
+        <p className="mt-3">
+          <Link
+            to="/me/versions"
+            className="inline-flex min-h-11 items-center font-medium text-primary underline"
+          >
+            Resume versions
+          </Link>{" "}
+          <span className="text-muted">
+            Your approved tailored resumes: download, print or pin them.
+          </span>
+        </p>
       </div>
       <p className="mt-10">
-        <Link to="/me/journal" className="font-medium text-primary underline">
+        <Link
+          to="/me/journal"
+          className="inline-flex min-h-11 items-center font-medium text-primary underline"
+        >
           Private journal
         </Link>
         <span className="text-muted"> · a place to write how the search feels, only for you</span>
+      </p>
+      <div className="mt-10">
+        <LinkedInCheck />
+      </div>
+      <p className="mt-10">
+        <Link to="/evidence" className="font-medium text-primary underline">
+          Your evidence bank: true stories that prove your skills →
+        </Link>
       </p>
     </>
   );

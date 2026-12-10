@@ -1,4 +1,4 @@
-import { useGetMe, useStartEmailSignIn } from "@careeros/api-client";
+import { useGetAuthOptions, useGetMe, useStartEmailSignIn } from "@careeros/api-client";
 import { type FormEvent, useRef, useState } from "react";
 import { Navigate, useSearchParams } from "react-router";
 
@@ -18,10 +18,26 @@ export function safeNext(next: string | null) {
     : "/";
 }
 
+// The codes the Google callback sends back as /sign-in?error=; the code itself is never shown.
+const GOOGLE_ERRORS: Record<string, string> = {
+  denied: "Google sign-in was cancelled. Try again, or use your email.",
+  bad_state: "Google sign-in took too long or was opened twice. Try again.",
+  bad_token: "Google sign-in did not finish. Try again.",
+  not_allowed:
+    "This Google account is not on the CareerOS invite list. Use the email address you were invited with.",
+  account_conflict:
+    "This email is already linked to another Google account, or that account was deleted. Sign in with your email instead.",
+  rate_limited: "Too many tries. Wait a minute, then try again.",
+  google_unavailable: "Google did not answer. Try again in a minute, or use your email.",
+  not_configured: "Google sign-in is not turned on here. Use your email.",
+};
+const GOOGLE_FAILED = "Google sign-in did not work. Try again, or use your email.";
+
 export function SignInForm() {
   const [params] = useSearchParams();
   const me = useGetMe();
   const start = useStartEmailSignIn();
+  const options = useGetAuthOptions();
   const [fieldError, setFieldError] = useState<string>();
   const field = useRef<HTMLInputElement>(null);
 
@@ -73,10 +89,42 @@ export function SignInForm() {
         ? "Too many tries. Wait a minute, then try again."
         : "We could not reach CareerOS. Try again.";
 
+  const googleError = params.get("error");
+  const next = new URLSearchParams({ next: safeNext(params.get("next")) });
+
   return (
     <AuthPage>
       <h1 className="text-2xl font-semibold">Sign in</h1>
       {params.has("signed-out") && <p className="mt-2 text-muted">You are signed out.</p>}
+      <ul className="mt-3 list-disc space-y-1 pl-5 text-muted">
+        <li>
+          CareerOS helps you run a job search: find jobs, track applications, keep your mail in one
+          place.
+        </li>
+        <li>
+          Google sign-in is used only to sign you in. Reading your Gmail is a separate choice you
+          make later: read only, and you can turn it off any time.
+        </li>
+        <li>Nothing is sent or applied for you unless you click, or switch on a rule yourself.</li>
+      </ul>
+      {googleError && (
+        <p role="alert" className="mt-2 text-danger">
+          {Object.hasOwn(GOOGLE_ERRORS, googleError) ? GOOGLE_ERRORS[googleError] : GOOGLE_FAILED}
+        </p>
+      )}
+      {options.data?.google && (
+        <>
+          {/* A full page load: the server sends the browser on to Google. */}
+          <a href={`/auth/google/start?${next}`} className={`${pillButton} mt-6`}>
+            Sign in with Google
+          </a>
+          <p className="mt-6 flex items-center gap-3 text-muted">
+            <span className="h-px flex-1 bg-line" />
+            or
+            <span className="h-px flex-1 bg-line" />
+          </p>
+        </>
+      )}
       <form noValidate onSubmit={submit} className="mt-6 flex flex-col gap-2">
         <label htmlFor="email" className="font-medium">
           Email

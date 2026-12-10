@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -6,8 +6,10 @@ from pydantic import (
     AwareDatetime,
     BaseModel,
     ConfigDict,
+    Field,
     StringConstraints,
     field_validator,
+    model_validator,
 )
 
 from careeros_api.applications import ApplicationJobOut
@@ -33,6 +35,8 @@ Name = Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)]
 # Meeting links are checked in the service (public http(s) only), like contact links.
 Link = Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)]
 Notes = Annotated[str, StringConstraints(strip_whitespace=True, max_length=5000)]
+# What to have ready on the day; "no_ai": the person uses no AI help during the interview.
+ChecklistItem = Literal["id_ready", "camera_on", "quiet_room", "no_ai"]
 
 
 class _Form(BaseModel):
@@ -43,6 +47,57 @@ class _Form(BaseModel):
     def blank_is_none(cls, value: object) -> object:
         """An emptied form box means "not set", not a 422."""
         return None if isinstance(value, str) and not value.strip() else value
+
+
+class DebriefPromise(_Form):
+    """Something the person said they would do, e.g. send a code sample by Friday."""
+
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
+    due_on: date | None = None
+    done: bool = False
+
+
+# A weak question comes back for review this many days after the round (the old app's rule).
+REVIEW_DAYS = (1, 3, 7, 14)
+Question = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)]
+
+
+class QuestionMark(_Form):
+    """One line of `questions`: whether the answer felt weak, and the skill it tested."""
+
+    question: Question
+    skill: Annotated[str, StringConstraints(strip_whitespace=True, max_length=80)] | None = None
+    weak: bool = False
+    reviews: Annotated[int, Field(ge=0, le=len(REVIEW_DAYS))] = Field(
+        default=0, description="Reviews done so far; changed by markQuestionReviewed"
+    )
+
+
+class Debrief(_Form):
+    """Written after the round: what went well, the questions asked (one per line), one topic
+    for the thank-you note, and the promises made."""
+
+    went_well: Notes | None = None
+    questions: Notes | None = None
+    topic: Name | None = None
+    promises: Annotated[list[DebriefPromise], Field(max_length=20)] = []
+    interviewer: Name | None = Field(
+        default=None, description="Who interviewed you and how to reach them, in your words"
+    )
+    marks: Annotated[list[QuestionMark], Field(max_length=100)] = Field(
+        default=[],
+        description="Per question line: felt weak and skill; a mark without its line is dropped",
+    )
+
+    @model_validator(mode="after")
+    def marks_follow_the_lines(self) -> Debrief:
+        lines = {line.strip() for line in (self.questions or "").splitlines()}
+        kept: dict[str, QuestionMark] = {}
+        for mark in self.marks:
+            if mark.question in lines:
+                kept.setdefault(mark.question, mark)
+        self.marks = list(kept.values())
+        return self
 
 
 class RoundIn(_Form):
@@ -75,11 +130,26 @@ class RoundUpdateIn(_Form):
     location: Name | None = None
     meeting_link: Link | None = None
     notes: Notes | None = None
+    # A debrief only once the round has started (checked in the service); null removes it.
+    debrief: Debrief | None = None
+    # The ticked items; null unticks all.
+    checklist: list[ChecklistItem] | None = None
 
 
 REQUIRED = ("round_type", "starts_at", "other_tz", "outcome")
 # Personal data about the round: stored only sealed (see the migration).
-PRIVATE = ("with_whom", "location", "meeting_link", "notes")
+PRIVATE = ("with_whom", "location", "meeting_link", "notes", "debrief", "checklist")
+
+
+class RoundClashOut(BaseModel):
+    """Another round of the same person whose time overlaps this one (any application)."""
+
+    id: UUID
+    application_id: UUID
+    round_type: RoundType
+    starts_at: datetime
+    ends_at: datetime | None
+    job: ApplicationJobOut
 
 
 class RoundOut(BaseModel):
@@ -95,6 +165,13 @@ class RoundOut(BaseModel):
     location: str | None
     meeting_link: str | None
     notes: str | None
+    # Rounds saved before debriefs and checklists existed have neither.
+    debrief: Debrief | None = None
+    checklist: list[ChecklistItem] = []
+    # A warning only: an overlapping round is still saved.
+    clashes: list[RoundClashOut] = []
+    # Also a warning: other rounds that start or end less than 30 minutes from this one.
+    too_close: list[RoundClashOut] = []
     created_at: datetime
     updated_at: datetime
     version: int
@@ -112,3 +189,82 @@ class InterviewOut(RoundOut):
 
 class InterviewListOut(BaseModel):
     items: list[InterviewOut]
+
+
+class PrepStep(BaseModel):
+    minutes: int
+    step: str
+    detail: str
+
+
+SayFor = Literal["short", "medium", "long"]
+
+
+class PrepSkill(BaseModel):
+    skill: str
+    level: Literal["proven", "mentioned", "none"]
+
+
+class PrepStory(BaseModel):
+    case_study_id: UUID
+    title: str
+    skills: list[str] = Field(description="The job's skills its confirmed stories show")
+
+
+class AskedBefore(BaseModel):
+    """CO-INT-05: one question from the person's own debrief of an earlier round there."""
+
+    question: str
+    asked_at: datetime = Field(
+        description="When that round started; show its day in the person's zone"
+    )
+    round_type: RoundType
+    job_title: str
+    skill: str | None = None
+    felt_weak: bool = False
+
+
+class QuestionReviewIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    question: Question
+    step: Annotated[int, Field(ge=0, lt=len(REVIEW_DAYS))] = Field(
+        description="The review being marked done: the `step` Today showed"
+    )
+
+
+class QuestionReview(BaseModel):
+    """A question that felt weak, due for review again."""
+
+    round_id: UUID
+    question: str
+    skill: str | None
+    step: int = Field(description="Reviews done so far, 0 to 3")
+    due_on: date
+    job: ApplicationJobOut
+
+
+class PrepOut(BaseModel):
+    """A prep plan sized to the time the person has. While the round is on, `hidden` is true and
+    the plan is empty: CareerOS gives no help during a real interview."""
+
+    minutes: int
+    hidden: bool
+    steps: list[PrepStep]
+    ask_them: list[str]
+    skills: list[PrepSkill] = Field(
+        default=[], description="Your skills the job names, the unproven ones first"
+    )
+    stories: list[PrepStory] = Field(default=[], description="Case studies to say out loud")
+    say_for: SayFor = Field(
+        default="long",
+        description="Which spoken case-study version fits the time: 30 seconds, 1 or 2 minutes",
+    )
+    notes: list[str] = Field(
+        default=[],
+        description="The round's notes, then your notes on this application, newest first",
+    )
+    asked_before: list[AskedBefore] = Field(
+        default=[],
+        description="Questions asked at this company before, from your own debriefs, newest first",
+    )

@@ -545,7 +545,36 @@
    "from": "Bench Sales <bench@quickhire.example>",
    "subject": "Hotlist: available consultants",
    "text": "Please find our hotlist of available consultants: Java, .NET, QA. All on C2C.",
-   "want": "unknown"
+   "want": "hotlist"
+  },
+  {
+   "name": "hotlist with a role and place",
+   "from": "Bench Desk <bench@brightbench.example>",
+   "subject": "Hotlist || Python Developer || Remote || C2C",
+   "text": "Our Python Developer is available now. Rate: $55/hr C2C.",
+   "list": true,
+   "want": "hotlist"
+  },
+  {
+   "name": "bench list",
+   "from": "Sales <sales@nimbusbench.example>",
+   "subject": "Bench list for this week",
+   "text": "QA, .NET and Java consultants. Duration: any.",
+   "want": "hotlist"
+  },
+  {
+   "name": "consultants on our bench",
+   "from": "Lina <lina@nimbusbench.example>",
+   "subject": "Java Developer - Dallas, TX - C2C",
+   "text": "We have the following consultants on our bench: Java Developer, 9 years, H1B.",
+   "want": "hotlist"
+  },
+  {
+   "name": "available consultant",
+   "from": "Arjun <arjun@brightbench.example>",
+   "subject": "Available consultant: Sr. Data Engineer (H1B)",
+   "text": "Our consultant is available immediately. Please share your requirements.",
+   "want": "hotlist"
   },
   {
    "name": "thread reply with no job words",

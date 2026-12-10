@@ -10,9 +10,10 @@ import secrets
 from collections.abc import Callable, Iterator
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
-from email.utils import format_datetime
+from email.utils import format_datetime, parseaddr
 from typing import Any
 from urllib.parse import parse_qsl
+from uuid import UUID, uuid7
 
 import anyio
 import httpx2
@@ -21,20 +22,31 @@ import pydantic
 import pytest
 from fastapi.testclient import TestClient
 from psycopg import sql
+from psycopg.types.json import Jsonb
 from psycopg_pool import AsyncConnectionPool
 from pydantic import SecretStr
 
 from careeros_api.identity import Principal
+from careeros_api.jobs import repo as jobs_repo
+from careeros_api.jobs.schemas import RawJob
 from careeros_api.mail import service, sync
 from careeros_api.mailjobs import Message, jobs_from_mail
-from careeros_api.platform import crypto
+from careeros_api.platform import crypto, limits
 from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.worker import queue
 from careeros_api.platform.worker.queue import Task
 from careeros_api.platform.worker.runner import run_once
 from careeros_api.settings import Settings
 from tests.conftest import DATA_KEY, Person, World
-from tests.mailjobs.mails import HOTLISTS, SAME_REQUIREMENT, linkedin, requirement, rows
+from tests.mailjobs.mails import (
+    HOTLISTS,
+    SAME_REQUIREMENT,
+    linkedin,
+    mail,
+    monster,
+    requirement,
+    rows,
+)
 from tests.support.client import signed_in_client
 
 pytestmark = pytest.mark.anyio
@@ -88,10 +100,12 @@ class FakeGmail:
         thread: str | None = None,
         headers: dict[str, str] | None = None,
         calendar: str = "",
+        gmail_check: bool = True,
     ) -> str:
         """received: when Gmail got it (internalDate); the Date line is the sender's msg.date.
         thread: the Gmail thread (a new one by default); headers: more header lines; calendar:
-        an invite's .ics text, sent inline as Gmail does."""
+        an invite's .ics text, sent inline as Gmail does; gmail_check=False leaves out Gmail's
+        Authentication-Results."""
         message_id = secrets.token_hex(8)
         parts = []
         if msg.text:
@@ -100,11 +114,20 @@ class FakeGmail:
             parts.append({"mimeType": "text/html", "body": {"data": b64url(msg.html)}})
         if calendar:
             parts.append({"mimeType": "text/calendar", "body": {"data": b64url(calendar)}})
+        # Gmail adds its own sender check to every mail it receives; here it passes unless a test
+        # gives its own Authentication-Results or none. The passing default keeps the older tests
+        # (auto-move, drafts) about a clean sender, as real Gmail mail from a clean sender is.
+        domain = parseaddr(msg.sender)[1].rpartition("@")[2]
+        passed = f"mx.google.com; dkim=pass header.i=@{domain}; dmarc=pass header.from={domain}"
+        checked = {"Authentication-Results": passed} if gmail_check else {}
         header_lines = [
             {"name": "From", "value": msg.sender},
             {"name": "Subject", "value": msg.subject},
             {"name": "Date", "value": format_datetime(msg.date)},
-            *({"name": name, "value": value} for name, value in (headers or {}).items()),
+            *(
+                {"name": name, "value": value}
+                for name, value in (checked | (headers or {})).items()
+            ),
         ]
         self.raw[message_id] = {
             "id": message_id,
@@ -316,6 +339,35 @@ async def test_e5_e6_first_sync_lists_12_months_and_keeps_only_job_mail(
     assert row["history_id"] == "1000"
     assert row["last_sync_at"] is not None
     assert row["needs_reconnect"] is False
+
+
+async def test_e2_status_shows_the_share_of_kept_mail_that_could_not_be_sorted(
+    app_pool: AsyncConnectionPool, connected: Person, gmail: FakeGmail, admin_db: str
+) -> None:
+    with signed_in_client("ravi@example.com") as client:
+        assert client.get("/api/v1/mail/status").json()["unknown_share"] is None
+    gmail.add(at(SAME_REQUIREMENT[0], 30), thread="t-req")
+    gmail.add(
+        at(
+            Message(
+                "LinkedIn <jobalerts-noreply@linkedin.com>", "3 jobs", T, html=linkedin(rows(3))
+            ),
+            20,
+        )
+    )
+    gmail.add(
+        at(Message("Arjun <arjun@talentbridge.example>", "Re: times", T, "Tuesday works."), 10),
+        thread="t-req",
+    )
+
+    await run_sync(app_pool, gmail, connected)
+
+    assert [r["category"] for r in stored(admin_db)] == ["recruiter_outreach", "unknown", "unknown"]
+    with signed_in_client("ravi@example.com") as client:
+        status = client.get("/api/v1/mail/status").json()
+    assert status["counts"]["messages"] == 3
+    # The alert was sorted (it is kept for its jobs); only the thread reply was not.
+    assert status["unknown_share"] == pytest.approx(1 / 3)
 
 
 async def test_e5_e6_next_sync_reads_only_the_history_since_the_last(
@@ -647,6 +699,26 @@ async def test_e5_alert_digest_gives_alert_only_jobs_merged_by_link(
             "Bluestem Health",
             "Prairie Fintech",
         }
+    with psycopg.connect(admin_db) as conn:
+        assert conn.execute("SELECT count(*) FROM mail_job_sources").fetchone() == (6,)
+
+
+async def test_co_brd_04_monster_alert_gives_alert_only_jobs_with_stated_pay(
+    app_pool: AsyncConnectionPool, connected: Person, gmail: FakeGmail, admin_db: str
+) -> None:
+    digest = Message("Monster <jobalerts@monster.com>", "3 new jobs", T, html=monster(rows(3)))
+    gmail.add(at(digest, 60))
+    gmail.add(at(digest, 5))  # the same jobs again the next day
+
+    await run_sync(app_pool, gmail, connected)
+
+    with signed_in_client("ravi@example.com") as client:
+        cards = {card["title"]: card for card in mail_cards(client)}
+    assert sorted(cards) == sorted(title for title, _, _ in rows(3))
+    for card in cards.values():
+        assert card["from_mail"]["alert_only"] is True
+    assert cards["Backend Engineer (Python)"]["pay"]["min"]["amount"] == "60"
+    assert cards["Senior Software Engineer, Platform"]["pay"] is None
     with psycopg.connect(admin_db) as conn:
         assert conn.execute("SELECT count(*) FROM mail_job_sources").fetchone() == (6,)
 
@@ -994,8 +1066,10 @@ async def test_co_mail_scheduler_queues_due_mailboxes_and_sync_now(
 
 
 def test_co_mail_sync_now_needs_a_mailbox_and_is_limited_to_one_a_minute(
-    world: World, gmail: FakeGmail, admin_db: str
+    world: World, gmail: FakeGmail, admin_db: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    # A day-long window, so a slow machine never puts the two calls in two different minutes.
+    monkeypatch.setattr(limits, "MINUTE", 86_400)
     email = f"sync-{secrets.token_hex(4)}@example.com"
     with signed_in_client(email, limit_mail_sync_per_user=1) as client:
         first = client.post("/api/v1/mail/sync")
@@ -1303,3 +1377,199 @@ def test_e7_quick_check_seconds_below_a_minute_is_refused_at_load(
     monkeypatch.setenv("CAREEROS_MAIL_QUICK_CHECK_SECONDS", "60")
     assert Settings(env="dev", data_key=DATA_KEY).mail_quick_check_seconds == 60
     assert SETTINGS.mail_quick_check_seconds == 120
+
+
+# Same opening: the other copies of one opening, side by side with the rate each one states.
+
+
+async def board_posting(ingest_pool: AsyncConnectionPool, company: str, text: str) -> str:
+    """One fictional public posting on the company's own board; returns its id."""
+    # same shape as tests/mail/test_mail_inbox.py:posting
+    key = f"zq{uuid7().hex[-10:]}"
+    job = RawJob(key, "Java Developer", f"https://jobs.example.com/{key}", text, posted_at=T)
+    async with scoped_tx(ingest_pool, user_id=None, workspace_id=None) as conn:
+        company_id = await jobs_repo.ensure_company(conn, company)
+        cur = await conn.execute(
+            "INSERT INTO boards (company_id, reader, url, host)"
+            " VALUES (%s, 'lever', %s, 'x') RETURNING id",
+            (company_id, f"https://jobs.lever.co/{key}"),
+        )
+        board = await cur.fetchone()
+        assert board is not None
+        await jobs_repo.upsert_postings(conn, (board[0], company_id, f"lever-{key}"), [job], T)
+        cur = await conn.execute("SELECT id FROM jobs WHERE source_job_id = %s", (key,))
+        row = await cur.fetchone()
+    assert row is not None
+    return str(row[0])
+
+
+def vendor_mail(
+    sender: str, client: str, rate: str, minutes_ago: int, rest: str = "| Req ID: JR-4521"
+) -> Message:
+    text = (
+        f"Role: Java Developer | End Client: {client} | Location: Charlotte, NC | Rate: {rate}"
+        f" | Duration: 12 months {rest}"
+    )
+    return at(mail(sender, "Java Developer | Charlotte, NC", text), minutes_ago)
+
+
+def stored_copy(admin_db: str, who: Person, keys: list[str], minutes_ago: int) -> UUID:
+    """A mail job of `who`'s workspace with these opening keys, as the mail sync stores one."""
+    with psycopg.connect(admin_db, autocommit=True) as conn:
+        row = conn.execute(
+            "INSERT INTO jobs (source, source_job_id, url, title, raw_text, raw_json,"
+            " content_hash, first_seen_at, last_seen_at, owner_workspace_id, captured_by)"
+            " VALUES ('mail', %s, '', 'Java Developer', '', %s, '\\x00', now(), now(), %s, %s)"
+            " RETURNING id",
+            (
+                uuid7().hex,
+                Jsonb({"kind": "vendor_requirement", "opening_keys": keys}),
+                who.workspace_id,
+                who.user_id,
+            ),
+        ).fetchone()
+        assert row is not None
+        conn.execute(
+            "INSERT INTO mail_job_sources (job_id, provider_id, workspace_id, user_id, kind,"
+            " sender_name, sender_email, arrived_at) VALUES (%s, %s, %s, %s,"
+            " 'vendor_requirement', %s, 'sam@quickhire.example',"
+            " now() - make_interval(mins => %s))",
+            (
+                row[0],
+                uuid7().hex,
+                who.workspace_id,
+                who.user_id,
+                f"Vendor {minutes_ago}",
+                minutes_ago,
+            ),
+        )
+    job_id: UUID = row[0]
+    return job_id
+
+
+async def two_vendors_and_a_board(
+    app_pool: AsyncConnectionPool, ingest_pool: AsyncConnectionPool, who: Person, gmail: FakeGmail
+) -> tuple[dict[str, Any], dict[str, Any], str]:
+    """Two vendors send one opening at $65 and $58 an hour C2C; the end client's own board posts
+    it with the same Req ID and no pay. Returns the two vendor cards and the posting's id."""
+    client = f"Example Bank {uuid7().hex[-8:]}"
+    public_id = await board_posting(
+        ingest_pool, client, "Java Developer, Charlotte. Req ID JR-4521"
+    )
+    gmail.add(vendor_mail("Arjun Rao <arjun@talentbridge.example>", client, "$65/hr C2C", 30))
+    gmail.add(vendor_mail("Lina Park <lina@northstar-it.example>", client, "$58/hr on C2C", 10))
+    await run_sync(app_pool, gmail, who)
+    with signed_in_client("ravi@example.com") as ravi:
+        cards = {card["pay"]["min"]["amount"]: card for card in mail_cards(ravi)}
+    return cards["65"], cards["58"], public_id
+
+
+async def test_b9_same_opening_lists_the_other_copies_with_their_stated_rates(
+    app_pool: AsyncConnectionPool,
+    ingest_pool: AsyncConnectionPool,
+    connected: Person,
+    gmail: FakeGmail,
+) -> None:
+    arjun, lina, public_id = await two_vendors_and_a_board(app_pool, ingest_pool, connected, gmail)
+
+    with signed_in_client("ravi@example.com") as ravi:
+        copies = ravi.get(f"/api/v1/jobs/{arjun['id']}").json()["same_opening"]
+        from_board = ravi.get(f"/api/v1/jobs/{public_id}").json()["same_opening"]
+
+    # Newest first: the board posting (now), Lina's mail (10 minutes ago).
+    assert [c["job_id"] for c in copies] == [public_id, lina["id"]]
+    board, vendor = copies
+    assert board["source_kind"] == "company_site"
+    assert [c["match"] for c in copies] == ["req", "req"]
+    assert board["poster"].startswith("Example Bank")
+    assert board["pay"] is None
+    assert board["tax_terms"] == []
+    assert vendor["source_kind"] == "vendor_mail"
+    assert vendor["poster"] == "Lina Park"
+    assert vendor["pay"]["min"] == {"amount": "58", "currency": "USD", "period": "hour"}
+    assert vendor["pay"]["quote"]
+    assert vendor["tax_terms"] == ["c2c"]
+    arrived = datetime.fromisoformat(vendor["first_seen_at"])
+    assert abs(arrived - (datetime.now(UTC) - timedelta(minutes=10))) < timedelta(minutes=1)
+    # The board posting lists both vendors, Lina first.
+    assert [(c["poster"], c["job_id"]) for c in from_board] == [
+        ("Lina Park", lina["id"]),
+        ("Arjun Rao", arjun["id"]),
+    ]
+
+
+async def test_h7_same_opening_never_lists_another_workspaces_copies(
+    app_pool: AsyncConnectionPool,
+    ingest_pool: AsyncConnectionPool,
+    connected: Person,
+    gmail: FakeGmail,
+    admin_db: str,
+    world: World,
+) -> None:
+    arjun, lina, public_id = await two_vendors_and_a_board(app_pool, ingest_pool, connected, gmail)
+    with psycopg.connect(admin_db) as conn:
+        row = conn.execute(
+            "SELECT raw_json->'opening_keys' FROM jobs WHERE id = %s", (arjun["id"],)
+        ).fetchone()
+    assert row is not None
+    assert row[0]
+    meeras = stored_copy(admin_db, world.meera, row[0], 1)
+
+    with signed_in_client("ravi@example.com") as ravi:
+        mine = ravi.get(f"/api/v1/jobs/{arjun['id']}").json()["same_opening"]
+        assert ravi.get(f"/api/v1/jobs/{meeras}").status_code == 404
+    with signed_in_client("meera@example.com") as meera:
+        hers = meera.get(f"/api/v1/jobs/{meeras}").json()["same_opening"]
+        on_board = meera.get(f"/api/v1/jobs/{public_id}").json()["same_opening"]
+        assert meera.get(f"/api/v1/jobs/{arjun['id']}").status_code == 404
+    assert str(meeras) not in {c["job_id"] for c in mine}
+    assert {c["job_id"] for c in hers} == {public_id}
+    assert [c["job_id"] for c in on_board] == [str(meeras)]
+    assert lina["id"] in {c["job_id"] for c in mine}
+
+
+async def test_b9_same_opening_shows_at_most_20_copies_newest_first(
+    app_pool: AsyncConnectionPool, connected: Person, gmail: FakeGmail, admin_db: str
+) -> None:
+    keys = [f"mail zq{uuid7().hex}"]
+    ids = [stored_copy(admin_db, connected, keys, minutes) for minutes in range(23)]
+
+    with signed_in_client("ravi@example.com") as ravi:
+        copies = ravi.get(f"/api/v1/jobs/{ids[5]}").json()["same_opening"]
+
+    expected = [str(i) for i in ids if i != ids[5]][:20]
+    assert [c["job_id"] for c in copies] == expected
+
+
+async def test_b9_title_client_and_length_alone_is_only_a_likely_copy(
+    app_pool: AsyncConnectionPool, connected: Person, gmail: FakeGmail
+) -> None:
+    client = f"Example Bank {uuid7().hex[-8:]}"
+    gmail.add(vendor_mail("Arjun Rao <arjun@talentbridge.example>", client, "$65/hr C2C", 30, ""))
+    gmail.add(vendor_mail("Lina Park <lina@northstar-it.example>", client, "$58/hr C2C", 10, ""))
+    await run_sync(app_pool, gmail, connected)
+
+    with signed_in_client("ravi@example.com") as ravi:
+        cards = {card["pay"]["min"]["amount"]: card for card in mail_cards(ravi)}
+        [copy] = ravi.get(f"/api/v1/jobs/{cards['65']['id']}").json()["same_opening"]
+    assert (copy["job_id"], copy["poster"], copy["match"]) == (
+        cards["58"]["id"],
+        "Lina Park",
+        "likely",
+    )
+
+
+async def test_b9_one_title_at_one_client_without_a_duration_is_not_a_copy(
+    app_pool: AsyncConnectionPool, connected: Person, gmail: FakeGmail
+) -> None:
+    client = f"Example Bank {uuid7().hex[-8:]}"
+    for sender, rate, minutes in (("a@v1.example", "$60/hr C2C", 30), ("b@v2.example", "$55", 9)):
+        text = f"Role: Data Engineer | End Client: {client} | Rate: {rate}"
+        gmail.add(at(mail(sender, "Data Engineer", text), minutes))
+    await run_sync(app_pool, gmail, connected)
+
+    with signed_in_client("ravi@example.com") as ravi:
+        cards = mail_cards(ravi)
+        assert len(cards) == 2
+        for card in cards:
+            assert ravi.get(f"/api/v1/jobs/{card['id']}").json()["same_opening"] == []

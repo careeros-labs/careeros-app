@@ -16,6 +16,7 @@ from careeros_api.applications.service import (
     list_views,
     mark_applied,
     my_applications,
+    on_applied,
     round_added,
     timeline,
 )
@@ -34,6 +35,7 @@ __all__ = [
     "list_views",
     "mark_applied",
     "my_applications",
+    "on_applied",
     "round_added",
     "timeline",
 ]

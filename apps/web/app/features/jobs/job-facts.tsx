@@ -16,7 +16,7 @@ export function TaxTags({ terms }: { terms: JobCard["tax_terms"] }) {
   return (
     <ul aria-label="Tax terms" className="inline-flex flex-wrap gap-1">
       {terms.value.map((term) => (
-        <li key={term} className={`${pill} bg-primary text-primary-ink`}>
+        <li key={term} className={`${pill} bg-primary-soft text-primary`}>
           {TAX_TERM_LABELS[term]}
         </li>
       ))}
@@ -35,9 +35,12 @@ export function WatchingChip({ names }: { names: JobCard["watching"] }) {
 }
 
 /** Grey pills for a closed job and for the job's stage in Applications. Grey, never red. */
-export function StatusPills({ job }: { job: Pick<JobCard, "closed" | "my_application"> }) {
+type StatusPillsProps = { job: Pick<JobCard, "closed" | "my_application">; isNew?: boolean };
+
+export function StatusPills({ job, isNew = false }: StatusPillsProps) {
   return (
     <>
+      {isNew && <span className={`${pill} bg-primary-soft text-ink`}>New</span>}
       {job.closed && <span className={`${pill} bg-soft text-muted`}>Closed</span>}
       {job.my_application && (
         <span className={`${pill} bg-ok-bg text-ok`}>{STAGE_LABELS[job.my_application.stage]}</span>
@@ -116,8 +119,23 @@ export function FactItem({
   );
 }
 
-/** Shown where the match would be when there is no fit yet (no profile preferences). */
-export function PreferencesHint() {
+/** Shown where the match would be when there is no fit: not open to you, or no preferences yet. */
+export function PreferencesHint({ job }: { job: Pick<JobCard, "open_to_you"> }) {
+  const open = job.open_to_you;
+  if (open?.state === "not_open") {
+    return (
+      <span className="text-small font-medium text-ink">
+        Not open to you:{" "}
+        {open.quote ? (
+          <>
+            “<bdi>{open.quote}</bdi>”
+          </>
+        ) : (
+          open.reason
+        )}
+      </span>
+    );
+  }
   return (
     <Link to="/me" className="text-small text-primary underline">
       Set your preferences to see how well jobs fit

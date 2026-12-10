@@ -10,11 +10,12 @@ import {
 } from "@careeros/api-client";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 
 import { PrimaryButton, SecondaryButton } from "../../components/button";
 import { Chip } from "../../components/chip";
 import { LoadError } from "../../lib/load-error";
+import { pauseUntilForSevenDays } from "../../lib/pause-until";
 import { RunRow } from "./run-row";
 import { SettingsForm } from "./settings-form";
 
@@ -29,7 +30,6 @@ const TABS: [State, string, string][] = [
   ["skipped", "Skipped", "No skipped runs."],
 ];
 const DEFAULT_TAB: State = "needs_you";
-const WEEK = 7 * 86_400_000;
 const day = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" });
 const placeholder = <div aria-hidden="true" className="h-24 rounded-card bg-soft" />;
 
@@ -42,11 +42,11 @@ function PauseControl({ settings }: { settings: AutopilotSettingsOut }) {
   });
   if (!settings.paused || !settings.pause_until) {
     const pauseAWeek = () => {
-      const until = new Date(Date.now() + WEEK).toISOString().slice(0, 10);
+      const until = pauseUntilForSevenDays();
       pause.mutate({ data: { until } });
     };
     return (
-      <SecondaryButton disabled={pause.isPending} onClick={pauseAWeek}>
+      <SecondaryButton busy={pause.isPending} onClick={pauseAWeek}>
         Pause for 7 days
       </SecondaryButton>
     );
@@ -61,11 +61,29 @@ function PauseControl({ settings }: { settings: AutopilotSettingsOut }) {
         list stays as it is.
       </span>
       <SecondaryButton
-        disabled={pause.isPending}
+        busy={pause.isPending}
         onClick={() => pause.mutate({ data: { until: null } })}
       >
         Resume now
       </SecondaryButton>
+    </output>
+  );
+}
+
+/** CO-PROF-09: 14 quiet days pause the list too, until the person answers on their card. */
+function StillLooking() {
+  return (
+    <output
+      aria-label="Autopilot waits for your answer"
+      className="flex flex-wrap items-center gap-3 rounded-card bg-warn-bg px-4 py-3"
+    >
+      <span>
+        Still looking? You have not shared your card or checked in for 14 days, so nothing new is
+        prepared.
+      </span>
+      <Link to="/money?tab=card" className="font-medium text-primary underline">
+        Answer &quot;Still looking?&quot; to restart
+      </Link>
     </output>
   );
 }
@@ -85,11 +103,19 @@ function PrepareButton() {
   });
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <PrimaryButton disabled={prepare.isPending} onClick={() => prepare.mutate()}>
+      <PrimaryButton busy={prepare.isPending} onClick={() => prepare.mutate()}>
         {prepare.isPending ? "Preparing…" : "Prepare today's list"}
       </PrimaryButton>
       <output>
         {prepare.data?.message}
+        {prepare.data?.stopped === "off" && (
+          <>
+            {" "}
+            <a href="#autopilot-settings-heading" className="font-medium text-primary underline">
+              Go to the autopilot settings
+            </a>
+          </>
+        )}
         {prepare.isError && "Could not prepare the list. Try again."}
       </output>
     </div>
@@ -131,7 +157,7 @@ function RunTabs() {
       <fieldset className="flex flex-wrap gap-1.5">
         <legend className="sr-only">Runs to show</legend>
         {TABS.map(([state, label]) => (
-          <Chip key={state} selected={state === tab[0]} onClick={() => choose(state)}>
+          <Chip kind="choice" key={state} selected={state === tab[0]} onClick={() => choose(state)}>
             {label} {runs.data?.counts[state] ?? ""}
           </Chip>
         ))}
@@ -156,6 +182,7 @@ export function AutopilotRuns() {
   else form = <SettingsForm initial={settings.data} />;
   return (
     <div className="flex flex-col gap-8">
+      {settings.data?.still_looking_due && <StillLooking />}
       {settings.data && <PauseControl settings={settings.data} />}
       <section aria-labelledby="autopilot-runs-heading" className="flex flex-col gap-3">
         <h2 id="autopilot-runs-heading" className="text-h2 font-semibold">
