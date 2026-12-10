@@ -57,13 +57,14 @@ export function RunRow({ run }: { run: RunOut }) {
           run.state === "submitted"
             ? "you marked it applied"
             : run.state === "skipped"
-              ? "CareerOS skipped it; the reason is above"
+              ? "this skip cannot be put back; the reason is above"
               : "marking it applied stays; a skip you can undo later",
       };
   return (
     <li aria-label={run.job.title}>
       <AutomaticItemCard
-        what={`${WHAT[run.state]}: ${run.job.title}`}
+        // Only a skip that can be put back is surely the person's own (undoable needs skipped_from).
+        what={`${run.state === "skipped" && !run.undoable ? "Skipped" : WHAT[run.state]}: ${run.job.title}`}
         why={run.reason}
         source={
           <>

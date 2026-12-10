@@ -108,6 +108,21 @@ describe("Autopilot runs", () => {
     );
   });
 
+  it("co_ux_16_a_skip_that_cannot_be_undone_never_says_you_did_it", async () => {
+    const api = autopilotApi({ settings: { ...SETTINGS, mode: "careful" }, runs: PREPARED });
+    server.use(...api.handlers);
+    open("/autopilot?tab=runs&state=skipped");
+
+    const row = await screen.findByRole("listitem", { name: /Easy Remote Assistant/ });
+    expect(
+      within(row).getByRole("heading", { name: "Skipped: Easy Remote Assistant" }),
+    ).toBeTruthy();
+    expect(within(row).getByText("Undo:").nextElementSibling?.textContent).toBe(
+      "Cannot undo: this skip cannot be put back; the reason is above.",
+    );
+    expect(within(row).queryByRole("button", { name: /Undo skip/ })).toBeNull();
+  });
+
   it("skips a run with the user's reason", async () => {
     const api = autopilotApi({ settings: { ...SETTINGS, mode: "careful" }, runs: PREPARED });
     server.use(...api.handlers);
