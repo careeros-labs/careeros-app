@@ -39,8 +39,14 @@ class MailRunOut(BaseModel):
 
 
 class MailPauseIn(BaseModel):
+    """Either or both; a field left out stays as it is."""
+
     model_config = ConfigDict(extra="forbid")
-    paused: bool
+    paused: bool | None = None
+    auto_move: bool | None = Field(
+        None,
+        description="Move stages automatically when sure: needs no mailbox to change",
+    )
 
 
 class MailStatusOut(BaseModel):
@@ -59,8 +65,19 @@ class MailStatusOut(BaseModel):
     paused: bool = Field(
         description="The person paused mail reading; nothing is read until resumed"
     )
+    auto_move: bool = Field(
+        description="Move stages automatically when sure (off by default): a receipt, interview,"
+        " offer or rejection in a thread already linked to an application, from a sender with no"
+        " warnings, moves it forward with an Undo; anything else stays a suggestion"
+    )
     last_run: MailRunOut | None
     counts: MailCountsOut
+    unknown_share: float | None = Field(
+        ge=0,
+        le=1,
+        description="Share of kept job mail (0 to 1) the rules could not sort (category unknown;"
+        " a job site's alert is sorted by its kind and does not count); null when none is kept",
+    )
 
 
 class InterviewProposalOut(BaseModel):
@@ -88,6 +105,16 @@ class MailSuggestionOut(BaseModel):
     interview: InterviewProposalOut | None
 
 
+class MailMoveOut(BaseModel):
+    """A stage move CareerOS made from this mail; Undo within 30 days, while it is still the
+    application's last move."""
+
+    event_id: UUID
+    from_stage: ApplicationStage
+    to_stage: ApplicationStage
+    at: datetime
+
+
 class MailMessageOut(BaseModel):
     """One kept job mail. Subject and sender are the mail's own words: plain text."""
 
@@ -107,6 +134,9 @@ class MailMessageOut(BaseModel):
     )
     application: ApplicationOut | None = Field(description="The application this mail is about")
     suggestions: list[MailSuggestionOut] = Field(description="Open suggestions, oldest first")
+    moved: MailMoveOut | None = Field(
+        description="The stage move this mail made on its own, while it can still be undone"
+    )
 
 
 class MailLinkIn(BaseModel):

@@ -27,6 +27,30 @@ async function openTimeline() {
 }
 
 describe("Timeline of an application", () => {
+  it("marks rows brought in by an import, and only those", async () => {
+    const fake = api();
+    fake.add(
+      application.id,
+      makeEvent({
+        id: "i1",
+        type: "stage_changed",
+        at: "2026-12-01T09:00:00Z",
+        from_stage: "saved",
+        to_stage: "applied",
+        imported: true,
+      }),
+    );
+    fake.add(
+      application.id,
+      makeEvent({ id: "i2", type: "note", at: "2026-12-02T09:00:00Z", note: "Called them." }),
+    );
+    const panel = await openTimeline();
+    const [newest, older] = await within(panel).findAllByRole("listitem");
+    if (!newest || !older) throw new Error("two timeline rows expected");
+    expect(within(older).getByText("Imported")).toBeTruthy();
+    expect(within(newest).queryByText("Imported")).toBeNull();
+  });
+
   it("lists what happened newest first, in plain words, with the notes", async () => {
     const fake = api();
     fake.add(
@@ -79,6 +103,24 @@ describe("Timeline of an application", () => {
       "Moved from Saved to Applied",
     ]);
     expect(within(list).getByText("Lina said Friday.")).toBeTruthy();
+  });
+
+  it("says why CareerOS moved a stage on its own", async () => {
+    const fake = api();
+    const reason = "Moved by mail from no-reply@hire.lever.co on 8 Dec 2026: rejection";
+    fake.add(
+      application.id,
+      makeEvent({
+        type: "stage_changed",
+        actor: "system",
+        from_stage: "applied",
+        to_stage: "rejected",
+        reason,
+      }),
+    );
+    const panel = await openTimeline();
+
+    expect(await within(panel).findByText(reason)).toBeTruthy();
   });
 
   it("says when there is nothing yet, and when it cannot load, with Try again", async () => {

@@ -253,6 +253,7 @@ describe("Mail", () => {
           ...CONNECTED,
           last_sync_at: new Date(Date.now() - 5.5 * 60_000).toISOString(),
           counts: { messages: 4, jobs: 3, by_category: [] },
+          unknown_share: 0.25,
         }),
       ),
       http.post("/api/v1/mail/sync", () => {
@@ -264,6 +265,7 @@ describe("Mail", () => {
     const section = await screen.findByRole("region", { name: "Mail" });
     expect(await within(section).findByText(/Last read 5 min ago/)).toBeTruthy();
     expect(section.textContent).toMatch(/3 jobs from 4 job mails/);
+    expect(within(section).getByText("25% of kept mail could not be sorted.")).toBeTruthy();
 
     fireEvent.click(within(section).getByRole("button", { name: "Sync now" }));
 
@@ -357,6 +359,42 @@ describe("Mail", () => {
     fireEvent.click(within(section).getByRole("checkbox", { name: "Pause mail reading" }));
     expect(await within(section).findByRole("button", { name: "Sync now" })).toBeTruthy();
     expect(sent).toEqual([{ paused: true }, { paused: false }]);
+  });
+
+  it("moves stages by mail only after the person turns it on", async () => {
+    let status: MailStatusOut = CONNECTED;
+    const sent: unknown[] = [];
+    server.use(
+      http.get("/api/v1/mail/status", () => HttpResponse.json(status)),
+      http.patch("/api/v1/mail", async ({ request }) => {
+        const body = (await request.json()) as { auto_move: boolean };
+        sent.push(body);
+        status = { ...status, auto_move: body.auto_move };
+        return HttpResponse.json(status);
+      }),
+    );
+    open();
+    const section = await screen.findByRole("region", { name: "Mail" });
+    const auto = await within(section).findByRole("checkbox", {
+      name: "Move stages automatically when sure",
+    });
+    expect((auto as HTMLInputElement).checked).toBe(false);
+    expect(
+      within(section).getByText(/Moves only sure, forward steps; you can Undo for 30 days\./),
+    ).toBeTruthy();
+
+    fireEvent.click(auto);
+
+    await waitFor(() => expect(sent).toEqual([{ auto_move: true }]));
+    await waitFor(() =>
+      expect(
+        (
+          within(section).getByRole("checkbox", {
+            name: "Move stages automatically when sure",
+          }) as HTMLInputElement
+        ).checked,
+      ).toBe(true),
+    );
   });
 
   it("says so when Google sends the person back connected", async () => {

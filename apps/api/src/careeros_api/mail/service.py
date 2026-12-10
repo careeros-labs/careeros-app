@@ -72,8 +72,9 @@ async def status(pool: AsyncConnectionPool, settings: Settings, who: Principal) 
             (who.workspace_id, who.user_id),
         )
         row = await cur.fetchone()
-        messages, jobs = await repo.counts(conn, _scope(who))
+        messages, jobs, unsorted = await repo.counts(conn, _scope(who))
         by_category = await repo.category_counts(conn, _scope(who))
+        auto_move = await repo.auto_move(conn, who.user_id)
     counts = MailCountsOut(
         messages=messages,
         jobs=jobs,
@@ -82,6 +83,7 @@ async def status(pool: AsyncConnectionPool, settings: Settings, who: Principal) 
             for category, n in sorted(by_category.items())
         ],
     )
+    unknown_share = unsorted / messages if messages else None
     if row is None:
         return MailStatusOut(
             connected=False,
@@ -93,8 +95,10 @@ async def status(pool: AsyncConnectionPool, settings: Settings, who: Principal) 
             last_sync_at=None,
             needs_reconnect=False,
             paused=False,
+            auto_move=auto_move,
             last_run=None,
             counts=counts,
+            unknown_share=unknown_share,
         )
     provider, address, scopes, connected_at, last_sync_at, needs_reconnect, paused, run = row
     return MailStatusOut(
@@ -107,8 +111,10 @@ async def status(pool: AsyncConnectionPool, settings: Settings, who: Principal) 
         last_sync_at=last_sync_at,
         needs_reconnect=needs_reconnect,
         paused=paused,
+        auto_move=auto_move,
         last_run=MailRunOut.model_validate(run) if run else None,
         counts=counts,
+        unknown_share=unknown_share,
     )
 
 
@@ -138,6 +144,15 @@ async def set_paused(pool: AsyncConnectionPool, who: Principal, paused: bool) ->
         )
     if cur.rowcount != 1:
         raise MailNotConnectedError
+
+
+async def set_auto_move(pool: AsyncConnectionPool, who: Principal, on: bool) -> None:
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        await conn.execute(
+            "UPDATE users SET settings = settings || jsonb_build_object('mail_auto_move',"
+            " %s::boolean) WHERE id = %s",
+            (on, who.user_id),
+        )
 
 
 async def disconnect(

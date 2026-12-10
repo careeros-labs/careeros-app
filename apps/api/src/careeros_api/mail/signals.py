@@ -32,7 +32,8 @@ MailCategory = Literal[
     "unknown",
 ]
 # A vendor's requirement is a recruiter reaching out about a role. A board's alert is not mail
-# from a person: it is kept only for the jobs it holds (kind "job_alert").
+# from a person: it is kept only for the jobs it holds (kind "job_alert"). A hotlist offers a
+# vendor's own consultants, not a job for the person: "unknown", so it is never kept.
 CATEGORY: dict[mailrules.Category, MailCategory] = {
     "confirmation": "confirmation",
     "recruiter_outreach": "recruiter_outreach",
@@ -43,6 +44,7 @@ CATEGORY: dict[mailrules.Category, MailCategory] = {
     "rejection": "rejection",
     "offer": "offer",
     "document_request": "info_request",
+    "hotlist": "unknown",
     "unknown": "unknown",
 }
 # Mail of these categories suggests moving its application; the person confirms every move.
@@ -52,6 +54,36 @@ STAGE_FOR: dict[str, ApplicationStage] = {
     "offer": "offer",
     "rejection": "rejected",
 }
+# With "move stages automatically" on, only these moves may happen without the person.
+SURE_MOVES: dict[str, ApplicationStage] = {
+    "confirmation": "applied",
+    "interview": "interview",
+    "offer": "offer",
+    "rejection": "rejected",
+}
+OPEN_STAGES: tuple[ApplicationStage, ...] = (
+    "saved",
+    "applied",
+    "submitted_by_vendor",
+    "screening",
+    "assessment",
+    "interview",
+    "offer",
+    "negotiating",
+)
+
+
+def moves_on_its_own(current: str, category: str) -> ApplicationStage | None:
+    """The stage a mail of this category moves an application to without asking, or None:
+    only forward, only from an open stage, and a rejection only before an interview (a
+    rejection after an invite goes to the person)."""
+    target = SURE_MOVES.get(category)
+    if target is None or current not in OPEN_STAGES:
+        return None
+    limit = "interview" if target == "rejected" else target
+    return target if OPEN_STAGES.index(current) < OPEN_STAGES.index(limit) else None
+
+
 THREAD_REPLY = "A reply in a conversation you already have in CareerOS."
 FLAG_WORDS = {
     "sender_unreadable": "The sender's address cannot be read, so nobody can tell who sent this.",
