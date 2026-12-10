@@ -11,7 +11,7 @@ is changed.
 from alembic import op
 
 revision = "0168"
-down_revision = "0155"
+down_revision = "0178"
 
 SQL = """
 SET LOCAL lock_timeout = '5s';
