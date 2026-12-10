@@ -8,6 +8,7 @@ write it.
 import json
 import re
 
+from careeros_api.jobs.requisitions import COMPANY_SUFFIXES
 from careeros_api.matching.skills import synonyms, written
 from careeros_api.tailor import wording
 from careeros_api.tailor.drafting import is_job_line, role_lines, sections
@@ -19,6 +20,10 @@ _TITLE = re.compile(
     r"|technician|coordinator|head)\b",
     re.IGNORECASE,
 )
+_COMPANY_WORDS = COMPANY_SUFFIXES | {
+    *("bank", "group", "partners", "holdings", "technologies", "solutions", "systems"),
+    *("services", "consulting"),
+}
 _MONTH = r"(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?"
 _WHEN = rf"(?:{_MONTH}\s*'?(?:19|20)?\d\d|\d{{1,2}}/(?:19|20)\d\d|(?:19|20)\d\d)"
 _END = rf"(?:{_WHEN}|present|current|now|till date|to date|today)"
@@ -73,7 +78,7 @@ def heading(role: list[str]) -> str | None:
     rest = text[: dates[0].start()] + " | " + text[dates[0].end() :]
     pieces = [p for p in (piece.strip() for piece in _SPLIT.split(rest)) if p]
     titles = [p for p in pieces if _TITLE.search(p)]
-    if len(pieces) != 2 or len(titles) != 1:
+    if len(pieces) != 2 or len(titles) != 1 or _names_a_company(titles[0]):
         return None
     client = next(p for p in pieces if p != titles[0])
     return f"{client} | {titles[0]} | {dates[0].group('when')}"
@@ -88,3 +93,13 @@ def environment(text: str, skills: list[str]) -> list[str]:
         if word and word != word.lower():
             found.setdefault(word.casefold(), word)
     return sorted(found.values(), key=text.find)
+
+
+def _names_a_company(piece: str) -> bool:
+    """A company word not right before a title word: "Assistant Bank" and "Lead Partners LLC"
+    name a company, "Systems Engineer" and "Solutions Architect" are titles."""
+    words = re.sub(r"[^a-z0-9 ]+", " ", piece.casefold().replace(".", "")).split()
+    return any(
+        w in _COMPANY_WORDS and not (i + 1 < len(words) and _TITLE.fullmatch(words[i + 1]))
+        for i, w in enumerate(words)
+    )

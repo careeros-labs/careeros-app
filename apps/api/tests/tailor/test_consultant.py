@@ -43,8 +43,16 @@ def texts(lines: list[str], skills: list[str], status: str | None = None) -> lis
             ["Lead Developer at Example Bank, 06/2018 to 05/2020"],
             "Example Bank | Lead Developer | 06/2018 to 05/2020",
         ),
+        (
+            ["Systems Engineer, Example Bank, 2020 - 2022"],
+            "Example Bank | Systems Engineer | 2020 - 2022",
+        ),
+        (
+            ["Data Engineer, Example Bank (Jun 2021 - Present)"],
+            "Example Bank | Data Engineer | Jun 2021 - Present",
+        ),
     ],
-    ids=["comma", "already-piped", "two-lines", "at"],
+    ids=["comma", "already-piped", "two-lines", "at", "systems-title", "bracketed-dates"],
 )
 def test_co_tlr_09_role_lines_become_client_role_dates(role: list[str], expected: str) -> None:
     assert heading(role) == expected
@@ -58,6 +66,8 @@ def test_co_tlr_09_role_lines_become_client_role_dates(role: list[str], expected
         ["Data Engineer, Lead Analyst, 2021 - 2024"],  # two job title words
         ["Data Engineer, Example Bank, 2019, 2021 - 2024"],  # two dates
         ["Summer 2016 Data Engineer, Example Bank"],  # "Summer" left over
+        ["SAP FICO, Assistant Bank, 2018-2020"],  # the "title" piece names a company
+        ["Example Consulting, Lead Partners L.L.C., 2018-2020"],
     ],
 )
 def test_co_tlr_09_a_role_line_that_cannot_be_split_is_none(role: list[str]) -> None:
@@ -109,3 +119,8 @@ def test_co_tlr_09_work_authorization_line_only_when_given() -> None:
         "Experience",
     ]
     assert not any("authorization" in t for t in texts(RESUME, []))
+
+
+def test_co_tlr_09_a_title_word_in_a_company_name_keeps_the_line_as_written() -> None:
+    lines = [*RESUME[:3], "SAP FICO, Assistant Bank, 2018-2020", "Ran Kafka jobs"]
+    assert layout(lines, [*KNOWN_SKILLS], None)[3] == ("SAP FICO, Assistant Bank, 2018-2020", True)
