@@ -147,14 +147,14 @@ export function PreferencesHint({ job }: { job: Pick<JobCard, "open_to_you"> }) 
 const ruleDay = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" });
 
 /** CO-LEGAL-03: the rule an "open to you" answer rests on, its official page, the date the rules
- * were checked, and that it is not legal advice. Nothing when there is no answer. */
+ * were written from it (not a re-check of the page), and that it is not legal advice. */
 export function EligibilityRule({ job }: { job: Pick<JobCard, "open_to_you"> }) {
   const open = job.open_to_you;
   if (!open) return null;
   return (
     <p className="text-small text-muted">
-      Rule: <SafeLink href={open.rule_link}>{open.rule}</SafeLink>, as of{" "}
-      {ruleDay.format(new Date(open.as_of))}. {open.note}
+      Rule: <SafeLink href={open.rule_link}>{open.rule}</SafeLink> (rules written{" "}
+      {ruleDay.format(new Date(open.as_of))}). {open.note}
     </p>
   );
 }

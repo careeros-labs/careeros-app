@@ -215,7 +215,7 @@ describe("Why this job", () => {
     expect(link.getAttribute("href")).toBe(OPEN_TO_YOU_RULE.rule_link);
     expect(link.getAttribute("rel")).toContain("noopener");
     const rule = link.closest("p");
-    expect(rule?.textContent).toContain("as of Dec 7, 2026");
+    expect(rule?.textContent).toContain("(rules written Dec 7, 2026)");
     expect(rule?.textContent).toContain(OPEN_TO_YOU_RULE.note);
   });
 
