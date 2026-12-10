@@ -163,6 +163,19 @@ cd ~/careeros-app/infra
 docker compose run --rm worker python -m careeros_api.worker_main add-board https://jobs.lever.co/<company> --company "Name"
 ```
 
+The starter list (263 boards) in one go (the list is not in the image, so it is lent to this one run):
+
+```sh
+docker compose run --rm -v "$PWD/seed:/seed:ro" worker python -m careeros_api.worker_main add-boards /seed/boards.json
+```
+
+**Loaded the starter list before 10 Dec 2026?** Adding it again never changes a board you already
+have, so 9 companies would then be read twice: from their own careers site (new) and from their
+old Workday board, which now answers a browser check. Pause the old ones on Settings → Job boards
+(an admin's page): Adobe, Amgen, BlackRock, Cisco, CVS Health, Fiserv, Fidelity Investments,
+Mastercard and Micron Technology, each the row whose link ends in `myworkdayjobs.com`. A new install
+needs nothing.
+
 ## 10. Back up and restore
 
 Back up now: `~/careeros-app/infra/backup.sh`. Each backup is two encrypted files:
