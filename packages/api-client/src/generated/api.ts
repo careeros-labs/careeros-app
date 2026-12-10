@@ -2834,6 +2834,8 @@ export interface MailStatusOut {
   /** The person paused mail reading; nothing is read until resumed */
   paused: boolean;
   provider: 'google' | null;
+  /** How many more rejection suggestions the person must confirm before a rejection moves on its own (0 when done); undoing an automatic rejection starts again */
+  rejections_to_confirm: number;
   /** What Google allowed; gmail.readonly = read only */
   scopes: string[];
 }

@@ -244,6 +244,24 @@ async def auto_move(conn: AsyncConnection, user_id: UUID) -> bool:
     return bool(row and row[0])
 
 
+async def confirmed_rejections(conn: AsyncConnection, who: Scope) -> int:
+    """Rejection suggestions the person confirmed since they last undid a rejection CareerOS
+    made on its own."""
+    # shortcut: a suggestion is deleted with its mail after 90 days, so old "yes" answers stop
+    # counting and rejections ask again; keep a lasting count on the person if that annoys.
+    cur = await conn.execute(
+        "SELECT count(*) FROM mail_suggestions WHERE workspace_id = %(ws)s AND user_id = %(user)s"
+        " AND kind = 'stage' AND proposed_stage = 'rejected' AND status = 'confirmed'"
+        " AND decided_at > coalesce((SELECT max(e.at) FROM application_events e"
+        "  JOIN applications a ON a.workspace_id = e.workspace_id AND a.id = e.application_id"
+        "  WHERE a.workspace_id = %(ws)s AND a.user_id = %(user)s AND e.type = 'stage_changed'"
+        "  AND e.from_stage = 'rejected' AND e.data ? 'undo_of'), '-infinity')",
+        {"ws": who.workspace_id, "user": who.user_id},
+    )
+    row = await cur.fetchone()
+    return row[0] if row else 0
+
+
 async def unsure(
     conn: AsyncConnection, who: Scope, application_id: UUID, thread_id: str, mail_id: UUID
 ) -> bool:

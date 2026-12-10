@@ -70,6 +70,10 @@ class MailStatusOut(BaseModel):
         " offer or rejection in a thread already linked to an application, from a sender with no"
         " warnings, moves it forward with an Undo; anything else stays a suggestion"
     )
+    rejections_to_confirm: int = Field(
+        description="How many more rejection suggestions the person must confirm before a"
+        " rejection moves on its own (0 when done); undoing an automatic rejection starts again"
+    )
     last_run: MailRunOut | None
     counts: MailCountsOut
 

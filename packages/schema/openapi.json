@@ -7442,6 +7442,11 @@
             ],
             "title": "Provider"
           },
+          "rejections_to_confirm": {
+            "description": "How many more rejection suggestions the person must confirm before a rejection moves on its own (0 when done); undoing an automatic rejection starts again",
+            "title": "Rejections To Confirm",
+            "type": "integer"
+          },
           "scopes": {
             "description": "What Google allowed; gmail.readonly = read only",
             "items": {
@@ -7462,6 +7467,7 @@
           "needs_reconnect",
           "paused",
           "auto_move",
+          "rejections_to_confirm",
           "last_run",
           "counts"
         ],

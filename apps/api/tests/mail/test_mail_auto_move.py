@@ -1,11 +1,13 @@
 """Moving stages by mail when the person turned it on: only a sure, forward move from a mail
 already linked through its thread, from a sender with no warnings; each move has a reason on the
-timeline and an Undo. Everything else stays a suggestion. Every mail, company and person is
+timeline and an Undo. Everything else stays a suggestion, and a rejection also until the person
+confirmed 10 rejection suggestions since they last undid one. Every mail, company and person is
 made up.
 """
 
 from collections.abc import Iterator
 from typing import Any
+from uuid import uuid7
 
 import psycopg
 import pytest
@@ -49,6 +51,30 @@ def turn_on(client: TestClient) -> None:
     answer = client.patch("/api/v1/mail", json={"auto_move": True})
     assert answer.status_code == 200, answer.text
     assert answer.json()["auto_move"] is True
+
+
+def confirmed_rejections(admin_db: str, who: Person, application_id: str, count: int) -> None:
+    """Rejection suggestions the person already said yes to, on mail of a month ago."""
+    with psycopg.connect(admin_db, autocommit=True) as conn:
+        for _ in range(count):
+            row = conn.execute(
+                "INSERT INTO mail_messages (workspace_id, user_id, provider_id, from_address,"
+                " subject, received_at) VALUES (%s, %s, %s, %s, 'Update on your application',"
+                " now() - interval '30 days') RETURNING id",
+                (who.workspace_id, who.user_id, f"seen-{uuid7().hex}", LEVER),
+            ).fetchone()
+            assert row is not None
+            conn.execute(
+                "INSERT INTO mail_suggestions (workspace_id, user_id, mail_id, application_id,"
+                " kind, proposed_stage, status, decided_at)"
+                " VALUES (%s, %s, %s, %s, 'stage', 'rejected', 'confirmed', now())",
+                (who.workspace_id, who.user_id, row[0], application_id),
+            )
+
+
+def to_confirm(client: TestClient) -> int:
+    count: int = client.get("/api/v1/mail/status").json()["rejections_to_confirm"]
+    return count
 
 
 def thread(fake: FakeGmail, name: str, then: Message, thread_id: str, **kw: Any) -> None:
@@ -125,6 +151,7 @@ async def test_co_trk_07_on_a_linked_rejection_moves_with_a_system_event_and_rea
     with signed_in_client("ravi@example.com") as client:
         turn_on(client)
         app = apply_to(client, await posting(ingest_pool, "Platform Engineer", name))
+        confirmed_rejections(admin_db, connected, app["id"], 10)
         thread(gmail, name, rejection(name), "t-on")
 
         await run_sync(app_pool, gmail, connected)
@@ -330,6 +357,7 @@ async def test_co_ux_07_undo_restores_the_stage_and_the_mail_suggests_nothing_mo
     with signed_in_client("ravi@example.com") as client:
         turn_on(client)
         app = apply_to(client, await posting(ingest_pool, "Platform Engineer", name))
+        confirmed_rejections(admin_db, connected, app["id"], 10)
         thread(gmail, name, rejection(name), "t-undo")
         await run_sync(app_pool, gmail, connected)
         later = inbox(client)[0]
@@ -356,6 +384,7 @@ async def test_co_trk_07_another_persons_mail_never_moves_my_application_nor_und
     connected: Person,  # noqa: F811
     gmail: FakeGmail,  # noqa: F811
     world: World,
+    admin_db: str,
     auto_off_after: None,
 ) -> None:
     name = company()
@@ -371,6 +400,7 @@ async def test_co_trk_07_another_persons_mail_never_moves_my_application_nor_und
     )
     with signed_in_client("ravi@example.com") as client:
         app = apply_to(client, await posting(ingest_pool, "Platform Engineer", name))
+        confirmed_rejections(admin_db, connected, app["id"], 10)
         thread(gmail, name, rejection(name), "t-meera")
 
         await run_sync(app_pool, gmail, world.meera)  # Meera's mailbox holds the thread
@@ -388,3 +418,162 @@ async def test_co_trk_07_another_persons_mail_never_moves_my_application_nor_und
     with signed_in_client("ravi@example.com") as client:
         assert stage(client, app)["stage"] == "rejected"
     assert undo.status_code == 404
+
+
+async def test_co_mail_04_nine_confirmed_rejections_keep_a_rejection_a_suggestion(
+    app_pool: AsyncConnectionPool,
+    ingest_pool: AsyncConnectionPool,
+    connected: Person,  # noqa: F811
+    gmail: FakeGmail,  # noqa: F811
+    admin_db: str,
+    auto_off_after: None,
+) -> None:
+    name = company()
+    with signed_in_client("ravi@example.com") as client:
+        turn_on(client)
+        assert to_confirm(client) == 10
+        app = apply_to(client, await posting(ingest_pool, "Platform Engineer", name))
+        confirmed_rejections(admin_db, connected, app["id"], 9)
+        thread(gmail, name, rejection(name), "t-nine")
+
+        await run_sync(app_pool, gmail, connected)
+
+        later = inbox(client)[0]
+        assert stage(client, app)["stage"] == "saved"
+        assert later["moved"] is None
+        [asked] = later["suggestions"]
+        assert asked["proposed_stage"] == "rejected"
+        assert to_confirm(client) == 1
+        version = stage(client, app)["version"]
+        yes = client.post(
+            f"/api/v1/mail/suggestions/{asked['id']}/confirm",
+            headers={"If-Match": f'"{version}"'},
+        )
+        assert yes.status_code == 200, yes.text
+        assert to_confirm(client) == 0  # the tenth "yes" in the Inbox ends the warm-up
+
+
+async def test_co_mail_04_ten_confirmed_rejections_let_a_rejection_move(
+    app_pool: AsyncConnectionPool,
+    ingest_pool: AsyncConnectionPool,
+    connected: Person,  # noqa: F811
+    gmail: FakeGmail,  # noqa: F811
+    admin_db: str,
+    auto_off_after: None,
+) -> None:
+    name = company()
+    with signed_in_client("ravi@example.com") as client:
+        turn_on(client)
+        app = apply_to(client, await posting(ingest_pool, "Platform Engineer", name))
+        confirmed_rejections(admin_db, connected, app["id"], 10)
+        thread(gmail, name, rejection(name), "t-ten")
+
+        await run_sync(app_pool, gmail, connected)
+
+        assert to_confirm(client) == 0
+        assert stage(client, app)["stage"] == "rejected"
+        assert inbox(client)[0]["suggestions"] == []
+
+
+async def test_co_mail_04_a_workspace_members_confirmations_never_count(
+    app_pool: AsyncConnectionPool,
+    ingest_pool: AsyncConnectionPool,
+    connected: Person,  # noqa: F811
+    gmail: FakeGmail,  # noqa: F811
+    admin_db: str,
+    auto_off_after: None,
+) -> None:
+    name = company()
+    with psycopg.connect(admin_db, autocommit=True) as conn:
+        member = conn.execute(
+            "INSERT INTO users (email, name) VALUES (%s, 'Sam') RETURNING id",
+            (f"sam-{uuid7().hex[-8:]}@example.com",),
+        ).fetchone()
+        assert member is not None
+        conn.execute(
+            "INSERT INTO memberships (workspace_id, user_id, role) VALUES (%s, %s, 'member')",
+            (connected.workspace_id, member[0]),
+        )
+        sams = conn.execute(
+            "INSERT INTO applications (workspace_id, user_id, job_id) VALUES (%s, %s, %s)"
+            " RETURNING id",
+            (connected.workspace_id, member[0], await posting(ingest_pool, "Data Engineer", name)),
+        ).fetchone()
+        assert sams is not None
+    sam = Person(user_id=member[0], workspace_id=connected.workspace_id)
+    try:
+        confirmed_rejections(admin_db, sam, sams[0], 10)  # Sam's, in Ravi's own workspace
+        with signed_in_client("ravi@example.com") as client:
+            turn_on(client)
+            app = apply_to(client, await posting(ingest_pool, "Platform Engineer", name))
+            thread(gmail, name, rejection(name), "t-sam")
+
+            await run_sync(app_pool, gmail, connected)
+
+            assert to_confirm(client) == 10
+            assert stage(client, app)["stage"] == "saved"
+    finally:
+        with psycopg.connect(admin_db, autocommit=True) as conn:
+            conn.execute("DELETE FROM mail_messages WHERE user_id = %s", (member[0],))
+            conn.execute("DELETE FROM applications WHERE user_id = %s", (member[0],))
+            conn.execute("DELETE FROM memberships WHERE user_id = %s", (member[0],))
+            conn.execute("DELETE FROM users WHERE id = %s", (member[0],))
+
+
+async def test_co_mail_04_undoing_an_automatic_rejection_starts_the_count_again(
+    app_pool: AsyncConnectionPool,
+    ingest_pool: AsyncConnectionPool,
+    connected: Person,  # noqa: F811
+    gmail: FakeGmail,  # noqa: F811
+    admin_db: str,
+    auto_off_after: None,
+) -> None:
+    name = company()
+    with signed_in_client("ravi@example.com") as client:
+        turn_on(client)
+        app = apply_to(client, await posting(ingest_pool, "Platform Engineer", name))
+        confirmed_rejections(admin_db, connected, app["id"], 12)
+        thread(gmail, name, rejection(name), "t-undone")
+        await run_sync(app_pool, gmail, connected)
+        moved = inbox(client)[0]["moved"]
+        undo = client.post(
+            f"/api/v1/mail/moves/{moved['event_id']}/undo",
+            headers={"If-Match": f'"{stage(client, app)["version"]}"'},
+        )
+        assert undo.status_code == 200, undo.text
+
+        assert to_confirm(client) == 10  # only confirmations after the undo count
+        confirmed_rejections(admin_db, connected, app["id"], 9)
+        assert to_confirm(client) == 1
+        confirmed_rejections(admin_db, connected, app["id"], 1)
+        assert to_confirm(client) == 0
+
+
+async def test_co_mail_04_receipts_interviews_and_offers_need_no_warm_up(
+    app_pool: AsyncConnectionPool,
+    ingest_pool: AsyncConnectionPool,
+    connected: Person,  # noqa: F811
+    gmail: FakeGmail,  # noqa: F811
+    auto_off_after: None,
+) -> None:
+    names = [company(), company(), company()]
+    with signed_in_client("ravi@example.com") as client:
+        turn_on(client)
+        apps = [apply_to(client, await posting(ingest_pool, "Platform Engineer", n)) for n in names]
+        receipt, invite, offer = (
+            mail(f"{names[0]} <{LEVER}>", "Re: your application", "Thank you for applying.", 2),
+            mail(
+                f"{names[1]} <{LEVER}>",
+                "Interview invitation",
+                "We would like to invite you to an interview.",
+                2,
+            ),
+            mail(f"{names[2]} <{LEVER}>", "Your offer", "We are pleased to extend an offer.", 2),
+        )
+        for i, (n, then) in enumerate(zip(names, (receipt, invite, offer), strict=True)):
+            thread(gmail, n, then, f"t-open-{i}")
+
+        await run_sync(app_pool, gmail, connected)
+
+        assert to_confirm(client) == 10
+        assert [stage(client, a)["stage"] for a in apps] == ["applied", "interview", "offer"]

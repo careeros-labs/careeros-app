@@ -333,6 +333,7 @@ def test_co_mail_01_status_when_not_connected(ravi: TestClient) -> None:
         "needs_reconnect": False,
         "paused": False,
         "auto_move": False,
+        "rejections_to_confirm": 10,
         "last_run": None,
         "counts": {"messages": 0, "jobs": 0, "by_category": []},
     }
