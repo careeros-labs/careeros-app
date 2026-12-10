@@ -1,4 +1,5 @@
 import { useGetMe } from "@careeros/api-client";
+import type { ReactNode } from "react";
 import { Link } from "react-router";
 
 import { FollowUpSettings } from "../features/applications/follow-up-settings";
@@ -20,30 +21,78 @@ import { placeById } from "../shell/places";
 
 const settings = placeById("settings");
 
+function Group({
+  id,
+  title,
+  leaves,
+  children,
+}: {
+  id: string;
+  title: string;
+  leaves: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex flex-col gap-6">
+      <div>
+        <h2 id={`group-${id}`} className="text-h1 font-semibold">
+          {title}
+        </h2>
+        <p className="text-muted">{leaves}</p>
+      </div>
+      {children}
+    </div>
+  );
+}
+
 export default function Settings() {
   const isAdmin = useGetMe().data?.role === "admin";
   return (
     <>
       <PageHeader title={settings.label} purpose={settings.purpose} />
-      <p className="-mt-3 mb-4">
-        <Link to="/autopilot" className="font-medium text-primary underline">
-          Autopilot rules and runs
-        </Link>
-      </p>
-      <div className="flex max-w-2xl flex-col gap-8">
+      <div className="flex max-w-2xl flex-col gap-10">
         {/* light only by owner's choice (10 Dec): AppearanceSection is not shown */}
-        <KeyboardSection />
-        <PayEstimatesSection />
-        <FollowUpSettings />
-        <AvailabilitySection />
-        <ExportSection />
-        <JobSourcesSection />
-        <MailSection />
-        {isAdmin && <SystemHealthSection />}
-        <AiUseSection />
-        <AccountSection />
-        <YourDataSection />
-        <ComingSoonSections />
+        <Group
+          id="account"
+          title="You and this device"
+          leaves="Nothing here leaves your account unless you export it."
+        >
+          <AccountSection />
+          <KeyboardSection />
+          <AvailabilitySection />
+        </Group>
+        <Group
+          id="mail"
+          title="Mail and alerts"
+          leaves="Mail is only read, never changed or deleted. Nothing is sent without your tap."
+        >
+          <MailSection />
+          <FollowUpSettings />
+        </Group>
+        <Group
+          id="autopilot"
+          title="Autopilot"
+          leaves="Autopilot asks before anything is sent. Job sources are fetched; your data is not sent to them."
+        >
+          <p>
+            <Link to="/autopilot" className="font-medium text-primary underline">
+              Autopilot rules and runs
+            </Link>
+          </p>
+          <JobSourcesSection />
+          <PayEstimatesSection />
+          <AiUseSection />
+        </Group>
+        <Group
+          id="privacy"
+          title="Privacy and data"
+          leaves="Export gives you a file on this Mac. Deleting your account removes your data after you confirm."
+        >
+          <ExportSection />
+          <YourDataSection />
+          {isAdmin && <SystemHealthSection />}
+          <ComingSoonSections />
+        </Group>
       </div>
     </>
   );
