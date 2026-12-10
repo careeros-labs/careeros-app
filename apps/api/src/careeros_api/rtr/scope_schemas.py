@@ -44,5 +44,7 @@ class RtrScopeOut(BaseModel):
     confirmation_draft: str = Field(description="A reply the person copies; CareerOS never sends")
     confirmed_at: datetime | None = Field(description="Null while waiting for the vendor")
     mail_message_id: UUID | None
-    vendor_confirmed: int = Field(description="This vendor's confirmed RTRs")
-    vendor_rtrs: int = Field(description="This vendor's RTRs: '2 of 5 confirmed'")
+    vendor_confirmed: int = Field(description="This vendor's active RTRs that it confirmed")
+    vendor_rtrs: int = Field(
+        description="This vendor's active RTRs (not withdrawn, not expired): '2 of 5 confirmed'"
+    )

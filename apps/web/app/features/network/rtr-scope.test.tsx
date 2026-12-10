@@ -30,6 +30,9 @@ describe("RTR scope and vendor confirmation", () => {
     fireEvent.click(open);
 
     expect(await screen.findByText(/no job or req number/)).toBeTruthy();
+    // The RTR is already signed, so the advice is for the next one.
+    expect(screen.getByText(/For your next RTR with this vendor/)).toBeTruthy();
+    expect(screen.queryByText(/Before you sign/)).toBeNull();
     expect(screen.getByText(/no end date or time limit/)).toBeTruthy();
     const wording = screen.getByRole<HTMLTextAreaElement>("textbox", { name: /Narrower wording/ });
     expect(wording.value).toContain("only for Example Bank");
@@ -38,7 +41,7 @@ describe("RTR scope and vendor confirmation", () => {
     fireEvent.click(screen.getAllByRole("button", { name: "Copy" })[1]!);
     await waitFor(() => expect(writeText).toHaveBeenCalledWith(SCOPE_WAITING.confirmation_draft));
     expect(screen.getByText("Waiting for the vendor to confirm.")).toBeTruthy();
-    expect(counts("Apex Staffing: 0 of 2 confirmed")).toBeTruthy();
+    expect(counts("Apex Staffing: 0 of 2 active RTRs confirmed")).toBeTruthy();
   });
 
   it("marks the vendor's confirmation with its date, and can go back to waiting", async () => {
@@ -48,7 +51,7 @@ describe("RTR scope and vendor confirmation", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Vendor confirmed" }));
 
     expect(await screen.findByText(/^Vendor confirmed on \d{1,2} \w{3} \d{4}\.$/)).toBeTruthy();
-    expect(counts("Apex Staffing: 1 of 2 confirmed")).toBeTruthy();
+    expect(counts("Apex Staffing: 1 of 2 active RTRs confirmed")).toBeTruthy();
     expect(calls.confirms).toEqual([{}]);
     fireEvent.click(screen.getByRole("button", { name: "Back to waiting" }));
     expect(await screen.findByText("Waiting for the vendor to confirm.")).toBeTruthy();

@@ -70,7 +70,7 @@ function ScopeBody({ rtr }: { rtr: RtrOut }) {
   } else {
     checked = (
       <>
-        <p>This RTR is open-ended. Before you sign, ask the vendor to narrow it:</p>
+        <p>This RTR is open-ended. For your next RTR with this vendor, ask for narrower wording:</p>
         <ul className="list-disc pl-5">
           {check.warnings.map((w) => (
             <li key={w.code}>{w.text}</li>
@@ -114,7 +114,7 @@ function ScopeBody({ rtr }: { rtr: RtrOut }) {
         )}
       </div>
       <p className="text-small text-muted">
-        <bdi>{rtr.vendor}</bdi>: {vendor_confirmed} of {vendor_rtrs} confirmed
+        <bdi>{rtr.vendor}</bdi>: {vendor_confirmed} of {vendor_rtrs} active RTRs confirmed
       </p>
       {failed && (
         <p role="alert" className="text-small">

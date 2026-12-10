@@ -1,6 +1,8 @@
 """The RTR scope check (before signing) and the vendor's submission receipt (after signing)."""
 
 import json
+import re
+import time
 from datetime import UTC, datetime
 from typing import Any
 from uuid import uuid7
@@ -12,6 +14,7 @@ from psycopg_pool import AsyncConnectionPool
 from careeros_api.account.service import build_export
 from careeros_api.identity import Principal
 from careeros_api.platform import crypto
+from careeros_api.rtr import scope
 from careeros_api.rtr.scope import confirmation_draft, find_req, scope_warnings
 from careeros_api.settings import Settings
 from tests.conftest import DATA_KEY, World
@@ -55,6 +58,50 @@ def test_n7_draft_holds_the_real_values_and_leaves_gaps() -> None:
     assert "$" not in empty
 
 
+def test_n7_a_tax_term_or_a_small_number_is_not_a_req_number() -> None:
+    assert find_req("Submit me for req C2C at $85/hr.") is None
+    assert find_req("This position C2C only, $85/hr.") is None
+    assert find_req("The position 12 months, W2.") is None
+    assert find_req("Req 1099 at $70/hr.") is None
+    assert find_req("Req ID: JR-4521, at $85/hr.") == "JR-4521"
+    assert find_req("Job number 12345.") == "12345"
+    assert "req" in codes("For req C2C at Example Bank, $85/hr, 45 days.", "Example Bank")
+
+
+LIMIT_SECONDS = 0.5
+MAX_TEXT = 20_000
+HOSTILE = {
+    "spaces after req": "req" + " " * MAX_TEXT,
+    "spaces after Position": "Position" + " " * MAX_TEXT,
+    "spaces after until": "until" + " " * MAX_TEXT,
+    "spaces after client": "end client name" + " " * MAX_TEXT,
+    "mixed whitespace": "Req ID" + " \t\n\r" * (MAX_TEXT // 4),
+    "repeated labels": "req # job id position no. " * (MAX_TEXT // 26),
+    "months without digits": "january" * (MAX_TEXT // 7),
+    "dollar digits": "$" + "1," * (MAX_TEXT // 2),
+    "all and any": "any all of our " * (MAX_TEXT // 15),
+}
+
+
+def _best_of_3(run: Any, *args: Any) -> float:
+    """CPU time, best of 3, so a busy machine does not fail it; backtracking still does."""
+    best = float("inf")
+    for _ in range(3):
+        start = time.process_time()
+        run(*args)
+        best = min(best, time.process_time() - start)
+    return best
+
+
+@pytest.mark.parametrize("text", HOSTILE.values(), ids=HOSTILE.keys())
+def test_n7_hostile_text_is_checked_quickly(text: str) -> None:
+    patterns = [p for p in vars(scope).values() if isinstance(p, re.Pattern)]
+    assert len(patterns) >= 8
+    for pattern in patterns:
+        assert _best_of_3(pattern.search, text) < LIMIT_SECONDS, pattern.pattern
+    assert _best_of_3(scope_warnings, text, "Example Bank") < LIMIT_SECONDS
+
+
 URL = "/api/v1/rtr"
 KEK = crypto.load_kek(Settings(data_key=DATA_KEY))
 
@@ -90,10 +137,13 @@ def test_n7_stored_rtr_shows_check_draft_and_confirmation_counts(world: World) -
             end_client="Example Bank",
             rate_per_hour="85.00",
             tax_term="c2c",
-            signed_at="2026-12-01T09:00:00Z",
+            expires_on="2099-12-31",
             rtr_text=NARROW,
         )
         log(client, vendor=vendor, title="SRE", rtr_text=OPEN)
+        # Only active RTRs count: a withdrawn one is left out.
+        ended = log(client, vendor=vendor, title="QA")
+        client.patch(f"{URL}/{ended['id']}", json={"status": "withdrawn"})
         log(client, vendor=f"Other {vendor}", title="SRE")
         before = client.get(f"{URL}/{one['id']}/scope").json()
         confirmed = client.put(f"{URL}/{one['id']}/confirmation", json={})

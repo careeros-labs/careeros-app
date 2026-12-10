@@ -14690,12 +14690,12 @@
             "title": "Mail Message Id"
           },
           "vendor_confirmed": {
-            "description": "This vendor's confirmed RTRs",
+            "description": "This vendor's active RTRs that it confirmed",
             "title": "Vendor Confirmed",
             "type": "integer"
           },
           "vendor_rtrs": {
-            "description": "This vendor's RTRs: '2 of 5 confirmed'",
+            "description": "This vendor's active RTRs (not withdrawn, not expired): '2 of 5 confirmed'",
             "title": "Vendor Rtrs",
             "type": "integer"
           }

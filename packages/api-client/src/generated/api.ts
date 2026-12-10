@@ -5105,9 +5105,9 @@ export interface RtrScopeOut {
   /** Null while waiting for the vendor */
   confirmed_at: string | null;
   mail_message_id: string | null;
-  /** This vendor's confirmed RTRs */
+  /** This vendor's active RTRs that it confirmed */
   vendor_confirmed: number;
-  /** This vendor's RTRs: '2 of 5 confirmed' */
+  /** This vendor's active RTRs (not withdrawn, not expired): '2 of 5 confirmed' */
   vendor_rtrs: number;
 }
 
