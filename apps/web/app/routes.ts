@@ -30,6 +30,7 @@ export default [
       index("routes/today.tsx"),
       route("jobs", "routes/jobs.tsx"),
       route("jobs/passed", "routes/passed-jobs.tsx"),
+      route("jobs/before", "routes/before-posted.tsx"),
       route("jobs/paste", "routes/paste-job.tsx"),
       route("jobs/:jobId", "routes/job.tsx"),
       route("saved-searches", "routes/saved-searches.tsx"),
