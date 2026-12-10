@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 
 // CO-LEGAL-05: no "guaranteed job", no made-up accuracy numbers, no "undetectable" (FTC Operation AI Comply).
-const BANNED = [/guarantee/i, /undetectable/i, /\d+\s?%\s?(accura|success|interview|hire)/i];
+// The promise is banned, not the word: "CareerOS cannot guarantee a job" is honest and allowed.
+const BANNED = [
+  /\bwe guarantee/i,
+  /guarantee[sd]? (a |an |your )?(job|interview|offer|hire|placement)/i,
+  /undetectable/i,
+  /\d+\s?%\s?(accura|success|interview|hire)/i,
+];
 const copy = import.meta.glob(["../../**/*.{ts,tsx}", "!../../**/*.test.{ts,tsx}"], {
   query: "?raw",
   import: "default",
@@ -16,6 +22,13 @@ const MONEY_WORDS =
   /^\s+([a-z_]*(fee|price|payment|commission|subscription|charge|billing)[a-z_]*)\??:/gm;
 
 describe("Honest marketing and no fees (CO-LEGAL-05, CO-LEGAL-06)", () => {
+  it("bans the promise, not the honest word", () => {
+    const promises = (text: string) => BANNED.some((word) => word.test(text));
+    expect(promises("We guarantee you a job in 30 days")).toBe(true);
+    expect(promises("Guaranteed interview!")).toBe(true);
+    expect(promises("CareerOS cannot promise a job, and gives no guarantee.")).toBe(false);
+  });
+
   it("no screen text promises a job, claims to be undetectable or quotes a made-up rate", () => {
     expect(Object.keys(copy).length).toBeGreaterThan(100);
     const found = Object.entries(copy).flatMap(([file, text]) =>
