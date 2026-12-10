@@ -39,10 +39,10 @@ export function NetworkPage() {
         <fieldset className="flex gap-1.5">
           <legend className="sr-only">Show</legend>
           {/* A tab change starts with no filters: they belong to the other tab. */}
-          <Chip kind="choice" selected={!rtr} onClick={() => setUrl({})}>
+          <Chip kind="choice" large selected={!rtr} onClick={() => setUrl({})}>
             Vendors
           </Chip>
-          <Chip kind="choice" selected={rtr} onClick={() => setUrl({ tab: "rtr" })}>
+          <Chip kind="choice" large selected={rtr} onClick={() => setUrl({ tab: "rtr" })}>
             RTR
           </Chip>
         </fieldset>

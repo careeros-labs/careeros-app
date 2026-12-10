@@ -96,4 +96,9 @@ test("F3.1: on a 390x844 phone the first vendor starts within 250 px of the top"
   // Measured from the top of the screen, shell bar included (research/10).
   expect((await row.boundingBox())!.y).toBeLessThanOrEqual(250);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  for (const tab of ["Vendors", "RTR"]) {
+    // A thumb taps these often: 44 px (WCAG 2.5.5).
+    const box = await page.getByRole("button", { name: tab, exact: true }).boundingBox();
+    expect(box!.height).toBeGreaterThanOrEqual(44);
+  }
 });
