@@ -3268,6 +3268,41 @@
         "title": "ChannelsOut",
         "type": "object"
       },
+      "ChipCountOut": {
+        "properties": {
+          "at_least": {
+            "description": "The count stopped at 1,000: there may be more",
+            "title": "At Least",
+            "type": "boolean"
+          },
+          "chip": {
+            "enum": [
+              "sponsors_visa",
+              "no_citizenship_required",
+              "hide_staffing",
+              "hide_ghost",
+              "hide_applied",
+              "new_grad",
+              "opt_cpt_ok",
+              "nonprofit"
+            ],
+            "title": "Chip",
+            "type": "string"
+          },
+          "count": {
+            "description": "Jobs listed with this chip on too, up to 1,000",
+            "title": "Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "chip",
+          "count",
+          "at_least"
+        ],
+        "title": "ChipCountOut",
+        "type": "object"
+      },
       "CitizenshipFact": {
         "properties": {
           "confidence": {
@@ -7998,6 +8033,28 @@
           "quality_flags"
         ],
         "title": "JobCard",
+        "type": "object"
+      },
+      "JobChipCountsOut": {
+        "description": "CO-SRCH-02 live counts for the current search, one per on/off chip.",
+        "properties": {
+          "chips": {
+            "items": {
+              "$ref": "#/components/schemas/ChipCountOut"
+            },
+            "title": "Chips",
+            "type": "array"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "chips",
+          "note"
+        ],
+        "title": "JobChipCountsOut",
         "type": "object"
       },
       "JobDetail": {
@@ -16761,6 +16818,59 @@
           }
         },
         "title": "SourceUpdateIn",
+        "type": "object"
+      },
+      "SourcesSummary": {
+        "description": "How far reading the public job boards has got. Counts only: no board, company or job.",
+        "properties": {
+          "boards": {
+            "description": "Job boards we read (paused ones left out)",
+            "title": "Boards",
+            "type": "integer"
+          },
+          "collecting": {
+            "description": "True while some board was never read: an empty search may fill up soon",
+            "title": "Collecting",
+            "type": "boolean"
+          },
+          "failing": {
+            "description": "Of those, whose last read failed",
+            "title": "Failing",
+            "type": "integer"
+          },
+          "last_read_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The newest good read of any board",
+            "title": "Last Read At"
+          },
+          "read": {
+            "description": "Of those, read at least once, well or not",
+            "title": "Read",
+            "type": "integer"
+          },
+          "waiting": {
+            "description": "Of those, never read yet",
+            "title": "Waiting",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "boards",
+          "read",
+          "waiting",
+          "failing",
+          "last_read_at",
+          "collecting"
+        ],
+        "title": "SourcesSummary",
         "type": "object"
       },
       "SponsorHistoryOut": {
@@ -31393,6 +31503,70 @@
         "operationId": "searchJobs",
         "parameters": [
           {
+            "description": "last_visit: only jobs first seen after you last looked at the jobs list before this visit (the `since` of visitJobs); none on a first visit.",
+            "in": "query",
+            "name": "since",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "const": "last_visit",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "last_visit: only jobs first seen after you last looked at the jobs list before this visit (the `since` of visitJobs); none on a first visit.",
+              "title": "Since"
+            }
+          },
+          {
+            "description": "newest (the default): newest first. quality: best job quality first (JobCard.quality.score), then newest, among the newest 1,000 jobs that match; a page link from one sort does not work in the other.",
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "newest",
+              "description": "newest (the default): newest first. quality: best job quality first (JobCard.quality.score), then newest, among the newest 1,000 jobs that match; a page link from one sort does not work in the other.",
+              "enum": [
+                "newest",
+                "quality"
+              ],
+              "title": "Sort",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 300,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
             "description": "Words, or a search language: \"exact phrase\", a OR b (capital OR), -word to leave out, company:, title:, skill: (a whole word); a field takes a quoted value too (company:\"Example Bank\"). Plain words are one text, as before. Text it cannot read (an unclosed quote, company: alone) is searched as plain text.",
             "in": "query",
             "name": "q",
@@ -31646,6 +31820,42 @@
             }
           },
           {
+            "description": "The posting says it is for new or recent graduates",
+            "in": "query",
+            "name": "new_grad",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "The posting says it is for new or recent graduates",
+              "title": "New Grad",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "The posting names OPT or CPT as welcome (never a no)",
+            "in": "query",
+            "name": "opt_cpt_ok",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "The posting names OPT or CPT as welcome (never a no)",
+              "title": "Opt Cpt Ok",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "The posting says the employer is a non-profit or cap-exempt",
+            "in": "query",
+            "name": "nonprofit",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "The posting says the employer is a non-profit or cap-exempt",
+              "title": "Nonprofit",
+              "type": "boolean"
+            }
+          },
+          {
             "description": "Hide jobs whose posting clearly refuses your work status (open_to_you not_open); needs a saved work status. It only filters within the newest 1,000 matches, so older jobs can still show, and JobSearchOut.hidden_not_open is a lower bound.",
             "in": "query",
             "name": "hide_not_open",
@@ -31694,70 +31904,6 @@
               ],
               "title": "Min Rate Unit",
               "type": "string"
-            }
-          },
-          {
-            "description": "last_visit: only jobs first seen after you last looked at the jobs list before this visit (the `since` of visitJobs); none on a first visit.",
-            "in": "query",
-            "name": "since",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "const": "last_visit",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "last_visit: only jobs first seen after you last looked at the jobs list before this visit (the `since` of visitJobs); none on a first visit.",
-              "title": "Since"
-            }
-          },
-          {
-            "description": "newest (the default): newest first. quality: best job quality first (JobCard.quality.score), then newest, among the newest 1,000 jobs that match; a page link from one sort does not work in the other.",
-            "in": "query",
-            "name": "sort",
-            "required": false,
-            "schema": {
-              "default": "newest",
-              "description": "newest (the default): newest first. quality: best job quality first (JobCard.quality.score), then newest, among the newest 1,000 jobs that match; a page link from one sort does not work in the other.",
-              "enum": [
-                "newest",
-                "quality"
-              ],
-              "title": "Sort",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "limit",
-            "required": false,
-            "schema": {
-              "default": 25,
-              "maximum": 100,
-              "minimum": 1,
-              "title": "Limit",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "cursor",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "maxLength": 300,
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Cursor"
             }
           }
         ],
@@ -31822,6 +31968,437 @@
           }
         },
         "summary": "Search Jobs",
+        "tags": [
+          "jobs"
+        ]
+      }
+    },
+    "/api/v1/jobs/search/chips": {
+      "get": {
+        "description": "CO-SRCH-02: for the same search as searchJobs, how many jobs each on/off chip would leave\nwhen turned on too. Each count stops at the same cap as approx_total; at_least says so. Ask\nafter the list: counts never hold up results.",
+        "operationId": "countJobChips",
+        "parameters": [
+          {
+            "description": "As in searchJobs",
+            "in": "query",
+            "name": "since",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "const": "last_visit",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "As in searchJobs",
+              "title": "Since"
+            }
+          },
+          {
+            "description": "Words, or a search language: \"exact phrase\", a OR b (capital OR), -word to leave out, company:, title:, skill: (a whole word); a field takes a quoted value too (company:\"Example Bank\"). Plain words are one text, as before. Text it cannot read (an unclosed quote, company: alone) is searched as plain text.",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Words, or a search language: \"exact phrase\", a OR b (capital OR), -word to leave out, company:, title:, skill: (a whole word); a field takes a quoted value too (company:\"Example Bank\"). Plain words are one text, as before. Text it cannot read (an unclosed quote, company: alone) is searched as plain text.",
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "location",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Location"
+            }
+          },
+          {
+            "in": "query",
+            "name": "workplace",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "enum": [
+                      "remote",
+                      "hybrid",
+                      "onsite"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 3,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Workplace"
+            }
+          },
+          {
+            "in": "query",
+            "name": "employment_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "enum": [
+                      "full_time",
+                      "part_time",
+                      "contract",
+                      "contract_to_hire",
+                      "temporary",
+                      "internship"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 6,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Employment Type"
+            }
+          },
+          {
+            "in": "query",
+            "name": "tax_terms",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "enum": [
+                      "w2",
+                      "c2c",
+                      "1099",
+                      "w2_only",
+                      "no_c2c",
+                      "corp_to_corp_ok"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 6,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tax Terms"
+            }
+          },
+          {
+            "in": "query",
+            "name": "level",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "enum": [
+                      "internship",
+                      "entry_level",
+                      "junior",
+                      "mid_level",
+                      "senior",
+                      "staff",
+                      "principal",
+                      "lead",
+                      "architect",
+                      "manager",
+                      "director",
+                      "executive"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 12,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Level"
+            }
+          },
+          {
+            "description": "days",
+            "in": "query",
+            "name": "posted_within",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/PostedWithin"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "days",
+              "title": "Posted Within"
+            }
+          },
+          {
+            "description": "Only jobs that match a company or skill you watch",
+            "in": "query",
+            "name": "watched",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Only jobs that match a company or skill you watch",
+              "title": "Watched",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Also jobs you passed (said are not for you)",
+            "in": "query",
+            "name": "include_passed",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Also jobs you passed (said are not for you)",
+              "title": "Include Passed",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "The job says it sponsors visas",
+            "in": "query",
+            "name": "sponsors_visa",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "The job says it sponsors visas",
+              "title": "Sponsors Visa",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Leave out jobs that say US citizens only (citizen-or-green-card and US-person jobs stay)",
+            "in": "query",
+            "name": "no_citizenship_required",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Leave out jobs that say US citizens only (citizen-or-green-card and US-person jobs stay)",
+              "title": "No Citizenship Required",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Hide jobs posted by staffing agencies and vendors",
+            "in": "query",
+            "name": "hide_staffing",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Hide jobs posted by staffing agencies and vendors",
+              "title": "Hide Staffing",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Hide likely ghost jobs (talent pools, general applications)",
+            "in": "query",
+            "name": "hide_ghost",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Hide likely ghost jobs (talent pools, general applications)",
+              "title": "Hide Ghost",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Hide jobs you already applied to",
+            "in": "query",
+            "name": "hide_applied",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Hide jobs you already applied to",
+              "title": "Hide Applied",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "The posting says it is for new or recent graduates",
+            "in": "query",
+            "name": "new_grad",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "The posting says it is for new or recent graduates",
+              "title": "New Grad",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "The posting names OPT or CPT as welcome (never a no)",
+            "in": "query",
+            "name": "opt_cpt_ok",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "The posting names OPT or CPT as welcome (never a no)",
+              "title": "Opt Cpt Ok",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "The posting says the employer is a non-profit or cap-exempt",
+            "in": "query",
+            "name": "nonprofit",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "The posting says the employer is a non-profit or cap-exempt",
+              "title": "Nonprofit",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Hide jobs whose posting clearly refuses your work status (open_to_you not_open); needs a saved work status. It only filters within the newest 1,000 matches, so older jobs can still show, and JobSearchOut.hidden_not_open is a lower bound.",
+            "in": "query",
+            "name": "hide_not_open",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Hide jobs whose posting clearly refuses your work status (open_to_you not_open); needs a saved work status. It only filters within the newest 1,000 matches, so older jobs can still show, and JobSearchOut.hidden_not_open is a lower bound.",
+              "title": "Hide Not Open",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Minimum pay. Hides only jobs whose stated USD pay (its top figure) is below it, compared per hour or per year (2,080 hours a year). A job with no stated pay, another currency or a per-day/week/month figure stays; hidden_below_floor counts the ones hidden. The tax term is not compared: pass the floor you chose.",
+            "in": "query",
+            "name": "min_rate",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "exclusiveMaximum": 10000000.0,
+                  "exclusiveMinimum": 0.0,
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Minimum pay. Hides only jobs whose stated USD pay (its top figure) is below it, compared per hour or per year (2,080 hours a year). A job with no stated pay, another currency or a per-day/week/month figure stays; hidden_below_floor counts the ones hidden. The tax term is not compared: pass the floor you chose.",
+              "title": "Min Rate"
+            }
+          },
+          {
+            "description": "Whether min_rate is per hour or per year",
+            "in": "query",
+            "name": "min_rate_unit",
+            "required": false,
+            "schema": {
+              "default": "hour",
+              "description": "Whether min_rate is per hour or per year",
+              "enum": [
+                "hour",
+                "year"
+              ],
+              "title": "Min Rate Unit",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobChipCountsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Count Job Chips",
         "tags": [
           "jobs"
         ]
@@ -43826,6 +44403,66 @@
           }
         },
         "summary": "List Sources",
+        "tags": [
+          "sources"
+        ]
+      }
+    },
+    "/api/v1/sources/summary": {
+      "get": {
+        "description": "How far reading the job boards has got, in a few counts: cheap enough to ask again every\nfew seconds while `collecting` is true, so the Jobs page can say \"still collecting jobs\".",
+        "operationId": "getSourcesSummary",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourcesSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "summary": "Get Sources Summary",
         "tags": [
           "sources"
         ]

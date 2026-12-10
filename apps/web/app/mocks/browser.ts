@@ -1551,6 +1551,16 @@ export const worker = setupWorker(
         : [];
     return HttpResponse.json({ items, next_cursor: null });
   }),
+  http.get("/api/v1/mail/messages/:id", ({ params }) => {
+    const mail = (PIPELINE ? PIPELINE_MAIL : DEMO_MAIL).find((m) => m.id === params.id);
+    if (!mail || !(PIPELINE || MAIL_ON)) {
+      return HttpResponse.json(
+        { error: { code: "not_found", message: "No such mail." } },
+        { status: 404 },
+      );
+    }
+    return HttpResponse.json({ ...mail, body: `Hi Ravi,\n\n${mail.subject}.\n\nThanks, Sam` });
+  }),
   http.get("/api/v1/sources/health", () => HttpResponse.json(boards)),
   http.post("/api/v1/admin/sources", async ({ request }) => {
     const { url, company, tier = "normal" } = (await request.json()) as SourceIn;

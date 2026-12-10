@@ -332,7 +332,8 @@ def main() -> None:
     commands.add_parser("relay", help="send live events on to the API processes")
     add = commands.add_parser(
         "add-board",
-        help="add a Greenhouse, Lever, Ashby, Workday, Workable, Recruitee or SmartRecruiters link",
+        help="add a Greenhouse, Lever, Ashby, Gem, Workday, Workable, Recruitee or SmartRecruiters"
+        " link",
     )
     add.add_argument("url")
     add.add_argument("--company", required=True)
