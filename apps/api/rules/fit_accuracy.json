@@ -27,7 +27,7 @@
    "agreed": 3,
    "called": 6,
    "near": 5,
-   "mean_score": 78.8
+   "mean_score": 79.0
   },
   "low": {
    "pairs": 21,
@@ -41,7 +41,7 @@
   "lina-04: want good, got excellent (94)",
   "lina-05: want fair, got excellent (90)",
   "lina-06: want fair, got good (83)",
-  "lina-07: want fair, got good (81)",
+  "lina-07: want fair, got good (83)",
   "lina-10: want low, got fair (58)",
   "arjun-02: want excellent, got good (81)",
   "arjun-03: want good, got excellent (85)",

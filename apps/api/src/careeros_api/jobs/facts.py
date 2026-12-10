@@ -68,10 +68,13 @@ _TERM_ONLY_WORDS = {"c2c", "corp", "to", "w", "2", "w2", "1099", "only", "or", "
 _REMOTE = re.compile(r"\bremote\b", re.IGNORECASE)
 # "No remote", "Remote not available", "Non-remote": any of these words anywhere means no proof.
 _NEGATED = re.compile(r"\b(no|not|non)\b", re.IGNORECASE)
-# Said only in the text, when the board gives no field: one kind named, and no word of remote.
+# Said only in the text, when the board gives no field: a clear phrase about where you work ("hybrid
+# role", "3 days a week in the office"), one kind only, in a sentence with no "not", and no word of
+# remote anywhere. "Our hybrid team" or "hybrid thinking" says nothing about it.
 _HYBRID = re.compile(
-    r"\bhybrid\b(?!\s+(?:cloud|apps?|mobile|infrastructure|environments?|model)\b)"
-    r"|\b(?:two|three|2|3) days (?:a|per) week in (?:the|our)\b",
+    r"\bhybrid\s+(?:role|position|job|schedule|arrangement|work\s+(?:schedule|arrangement))\b"
+    r"|\b(?:two|three|four|2|3|4)\s+days\s+(?:a|per|each)\s+week\s+(?:in|at)\s+(?:the|our)\b"
+    r"|\b(?:in|at)\s+(?:the|our)\s+(?:\w+\s+)?office\s+(?:two|three|four|2|3|4)\s+days\b",
     re.IGNORECASE,
 )
 _IN_OFFICE = re.compile(r"\b(?:in[- ]office|on[- ]?site)\s+(?:role|position|job)\b", re.IGNORECASE)
@@ -169,7 +172,7 @@ def _workplace(job: RawJob) -> dict[str, Any]:
     if _REMOTE.search(job.text):
         return UNKNOWN
     hybrid, onsite = sentence_with(_HYBRID, job.text), sentence_with(_IN_OFFICE, job.text)
-    if bool(hybrid) == bool(onsite):
+    if bool(hybrid) == bool(onsite) or _NEGATED.search(hybrid or onsite or ""):
         return UNKNOWN
     said = hybrid or onsite
     return {
@@ -276,6 +279,10 @@ def _read_term(
     near += [w for w in after[:1] if w[0].lower() in ("no", "none") and _ends_phrase(clause, w)]
     if any(_points_at(clause, w, m) for w in near):
         return ("refused", term)
+    # "1099 only, no W2": a term with "only" right after it is plainly allowed, whatever else the
+    # clause refuses.
+    if after[:1] and after[0][0].lower() == "only":
+        return ("allowed", "w2_only" if term == "w2" and alone else term)
     if words.any_refusing:
         return None
     # "C2C or W2 only" lists two terms; only a lone W2 with "only" next to it is W2 only.

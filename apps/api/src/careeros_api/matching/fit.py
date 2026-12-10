@@ -11,7 +11,7 @@ under 20% of the total, so a keyword list alone is never a fit.
 
 import json
 import re
-from dataclasses import astuple, dataclass
+from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 from functools import cache
 from pathlib import Path
@@ -35,6 +35,7 @@ Label = Literal["excellent", "good", "fair", "low"]
 WEIGHTS_FILE = Path(__file__).resolve().parents[3] / "rules" / "weights.json"
 _WORD = re.compile(r"[a-z0-9+#.]+")
 BLOCKERS = ("eligibility", "employment_type", "tax_terms", "workplace")
+_PLAIN_LIMIT = re.compile(r"\b(?:only|no|not|without)\b", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -42,6 +43,8 @@ class FitPart:
     name: Fact
     status: Status
     reason: str
+    # A miss that caps the score: the posting plainly refuses what the person needs.
+    hard: bool = False
 
 
 @dataclass(frozen=True)
@@ -60,6 +63,7 @@ def weights() -> dict[str, Any]:
 def score(prefs: dict[str, Any], title: str, text: str, facts: dict[str, Any]) -> FitResult:
     """prefs = the profile's Preferences as JSON; facts = the job's API facts (unknown = None),
     with the posting's work_authorization facts for eligibility."""
+    allowed = eligibility(prefs.get("work_status"), facts)
     parts: tuple[FitPart, ...] = (
         _title(prefs.get("titles") or [], title),
         _skills(prefs.get("skills") or [], f"{title}\n{text}"),
@@ -69,7 +73,7 @@ def score(prefs: dict[str, Any], title: str, text: str, facts: dict[str, Any]) -
         _overlap("tax_terms", prefs.get("tax_terms") or [], facts.get("tax_terms")),
         _workplace(prefs.get("workplace"), facts.get("workplace"), facts.get("workplace_quote")),
         _pay(prefs.get("rate_floors"), facts),
-        FitPart("eligibility", *astuple(eligibility(prefs.get("work_status"), facts))),
+        FitPart("eligibility", allowed.status, allowed.reason, hard=True),
     )
     level = _level(prefs.get("level_floor"), prefs.get("level_ceiling"), facts.get("level"))
     # An optional range only adds signal when set; unset, it is left out of the total.
@@ -81,11 +85,12 @@ def score(prefs: dict[str, Any], title: str, text: str, facts: dict[str, Any]) -
     points = int(total * 100 / possible + 0.5)  # half up: 72.5 shows as 73
     # One cap, with the weightiest reason: a job the person cannot take before a type they excluded.
     blocker = next(
-        (p for name in BLOCKERS for p in parts if p.name == name and p.status == "miss"), None
+        (p for name in BLOCKERS for p in parts if p.name == name and p.status == "miss" and p.hard),
+        None,
     )
     if blocker is not None and points > rules["blocked_cap"]:
         points = rules["blocked_cap"]
-        capped = FitPart(blocker.name, "miss", f"Capped at {points}: {blocker.reason}")
+        capped = FitPart(blocker.name, "miss", f"Capped at {points}: {blocker.reason}", hard=True)
         parts = tuple(capped if p is blocker else p for p in parts)
     return FitResult(score=points, label=_label(points, rules["labels"]), parts=parts)
 
@@ -153,8 +158,14 @@ def _overlap(
         return FitPart(name, "check", f"The posting does not say which {label} it offers.")
     said = f" (“{quote}”)" if quote else ""
     offered = ", ".join(sorted(named)) or f"not {', '.join(sorted(refused))}"
+    # A job type always caps; a tax term only when the posting says it plainly ("C2C only",
+    # "no W2"): a C2C rate alone does not refuse W2.
+    hard = name == "employment_type" or bool(quote and _PLAIN_LIMIT.search(quote))
     return FitPart(
-        name, "miss", f"{label.capitalize()} is {offered}{said}; you chose {', '.join(wanted)}."
+        name,
+        "miss",
+        f"{label.capitalize()} is {offered}{said}; you chose {', '.join(wanted)}.",
+        hard=hard,
     )
 
 
@@ -169,7 +180,9 @@ def _workplace(wanted: str | None, stated: str | None, quote: str | None) -> Fit
         if stated == "remote":
             return FitPart("workplace", "match", "Job is remote; you want remote only.")
         said = f"the posting says “{quote}”" if quote else f"the job board lists it as {stated}"
-        return FitPart("workplace", "miss", f"Job is {stated} ({said}); you want remote only.")
+        return FitPart(
+            "workplace", "miss", f"Job is {stated} ({said}); you want remote only.", hard=True
+        )
     preferred = "remote" if wanted == "remote_preferred" else "onsite"
     return FitPart(
         "workplace",

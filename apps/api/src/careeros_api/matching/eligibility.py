@@ -7,6 +7,7 @@ Ported from the old CareerOS careeros/jobs/workauth.py (_verdict) and its tests.
 """
 
 import json
+import re
 from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
@@ -31,6 +32,11 @@ _WHO = {
     "usc_gc": "US citizens and green card holders",
     "us_person": "U.S. persons",
 }
+
+
+# A refusal that names another visa and not the H-1B ("not available for OPT candidates").
+_OTHER_VISA = re.compile(r"\b(?:opt|cpt|f-?1|stem|tn|l-?1|e-?3|j-?1|o-?1|h-?4)\b", re.IGNORECASE)
+_H1B = re.compile(r"\bh-?1-?b", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -73,7 +79,8 @@ def eligibility(status: str | None, facts: dict[str, Any]) -> Eligibility:
     sponsorship, said = _fact(auth, "sponsorship")
     # An H-1B moves to a new employer only if that employer files for them; a refusal in the
     # posting's own words closes the job. Other statuses can start now, so it stays a check.
-    if status == "h1b" and sponsorship == "not_offered" and said:
+    about_h1b = said is not None and (_H1B.search(said) or not _OTHER_VISA.search(said))
+    if status == "h1b" and sponsorship == "not_offered" and about_h1b:
         return Eligibility(
             "miss",
             f"The posting says “{said}”. Moving an H-1B to a new employer needs them to file a"
