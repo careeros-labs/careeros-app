@@ -181,6 +181,56 @@ describe("ClockStrip", () => {
   });
 });
 
+describe("review fixes", () => {
+  it("sends the edited draft text, not the original", () => {
+    const onSend = vi.fn<(text: string) => void>();
+    render(card({ draft: { text: "Hi", facts: [] }, onSend }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Draft text" }), {
+      target: { value: "Hi Meera" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    expect(onSend).toHaveBeenCalledWith("Hi Meera");
+  });
+  it("hides 'If you do nothing' once sent", () => {
+    render(card({ status: "sent", sentAt: new Date(2026, 11, 10, 14, 5) }));
+    expect(screen.queryByText(/If you do nothing/)).toBeNull();
+  });
+  it("a closed job shows no score", () => {
+    render(<FoundationJobCard job={{ ...job, closedReason: "US citizens only" }} />);
+    expect(screen.queryByText(/82/)).toBeNull();
+  });
+  it("applied and not-selected jobs show the state and no Save or Pass", () => {
+    const { rerender } = render(<FoundationJobCard job={{ ...job, application: "applied" }} />);
+    expect(screen.getByText("Applied")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Pass" })).toBeNull();
+    rerender(<FoundationJobCard job={{ ...job, application: "not_selected" }} />);
+    expect(screen.getByText("Not selected")).toBeTruthy();
+  });
+  it("tax tags use the tag tokens", () => {
+    render(<FoundationJobCard job={job} />);
+    expect(screen.getByText("C2C").className).toContain("text-tag-c2c");
+  });
+  it("has a Check level for unsure matches", () => {
+    expect(certaintyWord("fact", false, true)).toBe("Check");
+  });
+  it("the clock strip takes its own missing-date words", () => {
+    render(
+      <MemoryRouter>
+        <ClockStrip
+          clock={{
+            name: "H-1B grace",
+            totalDays: 60,
+            href: "/x",
+            missing: "add your last work day",
+          }}
+        />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText(/add your last work day/)).toBeTruthy();
+  });
+});
+
 describe("SEVEN_PLACES", () => {
   it("is the 7 places, then Settings at the bottom", () => {
     expect(SEVEN_PLACES.map((p) => p.label)).toEqual([

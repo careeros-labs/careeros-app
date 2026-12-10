@@ -17,7 +17,8 @@ type Props = {
   /** Seconds before a "sending" item goes out. */
   seconds?: number;
   sentAt?: Date;
-  onSend?: () => void;
+  /** Gets the text as the person left it (edits included). */
+  onSend?: (text: string) => void;
   onUndo?: () => void;
   onSent?: () => void;
 };
@@ -32,7 +33,10 @@ function Sending({ seconds, onSent, onUndo }: Pick<Props, "seconds" | "onSent" |
   );
 }
 
-/** The one card for anything CareerOS prepares or does: what, why, source, how sure, if you do nothing, undo. */
+/**
+ * The one card for anything CareerOS prepares or does: what, why, source, how sure, if you do nothing, undo.
+ * The 30 s undo window here is display only: the real send must be scheduled on the server with a cancel window.
+ */
 export function AutomaticItemCard(p: Props) {
   const id = useId();
   const [text, setText] = useState(p.draft?.text ?? "");
@@ -58,10 +62,12 @@ export function AutomaticItemCard(p: Props) {
           <dt className="inline font-semibold">How sure: </dt>
           <dd className="inline">{certaintyWord(p.certainty.kind, p.certainty.ownData)}</dd>
         </div>
-        <div>
-          <dt className="inline font-semibold">If you do nothing: </dt>
-          <dd className="inline">{p.ifNothing}</dd>
-        </div>
+        {p.status !== "sent" && (
+          <div>
+            <dt className="inline font-semibold">If you do nothing: </dt>
+            <dd className="inline">{p.ifNothing}</dd>
+          </div>
+        )}
       </dl>
       {p.draft && (
         <section className="grid gap-2 rounded-xl bg-soft p-3">
@@ -81,7 +87,11 @@ export function AutomaticItemCard(p: Props) {
           />
         </section>
       )}
-      {p.status === "prepared" && <PrimaryButton onClick={p.onSend}>Send</PrimaryButton>}
+      {p.status === "prepared" && (
+        <div>
+          <PrimaryButton onClick={() => p.onSend?.(text)}>Send</PrimaryButton>
+        </div>
+      )}
       {p.status === "sending" && <Sending {...p} />}
       {p.status === "sent" && (
         <p>
