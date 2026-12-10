@@ -11,6 +11,7 @@ import { ContactForm } from "./contact-form";
 import { PreferencesForm } from "./preferences-form";
 import { EMPTY_PREFERENCES } from "./preferences";
 import { ResumesSection } from "./resumes-section";
+import { BackgroundCheckSheet } from "./background-check-sheet";
 import { LinkedInCheck } from "../linkedin-check/linkedin-check";
 import { JsonResumeLink } from "../resume-export/json-resume";
 
@@ -115,6 +116,9 @@ export function ProfilePage() {
             Your approved tailored resumes: download, print or pin them.
           </span>
         </p>
+      </div>
+      <div className="mt-10">
+        <BackgroundCheckSheet />
       </div>
       <p className="mt-10">
         <Link to="/me/journal" className="font-medium text-primary underline">

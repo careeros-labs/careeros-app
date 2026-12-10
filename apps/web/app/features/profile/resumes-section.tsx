@@ -52,7 +52,7 @@ function Warnings({ title, items }: { title: string; items: ResumeWarning[] }) {
 function DateChecks({ items, more }: { items: ResumeDateCheck[]; more: number }) {
   if (items.length === 0) return null;
   return (
-    <div className="flex flex-col gap-1 text-small">
+    <div id="resume-date-checks" className="flex flex-col gap-1 text-small">
       <p className="font-semibold">Dates to check in your newest file (only you see these notes)</p>
       <ul className="list-disc pl-5">
         {items.map((c) => (

@@ -301,9 +301,16 @@ def numbered(lines: list[str], ns: list[int]) -> str:
     return "\n".join(f"{n}: {as_data(lines[n - 1])}" for n in ns)
 
 
-def role_lines(lines: list[str], part: int) -> list[int]:
-    """The locked lines that start a part: the job's employer, title and dates."""
-    parts, locked = sections(lines), locked_lines(lines)
+def role_lines(
+    lines: list[str],
+    part: int,
+    parts: list[int] | None = None,
+    locked: set[int] | None = None,
+) -> list[int]:
+    """The locked lines that start a part: the job's employer, title and dates. A caller asking
+    for many parts passes sections() and locked_lines() once, so the work is not per part."""
+    parts = sections(lines) if parts is None else parts
+    locked = locked_lines(lines) if locked is None else locked
     role = [part]
     while role[-1] + 1 in locked and parts[role[-1]] == part:
         role.append(role[-1] + 1)
