@@ -90,7 +90,7 @@ def _other(wanted: Any, stated: Any) -> bool:
 
 def _pay_terms(terms: Any) -> list[str]:
     """W2-only is still W2 and C2C-OK is still C2C: a person who chose W2 keeps W2-only jobs."""
-    return [SAME_PAY.get(t, t) for t in terms or [] if t != "no_c2c"]
+    return [SAME_PAY.get(t, t) for t in terms or [] if t not in ("no_c2c", "no_w2")]
 
 
 def pick(

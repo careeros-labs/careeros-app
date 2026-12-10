@@ -68,13 +68,17 @@ _SPONSOR = re.compile(
     r"|we (?:also )?sponsor (?:h-?1b|visas?)|sponsorship (?:is )?available)\b",
     re.IGNORECASE,
 )
-# An H-1B transfer taken in any wording ("transfers welcome", "we do H-1B transfers", "H1B transfer
-# candidates are welcome") is a yes beside a refusal of new visas, so the answer is unclear.
+# An H-1B transfer taken in any wording is a yes beside a refusal of new visas, so the answer is
+# unclear: "H-1B; transfers welcome", "we do H-1B transfers", "can transfer H-1B", "except for H-1B
+# transfers", "H1B transfers only". A transfer with no visa word near it ("Data transfers
+# welcome") is not about visas.
+_VISA = r"(?:h-?1-?bs?|visas?)"
 _TRANSFER_OK = re.compile(
-    r"\btransfers?\b(?:\s+(?:candidates?|applicants?))?\s+(?:are\s+|is\s+)?"
-    r"(?:welcome|accepted|ok|okay|considered|possible|supported)\b"
-    r"|\b(?:we|will|can)\s+(?:also\s+)?(?:do|accept|consider|support|take)\s+(?:h-?1-?b\s+)?"
-    r"(?:visa\s+)?transfers?\b",
+    rf"\b{_VISA}\b[^.\n]{{0,40}}?\btransfers?\b(?:\s+(?:candidates?|applicants?))?\s+(?:are\s+|is\s+)?"
+    r"(?:welcome|accepted|ok|okay|considered|possible|supported|only)\b"
+    rf"|\b(?:we|will|can)\s+(?:also\s+)?(?:do|accept|consider|support|take)\s+{_VISA}\s+transfers?\b"
+    r"|\bcan\s+transfer\s+(?:an?\s+|your\s+|existing\s+)*h-?1-?b\b"
+    rf"|\bexcept\s+(?:for\s+)?{_VISA}\s+transfers?\b",
     re.IGNORECASE,
 )
 # "We do not require sponsorship letters" is not about visas.

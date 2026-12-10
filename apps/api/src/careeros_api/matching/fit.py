@@ -35,7 +35,13 @@ Label = Literal["excellent", "good", "fair", "low"]
 WEIGHTS_FILE = Path(__file__).resolve().parents[3] / "rules" / "weights.json"
 _WORD = re.compile(r"[a-z0-9+#.]+")
 BLOCKERS = ("eligibility", "employment_type", "tax_terms", "workplace")
-_PLAIN_LIMIT = re.compile(r"\b(?:only|no|not|without)\b", re.IGNORECASE)
+# The limiting word right next to a tax term: "C2C only", "only C2C", "no W2".
+_TERM = r"(?:c2c|corp[- ]to[- ]corp|w-?2|1099)"
+_PLAIN_LIMIT = re.compile(
+    rf"\b(?:only|no|not|without)\s+{_TERM}\b"
+    rf"|\b{_TERM}(?:\s+(?:candidates?|contractors?|consultants?))?\s+only\b",
+    re.IGNORECASE,
+)
 
 
 @dataclass(frozen=True)
@@ -149,8 +155,8 @@ def _overlap(
     if not stated:
         return FitPart(name, "check", f"The posting does not state the {label}.")
     # A posting's wording names a term: "W2 only" is W2, "C2C OK" is C2C ("no C2C" names none).
-    named = {_FLOOR_FOR.get(t, t) for t in stated if t != "no_c2c"}
-    refused = {"c2c"} if "no_c2c" in stated else set()
+    named = {_FLOOR_FOR.get(t, t) for t in stated if t not in _REFUSALS}
+    refused = {_REFUSALS[t] for t in stated if t in _REFUSALS}
     common = sorted(named & set(wanted))
     if common:
         return FitPart(name, "match", f"{label.capitalize()}: {', '.join(common)}.")
@@ -229,6 +235,7 @@ def _range_text(floor: str | None, ceiling: str | None) -> str:
 
 
 # A job's tax terms map to the floor the user set for that way of being paid.
+_REFUSALS = {"no_c2c": "c2c", "no_w2": "w2"}
 _FLOOR_FOR = {"c2c": "c2c", "corp_to_corp_ok": "c2c", "w2": "w2", "w2_only": "w2", "1099": "1099"}
 NEAR_MISS = Decimal("0.9")  # up to 10% under the floor is "check", not "miss"
 

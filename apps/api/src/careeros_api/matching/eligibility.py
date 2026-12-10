@@ -37,6 +37,8 @@ _WHO = {
 # A refusal that names another visa and not the H-1B ("not available for OPT candidates").
 _OTHER_VISA = re.compile(r"\b(?:opt|cpt|f-?1|stem|tn|l-?1|e-?3|j-?1|o-?1|h-?4)\b", re.IGNORECASE)
 _H1B = re.compile(r"\bh-?1-?b", re.IGNORECASE)
+# "for TN or any other visa" refuses every visa, the H-1B too.
+_ANY_VISA = re.compile(r"\b(?:any|all)\s+(?:other\s+)?(?:work\s+)?visas?\b", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -79,7 +81,9 @@ def eligibility(status: str | None, facts: dict[str, Any]) -> Eligibility:
     sponsorship, said = _fact(auth, "sponsorship")
     # An H-1B moves to a new employer only if that employer files for them; a refusal in the
     # posting's own words closes the job. Other statuses can start now, so it stays a check.
-    about_h1b = said is not None and (_H1B.search(said) or not _OTHER_VISA.search(said))
+    about_h1b = said is not None and bool(
+        _H1B.search(said) or _ANY_VISA.search(said) or not _OTHER_VISA.search(said)
+    )
     if status == "h1b" and sponsorship == "not_offered" and about_h1b:
         return Eligibility(
             "miss",

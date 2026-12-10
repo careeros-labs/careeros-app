@@ -63,7 +63,7 @@ Level = Literal[
     "director",
     "executive",
 ]
-TaxTerm = Literal["w2", "c2c", "1099", "w2_only", "no_c2c", "corp_to_corp_ok"]
+TaxTerm = Literal["w2", "c2c", "1099", "w2_only", "no_c2c", "no_w2", "corp_to_corp_ok"]
 PayPeriod = Literal["hour", "day", "week", "month", "year", "unknown"]
 CompanyKind = Literal[
     "employer", "staffing_agency", "prime_vendor", "implementation_partner", "consulting", "unknown"

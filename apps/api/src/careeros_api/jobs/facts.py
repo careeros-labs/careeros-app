@@ -68,16 +68,24 @@ _TERM_ONLY_WORDS = {"c2c", "corp", "to", "w", "2", "w2", "1099", "only", "or", "
 _REMOTE = re.compile(r"\bremote\b", re.IGNORECASE)
 # "No remote", "Remote not available", "Non-remote": any of these words anywhere means no proof.
 _NEGATED = re.compile(r"\b(no|not|non)\b", re.IGNORECASE)
+# W2 refused in so many words ("No W2", "no W2 available"), not "not considered for this W2 role".
+_NO_W2 = re.compile(r"\b(?:no|not|without)\s+w-?2\b", re.IGNORECASE)
 # Said only in the text, when the board gives no field: a clear phrase about where you work ("hybrid
 # role", "3 days a week in the office"), one kind only, in a sentence with no "not", and no word of
 # remote anywhere. "Our hybrid team" or "hybrid thinking" says nothing about it.
 _HYBRID = re.compile(
     r"\bhybrid\s+(?:role|position|job|schedule|arrangement|work\s+(?:schedule|arrangement))\b"
     r"|\b(?:two|three|four|2|3|4)\s+days\s+(?:a|per|each)\s+week\s+(?:in|at)\s+(?:the|our)\b"
-    r"|\b(?:in|at)\s+(?:the|our)\s+(?:\w+\s+)?office\s+(?:two|three|four|2|3|4)\s+days\b",
+    r"|\b(?:in|at)\s+(?:the|our)\s+(?:\w+\s+)?office\s+(?:two|three|four|2|3|4)\s+days\b"
+    r"|\bhybrid\s*:"
+    r"|\b(?:two|three|four|2|3|4)\s+days\s+(?:a\s+week\s+)?in\s+(?:the\s+)?office\b",
     re.IGNORECASE,
 )
-_IN_OFFICE = re.compile(r"\b(?:in[- ]office|on[- ]?site)\s+(?:role|position|job)\b", re.IGNORECASE)
+_IN_OFFICE = re.compile(
+    r"\b(?:in[- ]office|on[- ]?site)\s+(?:role|position|job)\b"
+    r"|\b(?:on[- ]?site|in[- ]office|in\s+the\s+office)\s+(?:five|5)\s+days\b",
+    re.IGNORECASE,
+)
 
 
 def to_facts(job: RawJob, company: str | None = None) -> dict[str, Any]:
@@ -215,11 +223,20 @@ def _tax_terms(text: str) -> dict[str, Any]:
     terms = {t for t in allowed if t.removesuffix("_only") not in refused}
     if "w2_only" in terms:
         terms.discard("w2")
-    if "c2c" in refused and "c2c" not in allowed:
-        terms.add("no_c2c")
+    terms |= _refusals(allowed, refused, text)
     if not terms:
         return UNKNOWN
     return {"value": sorted(terms), "quote": quote, "source": "rules", "confidence": 0.9}
+
+
+def _refusals(allowed: set[str], refused: set[str], text: str) -> set[str]:
+    """no_c2c and no_w2, each only when that term is refused and never allowed."""
+    found = set()
+    if "c2c" in refused and "c2c" not in allowed:
+        found.add("no_c2c")
+    if "w2" in refused and not {"w2", "w2_only"} & allowed and _NO_W2.search(text):
+        found.add("no_w2")
+    return found
 
 
 def _title_terms(title: str) -> list[str]:
