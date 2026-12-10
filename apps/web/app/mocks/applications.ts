@@ -25,6 +25,8 @@ export const importHandlers = [
       if (typeof chosen === "string") mapping[field] = chosen === "-" ? null : chosen;
     }
     const preview: ApplicationImportPreviewOut = {
+      format: "spreadsheet",
+      month_first_dates: true,
       headers: ["Company", "Role", "Link", "Status", "Date applied", "Recruiter"],
       mapping,
       rows: [

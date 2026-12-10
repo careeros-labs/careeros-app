@@ -34,6 +34,7 @@ from careeros_api.sources.readers import (
 )
 from careeros_api.sources.readers.common import BoardRead, Fetch, ReadBudgetSpentError
 from careeros_api.sources.readers.common import BoardReadError as BoardReadError  # old home
+from careeros_api.sources.readers.sitemaps import parse_robots
 from careeros_api.sources.schemas import SourceHealth
 
 TASK_KIND = "ingest.board"
@@ -43,7 +44,7 @@ MAX_WAIT = timedelta(hours=24)
 # One read of one board (Workday: 1 request a second, at most 120 a read).
 MAX_REQUESTS = 60  # Workday: 10 list pages and 50 job texts
 READ_SECONDS = 90.0  # checked before each request; each request also stops after 15 s
-PAUSE_SECONDS = 1.0  # between the requests of one read
+PAUSE_SECONDS = 2.0  # at least, between two requests to one host, also across reads
 
 HTTP_WORDS = {
     401: "the site refused access",
@@ -161,6 +162,49 @@ async def enqueue_due_boards(
     return queued
 
 
+class HostSpacing:
+    """At least `gap` seconds between two requests to one host, across every read of this worker:
+    many boards share one host (Greenhouse, Lever, Bullhorn's public-restN). A site whose
+    robots.txt asks for a longer Crawl-delay gets that instead: one gap per host. Workers on other
+    machines keep their own spacing, and a redirect to another host is not spaced."""
+
+    def __init__(
+        self,
+        gap: float,
+        clock: Callable[[], float] = anyio.current_time,
+        sleep: Callable[[float], Awaitable[None]] = anyio.sleep,
+    ) -> None:
+        self.gap = gap
+        self._clock = clock
+        self._sleep = sleep
+        self._last: dict[str, float] = {}  # host -> the moment of its latest request
+        self._gaps: dict[str, float] = {}  # host -> its own longer gap (Crawl-delay)
+
+    def slow_down(self, host: str, seconds: float) -> None:
+        """From now on, including the very next request, the host's gap is at least `seconds`."""
+        if seconds > self.gap:
+            self._gaps[host] = max(seconds, self._gaps.get(host, 0.0))
+
+    def reserve(self, host: str) -> float:
+        """Takes the host's next slot (before any sleep, so callers line up); seconds to wait."""
+        now = self._clock()
+        last = self._last.get(host)
+        slot = now if last is None else max(now, last + self._gaps.get(host, self.gap))
+        self._last[host] = slot
+        return slot - now
+
+    async def wait(self, host: str) -> None:
+        if (seconds := self.reserve(host)) > 0:
+            await self._sleep(seconds)
+
+
+def learn_crawl_delay(spacing: HostSpacing, url: str, body: bytes) -> None:
+    """A robots.txt any read fetched sets its site's gap, so the delay holds across reads too."""
+    parts = httpx2.URL(url)
+    if parts.path == "/robots.txt":
+        spacing.slow_down(parts.host, parse_robots(body, f"https://{parts.host}").delay())
+
+
 def make_read_board(
     ingest_pool: AsyncConnectionPool,
     client: httpx2.AsyncClient | None = None,
@@ -168,6 +212,7 @@ def make_read_board(
     pause: float = PAUSE_SECONDS,
 ) -> Callable[[Task], Awaitable[None]]:
     http = client or make_client()
+    spacing = HostSpacing(pause)
 
     async def read_board(task: Task) -> None:
         board_id = UUID(str(task.payload["board_id"]))
@@ -183,7 +228,7 @@ def make_read_board(
                 known = await jobs_repo.board_job_ids(
                     conn, board.id, reader.reread_textless, reader.known_open_only
                 )
-        fetch = _fetcher(http, resolver, reader.max_bytes, pause, reader.same_host)
+        fetch = _fetcher(http, resolver, reader.max_bytes, spacing, reader.same_host)
         try:
             # No transaction is open while we wait on the network.
             if reader.paged is not None:
@@ -252,7 +297,7 @@ def _fetcher(
     http: httpx2.AsyncClient,
     resolver: Resolver,
     max_bytes: int,
-    pause: float,
+    spacing: HostSpacing,
     same_host: bool = False,
 ) -> Fetch:
     """One read's requests: each through safe_fetch, at most MAX_REQUESTS within READ_SECONDS."""
@@ -263,8 +308,7 @@ def _fetcher(
         nonlocal sent
         if sent >= MAX_REQUESTS or anyio.current_time() >= deadline:
             raise ReadBudgetSpentError
-        if sent:
-            await anyio.sleep(pause)
+        await spacing.wait(httpx2.URL(url).host)
         sent += 1
         try:
             fetched = await safe_fetch(
@@ -278,7 +322,9 @@ def _fetcher(
             )
         except OffSiteRedirectError as exc:
             raise BoardReadError("redirect_off_site") from exc
-        return _body(fetched)
+        found = _body(fetched)
+        learn_crawl_delay(spacing, url, found)
+        return found
 
     return fetch
 
