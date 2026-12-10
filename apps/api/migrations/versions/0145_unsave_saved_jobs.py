@@ -1,8 +1,9 @@
 """A saved job can be unsaved (saving is a reversible write): the app may delete an application,
-but only one still in the "saved" stage. The service also checks that it has no history (no
-event besides its creation, no interview round, offer or contract), and mail and receipt rows
-already refuse the delete (foreign keys without ON DELETE). The action log keeps its "job.save"
-row: it has no foreign key on purpose.
+but only one still in the "saved" stage. The service also locks the row and checks that nothing
+else points at it (no event besides its creation, no interview round, offer, contract, receipt,
+mail or mail suggestion): receipts and mail suggestions would be deleted with it (ON DELETE
+CASCADE) and mail would lose its link. The action log keeps its "job.save" row: it has no
+foreign key on purpose.
 """
 
 from alembic import op

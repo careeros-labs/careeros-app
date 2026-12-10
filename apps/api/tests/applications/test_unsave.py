@@ -2,6 +2,7 @@
 people only."""
 
 from typing import Any
+from uuid import UUID
 
 import psycopg
 import pytest
@@ -96,3 +97,58 @@ async def test_co_trk_01_the_database_never_lets_the_app_delete_a_real_applicati
         cur = await conn.execute("DELETE FROM applications WHERE id = %s", (app["id"],))
         deleted = cur.rowcount
     assert deleted == 0
+
+
+async def test_co_trk_01_a_receipt_or_linked_mail_keeps_the_job(
+    ingest_pool: AsyncConnectionPool, world: World, admin_db: str
+) -> None:
+    marker = await seed(ingest_pool)
+    with signed_in_client(fresh_email()) as client:
+        receipted, mailed, suggested = (save(client, job) for job in job_ids(client, marker))
+        added = client.post(
+            f"/api/v1/applications/{receipted['id']}/receipts/text",
+            json={"text": "Thank you for applying to Example Health."},
+        )
+        assert added.status_code == 201, added.text
+        with psycopg.connect(admin_db, autocommit=True) as conn:
+            owner = conn.execute(
+                "SELECT workspace_id, user_id FROM applications WHERE id = %s", (mailed["id"],)
+            ).fetchone()
+            assert owner is not None
+            mail = conn.execute(
+                "INSERT INTO mail_messages (workspace_id, user_id, provider_id, from_address,"
+                " subject, received_at, application_id)"
+                " VALUES (%s, %s, %s, 'jobs@example.com', 'Your application', now(), %s)"
+                " RETURNING id",
+                (*owner, f"unsave-{mailed['id']}", mailed["id"]),
+            ).fetchone()
+            other = conn.execute(
+                "INSERT INTO mail_messages (workspace_id, user_id, provider_id, from_address,"
+                " subject, received_at) VALUES (%s, %s, %s, 'jobs@example.com', 'Hi', now())"
+                " RETURNING id",
+                (*owner, f"unsave-s-{suggested['id']}"),
+            ).fetchone()
+            assert mail is not None
+            assert other is not None
+            conn.execute(
+                "INSERT INTO mail_suggestions (workspace_id, user_id, mail_id, application_id,"
+                " kind) VALUES (%s, %s, %s, %s, 'link')",
+                (*owner, other[0], suggested["id"]),
+            )
+        refused = [unsave(client, a) for a in (receipted, mailed, suggested)]
+        receipts = client.get(f"/api/v1/applications/{receipted['id']}/receipts").json()
+    for answer in refused:
+        assert (answer.status_code, answer.json()["error"]["code"]) == (
+            409,
+            "application_has_history",
+        )
+    assert len(receipts["items"]) == 1
+    with psycopg.connect(admin_db) as conn:
+        linked = conn.execute(
+            "SELECT application_id FROM mail_messages WHERE id = %s", (mail[0],)
+        ).fetchone()
+        kept = conn.execute(
+            "SELECT count(*) FROM mail_suggestions WHERE application_id = %s", (suggested["id"],)
+        ).fetchone()
+    assert linked == (UUID(mailed["id"]),)
+    assert kept == (1,)
