@@ -9,10 +9,12 @@ about. Pure rules: no database, no network, no AI.
   or a vendor that sent the job) and every word of the job title must both be in the mail.
 """
 
+import json
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import Literal
+from pathlib import Path
+from typing import Any, Literal
 from uuid import UUID
 
 from careeros_api import mailrules
@@ -59,6 +61,11 @@ SURE_MOVES: dict[str, ApplicationStage] = {
     "offer": "offer",
     "rejection": "rejected",
 }
+# ...and only a category the rules named rightly at least 97% of the time on the labelled set of
+# made-up mail (tests/mailrules, written by `make mail-accuracy`): a wrong move hides a live job.
+ACCURACY_FILE = Path(__file__).resolve().parents[3] / "rules" / "mail_accuracy.json"
+ACCURACY: dict[str, Any] = json.loads(ACCURACY_FILE.read_text())
+SURE_PRECISION = 0.97
 # Even with it on, a rejection asks until the person has confirmed this many rejection
 # suggestions since they last undid an automatic rejection or dismissed a rejection
 # suggestion: a wrong one hides a live job.
@@ -80,10 +87,16 @@ def moves_on_its_own(current: str, category: str) -> ApplicationStage | None:
     only forward, only from an open stage, and a rejection only before an interview (a
     rejection after an invite goes to the person)."""
     target = SURE_MOVES.get(category)
-    if target is None or current not in OPEN_STAGES:
+    if target is None or current not in OPEN_STAGES or not tested_sure(category):
         return None
     limit = "interview" if target == "rejected" else target
     return target if OPEN_STAGES.index(current) < OPEN_STAGES.index(limit) else None
+
+
+def tested_sure(category: str) -> bool:
+    """On the test mail, the rules were right at least 97% of the times they named this."""
+    row = ACCURACY["categories"].get(category)
+    return bool(row and row["called"]) and row["caught"] / row["called"] >= SURE_PRECISION
 
 
 THREAD_REPLY = "A reply in a conversation you already have in CareerOS."

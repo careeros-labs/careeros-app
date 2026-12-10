@@ -6737,6 +6737,79 @@
         "title": "LinkedInIn",
         "type": "object"
       },
+      "MailAccuracyOut": {
+        "description": "How the mail rules did on a labelled set of made-up test mail.",
+        "properties": {
+          "categories": {
+            "description": "The categories that can move a stage on their own: receipt, interview, offer, rejection",
+            "items": {
+              "$ref": "#/components/schemas/MailCategoryAccuracy"
+            },
+            "title": "Categories",
+            "type": "array"
+          },
+          "mails": {
+            "description": "Made-up test mails in all",
+            "title": "Mails",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "mails",
+          "categories"
+        ],
+        "title": "MailAccuracyOut",
+        "type": "object"
+      },
+      "MailCategoryAccuracy": {
+        "properties": {
+          "category": {
+            "enum": [
+              "confirmation",
+              "recruiter_outreach",
+              "interview",
+              "assessment",
+              "info_request",
+              "rejection",
+              "offer",
+              "otp",
+              "follow_up",
+              "unknown"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "caught": {
+            "description": "Of those, how many the rules named rightly",
+            "title": "Caught",
+            "type": "integer"
+          },
+          "mails": {
+            "description": "Test mails of this category",
+            "title": "Mails",
+            "type": "integer"
+          },
+          "moves_on_its_own": {
+            "description": "Right at least 97% of the times it was named, so it may move a stage",
+            "title": "Moves On Its Own",
+            "type": "boolean"
+          },
+          "wrong": {
+            "description": "Other test mails the rules wrongly named this category",
+            "title": "Wrong",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "category",
+          "mails",
+          "caught",
+          "wrong",
+          "moves_on_its_own"
+        ],
+        "title": "MailCategoryAccuracy",
+        "type": "object"
+      },
       "MailCategoryCount": {
         "properties": {
           "category": {
@@ -7356,6 +7429,9 @@
       },
       "MailStatusOut": {
         "properties": {
+          "accuracy": {
+            "$ref": "#/components/schemas/MailAccuracyOut"
+          },
           "address": {
             "anyOf": [
               {
@@ -7369,7 +7445,7 @@
             "title": "Address"
           },
           "auto_move": {
-            "description": "Move stages automatically when sure (off by default): a receipt, interview, offer or rejection in a thread already linked to an application, from a sender with no warnings, moves it forward with an Undo; anything else stays a suggestion",
+            "description": "Move stages automatically when sure (off by default): a receipt, interview, offer or rejection in a thread already linked to an application, from a sender with no warnings, moves it forward with an Undo; anything else stays a suggestion. Only categories whose accuracy.categories[].moves_on_its_own is true move",
             "title": "Auto Move",
             "type": "boolean"
           },
@@ -7475,7 +7551,8 @@
           "rejections_to_confirm",
           "rejections_warmup_total",
           "last_run",
-          "counts"
+          "counts",
+          "accuracy"
         ],
         "title": "MailStatusOut",
         "type": "object"

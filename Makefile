@@ -8,7 +8,7 @@ EXT_API := WXT_API_BASE=https://api.careeros.example
 UV := env -u VIRTUAL_ENV uv --directory $(API)
 PG_PORT ?= 5433
 
-.PHONY: setup db api web gen check check-api check-web check-packages check-extension check-contract check-licenses audit report e2e e2e-extension migrate
+.PHONY: setup db api web gen mail-accuracy check check-api check-web check-packages check-extension check-contract check-licenses audit report e2e e2e-extension migrate
 
 setup:            ## install everything and turn on the git hooks in .githooks
 	$(UV) sync
@@ -33,6 +33,9 @@ web:              ## run the web app on :5173 (proxies /api to :8000)
 gen:              ## write the API contract from FastAPI, then regenerate the typed web client
 	$(UV) run python -m careeros_api.export_openapi ../../packages/schema/openapi.json
 	pnpm --dir packages/api-client gen
+
+mail-accuracy:    ## measure the mail rules on the labelled made-up mail; writes apps/api/rules/mail_accuracy.json
+	$(UV) run python -m tests.mailrules.accuracy
 
 check: check-markers check-api check-web check-packages check-extension check-contract check-licenses   ## the gate: must pass before every commit
 

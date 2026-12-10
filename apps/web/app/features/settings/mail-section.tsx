@@ -5,6 +5,8 @@ import {
   useGetMailStatus,
   useSyncMailNow,
   useUpdateMail,
+  type MailAccuracyOut,
+  type MailCategoryAccuracy,
   type MailRunOut,
 } from "@careeros/api-client";
 import { useState } from "react";
@@ -43,6 +45,35 @@ function lastRunText(run: MailRunOut): string {
     return `Last run stopped (${run.error ?? "error"}); it tries again soon.`;
   if (run.result === "reconnect") return "Last run: Google refused the connection.";
   return "Last run: all read.";
+}
+
+const TESTED_NAMES: Partial<Record<string, string>> = {
+  confirmation: "receipts",
+  interview: "interviews",
+  offer: "offers",
+  rejection: "rejections",
+};
+const and = new Intl.ListFormat("en", { type: "conjunction" });
+
+// How the mail rules did on made-up test mail (CO-MAIL-15), in plain words.
+function accuracyText({ mails, categories }: MailAccuracyOut): string[] {
+  const name = (c: MailCategoryAccuracy) => TESTED_NAMES[c.category] ?? c.category;
+  const caught = categories.map((c) => `${c.caught} of ${c.mails} ${name(c)}`);
+  const wrong = categories.filter((c) => c.wrong > 0).map((c) => `${c.wrong} for ${name(c)}`);
+  const held = categories.filter((c) => !c.moves_on_its_own).map(name);
+  const lines = [
+    `Tested on ${mails} made-up mails: caught ${and.format(caught)}. ` +
+      (wrong.length
+        ? `Other test mails taken for one of these: ${wrong.join(", ")}.`
+        : "No other test mail was taken for one of these."),
+  ];
+  if (held.length) {
+    const words = and.format(held);
+    lines.push(
+      `${words[0]!.toUpperCase()}${words.slice(1)} always ask you first: on the test mails they were not right often enough.`,
+    );
+  }
+  return lines;
 }
 
 function syncProblem(error: unknown): string {
@@ -120,6 +151,7 @@ export function MailSection() {
       rejections_to_confirm,
       rejections_warmup_total,
       last_run,
+      accuracy,
     } = status.data;
     body = (
       <>
@@ -163,6 +195,12 @@ export function MailSection() {
               it, and it says “thank you for applying”, invites you to an interview, makes an offer,
               or says no before any interview. Everything else stays a suggestion in your Inbox.
             </p>
+            {accuracy.categories.length > 0 &&
+              accuracyText(accuracy).map((line) => (
+                <p key={line} className="text-small text-muted">
+                  {line}
+                </p>
+              ))}
             {rejections_to_confirm > 0 && (
               <p className="text-small text-muted">
                 {`Rejections still ask you until you have confirmed ${rejections_warmup_total} (${rejections_to_confirm} to go).`}

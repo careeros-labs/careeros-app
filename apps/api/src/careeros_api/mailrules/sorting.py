@@ -51,34 +51,61 @@ def _rule(pattern: str) -> re.Pattern[str]:
 
 
 _REJECTION = _rule(
-    r"\b(?:(?:unable|not able|cannot|can[\u2019']t|won[\u2019']t|will not|not in a position)"
-    r" to (?:extend|make|offer)[^.]{0,30}offer|rescind\w* (?:the |your )?offer"
-    r"|not (?:to )?(?:be )?mov(?:e|ing) forward|will not be (?:moving forward|proceeding)"
-    r"|not (?:be )?proceed(?:ing)? with your (?:application|candidacy|profile)"
+    r"\b(?:(?:unable|not able|not be able|cannot|can[\u2019']t|won[\u2019']t|will not"
+    r"|not in a position) to (?:extend|make|offer)\b[^.]{0,30}\b(?:offer|position|role|job)"
+    r"|rescind\w* (?:the |your )?offer|not (?:to )?(?:be )?mov(?:e|ing) forward"
+    r"|(?:not|\w*n[\u2019']t) (?:be )?extend\w* (?:you )?an offer"
+    r"|(?:not|\w*n[\u2019']t|cannot|unable to) (?:to )?(?:be )?(?:mov|progress|proceed|continu|tak"
+    r"|consider|pursu|advanc)\w* (?:with )?(?:your (?:application|candidacy|profile|submission)"
+    r" |you |it )?(?:forward|further|ahead)"
+    r"|(?:not|\w*n[\u2019']t) (?:to )?(?:be )?(?:proceed|continu|progress|mov)\w* with your"
+    r" (?:application|candidacy|profile|submission)"
+    r"|(?:not|\w*n[\u2019']t) (?:to )?(?:be )?(?:mov|invit)\w* (?:you )?to the (?:next|interview)"
     r"|decided to (?:move|proceed) (?:forward )?with other"
-    r"|other candidates|position has (?:now )?been filled|no longer under consideration)"
+    r"|(?:mov\w*|proceed\w*|go|going|went|continu\w*|pursu\w*) (?:forward |ahead )?(?:with )?"
+    r"(?:other|another|a different|an internal) (?:candidates?|applicants?|finalists?)"
+    r"|(?:select\w*|chos\w*|hired?|offer\w*(?: the (?:role|position|job|post))?(?: to)?"
+    r"|an offer to) (?:other|another|a different|an internal) (?:candidates?|applicants?"
+    r"|finalists?)"
+    r"|(?:position|role|requisition) (?:has (?:now )?been|was) (?:filled|cancel+ed|closed)"
+    r"|filled the (?:role|position)|no longer (?:under consideration|hiring for)"
+    r"|not (?:been )?selected|regret to inform|passed on your (?:profile|application|candidacy)"
+    r"|(?:go|going|gone|went) in (?:a )?(?:different|another) direction|not (?:to )?invite you)"
 )
 _OFFER = _rule(
     r"\b(?:(?:pleased|happy|delighted|excited|thrilled) to (?:extend|offer)|offer letter"
     r"|extend (?:you )?an offer|formal offer|offer of employment"
-    r"|offer you (?:the|a|this) (?:position|role|job))\b"
+    r"|offer you (?:the|a|this) (?:[\w.+#-]+ ){0,3}(?:position|role|job|post)"
+    r"|(?:written|verbal|conditional|tentative|revised|contract|employment) offer"
+    r"|offer (?:details|packet)|your offer (?:is|from)"
+    r"|selected (?:you )?for the (?:[\w.+#-]+ ){0,5}(?:position|role|job)"
+    r"|(?:confirmed|approved) your selection)\b"
 )
 _ASSESSMENT = _rule(
     r"\b(?:online assessment|coding (?:challenge|assessment|test|exercise)|take[- ]home"
     r" (?:assignment|exercise|test|challenge|project)|technical assessment|skills? (?:assessment"
-    r"|test)|hackerrank|codility|codesignal|testgorilla|complete (?:the|this|your|an?) assessment)"
+    r"|test)|hackerrank|codility|codesignal|testgorilla|complete (?:the|this|your|an?) assessment"
+    r"|(?:written|practical|short|small|design|python|sql|java|technical|online|pre-screen"
+    r"|hands-on|case|video) (?:[\w-]+ )?(?:exercise|test|assessment|challenge|lab|questionnaire"
+    r"|study)\b|(?:complete|take|do|try) (?:the |this |your |an? |our )?(?:[\w-]+ ){0,3}"
+    r"(?:test|exercise|assignment|task|questionnaire)\b)"
 )
 _INTERVIEW = _rule(
     r"\b(?:phone screen(?:ing)?|screening (?:call|interview)|schedul\w* (?:an? |your |the )?"
     r"(?:interview|phone screen)|interview (?:invitation|invite|availability|slots?|confirm\w*"
     r"|(?:is|has been) (?:scheduled|confirmed|set|booked))|(?:technical|video|onsite|on-site"
-    r"|panel|virtual|client|final|coding) interview|next round|invite you to (?:an? )?interview"
+    r"|panel|virtual|client|final|coding|phone|second|first) interview|next round"
+    r"|invite you (?:to|for) (?:an? |the |your )?(?:[\w-]+ ){0,3}interview|invitation:? interview"
+    r"|interview (?:request|tomorrow)|(?:your|our) (?:[\w-]+ ){0,2}interview is\b"
+    r"|(?:like|love|want\w*) to (?:interview you|do an? (?:[\w-]+ ){0,2}interview"
+    r"|have you in for an? interview)|next step (?:is |: ?)?(?:an? )?(?:[\w-]+ ){0,2}interview"
     r"|reschedul\w*|(?:move|push) (?:our|the|your) (?:call|interview|meeting|chat)"
     r"|new time for (?:the|our|your) (?:call|interview|meeting))"
 )
 _CONFIRMATION = _rule(
     r"\b(?:thank(?:s| you) for (?:applying|your application|submitting)|application (?:was |has"
-    r" been )?(?:received|submitted)|received your application)"
+    r" been )?(?:received|submitted)|received your application|your application\b[^.]{0,80}"
+    r"\b(?:was|has been) (?:successfully )?(?:received|submitted))"
 )
 _HOTLIST = _rule(
     r"\bhot ?list\b|\bbench (?:consultants?|sales|profiles?)\b|\bconsultants? (?:are )?available"
@@ -93,11 +120,13 @@ _OUTREACH = _rule(
     r"[^.]{0,40}\b(?:caught my (?:eye|attention)|stood out|match|fit)|(?:are|would) you (?:be )?"
     r"(?:open|interested|available) (?:to|in|for)\b|(?:we|i) (?:have|am hiring for) an? (?:\w+ )"
     r"{0,3}(?:opening|position|role|opportunity)|i[\u2019']?m hiring for|i am hiring for"
-    r"|(?:i am|i[\u2019']m) a recruiter)"
+    r"|(?:i am|i[\u2019']m) a recruiter|if (?:this|it) (?:is|sounds) of interest"
+    r"|(?:working on|leading) a (?:\w+ )?search)"
 )
 _CALL = _rule(
     r"\b(?:initial (?:call|conversation|chat)|recruiter call|quick (?:phone )?(?:call|chat)"
-    r"|(?:set up|schedule|book) a (?:quick |short )?(?:\d+[- ]minute )?(?:phone )?(?:call|chat)"
+    r"|(?<!happy to )(?<!glad to )(?:set up|schedule|book) a (?:quick |short )?(?:\d+[- ]minute )?"
+    r"(?:phone )?(?:call|chat)"
     r"|good time (?:to talk|for a call))"
 )
 _JOB_WORDS = _rule(
@@ -112,8 +141,16 @@ _BOUNCE = _rule(
     r"^(?:mailer-daemon|postmaster)@|delivery status notification|undeliver(?:able|ed)"
     r"|mail delivery (?:failed|failure|subsystem)|returned mail|failure notice|address not found"
 )
+# An if-clause only says what may happen: "If selected, we will schedule a phone screen."
+_IF = _rule(r"\b(?:if|should|once|whether|unless|might)\b")
+_REPLY = _rule(r"^\s*(?:re|fwd?|aw|sv)\s*:")
 _NO_REPLY = _rule(r"no-?reply|donotreply|do-not-reply|notifications?@|mailer-daemon")
 _NEWSLETTER = _rule(r"\b(?:unsubscribe|newsletter|weekly digest|daily digest)\b")
+# Words of advice and adverts: a mailing with these talks about interviews or offers in general.
+_ADVICE = _rule(
+    r"\b(?:tips?|how to|webinar|masterclass|episode|podcast|essay|this week|read more|courses?"
+    r"|trending|top posts|\d+% off)\b"
+)
 _ALERT = _rule(
     r"\b(?:job alert|jobs? for you|new jobs?|jobs? (?:matching|that match|like this)|match your"
     r" preferences|recommended jobs?|jobs? you may|is hiring|top job picks|saved search)\b"
@@ -144,8 +181,14 @@ def classify(message: Message) -> Sorted:
         return found
     if is_alert_site(address) and (evidence := _find(_ALERT, subject, body)):
         return Sorted("job_alert", "A job site's alert with a list of jobs.", evidence)
+    if (_NEWSLETTER.search(subject) or _NEWSLETTER.search(body)) and (
+        evidence := _find(_ADVICE, subject, body)
+    ):
+        return Sorted("unknown", "A newsletter or advert about job hunting.", evidence)
+    # A reply keeps the old subject ("Re: Interview ..."): only what the new mail says decides.
+    deciding = "" if _REPLY.match(subject) else subject
     for category, reason, pattern in _BEFORE_DOCUMENTS:
-        if evidence := _find(pattern, subject, body):
+        if evidence := _stated(pattern, deciding, body):
             return Sorted(category, reason, evidence)
     if asks := find_document_requests(message):
         where: Literal["subject", "body"] = (
@@ -154,7 +197,7 @@ def classify(message: Message) -> Sorted:
         reason = f"Asks for your {ITEM_NAMES[asks[0].item]}."
         return Sorted("document_request", reason, Evidence(where, asks[0].quote))
     for category, reason, pattern in _AFTER_DOCUMENTS:
-        if evidence := _find(pattern, subject, body):
+        if evidence := _stated(pattern, deciding, body):
             return Sorted(category, reason, evidence)
     return _fallback(message, subject, body, address)
 
@@ -201,6 +244,20 @@ def _find(pattern: re.Pattern[str], subject: str, body: str) -> Evidence | None:
         return Evidence("subject", quote(subject, m.start(), m.end()))
     if m := pattern.search(body):
         return Evidence("body", quote(body, m.start(), m.end()))
+    return None
+
+
+def _stated(pattern: re.Pattern[str], subject: str, body: str) -> Evidence | None:
+    """The first match that is not inside an if-clause of its sentence."""
+    places: tuple[tuple[Literal["subject", "body"], str], ...] = (
+        ("subject", subject),
+        ("body", body),
+    )
+    for where, text in places:
+        for m in pattern.finditer(text):
+            start = max(text.rfind(end, 0, m.start()) for end in ".!?\n") + 1
+            if not _IF.search(text, start, m.start()):
+                return Evidence(where, quote(text, m.start(), m.end()))
     return None
 
 

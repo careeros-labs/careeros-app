@@ -2518,6 +2518,44 @@ export interface LinkedInIn {
   text: string;
 }
 
+export type MailCategoryAccuracyCategory = typeof MailCategoryAccuracyCategory[keyof typeof MailCategoryAccuracyCategory];
+
+
+export const MailCategoryAccuracyCategory = {
+  confirmation: 'confirmation',
+  recruiter_outreach: 'recruiter_outreach',
+  interview: 'interview',
+  assessment: 'assessment',
+  info_request: 'info_request',
+  rejection: 'rejection',
+  offer: 'offer',
+  otp: 'otp',
+  follow_up: 'follow_up',
+  unknown: 'unknown',
+} as const;
+
+export interface MailCategoryAccuracy {
+  category: MailCategoryAccuracyCategory;
+  /** Of those, how many the rules named rightly */
+  caught: number;
+  /** Test mails of this category */
+  mails: number;
+  /** Right at least 97% of the times it was named, so it may move a stage */
+  moves_on_its_own: boolean;
+  /** Other test mails the rules wrongly named this category */
+  wrong: number;
+}
+
+/**
+ * How the mail rules did on a labelled set of made-up test mail.
+ */
+export interface MailAccuracyOut {
+  /** The categories that can move a stage on their own: receipt, interview, offer, rejection */
+  categories: MailCategoryAccuracy[];
+  /** Made-up test mails in all */
+  mails: number;
+}
+
 export type MailCategoryCountCategory = typeof MailCategoryCountCategory[keyof typeof MailCategoryCountCategory];
 
 
@@ -2817,9 +2855,10 @@ export interface MailRunOut {
 }
 
 export interface MailStatusOut {
+  accuracy: MailAccuracyOut;
   /** The connected mailbox */
   address: string | null;
-  /** Move stages automatically when sure (off by default): a receipt, interview, offer or rejection in a thread already linked to an application, from a sender with no warnings, moves it forward with an Undo; anything else stays a suggestion */
+  /** Move stages automatically when sure (off by default): a receipt, interview, offer or rejection in a thread already linked to an application, from a sender with no warnings, moves it forward with an Undo; anything else stays a suggestion. Only categories whose accuracy.categories[].moves_on_its_own is true move */
   auto_move: boolean;
   /** This server has a Google client and this person may connect Gmail */
   can_connect: boolean;

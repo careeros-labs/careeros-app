@@ -415,6 +415,68 @@ describe("Mail", () => {
     ).toBeTruthy();
   });
 
+  it("says in plain words how the mail rules did on made-up test mail", async () => {
+    const row = (category: string, mails: number, caught: number, wrong = 0) => ({
+      category,
+      mails,
+      caught,
+      wrong,
+      moves_on_its_own: wrong === 0,
+    });
+    server.use(
+      http.get("/api/v1/mail/status", () =>
+        HttpResponse.json({
+          ...CONNECTED,
+          accuracy: {
+            mails: 312,
+            categories: [
+              row("confirmation", 35, 34),
+              row("interview", 41, 41),
+              row("offer", 30, 29, 2),
+              row("rejection", 59, 58),
+            ],
+          },
+        }),
+      ),
+    );
+    open();
+    const section = await screen.findByRole("region", { name: "Mail" });
+    expect(
+      await within(section).findByText(
+        "Tested on 312 made-up mails: caught 34 of 35 receipts, 41 of 41 interviews, 29 of 30 offers, and 58 of 59 rejections. Other test mails taken for one of these: 2 for offers.",
+      ),
+    ).toBeTruthy();
+    expect(
+      within(section).getByText(
+        "Offers always ask you first: on the test mails they were not right often enough.",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("says when no test mail was taken for a category that moves on its own", async () => {
+    server.use(
+      http.get("/api/v1/mail/status", () =>
+        HttpResponse.json({
+          ...CONNECTED,
+          accuracy: {
+            mails: 312,
+            categories: [
+              { category: "rejection", mails: 59, caught: 58, wrong: 0, moves_on_its_own: true },
+            ],
+          },
+        }),
+      ),
+    );
+    open();
+    const section = await screen.findByRole("region", { name: "Mail" });
+    expect(
+      await within(section).findByText(
+        "Tested on 312 made-up mails: caught 58 of 59 rejections. No other test mail was taken for one of these.",
+      ),
+    ).toBeTruthy();
+    expect(within(section).queryByText(/always ask you first/)).toBeNull();
+  });
+
   it("drops the rejection count once the person confirmed 10", async () => {
     server.use(
       http.get("/api/v1/mail/status", () =>

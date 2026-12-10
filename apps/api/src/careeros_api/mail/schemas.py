@@ -49,6 +49,26 @@ class MailPauseIn(BaseModel):
     )
 
 
+class MailCategoryAccuracy(BaseModel):
+    category: MailCategory
+    mails: int = Field(description="Test mails of this category")
+    caught: int = Field(description="Of those, how many the rules named rightly")
+    wrong: int = Field(description="Other test mails the rules wrongly named this category")
+    moves_on_its_own: bool = Field(
+        description="Right at least 97% of the times it was named, so it may move a stage"
+    )
+
+
+class MailAccuracyOut(BaseModel):
+    """How the mail rules did on a labelled set of made-up test mail."""
+
+    mails: int = Field(description="Made-up test mails in all")
+    categories: list[MailCategoryAccuracy] = Field(
+        description="The categories that can move a stage on their own: receipt, interview,"
+        " offer, rejection"
+    )
+
+
 class MailStatusOut(BaseModel):
     connected: bool
     can_connect: bool = Field(
@@ -68,7 +88,8 @@ class MailStatusOut(BaseModel):
     auto_move: bool = Field(
         description="Move stages automatically when sure (off by default): a receipt, interview,"
         " offer or rejection in a thread already linked to an application, from a sender with no"
-        " warnings, moves it forward with an Undo; anything else stays a suggestion"
+        " warnings, moves it forward with an Undo; anything else stays a suggestion. Only"
+        " categories whose accuracy.categories[].moves_on_its_own is true move"
     )
     rejections_to_confirm: int = Field(
         description="How many more rejection suggestions the person must confirm before a"
@@ -81,6 +102,7 @@ class MailStatusOut(BaseModel):
     )
     last_run: MailRunOut | None
     counts: MailCountsOut
+    accuracy: MailAccuracyOut
 
 
 class InterviewProposalOut(BaseModel):
