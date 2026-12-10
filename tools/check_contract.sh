@@ -11,8 +11,8 @@ if git diff --quiet "$base" HEAD -- "$contract"; then
   echo "API contract unchanged."
   exit 0
 fi
-if git diff --quiet "$base" HEAD -- "$changelog"; then
-  echo "The API contract changed: add a new file $changelog/<short-name>.md with a dated line." >&2
+if [ -z "$(git diff --diff-filter=A --name-only "$base" HEAD -- "$changelog")" ]; then
+  echo "The API contract changed: add a NEW file $changelog/<short-name>.md with a dated line." >&2
   exit 1
 fi
 
