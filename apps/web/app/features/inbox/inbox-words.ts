@@ -103,3 +103,60 @@ export function readFrom(mail: Pick<MailMessageOut, "understood">): string[] {
   const quotes = [facts.tax_terms.quote, facts.pay?.quote, facts.end_client?.quote];
   return [...new Set(quotes.filter((q): q is string => Boolean(q)))];
 }
+
+/** Two letters for the round avatar, from the address's name part ("priya.k@x" -> "PK", "lee@x" -> "LE"). */
+export function initials(address: string): string {
+  const name = address.split("@")[0] ?? "";
+  const words = name.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  const letters =
+    words.length > 1 ? `${words[0]![0]}${words[1]![0]}` : (words[0] ?? "?").slice(0, 2);
+  return letters.toUpperCase();
+}
+
+const NEEDS_YOU = new Set<MailMessageOutCategory>([
+  "interview",
+  "assessment",
+  "offer",
+  "info_request",
+]);
+
+/** Mail that waits for a decision: an open suggestion, a warning, or news a person must answer. */
+export function needsYou(
+  mail: Pick<MailMessageOut, "category" | "suggestions" | "document_mention" | "sender_warnings">,
+): boolean {
+  return (
+    mail.suggestions.length > 0 ||
+    mail.document_mention !== null ||
+    mail.sender_warnings.length > 0 ||
+    NEEDS_YOU.has(mail.category)
+  );
+}
+
+/** Short chips for a row: what the vendor reader found (terms, pay) or else the kind of mail. */
+export function chipsOf(mail: Pick<MailMessageOut, "kind" | "category" | "understood">): string[] {
+  const facts = mail.understood;
+  if (mail.kind === "vendor_requirement" && facts) {
+    const terms = (facts.tax_terms.value ?? []).map((t) => TAX_TERM_LABELS[t]).join(" or ");
+    const pay = facts.pay?.min || facts.pay?.max ? formatPay(facts.pay) : null;
+    const chips = [terms, pay].filter((c): c is string => Boolean(c));
+    if (chips.length > 0) return chips;
+  }
+  return [CATEGORY_LABELS[mail.category]];
+}
+
+/** "8:10 AM" today, "Yesterday", a weekday within the week, else the date. */
+export function shortWhen(iso: string, now: Date = new Date()): string {
+  const then = new Date(iso);
+  const day = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const days = Math.round((day(now) - day(then)) / 86_400_000);
+  if (days <= 0) return new Intl.DateTimeFormat(undefined, { timeStyle: "short" }).format(then);
+  if (days === 1) return "Yesterday";
+  if (days < 7) return new Intl.DateTimeFormat(undefined, { weekday: "short" }).format(then);
+  return new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" }).format(then);
+}
+
+/** The next mail to show after `id` leaves the list (the one below it, else the one above), or null. */
+export function afterRemoving(ids: string[], id: string): string | null {
+  const at = ids.indexOf(id);
+  return ids[at + 1] ?? ids[at - 1] ?? null;
+}

@@ -5,12 +5,13 @@ from fastapi import APIRouter, Depends, Request, Response
 
 from careeros_api.identity import Principal, signed_in, signed_in_write
 from careeros_api.platform import limits
-from careeros_api.platform.errors import ErrorOut
+from careeros_api.platform.errors import ErrorOut, NotBuiltError
 from careeros_api.sources import service
 from careeros_api.sources.schemas import (
     DismissIn,
     SourceHealth,
     SourceIn,
+    SourcesSummary,
     SourceSuggestion,
     SourceUpdateIn,
     SystemHealth,
@@ -33,6 +34,13 @@ async def list_sources(
     """Every public job board we read and how healthy it is: ok, then failing, then paused,
     by company. Admins change boards through /api/v1/admin/sources."""
     return await service.source_health(request.app.state.pool, who)
+
+
+@router.get("/summary", operation_id="getSourcesSummary", responses={501: {"model": ErrorOut}})
+async def get_sources_summary(who: Annotated[Principal, Depends(signed_in)]) -> SourcesSummary:
+    """How far reading the job boards has got, in a few counts: cheap enough to ask again every
+    few seconds while `collecting` is true, so the Jobs page can say "still collecting jobs"."""
+    raise NotBuiltError
 
 
 async def _admin_reader(
