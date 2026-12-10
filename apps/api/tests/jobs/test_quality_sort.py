@@ -188,8 +188,15 @@ async def test_co_ing_06_the_sql_score_equals_the_python_score_for_every_job(
             (space[0], user[0]),
         )
     marker = await many_jobs(ingest_pool, admin_db, mailed_to=(user[0], space[0]))
-    async with scoped_tx(app_pool, user_id=user[0], workspace_id=space[0]) as conn:
-        rows, total = await repo.search_jobs(conn, JobFilters(q=marker), None, N, sort="quality")
+    try:
+        async with scoped_tx(app_pool, user_id=user[0], workspace_id=space[0]) as conn:
+            rows, total = await repo.search_jobs(
+                conn, JobFilters(q=marker), None, N, sort="quality"
+            )
+    finally:
+        # The mail tests count every mail_job_sources row in the shared database.
+        with psycopg.connect(admin_db, autocommit=True) as conn:
+            conn.execute("DELETE FROM mail_job_sources WHERE workspace_id = %s", (space[0],))
     assert total == len(rows) == N
     cards = [job_card(row, None, None) for row in rows]
     sql = [row["quality_score"] for row in rows]
