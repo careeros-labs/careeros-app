@@ -43,7 +43,8 @@ export function MailView({
         <div className="flex items-center gap-3">
           <Avatar address={mail.data.from_address} />
           <p className="min-w-0 text-small text-muted">
-            From <bdi className="font-semibold text-ink">{mail.data.from_address}</bdi>
+            {mail.data.direction === "sent" ? "To" : "From"}{" "}
+            <bdi className="font-semibold text-ink">{mail.data.from_address}</bdi>
             <br />
             {shownTime(mail.data.received_at)}
           </p>

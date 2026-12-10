@@ -33,7 +33,7 @@ CLIENT_SECRET = "test-only-google-secret"  # noqa: S105 (fake, tests only)
 TOKEN_URL = "https://oauth2.googleapis.com/token"  # noqa: S105 (an address, not a secret)
 CERTS_URL = "https://www.googleapis.com/oauth2/v3/certs"
 KID = "test-kid-1"
-ALLOWED = "ravi@example.com,meera@example.com,priya@example.com,arjun@example.com"
+ALLOWED = "ravi@example.com,meera@example.com,priya@example.com,arjun@example.com,zoya@example.com"
 # Priya's one Google account: a second subject for her address would be another Google account.
 PRIYA_SUB = f"g-priya-{secrets.token_hex(8)}"
 KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
@@ -350,6 +350,23 @@ def test_co_adm_01_google_deleted_account_is_refused_by_subject(
     response = finish(client, google, start(client), sub=subject, email="arjun@example.com")
     assert response.headers["location"] == "/sign-in?error=account_conflict"
     assert "__Host-session" not in client.cookies
+
+
+def test_co_adm_01_google_new_subject_for_an_account_being_deleted_is_refused(
+    client: TestClient, google: FakeGoogle, admin_db: str
+) -> None:
+    with psycopg.connect(admin_db, autocommit=True) as conn:
+        conn.execute("INSERT INTO users (email, deleted_at) VALUES ('zoya@example.com', now())")
+    subject = f"g-{secrets.token_hex(8)}"
+    response = finish(client, google, start(client), sub=subject, email="zoya@example.com")
+    assert response.headers["location"] == "/sign-in?error=account_conflict"
+    assert "__Host-session" not in client.cookies
+    with psycopg.connect(admin_db) as conn:
+        found = conn.execute(
+            "SELECT count(*) FROM users WHERE lower(email) = 'zoya@example.com'"
+        ).fetchone()
+    assert found == (1,)
+    assert links_of(admin_db, "zoya@example.com") == []
 
 
 @pytest.mark.parametrize("configured", [True, False])

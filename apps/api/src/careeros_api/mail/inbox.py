@@ -108,9 +108,9 @@ async def keep(conn: AsyncConnection, kek: Kek, who: Scope, kept: Kept) -> None:
     if linked is not None and not (
         by_thread and await _move_on_its_own(conn, who, mail_id, kept, linked)
     ):
-        await _suggest_stage(
-            conn, who, mail_id, kept.signals.category, linked, kept.signals.vendor_submission
-        )
+        direction: signals.MailDirection = "sent" if kept.mail.sent else "received"
+        sort = (kept.signals.category, direction)
+        await _suggest_stage(conn, who, mail_id, sort, linked, kept.signals.vendor_submission)
     for application_id in maybe[:MAX_LINK_QUESTIONS]:
         values = {"id": uuid7(), "mail_id": mail_id, "kind": "link"}
         await repo.add_suggestion(conn, who, values | {"application_id": application_id})
@@ -130,6 +130,8 @@ async def _move_on_its_own(
     the person, or an interview earlier in the thread, makes it unsure: a wrong automatic
     rejection would hide a live job; so does a rejection before the person's warm-up is done."""
     found = kept.signals
+    # Any flag holds the move, a weak one too: a weak flag alone still allows a reply draft (the
+    # person reads and sends it), but a stage moves by itself only for a clean sender.
     if found.sender_flags or found.mailing or not await repo.auto_move(conn, who.user_id):
         return False
     if found.category == "rejection" and (
@@ -159,13 +161,14 @@ async def _suggest_stage(
     conn: AsyncConnection,
     who: Scope,
     mail_id: UUID,
-    category: str,
+    sort: tuple[str, signals.MailDirection],
     application_id: UUID,
     vendor_submission: bool = False,
 ) -> None:
+    """sort: the mail's category and direction."""
     current = await repo.application_stage(conn, who.workspace_id, application_id)
-    stage = signals.stage_to_suggest(current, category, vendor_submission)
-    if stage is None or current in (None, stage):
+    stage = signals.stage_for(*sort, current, vendor_submission)
+    if stage is None:
         return
     values = {"id": uuid7(), "mail_id": mail_id, "kind": "stage", "proposed_stage": stage}
     await repo.add_suggestion(conn, who, values | {"application_id": application_id})
@@ -246,12 +249,10 @@ async def draft(
     DraftNotAllowedError with the plain reason, and the errors of message()."""
     _, row, mail = await _read(pool, kek, google, who, mail_id)
     allowed, reason = mailrules.may_draft(mail)
-    if allowed and row["sender_flags"]:
-        # A vendor mail kept only its address: the flags read at sync saw its full sender.
-        allowed, reason = (
-            False,
-            f"Check the sender first: {signals.warnings(row['sender_flags'])[0]}",
-        )
+    # A vendor mail kept only its address: the flags read at sync saw its full sender. A weak
+    # flag alone is only a note and leaves the draft (mailrules/senders.py).
+    if allowed and (strong := signals.strong(row["sender_flags"])):
+        allowed, reason = False, f"Check the sender first: {signals.warnings(strong)[0]}"
     if not allowed:
         raise DraftNotAllowedError(reason=reason)
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
@@ -399,9 +400,9 @@ async def _apply(
     mail_id, application_id = found["mail_id"], found["application_id"]
     await repo.link(conn, _scope(who), mail_id, application_id)
     mail = await repo.one(conn, _scope(who), mail_id)
-    await _suggest_stage(
-        conn, _scope(who), mail_id, mail["category"] if mail else "", application_id
-    )
+    if mail is not None:
+        sort = (mail["category"], mail["direction"])
+        await _suggest_stage(conn, _scope(who), mail_id, sort, application_id)
 
 
 async def link(
@@ -425,7 +426,8 @@ async def link(
             raise NotFoundError
         await repo.link(conn, _scope(who), mail_id, application_id)
         if application_id is not None:
-            await _suggest_stage(conn, _scope(who), mail_id, mail["category"], application_id)
+            sort = (mail["category"], mail["direction"])
+            await _suggest_stage(conn, _scope(who), mail_id, sort, application_id)
         return (await _one(conn, kek, who, mail_id))[0]
 
 
@@ -548,6 +550,8 @@ async def _outs(
         MailMessageOut(
             id=r["id"],
             received_at=r["received_at"],
+            direction=r["direction"],
+            last_contact_at=r["last_contact_at"],
             from_address=r["from_address"],
             subject=r["subject"],
             category=r["category"],

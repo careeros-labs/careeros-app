@@ -905,6 +905,17 @@ export interface FitOut {
 }
 
 /**
+ * An alert job's own board page: read (its text and facts are in), or not_readable (gone, blocked or not a job page; not tried again). Null until then
+ */
+export type FromMailOutPage = typeof FromMailOutPage[keyof typeof FromMailOutPage] | null;
+
+
+export const FromMailOutPage = {
+  read: 'read',
+  not_readable: 'not_readable',
+} as const;
+
+/**
  * A private job read from the person's own job mail (a vendor requirement or a board alert).
  */
 export interface FromMailOut {
@@ -912,6 +923,8 @@ export interface FromMailOut {
   alert_only: boolean;
   /** When the first of these mails arrived */
   first_arrived_at: string;
+  /** An alert job's own board page: read (its text and facts are in), or not_readable (gone, blocked or not a job page; not tried again). Null until then */
+  page?: FromMailOutPage;
   /** The vendors' names as their mail gave them */
   vendor_names: string[];
   /** How many vendors sent this requirement (0 for alert mail) */
@@ -3591,6 +3604,17 @@ export const MailMessageDetailOutCategory = {
 } as const;
 
 /**
+ * received, or sent by the person
+ */
+export type MailMessageDetailOutDirection = typeof MailMessageDetailOutDirection[keyof typeof MailMessageDetailOutDirection];
+
+
+export const MailMessageDetailOutDirection = {
+  received: 'received',
+  sent: 'sent',
+} as const;
+
+/**
  * Set when the mail held jobs: a vendor's requirement or a job site's alert
  */
 export type MailMessageDetailOutKind = typeof MailMessageDetailOutKind[keyof typeof MailMessageDetailOutKind] | null;
@@ -3677,7 +3701,8 @@ export const MailSuggestionOutProposedStage = {
 
 /**
  * What a mail suggests; nothing happens until the person confirms it.
- * stage: move `application` to proposed_stage. round: add `interview` to the mail's
+ * stage: move `application` to proposed_stage (applied: the person wrote about a job they had
+ * only saved). round: add `interview` to the mail's
  * application. link: this mail may be about `application` (two or more matched).
  */
 export interface MailSuggestionOut {
@@ -3705,21 +3730,26 @@ export interface MailMessageDetailOut {
   /** The mail as plain text (a job alert: its short preview). Untrusted: show it as text, never as HTML, and never turn its addresses into links */
   body: string;
   category: MailMessageDetailOutCategory;
+  /** received, or sent by the person */
+  direction: MailMessageDetailOutDirection;
   /** An ID, tax or bank paper the mail names (e.g. passport). CareerOS never drafts a reply to such mail: the person answers it */
   document_mention: string | null;
   /** A vendor requirement that names no end client: ask before any RTR (CO-RTR-03) */
   end_client_unknown?: boolean;
+  /** Who sent it; for sent mail, who it went to */
   from_address: string;
   id: string;
   /** An interview mail whose time CareerOS could not read clearly: why, in plain words. CareerOS never guesses a time, so such a mail proposes no round. Null otherwise */
   interview_unclear?: string | null;
   /** Set when the mail held jobs: a vendor's requirement or a job site's alert */
   kind: MailMessageDetailOutKind;
+  /** The newest kept mail, received or sent, with this same address */
+  last_contact_at: string;
   /** The stage move this mail made on its own, while it can still be undone */
   moved: MailMoveOut | null;
   /** Why the rules sorted it so, written by CareerOS */
   reason: string | null;
-  /** When Gmail got it */
+  /** When Gmail got it (sent mail: when it was sent) */
   received_at: string;
   /** Signs to check the sender, in plain words */
   sender_warnings: string[];
@@ -3747,6 +3777,17 @@ export const MailMessageOutCategory = {
 } as const;
 
 /**
+ * received, or sent by the person
+ */
+export type MailMessageOutDirection = typeof MailMessageOutDirection[keyof typeof MailMessageOutDirection];
+
+
+export const MailMessageOutDirection = {
+  received: 'received',
+  sent: 'sent',
+} as const;
+
+/**
  * Set when the mail held jobs: a vendor's requirement or a job site's alert
  */
 export type MailMessageOutKind = typeof MailMessageOutKind[keyof typeof MailMessageOutKind] | null;
@@ -3764,17 +3805,22 @@ export interface MailMessageOut {
   /** The application this mail is about */
   application: ApplicationOut | null;
   category: MailMessageOutCategory;
+  /** received, or sent by the person */
+  direction: MailMessageOutDirection;
   /** An ID, tax or bank paper the mail names (e.g. passport). CareerOS never drafts a reply to such mail: the person answers it */
   document_mention: string | null;
+  /** Who sent it; for sent mail, who it went to */
   from_address: string;
   id: string;
   /** Set when the mail held jobs: a vendor's requirement or a job site's alert */
   kind: MailMessageOutKind;
+  /** The newest kept mail, received or sent, with this same address */
+  last_contact_at: string;
   /** The stage move this mail made on its own, while it can still be undone */
   moved: MailMoveOut | null;
   /** Why the rules sorted it so, written by CareerOS */
   reason: string | null;
-  /** When Gmail got it */
+  /** When Gmail got it (sent mail: when it was sent) */
   received_at: string;
   /** Signs to check the sender, in plain words */
   sender_warnings: string[];
@@ -3791,11 +3837,35 @@ export interface MailMessageListOut {
 }
 
 /**
- * Either or both; a field left out stays as it is.
+ * Reading the last 12 months of mail, a few hundred mails a run.
+ */
+export interface MailOlderOut {
+  /** Mails of the 12-month listing looked at so far */
+  read: number;
+  /** Mails in the 12-month listing (at most the newest 20,000) */
+  total: number;
+}
+
+/**
+ * How long kept job mail stays
+ */
+export type MailPauseInKeepMail = typeof MailPauseInKeepMail[keyof typeof MailPauseInKeepMail] | null;
+
+
+export const MailPauseInKeepMail = {
+  until_deleted: 'until_deleted',
+  '90_days': '90_days',
+  '1_year': '1_year',
+} as const;
+
+/**
+ * Change what is given; leave the rest out.
  */
 export interface MailPauseIn {
   /** Move stages automatically when sure: needs no mailbox to change */
   auto_move?: boolean | null;
+  /** How long kept job mail stays */
+  keep_mail?: MailPauseInKeepMail;
   paused?: boolean | null;
 }
 
@@ -3826,6 +3896,18 @@ export interface MailRunOut {
   skipped?: number;
 }
 
+/**
+ * How long kept job mail stays: until the person deletes it (default), or 90 days or 1 year after CareerOS stored it
+ */
+export type MailStatusOutKeepMail = typeof MailStatusOutKeepMail[keyof typeof MailStatusOutKeepMail];
+
+
+export const MailStatusOutKeepMail = {
+  until_deleted: 'until_deleted',
+  '90_days': '90_days',
+  '1_year': '1_year',
+} as const;
+
 export interface MailStatusOut {
   accuracy: MailAccuracyOut;
   /** The connected mailbox */
@@ -3837,20 +3919,28 @@ export interface MailStatusOut {
   connected: boolean;
   connected_at: string | null;
   counts: MailCountsOut;
+  /** How long kept job mail stays: until the person deletes it (default), or 90 days or 1 year after CareerOS stored it */
+  keep_mail: MailStatusOutKeepMail;
   last_run: MailRunOut | null;
   /** null until mail is read for the first time */
   last_sync_at: string | null;
   /** Google no longer accepts the connection: connect again to keep syncing */
   needs_reconnect: boolean;
+  /** Set while older mail is still being read; null when there is none left */
+  older_mail: MailOlderOut | null;
   /** The person paused mail reading; nothing is read until resumed */
   paused: boolean;
   provider: 'google' | null;
+  /** skip_streak reached the alert threshold: some job mail is not being read */
+  reading_broken: boolean;
   /** How many more rejection suggestions the person must confirm before a rejection moves on its own (0 when done); undoing an automatic rejection or dismissing a rejection suggestion starts again */
   rejections_to_confirm: number;
   /** How many rejection suggestions the person confirms in all before a rejection moves on its own */
   rejections_warmup_total: number;
   /** What Google allowed; gmail.readonly = read only */
   scopes: string[];
+  /** How many reads in a row left out a mail they could not read; 0 after a clean read */
+  skip_streak: number;
   /** Share of kept job mail (0 to 1) the rules could not sort (category unknown; a job site's alert is sorted by its kind and does not count); null when none is kept */
   unknown_share: number | null;
 }
@@ -3912,7 +4002,15 @@ export interface MeOut {
   name: string | null;
   needs_acceptance: boolean;
   role: string;
+  timezone: string | null;
   workspace_id: string;
+}
+
+/**
+ * Only the time zone for now; null clears it.
+ */
+export interface MeUpdateIn {
+  timezone: string | null;
 }
 
 export interface OAuthErrorOut {
@@ -20521,8 +20619,10 @@ export const getUpdateMailUrl = () => {
 }
 
 /**
- * Pause or resume mail reading, and turn moving stages by mail on or off (cookie + CSRF).
- * Paused: no syncs, and Sync now answers 409 mail_paused. Pausing without a mailbox is 409
+ * Pause or resume mail reading, say how long kept job mail stays, and turn moving stages by
+ * mail on or off (cookie + CSRF). Paused: no syncs, and Sync now answers 409 mail_paused.
+ * keep_mail 90_days or 1_year deletes kept mail that long after CareerOS stored it;
+ * until_deleted (the default) never deletes it. Pausing or keep_mail without a mailbox is 409
  * mail_not_connected.
  * @summary Update Mail
  */
@@ -20576,8 +20676,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type UpdateMailMutationVariables = {data: MailPauseIn}
 
     /**
- * Pause or resume mail reading, and turn moving stages by mail on or off (cookie + CSRF).
- * Paused: no syncs, and Sync now answers 409 mail_paused. Pausing without a mailbox is 409
+ * Pause or resume mail reading, say how long kept job mail stays, and turn moving stages by
+ * mail on or off (cookie + CSRF). Paused: no syncs, and Sync now answers 409 mail_paused.
+ * keep_mail 90_days or 1_year deletes kept mail that long after CareerOS stored it;
+ * until_deleted (the default) never deletes it. Pausing or keep_mail without a mailbox is 409
  * mail_not_connected.
  * @summary Update Mail
  */
@@ -21882,6 +21984,84 @@ export function useGetMe<TData = Awaited<ReturnType<typeof getMe>>, TError = Err
 
 
 
+
+export const getUpdateMeUrl = () => {
+
+
+
+
+  return `/api/v1/me`
+}
+
+/**
+ * Saves the person's time zone (an IANA name such as "America/Chicago"; null clears it).
+ * 422 validation_failed for anything else, such as "UTC+5" or "CST".
+ * @summary Update Me
+ */
+export const updateMe = async (meUpdateIn: MeUpdateIn, options?: Parameters<typeof apiFetch>[1]): Promise<MeOut> => {
+
+  return apiFetch<MeOut>(getUpdateMeUrl(),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(meUpdateIn)
+  }
+);}
+
+
+
+
+
+export const getUpdateMeMutationKey = () => ['updateMe'] as const;
+
+export const getUpdateMeMutationOptions = <TError = ErrorOut | HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateMe>>, TError,UpdateMeMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateMe>>, TError,UpdateMeMutationVariables, TContext> => {
+
+const mutationKey = getUpdateMeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateMe>>, UpdateMeMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  updateMe(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateMeMutationResult = NonNullable<Awaited<ReturnType<typeof updateMe>>>
+    export type UpdateMeMutationBody = MeUpdateIn
+    export type UpdateMeMutationError = ErrorOut | HTTPValidationError
+    export type UpdateMeMutationVariables = {data: MeUpdateIn}
+
+    /**
+ * Saves the person's time zone (an IANA name such as "America/Chicago"; null clears it).
+ * 422 validation_failed for anything else, such as "UTC+5" or "CST".
+ * @summary Update Me
+ */
+export const useUpdateMe = <TError = ErrorOut | HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateMe>>, TError,UpdateMeMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateMe>>,
+        TError,
+        UpdateMeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateMeMutationOptions(options), queryClient);
+    }
 
 export const getAcceptTermsUrl = () => {
 

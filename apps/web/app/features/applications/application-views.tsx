@@ -13,6 +13,8 @@ import { TimelinePanel } from "./timeline-panel";
 
 type ViewProps = {
   items: ApplicationOut[];
+  /** Where an item opens beside a narrow list (?open=<id>). */
+  openHref: (id: string) => string;
   onMoved: (updated: ApplicationOut, from: ApplicationOut["stage"]) => void;
 };
 
@@ -24,6 +26,7 @@ type TableProps = ViewProps & {
 
 export function ApplicationsTable({
   items,
+  openHref,
   onMoved,
   columns = COLUMNS,
   selection = new Set(),
@@ -86,7 +89,8 @@ export function ApplicationsTable({
                 <td className="px-3 py-2 first:rounded-l-2xl">
                   {/* dir="auto" isolates the outside text like <bdi> does. */}
                   <Link
-                    to={`/jobs/${application.job.id}`}
+                    to={openHref(application.id)}
+                    aria-label={`Open ${application.job.title}`}
                     dir="auto"
                     className="font-medium underline"
                   >
@@ -172,6 +176,7 @@ const STAGE_WORDS: Partial<Record<ApplicationOut["stage"], GlossaryWord>> = {
 // No drag: every card has the same Stage dropdown, so nothing needs a mouse (WCAG 2.5.7).
 export function ApplicationsBoard({
   items,
+  openHref,
   onMoved,
   stages,
 }: ViewProps & { stages: ApplicationOut["stage"][] }) {
@@ -198,7 +203,11 @@ export function ApplicationsBoard({
                 data-list-item={application.id}
                 className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-3"
               >
-                <Link to={`/jobs/${application.job.id}`} className="font-medium underline">
+                <Link
+                  to={openHref(application.id)}
+                  aria-label={`Open ${application.job.title}`}
+                  className="font-medium underline"
+                >
                   <bdi>{application.job.title}</bdi>
                 </Link>
                 <bdi className="text-small text-muted">
