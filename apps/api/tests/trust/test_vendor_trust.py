@@ -11,6 +11,7 @@ import httpx2
 import pytest
 
 from careeros_api.trust import rdap
+from careeros_api.trust.repo import main_domain
 from careeros_api.trust.vendor import Facts, judge
 
 TODAY = date(2026, 12, 9)
@@ -100,6 +101,14 @@ def test_co_trust_01_the_label_puts_warnings_first_and_warnings_win_over_history
 def test_co_trust_01_domain_age_in_plain_words(days: int, words: str) -> None:
     trust = judge(facts(domain="apex.example"), TODAY - timedelta(days=days), TODAY)
     assert trust.reasons[0].text == f"domain {words} old"
+
+
+def test_co_trust_01_the_vendor_domain_is_the_one_with_most_mail_and_ties_never_flip() -> None:
+    assert main_domain({"apex.example": 1, "apex-co.example": 3}) == "apex-co.example"
+    # A tie gives the same answer whatever order the database returned the rows in.
+    assert main_domain({"apex.example": 2, "apex-co.example": 2}) == "apex-co.example"
+    assert main_domain({"apex-co.example": 2, "apex.example": 2}) == "apex-co.example"
+    assert main_domain({}) is None
 
 
 # RDAP: the public registration record of a domain (the modern WHOIS).

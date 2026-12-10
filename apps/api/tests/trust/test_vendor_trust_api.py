@@ -46,7 +46,7 @@ async def test_co_trust_01_vendor_trust_from_own_mail_jobs_and_rtrs(
     name = unique("Apex Staffing")
     domain = f"{name.lower().replace(' ', '')}.example"
     marker = await seed(ingest_pool, java_text="Pay the $60 training fee to start.")
-    add_mail(admin_db, world.ravi, f"Sam <sam@mail.{domain}>", ["reply_to_differs"])
+    add_mail(admin_db, world.ravi, f"sam@mail.{domain}", ["reply_to_differs"])
     add_mail(admin_db, world.ravi, f"lina@{domain}", [])
     add_mail(admin_db, world.ravi, "apex.recruiter@gmail.com", ["free_mail_claims_company"])
     add_mail(admin_db, world.meera, f"sam@{domain}", ["lookalike_domain"])
@@ -90,6 +90,22 @@ async def test_h7_trust_never_counts_another_workspaces_mail_or_rtrs(
         "Trust: unknown — domain age unknown",
     )
     assert asked == []  # no domain of hers, so nothing was looked up
+
+
+@pytest.mark.anyio
+async def test_co_trust_01_a_named_address_counts_under_its_own_domain(
+    admin_db: str, world: World, asked: list[str]
+) -> None:
+    """ "Sam <sam@x.example>" once split into "x.example>", a second domain tied with x.example."""
+    name = unique("Lakeside Talent")
+    domain = f"{name.lower().replace(' ', '')}.example"
+    add_mail(admin_db, world.ravi, f"Sam <sam@mail.{domain}>", ["reply_to_differs"])
+    add_mail(admin_db, world.ravi, f"lina@{domain}", [])
+    with signed_in_client("ravi@example.com") as ravi:
+        made = ravi.post(URL, json={"name": name}).json()
+        body = ravi.get(f"{URL}/{made['id']}/trust").json()
+    assert (body["domain"], asked) == (domain, [domain])
+    assert "1 mail with a sender warning" in body["summary"]
 
 
 def test_co_trust_01_vendor_trust_needs_sign_in(world: World) -> None:

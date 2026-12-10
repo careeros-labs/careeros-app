@@ -10,15 +10,18 @@ from careeros_api.jobs.quality import FREE_MAIL
 from careeros_api.mailrules import registrable
 from careeros_api.network import repo as vendors
 
+# Both queries take the domain after the last "@", up to the first character a domain cannot
+# hold, so "Name <a@b.example>" still gives b.example; '' when there is none.
 _MAIL_DOMAINS = (
-    "SELECT lower(split_part(from_address, '@', 2)), count(*),"
-    " count(*) FILTER (WHERE sender_flags <> '{}')"
-    " FROM mail_messages WHERE workspace_id = %s GROUP BY 1"
+    "SELECT coalesce(lower(substring(from_address FROM '@([A-Za-z0-9.-]+)[^@]*$')), '') AS d,"
+    " count(*), count(*) FILTER (WHERE sender_flags <> '{}')"
+    " FROM mail_messages WHERE workspace_id = %s GROUP BY d ORDER BY d"
 )
 # Jobs with a scam-shield sign: those sent by mail (with the sender's domain), and those the
 # person gave this vendor an RTR for.
 _SCAM_JOBS = (
-    "SELECT lower(split_part(s.sender_email, '@', 2)), false, s.job_id"
+    "SELECT coalesce(lower(substring(s.sender_email FROM '@([A-Za-z0-9.-]+)[^@]*$')), ''),"
+    " false, s.job_id"
     " FROM mail_job_sources s JOIN job_facts f ON f.job_id = s.job_id"
     " WHERE s.workspace_id = %(ws)s AND s.sender_email IS NOT NULL"
     " AND f.facts -> 'quality_flags' @> %(high)s::jsonb"
@@ -39,6 +42,12 @@ def _own_domain(domain: str, vendor_key: str) -> str | None:
     company = registrable(domain)
     name = company.split(".")[0].replace("-", "")
     return company if company not in FREE_MAIL and name == vendor_key.replace(" ", "") else None
+
+
+def main_domain(mails: dict[str, int]) -> str | None:
+    """The domain with the most mails; on a tie the first by name, so the answer never depends on
+    the order the rows came in."""
+    return min(mails, key=lambda d: (-mails[d], d), default=None)
 
 
 async def facts(conn: AsyncConnection, workspace_id: UUID, vendor_key: str) -> dict[str, Any]:
@@ -65,5 +74,5 @@ async def facts(conn: AsyncConnection, workspace_id: UUID, vendor_key: str) -> d
         "replies": history["replies"],
         "scam_posts": len(scam),
         "flagged_mails": flagged,
-        "domain": max(mails, key=lambda d: mails[d], default=None),
+        "domain": main_domain(mails),
     }
