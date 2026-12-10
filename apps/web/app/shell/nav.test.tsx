@@ -52,7 +52,7 @@ describe("Sidebar", () => {
       ["/saved-searches", "Jobs"],
       ["/events", "Network"],
       ["/autopilot", "Settings"],
-    ]) {
+    ] as const) {
       cleanup();
       renderSidebarAt(path);
       const current = mainLinks().filter((a) => a.getAttribute("aria-current") === "page");
