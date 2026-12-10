@@ -74,8 +74,13 @@ export function DetailPane({
       <div className="flex flex-wrap items-center gap-2 text-small">
         <Link
           to={hrefFor(null)}
-          aria-label={wide ? "Close the details" : undefined}
-          className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full font-medium text-primary underline"
+          aria-label={wide ? "Close" : undefined}
+          // A round button on a wide screen (44 px; app.css makes it 32 px for a mouse), a text link on a phone.
+          className={
+            wide
+              ? "inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border border-line-strong text-primary hover:bg-soft"
+              : "inline-flex min-h-11 items-center font-medium text-primary underline"
+          }
         >
           {wide ? (
             <span aria-hidden="true" className="text-h2 leading-none">
@@ -132,7 +137,8 @@ export function Tabs({
       <div
         role="tablist"
         aria-label={label}
-        className="flex gap-1 overflow-x-auto border-b border-line"
+        // Wraps on a phone, so no tab name is ever cut off.
+        className="flex flex-wrap gap-1 border-b border-line"
       >
         {tabs.map((tab, at) => (
           <button

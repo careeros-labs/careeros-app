@@ -159,6 +159,22 @@ describe("Job detail (the owner's one pattern: the list slides narrow, the job f
     expect(within(verdict).queryByText("Your skills match.")).toBeNull();
   });
 
+  it("with no preferences it says so once, as a link", async () => {
+    serve();
+    openJobs(`/jobs?open=${acme.id}`);
+    const detail = await pane();
+    await within(detail).findByRole("heading", { level: 2, name: acme.title });
+    const hint = { name: "Set your preferences to see how well jobs fit" };
+    expect(within(detail).getAllByRole("link", hint)).toHaveLength(1);
+    expect(within(detail).queryByText(/to see a match estimate/)).toBeNull();
+  });
+
+  it("the desktop close is labelled Close", async () => {
+    serve();
+    openJobs(`/jobs?open=${acme.id}`);
+    expect(within(await pane()).getByRole("link", { name: "Close" })).toBeTruthy();
+  });
+
   it("tabs: Overview, Requirements, Vendor and Description", async () => {
     serve();
     openJobs(`/jobs?open=${lakeside.id}`);

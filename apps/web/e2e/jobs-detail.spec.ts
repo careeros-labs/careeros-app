@@ -55,6 +55,11 @@ test("Jobs at 390: the job is full screen with Back, controls are 44 px", async 
   for (const control of [back, pane.getByRole("button", { name: "Next job" })]) {
     expect((await control.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
   }
+  // Every tab name is whole on a phone: the row wraps instead of hiding the last one.
+  for (const tab of await pane.getByRole("tab").all()) {
+    const box = await tab.boundingBox();
+    expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(390);
+  }
   expect(await page.evaluate(noSidewaysScroll)).toBe(true);
   await expectNoSeriousAccessibilityProblems(page);
   await page.screenshot({ path: "test-results/jobs-detail-390.png" });

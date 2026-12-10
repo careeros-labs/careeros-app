@@ -210,7 +210,11 @@ function Body({
                 <Honesty job={job} now={now} />
                 <ApplyAtSource source={job.apply_at_source} />
                 <WarningList flags={job.quality_flags} />
-                {fit ? <WhyThisJob fit={fit} /> : <PreferencesHint job={job} />}
+                {fit ? (
+                  <WhyThisJob fit={fit} />
+                ) : (
+                  job.open_to_you?.state === "not_open" && <PreferencesHint job={job} />
+                )}
                 <EligibilityRule job={job} />
                 <ContractFacts job={job} />
                 <SameOpening job={job} now={now} />

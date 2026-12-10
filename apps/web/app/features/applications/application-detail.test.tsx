@@ -80,7 +80,7 @@ describe("Application detail (one pattern: the list slides narrow, the item fill
     expect(address()).toBe("/applications");
     cleanup();
     open(`/applications?open=${first.id}`);
-    fireEvent.click(within(await detail()).getByRole("link", { name: "Close the details" }));
+    fireEvent.click(within(await detail()).getByRole("link", { name: "Close" }));
     await waitFor(() => expect(address()).toBe("/applications"));
   });
 
