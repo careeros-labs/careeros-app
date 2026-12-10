@@ -4,13 +4,14 @@ import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, Literal, get_args
 from uuid import UUID
 
 from psycopg import AsyncConnection, sql
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
+from careeros_api.jobs import quality_score as w
 from careeros_api.jobs import query, requisitions
 from careeros_api.jobs.facts import (
     RULES_VERSION,
@@ -19,7 +20,7 @@ from careeros_api.jobs.facts import (
     content_hash,
     to_facts,
 )
-from careeros_api.jobs.schemas import RawJob
+from careeros_api.jobs.schemas import QualityCode, RawJob, Workplace
 
 # Changes only when the content changed, so an unchanged job keeps its facts and first_seen_at.
 _UPSERT = """
@@ -477,22 +478,124 @@ def _chips(filters: JobFilters) -> tuple[list[sql.Composable], list[object]]:
     return parts, params
 
 
+def _quality_sql() -> sql.Composable:
+    """The SQL copy of jobs/quality_score.py over the card columns of `s`, with the same weights;
+    tests/jobs/test_quality_sort.py checks it equals quality_score() on many generated jobs."""
+    pay = sql.SQL("s.facts->'pay'->'value'")
+    places = sql.SQL("s.facts->'location'->'value'")
+    text = sql.SQL("coalesce(s.raw_text, '')")
+    # Python's truth test on a stored amount: null, "", 0, false, [] and {} are no amount.
+    some = sql.SQL(
+        "coalesce({}->{} NOT IN ('null', to_jsonb(''::text), '0', 'false', jsonb_build_array(),"
+        " jsonb_build_object()), false)"
+    )
+    parts = {
+        "days": sql.SQL(
+            "floor(extract(epoch FROM now() - least(coalesce(s.posted_at, s.first_seen_at),"
+            " coalesce(s.requisition_first_seen_at, 'infinity'))) / 86400)"
+        ),
+        "flags": sql.SQL(
+            "jsonb_array_elements(CASE WHEN jsonb_typeof(s.facts->'quality_flags') = 'array'"
+            " THEN s.facts->'quality_flags' ELSE '[]' END)"
+        ),
+        "pay": pay,
+        "pay_min": some.format(pay, sql.Literal("min")),
+        "pay_max": some.format(pay, sql.Literal("max")),
+        "places": places,
+        # str.split(): runs of white space, none at the ends.
+        "words": sql.SQL(
+            r"CASE WHEN {text} ~ '^\s*$' THEN 0 ELSE array_length(regexp_split_to_array("
+            r"regexp_replace({text}, '^\s+|\s+$', '', 'g'), '\s+'), 1) END"
+        ).format(text=text),
+    }
+    return sql.SQL(
+        "greatest(0, 100"
+        " + CASE WHEN {days} > {very_old_days} THEN {very_old}"
+        " WHEN {days} > {old_days} THEN {old} ELSE 0 END"
+        " + CASE WHEN s.requisition_id IS NULL THEN 0"
+        " WHEN s.repost_count >= {often_times} THEN {often} WHEN s.repost_count > 0 THEN {reposted}"
+        " ELSE 0 END"
+        " + (SELECT CASE WHEN bool_or(e->>'code' = 'ghost_evergreen') THEN {always_open} ELSE 0 END"
+        " + CASE WHEN bool_or(e->>'level' = 'high') THEN {scam} ELSE 0 END"
+        " + {check} * count(*) FILTER (WHERE e->>'level' = 'check'"
+        " AND e->>'code' <> 'ghost_evergreen')"
+        " FROM {flags} e WHERE jsonb_typeof(e) = 'object' AND e->>'code' = ANY({codes})"
+        " AND e->>'level' IN ('high', 'check'))"
+        " + CASE WHEN jsonb_typeof({pay}) = 'object' AND ({pay_min} OR {pay_max})"
+        " THEN 0 ELSE {no_pay} END"
+        " + CASE WHEN (jsonb_typeof({places}) = 'array' AND {places} <> '[]')"
+        " OR s.facts->'workplace'->>'value' = ANY({workplaces}) THEN 0 ELSE {no_place} END"
+        " + CASE WHEN s.company_id IS NOT NULL"
+        " AND s.facts->'poster_kind'->>'value' = ANY({middle}) THEN {middle_poster} ELSE 0 END"
+        " + CASE WHEN s.requisition_id IS NOT NULL AND s.copies >= {many} THEN {copies} ELSE 0 END"
+        " + CASE WHEN {words} < {short_words} THEN {short} ELSE 0 END)"
+    ).format(
+        **parts,
+        very_old_days=w.VERY_OLD_DAYS,
+        very_old=w.VERY_OLD,
+        old_days=w.OLD_DAYS,
+        old=w.OLD,
+        often_times=w.REPOSTED_OFTEN_TIMES,
+        often=w.REPOSTED_OFTEN,
+        reposted=w.REPOSTED,
+        always_open=w.ALWAYS_OPEN,
+        scam=w.SCAM_SIGNS,
+        check=w.CHECK_SIGN,
+        codes=sql.Literal(list(get_args(QualityCode))),
+        no_pay=w.NO_PAY,
+        workplaces=sql.Literal(list(get_args(Workplace))),
+        no_place=w.NO_PLACE,
+        middle=sql.Literal(w.MIDDLE_KINDS),
+        middle_poster=w.MIDDLE_POSTER,
+        many=w.MANY_COPIES,
+        copies=w.COPIES,
+        short_words=w.SHORT_WORDS,
+        short=w.SHORT,
+    )
+
+
+JobSort = Literal["newest", "quality"]
+
+
 async def search_jobs(
-    conn: AsyncConnection, filters: JobFilters, after: tuple[datetime, UUID] | None, limit: int
+    conn: AsyncConnection,
+    filters: JobFilters,
+    after: tuple[Any, ...] | None,
+    limit: int,
+    sort: JobSort = "newest",
 ) -> tuple[list[dict[str, Any]], int]:
-    """One page of jobs, newest first, and the total that match (approximate at scale)."""
+    """One page of jobs and the total that match (approximate at scale). newest: newest first,
+    after = (date, id). quality: best quality score first, then newest; after = (score, date, id),
+    and each row carries its quality_score."""
     where, params = _where(filters)
-    page_where = where
     page_params = list(params)
-    if after is not None:
-        page_where = sql.SQL(
-            "{} AND (coalesce(j.posted_at, j.first_seen_at), j.id) < (%s, %s)"
-        ).format(where)
-        page_params += [after[0], after[1]]
-    query = sql.SQL(
-        "SELECT {cols} {frm} WHERE {where}"
-        " ORDER BY coalesce(j.posted_at, j.first_seen_at) DESC, j.id DESC LIMIT %s"
-    ).format(cols=sql.SQL(_CARD_COLUMNS), frm=sql.SQL(_FROM), where=page_where)
+    if sort == "quality":
+        # The score is read at query time, so a page boundary can move when a job ages a day.
+        keyset = sql.SQL("WHERE (q.quality_score, q.sort_at, q.id) < (%s, %s, %s)")
+        query = sql.SQL(
+            "SELECT * FROM (SELECT s.*, {score} AS quality_score FROM"
+            " (SELECT {cols}, coalesce(j.posted_at, j.first_seen_at) AS sort_at {frm}"
+            " WHERE {where}) s) q {keyset}"
+            " ORDER BY q.quality_score DESC, q.sort_at DESC, q.id DESC LIMIT %s"
+        ).format(
+            score=_quality_sql(),
+            cols=sql.SQL(_CARD_COLUMNS),
+            frm=sql.SQL(_FROM),
+            where=where,
+            keyset=keyset if after is not None else sql.SQL(""),
+        )
+        page_params += list(after or ())
+    else:
+        page_where = where
+        if after is not None:
+            page_where = sql.SQL(
+                "{} AND (coalesce(j.posted_at, j.first_seen_at), j.id) < (%s, %s)"
+            ).format(where)
+            page_params += [after[0], after[1]]
+        query = sql.SQL(
+            "SELECT {cols} {frm} WHERE {where}"
+            " ORDER BY coalesce(j.posted_at, j.first_seen_at) DESC, j.id DESC LIMIT %s"
+        ).format(cols=sql.SQL(_CARD_COLUMNS), frm=sql.SQL(_FROM), where=page_where)
     async with conn.cursor(row_factory=dict_row) as cur:
         await cur.execute(query, [*page_params, limit])
         rows = await cur.fetchall()

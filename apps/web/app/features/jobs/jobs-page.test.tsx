@@ -158,6 +158,27 @@ describe("Jobs list", () => {
     await waitFor(() => expect(asked.at(-1)?.get("q")).toBe("spark"));
   });
 
+  it("sorts by job quality on request, and Clear filters keeps the sort", async () => {
+    const asked = searchReturns(searchPage(JOBS));
+    openJobs("/jobs?q=python&tax_terms=c2c");
+    await screen.findByText("About 3 jobs");
+
+    const sort = screen.getByRole("group", { name: "Sort" });
+    expect(
+      within(sort).getByRole("button", { name: "Newest first" }).getAttribute("aria-pressed"),
+    ).toBe("true");
+    fireEvent.click(within(sort).getByRole("button", { name: "Best quality first" }));
+
+    await waitFor(() => expect(address()).toBe("/jobs?q=python&tax_terms=c2c&sort=quality"));
+    await waitFor(() =>
+      expect(asked.at(-1)?.toString()).toBe("q=python&tax_terms=c2c&sort=quality&limit=25"),
+    );
+    fireEvent.click(screen.getAllByRole("button", { name: "Clear filters" })[0]!);
+    await waitFor(() => expect(address()).toBe("/jobs?sort=quality"));
+    fireEvent.click(within(sort).getByRole("button", { name: "Newest first" }));
+    await waitFor(() => expect(address()).toBe("/jobs"));
+  });
+
   it("says no jobs match, and Clear filters removes every filter", async () => {
     searchReturns(searchPage([]));
     openJobs("/jobs?tax_terms=c2c&workplace=remote&view=cards");

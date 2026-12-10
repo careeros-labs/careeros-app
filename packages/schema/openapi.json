@@ -22138,6 +22138,22 @@
             }
           },
           {
+            "description": "newest (the default): newest first. quality: best job quality first (JobCard.quality.score), then newest; a page link from one sort does not work in the other.",
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "newest",
+              "description": "newest (the default): newest first. quality: best job quality first (JobCard.quality.score), then newest; a page link from one sort does not work in the other.",
+              "enum": [
+                "newest",
+                "quality"
+              ],
+              "title": "Sort",
+              "type": "string"
+            }
+          },
+          {
             "in": "query",
             "name": "limit",
             "required": false,
