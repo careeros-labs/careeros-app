@@ -34,7 +34,7 @@ def test_citizen_only_is_open_to_a_citizen() -> None:
 
 
 def test_no_sponsorship_closes_an_h1b_transfer_and_is_a_check_for_opt_with_the_quote() -> None:
-    # An H-1B move needs a transfer petition, so a refusal naming a visa is a clear no (fit traps-1).
+    # An H-1B move needs a transfer petition: a refusal naming a visa is a clear no (traps-1).
     got = open_to_you("h1b", NO_SPONSOR)
     assert got is not None
     assert (got.state, got.quote) == ("not_open", "No visa sponsorship")
