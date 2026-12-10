@@ -7642,6 +7642,16 @@
             ],
             "title": "Provider"
           },
+          "rejections_to_confirm": {
+            "description": "How many more rejection suggestions the person must confirm before a rejection moves on its own (0 when done); undoing an automatic rejection or dismissing a rejection suggestion starts again",
+            "title": "Rejections To Confirm",
+            "type": "integer"
+          },
+          "rejections_warmup_total": {
+            "description": "How many rejection suggestions the person confirms in all before a rejection moves on its own",
+            "title": "Rejections Warmup Total",
+            "type": "integer"
+          },
           "scopes": {
             "description": "What Google allowed; gmail.readonly = read only",
             "items": {
@@ -7676,6 +7686,8 @@
           "needs_reconnect",
           "paused",
           "auto_move",
+          "rejections_to_confirm",
+          "rejections_warmup_total",
           "last_run",
           "counts",
           "unknown_share"
@@ -23930,6 +23942,92 @@
         "summary": "Check Linkedin",
         "tags": [
           "profile"
+        ]
+      }
+    },
+    "/api/v1/live": {
+      "get": {
+        "description": "The signed-in person's live events (Server-Sent Events), for the web app's own pages.\n\nEach message: `id:` = stream position, `data:` = JSON {type, at, data}; there is no `event:`\nline. Data holds ids and counts only; fetch the details. A reconnect sends the last id as\nthe Last-Event-ID header (or, from a new tab, `?last_event_id=`; the header wins) and gets\nwhat it missed first. Too far behind: one `stream.reset`, then reload what the page shows.\nA `: ping` comment comes every 15 s. 429 rate_limited past 5 open streams per person.\nTypes now: task.done {task_id, state} (tailoring and account exports) and stream.reset.",
+        "operationId": "streamLiveEvents",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "last_event_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Last Event Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "last-event-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Last-Event-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The event stream"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Stream Live Events",
+        "tags": [
+          "live"
         ]
       }
     },
