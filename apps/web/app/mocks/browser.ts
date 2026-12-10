@@ -63,7 +63,7 @@ import { SOURCES, SUGGESTIONS, SYSTEM_HEALTH } from "./sources";
 import { makeDocument, tailorApi } from "./tailor";
 import { makeSavedSearch } from "./saved-searches";
 import { makeEvent, timelineApi } from "./timeline";
-import { makeToday } from "./today";
+import { makeToday, makeTodayApplication } from "./today";
 import { watchesApi } from "./watches";
 import {
   CONTRACT_JOB,
@@ -661,6 +661,9 @@ export const worker = setupWorker(
     );
     return HttpResponse.json(
       makeToday({
+        follow_ups_due: [
+          makeTodayApplication({ company_name: "Apex Staffing", job_title: "Data Engineer (C2C)" }),
+        ],
         new_matches: JOBS.map(withApplication)
           .filter((job) => job.fit?.label === "excellent" && !job.my_application && !job.passed)
           .slice(0, 5),

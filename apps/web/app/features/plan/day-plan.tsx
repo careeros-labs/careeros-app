@@ -11,18 +11,23 @@ const MAX_IDEAS = 3;
 export function DayPlan({
   day,
   onSave,
+  showIdeas = true,
 }: {
   day: DayOut;
+  /** Off on Today: the ideas are the follow-ups and saved jobs that "Waiting on you" already lists. */
+  showIdeas?: boolean;
   onSave: (changes: Partial<WeeklyPlanIn>) => Promise<boolean>;
 }) {
   const [draft, setDraft] = useState("");
   const today = useGetToday();
   const full = day.tasks.length >= MAX_TASKS;
   const taken = new Set(day.tasks.map((t) => t.text));
-  const ideas = [...(today.data?.follow_ups_due ?? []), ...(today.data?.saved_not_applied ?? [])]
-    .map((item) => item.next_step)
-    .filter((text) => !taken.has(text))
-    .slice(0, MAX_IDEAS);
+  const ideas = !showIdeas
+    ? []
+    : [...(today.data?.follow_ups_due ?? []), ...(today.data?.saved_not_applied ?? [])]
+        .map((item) => item.next_step)
+        .filter((text) => !taken.has(text))
+        .slice(0, MAX_IDEAS);
 
   const add = (text: string) => onSave({ tasks: [...day.tasks, { text, done: false }] });
 
