@@ -3526,6 +3526,47 @@
         "title": "EmploymentFact",
         "type": "object"
       },
+      "EngagementTaxType": {
+        "properties": {
+          "line": {
+            "title": "Line",
+            "type": "integer"
+          },
+          "value": {
+            "enum": [
+              "w2",
+              "c2c",
+              "1099"
+            ],
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "line"
+        ],
+        "title": "EngagementTaxType",
+        "type": "object"
+      },
+      "EngagementText": {
+        "properties": {
+          "line": {
+            "title": "Line",
+            "type": "integer"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "line"
+        ],
+        "title": "EngagementText",
+        "type": "object"
+      },
       "Equivalent": {
         "properties": {
           "amount": {
@@ -10409,6 +10450,99 @@
           "repost_count"
         ],
         "title": "RequisitionOut",
+        "type": "object"
+      },
+      "ResumeEngagementOut": {
+        "description": "One experience entry's contractor fields, read by rules from its lines (CO-PARSE-02). A\ndraft: the person confirms or fixes each value; null = the resume does not say it for sure.\nThe employer of record is only read where the resume names one, never guessed from a vendor.",
+        "properties": {
+          "client": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EngagementText"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "employer_of_record": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EngagementText"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "environment_tools": {
+            "items": {
+              "$ref": "#/components/schemas/EngagementText"
+            },
+            "title": "Environment Tools",
+            "type": "array"
+          },
+          "implementation_partner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EngagementText"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "line": {
+            "title": "Line",
+            "type": "integer"
+          },
+          "tax_type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EngagementTaxType"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "vendor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EngagementText"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "line",
+          "employer_of_record",
+          "client",
+          "vendor",
+          "implementation_partner",
+          "tax_type",
+          "environment_tools"
+        ],
+        "title": "ResumeEngagementOut",
+        "type": "object"
+      },
+      "ResumeEngagementsOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ResumeEngagementOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "ResumeEngagementsOut",
         "type": "object"
       },
       "ResumeLine": {
@@ -30170,6 +30304,118 @@
           }
         },
         "summary": "List Resume Warnings",
+        "tags": [
+          "profile"
+        ]
+      }
+    },
+    "/api/v1/resumes/{resume_id}/engagements": {
+      "get": {
+        "description": "Contractor fields per experience entry (employer of record, client, vendor, implementation\npartner, tax type, Environment tools), each cited by line; drafts for the person to confirm.",
+        "operationId": "getResumeEngagements",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "resume_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Resume Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResumeEngagementsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Resume Engagements",
         "tags": [
           "profile"
         ]

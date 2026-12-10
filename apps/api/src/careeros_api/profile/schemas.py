@@ -114,6 +114,34 @@ class ResumeLinesOut(BaseModel):
     lines: list[ResumeLine]
 
 
+class EngagementText(BaseModel):
+    value: str  # exactly as the resume writes it
+    line: int  # the resume line it is copied from
+
+
+class EngagementTaxType(BaseModel):
+    value: Literal["w2", "c2c", "1099"]
+    line: int
+
+
+class ResumeEngagementOut(BaseModel):
+    """One experience entry's contractor fields, read by rules from its lines (CO-PARSE-02). A
+    draft: the person confirms or fixes each value; null = the resume does not say it for sure.
+    The employer of record is only read where the resume names one, never guessed from a vendor."""
+
+    line: int  # the line that starts the entry
+    employer_of_record: EngagementText | None
+    client: EngagementText | None
+    vendor: EngagementText | None
+    implementation_partner: EngagementText | None
+    tax_type: EngagementTaxType | None
+    environment_tools: list[EngagementText]  # mentioned, not proven (CO-PARSE-05)
+
+
+class ResumeEngagementsOut(BaseModel):
+    items: list[ResumeEngagementOut]  # only entries that name a contractor field
+
+
 Phone = Annotated[
     str,
     StringConstraints(
