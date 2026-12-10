@@ -16,6 +16,8 @@ const placesWithAScreen = new Set([
 ]);
 
 export default [
+  // Component gallery with fake data; exists only on the dev server.
+  ...(import.meta.env.DEV ? [route("dev/foundation", "routes/dev-foundation.tsx")] : []),
   route("sign-in", "routes/sign-in.tsx"),
   route("sign-in/link", "routes/sign-in-link.tsx"),
   route("terms", "routes/legal.tsx", { id: "terms" }),
