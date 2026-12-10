@@ -441,6 +441,18 @@ describe("New since your last visit", () => {
     );
   });
 
+  it("v3_v_switches_between_cards_and_table_but_not_while_typing", async () => {
+    searchReturns(searchPage(JOBS));
+    openJobs("/jobs");
+    await waitFor(() => expect(rows()).toHaveLength(3));
+    fireEvent.keyDown(screen.getByRole("searchbox"), { key: "v" });
+    expect(address()).toBe("/jobs");
+    fireEvent.keyDown(document.body, { key: "v" });
+    expect(address()).toBe("/jobs?view=table");
+    fireEvent.keyDown(document.body, { key: "v" });
+    expect(address()).toBe("/jobs?view=cards");
+  });
+
   it("v3_a_phone_shows_cards_even_when_the_table_was_chosen", async () => {
     const real = window.matchMedia;
     window.matchMedia = (query: string) =>

@@ -17,6 +17,7 @@ import { AvailabilitySection } from "../features/settings/availability-section";
 import { JobSourcesSection } from "../features/settings/job-sources";
 import { MailSection } from "../features/settings/mail-section";
 import { SystemHealthSection } from "../features/settings/system-health";
+import { TimeZoneSection } from "../features/settings/time-zone";
 import { PageHeader } from "../shell/page-header";
 import { placeById } from "../shell/places";
 
@@ -60,6 +61,7 @@ export default function Settings() {
         >
           <AccountSection />
           <KeyboardSection />
+          <TimeZoneSection />
           <AvailabilitySection />
         </Group>
         <Group

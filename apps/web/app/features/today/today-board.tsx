@@ -39,6 +39,15 @@ const HUE: Record<Column["hue"], { head: string; col: string; bar: string }> = {
   offer: { head: "text-stage-offer", col: "bg-stage-offer-bg", bar: "border-t-stage-offer" },
 };
 
+// One line per empty column, so an empty board still says what each stage is for.
+const EMPTY_HINT: Record<string, string> = {
+  saved: "Jobs you save wait here.",
+  applied: "Jobs you applied to wait here.",
+  screening: "Recruiter calls and tests show here.",
+  interview: "Interviews you have booked show here.",
+  offer: "Offers and talks about pay show here.",
+};
+
 const panel = "rounded-2xl border border-line bg-surface shadow-sm";
 const actionLink =
   "inline-flex min-h-11 shrink-0 items-center md:min-h-9 rounded-full px-3 text-small font-semibold no-underline";
@@ -227,7 +236,11 @@ function Board({ columns }: { columns: Column[] }) {
                     <CardView key={c.id} card={c} />
                   ))}
                 </ul>
-                {shown.length === 0 && <p className="px-1 text-small text-muted">Nothing here.</p>}
+                {shown.length === 0 && (
+                  <p className="px-1 text-small text-muted">
+                    {EMPTY_HINT[col.id] ?? "Nothing here."}
+                  </p>
+                )}
               </section>
             );
           })}
@@ -267,6 +280,32 @@ function VendorReplies({ mail }: { mail: MailMessageOut[] }) {
           </li>
         ))}
       </ul>
+    </section>
+  );
+}
+
+/** The owner's real case: recruiters wrote, nothing is tracked yet. Never creates anything by itself. */
+function UntrackedMail({ count }: { count: number }) {
+  return (
+    <section
+      aria-labelledby="untracked-heading"
+      className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-surface p-4 shadow-sm"
+    >
+      <div>
+        <h2 id="untracked-heading" className="sr-only">
+          Recruiter messages without an application
+        </h2>
+        <p className="font-semibold">
+          {count} recruiter {count === 1 ? "message" : "messages"}
+        </p>
+        <p className="text-small text-muted">
+          Turn the ones you are working on into tracked applications. Nothing is added unless you do
+          it.
+        </p>
+      </div>
+      <Link to="/inbox" className={filled}>
+        Open Inbox
+      </Link>
     </section>
   );
 }
@@ -325,8 +364,9 @@ export function TodayBoard({ quiet }: { quiet: boolean }) {
         anyData={items.length > 0}
         quiet={quiet}
       />
+      {items.length === 0 && waitingMail.length > 0 && <UntrackedMail count={waitingMail.length} />}
       <Tiles tiles={metrics(items, today.data, now, apps.data.next_cursor !== null)} />
-      {items.length > 0 && <Board columns={columns} />}
+      <Board columns={columns} />
       {apps.data.next_cursor && (
         <p className="text-small text-muted">
           Showing your latest {items.length} applications. All of them are in Applications.

@@ -215,11 +215,13 @@ async def sync_mail_now(
 async def update_mail(
     body: MailPauseIn, request: Request, who: Annotated[Principal, Depends(signed_in_write)]
 ) -> MailStatusOut:
-    """Pause or resume mail reading, and turn moving stages by mail on or off (cookie + CSRF).
-    Paused: no syncs, and Sync now answers 409 mail_paused. Pausing without a mailbox is 409
+    """Pause or resume mail reading, say how long kept job mail stays, and turn moving stages by
+    mail on or off (cookie + CSRF). Paused: no syncs, and Sync now answers 409 mail_paused.
+    keep_mail 90_days or 1_year deletes kept mail that long after CareerOS stored it;
+    until_deleted (the default) never deletes it. Pausing or keep_mail without a mailbox is 409
     mail_not_connected."""
-    if body.paused is not None:
-        await service.set_paused(_pool(request), who, body.paused)
+    if body.paused is not None or body.keep_mail is not None:
+        await service.update(_pool(request), who, body)
     if body.auto_move is not None:
         await service.set_auto_move(_pool(request), who, body.auto_move)
     return await service.status(_pool(request), request.app.state.settings, who)

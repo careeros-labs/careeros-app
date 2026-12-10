@@ -48,8 +48,8 @@ export function Sidebar({ children }: { children?: ReactNode }) {
   const ToggleIcon = collapsed ? PanelLeftOpen : PanelLeftClose;
   return (
     <div
-      className={`sticky top-0 hidden h-dvh shrink-0 flex-col gap-4 border-r border-line bg-sidebar p-3 md:flex ${
-        collapsed ? "w-18" : "w-64"
+      className={`sticky top-0 hidden h-dvh shrink-0 flex-col gap-3 border-r border-line bg-sidebar p-3 md:flex ${
+        collapsed ? "w-16" : "w-52"
       }`}
     >
       <div className="flex items-center justify-between gap-2">
@@ -63,7 +63,7 @@ export function Sidebar({ children }: { children?: ReactNode }) {
           aria-label={collapsed ? "Expand the sidebar" : "Collapse the sidebar"}
           aria-keyshortcuts="Meta+B Control+B"
           onClick={toggleSidebar}
-          className="grid size-11 place-items-center rounded-full text-muted hover:bg-soft hover:text-ink"
+          className="grid size-11 place-items-center md:size-8 rounded-full text-muted hover:bg-soft hover:text-ink"
         >
           <ToggleIcon {...icon} />
         </button>
@@ -72,7 +72,11 @@ export function Sidebar({ children }: { children?: ReactNode }) {
         <ul className="flex flex-1 flex-col gap-1">
           {SEVEN_PLACES.map(({ id, path, label, icon: Icon }) => (
             <li key={id} className={id === "settings" ? "mt-auto" : undefined}>
-              <PlaceLink id={id} to={path} className="group flex items-center gap-3 px-3 py-2.5">
+              <PlaceLink
+                id={id}
+                to={path}
+                className="group flex items-center gap-3 px-3 py-2.5 text-small md:gap-2 md:py-1.5"
+              >
                 <Icon {...icon} />
                 <span className={collapsed ? collapsedLabel : undefined}>{label}</span>
               </PlaceLink>

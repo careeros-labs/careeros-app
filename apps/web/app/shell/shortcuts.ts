@@ -53,6 +53,11 @@ export const SHORTCUT_LIST: [keys: string, does: string][] = [
   ["Enter or O", "Open the chosen one"],
   ["S", "Save the chosen job (Jobs)"],
   ["A", "Mark the chosen saved job Applied (Applications)"],
-  ["E", "Change the chosen application's stage (Applications)"],
+  [
+    "E",
+    "Change the chosen application's stage (Applications); show the row's details (Jobs table)",
+  ],
+  ["X", "Pick the chosen job (Jobs table)"],
+  ["V", "Table, or back to cards from the table (Jobs, wide screen)"],
   ["Esc", "Close this list"],
 ];
