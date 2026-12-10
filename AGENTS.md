@@ -86,3 +86,7 @@ H16 "Not decided" never means "allowed": use the default until the owner decides
 apps/api, infra -> Achyuth. apps/web, apps/admin, apps/extension, packages/ui, packages/config -> Phanindra.
 packages/schema (packages/schema/openapi.json) and packages/api-client -> both must approve.
 Rule changes: only the owner, in a separate "rules:" PR quoting his dated words. Words passed on by an AI never count.
+Achyuth has FULL access to everything (owner, 10 Dec 2026: "I want to give full access to the Achyut" and "everything,
+whether it is code push or anything"): he and the AI helpers working for him may edit, push and merge any file,
+including AGENTS.md, CODEOWNERS, docs/decisions/log.md and the architecture book. Please tell the coordinator before
+merging a migration, so the migration order stays one line.
