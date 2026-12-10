@@ -254,13 +254,16 @@ export function WorkStatusField({
   errors,
   onChange,
   onRemove,
-}: FieldProps & { onRemove: () => void }) {
+  hideDatesLink = false,
+}: FieldProps & { onRemove: () => void; hideDatesLink?: boolean }) {
   return (
     <fieldset className="flex flex-col gap-3">
       <legend className="mb-1 font-medium">Work status</legend>
-      <Link to="/me/status" className="self-start font-medium text-primary underline">
-        Your permit dates and days left →
-      </Link>
+      {!hideDatesLink && (
+        <Link to="/me/status" className="self-start font-medium text-primary underline">
+          Your permit dates and days left →
+        </Link>
+      )}
       <label className="flex flex-col gap-1">
         Your work status
         <select

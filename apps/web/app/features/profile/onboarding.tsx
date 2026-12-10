@@ -1,4 +1,4 @@
-import type { PreferencesOutput } from "@careeros/api-client";
+import { type PreferencesOutput, usePutStatusDate } from "@careeros/api-client";
 import { type ReactNode, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 
@@ -23,17 +23,19 @@ import {
 import { type Draft, EMPTY_PREFERENCES, TERMS, checkDraft, toDraft } from "./preferences";
 import { ResumesSection } from "./resumes-section";
 import { useSavePreferences } from "./use-save-preferences";
+import { DATE_FOR, NO_DATE, type PermitDate, WorkStatusStep } from "./work-status-step";
 
-const STEPS = 6;
+const STEPS = 7;
 type Path = "contractor" | "student";
 
 const QUESTIONS: Record<number, string> = {
   1: "Which kind of job are you looking for?",
-  2: "Which job titles fit you?",
-  3: "Where do you want to work?",
-  4: "Which jobs and pay will you take?",
-  5: "What are your skills?",
-  6: "Your first matches",
+  2: "Your work status",
+  3: "Which job titles fit you?",
+  4: "Where do you want to work?",
+  5: "Which jobs and pay will you take?",
+  6: "What are your skills?",
+  7: "Your first matches",
 };
 
 type Answers = { draft: Draft; path: Path | null };
@@ -76,6 +78,8 @@ function Steps({ profileId, initial, matches }: StepsProps) {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [message, setMessage] = useState("");
   const { save, saving } = useSavePreferences(profileId);
+  const [date, setDate] = useState<PermitDate>(NO_DATE);
+  const putDate = usePutStatusDate();
   const heading = useRef<HTMLHeadingElement>(null);
   const fields = {
     draft,
@@ -98,19 +102,33 @@ function Steps({ profileId, initial, matches }: StepsProps) {
 
   async function finish() {
     const result = await save(draft);
+    const dated = draft.work_status ? DATE_FOR[draft.work_status] : undefined;
+    // The date waits for the profile save, so the status it belongs to is stored first.
+    if (result.ok && dated && date.endsOn && date.consent) {
+      try {
+        await putDate.mutateAsync({
+          kind: dated[0],
+          data: { ends_on: date.endsOn, consent: true },
+        });
+      } catch {
+        setMessage("Your answers are saved, but the date is not. Press the button to try again.");
+        return;
+      }
+    }
     if (result.ok) {
       forgetWelcomeAnswers();
-      goTo(6);
+      goTo(7);
     } else {
       setErrors(result.errors);
       setMessage(result.message);
     }
   }
 
-  function nextFromStep4() {
+  // Steps 2 and 5 hold answers that can be wrong: check them before going on.
+  function nextChecked() {
     const found = checkDraft(draft);
     if (Object.keys(found).length > 0) setErrors(found);
-    else goTo(5);
+    else goTo(step + 1);
   }
 
   const student = path === "student";
@@ -152,14 +170,15 @@ function Steps({ profileId, initial, matches }: StepsProps) {
           </p>
         </div>
       )}
-      {step === 2 && <TitlesField {...fields} />}
-      {step === 3 && (
+      {step === 2 && <WorkStatusStep {...fields} date={date} onDate={setDate} />}
+      {step === 3 && <TitlesField {...fields} />}
+      {step === 4 && (
         <>
           <PlacesField {...fields} />
           <WorkplaceField {...fields} />
         </>
       )}
-      {step === 4 &&
+      {step === 5 &&
         (student ? (
           <JobTypesField {...fields} choices={STUDENT_JOB_TYPES} />
         ) : (
@@ -169,7 +188,7 @@ function Steps({ profileId, initial, matches }: StepsProps) {
             <RateFloorsField {...fields} />
           </>
         ))}
-      {step === 5 && (
+      {step === 6 && (
         <>
           <SkillsField {...fields} />
           <p className="text-muted">
@@ -178,7 +197,7 @@ function Steps({ profileId, initial, matches }: StepsProps) {
           <ResumesSection />
         </>
       )}
-      {step === 6 && (
+      {step === 7 && (
         <>
           {matches}
           <div className="flex flex-wrap gap-3">
@@ -192,15 +211,15 @@ function Steps({ profileId, initial, matches }: StepsProps) {
         </>
       )}
 
-      {step < 6 && (
+      {step < 7 && (
         <div className="flex flex-wrap items-center gap-3">
           {step > 1 && <SecondaryButton onClick={() => goTo(step - 1)}>Back</SecondaryButton>}
-          {step > 1 && step < 4 && (
+          {step > 2 && step < 5 && (
             <PrimaryButton onClick={() => goTo(step + 1)}>Next</PrimaryButton>
           )}
-          {step === 4 && <PrimaryButton onClick={nextFromStep4}>Next</PrimaryButton>}
-          {step === 5 && (
-            <PrimaryButton busy={saving} onClick={() => void finish()}>
+          {(step === 2 || step === 5) && <PrimaryButton onClick={nextChecked}>Next</PrimaryButton>}
+          {step === 6 && (
+            <PrimaryButton busy={saving || putDate.isPending} onClick={() => void finish()}>
               {saving ? "Saving…" : "Save and see my matches"}
             </PrimaryButton>
           )}

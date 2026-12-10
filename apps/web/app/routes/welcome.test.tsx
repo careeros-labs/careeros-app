@@ -45,55 +45,57 @@ const next = () => fireEvent.click(screen.getByRole("button", { name: "Next" }))
 describe("Welcome", () => {
   it("keeps the step in the URL and the answers when going back", async () => {
     open();
-    expect(await screen.findByText("Step 1 of 6")).toBeTruthy();
+    expect(await screen.findByText("Step 1 of 7")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: /I look for contracts/ }));
     await waitFor(() => expect(address()).toBe("/welcome?step=2"));
-    expect(screen.getByText("Step 2 of 6")).toBeTruthy();
+    expect(screen.getByText("Step 2 of 7")).toBeTruthy();
+    next();
+    await waitFor(() => expect(address()).toBe("/welcome?step=3"));
     const add = screen.getByRole("textbox", { name: "Add a job title" });
     fireEvent.change(add, { target: { value: "Data Engineer" } });
     fireEvent.keyDown(add, { key: "Enter" });
     next();
-    await waitFor(() => expect(address()).toBe("/welcome?step=3"));
+    await waitFor(() => expect(address()).toBe("/welcome?step=4"));
 
     fireEvent.click(screen.getByRole("button", { name: "Back" }));
 
-    await waitFor(() => expect(address()).toBe("/welcome?step=2"));
+    await waitFor(() => expect(address()).toBe("/welcome?step=3"));
     expect(screen.getByRole("button", { name: "Remove Data Engineer" })).toBeTruthy();
   });
 
   it("asks a contractor for tax terms and pay floors, a student only for job types", async () => {
     open();
     fireEvent.click(await screen.findByRole("button", { name: /I look for contracts/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
-    expect(await screen.findByText("Step 4 of 6")).toBeTruthy();
+    next();
+    next();
+    next();
+    expect(await screen.findByText("Step 5 of 7")).toBeTruthy();
     expect(screen.getByRole("textbox", { name: "C2C lowest pay" })).toBeTruthy();
     expect(screen.getByRole("group", { name: "Tax terms" })).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: "Back" }));
-    fireEvent.click(screen.getByRole("button", { name: "Back" }));
-    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    for (let i = 0; i < 4; i++) fireEvent.click(screen.getByRole("button", { name: "Back" }));
     fireEvent.click(await screen.findByRole("button", { name: /I am a student or new grad/ }));
     next();
     next();
-    expect(await screen.findByText("Step 4 of 6")).toBeTruthy();
+    next();
+    expect(await screen.findByText("Step 5 of 7")).toBeTruthy();
     expect(screen.queryByRole("textbox", { name: "C2C lowest pay" })).toBeNull();
     expect(screen.getByRole("button", { name: "Internship" })).toBeTruthy();
   });
 
-  it("saves the answers after step 5 and shows the first matches", async () => {
-    open("/welcome?step=4");
+  it("saves the answers after step 6 and shows the first matches", async () => {
+    open("/welcome?step=5");
     fireEvent.change(await screen.findByRole("textbox", { name: "C2C lowest pay" }), {
       target: { value: "65" },
     });
     next();
-    expect(await screen.findByText("Step 5 of 6")).toBeTruthy();
+    expect(await screen.findByText("Step 6 of 7")).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Resumes" })).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Save and see my matches" }));
 
-    expect(await screen.findByText("Step 6 of 6")).toBeTruthy();
+    expect(await screen.findByText("Step 7 of 7")).toBeTruthy();
     expect(saved?.rate_floors).toEqual([
       { tax_term: "c2c", amount: "65", currency: "USD", period: "hour" },
     ]);
@@ -104,12 +106,13 @@ describe("Welcome", () => {
   it("keeps the answers after a reload of the tab", async () => {
     const first = open();
     fireEvent.click(await screen.findByRole("button", { name: /I look for contracts/ }));
+    next();
     const add = await screen.findByRole("textbox", { name: "Add a job title" });
     fireEvent.change(add, { target: { value: "Data Engineer" } });
     fireEvent.keyDown(add, { key: "Enter" });
     first.unmount();
 
-    open("/welcome?step=2");
+    open("/welcome?step=3");
 
     expect(await screen.findByRole("button", { name: "Remove Data Engineer" })).toBeTruthy();
   });
@@ -123,7 +126,7 @@ describe("Welcome", () => {
   });
 
   it("forgets the answers once they are saved", async () => {
-    open("/welcome?step=5");
+    open("/welcome?step=6");
     const skills = await screen.findByRole("textbox", { name: "Add a skill" });
     fireEvent.change(skills, { target: { value: "Python" } });
     fireEvent.keyDown(skills, { key: "Enter" });
@@ -131,24 +134,24 @@ describe("Welcome", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Save and see my matches" }));
 
-    expect(await screen.findByText("Step 6 of 6")).toBeTruthy();
+    expect(await screen.findByText("Step 7 of 7")).toBeTruthy();
     expect(sessionStorage.getItem(ANSWERS)).toBeNull();
   });
 
   it("ignores stored answers it cannot read", async () => {
     sessionStorage.setItem(ANSWERS, '{"draft":{"titles":"oops"}}');
-    open("/welcome?step=2");
+    open("/welcome?step=3");
     expect(await screen.findByRole("textbox", { name: "Add a job title" })).toBeTruthy();
   });
 
-  it("stops at step 4 when a pay floor is not a number", async () => {
-    open("/welcome?step=4");
+  it("stops at step 5 when a pay floor is not a number", async () => {
+    open("/welcome?step=5");
     fireEvent.change(await screen.findByRole("textbox", { name: "W2 lowest pay" }), {
       target: { value: "lots" },
     });
     next();
     expect(await screen.findByText("Use a number like 65 or 65.50.")).toBeTruthy();
-    expect(address()).toBe("/welcome?step=4");
+    expect(address()).toBe("/welcome?step=5");
   });
 
   it("Skip for now goes to Today", async () => {
@@ -159,6 +162,68 @@ describe("Welcome", () => {
 
   it("treats a bad step in the URL as step 1", async () => {
     open("/welcome?step=99");
-    expect(await screen.findByText("Step 1 of 6")).toBeTruthy();
+    expect(await screen.findByText("Step 1 of 7")).toBeTruthy();
+  });
+});
+
+describe("Welcome work status", () => {
+  it("asks for the work status as step 2 and saves it with the person's OK", async () => {
+    open("/welcome?step=2");
+    expect(await screen.findByText("Step 2 of 7")).toBeTruthy();
+    expect(screen.getByText(/We never guess this/)).toBeTruthy();
+    fireEvent.change(screen.getByRole("combobox", { name: "Your work status" }), {
+      target: { value: "opt" },
+    });
+
+    next();
+    expect(await screen.findByText(/Tick this box to save your work status/)).toBeTruthy();
+    expect(address()).toBe("/welcome?step=2");
+
+    fireEvent.click(screen.getByRole("checkbox", { name: /stores my work status/ }));
+    next();
+    await waitFor(() => expect(address()).toBe("/welcome?step=3"));
+
+    next();
+    next();
+    next();
+    fireEvent.click(await screen.findByRole("button", { name: "Save and see my matches" }));
+    await screen.findByText("Step 7 of 7");
+    expect(saved).toMatchObject({ work_status: "opt", work_status_consent: true });
+  });
+
+  it("lets the person skip it with Prefer not to say", async () => {
+    open("/welcome?step=2");
+    await screen.findByText("Step 2 of 7");
+    next();
+    await waitFor(() => expect(address()).toBe("/welcome?step=3"));
+  });
+
+  it("stores the OPT end date with the person's OK after the profile is saved", async () => {
+    let sent: { path: unknown; body: unknown } | undefined;
+    server.use(
+      http.put("/api/v1/me/status/:kind", async ({ request, params }) => {
+        sent = { path: params.kind, body: await request.json() };
+        return HttpResponse.json({});
+      }),
+    );
+    open("/welcome?step=2");
+    fireEvent.change(await screen.findByRole("combobox", { name: "Your work status" }), {
+      target: { value: "opt" },
+    });
+    fireEvent.click(screen.getByRole("checkbox", { name: /stores my work status/ }));
+    fireEvent.change(screen.getByLabelText(/OPT end date/), { target: { value: "2027-06-30" } });
+    fireEvent.click(screen.getByRole("checkbox", { name: /stores this date/ }));
+    next();
+    await waitFor(() => expect(address()).toBe("/welcome?step=3"));
+
+    expect(sent).toBeUndefined();
+    next();
+    next();
+    next();
+    fireEvent.click(await screen.findByRole("button", { name: "Save and see my matches" }));
+    await screen.findByText("Step 7 of 7");
+    await waitFor(() =>
+      expect(sent).toEqual({ path: "opt_end", body: { ends_on: "2027-06-30", consent: true } }),
+    );
   });
 });
