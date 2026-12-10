@@ -63,7 +63,10 @@ class MailCategoryAccuracy(BaseModel):
 class MailAccuracyOut(BaseModel):
     """How the mail rules did on labelled made-up test mail written without reading the rules."""
 
-    mails: int = Field(description="Made-up test mails in all, written without reading the rules")
+    mails: int = Field(
+        description="Made-up test mails in all, written without reading the rules and never used"
+        " to fix them. 0 while that blind set is not written yet: nothing moves on its own"
+    )
     categories: list[MailCategoryAccuracy] = Field(
         description="The categories that can move a stage on their own: receipt, interview,"
         " offer, rejection"

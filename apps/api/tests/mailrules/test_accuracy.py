@@ -1,10 +1,11 @@
 """Measured mail accuracy on labelled sets of made-up mail, and the gate: a category moves an
-application on its own only when, on the set written without reading the rules, the Wilson 95%
-lower bound of "named right / named" reaches 0.90 for rejection and 0.80 for receipt, interview
-and offer."""
+application on its own only when, on the third set written without reading the rules (sets 1 and
+2 shaped the rules, so they are reports only), the Wilson 95% lower bound of "named right / named"
+reaches 0.90 for rejection and 0.80 for receipt, interview and offer."""
 
 import json
 from collections import Counter
+from pathlib import Path
 from typing import Any, get_args
 
 import pytest
@@ -12,7 +13,7 @@ import pytest
 from careeros_api.mail import service, signals
 from careeros_api.mail.signals import moves_on_its_own
 from careeros_api.mailrules import Message
-from tests.mailrules.accuracy import LABELLED, TUNED_FILE, measure
+from tests.mailrules.accuracy import BLIND3_FILE, LABELLED, TUNED_FILE, measure
 
 
 def _results(**precision: tuple[int, int]) -> dict[str, Any]:
@@ -59,9 +60,40 @@ def test_co_mail_15_the_lower_bound_is_wilsons_95_percent(
     assert round(signals.lower_bound(right, named), 3) == bound
 
 
-def test_co_mail_15_the_gate_reads_the_blind_set_not_the_tuned_one() -> None:
-    assert signals.ACCURACY_FILE.name == "mail_accuracy_unseen.json"
-    assert json.loads(signals.ACCURACY_FILE.read_text()) == signals.ACCURACY
+def test_co_mail_15_the_gate_reads_only_the_third_blind_set() -> None:
+    # Sets 1 and 2 shaped the rules (their misses were fixed), so they are reports only.
+    assert signals.ACCURACY_FILE.name == "mail_accuracy_gate.json"
+    source = Path(signals.__file__).read_text()
+    assert "mail_accuracy.json" not in source
+    assert "mail_accuracy_unseen" not in source
+    assert signals.load_accuracy(signals.ACCURACY_FILE) == signals.ACCURACY
+
+
+def test_co_mail_15_the_gate_file_comes_only_from_the_third_blind_set() -> None:
+    if not BLIND3_FILE.exists():
+        assert not signals.ACCURACY_FILE.exists(), "no third blind set yet: no gate file"
+        return
+    blind3 = json.loads(BLIND3_FILE.read_text())
+    written = json.loads(signals.ACCURACY_FILE.read_text())
+    assert written == measure(blind3), "out of date: run `make mail-accuracy-gate`"
+
+
+@pytest.mark.parametrize("content", [None, "", "\n", json.dumps(measure([]))])
+def test_co_mail_15_no_gate_file_or_an_empty_set_moves_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, content: str | None
+) -> None:
+    gate = tmp_path / "mail_accuracy_gate.json"
+    if content is not None:
+        gate.write_text(content)
+    monkeypatch.setattr(signals, "ACCURACY", signals.load_accuracy(gate))
+
+    for category in signals.SURE_MOVES:
+        assert not signals.tested_sure(category)
+        assert moves_on_its_own("saved", category) is None
+    shown = service.accuracy()
+    assert shown.mails == 0
+    assert [row.category for row in shown.categories] == list(signals.SURE_BOUND)
+    assert not any(row.moves_on_its_own for row in shown.categories)
 
 
 def test_co_mail_15_a_category_under_its_bound_never_moves_on_its_own(
