@@ -109,8 +109,29 @@ function GapActions({
   }
   const gap = gapOf(priority);
   if (gap === "proven" || gap === "check") return null;
-  // "Not for me": no more pushes about it here.
-  if (said === "not_for_me") return <p className="text-small text-muted">{SAID[said]}</p>;
+  // "Not for me": no more pushes about it here, and one tap takes it back (the newest choice wins).
+  if (said === "not_for_me") {
+    return (
+      <div className="flex flex-wrap items-center gap-x-4">
+        <p className="text-small text-muted">{SAID[said]}</p>
+        <button
+          type="button"
+          disabled={choose.isPending}
+          onClick={() =>
+            choose.mutate({ jobId, data: { name: priority.name, action: "learn_later" } })
+          }
+          className={action}
+        >
+          Change to learn later
+        </button>
+        {choose.isError && (
+          <span role="alert" className="text-small text-danger">
+            Could not save your choice. Try again.
+          </span>
+        )}
+      </div>
+    );
+  }
   return (
     <div className="flex flex-wrap items-center gap-x-4">
       <Link to="/evidence" className={action}>
@@ -158,12 +179,16 @@ function GapActions({
   );
 }
 
-/** "Across your 12 jobs": the must-haves you have no proof of that most of them ask for. */
+/** "Across the 12 jobs you saved or applied to": must-haves most of them ask for, unproven. */
 function TopGaps() {
   const top = useGetTopGaps();
   const data = top.data;
   if (!data || data.items.length === 0) return null;
-  const label = `Across your ${data.jobs_checked} jobs: must-haves you have no proof of yet`;
+  // The API reads at most the newest 100 saved or applied jobs; the words say which jobs.
+  const n = data.jobs_checked;
+  const jobs =
+    n >= 100 ? `your ${n} newest saved or applied jobs` : `the ${n} jobs you saved or applied to`;
+  const label = `Across ${jobs}: must-haves you have no proof of yet`;
   return (
     <div className="pt-3">
       <p className="font-medium">{label}</p>
