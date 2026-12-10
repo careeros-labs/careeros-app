@@ -29,12 +29,12 @@ import json
 import logging
 import re
 import sys
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable, Coroutine
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from time import monotonic
-from typing import get_args
+from typing import Any, get_args
 from uuid import UUID
 
 import httpx2
@@ -442,7 +442,7 @@ def main() -> None:
     review.add_argument("--state", required=True, choices=get_args(ReviewState))
     review.add_argument("--note", help="what the review found, in a few words")
     args = parser.parse_args()
-    no_arguments = {
+    run: dict[str, Callable[[], Coroutine[Any, Any, None]]] = {
         "worker": run_worker,
         "scheduler": run_scheduler,
         "relay": run_relay,
@@ -450,30 +450,20 @@ def main() -> None:
         "re-enrich": run_re_enrich,
         "encrypt-existing": run_encrypt_existing,
         "support-tickets": run_support_tickets,
+        "add-boards": lambda: run_add_boards(args.path, args.tier),
+        "find-boards": lambda: run_find_boards(args.path, args.out),
+        "load-lca": lambda: run_load_lca(args.paths, args.fiscal_year, args.force_empty),
+        "export-boards": lambda: run_export_boards(args.path),
+        "shred-key": lambda: run_shred_key(args.user_id),
+        "legal-log-export": lambda: run_legal_log_export(args.since, args.until, args.json),
+        "support-ticket": lambda: run_support_ticket(args.ticket_id),
+        "rules-review": lambda: run_rules_review(args.name, args.reviewer, args.state, args.note),
+        "support-reply": lambda: run_support_reply(
+            args.ticket_id, args.path, args.solved, mailer_for(get_settings())
+        ),
+        "add-board": lambda: run_add_board(args.url, args.company, args.tier, args.reader),
     }
-    if args.command in no_arguments:
-        asyncio.run(no_arguments[args.command]())
-    elif args.command == "add-boards":
-        asyncio.run(run_add_boards(args.path, args.tier))
-    elif args.command == "find-boards":
-        asyncio.run(run_find_boards(args.path, args.out))
-    elif args.command == "load-lca":
-        asyncio.run(run_load_lca(args.paths, args.fiscal_year, args.force_empty))
-    elif args.command == "export-boards":
-        asyncio.run(run_export_boards(args.path))
-    elif args.command == "shred-key":
-        asyncio.run(run_shred_key(args.user_id))
-    elif args.command == "legal-log-export":
-        asyncio.run(run_legal_log_export(args.since, args.until, args.json))
-    elif args.command == "support-ticket":
-        asyncio.run(run_support_ticket(args.ticket_id))
-    elif args.command == "rules-review":
-        asyncio.run(run_rules_review(args.name, args.reviewer, args.state, args.note))
-    elif args.command == "support-reply":
-        mailer = mailer_for(get_settings())
-        asyncio.run(run_support_reply(args.ticket_id, args.path, args.solved, mailer))
-    else:
-        asyncio.run(run_add_board(args.url, args.company, args.tier, args.reader))
+    asyncio.run(run[args.command]())
 
 
 if __name__ == "__main__":
