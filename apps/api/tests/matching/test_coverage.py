@@ -154,3 +154,12 @@ def test_each_clause_of_a_sentence_has_its_own_part() -> None:
     out = job_skills("Python required; AWS preferred.", [])
     assert names(out["required"]) == ["Python"]
     assert names(out["nice_to_have"]) == ["AWS"]
+
+
+def test_a_client_named_in_the_posting_is_never_a_skill() -> None:
+    # A C2C posting names who the work is for; that company is not something the person must know.
+    text = "Senior Data Engineer at Snowflake. Client: Databricks. Requirements: Python and SQL."
+    found = job_skills(text, [], "Snowflake")
+    assert [i["name"] for i in found["required"]] == ["Python", "SQL"]
+    ended = job_skills("End client - Databricks\nRequirements:\n- Spark", [], None)
+    assert [i["name"] for i in ended["required"]] == ["Spark"]
