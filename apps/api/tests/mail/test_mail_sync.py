@@ -545,6 +545,110 @@ async def test_e6_hotlist_makes_no_job_and_is_not_kept(
         assert conn.execute("SELECT count(*) FROM jobs WHERE source = 'mail'").fetchone() == (0,)
 
 
+VENDOR = "Lina Park <lina@crestline-it.example>"
+# News about an application whose subject names a role and whose text has a contract word.
+NEWS = {
+    "rejection": mail(
+        VENDOR,
+        "Java Developer - W2 contract",
+        "Hi Ravi,\nThank you for your time. Unfortunately we will not be moving forward with your"
+        " profile for this W2 role.\nLina",
+    ),
+    "offer": mail(
+        VENDOR,
+        "Data Engineer W2 position",
+        "Hi Ravi,\nGreat news! We are pleased to offer you the position at $70/hr on W2.\nLina",
+    ),
+    "confirmation": mail(
+        VENDOR,
+        "Python Developer (C2C) application",
+        "Hi Ravi,\nThank you for applying. We have received your application for the C2C"
+        " role and will review it soon.\nLina",
+    ),
+    "interview": mail(
+        VENDOR,
+        "Interview for the QA Engineer (C2C) role",
+        "Hi Ravi,\nThe client would like to invite you to an interview for the C2C role on"
+        " Tuesday at 10am ET.\nLina",
+    ),
+}
+
+
+def mail_job_count(admin_db: str) -> int:
+    with psycopg.connect(admin_db) as conn:
+        row = conn.execute("SELECT count(*) FROM jobs WHERE source = 'mail'").fetchone()
+    assert row is not None
+    return int(row[0])
+
+
+@pytest.mark.parametrize("category", list(NEWS))
+async def test_e6_news_about_an_application_is_kept_but_never_becomes_a_job(
+    app_pool: AsyncConnectionPool,
+    connected: Person,
+    gmail: FakeGmail,
+    admin_db: str,
+    category: str,
+) -> None:
+    news = NEWS[category]
+    assert jobs_from_mail(news)  # the mail-to-jobs parser alone would make a job of it
+    gmail.add(at(news, 3))
+
+    await run_sync(app_pool, gmail, connected)
+
+    assert [r["category"] for r in stored(admin_db)] == [category]
+    assert mail_job_count(admin_db) == 0
+
+
+async def test_e6_a_vendor_ad_the_rules_read_as_news_still_gives_its_job(
+    app_pool: AsyncConnectionPool, connected: Person, gmail: FakeGmail, admin_db: str
+) -> None:
+    ad = mail(
+        VENDOR,
+        "Java Developer opening",
+        "Hi,\nRole: Java Developer\nRate: $65/hr C2C\nDuration: 12 months\n"
+        "Interview: 2 rounds, video interview with the end client.",
+    )
+    gmail.add(at(ad, 3))
+
+    await run_sync(app_pool, gmail, connected)
+
+    assert [r["category"] for r in stored(admin_db)] == ["interview"]
+    assert mail_job_count(admin_db) == 1
+
+
+async def test_e6_a_vendor_ad_with_the_role_only_in_its_body_gives_one_job(
+    app_pool: AsyncConnectionPool, connected: Person, gmail: FakeGmail, admin_db: str
+) -> None:
+    ad = mail(
+        VENDOR,
+        "Immediate need on W2 - Charlotte, NC",
+        "Hi,\nWe have an urgent need for a Senior Data Engineer with our end client.\n"
+        "Rate: $70/hr W2\nDuration: 12 months\nIf interested, please share your resume.",
+    )
+    gmail.add(at(ad, 3))
+
+    await run_sync(app_pool, gmail, connected)
+
+    with signed_in_client("ravi@example.com") as client:
+        assert [card["title"] for card in mail_cards(client)] == ["Senior Data Engineer"]
+
+
+async def test_e6_a_later_rejection_in_the_thread_never_removes_the_ads_job(
+    app_pool: AsyncConnectionPool, connected: Person, gmail: FakeGmail, admin_db: str
+) -> None:
+    ad = gmail.add(at(SAME_REQUIREMENT[0], 60))
+    await run_sync(app_pool, gmail, connected)
+    assert mail_job_count(admin_db) == 1
+
+    rejection = replace(NEWS["rejection"], sender=SAME_REQUIREMENT[0].sender)
+    gmail.added, gmail.history_id = [gmail.add(at(rejection, 3), thread=f"t{ad}")], "1100"
+    await run_sync(app_pool, gmail, connected)
+
+    assert [r["category"] for r in stored(admin_db)] == ["recruiter_outreach", "rejection"]
+    with signed_in_client("ravi@example.com") as client:
+        assert [card["title"] for card in mail_cards(client)] == ["Java Developer"]
+
+
 async def test_e5_alert_digest_gives_alert_only_jobs_merged_by_link(
     app_pool: AsyncConnectionPool, connected: Person, gmail: FakeGmail, admin_db: str
 ) -> None:
