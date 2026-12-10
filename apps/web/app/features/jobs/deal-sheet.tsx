@@ -17,7 +17,7 @@ const STAFFING = new Set([
 const DAY = 86_400_000;
 
 /** A saved floor: the lowest pay per tax term and period (preferences.rate_floors). */
-type RateFloor = { amount: string; period: string; tax_term: string };
+export type RateFloor = { amount: string; period: string; tax_term: string };
 
 type Props = { job: JobCard; floors: RateFloor[]; now: Date; onClose: () => void };
 
