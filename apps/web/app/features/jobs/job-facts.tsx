@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { Link } from "react-router";
 
 import { Term } from "../../components/term";
+import { SafeLink } from "../../lib/safe-link";
 import { STAGE_LABELS } from "../../lib/stages";
 import { TAX_TERM_LABELS, WORKPLACE_LABELS } from "../../lib/job-labels";
 import { fitText, kindLabel } from "./format";
@@ -119,12 +120,42 @@ export function FactItem({
   );
 }
 
-/** Shown where the match would be when there is no fit yet (no profile preferences). */
-export function PreferencesHint() {
+/** Shown where the match would be when there is no fit: not open to you, or no preferences yet. */
+export function PreferencesHint({ job }: { job: Pick<JobCard, "open_to_you"> }) {
+  const open = job.open_to_you;
+  if (open?.state === "not_open") {
+    return (
+      <span className="text-small font-medium text-ink">
+        Not open to you:{" "}
+        {open.quote ? (
+          <>
+            “<bdi>{open.quote}</bdi>”
+          </>
+        ) : (
+          open.reason
+        )}
+      </span>
+    );
+  }
   return (
     <Link to="/me" className="text-small text-primary underline">
       Set your preferences to see how well jobs fit
     </Link>
+  );
+}
+
+const ruleDay = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" });
+
+/** CO-LEGAL-03: the rule an "open to you" answer rests on, its official page, the date the rules
+ * were written from it (not a re-check of the page), and that it is not legal advice. */
+export function EligibilityRule({ job }: { job: Pick<JobCard, "open_to_you"> }) {
+  const open = job.open_to_you;
+  if (!open) return null;
+  return (
+    <p className="text-small text-muted">
+      Rule: <SafeLink href={open.rule_link}>{open.rule}</SafeLink> (rules written{" "}
+      {ruleDay.format(new Date(open.as_of))}). {open.note}
+    </p>
   );
 }
 

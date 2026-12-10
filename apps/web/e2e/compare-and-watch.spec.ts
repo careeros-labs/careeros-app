@@ -33,6 +33,7 @@ test("Ravi watches a company and sees only its jobs", async ({ page }) => {
 
   await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Jobs" }).click();
   await expect(page.getByText("Watching: Acme Analytics").first()).toBeVisible();
+  await page.getByRole("button", { name: /^Filters/ }).click();
   await page.getByRole("button", { name: "Only watched" }).click();
   await expect(page).toHaveURL(/watched=true/);
   const rows = page.getByRole("list", { name: "Jobs" }).getByRole("link");

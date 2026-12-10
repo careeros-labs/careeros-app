@@ -5,12 +5,16 @@ import { skipWelcome } from "./welcome";
 
 test.beforeEach(({ page }) => skipWelcome(page));
 
-test("Today shows its three blocks, each saying plainly when it is empty", async ({ page }) => {
+test("Today shows its blocks, each saying plainly when it is empty", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1, name: "Today" })).toBeVisible();
-  for (const name of ["Waiting on you", "Best new jobs for you", "Coming up"]) {
+  for (const name of ["Best new jobs for you", "Coming up"]) {
     await expect(page.getByRole("region", { name })).toBeVisible();
   }
+  const brief = page.getByRole("region", { name: /needs? you/ });
+  await expect(brief).toContainText("Follow up with Apex Staffing");
+  // The demo's work status answer waits for "still true", and Today puts that first.
+  await expect(brief).toContainText("Confirm your answers are still true");
   const comingUp = page.getByRole("region", { name: "Coming up" });
   await expect(comingUp.getByText("No interviews in the next 7 days.")).toBeVisible();
   await expect(page.getByText("You're done for today.")).toHaveCount(0);

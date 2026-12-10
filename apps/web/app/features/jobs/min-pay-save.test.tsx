@@ -29,6 +29,7 @@ describe("Minimum pay and saved searches", () => {
   it("keeps the chosen unit before an amount is typed", async () => {
     searchReturns(searchPage(JOBS));
     openJobs("/jobs");
+    fireEvent.click(await screen.findByRole("button", { name: /^Filters/ }));
     fireEvent.change(await screen.findByLabelText("Pay unit"), { target: { value: "year" } });
     await waitFor(() =>
       expect((screen.getByLabelText("Pay unit") as HTMLSelectElement).value).toBe("year"),

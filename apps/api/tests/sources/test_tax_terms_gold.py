@@ -72,4 +72,4 @@ def test_co_tax_01_many_mentions_are_read_in_linear_time(unit: str) -> None:
     """Every mention once looked at its whole clause: 16k characters of "c2c " took 9 s."""
     text = (unit * (MAX_TEXT // len(unit)))[:MAX_TEXT]
     job = RawJob(source_job_id="j", url="https://example.com/j", title="Engineer", text=text)
-    assert best_cpu_seconds(lambda: to_facts(job)) < 2.0
+    assert best_cpu_seconds(lambda: to_facts(job), limit=2.0) < 2.0

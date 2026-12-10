@@ -15,8 +15,8 @@ at once while ids are left over. Paused mailboxes are skipped. A sync:
    rules sort as job mail, and replies in a thread already kept. A mail that cannot be read or
    parsed is skipped and counted (its id only). The history id moves only when no ids are left.
 No network call happens inside a database transaction, and no link in a mail is ever opened.
-The scheduler also deletes kept mail older than 90 days, for every mailbox (mail_forget_old()):
-the rows, their suggestions, and the only stored mail text (a vendor requirement's, sealed).
+Kept job mail stays until the person deletes it: the scheduler does not call forget_old (owner
+rule 9 Dec). forget_old (mail_forget_old()) deletes kept mail older than 90 days when called.
 """
 
 import logging

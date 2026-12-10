@@ -5,6 +5,7 @@ from careeros_api.mailjobs.alerts import alert_jobs, board_of
 from careeros_api.mailjobs.message import MailJob, Message
 from careeros_api.mailjobs.vendor import (
     HOTLIST,
+    ROLE_NOUN,
     is_hotlist,
     is_marketing,
     job_subject,
@@ -14,6 +15,7 @@ from careeros_api.mailjobs.vendor import (
 
 __all__ = [
     "HOTLIST",
+    "ROLE_NOUN",
     "MailJob",
     "Message",
     "is_hotlist",

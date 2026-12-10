@@ -20,6 +20,8 @@ describe("Minimum pay", () => {
     const asked = searchReturns(searchPage(JOBS));
     openJobs("/jobs");
 
+    // The amount box lives under Filters; the top row has "Above my floor".
+    fireEvent.click(await screen.findByRole("button", { name: /^Filters/ }));
     fireEvent.click(await screen.findByRole("button", { name: "My floor $65/hr" }));
     await waitFor(() => expect(asked.at(-1)?.get("min_rate")).toBe("65"));
     expect(asked.at(-1)?.get("min_rate_unit")).toBeNull();

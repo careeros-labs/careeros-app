@@ -24,10 +24,12 @@ from careeros_api.calls.router import router as calls_router
 from careeros_api.career_paths.router import router as career_paths_router
 from careeros_api.channels.router import router as channels_router
 from careeros_api.contacts.router import router as contacts_router
+from careeros_api.editwatch.router import router as posting_changes_router
 from careeros_api.events.router import router as events_router
 from careeros_api.evidence.case_studies_router import router as case_studies_router
 from careeros_api.evidence.router import router as evidence_router
 from careeros_api.export.router import router as export_router
+from careeros_api.fill_map.router import router as fill_map_router
 from careeros_api.followups.router import router as followups_router
 from careeros_api.identity.google import KeyCache
 from careeros_api.identity.oauth_router import router as oauth_router
@@ -47,6 +49,7 @@ from careeros_api.offers.invoice_router import router as invoices_router
 from careeros_api.offers.router import contracts_router, offers_router, reminders_router
 from careeros_api.offers.router import router as rates_router
 from careeros_api.offers.timesheet_router import router as timesheets_router
+from careeros_api.openingorigin.router import router as opening_origin_router
 from careeros_api.paste.router import router as paste_router
 from careeros_api.plan.router import router as plan_router
 from careeros_api.platform import crypto, errors, legal_log
@@ -208,6 +211,7 @@ def create_app(
     app.include_router(case_studies_router, responses=errors.COUNTED)
     app.include_router(status_router, responses=errors.COUNTED)
     app.include_router(receipts_router, responses=errors.COUNTED)
+    app.include_router(posting_changes_router, responses=errors.COUNTED)
     app.include_router(story_check_router, responses=errors.COUNTED)
     app.include_router(channels_router, responses=errors.COUNTED)
     app.include_router(bench_router, responses=errors.COUNTED)
@@ -216,11 +220,13 @@ def create_app(
     app.include_router(briefs_router, responses=errors.COUNTED)
     app.include_router(signals_router, responses=errors.COUNTED)
     app.include_router(rubric_router, responses=errors.COUNTED)
+    app.include_router(opening_origin_router, responses=errors.COUNTED)
     app.include_router(career_paths_router, responses=errors.COUNTED)
     app.include_router(support_router, responses=errors.COUNTED)
     app.include_router(bridge_work_router, responses=errors.COUNTED)
     app.include_router(linkedin_router, responses=errors.COUNTED)
     app.include_router(live_router, responses=errors.COUNTED)
+    app.include_router(fill_map_router, responses=errors.COUNTED)
     app.add_middleware(SecurityHeaders, env=settings.env, web_dir=settings.web_dir)
     if settings.web_dir is not None:
         mount_web(app, settings.web_dir)
