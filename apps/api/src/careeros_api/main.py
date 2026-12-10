@@ -26,6 +26,7 @@ from careeros_api.identity.oauth_router import router as oauth_router
 from careeros_api.identity.router import router as identity_router
 from careeros_api.insights.router import router as insights_router
 from careeros_api.interviews.router import router as interviews_router
+from careeros_api.jobs.excludes_router import router as excludes_router
 from careeros_api.jobs.router import router as jobs_router
 from careeros_api.jobs.saved.router import router as saved_searches_router
 from careeros_api.linkedin.router import router as linkedin_router
@@ -175,6 +176,7 @@ def create_app(
     app.include_router(status_router, responses=errors.COUNTED)
     app.include_router(receipts_router, responses=errors.COUNTED)
     app.include_router(channels_router, responses=errors.COUNTED)
+    app.include_router(excludes_router, responses=errors.COUNTED)
     app.include_router(briefs_router, responses=errors.COUNTED)
     app.include_router(career_paths_router, responses=errors.COUNTED)
     app.include_router(linkedin_router, responses=errors.COUNTED)

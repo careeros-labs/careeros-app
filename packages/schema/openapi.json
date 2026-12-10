@@ -3424,6 +3424,82 @@
         "title": "EvidencePatch",
         "type": "object"
       },
+      "ExcludeIn": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "company",
+              "keyword"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "value": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "value"
+        ],
+        "title": "ExcludeIn",
+        "type": "object"
+      },
+      "ExcludeListOut": {
+        "properties": {
+          "items": {
+            "description": "Companies first, then words, oldest first",
+            "items": {
+              "$ref": "#/components/schemas/ExcludeOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "ExcludeListOut",
+        "type": "object"
+      },
+      "ExcludeOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "company",
+              "keyword"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "value",
+          "created_at"
+        ],
+        "title": "ExcludeOut",
+        "type": "object"
+      },
       "ExportControlFact": {
         "properties": {
           "confidence": {
@@ -19362,6 +19438,66 @@
             }
           },
           {
+            "description": "The job says it sponsors visas",
+            "in": "query",
+            "name": "sponsors_visa",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "The job says it sponsors visas",
+              "title": "Sponsors Visa",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "The job states no citizenship requirement",
+            "in": "query",
+            "name": "no_citizenship_required",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "The job states no citizenship requirement",
+              "title": "No Citizenship Required",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Hide jobs posted by staffing agencies and vendors",
+            "in": "query",
+            "name": "hide_staffing",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Hide jobs posted by staffing agencies and vendors",
+              "title": "Hide Staffing",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Hide likely ghost jobs (talent pools, general applications)",
+            "in": "query",
+            "name": "hide_ghost",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Hide likely ghost jobs (talent pools, general applications)",
+              "title": "Hide Ghost",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Hide jobs you already applied to",
+            "in": "query",
+            "name": "hide_applied",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Hide jobs you already applied to",
+              "title": "Hide Applied",
+              "type": "boolean"
+            }
+          },
+          {
             "in": "query",
             "name": "limit",
             "required": false,
@@ -27382,6 +27518,258 @@
         "summary": "Update Saved Search",
         "tags": [
           "saved-searches"
+        ]
+      }
+    },
+    "/api/v1/search-excludes": {
+      "get": {
+        "description": "Companies and words you never want to see in search.",
+        "operationId": "listSearchExcludes",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExcludeListOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "List Excludes",
+        "tags": [
+          "jobs"
+        ]
+      },
+      "post": {
+        "description": "201 new, 200 when the same company or word (any capitals) is already on your list.",
+        "operationId": "addSearchExclude",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExcludeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExcludeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Add Exclude",
+        "tags": [
+          "jobs"
+        ]
+      }
+    },
+    "/api/v1/search-excludes/{exclude_id}": {
+      "delete": {
+        "operationId": "deleteSearchExclude",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "exclude_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Exclude Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Delete Exclude",
+        "tags": [
+          "jobs"
         ]
       }
     },

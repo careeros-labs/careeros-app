@@ -1,5 +1,6 @@
 """Job search and job detail for a signed-in user."""
 
+from dataclasses import replace
 from datetime import UTC, datetime
 from typing import Any, Literal, get_args
 from uuid import UUID
@@ -8,7 +9,7 @@ from psycopg_pool import AsyncConnectionPool
 
 from careeros_api.applications import MyApplication, my_applications
 from careeros_api.identity import Principal
-from careeros_api.jobs import capture, repo
+from careeros_api.jobs import capture, excludes, repo
 from careeros_api.jobs.repo import JobFilters
 from careeros_api.jobs.schemas import (
     SAME_OPENING_CAP,
@@ -68,6 +69,8 @@ async def search(
 ) -> JobSearchOut:
     after = read_cursor(cursor) if cursor else None
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        companies, words = await excludes.lists(conn, who)
+        filters = replace(filters, exclude_companies=companies, exclude_words=words)
         rows, total = await repo.search_jobs(conn, filters, after, limit + 1)
         page = rows[:limit]
         mine = await my_applications(conn, who.workspace_id, [row["id"] for row in page])

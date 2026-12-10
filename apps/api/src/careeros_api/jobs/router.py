@@ -68,6 +68,17 @@ async def search_jobs(
     include_passed: Annotated[
         bool, Query(description="Also jobs you passed (said are not for you)")
     ] = False,
+    sponsors_visa: Annotated[bool, Query(description="The job says it sponsors visas")] = False,
+    no_citizenship_required: Annotated[
+        bool, Query(description="The job states no citizenship requirement")
+    ] = False,
+    hide_staffing: Annotated[
+        bool, Query(description="Hide jobs posted by staffing agencies and vendors")
+    ] = False,
+    hide_ghost: Annotated[
+        bool, Query(description="Hide likely ghost jobs (talent pools, general applications)")
+    ] = False,
+    hide_applied: Annotated[bool, Query(description="Hide jobs you already applied to")] = False,
     limit: Annotated[int, Query(ge=1, le=100)] = 25,
     cursor: Annotated[str | None, Query(max_length=300)] = None,
 ) -> JobSearchOut:
@@ -80,6 +91,11 @@ async def search_jobs(
         level=tuple(level or ()),
         posted_within_days=int(posted_within) if posted_within else None,
         include_passed=include_passed,
+        sponsors_visa=sponsors_visa,
+        no_citizenship_required=no_citizenship_required,
+        hide_staffing=hide_staffing,
+        hide_ghost=hide_ghost,
+        hide_applied=hide_applied,
     )
     return await service.search(_pool(request), request.app.state.kek, who, filters, cursor, limit)
 
