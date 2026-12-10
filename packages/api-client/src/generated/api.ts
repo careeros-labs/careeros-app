@@ -2714,13 +2714,14 @@ export interface JobRubricOut {
 }
 
 export interface JobSearchOut {
+  /** Jobs that match, counted up to 1,000: 1,000 means that many or more. */
   approx_total: number;
   items: JobCard[];
   next_cursor: string | null;
 }
 
 export interface JobsVisitOut {
-  /** Open jobs first seen after `since` (passed jobs left out). */
+  /** Open jobs first seen after `since` (passed jobs left out), counted up to 1,000: 1,000 means that many or more. */
   count: number;
   /** When you last looked at the jobs list before this visit; jobs first seen later are new. Null on a first visit. */
   since: string | null;
@@ -5404,7 +5405,7 @@ export type SearchJobsParams = {
   hide_applied?: boolean;
   /** last_visit: only jobs first seen after you last looked at the jobs list before this visit (the `since` of visitJobs); none on a first visit. */
   since?: 'last_visit' | null;
-  /** newest (the default): newest first. quality: best job quality first (JobCard.quality.score), then newest; a page link from one sort does not work in the other. */
+  /** newest (the default): newest first. quality: best job quality first (JobCard.quality.score), then newest, among the newest 1,000 jobs that match; a page link from one sort does not work in the other. */
   sort?: SearchJobsSort;
   /**
    * @minimum 1
