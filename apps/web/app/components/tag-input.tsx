@@ -29,16 +29,14 @@ export function TagInput({ label, addLabel, values, max, error, onChange }: TagI
       {values.length > 0 && (
         <ul className="flex flex-wrap gap-1.5">
           {values.map((value) => (
-            <li
-              key={value}
-              className="inline-flex items-center gap-1 rounded-full bg-primary-soft py-0.5 pr-1 pl-3"
-            >
+            <li key={value} className="inline-flex items-center rounded-full bg-primary-soft pl-3">
               <bdi>{value}</bdi>
               <button
                 type="button"
                 aria-label={`Remove ${value}`}
                 onClick={() => onChange(values.filter((v) => v !== value))}
-                className="grid size-6 place-items-center rounded-full hover:bg-soft"
+                // A 44 px hit area; the drawn × stays small in its middle.
+                className="grid size-11 place-items-center rounded-full hover:bg-soft"
               >
                 <span aria-hidden="true">×</span>
               </button>

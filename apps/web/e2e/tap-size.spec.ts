@@ -21,12 +21,14 @@ async function tooSmall(page: Page): Promise<string[]> {
           : el;
       const box = target.getBoundingClientRect();
       if (box.width <= 1 || box.height <= 1) continue; // not shown (sr-only or hidden)
+      // A link with other words around it is the WCAG inline exception; a link alone is not.
+      const around = el.parentElement?.textContent?.trim() ?? "";
       if (
         el.tagName === "A" &&
-        el.closest("p, li, dd") &&
-        getComputedStyle(el).display === "inline"
+        getComputedStyle(el).display === "inline" &&
+        around !== el.textContent?.trim()
       )
-        continue; // a link inside a sentence
+        continue;
       if (box.height < 44) {
         const label =
           (el as HTMLInputElement).labels?.[0]?.textContent ??
@@ -49,6 +51,12 @@ for (const path of ["/me", "/settings"]) {
     await page.goto(path);
     await expect(page.locator("main h1")).toBeAttached();
     await page.waitForLoadState("networkidle");
+    if (path === "/me") {
+      // One tag, so its remove button is measured too.
+      await page.getByRole("textbox", { name: "Add a job title" }).fill("Data Engineer");
+      await page.getByRole("button", { name: "Add to Job titles" }).click();
+      await expect(page.getByRole("button", { name: "Remove Data Engineer" })).toBeVisible();
+    }
     expect(await tooSmall(page)).toEqual([]);
   });
 }
