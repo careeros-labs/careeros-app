@@ -177,6 +177,17 @@ def test_is_public(address: str, public: bool) -> None:
     assert is_public(address) is public
 
 
+@pytest.mark.parametrize("kind", ["application/gzip", "application/x-gzip"])
+async def test_a_gzipped_file_is_readable(kind: str) -> None:
+    packed = httpx2.Response(200, content=b"\x1f\x8b...", headers={"content-type": kind})
+    fetched = await safe_fetch(
+        FakeWeb({"/sitemap.xml.gz": packed}).client(),
+        "https://jobs.example.com/sitemap.xml.gz",
+        resolver=FakeDns({"jobs.example.com": [PUBLIC_IP]}),
+    )
+    assert fetched.body == b"\x1f\x8b..."
+
+
 async def test_error_answers_come_back_with_their_status_and_retry_after() -> None:
     busy = httpx2.Response(429, text="<h1>slow down</h1>", headers={"retry-after": "120"})
     fetched = await safe_fetch(
