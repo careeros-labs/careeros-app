@@ -128,7 +128,12 @@ _FEE = _Signal(
     "Asks you to pay a fee to get or start the job. Real employers do not charge you.",
     re.compile(
         r"\b(?:training|application|registration|processing|onboarding|enrol+ment|certification"
-        r"|starter kit|background[- ]check|admin)\s+(?:fees?|costs?|charges?|deposits?)\b"
+        r"|starter kit|background[- ]check|admin|marketing|placement)\s+(?:fees?|costs?|charges?"
+        r"|deposits?)\b"
+        # A share of your pay to the recruiter (CO-TRUST-03): "you pay us 10% of your salary".
+        r"|\b(?:pay|deduct|charge|share|give|keep|take)\w*\b[^.]{0,30}?\b\d{1,2}\s?%\s+of\s+"
+        r"(?:your\s+)?(?:first\s+|monthly\s+|annual\s+)?(?:(?:month|year)'?s?\s+)?"
+        r"(?:salary|pay|wages|earnings|income)\b"
         r"|\bpay (?:a |the |an )?(?:small |one[- ]time |refundable )?(?:fee|deposit)\b"
         r"|\bfee of \$"
         r"|\b(?:visa|sponsorship|h-?1b|uscis|immigration|green card|petition|filing|attorney"
