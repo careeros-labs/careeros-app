@@ -130,6 +130,11 @@ class ResumeDateCheck(BaseModel):
     message: str
 
 
+class ResumeDateChecksOut(BaseModel):
+    items: list[ResumeDateCheck] = Field(description="At most 20, in resume order then pairs")
+    more: int = Field(description="Notes left out after the first 20")
+
+
 class ResumeLine(BaseModel):
     n: int
     text: str

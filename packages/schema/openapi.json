@@ -13138,6 +13138,29 @@
         "title": "ResumeDateCheck",
         "type": "object"
       },
+      "ResumeDateChecksOut": {
+        "properties": {
+          "items": {
+            "description": "At most 20, in resume order then pairs",
+            "items": {
+              "$ref": "#/components/schemas/ResumeDateCheck"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "more": {
+            "description": "Notes left out after the first 20",
+            "title": "More",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "more"
+        ],
+        "title": "ResumeDateChecksOut",
+        "type": "object"
+      },
       "ResumeEngagementOut": {
         "description": "One experience entry's contractor fields, read by rules from its lines (CO-PARSE-02). A\ndraft: the person confirms or fixes each value; null = the resume does not say it for sure.\nThe employer of record is only read where the resume names one, never guessed from a vendor.",
         "properties": {
@@ -37721,11 +37744,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/ResumeDateCheck"
-                  },
-                  "title": "Response Listresumedatechecks",
-                  "type": "array"
+                  "$ref": "#/components/schemas/ResumeDateChecksOut"
                 }
               }
             },

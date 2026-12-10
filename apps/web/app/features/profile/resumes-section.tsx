@@ -49,7 +49,7 @@ function Warnings({ title, items }: { title: string; items: ResumeWarning[] }) {
 }
 
 // CO-PARSE-04: notes, not errors. Overlaps and breaks are often right, so the tone stays calm.
-function DateChecks({ items }: { items: ResumeDateCheck[] }) {
+function DateChecks({ items, more }: { items: ResumeDateCheck[]; more: number }) {
   if (items.length === 0) return null;
   return (
     <div className="flex flex-col gap-1 text-small">
@@ -64,6 +64,7 @@ function DateChecks({ items }: { items: ResumeDateCheck[] }) {
           </li>
         ))}
       </ul>
+      {more > 0 && <p className="text-muted">And {more} more like these.</p>}
     </div>
   );
 }
@@ -122,7 +123,7 @@ export function ResumesSection() {
   const openId = url.get("resume");
   const resumes = useListResumes();
   const warnings = useListResumeWarnings().data ?? [];
-  const dateChecks = useListResumeDateChecks().data ?? [];
+  const dateChecks = useListResumeDateChecks().data ?? { items: [], more: 0 };
   const [message, setMessage] = useState("");
   const upload = useUploadResume({
     mutation: {
@@ -222,7 +223,7 @@ export function ResumesSection() {
         </ul>
       )}
       <Warnings title={DATES} items={warnings.filter((w) => w.kind === "dates_differ")} />
-      <DateChecks items={dateChecks} />
+      <DateChecks items={dateChecks.items} more={dateChecks.more} />
     </section>
   );
 }

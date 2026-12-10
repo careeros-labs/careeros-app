@@ -4630,6 +4630,13 @@ export interface ResumeDateCheck {
   message: string;
 }
 
+export interface ResumeDateChecksOut {
+  /** At most 20, in resume order then pairs */
+  items: ResumeDateCheck[];
+  /** Notes left out after the first 20 */
+  more: number;
+}
+
 /**
  * One experience entry's contractor fields, read by rules from its lines (CO-PARSE-02). A
  * draft: the person confirms or fixes each value; null = the resume does not say it for sure.
@@ -25015,9 +25022,9 @@ export const getListResumeDateChecksUrl = () => {
  * dates as written; only notes for the person, nothing is changed or sent.
  * @summary List Resume Date Checks
  */
-export const listResumeDateChecks = async ( options?: Parameters<typeof apiFetch>[1]): Promise<ResumeDateCheck[]> => {
+export const listResumeDateChecks = async ( options?: Parameters<typeof apiFetch>[1]): Promise<ResumeDateChecksOut> => {
 
-  return apiFetch<ResumeDateCheck[]>(getListResumeDateChecksUrl(),
+  return apiFetch<ResumeDateChecksOut>(getListResumeDateChecksUrl(),
   {
     ...options,
     method: 'GET'

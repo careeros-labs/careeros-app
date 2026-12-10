@@ -7,7 +7,7 @@ Overlaps and gaps are normal in many careers (contracts overlap, people take tim
 from datetime import date
 from uuid import uuid7
 
-from careeros_api.profile.honesty import GAP_MONTHS, date_checks
+from careeros_api.profile.honesty import GAP_MONTHS, MAX_NOTES, checked, date_checks
 from tests.conftest import World
 from tests.support.client import signed_in_client
 from tests.support.files import pdf_with_lines
@@ -106,4 +106,54 @@ def test_co_parse_04_the_newest_resume_is_checked_through_the_api(world: World) 
         assert made.status_code == 201, made.text
         answer = client.get("/api/v1/resumes/date-checks")
     assert answer.status_code == 200, answer.text
-    assert [c["kind"] for c in answer.json()] == ["end_before_start"]
+    assert [c["kind"] for c in answer.json()["items"]] == ["end_before_start"]
+
+
+def test_co_parse_04_a_month_above_12_is_read_as_no_month_never_a_crash() -> None:
+    lines = ["Experience", "Data Engineer, Example Corp, 01/2022 - 13/2020"]
+    assert kinds(lines) == ["end_before_start", "no_month"]
+
+
+def test_co_parse_04_education_and_certificates_are_not_jobs() -> None:
+    lines = [
+        "Experience",
+        "Data Engineer, Example Retail, Mar 2022 - Present",
+        "Education",
+        "MS Computer Science, Example University, 2016 - 2018",
+        "BS Computer Science, Example College, 2010 - 2014",
+        "Certifications",
+        "AWS Certified Developer, 2021",
+    ]
+    assert kinds(lines) == []
+
+
+def test_co_parse_04_an_offer_starting_later_is_only_future() -> None:
+    lines = ["Experience", "Data Engineer, Example Retail, Jan 2027 - Present"]
+    assert kinds(lines) == ["future"]
+
+
+def test_co_parse_04_till_date_means_present_and_a_repeated_job_does_not_overlap_itself() -> None:
+    lines = [
+        "Experience",
+        "Data Engineer, Example Retail, Jan 2021 - Till date",
+        "Data Engineer, Example Retail, Jan 2021 - Till date",
+    ]
+    assert kinds(lines) == []
+
+
+def test_co_parse_04_many_jobs_give_at_most_max_notes_and_the_rest_is_counted() -> None:
+    jobs = [f"Engineer {n}, Example Corp {n}, Jan 2020 - Dec 2021" for n in range(40)]
+    found = checked(["Experience", *jobs], TODAY)
+    assert len(found.items) == MAX_NOTES
+    assert found.more > 0
+
+
+def test_co_parse_04_date_checks_need_a_session_and_are_the_persons_own(world: World) -> None:
+    with signed_in_client(f"meera.{uuid7().hex[-8:]}@example.com") as other:
+        answer = other.get("/api/v1/resumes/date-checks")
+    assert answer.status_code == 200, answer.text
+    assert answer.json() == {"items": [], "more": 0}  # no upload of her own: nothing of anyone else
+    with signed_in_client(f"ravi.{uuid7().hex[-8:]}@example.com") as client:
+        client.cookies.clear()
+        signed_out = client.get("/api/v1/resumes/date-checks")
+    assert signed_out.status_code == 401

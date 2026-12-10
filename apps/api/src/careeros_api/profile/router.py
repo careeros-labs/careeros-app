@@ -27,7 +27,7 @@ from careeros_api.profile.schemas import (
     Preferences,
     ProfileIn,
     ProfileOut,
-    ResumeDateCheck,
+    ResumeDateChecksOut,
     ResumeEngagementOut,
     ResumeEngagementsOut,
     ResumeLinesOut,
@@ -199,7 +199,7 @@ async def list_resume_warnings(request: Request, who: Reader) -> list[ResumeWarn
 
 
 @router.get("/resumes/date-checks", operation_id="listResumeDateChecks")
-async def list_resume_date_checks(request: Request, who: Reader) -> list[ResumeDateCheck]:
+async def list_resume_date_checks(request: Request, who: Reader) -> ResumeDateChecksOut:
     """Job dates on the newest upload worth a second look: an end before its start, a date after
     this month, years with no month, jobs that overlap, and long breaks. Read by code from the
     dates as written; only notes for the person, nothing is changed or sent."""
