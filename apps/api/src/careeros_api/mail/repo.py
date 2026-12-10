@@ -398,6 +398,15 @@ async def _job(conn: AsyncConnection, who: Scope, job: MailJob) -> UUID:
     key = job.job.source_job_id
     found = await jobs_repo.captured_job(conn, who.workspace_id, key, MAIL_SOURCE)
     if found is not None:
+        if job.kind == "job_alert" and job.arrived_at >= datetime.now(UTC) - OLD_MAIL_JOB:
+            # Read oldest first, so an old alert may have closed this job by age (no page read:
+            # page_tries 0); a recent alert for the same link shows it is live, so reopen it.
+            await conn.execute(
+                "UPDATE jobs SET status = 'active', page_state = NULL, page_next_at = NULL"
+                " WHERE id = %s AND owner_workspace_id = %s AND source = %s"
+                " AND status = 'expired' AND page_state = 'gone' AND page_tries = 0",
+                (found, who.workspace_id, MAIL_SOURCE),
+            )
         return found
     facts = dict(job.facts)
     if job.company:

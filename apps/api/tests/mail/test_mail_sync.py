@@ -1502,3 +1502,34 @@ async def test_co_mail_jobs_from_old_alert_mail_are_closed_and_their_pages_never
     assert [s for s, _ in found].count("active") == 2  # both vendor jobs (old ones just sort low)
     assert [p for s, p in found if s == "expired" and p] == ["gone"] * 3  # old alert jobs
     assert due == (0,)
+
+
+async def test_co_mail_a_recent_alert_reopens_a_job_an_older_alert_closed_by_age(
+    app_pool: AsyncConnectionPool, connected: Person, gmail: FakeGmail, admin_db: str
+) -> None:
+    rows_ = rows(3)
+    alert = Message("LinkedIn <jobalerts-noreply@linkedin.com>", "3 jobs", T, html=linkedin(rows_))
+    gmail.add(alert, received=datetime.now(UTC) - timedelta(days=60))
+    await run_sync(app_pool, gmail, connected)
+    with psycopg.connect(admin_db) as conn:
+        assert conn.execute(
+            "SELECT count(*) FROM jobs WHERE source = 'mail' AND status = 'expired'"
+        ).fetchone() == (3,)
+
+    gmail.add(alert, received=datetime.now(UTC) - timedelta(days=10))  # the same links, later
+    await press_backfill_and_run(app_pool, connected, gmail)
+
+    with psycopg.connect(admin_db) as conn:
+        assert (
+            conn.execute(
+                "SELECT status, page_state FROM jobs WHERE source = 'mail' ORDER BY id"
+            ).fetchall()
+            == [("active", None)] * 3
+        )
+
+
+async def press_backfill_and_run(
+    app_pool: AsyncConnectionPool, who: Person, gmail: FakeGmail
+) -> None:
+    assert press("/api/v1/mail/backfill") == 202
+    await run_sync(app_pool, gmail, who)
