@@ -16,9 +16,12 @@ from careeros_api.applications import mark_applied
 from careeros_api.autopilot import repo
 from careeros_api.autopilot.policy import blocked, eligible, first_step, pick
 from careeros_api.autopilot.schemas import (
+    ApplyMetricsOut,
+    ApplyMetricsRow,
     AutopilotSettingsIn,
     AutopilotSettingsOut,
     PrepareOut,
+    ReasonCode,
     RunCounts,
     RunJobOut,
     RunListOut,
@@ -209,8 +212,8 @@ async def _add_runs(
         by_company=Counter(h["company"] or "" for h in counted),
     )
     new = [(card, *first_step(card, facts[card.id])) for card in picked]
-    new += [(card, "skipped", why) for card in cards if (why := blocked(card)) is not None]
-    for card, state, reason in new:
+    new += [(card, "skipped", *why) for card in cards if (why := blocked(card)) is not None]
+    for card, state, code, reason in new:
         await repo.add_run(
             conn,
             {
@@ -219,6 +222,7 @@ async def _add_runs(
                 "job_id": card.id,
                 "state": state,
                 "reason": reason,
+                "code": code,
                 "key": key,
             },
         )
@@ -270,4 +274,42 @@ def _run(row: dict[str, Any]) -> RunOut:
         version=row["version"],
         created_at=row["created_at"],
         updated_at=row["updated_at"],
+    )
+
+
+AUTO_SUBMITS = "No automatic submits yet."
+NOT_COUNTED = ["duplicate postings left out by Prepare"]
+SAFETY: tuple[ReasonCode, ...] = ("possible_scam", "hidden_company")
+NEEDS_YOU: tuple[ReasonCode, ...] = ("no_apply_link", "legal_question")
+RATE_FROM = 10  # a rate on fewer submitted runs says more about luck than the job source
+
+
+async def apply_metrics(pool: AsyncConnectionPool, who: Principal, days: int) -> ApplyMetricsOut:
+    """CO-AUTO-18 for supervised runs, per day and job source. Counts carry their denominator."""
+    since = datetime.now(UTC) - timedelta(days=days)
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        runs = await repo.metric_runs(conn, who.workspace_id, who.user_id, since)
+    groups: dict[tuple[date, str], list[dict[str, Any]]] = {}
+    for run in runs:
+        groups.setdefault((run["day"], run["source"]), []).append(run)
+    rows = [_metrics_row(day, source, group) for (day, source), group in groups.items()]
+    rows.sort(key=lambda row: (-row.day.toordinal(), row.source))
+    return ApplyMetricsOut(days=days, rows=rows, auto_submits=AUTO_SUBMITS, not_counted=NOT_COUNTED)
+
+
+def _metrics_row(day: date, source: str, runs: list[dict[str, Any]]) -> ApplyMetricsRow:
+    codes = Counter(run["reason_code"] for run in runs)
+    submitted = sum(run["state"] == "submitted" for run in runs)
+    confirmed = sum(bool(run["confirmed"]) for run in runs)
+    return ApplyMetricsRow(
+        day=day,
+        source=source,
+        prepared=len(runs),
+        submitted=submitted,
+        confirmed=confirmed,
+        confirmed_text=f"{confirmed} of {submitted} confirmed",
+        confirmation_rate=round(confirmed / submitted, 2) if submitted >= RATE_FROM else None,
+        needs_you={code: codes[code] for code in NEEDS_YOU if codes[code]},
+        skipped_for_safety={code: codes[code] for code in SAFETY if codes[code]},
+        unknown_reason=codes["unknown"],
     )

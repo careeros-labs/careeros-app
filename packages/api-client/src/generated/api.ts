@@ -383,6 +383,36 @@ export interface ApplyAtSourceOut {
   title: string;
 }
 
+export interface ApplyMetricsRow {
+  /** confirmed / submitted, from 10 submitted */
+  confirmation_rate: number | null;
+  /** Submitted, with a confirmation mail or a confirmation you pasted */
+  confirmed: number;
+  /** e.g. "2 of 3 confirmed" */
+  confirmed_text: string;
+  /** The day Prepare made the runs (UTC) */
+  day: string;
+  /** Runs that needed you, by reason */
+  needs_you: Partial<Record<'ready' | 'no_apply_link' | 'legal_question' | 'possible_scam' | 'hidden_company' | 'unknown', number>>;
+  prepared: number;
+  skipped_for_safety: Partial<Record<'ready' | 'no_apply_link' | 'legal_question' | 'possible_scam' | 'hidden_company' | 'unknown', number>>;
+  /** Where the job came from: the ATS or board, e.g. lever */
+  source: string;
+  /** Marked submitted by you */
+  submitted: number;
+  /** Runs from before reasons were kept */
+  unknown_reason: number;
+}
+
+export interface ApplyMetricsOut {
+  auto_submits: string;
+  days: number;
+  /** What these numbers do not include yet */
+  not_counted: string[];
+  /** Newest day first, then by source */
+  rows: ApplyMetricsRow[];
+}
+
 export type AskedBeforeRoundType = typeof AskedBeforeRoundType[keyof typeof AskedBeforeRoundType];
 
 
@@ -6535,6 +6565,14 @@ export const ListApplicationsSort = {
   changed_asc: 'changed_asc',
 } as const;
 
+export type GetAutopilotApplyMetricsParams = {
+  /**
+   * @minimum 1
+   * @maximum 90
+   */
+  days?: number;
+};
+
 export type ListAutopilotRunsParams = {
   state?: ListAutopilotRunsState;
   cursor?: string | null;
@@ -10343,6 +10381,142 @@ export function useGetAuthOptions<TData = Awaited<ReturnType<typeof getAuthOptio
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetAuthOptionsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetAutopilotApplyMetricsUrl = (params?: GetAutopilotApplyMetricsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/autopilot/metrics?${stringifiedParams}` : `/api/v1/autopilot/metrics`
+}
+
+/**
+ * Your supervised runs of the last `days` days, per day and job source: prepared, needed you
+ * (by reason), skipped for your safety (by reason), marked submitted, and confirmed (a
+ * confirmation mail or one you pasted). Counts carry their denominator; confirmation_rate only
+ * from 10 submitted. There are no automatic submits yet, so nothing compares them.
+ * @summary Apply Metrics
+ */
+export const getAutopilotApplyMetrics = async (params?: GetAutopilotApplyMetricsParams, options?: Parameters<typeof apiFetch>[1]): Promise<ApplyMetricsOut> => {
+
+  return apiFetch<ApplyMetricsOut>(getGetAutopilotApplyMetricsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAutopilotApplyMetricsQueryKey = (params?: GetAutopilotApplyMetricsParams,) => {
+    return [
+    `/api/v1/autopilot/metrics`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetAutopilotApplyMetricsQueryOptions = <TData = Awaited<ReturnType<typeof getAutopilotApplyMetrics>>, TError = ErrorOut>(params?: GetAutopilotApplyMetricsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAutopilotApplyMetrics>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAutopilotApplyMetricsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAutopilotApplyMetrics>>> = ({ signal }) => getAutopilotApplyMetrics(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAutopilotApplyMetrics>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAutopilotApplyMetricsQueryResult = NonNullable<Awaited<ReturnType<typeof getAutopilotApplyMetrics>>>
+export type GetAutopilotApplyMetricsQueryError = ErrorOut
+
+
+/**
+ * Your supervised runs of the last `days` days, per day and job source: prepared, needed you
+ * (by reason), skipped for your safety (by reason), marked submitted, and confirmed (a
+ * confirmation mail or one you pasted). Counts carry their denominator; confirmation_rate only
+ * from 10 submitted. There are no automatic submits yet, so nothing compares them.
+ * @summary Apply Metrics
+ */
+export function useGetAutopilotApplyMetrics<TData = Awaited<ReturnType<typeof getAutopilotApplyMetrics>>, TError = ErrorOut>(
+ params: undefined |  GetAutopilotApplyMetricsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAutopilotApplyMetrics>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAutopilotApplyMetrics>>,
+          TError,
+          Awaited<ReturnType<typeof getAutopilotApplyMetrics>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Your supervised runs of the last `days` days, per day and job source: prepared, needed you
+ * (by reason), skipped for your safety (by reason), marked submitted, and confirmed (a
+ * confirmation mail or one you pasted). Counts carry their denominator; confirmation_rate only
+ * from 10 submitted. There are no automatic submits yet, so nothing compares them.
+ * @summary Apply Metrics
+ */
+export function useGetAutopilotApplyMetrics<TData = Awaited<ReturnType<typeof getAutopilotApplyMetrics>>, TError = ErrorOut>(
+ params?: GetAutopilotApplyMetricsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAutopilotApplyMetrics>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAutopilotApplyMetrics>>,
+          TError,
+          Awaited<ReturnType<typeof getAutopilotApplyMetrics>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Your supervised runs of the last `days` days, per day and job source: prepared, needed you
+ * (by reason), skipped for your safety (by reason), marked submitted, and confirmed (a
+ * confirmation mail or one you pasted). Counts carry their denominator; confirmation_rate only
+ * from 10 submitted. There are no automatic submits yet, so nothing compares them.
+ * @summary Apply Metrics
+ */
+export function useGetAutopilotApplyMetrics<TData = Awaited<ReturnType<typeof getAutopilotApplyMetrics>>, TError = ErrorOut>(
+ params?: GetAutopilotApplyMetricsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAutopilotApplyMetrics>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Your supervised runs of the last `days` days, per day and job source: prepared, needed you
+ * (by reason), skipped for your safety (by reason), marked submitted, and confirmed (a
+ * confirmation mail or one you pasted). Counts carry their denominator; confirmation_rate only
+ * from 10 submitted. There are no automatic submits yet, so nothing compares them.
+ * @summary Apply Metrics
+ */
+export function useGetAutopilotApplyMetrics<TData = Awaited<ReturnType<typeof getAutopilotApplyMetrics>>, TError = ErrorOut>(
+ params?: GetAutopilotApplyMetricsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAutopilotApplyMetrics>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAutopilotApplyMetricsQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

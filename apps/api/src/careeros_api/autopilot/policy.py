@@ -9,7 +9,7 @@ from collections import Counter
 from datetime import datetime, timedelta
 from typing import Any, Literal
 
-from careeros_api.autopilot.schemas import AutopilotSettingsIn, RunState
+from careeros_api.autopilot.schemas import AutopilotSettingsIn, ReasonCode, RunState
 from careeros_api.jobs.schemas import JobCard
 
 Level = Literal["observe", "prepare", "approval", "never"]
@@ -67,16 +67,18 @@ def eligible(card: JobCard, settings: AutopilotSettingsIn, now: datetime) -> boo
     return bool(stated & set(settings.tax_terms))
 
 
-def blocked(card: JobCard) -> str | None:
-    """A reason never to prepare this job, or None."""
+def blocked(card: JobCard) -> tuple[ReasonCode, str] | None:
+    """A reason never to prepare this job (its code and words), or None."""
     scam = next((flag for flag in card.quality_flags if flag.level == "high"), None)
     if scam is not None:
-        return (
+        return "possible_scam", (
             f"Blocked: possible scam. {scam.reason} The posting says: “{scam.quote}”. "
             "Check the employer yourself."
         )
     if company_key(card) is None:
-        return "Blocked: the company is hidden. CareerOS never applies without knowing who to."
+        return "hidden_company", (
+            "Blocked: the company is hidden. CareerOS never applies without knowing who to."
+        )
     return None
 
 
@@ -118,17 +120,25 @@ def pick(
     return picked, note
 
 
-def first_step(card: JobCard, facts: dict[str, Any]) -> tuple[RunState, str]:
+def first_step(card: JobCard, facts: dict[str, Any]) -> tuple[RunState, ReasonCode, str]:
     """No browser fills forms yet, so a run's check is this: may the user simply go and apply?"""
     if not card.apply_url:
-        return "needs_you", "This job has no apply link. Open the job and find where to apply."
+        return (
+            "needs_you",
+            "no_apply_link",
+            "This job has no apply link. Open the job and find where to apply.",
+        )
     asked = [words for name, words in SENSITIVE.items() if _known(facts.get(name))]
     if asked:
-        return "needs_you", (
-            f"The form may ask about {' and '.join(asked)}. CareerOS never answers legal "
-            "questions for you: answer them yourself, then submit."
+        return (
+            "needs_you",
+            "legal_question",
+            (
+                f"The form may ask about {' and '.join(asked)}. CareerOS never answers legal "
+                "questions for you: answer them yourself, then submit."
+            ),
         )
-    return "ready_for_you", "Open the apply link, check the form and submit it yourself."
+    return "ready_for_you", "ready", "Open the apply link, check the form and submit it yourself."
 
 
 def _known(stored: Any) -> bool:

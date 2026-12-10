@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, Header, Query, Request, Response
 
 from careeros_api.autopilot import service
 from careeros_api.autopilot.schemas import (
+    ApplyMetricsOut,
     AutopilotSettingsIn,
     AutopilotSettingsOut,
     PauseIn,
@@ -107,3 +108,14 @@ async def update_run(
     )
     response.headers["ETag"] = f'"{changed.version}"'
     return changed
+
+
+@router.get("/metrics", operation_id="getAutopilotApplyMetrics")
+async def apply_metrics(
+    request: Request, who: Reader, days: Annotated[int, Query(ge=1, le=90)] = 30
+) -> ApplyMetricsOut:
+    """Your supervised runs of the last `days` days, per day and job source: prepared, needed you
+    (by reason), skipped for your safety (by reason), marked submitted, and confirmed (a
+    confirmation mail or one you pasted). Counts carry their denominator; confirmation_rate only
+    from 10 submitted. There are no automatic submits yet, so nothing compares them."""
+    return await service.apply_metrics(request.app.state.pool, who, days)
