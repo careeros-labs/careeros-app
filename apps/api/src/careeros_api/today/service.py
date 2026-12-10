@@ -21,7 +21,7 @@ from careeros_api.jobs.schemas import JobCard
 from careeros_api.jobs.service import job_card
 from careeros_api.platform.crypto import Kek
 from careeros_api.platform.db import scoped_tx
-from careeros_api.profile import default_preferences
+from careeros_api.profile import default_preferences, legal_reconfirm
 from careeros_api.today import repo
 from careeros_api.today.schemas import TodayApplication, TodayCounts, TodayOut
 
@@ -53,6 +53,7 @@ async def today(pool: AsyncConnectionPool, kek: Kek, who: Principal) -> TodayOut
         )
         saved = await repo.waiting(conn, who.workspace_id, ("saved",), SAVED_DAYS, MAX_ITEMS)
         prefs = await default_preferences(conn, kek, who.workspace_id)
+        legal = await legal_reconfirm(conn, who.workspace_id)
         rows: list[dict[str, Any]] = []
         if prefs is not None:
             words = [word for title in prefs.get("titles") or [] for word in title.split()]
@@ -77,6 +78,7 @@ async def today(pool: AsyncConnectionPool, kek: Kek, who: Principal) -> TodayOut
         interviews_soon=soon[:MAX_ITEMS],
         debriefs_due=ask[:MAX_ITEMS],
         reviews_due=reviews[:MAX_ITEMS],
+        legal_reconfirm=legal,
         counts=TodayCounts(
             follow_ups_due=_total(due),
             new_matches=len(matches),
