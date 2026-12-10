@@ -25,6 +25,7 @@ from careeros_api.platform import crypto
 from careeros_api.platform.crypto import Kek
 from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.errors import (
+    AiNotAllowedForJobError,
     AiNotConfiguredError,
     AiPausedError,
     ConflictError,
@@ -37,6 +38,7 @@ from careeros_api.platform.worker.runner import Handler, task_tx
 from careeros_api.profile import repo as profile_repo
 from careeros_api.profile.service import open_resume_lines
 from careeros_api.settings import Settings
+from careeros_api.sources.readers.remoteok import NO_AI_SOURCES
 from careeros_api.tailor import drafting, letter, repo
 from careeros_api.tailor.ai import AiFailedError, Model
 from careeros_api.tailor.drafting import Edit
@@ -74,6 +76,12 @@ ERRORS = {
 logger = logging.getLogger(__name__)
 
 
+def _ai_may_read(job: dict[str, Any]) -> None:
+    """The owner's rule (10 Dec 2026): Remote OK's job text never goes to the AI."""
+    if job["source"] in NO_AI_SOURCES:
+        raise AiNotAllowedForJobError
+
+
 async def start(
     request: Request, who: Principal, job_id: UUID, body: TailorIn | CoverLetterIn, key: UUID
 ) -> TaskStarted:
@@ -98,11 +106,13 @@ async def start(
         found = await repo.run_by_key(conn, who.user_id, key)
         if found is not None:
             return TaskStarted(task_id=found["id"], state=found["state"])
+        job = await get_job(conn, job_id)
         if (
-            await get_job(conn, job_id) is None
+            job is None
             or await profile_repo.resume_text(conn, who.workspace_id, body.resume_id) is None
         ):
             raise NotFoundError
+        _ai_may_read(job)
         if await repo.ai_paused(conn, who.user_id):
             raise AiPausedError
         # Counted from the runs themselves, in this locked transaction: a start that fails
