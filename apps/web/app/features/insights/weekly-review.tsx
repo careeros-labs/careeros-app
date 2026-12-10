@@ -8,6 +8,7 @@ import { SignalOutcomes } from "./signal-outcomes";
 import { BridgeWork } from "./bridge-work";
 import { CareerPaths } from "./career-paths";
 import { ChannelShares } from "./channel-shares";
+import { SkillReturn } from "./skill-return";
 import { WhatIf } from "./what-if";
 
 const PERIODS = Object.values(Period);
@@ -152,6 +153,7 @@ export function WeeklyReview() {
       {body}
       <SignalOutcomes days={days} />
       <WhatIf />
+      <SkillReturn />
       <ChannelShares />
       <CareerPaths />
       <BridgeWork />

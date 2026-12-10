@@ -729,6 +729,22 @@ export const worker = setupWorker(
       ],
     }),
   ),
+  // Fixed demo numbers for any skill; the API scores recent jobs with the skill added to a copy.
+  http.get("/api/v1/insights/skill-return", ({ request }) =>
+    HttpResponse.json({
+      skill: new URL(request.url).searchParams.get("skill") ?? "",
+      days: 60,
+      looked_at: 200,
+      already_proven: false,
+      listed: false,
+      more: 23,
+      examples: ["Data Engineer", "Analytics Engineer"],
+      with_pay: 12,
+      hourly: 9,
+      median_hourly: null,
+      your_rates: [],
+    }),
+  ),
   // Proof per application: kept in this page only.
   http.get("/api/v1/applications/:id/receipts", ({ params }) =>
     HttpResponse.json({ items: receiptsOf(String(params.id)) }),

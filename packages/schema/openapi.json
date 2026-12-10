@@ -15685,6 +15685,90 @@
         "title": "SkillProof",
         "type": "object"
       },
+      "SkillReturnOut": {
+        "description": "Among the jobs first seen in the last `days` (the `looked_at` closest to your titles), how\nmany more would be strong matches (excellent or good fit) if your profile had this skill with a\nproven story. Past postings, not a promise. Nothing is saved. median_hourly only from 30\nstated hourly USD rates; below that only the counts.",
+        "properties": {
+          "already_proven": {
+            "description": "A confirmed story already shows it; more is 0",
+            "title": "Already Proven",
+            "type": "boolean"
+          },
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "examples": {
+            "description": "Up to 3 job titles, best fit first",
+            "items": {
+              "type": "string"
+            },
+            "title": "Examples",
+            "type": "array"
+          },
+          "hourly": {
+            "description": "Of the `more` jobs, how many state an hourly USD rate",
+            "title": "Hourly",
+            "type": "integer"
+          },
+          "listed": {
+            "description": "Already in your skills: these jobs already count it",
+            "title": "Listed",
+            "type": "boolean"
+          },
+          "looked_at": {
+            "title": "Looked At",
+            "type": "integer"
+          },
+          "median_hourly": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Money"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Middle of those rates; null under 30"
+          },
+          "more": {
+            "title": "More",
+            "type": "integer"
+          },
+          "skill": {
+            "description": "As the skills dictionary writes it",
+            "title": "Skill",
+            "type": "string"
+          },
+          "with_pay": {
+            "description": "Of the `more` jobs, how many state any pay",
+            "title": "With Pay",
+            "type": "integer"
+          },
+          "your_rates": {
+            "description": "Your hourly USD floors, per tax term",
+            "items": {
+              "$ref": "#/components/schemas/RateFloor-Output"
+            },
+            "title": "Your Rates",
+            "type": "array"
+          }
+        },
+        "required": [
+          "skill",
+          "days",
+          "looked_at",
+          "already_proven",
+          "listed",
+          "more",
+          "examples",
+          "with_pay",
+          "hourly",
+          "median_hourly",
+          "your_rates"
+        ],
+        "title": "SkillReturnOut",
+        "type": "object"
+      },
       "SkillToProve": {
         "properties": {
           "jobs": {
@@ -28423,6 +28507,89 @@
           }
         },
         "summary": "Get Signal Outcomes",
+        "tags": [
+          "insights"
+        ]
+      }
+    },
+    "/api/v1/insights/skill-return": {
+      "get": {
+        "description": "For one skill from the skills dictionary (any capitals; another word is 422\nvalidation_failed): how many more of the last 60 days of jobs would be strong matches if your\nprofile had it with a proven story, and the pay those jobs state. Read only: it scores a copy\nand saves nothing.",
+        "operationId": "getSkillReturn",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "skill",
+            "required": true,
+            "schema": {
+              "maxLength": 100,
+              "minLength": 1,
+              "title": "Skill",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SkillReturnOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Skill Return",
         "tags": [
           "insights"
         ]

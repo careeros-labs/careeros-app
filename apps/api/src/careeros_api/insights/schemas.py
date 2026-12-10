@@ -5,6 +5,8 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from careeros_api.applications import ApplicationStage
+from careeros_api.jobs.schemas import Money
+from careeros_api.profile.schemas import RateFloor
 
 
 class Period(IntEnum):
@@ -93,6 +95,25 @@ class WhatIfOut(BaseModel):
     days: int
     matches: int
     changes: list[WhatIfChange]
+
+
+class SkillReturnOut(BaseModel):
+    """Among the jobs first seen in the last `days` (the `looked_at` closest to your titles), how
+    many more would be strong matches (excellent or good fit) if your profile had this skill with a
+    proven story. Past postings, not a promise. Nothing is saved. median_hourly only from 30
+    stated hourly USD rates; below that only the counts."""
+
+    skill: str = Field(description="As the skills dictionary writes it")
+    days: int
+    looked_at: int
+    already_proven: bool = Field(description="A confirmed story already shows it; more is 0")
+    listed: bool = Field(description="Already in your skills: these jobs already count it")
+    more: int
+    examples: list[str] = Field(description="Up to 3 job titles, best fit first")
+    with_pay: int = Field(description="Of the `more` jobs, how many state any pay")
+    hourly: int = Field(description="Of the `more` jobs, how many state an hourly USD rate")
+    median_hourly: Money | None = Field(description="Middle of those rates; null under 30")
+    your_rates: list[RateFloor] = Field(description="Your hourly USD floors, per tax term")
 
 
 SignalName = Literal["fit", "sponsorship", "poster"]

@@ -1,10 +1,16 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Query, Request
 
 from careeros_api.identity import Principal, signed_in
-from careeros_api.insights import service, signals, whatif
-from careeros_api.insights.schemas import InsightsOut, Period, SignalOutcomesOut, WhatIfOut
+from careeros_api.insights import service, signals, skill_return, whatif
+from careeros_api.insights.schemas import (
+    InsightsOut,
+    Period,
+    SignalOutcomesOut,
+    SkillReturnOut,
+    WhatIfOut,
+)
 from careeros_api.platform.errors import ErrorOut
 
 router = APIRouter(
@@ -33,6 +39,21 @@ async def get_what_if(request: Request, who: Annotated[Principal, Depends(signed
     one saved preference were looser: workplace, job type, tax term, level or 10% lower pay. Read
     only: it scores a copy and saves nothing."""
     return await whatif.what_if(request.app.state.pool, request.app.state.kek, who)
+
+
+@router.get("/skill-return", operation_id="getSkillReturn")
+async def get_skill_return(
+    request: Request,
+    who: Annotated[Principal, Depends(signed_in)],
+    skill: Annotated[str, Query(min_length=1, max_length=100)],
+) -> SkillReturnOut:
+    """For one skill from the skills dictionary (any capitals; another word is 422
+    validation_failed): how many more of the last 60 days of jobs would be strong matches if your
+    profile had it with a proven story, and the pay those jobs state. Read only: it scores a copy
+    and saves nothing."""
+    return await skill_return.skill_return(
+        request.app.state.pool, request.app.state.kek, who, skill
+    )
 
 
 @router.get("/signals", operation_id="getSignalOutcomes")

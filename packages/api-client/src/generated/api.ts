@@ -5466,6 +5466,34 @@ export interface SkillIn {
   skill: string;
 }
 
+/**
+ * Among the jobs first seen in the last `days` (the `looked_at` closest to your titles), how
+ * many more would be strong matches (excellent or good fit) if your profile had this skill with a
+ * proven story. Past postings, not a promise. Nothing is saved. median_hourly only from 30
+ * stated hourly USD rates; below that only the counts.
+ */
+export interface SkillReturnOut {
+  /** A confirmed story already shows it; more is 0 */
+  already_proven: boolean;
+  days: number;
+  /** Up to 3 job titles, best fit first */
+  examples: string[];
+  /** Of the `more` jobs, how many state an hourly USD rate */
+  hourly: number;
+  /** Already in your skills: these jobs already count it */
+  listed: boolean;
+  looked_at: number;
+  /** Middle of those rates; null under 30 */
+  median_hourly: Money | null;
+  more: number;
+  /** As the skills dictionary writes it */
+  skill: string;
+  /** Of the `more` jobs, how many state any pay */
+  with_pay: number;
+  /** Your hourly USD floors, per tax term */
+  your_rates: RateFloorOutput[];
+}
+
 export interface SkillsOut {
   skills: string[];
 }
@@ -6569,6 +6597,14 @@ export type GetInsightsParams = {
 
 export type GetSignalOutcomesParams = {
   days?: Period;
+};
+
+export type GetSkillReturnParams = {
+  /**
+   * @minLength 1
+   * @maxLength 100
+   */
+  skill: string;
 };
 
 export type ListInterviewsParams = {
@@ -15987,6 +16023,142 @@ export function useGetSignalOutcomes<TData = Awaited<ReturnType<typeof getSignal
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetSignalOutcomesQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetSkillReturnUrl = (params: GetSkillReturnParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/insights/skill-return?${stringifiedParams}` : `/api/v1/insights/skill-return`
+}
+
+/**
+ * For one skill from the skills dictionary (any capitals; another word is 422
+ * validation_failed): how many more of the last 60 days of jobs would be strong matches if your
+ * profile had it with a proven story, and the pay those jobs state. Read only: it scores a copy
+ * and saves nothing.
+ * @summary Get Skill Return
+ */
+export const getSkillReturn = async (params: GetSkillReturnParams, options?: Parameters<typeof apiFetch>[1]): Promise<SkillReturnOut> => {
+
+  return apiFetch<SkillReturnOut>(getGetSkillReturnUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetSkillReturnQueryKey = (params?: GetSkillReturnParams,) => {
+    return [
+    `/api/v1/insights/skill-return`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetSkillReturnQueryOptions = <TData = Awaited<ReturnType<typeof getSkillReturn>>, TError = ErrorOut>(params: GetSkillReturnParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSkillReturn>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetSkillReturnQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSkillReturn>>> = ({ signal }) => getSkillReturn(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSkillReturn>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetSkillReturnQueryResult = NonNullable<Awaited<ReturnType<typeof getSkillReturn>>>
+export type GetSkillReturnQueryError = ErrorOut
+
+
+/**
+ * For one skill from the skills dictionary (any capitals; another word is 422
+ * validation_failed): how many more of the last 60 days of jobs would be strong matches if your
+ * profile had it with a proven story, and the pay those jobs state. Read only: it scores a copy
+ * and saves nothing.
+ * @summary Get Skill Return
+ */
+export function useGetSkillReturn<TData = Awaited<ReturnType<typeof getSkillReturn>>, TError = ErrorOut>(
+ params: GetSkillReturnParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSkillReturn>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSkillReturn>>,
+          TError,
+          Awaited<ReturnType<typeof getSkillReturn>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * For one skill from the skills dictionary (any capitals; another word is 422
+ * validation_failed): how many more of the last 60 days of jobs would be strong matches if your
+ * profile had it with a proven story, and the pay those jobs state. Read only: it scores a copy
+ * and saves nothing.
+ * @summary Get Skill Return
+ */
+export function useGetSkillReturn<TData = Awaited<ReturnType<typeof getSkillReturn>>, TError = ErrorOut>(
+ params: GetSkillReturnParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSkillReturn>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSkillReturn>>,
+          TError,
+          Awaited<ReturnType<typeof getSkillReturn>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * For one skill from the skills dictionary (any capitals; another word is 422
+ * validation_failed): how many more of the last 60 days of jobs would be strong matches if your
+ * profile had it with a proven story, and the pay those jobs state. Read only: it scores a copy
+ * and saves nothing.
+ * @summary Get Skill Return
+ */
+export function useGetSkillReturn<TData = Awaited<ReturnType<typeof getSkillReturn>>, TError = ErrorOut>(
+ params: GetSkillReturnParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSkillReturn>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * For one skill from the skills dictionary (any capitals; another word is 422
+ * validation_failed): how many more of the last 60 days of jobs would be strong matches if your
+ * profile had it with a proven story, and the pay those jobs state. Read only: it scores a copy
+ * and saves nothing.
+ * @summary Get Skill Return
+ */
+export function useGetSkillReturn<TData = Awaited<ReturnType<typeof getSkillReturn>>, TError = ErrorOut>(
+ params: GetSkillReturnParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSkillReturn>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetSkillReturnQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
