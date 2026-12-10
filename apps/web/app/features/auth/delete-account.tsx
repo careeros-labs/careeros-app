@@ -44,7 +44,7 @@ function ConfirmDelete({ dialog }: { dialog: RefObject<HTMLDialogElement | null>
         <p>
           We erase everything you keep in CareerOS: your profiles, resumes, applications, timelines,
           interview rounds, saved searches and settings.
-          {what && ` That is ${what}.`}
+          {what && ` That includes ${what}.`}
         </p>
         <p>
           You have 30 days to change your mind: until then, Cancel deletion on this page keeps

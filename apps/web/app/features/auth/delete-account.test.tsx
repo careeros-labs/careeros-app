@@ -44,7 +44,9 @@ describe("Delete my account", () => {
     const dialog = await confirmDialog();
     expect(dialog.textContent).toMatch(/resumes, applications/);
     // CO-UX-11: the person's own counts, before anything is deleted.
-    expect(await within(dialog).findByText(/That is 41 applications and 3 resumes\./)).toBeTruthy();
+    expect(
+      await within(dialog).findByText(/That includes 41 applications and 3 resumes\./),
+    ).toBeTruthy();
     expect(dialog.textContent).toMatch(/30 days to change your mind/);
     expect(dialog.textContent).toMatch(/browser extension is signed out now/);
 
