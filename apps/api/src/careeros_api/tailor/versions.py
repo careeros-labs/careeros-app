@@ -6,8 +6,9 @@ person twice sees the same resume. Pins are kept by the normalised name ("Acme, 
 
 import io
 import re
+from collections.abc import Collection
 from contextlib import AbstractAsyncContextManager
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID
 
 import docx
@@ -17,14 +18,18 @@ from psycopg_pool import AsyncConnectionPool
 from careeros_api.identity import Principal
 from careeros_api.jobs.repo import get_job
 from careeros_api.jobs.requisitions import end_client, norm_company
+from careeros_api.matching.eligibility import rules
 from careeros_api.platform.crypto import Kek
 from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.errors import ConflictError, NotFoundError
 from careeros_api.platform.pagination import read_cursor, write_cursor
 from careeros_api.profile.resume_text import without_controls
-from careeros_api.tailor import repo, service
+from careeros_api.profile.schemas import Preferences
+from careeros_api.profile.service import default_preferences, fill_snapshot
+from careeros_api.tailor import consultant, repo, service
 from careeros_api.tailor.schemas import PinnedFor, PinOut, VersionListOut, VersionOut
 
+Layout = Literal["plain", "consultant"]
 DOCX_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 
 
@@ -45,28 +50,52 @@ async def list_versions(
 
 
 async def word_file(
-    pool: AsyncConnectionPool, kek: Kek, who: Principal, document_id: UUID
+    pool: AsyncConnectionPool, kek: Kek, who: Principal, document_id: UUID, layout: Layout = "plain"
 ) -> tuple[str, bytes]:
     """(file name, .docx bytes): one plain paragraph per approved line; no tables, columns or
-    pictures for a parser to trip on."""
+    pictures for a parser to trip on. The consultant layout adds the job headings, Environment
+    lines and work status of consultant.layout, and names the file First_Last_Role."""
     async with _tx(pool, who) as conn:
         found = await _mine(conn, who, document_id)
+        prefs = await default_preferences(conn, kek, who.workspace_id) if layout != "plain" else {}
     document = await service.get_document(pool, kek, who, document_id)
+    lines = [line.text for line in document.lines]
     words = f"{found['company'] or ''} {found['job_title']} {document.kind.replace('_', ' ')}"
-    name = "-".join(re.findall(r"[A-Za-z0-9]+", words))[:120] + ".docx"
-    return name, as_docx([line.text for line in document.lines])
+    name = "-".join(re.findall(r"[A-Za-z0-9]+", words))
+    if layout == "plain":
+        return name[:120] + ".docx", as_docx(lines)
+    saved = Preferences.model_validate(prefs or {})
+    status = saved.work_status if saved.work_status_consent else None
+    label = rules()["statuses"].get(status or "") if status != "other" else None
+    content = consultant_docx(lines, [*saved.skills, *consultant.KNOWN_SKILLS], label)
+    person = re.findall(r"[A-Za-z0-9]+", (await fill_snapshot(pool, kek, who)).full_name or "")
+    role = "".join(re.findall(r"[A-Za-z0-9]+", found["job_title"]))
+    name = "_".join([*person, role]) if person else name
+    return name[:120] + ".docx", content
 
 
-def as_docx(lines: list[str]) -> bytes:
+def as_docx(lines: list[str], bold: Collection[int] = ()) -> bytes:
+    """One paragraph per line; the lines numbered in `bold` (from 0) are bold."""
     file = docx.Document()
     # Word shows these in File > Info, and a recruiter may too.
     file.core_properties.author = file.core_properties.comments = file.core_properties.title = ""
-    for line in lines:
+    for n, line in enumerate(lines):
         # Resumes stored before uploads dropped control characters may still hold some.
-        file.add_paragraph(without_controls(line))
+        if n in bold:
+            file.add_paragraph().add_run(without_controls(line)).bold = True
+        else:
+            file.add_paragraph(without_controls(line))
     out = io.BytesIO()
     file.save(out)
     return out.getvalue()
+
+
+def consultant_docx(lines: list[str], skills: list[str], work_status: str | None) -> bytes:
+    """The consultant layout of consultant.layout, read from clean lines and written like
+    as_docx, so a control character neither splits a job line nor breaks the file."""
+    paragraphs = consultant.layout(list(map(without_controls, lines)), skills, work_status)
+    bold = [n for n, (_, is_bold) in enumerate(paragraphs) if is_bold]
+    return as_docx([text for text, _ in paragraphs], bold)
 
 
 async def pin(

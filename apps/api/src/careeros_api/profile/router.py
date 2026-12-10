@@ -151,7 +151,7 @@ async def match_answers(
     CSRF, or `Authorization: Bearer` with scope fill:read."""
     response.headers["Cache-Control"] = "no-store"
     return await service.match_answers(
-        request.app.state.pool, request.app.state.kek, who, body.questions
+        request.app.state.pool, request.app.state.kek, who, body.questions, body.job_id
     )
 
 

@@ -165,10 +165,14 @@ async def list_resume_versions(
         },
     },
 )
-async def download_document_docx(document_id: UUID, who: Reader, request: Request) -> Response:
-    """409 while the document is still a draft."""
+async def download_document_docx(
+    document_id: UUID, who: Reader, request: Request, layout: versions.Layout = "plain"
+) -> Response:
+    """409 while the document is still a draft. layout=consultant: each job as "Client | Role |
+    Dates" with an Environment line, the work status saved with the person's OK, and the file
+    named First_Last_Role."""
     state = request.app.state
-    name, content = await versions.word_file(state.pool, state.kek, who, document_id)
+    name, content = await versions.word_file(state.pool, state.kek, who, document_id, layout)
     return Response(
         content,
         media_type=versions.DOCX_TYPE,

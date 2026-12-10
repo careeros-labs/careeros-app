@@ -1,4 +1,5 @@
 import {
+  DownloadDocumentDocxLayout,
   type PinInOn,
   type VersionOut,
   getDownloadDocumentDocxUrl,
@@ -66,6 +67,14 @@ function VersionRow({ version }: { version: VersionOut }) {
           className="font-medium text-primary underline"
         >
           Download Word
+        </a>
+        <a
+          href={getDownloadDocumentDocxUrl(version.document_id, {
+            layout: DownloadDocumentDocxLayout.consultant,
+          })}
+          className="font-medium text-primary underline"
+        >
+          Word (consultant layout)
         </a>
         <Link
           to={`/me/versions/${version.document_id}/print`}

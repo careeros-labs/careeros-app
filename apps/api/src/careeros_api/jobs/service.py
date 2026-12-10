@@ -11,6 +11,7 @@ from careeros_api import activity
 from careeros_api.applications import MyApplication, my_applications
 from careeros_api.identity import Principal, jobs_visit_since, visit_jobs
 from careeros_api.jobs import capture, excludes, repo
+from careeros_api.jobs.quality_score import opened_at, quality_score
 from careeros_api.jobs.repo import JobFilters
 from careeros_api.jobs.schemas import (
     SAME_OPENING_CAP,
@@ -117,12 +118,11 @@ async def get(pool: AsyncConnectionPool, kek: Kek, who: Principal, job_id: UUID)
     if row is None:
         raise NotFoundError
     card = job_card(row, mine.get(job_id), prefs)
-    opened = row["posted_at"] or row["first_seen_at"]
     return JobDetail(
         **card.model_dump(),
         description=row["raw_text"],
         source=SourceOut(name=row["source"], url=row["url"]),
-        activity=ActivityOut(days_open=max(0, (datetime.now(UTC) - opened).days)),
+        activity=ActivityOut(days_open=max(0, (datetime.now(UTC) - opened_at(card)).days)),
         work_authorization=_work_authorization(row["facts"]),
         same_opening=[_opening_copy(c) for c in copies],
     )
@@ -265,6 +265,7 @@ def job_card(
         else None,
         from_mail=FromMailOut.model_validate(row["from_mail"]) if row.get("from_mail") else None,
     )
+    card.quality = quality_score(card, row.get("raw_text") or "", datetime.now(UTC))
     if prefs is None:
         return card
     # Fit reads the same facts the card and the job detail show, so a reason never cites something
