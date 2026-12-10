@@ -13,7 +13,9 @@ import psycopg
 import pytest
 from psycopg_pool import AsyncConnectionPool
 
+from careeros_api.jobs.facts import to_facts
 from careeros_api.jobs.schemas import Pay
+from careeros_api.jobs.service import job_card
 from careeros_api.sources import service
 from careeros_api.sources.readers import CHOSEN_READERS, board_url, reader_for_board, remoteok
 from careeros_api.sources.readers.common import BadExtractionError
@@ -133,3 +135,21 @@ async def test_co_src_03_a_job_that_drops_out_closes_only_after_30_days_unseen(
     assert open_now == {"1100001": "active", "1100002": "active"}
     assert later == {"1100001": "active", "1100002": "expired"}
     assert remoteok.READER.missing_grace == timedelta(days=30)
+
+
+def test_co_src_03_a_remote_ok_job_names_remote_ok_on_its_card() -> None:
+    """Remote OK's terms: name it as the source, not only link to it."""
+    (raw,) = remoteok.parse(body(job(1)), "")
+    row = {
+        "id": uuid7(),
+        "title": raw.title,
+        "company_id": None,
+        "facts": to_facts(raw),
+        "posted_at": raw.posted_at,
+        "first_seen_at": datetime.now(UTC),
+        "status": "active",
+        "apply_url": raw.apply_url,
+        "requisition_id": None,
+    }
+    assert job_card(row | {"source": "remoteok"}, None, None).via == "Remote OK"
+    assert job_card(row | {"source": "lever"}, None, None).via is None

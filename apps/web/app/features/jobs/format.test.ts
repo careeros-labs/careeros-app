@@ -88,6 +88,12 @@ describe("seenText", () => {
     );
   });
 
+  it("names the board when its terms ask for it (via Remote OK)", () => {
+    const seen = { posted_at: "2026-12-07T09:00:00Z", first_seen_at: "2026-12-09T00:00:00Z" };
+    expect(seenText({ ...seen, via: "Remote OK" }, now)).toBe("Posted 3 days ago · via Remote OK");
+    expect(seenText({ ...seen, via: null }, now)).toBe("Posted 3 days ago");
+  });
+
   it("falls back to first_seen_at, and says so, when posted_at is missing", () => {
     expect(seenText({ posted_at: null, first_seen_at: "2026-12-09T10:00:00Z" }, now)).toBe(
       "Found yesterday",

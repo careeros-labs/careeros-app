@@ -122,7 +122,12 @@ export function earliestCopy(
 }
 
 /** "Posted 3 days ago"; "Found …" when the posting has no date and we only know when we first saw it. */
-export function seenText(job: Pick<JobCard, "posted_at" | "first_seen_at">, now: Date): string {
+export function seenText(
+  job: Pick<JobCard, "posted_at" | "first_seen_at" | "via">,
+  now: Date,
+): string {
   const when = daysAgo(job.posted_at ?? job.first_seen_at, now);
-  return `${job.posted_at ? "Posted" : "Found"} ${when}`;
+  // A board whose terms ask to be named as the source (Remote OK) is named next to the date.
+  const via = job.via ? ` · via ${job.via}` : "";
+  return `${job.posted_at ? "Posted" : "Found"} ${when}${via}`;
 }
