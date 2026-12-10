@@ -149,7 +149,7 @@ function RunTabs() {
       <fieldset className="flex flex-wrap gap-1.5">
         <legend className="sr-only">Runs to show</legend>
         {TABS.map(([state, label]) => (
-          <Chip key={state} selected={state === tab[0]} onClick={() => choose(state)}>
+          <Chip kind="choice" key={state} selected={state === tab[0]} onClick={() => choose(state)}>
             {label} {runs.data?.counts[state] ?? ""}
           </Chip>
         ))}

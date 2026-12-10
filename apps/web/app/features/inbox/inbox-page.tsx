@@ -111,11 +111,16 @@ export function InboxPage() {
       <>
         <fieldset className="mb-4 flex flex-wrap gap-2">
           <legend className="sr-only">Show</legend>
-          <Chip selected={category === null} onClick={() => setUrl(withParams({ category: null }))}>
+          <Chip
+            kind="choice"
+            selected={category === null}
+            onClick={() => setUrl(withParams({ category: null }))}
+          >
             All
           </Chip>
           {CATEGORIES.filter((value) => counts.has(value)).map((value) => (
             <Chip
+              kind="choice"
               key={value}
               selected={category === value}
               onClick={() => setUrl(withParams({ category: value }))}

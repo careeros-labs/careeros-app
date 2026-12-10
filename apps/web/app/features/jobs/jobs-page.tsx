@@ -117,10 +117,18 @@ export function JobsPage() {
           </Link>
           <fieldset className="ml-auto flex gap-1.5">
             <legend className="sr-only">View</legend>
-            <Chip selected={view === "list"} onClick={() => setUrl(withParam("view", null))}>
+            <Chip
+              kind="choice"
+              selected={view === "list"}
+              onClick={() => setUrl(withParam("view", null))}
+            >
               List
             </Chip>
-            <Chip selected={view === "cards"} onClick={() => setUrl(withParam("view", "cards"))}>
+            <Chip
+              kind="choice"
+              selected={view === "cards"}
+              onClick={() => setUrl(withParam("view", "cards"))}
+            >
               Cards
             </Chip>
           </fieldset>

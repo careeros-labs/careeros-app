@@ -16,6 +16,15 @@ function status(clocks: object[]) {
   );
 }
 
+function withWorkStatus(work_status: string) {
+  server.use(
+    http.get("/api/v1/profiles", () =>
+      HttpResponse.json([{ id: "p1", name: "Main", is_default: true, created_at: day(-9) }]),
+    ),
+    http.get("/api/v1/profiles/:id/preferences", () => HttpResponse.json({ work_status })),
+  );
+}
+
 const open = () => renderScreens({ "/": ShellClock }, "/");
 
 describe("ShellClock", () => {
@@ -50,6 +59,61 @@ describe("ShellClock", () => {
     );
     open();
     expect(await screen.findByText("H-1B grace: 20 of 60 days left · estimate")).toBeTruthy();
+  });
+
+  it("picks the jobless-days counter when it ends before the OPT end date", async () => {
+    server.use(
+      http.get("/api/v1/me/status", () =>
+        HttpResponse.json({
+          checked: day(-1),
+          clocks: [
+            {
+              id: "a",
+              kind: "stem_opt_end",
+              label: "STEM OPT ends",
+              days_left: 200,
+              ends_on: day(200),
+            },
+          ],
+          note: "",
+          rules_may_have_changed: false,
+          unemployment: { days_left: 5, days_used: 145, limit: 150 },
+        }),
+      ),
+    );
+    open();
+    expect(
+      await screen.findByText("Days without a job on OPT: 5 of 150 days left · estimate"),
+    ).toBeTruthy();
+  });
+
+  it("says an end date has passed instead of counting negative days", async () => {
+    status([{ id: "a", kind: "ead_end", label: "EAD", days_left: -3, ends_on: "2026-12-01" }]);
+    open();
+    expect(await screen.findByText("EAD ended 1 Dec 2026")).toBeTruthy();
+  });
+
+  it("asks for the start date of an OPT person with no dates", async () => {
+    status([]);
+    withWorkStatus("opt");
+    open();
+    const link = await screen.findByRole("link", { name: "OPT clock: ? · add your start date" });
+    expect(link.getAttribute("href")).toBe("/me/status");
+  });
+
+  it("asks an H-1B person for the last work day", async () => {
+    status([]);
+    withWorkStatus("h1b");
+    open();
+    expect(await screen.findByText("H-1B grace: ? · add your last work day")).toBeTruthy();
+  });
+
+  it("shows nothing for a citizen with no dates", async () => {
+    status([]);
+    withWorkStatus("citizen");
+    open();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByRole("link")).toBeNull();
   });
 
   it("shows a contract end from Money", async () => {

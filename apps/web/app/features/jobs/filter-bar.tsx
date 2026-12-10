@@ -132,10 +132,14 @@ export function FilterBar({ filters, onChange }: FilterBarProps) {
       </Group>
       {/* CO-ING-06: the quality number orders the list; it is never shown. */}
       <Group label="Sort">
-        <Chip selected={!filters.sort} onClick={() => onChange({ sort: undefined })}>
+        <Chip kind="choice" selected={!filters.sort} onClick={() => onChange({ sort: undefined })}>
           Newest first
         </Chip>
-        <Chip selected={filters.sort === "quality"} onClick={() => onChange({ sort: "quality" })}>
+        <Chip
+          kind="choice"
+          selected={filters.sort === "quality"}
+          onClick={() => onChange({ sort: "quality" })}
+        >
           Best quality first
         </Chip>
       </Group>

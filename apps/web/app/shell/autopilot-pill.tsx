@@ -1,17 +1,24 @@
 import {
   getGetAutopilotSettingsQueryKey,
   useGetAutopilotSettings,
+  useGetMailStatus,
   usePauseAutopilot,
 } from "@careeros/api-client";
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router";
 
 import { PrimaryButton, SecondaryButton } from "../components/button";
 import { UndoToast } from "../components/undo-toast";
 
-const WEEK = 7 * 86_400_000;
 const link = "font-medium text-primary underline";
+
+// The API counts the "until" day itself, so 7 days from today is today + 6.
+function sevenDaysFromToday(): string {
+  const day = new Date();
+  day.setDate(day.getDate() + 6);
+  return day.toLocaleDateString("en-CA");
+}
 
 /**
  * "Autopilot: Ask each time" or "Paused". Tapping explains first; Pause asks to confirm, then offers Undo.
@@ -20,56 +27,70 @@ const link = "font-medium text-primary underline";
 export function AutopilotPill() {
   const queryClient = useQueryClient();
   const settings = useGetAutopilotSettings();
+  const mail = useGetMailStatus();
   const panel = useId();
+  const pill = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [undo, setUndo] = useState(false);
+  const [undoFailed, setUndoFailed] = useState(false);
   const pause = usePauseAutopilot({
     mutation: {
       onSuccess: (saved) => queryClient.setQueryData(getGetAutopilotSettingsQueryKey(), saved),
     },
   });
+  const close = () => {
+    setOpen(false);
+    setConfirming(false);
+    // The panel (and the button inside it) is gone after this, so focus goes back to the pill.
+    pill.current?.focus();
+  };
   // Escape closes the explanation; listening to the whole page is an outside system, so an effect.
   useEffect(() => {
     if (!open) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setOpen(false);
-        setConfirming(false);
-      }
+      if (event.key !== "Escape") return;
+      setOpen(false);
+      setConfirming(false);
+      pill.current?.focus();
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [open]);
   if (!settings.data) return null;
 
-  const { paused, mode } = settings.data;
+  const { paused, mode, still_looking_due: waiting } = settings.data;
   const label = paused
     ? "Paused"
-    : mode === "careful"
-      ? "Autopilot: Ask each time"
-      : "Autopilot: Off";
-  const close = () => {
-    setOpen(false);
-    setConfirming(false);
-  };
+    : waiting
+      ? "Autopilot: Waiting for you"
+      : mode === "careful"
+        ? "Autopilot: Ask each time"
+        : "Autopilot: Off";
+  const running = !paused && !waiting && mode === "careful";
 
   function pauseForAWeek() {
-    const until = new Date(Date.now() + WEEK).toISOString().slice(0, 10);
     pause.mutate(
-      { data: { until } },
+      { data: { until: sevenDaysFromToday() } },
       {
         onSuccess: () => {
-          close();
+          setUndoFailed(false);
           setUndo(true);
+          close();
         },
       },
     );
   }
 
+  function undoPause() {
+    setUndo(false);
+    pause.mutate({ data: { until: null } }, { onError: () => setUndoFailed(true) });
+  }
+
   return (
     <>
       <button
+        ref={pill}
         type="button"
         aria-expanded={open}
         aria-controls={panel}
@@ -78,7 +99,7 @@ export function AutopilotPill() {
       >
         <span
           aria-hidden="true"
-          className={`size-2 shrink-0 rounded-full ${paused ? "bg-line-strong" : "bg-primary"}`}
+          className={`size-2 shrink-0 rounded-full ${running ? "bg-primary" : "bg-line-strong"}`}
         />
         <span className="truncate">{label}</span>
       </button>
@@ -89,16 +110,27 @@ export function AutopilotPill() {
         >
           <legend className="sr-only">About Autopilot</legend>
           <p>
-            Autopilot prepares a short list of jobs for you.{" "}
-            {mode === "careful"
-              ? "You open each job and submit it yourself."
-              : "It is off now, so nothing new is prepared."}{" "}
-            Nothing leaves your Mac without your click.
+            Autopilot prepares a short list of jobs for you. You open each job and submit it
+            yourself. Nothing is sent without your click.
           </p>
-          <p>
-            Pause stops new jobs from being prepared for 7 days. Gmail reading continues, so your
-            job mail still arrives.
-          </p>
+          {waiting && !paused && (
+            <p>
+              It is waiting for you. Answer &ldquo;still looking?&rdquo; on{" "}
+              <Link to="/me" onClick={close} className={link}>
+                Your submit card
+              </Link>{" "}
+              and it carries on.
+            </p>
+          )}
+          {mode === "off" && !paused && (
+            <p>Autopilot is off, so nothing new is prepared. Turn it on in Settings.</p>
+          )}
+          {(running || paused) && (
+            <p>
+              Pause stops new jobs from being prepared for 7 days.
+              {mail.data?.connected && " Gmail reading continues, so your job mail still arrives."}
+            </p>
+          )}
           {confirming ? (
             <div className="flex flex-wrap items-center gap-2">
               <PrimaryButton busy={pause.isPending} onClick={pauseForAWeek}>
@@ -116,11 +148,13 @@ export function AutopilotPill() {
               </SecondaryButton>
             </div>
           ) : (
-            <div>
-              <SecondaryButton onClick={() => setConfirming(true)}>Pause</SecondaryButton>
-            </div>
+            mode === "careful" && (
+              <div>
+                <SecondaryButton onClick={() => setConfirming(true)}>Pause</SecondaryButton>
+              </div>
+            )
           )}
-          {pause.isError && (
+          {pause.isError && !undoFailed && (
             <p role="alert" className="text-danger">
               That did not work. Autopilot is unchanged. Try again.
             </p>
@@ -139,11 +173,23 @@ export function AutopilotPill() {
         <UndoToast
           message="Autopilot is paused for 7 days."
           onExpire={() => setUndo(false)}
-          onUndo={() => {
-            setUndo(false);
-            pause.mutate({ data: { until: null } });
-          }}
+          onUndo={undoPause}
         />
+      )}
+      {undoFailed && (
+        <div
+          role="alert"
+          className="undo-toast fixed left-4 z-30 flex items-center gap-3 rounded-2xl border border-line-strong bg-surface p-2 pl-4 text-body text-ink shadow-lg"
+        >
+          <span>Could not undo. Autopilot is still paused.</span>
+          <button
+            type="button"
+            onClick={() => setUndoFailed(false)}
+            className="inline-flex min-h-11 items-center rounded-full border border-line-strong px-4 font-semibold hover:bg-soft"
+          >
+            Close
+          </button>
+        </div>
       )}
     </>
   );

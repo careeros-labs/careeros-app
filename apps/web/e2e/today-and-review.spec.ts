@@ -19,10 +19,9 @@ test("Today shows its three blocks, each saying plainly when it is empty", async
 
 test("Ravi opens the weekly review from Autopilot and switches the period", async ({ page }) => {
   await page.goto("/");
-  await page
-    .getByRole("navigation", { name: "Main" })
-    .getByRole("link", { name: "Autopilot" })
-    .click();
+  // Autopilot left the main nav: Settings links to it.
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Settings" }).click();
+  await page.getByRole("link", { name: "Autopilot rules and runs" }).click();
   await expect(page).toHaveURL("/autopilot");
   await expect(page.getByText("Not enough data yet (9 of 23)")).toBeVisible();
   await expect(

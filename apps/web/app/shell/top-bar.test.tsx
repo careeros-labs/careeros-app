@@ -1,13 +1,21 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { HttpResponse, http } from "msw";
 import { describe, expect, it, vi } from "vitest";
 
 import { SETTINGS, autopilotApi } from "../mocks/autopilot";
-import { renderScreens, server } from "../mocks/test-server";
+import { NO_MAILBOX, renderScreens, server } from "../mocks/test-server";
 import { TopBar } from "./top-bar";
 
-function open(settings = { ...SETTINGS, mode: "careful" as const }) {
+const careful = { ...SETTINGS, mode: "careful" as const };
+
+function open(settings: typeof SETTINGS = careful, mailConnected = true) {
   const api = autopilotApi({ settings });
   server.use(...api.handlers);
+  server.use(
+    http.get("/api/v1/mail/status", () =>
+      HttpResponse.json({ ...NO_MAILBOX, connected: mailConnected }),
+    ),
+  );
   const onSearch = vi.fn<() => void>();
   renderScreens({ "/": () => <TopBar onSearch={onSearch} /> }, "/");
   return { api, onSearch };
@@ -36,6 +44,8 @@ describe("TopBar", () => {
     const pill = await screen.findByRole("button", { name: "Autopilot: Ask each time" });
     fireEvent.click(pill);
     expect(screen.getByText(/Gmail reading continues/)).toBeTruthy();
+    expect(screen.getByText(/Nothing is sent without your click\./)).toBeTruthy();
+    expect(screen.queryByText(/leaves your Mac/)).toBeNull();
     expect(screen.getByRole("link", { name: "Settings" }).getAttribute("href")).toBe("/settings");
     // Nothing is paused by opening the explanation.
     expect(api.sent).toEqual([]);
@@ -59,5 +69,64 @@ describe("TopBar", () => {
     fireEvent.click(screen.getByRole("button", { name: "Pause" }));
     fireEvent.click(screen.getByRole("button", { name: "Keep running" }));
     expect(api.sent).toEqual([]);
+  });
+
+  it("pauses through the 7th day from today, not the 8th", async () => {
+    const { api } = open();
+    fireEvent.click(await screen.findByRole("button", { name: /^Autopilot/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Pause" }));
+    fireEvent.click(screen.getByRole("button", { name: "Pause for 7 days" }));
+    await screen.findByText("Autopilot is paused for 7 days.");
+    const d = new Date();
+    d.setDate(d.getDate() + 6);
+    const local = d.toLocaleDateString("en-CA");
+    expect(api.sent[0]?.body).toEqual({ until: local });
+  });
+
+  it("with Autopilot off, offers no Pause and says where to turn it on", async () => {
+    open({ ...SETTINGS, mode: "off" });
+    fireEvent.click(await screen.findByRole("button", { name: "Autopilot: Off" }));
+    expect(screen.queryByRole("button", { name: "Pause" })).toBeNull();
+    expect(screen.getByText(/Turn it on in Settings/)).toBeTruthy();
+  });
+
+  it("does not talk about Gmail when no mailbox is connected", async () => {
+    open(careful, false);
+    fireEvent.click(await screen.findByRole("button", { name: /^Autopilot/ }));
+    expect(screen.queryByText(/Gmail/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Pause" })).toBeTruthy();
+  });
+
+  it("says it is waiting, not Ask each time, when a still-looking answer is due", async () => {
+    open({ ...careful, still_looking_due: true });
+    const pill = await screen.findByRole("button", { name: "Autopilot: Waiting for you" });
+    fireEvent.click(pill);
+    expect(screen.getByText(/Answer .still looking/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Your submit card" }).getAttribute("href")).toBe("/me");
+  });
+
+  it("shows an error outside the panel when Undo fails", async () => {
+    const { api } = open();
+    fireEvent.click(await screen.findByRole("button", { name: /^Autopilot/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Pause" }));
+    fireEvent.click(screen.getByRole("button", { name: "Pause for 7 days" }));
+    await screen.findByText("Autopilot is paused for 7 days.");
+    server.use(http.post("/api/v1/autopilot/pause", () => HttpResponse.json({}, { status: 500 })));
+    fireEvent.click(screen.getByRole("button", { name: /^Undo/ }));
+    expect((await screen.findByRole("alert")).textContent).toMatch(/still paused/);
+    expect(api.sent.length).toBe(1);
+  });
+
+  it("returns focus to the pill after Escape and after Pause", async () => {
+    open();
+    const pill = await screen.findByRole("button", { name: /^Autopilot/ });
+    fireEvent.click(pill);
+    fireEvent.keyDown(document, { key: "Escape" });
+    await waitFor(() => expect(document.activeElement).toBe(pill));
+    fireEvent.click(pill);
+    fireEvent.click(screen.getByRole("button", { name: "Pause" }));
+    fireEvent.click(screen.getByRole("button", { name: "Pause for 7 days" }));
+    await screen.findByText("Autopilot is paused for 7 days.");
+    await waitFor(() => expect(document.activeElement?.textContent).toBe("Paused"));
   });
 });
