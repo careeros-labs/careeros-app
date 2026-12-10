@@ -8,7 +8,7 @@ EXT_API := WXT_API_BASE=https://api.careeros.example
 UV := env -u VIRTUAL_ENV uv --directory $(API)
 PG_PORT ?= 5433
 
-.PHONY: setup db api web gen fit-accuracy mail-accuracy mail-accuracy-unseen mail-accuracy-gate check check-api check-web check-packages check-extension check-contract check-licenses audit report e2e e2e-extension migrate
+.PHONY: setup db api web gen fit-accuracy fit-calibration mail-accuracy mail-accuracy-unseen mail-accuracy-gate check check-api check-web check-packages check-extension check-contract check-licenses audit report e2e e2e-extension migrate
 
 setup:            ## install everything and turn on the git hooks in .githooks
 	$(UV) sync
@@ -36,6 +36,9 @@ gen:              ## write the API contract from FastAPI, then regenerate the ty
 
 fit-accuracy:     ## measure fit on the blind fit gold set; writes apps/api/rules/fit_accuracy.json (the gate)
 	$(UV) run python -m tests.matching.fit_accuracy
+
+fit-calibration:  ## the fit calibration report (CO-EVAL-05) from gold sets 1 and 2; writes docs/reports/fit-calibration.md
+	$(UV) run python -m tests.matching.fit_calibration
 
 mail-accuracy:    ## measure the mail rules on the labelled made-up mail; writes apps/api/rules/mail_accuracy.json
 	$(UV) run python -m tests.mailrules.accuracy
