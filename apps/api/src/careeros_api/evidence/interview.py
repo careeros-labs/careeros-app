@@ -6,6 +6,7 @@ from datetime import UTC, datetime, timedelta
 from uuid import uuid7
 
 import anyio
+from psycopg import AsyncConnection
 from psycopg_pool import AsyncConnectionPool
 
 from careeros_api.evidence.schemas import (
@@ -85,6 +86,14 @@ async def answer(
     pool: AsyncConnectionPool, kek: Kek, who: Principal, body: EvidenceInterviewIn
 ) -> EvidenceOut:
     """The answers as one DRAFT story (origin interview) the person confirms on the bank."""
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        return await draft(conn, kek, who, body)
+
+
+async def draft(
+    conn: AsyncConnection, kek: Kek, who: Principal, body: EvidenceInterviewIn
+) -> EvidenceOut:
+    """Inside the caller's transaction, so a finished project brief and its story land together."""
     story = {
         "built": body.built,
         "tools": [{"tool": body.skill, "how_used": body.tools_how}],
@@ -94,11 +103,10 @@ async def answer(
         "skills": [body.skill],
     }
     row_id = uuid7()
-    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
-        dek = await crypto.data_key(conn, kek, who.user_id)
-        await conn.execute(
-            "INSERT INTO evidence (id, workspace_id, user_id, origin, verified, body_enc)"
-            " VALUES (%s, %s, %s, 'interview', false, %s)",
-            (row_id, who.workspace_id, who.user_id, seal_story(dek, who, row_id, story)),
-        )
-        return evidence_out(dek, who, (await evidence_rows(conn, who, row_id))[0])
+    dek = await crypto.data_key(conn, kek, who.user_id)
+    await conn.execute(
+        "INSERT INTO evidence (id, workspace_id, user_id, origin, verified, body_enc)"
+        " VALUES (%s, %s, %s, 'interview', false, %s)",
+        (row_id, who.workspace_id, who.user_id, seal_story(dek, who, row_id, story)),
+    )
+    return evidence_out(dek, who, (await evidence_rows(conn, who, row_id))[0])

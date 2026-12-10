@@ -1,13 +1,15 @@
 import {
-  type EvidenceInterviewIn,
+  type BriefDoneIn,
   type Question,
   getGetEvidenceInterviewQueryKey,
   getListEvidenceQueryKey,
+  getListProjectBriefsQueryKey,
   useAnswerEvidenceInterview,
+  useCreateProjectBrief,
   useGetEvidenceInterview,
 } from "@careeros/api-client";
 import { useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useId, useState } from "react";
+import { type FormEvent, type ReactNode, useId, useState } from "react";
 
 import { PrimaryButton, SecondaryButton } from "../../components/button";
 import { LoadError } from "../../lib/load-error";
@@ -15,24 +17,26 @@ import { serverReason } from "../../lib/server-reason";
 
 const box = "rounded-2xl border border-line-strong bg-surface p-2";
 
-function Questions({
+/** The interview's questions about one skill; also asked when a project brief is done. */
+export function Questions({
+  label,
   skill,
   questions,
-  onDone,
+  pending,
+  error,
+  onSave,
+  onCancel,
+  children,
 }: {
+  label: string;
   skill: string;
   questions: Question[];
-  onDone: (saved: boolean) => void;
+  pending: boolean;
+  error: unknown;
+  onSave: (answers: BriefDoneIn) => void;
+  onCancel: () => void;
+  children?: ReactNode;
 }) {
-  const queryClient = useQueryClient();
-  const answer = useAnswerEvidenceInterview({
-    mutation: {
-      onSettled: () => {
-        void queryClient.invalidateQueries({ queryKey: getListEvidenceQueryKey() });
-        void queryClient.invalidateQueries({ queryKey: getGetEvidenceInterviewQueryKey() });
-      },
-    },
-  });
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [problem, setProblem] = useState("");
 
@@ -45,15 +49,12 @@ function Questions({
       return setProblem("Answer the three questions that are not marked optional.");
     }
     setProblem("");
-    answer.mutate(
-      { data: { skill, ...trimmed } as EvidenceInterviewIn },
-      { onSuccess: () => onDone(true) },
-    );
+    onSave(trimmed as unknown as BriefDoneIn); // the three required ones are there
   }
 
   return (
     <form
-      aria-label={`Questions about ${skill}`}
+      aria-label={label}
       noValidate
       onSubmit={submit}
       className="flex flex-col gap-3 rounded-2xl bg-soft p-4"
@@ -72,18 +73,71 @@ function Questions({
         </label>
       ))}
       <div className="flex flex-wrap gap-2">
-        <PrimaryButton type="submit" disabled={answer.isPending}>
+        <PrimaryButton type="submit" disabled={pending}>
           Save as a draft
         </PrimaryButton>
-        <SecondaryButton onClick={() => onDone(false)}>Not now</SecondaryButton>
+        <SecondaryButton onClick={onCancel}>Not now</SecondaryButton>
+        {children}
       </div>
       <p role="alert" className="text-danger">
-        {problem ||
-          (answer.isError
-            ? serverReason(answer.error, "Your answers were not saved. Try again.")
-            : "")}
+        {problem || (error ? serverReason(error, "Your answers were not saved. Try again.") : "")}
       </p>
     </form>
+  );
+}
+
+function AskAbout({
+  skill,
+  questions,
+  onDone,
+}: {
+  skill: string;
+  questions: Question[];
+  onDone: (message: string) => void;
+}) {
+  const queryClient = useQueryClient();
+  const reload = (key: readonly unknown[]) => void queryClient.invalidateQueries({ queryKey: key });
+  const answer = useAnswerEvidenceInterview({
+    mutation: {
+      onSettled: () => {
+        reload(getListEvidenceQueryKey());
+        reload(getGetEvidenceInterviewQueryKey());
+      },
+    },
+  });
+  const plan = useCreateProjectBrief({
+    mutation: { onSettled: () => reload(getListProjectBriefsQueryKey()) },
+  });
+  return (
+    <Questions
+      label={`Questions about ${skill}`}
+      skill={skill}
+      questions={questions}
+      pending={answer.isPending || plan.isPending}
+      error={answer.error ?? plan.error}
+      onSave={(answers) =>
+        answer.mutate(
+          { data: { skill, ...answers } },
+          {
+            onSuccess: () =>
+              onDone(`Saved a draft about ${skill}. Confirm it above when it reads right.`),
+          },
+        )
+      }
+      onCancel={() => onDone("")}
+    >
+      <SecondaryButton
+        disabled={plan.isPending}
+        onClick={() =>
+          plan.mutate(
+            { data: { skill } },
+            { onSuccess: () => onDone(`Planned a small project for ${skill}; see it below.`) },
+          )
+        }
+      >
+        I have not done this: plan a small project
+      </SecondaryButton>
+    </Questions>
   );
 }
 
@@ -130,15 +184,13 @@ export function Interview() {
           ))}
         </ul>
         {skill && (
-          <Questions
+          <AskAbout
             key={skill}
             skill={skill}
             questions={interview.data.questions}
-            onDone={(ok) => {
+            onDone={(message) => {
               setSkill(null);
-              setSaved(
-                ok ? `Saved a draft about ${skill}. Confirm it above when it reads right.` : "",
-              );
+              setSaved(message);
             }}
           />
         )}

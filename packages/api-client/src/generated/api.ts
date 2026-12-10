@@ -395,6 +395,84 @@ export interface Breakdown {
 }
 
 /**
+ * The same questions as the guided interview: three required, two optional.
+ */
+export interface BriefDoneIn {
+  /**
+     * @minLength 1
+     * @maxLength 2000
+     */
+  built: string;
+  challenge?: string | null;
+  collaboration?: string | null;
+  /**
+     * @minLength 1
+     * @maxLength 2000
+     */
+  result: string;
+  /**
+     * @minLength 1
+     * @maxLength 2000
+     */
+  tools_how: string;
+}
+
+export interface BriefIn {
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  skill: string;
+}
+
+export type BriefOutStatus = typeof BriefOutStatus[keyof typeof BriefOutStatus];
+
+
+export const BriefOutStatus = {
+  planned: 'planned',
+  in_progress: 'in_progress',
+  done: 'done',
+} as const;
+
+export interface BriefOut {
+  created_at: string;
+  /** The draft story made when it was done */
+  evidence_id: string | null;
+  goal: string;
+  /** A rough guess of the hours it takes */
+  hours: number;
+  id: string;
+  /** What to show at the end */
+  show: string;
+  skill: string;
+  status: BriefOutStatus;
+  steps: string[];
+  updated_at: string;
+  version: number;
+}
+
+export interface BriefListOut {
+  /** Newest first */
+  items: BriefOut[];
+}
+
+/**
+ * Done only with a result, through POST .../done
+ */
+export type BriefPatchStatus = typeof BriefPatchStatus[keyof typeof BriefPatchStatus];
+
+
+export const BriefPatchStatus = {
+  planned: 'planned',
+  in_progress: 'in_progress',
+} as const;
+
+export interface BriefPatch {
+  /** Done only with a result, through POST .../done */
+  status: BriefPatchStatus;
+}
+
+/**
  * The page's JobPosting fields (schema.org JSON-LD) as the browser extension read them.
  */
 export interface CapturedPostingIn {
@@ -15962,6 +16040,415 @@ export const usePutPreferences = <TError = ErrorOut,
         TContext
       > => {
       return useMutation(getPutPreferencesMutationOptions(options), queryClient);
+    }
+
+export const getListProjectBriefsUrl = () => {
+
+
+
+
+  return `/api/v1/projects/briefs`
+}
+
+/**
+ * @summary List Briefs
+ */
+export const listProjectBriefs = async ( options?: Parameters<typeof apiFetch>[1]): Promise<BriefListOut> => {
+
+  return apiFetch<BriefListOut>(getListProjectBriefsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListProjectBriefsQueryKey = () => {
+    return [
+    `/api/v1/projects/briefs`
+    ] as const;
+    }
+
+
+export const getListProjectBriefsQueryOptions = <TData = Awaited<ReturnType<typeof listProjectBriefs>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listProjectBriefs>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListProjectBriefsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listProjectBriefs>>> = ({ signal }) => listProjectBriefs({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listProjectBriefs>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListProjectBriefsQueryResult = NonNullable<Awaited<ReturnType<typeof listProjectBriefs>>>
+export type ListProjectBriefsQueryError = ErrorOut
+
+
+/** @summary List Briefs */
+export function useListProjectBriefs<TData = Awaited<ReturnType<typeof listProjectBriefs>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listProjectBriefs>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listProjectBriefs>>,
+          TError,
+          Awaited<ReturnType<typeof listProjectBriefs>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Briefs */
+export function useListProjectBriefs<TData = Awaited<ReturnType<typeof listProjectBriefs>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listProjectBriefs>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listProjectBriefs>>,
+          TError,
+          Awaited<ReturnType<typeof listProjectBriefs>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Briefs */
+export function useListProjectBriefs<TData = Awaited<ReturnType<typeof listProjectBriefs>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listProjectBriefs>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Briefs */
+export function useListProjectBriefs<TData = Awaited<ReturnType<typeof listProjectBriefs>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listProjectBriefs>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListProjectBriefsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateProjectBriefUrl = () => {
+
+
+
+
+  return `/api/v1/projects/briefs`
+}
+
+/**
+ * A small project that would prove a skill you have not used yet. 201 new, 200 when you
+ * already have a brief for this skill.
+ * @summary Create Brief
+ */
+export const createProjectBrief = async (briefIn: BriefIn, options?: Parameters<typeof apiFetch>[1]): Promise<BriefOut> => {
+
+  return apiFetch<BriefOut>(getCreateProjectBriefUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(briefIn)
+  }
+);}
+
+
+
+
+
+export const getCreateProjectBriefMutationKey = () => ['createProjectBrief'] as const;
+
+export const getCreateProjectBriefMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createProjectBrief>>, TError,CreateProjectBriefMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createProjectBrief>>, TError,CreateProjectBriefMutationVariables, TContext> => {
+
+const mutationKey = getCreateProjectBriefMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createProjectBrief>>, CreateProjectBriefMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createProjectBrief(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateProjectBriefMutationResult = NonNullable<Awaited<ReturnType<typeof createProjectBrief>>>
+    export type CreateProjectBriefMutationBody = BriefIn
+    export type CreateProjectBriefMutationError = ErrorOut
+    export type CreateProjectBriefMutationVariables = {data: BriefIn}
+
+    /**
+ * A small project that would prove a skill you have not used yet. 201 new, 200 when you
+ * already have a brief for this skill.
+ * @summary Create Brief
+ */
+export const useCreateProjectBrief = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createProjectBrief>>, TError,CreateProjectBriefMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createProjectBrief>>,
+        TError,
+        CreateProjectBriefMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateProjectBriefMutationOptions(options), queryClient);
+    }
+
+export const getDeleteProjectBriefUrl = (briefId: string,) => {
+
+
+
+
+  return `/api/v1/projects/briefs/${briefId}`
+}
+
+/**
+ * Remove a plan you no longer want. A story its result became stays on your bank.
+ * @summary Delete Brief
+ */
+export const deleteProjectBrief = async (briefId: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getDeleteProjectBriefUrl(briefId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteProjectBriefMutationKey = () => ['deleteProjectBrief'] as const;
+
+export const getDeleteProjectBriefMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteProjectBrief>>, TError,DeleteProjectBriefMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteProjectBrief>>, TError,DeleteProjectBriefMutationVariables, TContext> => {
+
+const mutationKey = getDeleteProjectBriefMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteProjectBrief>>, DeleteProjectBriefMutationVariables> = (props) => {
+          const {briefId} = props ?? {};
+
+          return  deleteProjectBrief(briefId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteProjectBriefMutationResult = NonNullable<Awaited<ReturnType<typeof deleteProjectBrief>>>
+
+    export type DeleteProjectBriefMutationError = ErrorOut
+    export type DeleteProjectBriefMutationVariables = {briefId: string}
+
+    /**
+ * Remove a plan you no longer want. A story its result became stays on your bank.
+ * @summary Delete Brief
+ */
+export const useDeleteProjectBrief = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteProjectBrief>>, TError,DeleteProjectBriefMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteProjectBrief>>,
+        TError,
+        DeleteProjectBriefMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteProjectBriefMutationOptions(options), queryClient);
+    }
+
+export const getUpdateProjectBriefUrl = (briefId: string,) => {
+
+
+
+
+  return `/api/v1/projects/briefs/${briefId}`
+}
+
+/**
+ * Planned or in progress. An older If-Match gives 409; a done brief stays done (409).
+ * @summary Update Brief
+ */
+export const updateProjectBrief = async (briefId: string,
+    briefPatch: BriefPatch, options?: Parameters<typeof apiFetch>[1]): Promise<BriefOut> => {
+
+  return apiFetch<BriefOut>(getUpdateProjectBriefUrl(briefId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(briefPatch)
+  }
+);}
+
+
+
+
+
+export const getUpdateProjectBriefMutationKey = () => ['updateProjectBrief'] as const;
+
+export const getUpdateProjectBriefMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateProjectBrief>>, TError,UpdateProjectBriefMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateProjectBrief>>, TError,UpdateProjectBriefMutationVariables, TContext> => {
+
+const mutationKey = getUpdateProjectBriefMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateProjectBrief>>, UpdateProjectBriefMutationVariables> = (props) => {
+          const {briefId,data} = props ?? {};
+
+          return  updateProjectBrief(briefId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateProjectBriefMutationResult = NonNullable<Awaited<ReturnType<typeof updateProjectBrief>>>
+    export type UpdateProjectBriefMutationBody = BriefPatch
+    export type UpdateProjectBriefMutationError = ErrorOut
+    export type UpdateProjectBriefMutationVariables = {briefId: string;data: BriefPatch}
+
+    /**
+ * Planned or in progress. An older If-Match gives 409; a done brief stays done (409).
+ * @summary Update Brief
+ */
+export const useUpdateProjectBrief = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateProjectBrief>>, TError,UpdateProjectBriefMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateProjectBrief>>,
+        TError,
+        UpdateProjectBriefMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateProjectBriefMutationOptions(options), queryClient);
+    }
+
+export const getFinishProjectBriefUrl = (briefId: string,) => {
+
+
+
+
+  return `/api/v1/projects/briefs/${briefId}/done`
+}
+
+/**
+ * Your result becomes a DRAFT story about the skill; it counts once you confirm it.
+ * @summary Finish Brief
+ */
+export const finishProjectBrief = async (briefId: string,
+    briefDoneIn: BriefDoneIn, options?: Parameters<typeof apiFetch>[1]): Promise<BriefOut> => {
+
+  return apiFetch<BriefOut>(getFinishProjectBriefUrl(briefId),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(briefDoneIn)
+  }
+);}
+
+
+
+
+
+export const getFinishProjectBriefMutationKey = () => ['finishProjectBrief'] as const;
+
+export const getFinishProjectBriefMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof finishProjectBrief>>, TError,FinishProjectBriefMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof finishProjectBrief>>, TError,FinishProjectBriefMutationVariables, TContext> => {
+
+const mutationKey = getFinishProjectBriefMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof finishProjectBrief>>, FinishProjectBriefMutationVariables> = (props) => {
+          const {briefId,data} = props ?? {};
+
+          return  finishProjectBrief(briefId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type FinishProjectBriefMutationResult = NonNullable<Awaited<ReturnType<typeof finishProjectBrief>>>
+    export type FinishProjectBriefMutationBody = BriefDoneIn
+    export type FinishProjectBriefMutationError = ErrorOut
+    export type FinishProjectBriefMutationVariables = {briefId: string;data: BriefDoneIn}
+
+    /**
+ * Your result becomes a DRAFT story about the skill; it counts once you confirm it.
+ * @summary Finish Brief
+ */
+export const useFinishProjectBrief = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof finishProjectBrief>>, TError,FinishProjectBriefMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof finishProjectBrief>>,
+        TError,
+        FinishProjectBriefMutationVariables,
+        TContext
+      > => {
+      return useMutation(getFinishProjectBriefMutationOptions(options), queryClient);
     }
 
 export const getConvertRateUrl = () => {
