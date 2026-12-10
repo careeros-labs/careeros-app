@@ -11,9 +11,11 @@ PLAIN_OCTAL = "".join(f"\\{byte:03o}" for byte in PLAIN)
 
 # Stands in for `docker compose exec`: pg_dump prints the fake dump, fails, or prints garbage.
 FAKE_DOCKER = f"""#!/bin/sh
+[ -n "$FAKE_LOG" ] && echo "$*" >> "$FAKE_LOG"
 case "$*" in
   *pg_dump*)
     [ -n "$FAKE_DUMP_FAILS" ] && exit 1
+    case "$*" in *"-t user_keys"*) [ -n "$FAKE_KEYS_FAIL" ] && exit 1 ;; esac
     [ -n "$FAKE_DUMP_GARBAGE" ] && {{ printf 'error: not a dump'; exit 0; }}
     printf '{PLAIN_OCTAL}' ;;
 esac
@@ -103,3 +105,38 @@ def test_a_failed_backup_keeps_every_old_backup(
     before = names(backups / "daily"), names(backups / "weekly")
     assert run_backup(tmp_path, env).returncode != 0
     assert (names(backups / "daily"), names(backups / "weekly")) == before
+
+
+def test_co_priv_04_keys_are_left_out_of_the_main_file_and_dumped_after_it(
+    tmp_path: Path, backups: Path, key: Path
+) -> None:
+    """The main file holds ciphertext but no person key; the keys go to a file of their own,
+    dumped after the main one, so every key a sealed value in the main file needs is in it."""
+    log = tmp_path / "docker.log"
+    old_dumps(backups / "daily-keys", [f"keys-2020-01-0{d}" for d in range(1, 10)])
+    env = {"CAREEROS_BACKUP_AGE_RECIPIENT": recipient(key), "FAKE_LOG": str(log)}
+    result = run_backup(tmp_path, env)
+    assert result.returncode == 0, result.stderr
+
+    dumps = [line for line in log.read_text().splitlines() if "pg_dump" in line]
+    assert len(dumps) == 2
+    assert "--exclude-table-data=user_keys" in dumps[0]
+    assert "--data-only" in dumps[1]
+    assert "-t user_keys" in dumps[1]
+    keys = names(backups / "daily-keys")
+    assert len(keys) == 7  # one week only: then a shredded key is gone from every backup
+    new_keys = backups / "daily-keys" / keys[-1]
+    assert new_keys.name.startswith("careeros-keys-")
+    assert new_keys.stat().st_mode & 0o077 == 0
+    assert sh("age", "-d", "-i", key, new_keys).stdout == PLAIN
+    assert not any("keys" in name for name in names(backups / "weekly"))
+
+
+def test_co_priv_04_a_failed_keys_dump_fails_the_backup_loudly(
+    tmp_path: Path, backups: Path, key: Path
+) -> None:
+    old_dumps(backups / "daily-keys", ["keys-2020-01-01"])
+    env = {"CAREEROS_BACKUP_AGE_RECIPIENT": recipient(key), "FAKE_KEYS_FAIL": "1"}
+    result = run_backup(tmp_path, env)
+    assert result.returncode != 0
+    assert names(backups / "daily-keys") == ["careeros-keys-2020-01-01.dump.age"]
