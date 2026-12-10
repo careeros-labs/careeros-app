@@ -4740,6 +4740,84 @@ export interface StatusOut {
   unemployment?: UnemploymentOut | null;
 }
 
+export interface SupportReplyIn {
+  /**
+     * @minLength 1
+     * @maxLength 5000
+     */
+  body: string;
+}
+
+export interface SupportReplyOut {
+  body: string;
+  created_at: string;
+  from_team: boolean;
+  id: string;
+}
+
+export type SupportTicketDetailOutState = typeof SupportTicketDetailOutState[keyof typeof SupportTicketDetailOutState];
+
+
+export const SupportTicketDetailOutState = {
+  open: 'open',
+  waiting_on_team: 'waiting_on_team',
+  waiting_on_user: 'waiting_on_user',
+  solved: 'solved',
+} as const;
+
+export interface SupportTicketDetailOut {
+  created_at: string;
+  id: string;
+  page: string | null;
+  question: string;
+  record_ids: string[];
+  /** Oldest first */
+  replies: SupportReplyOut[];
+  state: SupportTicketDetailOutState;
+  updated_at: string;
+}
+
+export interface SupportTicketIn {
+  /** The CareerOS page the question is about, such as /applications */
+  page?: string | null;
+  /**
+     * @minLength 1
+     * @maxLength 5000
+     */
+  question: string;
+  /**
+     * Records you chose to show the team
+     * @maxItems 10
+     */
+  record_ids?: string[];
+}
+
+export type SupportTicketOutState = typeof SupportTicketOutState[keyof typeof SupportTicketOutState];
+
+
+export const SupportTicketOutState = {
+  open: 'open',
+  waiting_on_team: 'waiting_on_team',
+  waiting_on_user: 'waiting_on_user',
+  solved: 'solved',
+} as const;
+
+export interface SupportTicketOut {
+  created_at: string;
+  id: string;
+  page: string | null;
+  question: string;
+  record_ids: string[];
+  state: SupportTicketOutState;
+  updated_at: string;
+}
+
+export interface SupportTicketListOut {
+  /** Newest first */
+  items: SupportTicketOut[];
+  next_cursor: string | null;
+}
+
 export type TailorInStrength = typeof TailorInStrength[keyof typeof TailorInStrength];
 
 
@@ -5567,6 +5645,15 @@ export const ListSignalsKind = {
   award: 'award',
   mine: 'mine',
 } as const;
+
+export type ListSupportTicketsParams = {
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number;
+  cursor?: string | null;
+};
 
 export type ListTimesheetsParams = {
   contract_id: string;
@@ -23389,6 +23476,396 @@ export function useListSources<TData = Awaited<ReturnType<typeof listSources>>, 
 
 
 
+
+export const getListSupportTicketsUrl = (params?: ListSupportTicketsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/support/tickets?${stringifiedParams}` : `/api/v1/support/tickets`
+}
+
+/**
+ * Your questions to the team, newest first.
+ * @summary List Tickets
+ */
+export const listSupportTickets = async (params?: ListSupportTicketsParams, options?: Parameters<typeof apiFetch>[1]): Promise<SupportTicketListOut> => {
+
+  return apiFetch<SupportTicketListOut>(getListSupportTicketsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListSupportTicketsQueryKey = (params?: ListSupportTicketsParams,) => {
+    return [
+    `/api/v1/support/tickets`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListSupportTicketsQueryOptions = <TData = Awaited<ReturnType<typeof listSupportTickets>>, TError = ErrorOut>(params?: ListSupportTicketsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSupportTickets>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListSupportTicketsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listSupportTickets>>> = ({ signal }) => listSupportTickets(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listSupportTickets>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListSupportTicketsQueryResult = NonNullable<Awaited<ReturnType<typeof listSupportTickets>>>
+export type ListSupportTicketsQueryError = ErrorOut
+
+
+/**
+ * Your questions to the team, newest first.
+ * @summary List Tickets
+ */
+export function useListSupportTickets<TData = Awaited<ReturnType<typeof listSupportTickets>>, TError = ErrorOut>(
+ params: undefined |  ListSupportTicketsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSupportTickets>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSupportTickets>>,
+          TError,
+          Awaited<ReturnType<typeof listSupportTickets>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Your questions to the team, newest first.
+ * @summary List Tickets
+ */
+export function useListSupportTickets<TData = Awaited<ReturnType<typeof listSupportTickets>>, TError = ErrorOut>(
+ params?: ListSupportTicketsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSupportTickets>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSupportTickets>>,
+          TError,
+          Awaited<ReturnType<typeof listSupportTickets>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Your questions to the team, newest first.
+ * @summary List Tickets
+ */
+export function useListSupportTickets<TData = Awaited<ReturnType<typeof listSupportTickets>>, TError = ErrorOut>(
+ params?: ListSupportTicketsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSupportTickets>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Your questions to the team, newest first.
+ * @summary List Tickets
+ */
+export function useListSupportTickets<TData = Awaited<ReturnType<typeof listSupportTickets>>, TError = ErrorOut>(
+ params?: ListSupportTicketsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSupportTickets>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListSupportTicketsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateSupportTicketUrl = () => {
+
+
+
+
+  return `/api/v1/support/tickets`
+}
+
+/**
+ * Ask the team a question (state open). Attach the page and records you want them to see;
+ * the team sees nothing else of yours.
+ * @summary Create Ticket
+ */
+export const createSupportTicket = async (supportTicketIn: SupportTicketIn, options?: Parameters<typeof apiFetch>[1]): Promise<SupportTicketOut> => {
+
+  return apiFetch<SupportTicketOut>(getCreateSupportTicketUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(supportTicketIn)
+  }
+);}
+
+
+
+
+
+export const getCreateSupportTicketMutationKey = () => ['createSupportTicket'] as const;
+
+export const getCreateSupportTicketMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createSupportTicket>>, TError,CreateSupportTicketMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createSupportTicket>>, TError,CreateSupportTicketMutationVariables, TContext> => {
+
+const mutationKey = getCreateSupportTicketMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createSupportTicket>>, CreateSupportTicketMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createSupportTicket(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateSupportTicketMutationResult = NonNullable<Awaited<ReturnType<typeof createSupportTicket>>>
+    export type CreateSupportTicketMutationBody = SupportTicketIn
+    export type CreateSupportTicketMutationError = ErrorOut
+    export type CreateSupportTicketMutationVariables = {data: SupportTicketIn}
+
+    /**
+ * Ask the team a question (state open). Attach the page and records you want them to see;
+ * the team sees nothing else of yours.
+ * @summary Create Ticket
+ */
+export const useCreateSupportTicket = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createSupportTicket>>, TError,CreateSupportTicketMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createSupportTicket>>,
+        TError,
+        CreateSupportTicketMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateSupportTicketMutationOptions(options), queryClient);
+    }
+
+export const getGetSupportTicketUrl = (ticketId: string,) => {
+
+
+
+
+  return `/api/v1/support/tickets/${ticketId}`
+}
+
+/**
+ * One of your tickets with every reply, oldest first. Another person's is 404.
+ * @summary Get Ticket
+ */
+export const getSupportTicket = async (ticketId: string, options?: Parameters<typeof apiFetch>[1]): Promise<SupportTicketDetailOut> => {
+
+  return apiFetch<SupportTicketDetailOut>(getGetSupportTicketUrl(ticketId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetSupportTicketQueryKey = (ticketId: string,) => {
+    return [
+    `/api/v1/support/tickets/${ticketId}`
+    ] as const;
+    }
+
+
+export const getGetSupportTicketQueryOptions = <TData = Awaited<ReturnType<typeof getSupportTicket>>, TError = ErrorOut>(ticketId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSupportTicket>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetSupportTicketQueryKey(ticketId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSupportTicket>>> = ({ signal }) => getSupportTicket(ticketId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: ticketId !== null && ticketId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSupportTicket>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetSupportTicketQueryResult = NonNullable<Awaited<ReturnType<typeof getSupportTicket>>>
+export type GetSupportTicketQueryError = ErrorOut
+
+
+/**
+ * One of your tickets with every reply, oldest first. Another person's is 404.
+ * @summary Get Ticket
+ */
+export function useGetSupportTicket<TData = Awaited<ReturnType<typeof getSupportTicket>>, TError = ErrorOut>(
+ ticketId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSupportTicket>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSupportTicket>>,
+          TError,
+          Awaited<ReturnType<typeof getSupportTicket>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * One of your tickets with every reply, oldest first. Another person's is 404.
+ * @summary Get Ticket
+ */
+export function useGetSupportTicket<TData = Awaited<ReturnType<typeof getSupportTicket>>, TError = ErrorOut>(
+ ticketId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSupportTicket>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSupportTicket>>,
+          TError,
+          Awaited<ReturnType<typeof getSupportTicket>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * One of your tickets with every reply, oldest first. Another person's is 404.
+ * @summary Get Ticket
+ */
+export function useGetSupportTicket<TData = Awaited<ReturnType<typeof getSupportTicket>>, TError = ErrorOut>(
+ ticketId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSupportTicket>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * One of your tickets with every reply, oldest first. Another person's is 404.
+ * @summary Get Ticket
+ */
+export function useGetSupportTicket<TData = Awaited<ReturnType<typeof getSupportTicket>>, TError = ErrorOut>(
+ ticketId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSupportTicket>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetSupportTicketQueryOptions(ticketId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getAddSupportReplyUrl = (ticketId: string,) => {
+
+
+
+
+  return `/api/v1/support/tickets/${ticketId}/replies`
+}
+
+/**
+ * Add to your ticket; it goes back to the team (waiting_on_team), also when solved.
+ * @summary Add Reply
+ */
+export const addSupportReply = async (ticketId: string,
+    supportReplyIn: SupportReplyIn, options?: Parameters<typeof apiFetch>[1]): Promise<SupportReplyOut> => {
+
+  return apiFetch<SupportReplyOut>(getAddSupportReplyUrl(ticketId),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(supportReplyIn)
+  }
+);}
+
+
+
+
+
+export const getAddSupportReplyMutationKey = () => ['addSupportReply'] as const;
+
+export const getAddSupportReplyMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addSupportReply>>, TError,AddSupportReplyMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof addSupportReply>>, TError,AddSupportReplyMutationVariables, TContext> => {
+
+const mutationKey = getAddSupportReplyMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addSupportReply>>, AddSupportReplyMutationVariables> = (props) => {
+          const {ticketId,data} = props ?? {};
+
+          return  addSupportReply(ticketId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AddSupportReplyMutationResult = NonNullable<Awaited<ReturnType<typeof addSupportReply>>>
+    export type AddSupportReplyMutationBody = SupportReplyIn
+    export type AddSupportReplyMutationError = ErrorOut
+    export type AddSupportReplyMutationVariables = {ticketId: string;data: SupportReplyIn}
+
+    /**
+ * Add to your ticket; it goes back to the team (waiting_on_team), also when solved.
+ * @summary Add Reply
+ */
+export const useAddSupportReply = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addSupportReply>>, TError,AddSupportReplyMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof addSupportReply>>,
+        TError,
+        AddSupportReplyMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAddSupportReplyMutationOptions(options), queryClient);
+    }
 
 export const getGetTaskUrl = (taskId: string,) => {
 
