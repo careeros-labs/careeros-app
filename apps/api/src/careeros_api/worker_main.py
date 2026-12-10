@@ -9,6 +9,7 @@ python -m careeros_api.worker_main add-board https://careers.example.com/feed --
 python -m careeros_api.worker_main add-board https://jobs.example.com --company X --bullhorn
 python -m careeros_api.worker_main add-boards infra/seed/boards.json   # a list of {company, url}
 python -m careeros_api.worker_main export-boards boards.json   # with reader, tier and status
+python -m careeros_api.worker_main find-boards companies.json --out pack.json   # VC portfolio
 python -m careeros_api.worker_main read-now    # every board due now (after fact rules change)
 python -m careeros_api.worker_main re-enrich   # stored jobs get the current fact rules
 python -m careeros_api.worker_main encrypt-existing   # seal resumes/work status stored before
@@ -51,7 +52,7 @@ from careeros_api.platform.worker.runner import new_worker_id, work
 from careeros_api.profile.service import encrypt_existing
 from careeros_api.settings import get_settings
 from careeros_api.signals import reading as award_reading
-from careeros_api.sources import service
+from careeros_api.sources import portfolio, service
 from careeros_api.sponsors.load import load_file as load_lca
 from careeros_api.support_tickets import team as support
 from careeros_api.tailor import service as tailoring
@@ -200,6 +201,25 @@ async def run_add_boards(path: str, tier: str) -> None:
     )
     for url in skipped:
         sys.stdout.write(f"  skipped {url}\n")
+
+
+async def run_find_boards(path: str, out: str | None) -> None:
+    """A portfolio's companies -> a board pack of the boards named for them; never adds any."""
+    names = portfolio.company_names(json.loads(Path(path).read_text()))
+    async with make_pool(get_settings().ingest_database_url, max_size=1) as pool:
+        found = await service.find_portfolio_boards(pool, names)
+    pack, report = portfolio.pack_and_report(found)
+    text = json.dumps(pack, indent=2) + "\n"
+    if out:
+        Path(out).write_text(text)
+    else:
+        sys.stdout.write(text)
+    sys.stdout.write(
+        f"Companies: {len(names)}. Boards named for them: {len(pack)} (add them with add-boards"
+        f" after a look). To check by hand: {len(report)}\n"
+    )
+    for line in report:
+        sys.stdout.write(f"  {line}\n")
 
 
 async def run_read_now() -> None:
@@ -359,6 +379,12 @@ def main() -> None:
     )
     many.add_argument("path")
     many.add_argument("--tier", default="normal", choices=sorted(service.READ_EVERY))
+    find = commands.add_parser(
+        "find-boards",
+        help="find the Greenhouse, Lever and Ashby boards of a JSON list of company names",
+    )
+    find.add_argument("path")
+    find.add_argument("--out", help="write the board pack here instead of printing it")
     lca = commands.add_parser(
         "load-lca", help="store a fiscal year's H-1B counts per employer from DOL LCA files"
     )
@@ -404,6 +430,8 @@ def main() -> None:
         asyncio.run(no_arguments[args.command]())
     elif args.command == "add-boards":
         asyncio.run(run_add_boards(args.path, args.tier))
+    elif args.command == "find-boards":
+        asyncio.run(run_find_boards(args.path, args.out))
     elif args.command == "load-lca":
         asyncio.run(run_load_lca(args.paths, args.fiscal_year, args.force_empty))
     elif args.command == "export-boards":
