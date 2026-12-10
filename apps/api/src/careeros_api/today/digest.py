@@ -14,6 +14,7 @@ from psycopg_pool import AsyncConnectionPool
 from careeros_api.identity import Principal
 from careeros_api.platform.crypto import Kek
 from careeros_api.platform.db import scoped_tx
+from careeros_api.platform.errors import UnknownTimeZoneError
 from careeros_api.platform.worker import queue
 from careeros_api.platform.worker.queue import NewTask, Task
 from careeros_api.platform.worker.runner import Handler
@@ -62,6 +63,14 @@ async def put_settings(
 ) -> DigestSettingsOut:
     at = time.fromisoformat(body.time)
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        # The digest is made with the database's own zone list: refuse a zone it lacks, or the
+        # digest would be skipped without a word.
+        cur = await conn.execute(
+            "SELECT EXISTS (SELECT 1 FROM pg_timezone_names WHERE name = %s)", (body.time_zone,)
+        )
+        known = await cur.fetchone()
+        if not (known and known[0]):
+            raise UnknownTimeZoneError
         await conn.execute(
             "INSERT INTO digest_settings (workspace_id, user_id, enabled, digest_time, time_zone)"
             " VALUES (%s, %s, %s, %s, %s) ON CONFLICT (workspace_id, user_id) DO UPDATE SET"

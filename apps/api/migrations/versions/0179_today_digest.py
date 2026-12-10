@@ -67,13 +67,18 @@ GRANT SELECT (user_id, local_date) ON today_digests TO careeros_notify;
 CREATE FUNCTION today_digests_due()
 RETURNS TABLE (workspace_id uuid, user_id uuid, local_date date)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
-  SELECT s.workspace_id, s.user_id, (now() AT TIME ZONE s.time_zone)::date
-    FROM digest_settings s
-   WHERE s.enabled
-     AND (now() AT TIME ZONE s.time_zone)::time >= s.digest_time
+  -- A zone the database does not know raises: such a row is left out first (MATERIALIZED, so no
+  -- time is worked out for it), and one bad row never stops everyone else's digest.
+  WITH known AS MATERIALIZED (
+    SELECT s.workspace_id, s.user_id, s.digest_time, s.time_zone FROM digest_settings s
+     WHERE s.enabled AND s.time_zone IN (SELECT name FROM pg_timezone_names)
+  )
+  SELECT k.workspace_id, k.user_id, (now() AT TIME ZONE k.time_zone)::date
+    FROM known k
+   WHERE (now() AT TIME ZONE k.time_zone)::time >= k.digest_time
      AND NOT EXISTS (SELECT 1 FROM today_digests d
-                      WHERE d.user_id = s.user_id
-                        AND d.local_date = (now() AT TIME ZONE s.time_zone)::date)
+                      WHERE d.user_id = k.user_id
+                        AND d.local_date = (now() AT TIME ZONE k.time_zone)::date)
 $$;
 REVOKE ALL ON FUNCTION today_digests_due() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION today_digests_due() TO careeros_queue;

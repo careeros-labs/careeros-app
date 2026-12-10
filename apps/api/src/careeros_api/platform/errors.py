@@ -394,3 +394,11 @@ class UpstreamUnavailableError(AppError):
     status = 502
     code = "upstream_unavailable"
     message = "Gmail did not answer. Try again in a minute."
+
+
+class UnknownTimeZoneError(AppError):
+    """The zone is a real name, but the database cannot use it (its list differs a little)."""
+
+    status = 422
+    code = "validation_failed"
+    message = "CareerOS cannot use this time zone. Pick another one."

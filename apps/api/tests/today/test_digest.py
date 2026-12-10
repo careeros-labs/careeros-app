@@ -11,11 +11,13 @@ import pytest
 from fastapi.testclient import TestClient
 from psycopg_pool import AsyncConnectionPool
 
+from careeros_api.identity import Principal
 from careeros_api.platform.crypto import load_kek
+from careeros_api.platform.errors import UnknownTimeZoneError
 from careeros_api.platform.worker.queue import Task
 from careeros_api.settings import Settings
 from careeros_api.today import digest
-from careeros_api.today.schemas import TodayCounts
+from careeros_api.today.schemas import DigestSettingsIn, TodayCounts
 from tests.conftest import DATA_KEY
 from tests.support.client import signed_in_client
 
@@ -127,3 +129,30 @@ async def test_co_auto_digest_is_made_once_a_day_after_the_persons_time(
             "SELECT count(*) FROM today_digests WHERE user_id = %s", (early_id,)
         ).fetchone()
     assert rows == (1,)
+
+
+async def test_co_auto_digest_one_bad_zone_never_stops_anyone_elses(
+    admin_db: str, app_pool: AsyncConnectionPool
+) -> None:
+    """Postgres raises on a zone name it does not know; that row is skipped, the rest go on."""
+    with (
+        signed_in_client(f"good.{uuid7().hex[:8]}@example.com") as good,
+        signed_in_client(f"bad.{uuid7().hex[:8]}@example.com") as bad,
+    ):
+        settings_for(good, -5)
+        good_id, _ = me(good)
+        bad_id, bad_ws = me(bad)
+    with psycopg.connect(admin_db, autocommit=True) as conn:
+        conn.execute(
+            "INSERT INTO digest_settings (workspace_id, user_id, enabled, digest_time, time_zone)"
+            " VALUES (%s, %s, true, '00:00', 'Mars/Olympus')",
+            (bad_ws, bad_id),
+        )
+    found = due(admin_db)
+    assert good_id in found
+    assert bad_id not in found
+    # The API refuses a zone Postgres does not know, so a saved one is never skipped silently.
+    who = Principal(user_id=bad_id, workspace_id=bad_ws, session_hash=b"")
+    body = DigestSettingsIn.model_construct(on=True, time="08:00", time_zone="Mars/Olympus")
+    with pytest.raises(UnknownTimeZoneError):
+        await digest.put_settings(app_pool, who, body)
