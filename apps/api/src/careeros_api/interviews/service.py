@@ -14,10 +14,11 @@ from psycopg.errors import UniqueViolation
 from psycopg_pool import AsyncConnectionPool
 
 from careeros_api.applications import application_owner, jobs_of, round_added, timeline
+from careeros_api.bench.card import build as build_card
 from careeros_api.evidence.case_studies import list_case_studies
 from careeros_api.evidence.service import list_evidence
 from careeros_api.identity import Principal
-from careeros_api.interviews import after, ics, prep, repo
+from careeros_api.interviews import after, ics, prep, repo, vendor_card
 from careeros_api.interviews.schemas import (
     PRIVATE,
     REQUIRED,
@@ -42,6 +43,8 @@ from careeros_api.platform.errors import (
     UrlNotAllowedError,
 )
 from careeros_api.platform.net import check_link
+from careeros_api.profile.service import card_facts
+from careeros_api.rtr.service import list_rtrs
 
 
 class RoundNotValidError(AppError):
@@ -293,6 +296,12 @@ async def prep_plan(
         jobs = await jobs_of(conn, who.workspace_id, apps)
     here = jobs.get(found.application_id)
     asked = prep.asked_before(here.company_name if here else None, earlier, jobs)
+    vendor = None
+    if found.round_type in ("vendor_screen", "prime_screen") and here is not None:
+        prefs, contact, answers = await card_facts(pool, kek, who)
+        card = build_card(prefs, contact, answers, bank.proof, studies)
+        rtrs = (await list_rtrs(pool, kek, who, "active", None, None, None, 100)).items
+        vendor = vendor_card.build(card, prefs, rtrs, here)
     return PrepOut(
         minutes=minutes,
         hidden=False,
@@ -303,6 +312,8 @@ async def prep_plan(
         say_for=prep.SAY[minutes],
         notes=notes[: prep.NOTES[minutes]],
         asked_before=asked,
+        star=prep.star_stories(skills, {i.id: i for i in bank.items}),
+        vendor_card=vendor,
     )
 
 

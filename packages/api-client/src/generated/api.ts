@@ -1504,6 +1504,21 @@ export interface CapturedPostingIn {
   title?: string | null;
 }
 
+export type CardRateTaxTerm = typeof CardRateTaxTerm[keyof typeof CardRateTaxTerm];
+
+
+export const CardRateTaxTerm = {
+  c2c: 'c2c',
+  w2: 'w2',
+  NUMBER_1099: '1099',
+} as const;
+
+export interface CardRate {
+  tax_term: CardRateTaxTerm;
+  /** Your lowest rate for this term, e.g. 85.00 USD per hour */
+  text: string;
+}
+
 export interface PathCount {
   /** Your open tracked jobs that use this path's words */
   jobs: number;
@@ -4762,6 +4777,22 @@ export interface PrepSkill {
   skill: string;
 }
 
+/**
+ * CO-INT-06: one skill the job names, with the confirmed story that shows it. The words are
+ * the person's own; with no confirmed story `gap` is true and nothing is written for them.
+ */
+export interface PrepStar {
+  action?: string | null;
+  /** The confirmed story it comes from */
+  evidence_id: string | null;
+  gap: boolean;
+  /** What to do about a gap, in plain words */
+  missing?: string | null;
+  result?: string | null;
+  situation?: string | null;
+  skill: string;
+}
+
 export interface PrepStep {
   detail: string;
   minutes: number;
@@ -4773,6 +4804,34 @@ export interface PrepStory {
   /** The job's skills its confirmed stories show */
   skills: string[];
   title: string;
+}
+
+/**
+ * Whether a vendor holds your right to represent for this job
+ */
+export type VendorScreenCardRtr = typeof VendorScreenCardRtr[keyof typeof VendorScreenCardRtr];
+
+
+export const VendorScreenCardRtr = {
+  active: 'active',
+  none: 'none',
+} as const;
+
+/**
+ * CO-INT-09: your own saved facts, to have open for a vendor or prime screen.
+ */
+export interface VendorScreenCard {
+  location: string | null;
+  /** Facts you have not saved yet; never guessed */
+  missing: string[];
+  rates: CardRate[];
+  /** Whether a vendor holds your right to represent for this job */
+  rtr: VendorScreenCardRtr;
+  rtr_expires_on: string | null;
+  rtr_vendor: string | null;
+  start_date: string | null;
+  /** Only as you stored it, with your OK */
+  work_status: string | null;
 }
 
 /**
@@ -4791,9 +4850,13 @@ export interface PrepOut {
   say_for?: PrepOutSayFor;
   /** Your skills the job names, the unproven ones first */
   skills?: PrepSkill[];
+  /** Per skill the job names: the confirmed story in STAR parts, or a gap */
+  star?: PrepStar[];
   steps: PrepStep[];
   /** Case studies to say out loud */
   stories?: PrepStory[];
+  /** Only for a vendor screen or prime screen round */
+  vendor_card?: VendorScreenCard | null;
 }
 
 /**

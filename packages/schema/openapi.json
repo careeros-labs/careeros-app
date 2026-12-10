@@ -2674,6 +2674,30 @@
         "title": "CardLink",
         "type": "object"
       },
+      "CardRate": {
+        "properties": {
+          "tax_term": {
+            "enum": [
+              "c2c",
+              "w2",
+              "1099"
+            ],
+            "title": "Tax Term",
+            "type": "string"
+          },
+          "text": {
+            "description": "Your lowest rate for this term, e.g. 85.00 USD per hour",
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tax_term",
+          "text"
+        ],
+        "title": "CardRate",
+        "type": "object"
+      },
       "CareerPathsOut": {
         "properties": {
           "best": {
@@ -12798,6 +12822,15 @@
             "title": "Skills",
             "type": "array"
           },
+          "star": {
+            "default": [],
+            "description": "Per skill the job names: the confirmed story in STAR parts, or a gap",
+            "items": {
+              "$ref": "#/components/schemas/PrepStar"
+            },
+            "title": "Star",
+            "type": "array"
+          },
           "steps": {
             "items": {
               "$ref": "#/components/schemas/PrepStep"
@@ -12813,6 +12846,17 @@
             },
             "title": "Stories",
             "type": "array"
+          },
+          "vendor_card": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VendorScreenCard"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only for a vendor screen or prime screen round"
           }
         },
         "required": [
@@ -12845,6 +12889,84 @@
           "level"
         ],
         "title": "PrepSkill",
+        "type": "object"
+      },
+      "PrepStar": {
+        "description": "CO-INT-06: one skill the job names, with the confirmed story that shows it. The words are\nthe person's own; with no confirmed story `gap` is true and nothing is written for them.",
+        "properties": {
+          "action": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Action"
+          },
+          "evidence_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The confirmed story it comes from",
+            "title": "Evidence Id"
+          },
+          "gap": {
+            "title": "Gap",
+            "type": "boolean"
+          },
+          "missing": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What to do about a gap, in plain words",
+            "title": "Missing"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result"
+          },
+          "situation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Situation"
+          },
+          "skill": {
+            "title": "Skill",
+            "type": "string"
+          }
+        },
+        "required": [
+          "skill",
+          "gap",
+          "evidence_id"
+        ],
+        "title": "PrepStar",
         "type": "object"
       },
       "PrepStep": {
@@ -20176,6 +20298,104 @@
           "reply_rate"
         ],
         "title": "VendorScorecard",
+        "type": "object"
+      },
+      "VendorScreenCard": {
+        "description": "CO-INT-09: your own saved facts, to have open for a vendor or prime screen.",
+        "properties": {
+          "location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          },
+          "missing": {
+            "description": "Facts you have not saved yet; never guessed",
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "rates": {
+            "items": {
+              "$ref": "#/components/schemas/CardRate"
+            },
+            "title": "Rates",
+            "type": "array"
+          },
+          "rtr": {
+            "description": "Whether a vendor holds your right to represent for this job",
+            "enum": [
+              "active",
+              "none"
+            ],
+            "title": "Rtr",
+            "type": "string"
+          },
+          "rtr_expires_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rtr Expires On"
+          },
+          "rtr_vendor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rtr Vendor"
+          },
+          "start_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Date"
+          },
+          "work_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only as you stored it, with your OK",
+            "title": "Work Status"
+          }
+        },
+        "required": [
+          "rates",
+          "work_status",
+          "start_date",
+          "location",
+          "rtr",
+          "rtr_vendor",
+          "rtr_expires_on",
+          "missing"
+        ],
+        "title": "VendorScreenCard",
         "type": "object"
       },
       "VendorTrust": {

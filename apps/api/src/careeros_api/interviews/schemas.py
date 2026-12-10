@@ -276,6 +276,39 @@ class QuestionReview(BaseModel):
     job: ApplicationJobOut
 
 
+class PrepStar(BaseModel):
+    """CO-INT-06: one skill the job names, with the confirmed story that shows it. The words are
+    the person's own; with no confirmed story `gap` is true and nothing is written for them."""
+
+    skill: str
+    gap: bool
+    evidence_id: UUID | None = Field(description="The confirmed story it comes from")
+    situation: str | None = None
+    action: str | None = None
+    result: str | None = None
+    missing: str | None = Field(default=None, description="What to do about a gap, in plain words")
+
+
+class CardRate(BaseModel):
+    tax_term: Literal["c2c", "w2", "1099"]
+    text: str = Field(description="Your lowest rate for this term, e.g. 85.00 USD per hour")
+
+
+class VendorScreenCard(BaseModel):
+    """CO-INT-09: your own saved facts, to have open for a vendor or prime screen."""
+
+    rates: list[CardRate]
+    work_status: str | None = Field(description="Only as you stored it, with your OK")
+    start_date: str | None
+    location: str | None
+    rtr: Literal["active", "none"] = Field(
+        description="Whether a vendor holds your right to represent for this job"
+    )
+    rtr_vendor: str | None
+    rtr_expires_on: date | None
+    missing: list[str] = Field(description="Facts you have not saved yet; never guessed")
+
+
 class PrepOut(BaseModel):
     """A prep plan sized to the time the person has. While the round is on, `hidden` is true and
     the plan is empty: CareerOS gives no help during a real interview."""
@@ -299,4 +332,11 @@ class PrepOut(BaseModel):
     asked_before: list[AskedBefore] = Field(
         default=[],
         description="Questions asked at this company before, from your own debriefs, newest first",
+    )
+    star: list[PrepStar] = Field(
+        default=[],
+        description="Per skill the job names: the confirmed story in STAR parts, or a gap",
+    )
+    vendor_card: VendorScreenCard | None = Field(
+        default=None, description="Only for a vendor screen or prime screen round"
     )
