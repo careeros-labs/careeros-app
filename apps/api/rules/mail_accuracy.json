@@ -67,18 +67,18 @@
   },
   "follow_up": {
    "mails": 32,
-   "caught": 8,
-   "called": 9,
-   "unsure": 14,
-   "lower_bound": 0.565,
+   "caught": 10,
+   "called": 11,
+   "unsure": 12,
+   "lower_bound": 0.623,
    "needed": null
   },
   "unknown": {
    "mails": 46,
    "caught": 46,
-   "called": 77,
+   "called": 75,
    "unsure": 46,
-   "lower_bound": 0.486,
+   "lower_bound": 0.5,
    "needed": null
   }
  }

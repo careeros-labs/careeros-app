@@ -24,6 +24,8 @@ from careeros_api.mailrules.sorting import (
     Evidence,
     Sorted,
     classify,
+    hide_codes,
+    holds_code,
     is_mailing,
     worth_reading,
 )
@@ -42,6 +44,8 @@ __all__ = [
     "classify",
     "find_document_mentions",
     "find_document_requests",
+    "hide_codes",
+    "holds_code",
     "is_mailing",
     "may_draft",
     "parse_eml",

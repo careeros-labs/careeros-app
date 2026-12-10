@@ -634,7 +634,7 @@
    "name": "vendor no update yet",
    "from": "Kiran <kiran@peakvendor.example>",
    "subject": "Re: Java Developer",
-   "text": "Hi Arjun, no update yet from the client. I will update you by Friday.",
+   "text": "Hi Arjun, no update yet from the client on your submission. I will update you by Friday.",
    "want": "follow_up"
   },
   {

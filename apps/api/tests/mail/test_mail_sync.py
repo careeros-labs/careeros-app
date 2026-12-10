@@ -562,6 +562,41 @@ async def test_co_mail_09_a_one_time_code_is_never_stored_even_in_a_kept_thread(
     assert [r["provider_id"] for r in stored(admin_db)] == [vendor]
 
 
+async def test_co_mail_13_a_code_in_mail_kept_for_another_reason_is_stored_hidden(
+    app_pool: AsyncConnectionPool, connected: Person, gmail: FakeGmail, admin_db: str
+) -> None:
+    papers = gmail.add(
+        at(
+            Message(
+                "Kiran <kiran@peakvendor.example>",
+                "Your verification code is 482193, also send your SSN",
+                T,
+                "Send your SSN to finish the client submission.",
+            ),
+            20,
+        )
+    )
+    offer = gmail.add(
+        at(
+            Message(
+                "Lee <lee@juniper.example>",
+                "Your offer letter is ready, access code 4411",
+                T,
+                "We are pleased to extend an offer. Use access code 4411 to open the letter.",
+            ),
+            10,
+        )
+    )
+
+    await run_sync(app_pool, gmail, connected)
+
+    kept = {r["provider_id"]: r for r in stored(admin_db)}
+    assert kept[papers]["category"] == "info_request"
+    assert kept[papers]["subject"] == "Your verification code is [code], also send your SSN"
+    assert kept[offer]["category"] == "offer"
+    assert kept[offer]["subject"] == "Your offer letter is ready, access code [code]"
+
+
 async def test_e5_alert_digest_gives_alert_only_jobs_merged_by_link(
     app_pool: AsyncConnectionPool, connected: Person, gmail: FakeGmail, admin_db: str
 ) -> None:

@@ -10,7 +10,8 @@ from careeros_api.mailrules.message import Message, too_large, visible_text
 from careeros_api.mailrules.senders import sender_checks
 from careeros_api.mailrules.sorting import classify
 
-DRAFTABLE = frozenset({"recruiter_outreach", "vendor_requirement", "interview"})
+# A follow-up draft only answers someone else's chaser: the person's own sent mail is never read.
+DRAFTABLE = frozenset({"recruiter_outreach", "vendor_requirement", "interview", "follow_up"})
 
 
 def may_draft(message: Message) -> tuple[bool, str]:

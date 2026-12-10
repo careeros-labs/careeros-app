@@ -164,7 +164,9 @@ _CALL = _rule(
     r"|(?<!happy to )(?<!glad to )(?:set up|schedule|book) a (?:quick |short )?(?:\d+[- ]minute )?"
     r"(?:phone )?(?:call|chat)"
     r"|good time (?:to talk|for a call)|(?:availability|available|free) for a (?:quick |short )?"
-    r"(?:phone )?call)"
+    r"(?:phone )?call"
+    # A call that already has a time: "the call tomorrow at 3 PM".
+    r"|(?:call|chat) (?:(?:today|tomorrow|on \w+day) )?at \d{1,2}(?::\d\d)? ?[ap]\.?m\b)"
 )
 # A one-time code or a sign-in / verify link. Not a meeting passcode or an application ID.
 _CODE = _rule(
@@ -174,7 +176,13 @@ _CODE = _rule(
     r"|(?:verify|confirm) (?:your )?(?:new )?(?:e-?mail|account|identity|registration)"
     r"|activate your (?:account|profile)|reset (?:your |the )?password)\b"
 )
-_DIGITS = re.compile(r"\d(?:[ -]?\d)*")
+# What a code looks like: 4+ digits (482 913), a mix of 2+ letters and 2+ digits (AB12-CD34),
+# or capitals right after "code"/"OTP" (Code: ABCDEF). "H-1B", "W2" and "I-140" stay.
+_CODE_VALUE = re.compile(
+    r"(?P<label>\b(?i:code|otp|pin|passcode|password)(?:\s+is)?\s*:?\s*)[A-Z0-9][A-Z0-9-]{3,}\b"
+    r"|\d(?:[ -]?\d){3,}"
+    r"|\b(?=(?:[A-Za-z-]*\d){2})(?=(?:[\d-]*[A-Za-z]){2})[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*"
+)
 # Chasing an answer or giving a status with no new step: "following up on my application",
 # "no update yet from the client", "I will update you by Friday".
 _FOLLOW_UP = _rule(
@@ -184,6 +192,12 @@ _FOLLOW_UP = _rule(
     r"|under review|being (?:reviewed|considered))|(?:feedback|decision) is (?:still )?pending"
     r"|waiting (?:on|for) (?:the )?(?:client|feedback|decision|an? update)|keep you posted"
     r"|(?:will|i[\u2019']ll|we[\u2019']ll) (?:update you|get back to you|be in touch))\b"
+)
+# A status note is about hiring only with one of these; "contract", "client" or "offer" alone
+# also fit a catering order or an office lease.
+_HIRING_WORDS = _rule(
+    r"\b(?:roles?|positions?|openings?|jobs?|resume|cv|candidat\w+|recruit\w*|hiring"
+    r"|interview\w*|applica(?:tion|nt)s?|submissions?|profile|reqs?|requisitions?)\b"
 )
 _JOB_WORDS = _rule(
     r"\b(?:roles?|positions?|openings?|opportunit\w+|jobs?|resume|cv|candidat\w+|recruit\w*"
@@ -248,8 +262,8 @@ _AFTER_DOCUMENTS: tuple[tuple[Category, str, re.Pattern[str]], ...] = (
     ("otp", "A one-time code or a sign-in link.", _CODE),
     ("confirmation", "Confirms that an application arrived.", _CONFIRMATION),
     ("vendor_requirement", "A staffing vendor describes an open requirement.", _VENDOR),
-    ("follow_up", "Asks for or gives a status, with no new step.", _FOLLOW_UP),
     ("recruiter_outreach", "A recruiter reaches out about a role.", _OUTREACH),
+    ("follow_up", "Asks for or gives a status, with no new step.", _FOLLOW_UP),
     ("interview", "Asks for a call about the role.", _CALL),
 )
 
@@ -289,6 +303,16 @@ def classify(message: Message) -> Sorted:
     if found.category == "recruiter_outreach" and (ad := _vendor_ad(deciding, subject, body)):
         return ad
     return _newsletter(message, subject, body, address, found)
+
+
+def holds_code(message: Message) -> bool:
+    """The mail names a one-time code or a sign-in link, whatever its category."""
+    return bool(_find(_CODE, message.subject[:MAX_HEADER], visible_text(message)))
+
+
+def hide_codes(text: str) -> str:
+    """text with anything that looks like a one-time code replaced by [code]."""
+    return _CODE_VALUE.sub(lambda m: f"{m['label'] or ''}[code]", text)
 
 
 def is_mailing(message: Message) -> bool:
@@ -335,15 +359,13 @@ def _after_documents(
 ) -> Sorted:
     for category, reason, pattern in _AFTER_DOCUMENTS:
         if evidence := _stated(pattern, deciding, body):
-            # Without a job word it is anyone's "any update?"; a call asked for is a next step.
+            # Without a hiring word it is anyone's "any update?"; a call is a next step.
             if pattern is _FOLLOW_UP and (
-                not _find(_JOB_WORDS, subject, body) or _stated(_CALL, deciding, body)
+                not _find(_HIRING_WORDS, subject, body) or _stated(_CALL, deciding, body)
             ):
                 continue
             if pattern is _CODE:
-                return Sorted(
-                    category, reason, replace(evidence, quote=_DIGITS.sub("[code]", evidence.quote))
-                )
+                return Sorted(category, reason, replace(evidence, quote=hide_codes(evidence.quote)))
             if (
                 pattern is _INTERVIEW
                 and (receipt := _stated(_CONFIRMATION, deciding, body))

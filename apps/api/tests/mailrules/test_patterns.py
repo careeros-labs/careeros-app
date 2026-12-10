@@ -6,7 +6,7 @@ and follow-ups (a status with no new step, or the person's own "following up on 
 import pytest
 
 from careeros_api.mail import signals
-from careeros_api.mailrules import Message, classify, worth_reading
+from careeros_api.mailrules import Message, classify, hide_codes, may_draft, worth_reading
 
 PATTERNS = [
     # Rejections in non-native English: a "next round" mention is not an interview.
@@ -490,6 +490,31 @@ FOLLOW_UP_NEAR_MISSES = [
         "offer",
     ),
     (
+        "first contact that will be in touch",
+        "Java Developer",
+        "Hi, I came across your profile for a Java Developer role. I will be in touch.",
+        "recruiter_outreach",
+    ),
+    (
+        "checking in about new roles",
+        "Senior Java role",
+        "Hi Ravi, checking in to see if you are open to new opportunities. I have a Senior Java"
+        " role in Austin.",
+        "recruiter_outreach",
+    ),
+    (
+        "follow-up on a call with a time",
+        "Following up",
+        "Following up on the call tomorrow at 3 PM about the Data Engineer role. Talk soon.",
+        "interview",
+    ),
+    (
+        "no update on the req",
+        "Status",
+        "No update yet on the Data Engineer req. Will keep you posted.",
+        "follow_up",
+    ),
+    (
         "receipt that promises news",
         "Application received",
         "Thank you for applying. We will be in touch if your profile matches the role.",
@@ -532,3 +557,45 @@ def test_h9_a_code_subject_alone_is_not_read_in_full() -> None:
 def test_co_mail_03_codes_and_follow_ups_keep_their_product_names() -> None:
     assert signals.CATEGORY["otp"] == "otp"
     assert signals.CATEGORY["follow_up"] == "follow_up"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Hi, still waiting on the catering contract for the client lunch. Haven't heard back.",
+        "Following up on the office lease offer. We will get back to you once the landlord signs.",
+    ],
+    ids=["catering", "office lease"],
+)
+def test_co_mail_03_a_status_note_outside_hiring_is_not_a_follow_up(text: str) -> None:
+    m = Message(sender="Sam <sam@facilities.example>", subject="Status", text=text)
+    assert classify(m).category != "follow_up"
+
+
+def test_co_mail_05_a_follow_up_from_someone_else_may_get_a_draft() -> None:
+    m = Message(
+        sender="Kiran <kiran@peakvendor.example>",
+        subject="Re: Java Developer",
+        text="Hi Arjun, no update yet from the client on your submission. Any update from you?",
+    )
+    assert classify(m).category == "follow_up"
+    assert may_draft(m)[0] is True
+
+
+@pytest.mark.parametrize(
+    ("text", "hidden"),
+    [
+        ("Your code is 482913", "Your code is [code]"),
+        ("Code: 731 004.", "Code: [code]."),
+        ("Your backup code AB12-CD34 works once", "Your backup code [code] works once"),
+        ("Your code is ABCDEF", "Your code is [code]"),
+        ("Sign-in code: X7K2P9", "Sign-in code: [code]"),
+    ],
+)
+def test_co_mail_13_codes_are_hidden_in_any_form(text: str, hidden: str) -> None:
+    assert hide_codes(text) == hidden
+
+
+def test_co_mail_13_hiding_codes_keeps_work_words() -> None:
+    text = "H-1B or W2 or C2C at $70/hr, I-140 done. Call at 10:30."
+    assert hide_codes(text) == text

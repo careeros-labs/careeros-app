@@ -32,6 +32,7 @@ from careeros_api import mailrules
 from careeros_api.mail import inbox, repo, signals
 from careeros_api.mail.inbox import Kept
 from careeros_api.mail.reader import (
+    Fetched,
     FirstLook,
     Gmail,
     GmailBusyError,
@@ -193,10 +194,12 @@ async def _read_one(gmail: Gmail, provider_id: str, run: Run) -> None:
     mail = await gmail.message(provider_id)
     if mail is None:
         return
-    jobs = jobs_from_mail(mail.message)
     found = signals.read(mail.rules)
     if found.category == "otp":
         return  # a one-time code is never stored, not even in a kept thread
+    if mailrules.holds_code(mail.rules):
+        mail = _without_codes(mail)  # kept for another reason: its category stays, the code goes
+    jobs = jobs_from_mail(mail.message)
     # A vendor's hotlist offers consultants, not a job, whatever words it uses.
     job_mail = bool(jobs) or (found.category != "unknown" and not is_hotlist(mail.message))
     if not job_mail:
@@ -207,6 +210,17 @@ async def _read_one(gmail: Gmail, provider_id: str, run: Run) -> None:
     if mail.thread_id:
         run.threads.add(mail.thread_id)
     run.senders.add(mailrules.address_of(mail.message.sender)[1])
+
+
+def _without_codes(mail: Fetched) -> Fetched:
+    hide, m, r = mailrules.hide_codes, mail.message, mail.rules
+    return replace(
+        mail,
+        snippet=hide(mail.snippet),
+        body=hide(mail.body),
+        message=replace(m, subject=hide(m.subject), text=hide(m.text), html=hide(m.html)),
+        rules=replace(r, subject=hide(r.subject), text=hide(r.text), html=hide(r.html)),
+    )
 
 
 def _worth_reading(look: FirstLook, run: Run) -> bool:

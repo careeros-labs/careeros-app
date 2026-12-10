@@ -12,9 +12,9 @@
   "recruiter_outreach": {
    "mails": 27,
    "caught": 27,
-   "called": 87,
+   "called": 88,
    "unsure": 0,
-   "lower_bound": 0.223,
+   "lower_bound": 0.22,
    "needed": null
   },
   "interview": {
@@ -69,16 +69,16 @@
    "mails": 27,
    "caught": 11,
    "called": 13,
-   "unsure": 10,
+   "unsure": 9,
    "lower_bound": 0.578,
    "needed": null
   },
   "unknown": {
    "mails": 27,
    "caught": 27,
-   "called": 68,
+   "called": 67,
    "unsure": 27,
-   "lower_bound": 0.289,
+   "lower_bound": 0.294,
    "needed": null
   }
  }
