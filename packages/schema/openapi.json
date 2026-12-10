@@ -10531,6 +10531,129 @@
         "title": "OpeningCopyOut",
         "type": "object"
       },
+      "OpeningOriginCopyOut": {
+        "properties": {
+          "arrived_at": {
+            "format": "date-time",
+            "title": "Arrived At",
+            "type": "string"
+          },
+          "job_id": {
+            "format": "uuid",
+            "title": "Job Id",
+            "type": "string"
+          },
+          "vendor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The vendor's name as its mail gave it",
+            "title": "Vendor"
+          }
+        },
+        "required": [
+          "job_id",
+          "vendor",
+          "arrived_at"
+        ],
+        "title": "OpeningOriginCopyOut",
+        "type": "object"
+      },
+      "OpeningOriginOut": {
+        "properties": {
+          "copies": {
+            "description": "Vendor copies of this opening compared; under 2: nothing shown",
+            "title": "Copies",
+            "type": "integer"
+          },
+          "highest_rates": {
+            "description": "The highest hourly rate seen per tax term and currency (W2 and C2C are never compared); not the client's bill rate, which is likely higher",
+            "items": {
+              "$ref": "#/components/schemas/OpeningOriginRateOut"
+            },
+            "title": "Highest Rates",
+            "type": "array"
+          },
+          "likely_first": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OpeningOriginCopyOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The copy likely closest to the client (a guess); null when the signals disagree, tie or are too weak"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "reasons": {
+            "description": "Plain reasons for the guess, e.g. \"arrived first\"",
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
+          }
+        },
+        "required": [
+          "copies",
+          "likely_first",
+          "reasons",
+          "highest_rates",
+          "note"
+        ],
+        "title": "OpeningOriginOut",
+        "type": "object"
+      },
+      "OpeningOriginRateOut": {
+        "description": "The highest hourly rate one vendor stated for this tax term. Never a client bill rate.",
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "tax_term": {
+            "enum": [
+              "w2",
+              "c2c",
+              "1099"
+            ],
+            "title": "Tax Term",
+            "type": "string"
+          },
+          "vendor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vendor"
+          }
+        },
+        "required": [
+          "tax_term",
+          "amount",
+          "currency",
+          "vendor"
+        ],
+        "title": "OpeningOriginRateOut",
+        "type": "object"
+      },
       "PassIn": {
         "additionalProperties": false,
         "properties": {
@@ -30365,6 +30488,98 @@
         "summary": "Write Cover Letter",
         "tags": [
           "tailor"
+        ]
+      }
+    },
+    "/api/v1/jobs/{job_id}/likely-first-copy": {
+      "get": {
+        "description": "Of the vendor copies of this job's opening, the one likely closest to the client (a guess\nfrom arrival time, the text other copies repeat and the highest rate per tax term), with plain\nreasons. Rules only, no AI; null when the signals disagree or are too weak.",
+        "operationId": "getLikelyFirstCopy",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpeningOriginOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Likely First Copy",
+        "tags": [
+          "jobs"
         ]
       }
     },
