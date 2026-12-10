@@ -169,3 +169,26 @@ async def test_co_app_06_undo_takes_back_the_batch_but_never_a_submitted_run(
     assert (back["state"], back["undoable"]) == ("skipped", True)
     with other as stranger:
         assert stranger.post(f"/api/v1/autopilot/batches/{key}/undo").status_code == 404
+
+
+async def test_co_app_06_a_job_not_open_to_you_is_skipped_with_the_posting_s_words(
+    ingest_pool: AsyncConnectionPool,
+) -> None:
+    marker = f"zq{uuid7().hex[-10:]}"
+    await post_jobs(
+        ingest_pool, marker, "Example Bank", {"open": GOOD, "citizens": f"{GOOD} US citizens only."}
+    )
+    with signed_in_client(fresh_email()) as client:
+        wants(client, marker)
+        profile = client.get("/api/v1/profiles").json()[0]
+        prefs = client.get(f"/api/v1/profiles/{profile['id']}/preferences").json()
+        status = {"work_status": "green_card", "work_status_consent": True}
+        saved = client.put(f"/api/v1/profiles/{profile['id']}/preferences", json=prefs | status)
+        assert saved.status_code == 200, saved.text
+        body = preview(client, list(job_ids(client, marker).values()))
+    assert will(body) == {"open": "prepare", "citizens": "skip"}
+    citizens = next(i for i in body["items"] if i["will"] == "skip")
+    # Never prepared, even when picked: the person can still open the job and apply by hand.
+    assert citizens["reason"].startswith("Not open to you: “")
+    assert "US citizens only" in citizens["reason"]
+    assert body["to_type"] == 1

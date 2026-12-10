@@ -402,6 +402,11 @@ async def _plan(
             plan.append((job, "skip", "Already in your review list.", None))
         elif job_id in applied:
             plan.append((job, "skip", "You already applied to this job.", None))
+        elif card.open_to_you is not None and card.open_to_you.state == "not_open":
+            # Never prepared, even when picked; the person can still open it and apply by hand.
+            said = card.open_to_you
+            words = f"“{said.quote}”" if said.quote else said.reason
+            plan.append((job, "skip", f"Not open to you: {words}", None))
         elif (why := blocked(card)) is not None:
             plan.append((job, "skip", why, "skipped"))
         elif left <= 0:
