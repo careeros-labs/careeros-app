@@ -6,7 +6,7 @@ Two public postings are one opening only with proof, written as keys they share:
 - "url <employer> <link>": the same page or apply link (cleaned) for the same employer.
 - "post <ats>:<board>:<posting id>": the same ATS posting, read from a link.
 Two postings on one board are always two openings. The same title, place or text alone never links:
-at most a possible duplicate for a person to judge (not built). A posting that matches two
+at most a possible duplicate for a person to judge (`similarity`). A posting that matches two
 requisitions joins neither: we never guess.
 
 Ported from the old CareerOS careeros/jobs/requisitions.py and its tests.
@@ -15,9 +15,12 @@ Ported from the old CareerOS careeros/jobs/requisitions.py and its tests.
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass
+from datetime import datetime, timedelta
+from decimal import Decimal
 from urllib.parse import parse_qsl, urlencode, urlsplit
 from uuid import UUID
 
+from careeros_api.jobs.schemas import Pay
 from careeros_api.sources.readers import parse_board_url
 
 COMPANY_SUFFIXES = {"inc", "llc", "ltd", "corp", "corporation", "co", "company", "plc", "lp"}
@@ -132,3 +135,79 @@ def pick(me: Copy, others: Iterable[tuple[UUID, Copy]]) -> UUID | None:
     blocked = {r for r, other in others if me.board is not None and other.board == me.board}
     found = {r for r, other in others if evidence(me, other)} - blocked
     return found.pop() if len(found) == 1 else None
+
+
+# CO-ING-13: one opening from several vendors, scored without AI. A score only suggests;
+# auto-merge needs proof (above) or a bar measured at >= 0.97 precision on labelled pairs (none).
+BLOCK_DAYS = 60
+SUGGEST_AT = 0.85
+WEIGHTS = {"title": 0.3, "skills": 0.3, "place": 0.2, "pay": 0.2}
+_UNKNOWN = 0.5  # a side that states no place, pay or skills neither helps nor hurts
+_SHORT_WORDS = {"sr": "senior", "jr": "junior"}
+_RATE_SLACK = Decimal("1.1")  # vendors mark one client rate up or down by about 10%
+
+
+@dataclass(frozen=True)
+class Opening:
+    """One posting as the scorer sees it. employer is the end client when the posting names one."""
+
+    employer: str
+    title: str
+    skills: frozenset[str]
+    place: str
+    pay: tuple[Decimal, Decimal] | None  # hourly low, high
+    first_seen: datetime
+    ids: frozenset[str]
+
+
+def opening(
+    company: str | None,
+    text: str,
+    title: str | None,
+    place: str | None,
+    pay: Pay | None,
+    skills: Iterable[str],
+    first_seen: datetime,
+) -> Opening:
+    words = [_SHORT_WORDS.get(w, w) for w in norm_title(title).split()]
+    hourly = None
+    if pay and pay.period == "hour":
+        low, high = pay.min or pay.max, pay.max or pay.min
+        if low and high:
+            hourly = (low, high)
+    return Opening(
+        employer=norm_company(end_client(text) or company),
+        title=" ".join(words),
+        skills=frozenset(s.casefold() for s in skills),
+        # shortcut: "Texas" and "TX" differ; reuse a state table when places come from many sources
+        place=" ".join(re.sub(r"[^a-z0-9 ]+", " ", (place or "").casefold()).split()),
+        pay=hourly,
+        first_seen=first_seen,
+        ids=frozenset(req_ids(text)),
+    )
+
+
+def similarity(a: Opening, b: Opening) -> float | None:
+    """0..1, how alike two postings of one employer are; None when they are never compared: other
+    employer, first seen over BLOCK_DAYS apart, or different stated requisition ids (proven two)."""
+    if not a.employer or a.employer != b.employer:
+        return None
+    if abs(a.first_seen - b.first_seen) > timedelta(days=BLOCK_DAYS):
+        return None
+    if a.ids and b.ids and not a.ids & b.ids:
+        return None
+    parts = {
+        "title": _overlap(set(a.title.split()), set(b.title.split())),
+        "skills": _overlap(a.skills, b.skills),
+        "place": _UNKNOWN if not (a.place and b.place) else float(a.place == b.place),
+        "pay": _UNKNOWN if not (a.pay and b.pay) else float(_rates_meet(a.pay, b.pay)),
+    }
+    return round(sum(WEIGHTS[k] * v for k, v in parts.items()), 3)
+
+
+def _overlap(a: set[str] | frozenset[str], b: set[str] | frozenset[str]) -> float:
+    return len(a & b) / len(a | b) if a and b else _UNKNOWN
+
+
+def _rates_meet(a: tuple[Decimal, Decimal], b: tuple[Decimal, Decimal]) -> bool:
+    return a[0] <= b[1] * _RATE_SLACK and b[0] <= a[1] * _RATE_SLACK
