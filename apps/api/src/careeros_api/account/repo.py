@@ -68,6 +68,22 @@ async def consents(conn: AsyncConnection, user_id: UUID) -> list[dict[str, Any]]
         return await cur.fetchall()
 
 
+async def consent_log(
+    conn: AsyncConnection, user_id: UUID, workspace_id: UUID
+) -> list[tuple[Any, ...]]:
+    """Newest first; open_share is true for a card share in this workspace not yet withdrawn."""
+    cur = await conn.execute(
+        "SELECT s.id, s.purpose, s.grantee, s.notice_version, s.granted_at,"
+        " s.data_kind = 'submit_card' AND s.purpose = 'vendor_submission'"
+        " AND s.workspace_id = %s AND NOT EXISTS (SELECT 1 FROM consents w"
+        " WHERE w.user_id = s.user_id AND w.data_kind = 'submit_card'"
+        " AND w.purpose = 'vendor_submission_withdrawn' AND w.scope = s.id::text)"
+        " FROM consents s WHERE s.user_id = %s ORDER BY s.granted_at DESC, s.id DESC",
+        (workspace_id, user_id),
+    )
+    return await cur.fetchall()
+
+
 async def captured_jobs(conn: AsyncConnection, workspace_id: UUID) -> list[dict[str, Any]]:
     """Jobs the person captured from other pages (private to the workspace), with the text."""
     async with conn.cursor(row_factory=dict_row) as cur:

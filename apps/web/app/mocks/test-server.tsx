@@ -140,6 +140,7 @@ export const server = setupServer(
   ),
   // No records to count before a delete, unless a test says otherwise.
   http.get("/api/v1/me/data-counts", () => HttpResponse.json({ items: [] })),
+  http.get("/api/v1/me/consents", () => HttpResponse.json({ items: [] })),
   // Nothing hidden from search yet, unless a test says otherwise.
   http.get("/api/v1/search-excludes", () => HttpResponse.json({ items: [] })),
   // No events yet, unless a test says otherwise.

@@ -5,7 +5,7 @@ from uuid import UUID
 from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response
 
 from careeros_api.account import service
-from careeros_api.account.schemas import DataCountsOut, DeletionOut, ExportOut
+from careeros_api.account.schemas import ConsentLogOut, DataCountsOut, DeletionOut, ExportOut
 from careeros_api.identity import Principal, signed_in, signed_in_write
 from careeros_api.mail import revoke_grant
 from careeros_api.platform import limits
@@ -98,3 +98,10 @@ async def get_data_counts(
 ) -> DataCountsOut:
     """How many of each kind of record you have, so a delete can say what goes with it."""
     return await service.data_counts(request.app.state.pool, who)
+
+
+@router.get("/consents", operation_id="listConsents")
+async def list_consents(request: Request, who: Reader) -> ConsentLogOut:
+    """Your consent log, newest first: what you agreed to, the notice version and when; where an
+    OK can be withdrawn, the page to do it."""
+    return await service.consent_log(request.app.state.pool, who)

@@ -1044,6 +1044,31 @@ export const worker = setupWorker(
       notes: [],
     });
   }),
+  // The demo person's consent log: the sign-up OKs and one open card share.
+  http.get("/api/v1/me/consents", () =>
+    HttpResponse.json({
+      items: [
+        {
+          id: "0193b0a0-0000-7000-8000-0000000000c2",
+          kind: "vendor_submission",
+          label: "You shared your submit card",
+          grantee: "Apex Staffing",
+          version: null,
+          given_at: "2026-12-03T15:00:00Z",
+          withdraw_path: "/money?tab=card",
+        },
+        {
+          id: "0193b0a0-0000-7000-8000-0000000000c1",
+          kind: "terms",
+          label: "You accepted the terms of use",
+          grantee: "careeros",
+          version: "draft-2026-12",
+          given_at: "2026-12-01T15:00:00Z",
+          withdraw_path: null,
+        },
+      ],
+    }),
+  ),
   // Counts before a delete: the demo counts its stories only.
   http.get("/api/v1/me/data-counts", () =>
     HttpResponse.json({

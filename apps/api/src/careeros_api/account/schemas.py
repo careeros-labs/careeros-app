@@ -34,3 +34,19 @@ class DataCount(BaseModel):
 
 class DataCountsOut(BaseModel):
     items: list[DataCount] = Field(description="Only kinds the person has, in a fixed order")
+
+
+class ConsentLogItem(BaseModel):
+    id: UUID
+    kind: str = Field(description="What the consent is for, as stored (e.g. terms)")
+    label: str = Field(description="In plain words; the kind itself when there are none yet")
+    grantee: str = Field(description="Who got the OK: careeros, or a vendor's name")
+    version: str | None = Field(description="The notice version the person saw, if any")
+    given_at: datetime
+    withdraw_path: str | None = Field(
+        description="The web page where this OK can be withdrawn; null when it cannot be there"
+    )
+
+
+class ConsentLogOut(BaseModel):
+    items: list[ConsentLogItem] = Field(description="The person's own consents, newest first")

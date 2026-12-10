@@ -21,6 +21,8 @@ from psycopg_pool import AsyncConnectionPool
 
 from careeros_api.account import repo
 from careeros_api.account.schemas import (
+    ConsentLogItem,
+    ConsentLogOut,
     DataCount,
     DataCountsOut,
     DeletionOut,
@@ -410,5 +412,37 @@ async def data_counts(pool: AsyncConnectionPool, who: Principal) -> DataCountsOu
             DataCount(key=key, label=single if n == 1 else many, count=n)
             for (key, single, many), n in zip(COUNTED, counts, strict=True)
             if n
+        ]
+    )
+
+
+# One label per consent kind. A kind not listed still shows, with the kind as its label.
+CONSENT_LABELS = {
+    "age_18_or_older": "You confirmed you are 18 or older",
+    "terms": "You accepted the terms of use",
+    "privacy": "You accepted the privacy notice",
+    "vendor_submission": "You shared your submit card",
+    "vendor_submission_withdrawn": "You withdrew a submit card share",
+    "still_looking": "You told CareerOS you are still looking",
+}
+# Only a card share can be withdrawn today, on the submit card tab.
+CARD_SHARES_PAGE = "/money?tab=card"
+
+
+async def consent_log(pool: AsyncConnectionPool, who: Principal) -> ConsentLogOut:
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        rows = await repo.consent_log(conn, who.user_id, who.workspace_id)
+    return ConsentLogOut(
+        items=[
+            ConsentLogItem(
+                id=row_id,
+                kind=kind,
+                label=CONSENT_LABELS.get(kind, kind),
+                grantee=grantee,
+                version=version,
+                given_at=given_at,
+                withdraw_path=CARD_SHARES_PAGE if open_share else None,
+            )
+            for row_id, kind, grantee, version, given_at, open_share in rows
         ]
     )

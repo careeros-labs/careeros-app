@@ -3232,6 +3232,87 @@
         "title": "CompanyOut",
         "type": "object"
       },
+      "ConsentLogItem": {
+        "properties": {
+          "given_at": {
+            "format": "date-time",
+            "title": "Given At",
+            "type": "string"
+          },
+          "grantee": {
+            "description": "Who got the OK: careeros, or a vendor's name",
+            "title": "Grantee",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "description": "What the consent is for, as stored (e.g. terms)",
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "description": "In plain words; the kind itself when there are none yet",
+            "title": "Label",
+            "type": "string"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The notice version the person saw, if any",
+            "title": "Version"
+          },
+          "withdraw_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The web page where this OK can be withdrawn; null when it cannot be there",
+            "title": "Withdraw Path"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "label",
+          "grantee",
+          "version",
+          "given_at",
+          "withdraw_path"
+        ],
+        "title": "ConsentLogItem",
+        "type": "object"
+      },
+      "ConsentLogOut": {
+        "properties": {
+          "items": {
+            "description": "The person's own consents, newest first",
+            "items": {
+              "$ref": "#/components/schemas/ConsentLogItem"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "ConsentLogOut",
+        "type": "object"
+      },
       "ContactDetails": {
         "additionalProperties": false,
         "description": "The person's own contact facts, for filling forms. Email is not here: it is the sign-in\naddress. Links are checked in the service (public http(s), and the right site).",
@@ -34216,6 +34297,76 @@
         "summary": "Withdraw Share",
         "tags": [
           "profile"
+        ]
+      }
+    },
+    "/api/v1/me/consents": {
+      "get": {
+        "description": "Your consent log, newest first: what you agreed to, the notice version and when; where an\nOK can be withdrawn, the page to do it.",
+        "operationId": "listConsents",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsentLogOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "List Consents",
+        "tags": [
+          "account"
         ]
       }
     },

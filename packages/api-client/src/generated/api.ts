@@ -1646,6 +1646,26 @@ export interface ClearanceFact {
   value?: ClearanceFactValue;
 }
 
+export interface ConsentLogItem {
+  given_at: string;
+  /** Who got the OK: careeros, or a vendor's name */
+  grantee: string;
+  id: string;
+  /** What the consent is for, as stored (e.g. terms) */
+  kind: string;
+  /** In plain words; the kind itself when there are none yet */
+  label: string;
+  /** The notice version the person saw, if any */
+  version: string | null;
+  /** The web page where this OK can be withdrawn; null when it cannot be there */
+  withdraw_path: string | null;
+}
+
+export interface ConsentLogOut {
+  /** The person's own consents, newest first */
+  items: ConsentLogItem[];
+}
+
 /**
  * The person's own contact facts, for filling forms. Email is not here: it is the sign-in
  * address. Links are checked in the service (public http(s), and the right site).
@@ -21263,6 +21283,125 @@ export const useWithdrawCardShare = <TError = ErrorOut,
       > => {
       return useMutation(getWithdrawCardShareMutationOptions(options), queryClient);
     }
+
+export const getListConsentsUrl = () => {
+
+
+
+
+  return `/api/v1/me/consents`
+}
+
+/**
+ * Your consent log, newest first: what you agreed to, the notice version and when; where an
+ * OK can be withdrawn, the page to do it.
+ * @summary List Consents
+ */
+export const listConsents = async ( options?: Parameters<typeof apiFetch>[1]): Promise<ConsentLogOut> => {
+
+  return apiFetch<ConsentLogOut>(getListConsentsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListConsentsQueryKey = () => {
+    return [
+    `/api/v1/me/consents`
+    ] as const;
+    }
+
+
+export const getListConsentsQueryOptions = <TData = Awaited<ReturnType<typeof listConsents>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listConsents>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListConsentsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listConsents>>> = ({ signal }) => listConsents({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listConsents>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListConsentsQueryResult = NonNullable<Awaited<ReturnType<typeof listConsents>>>
+export type ListConsentsQueryError = ErrorOut
+
+
+/**
+ * Your consent log, newest first: what you agreed to, the notice version and when; where an
+ * OK can be withdrawn, the page to do it.
+ * @summary List Consents
+ */
+export function useListConsents<TData = Awaited<ReturnType<typeof listConsents>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listConsents>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listConsents>>,
+          TError,
+          Awaited<ReturnType<typeof listConsents>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Your consent log, newest first: what you agreed to, the notice version and when; where an
+ * OK can be withdrawn, the page to do it.
+ * @summary List Consents
+ */
+export function useListConsents<TData = Awaited<ReturnType<typeof listConsents>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listConsents>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listConsents>>,
+          TError,
+          Awaited<ReturnType<typeof listConsents>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Your consent log, newest first: what you agreed to, the notice version and when; where an
+ * OK can be withdrawn, the page to do it.
+ * @summary List Consents
+ */
+export function useListConsents<TData = Awaited<ReturnType<typeof listConsents>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listConsents>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Your consent log, newest first: what you agreed to, the notice version and when; where an
+ * OK can be withdrawn, the page to do it.
+ * @summary List Consents
+ */
+export function useListConsents<TData = Awaited<ReturnType<typeof listConsents>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listConsents>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListConsentsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getGetDataCountsUrl = () => {
 
