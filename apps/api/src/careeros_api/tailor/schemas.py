@@ -96,3 +96,23 @@ class DocumentOut(BaseModel):
 class ChangeUpdateIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     status: ChangeStatus  # "proposed" again is the undo
+
+
+class UsageItem(BaseModel):
+    feature: Literal["tailor"]
+    period: Literal["day", "month"]  # today (UTC) or this calendar month (UTC)
+    used: int
+    limit: int
+    resets_at: datetime
+
+
+class UsageOut(BaseModel):
+    """Counts and dates only: never credits, money or tokens."""
+
+    ai_paused: bool
+    items: list[UsageItem]
+
+
+class AiPauseIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    ai_paused: bool

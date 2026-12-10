@@ -6,6 +6,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from careeros_api.platform.sensitive import NoSensitive
+from careeros_api.trust.schemas import VendorTrust
 
 Name = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200), NoSensitive
@@ -83,3 +84,6 @@ class RtrCheckOut(BaseModel):
         default=False, description="The user marked this vendor avoid; a warning, never a block"
     )
     avoid_reason: str | None = None
+    vendor_trust: VendorTrust = Field(
+        description="The vendor's trust line; a warning, never a block"
+    )

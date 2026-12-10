@@ -1,17 +1,16 @@
 import {
-  type ContactDetails,
-  type PreferencesOutput,
+  type BenchCardOut,
   type RateFloorOutput as RateFloor,
-  useGetContact,
-  useListAnswers,
+  useConvertRate,
+  useGetBenchCard,
 } from "@careeros/api-client";
 import { useState } from "react";
 import { Link } from "react-router";
 
-import { PrimaryButton } from "../../components/button";
+import { PrimaryButton, SecondaryButton } from "../../components/button";
 import { Checkbox } from "../../components/checkbox";
 import { useDefaultProfile } from "../../lib/default-profile";
-import { WORK_STATUSES } from "../profile/preference-fields";
+import { SafeLink } from "../../lib/safe-link";
 
 const FLOOR_TERMS: Record<RateFloor["tax_term"], string> = {
   c2c: "C2C",
@@ -48,44 +47,84 @@ function rateText(floor: RateFloor): string {
 const AMOUNT = /^[0-9]{1,7}(\.[0-9]{1,2})?$/;
 const validAmount = (amount: string) => AMOUNT.test(amount) && Number(amount) > 0;
 
-/** The card's lines; a fact the person left empty is left out, never guessed. `rates` are the
- * ones the person chose to show, never the floors by themselves. */
+type Pick = "place" | "skills" | "highlights" | "links";
+const PICKS: [Pick, string][] = [
+  ["place", "Location and remote"],
+  ["skills", "Top skills"],
+  ["highlights", "Highlights from my case studies"],
+  ["links", "My links"],
+];
+type Estimate = { from: RateFloor; to: "w2" | "c2c"; amount: string };
+
+const usd = (amount: string) =>
+  new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
+    trailingZeroDisplay: "stripIfInteger",
+  }).format(Number(amount));
+
+/** The card's lines, from the server's card (its lines already passed the private-number check).
+ * A fact the person left empty is left out, never guessed. `rates` are the ones the person chose
+ * to show, never the floors by themselves; an estimate says it is one. */
 export function cardLines(
-  contact: ContactDetails | undefined,
-  preferences: PreferencesOutput | undefined,
-  answers: Record<string, unknown>,
-  { showStatus, rates: shown }: { showStatus: boolean; rates: RateFloor[] },
+  card: BenchCardOut | undefined,
+  {
+    showStatus,
+    rates: shown,
+    estimate,
+    picks,
+  }: { showStatus: boolean; rates: RateFloor[]; estimate: Estimate | null; picks: Set<Pick> },
 ): string[] {
-  const name = [contact?.first_name, contact?.last_name].filter(Boolean).join(" ");
-  const title = contact?.current_title ?? preferences?.titles?.[0];
-  const years = contact?.years_experience;
-  const place = [contact?.city, contact?.state].filter(Boolean).join(", ");
-  const rates = shown.map(rateText).join(" · ");
-  const status = preferences?.work_status_consent ? preferences.work_status : null;
-  const skills = (preferences?.skills ?? []).slice(0, 8).join(", ");
-  const text = (key: string) => (typeof answers[key] === "string" ? answers[key] : "");
+  if (!card) return [];
+  const years = card.years_experience;
+  const place = [card.location, card.workplace, card.relocate && "Open to relocation"]
+    .filter(Boolean)
+    .join(" · ");
+  const rates = [
+    ...shown.map(rateText),
+    estimate &&
+      `about ${usd(estimate.amount)}/hr ${FLOOR_TERMS[estimate.to]} (estimate from my ${FLOOR_TERMS[estimate.from.tax_term]} rate)`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const skills = card.skills.map((s) => s.skill).join(", ");
   return [
-    name,
-    [title, years != null && `${years} years of experience`].filter(Boolean).join(" · "),
-    place,
+    card.name ?? "",
+    [card.title, years != null && `${years} years of experience`].filter(Boolean).join(" · "),
+    picks.has("place") ? place : "",
     rates && `Rate: ${rates}`,
-    showStatus && status ? `Work status: ${WORK_STATUSES[status]}` : "",
-    text("start_date") && `Available: ${text("start_date")}`,
-    text("notice_period") && `Notice: ${text("notice_period")}`,
-    skills && `Top skills: ${skills}`,
+    showStatus && card.work_status ? `Work status: ${card.work_status}` : "",
+    card.available_from ? `Available: ${card.available_from}` : "",
+    card.notice ? `Notice: ${card.notice}` : "",
+    picks.has("skills") && skills ? `Top skills: ${skills}` : "",
+    ...(picks.has("highlights") && card.highlights.length
+      ? ["Highlights:", ...card.highlights.map((h) => `- ${h}`)]
+      : []),
+    ...(picks.has("links") ? card.links.map((l) => `${l.label}: ${l.url}`) : []),
   ].filter(Boolean);
 }
 
-/** A "submit me" card for vendors: shown and copied, never sent. */
+function download(text: string) {
+  const url = URL.createObjectURL(new Blob([text + "\n"], { type: "text/plain" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "submit-card.txt";
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+/** A "submit me" card for vendors: shown, printed, copied or saved, never sent. */
 export function SubmitCard() {
   const { profiles, profile, preferences } = useDefaultProfile();
-  const contact = useGetContact(profile?.id ?? "", { query: { enabled: !!profile } });
-  const answers = useListAnswers(profile?.id ?? "", { query: { enabled: !!profile } });
+  const bench = useGetBenchCard({ query: { enabled: !!profile } });
+  const convert = useConvertRate();
   // Off each time: work status is shared only when the person chooses to, card by card.
   const [showStatus, setShowStatus] = useState(false);
   // Off each time too: the floor is the lowest pay the person takes, so it starts the box only.
   const [showRate, setShowRate] = useState(false);
   const [typed, setTyped] = useState<Partial<Record<RateFloor["tax_term"], string>>>({});
+  const [estimate, setEstimate] = useState<Estimate | null>(null);
+  const [picks, setPicks] = useState<Set<Pick>>(() => new Set(PICKS.map(([key]) => key)));
   const [copied, setCopied] = useState<"yes" | "no" | null>(null);
 
   if (profiles.isSuccess && !profile) {
@@ -98,7 +137,7 @@ export function SubmitCard() {
       </p>
     );
   }
-  const byKey = Object.fromEntries((answers.data?.items ?? []).map((a) => [a.key, a.answer]));
+  const card = bench.data;
   const floors = preferences.data?.rate_floors ?? [];
   const boxes = floors.map((floor) => ({ floor, amount: typed[floor.tax_term] ?? floor.amount }));
   const rates = showRate
@@ -106,18 +145,50 @@ export function SubmitCard() {
         .filter(({ amount }) => validAmount(amount))
         .map(({ floor, amount }) => ({ ...floor, amount }))
     : [];
-  const text = cardLines(contact.data, preferences.data, byKey, { showStatus, rates }).join("\n");
-  const hasStatus = !!(preferences.data?.work_status && preferences.data.work_status_consent);
+  // One of W2 / C2C shown and the other not: the rate converter can work the other one out.
+  const hourly = rates.filter(
+    (r) => (r.tax_term === "w2" || r.tax_term === "c2c") && r.period === "hour",
+  );
+  const single = hourly.length === 1 ? hourly[0] : undefined;
+  const other = single?.tax_term === "w2" ? "c2c" : "w2";
+  // An estimate counts only for the amount it was worked out from.
+  const fresh =
+    estimate &&
+    single &&
+    estimate.from.tax_term === single.tax_term &&
+    estimate.from.amount === single.amount
+      ? estimate
+      : null;
+  const text = cardLines(card, { showStatus, rates, estimate: fresh, picks }).join("\n");
+  const hasStatus = !!card?.work_status;
+
+  function workOut(from: RateFloor) {
+    convert.mutate(
+      { data: { amount: from.amount, from_tax_type: from.tax_term as "w2" | "c2c" } },
+      {
+        onSuccess: (out) => {
+          const match = out.cases[0]?.equivalents.find((e) => e.tax_type === other);
+          setEstimate(match?.amount ? { from, to: other, amount: match.amount } : null);
+        },
+      },
+    );
+  }
 
   return (
     <div className="flex max-w-xl flex-col gap-4">
-      <h2 id="card-heading" className="font-semibold">
+      <h2 id="card-heading" className="font-semibold print:hidden">
         Your submit card
       </h2>
-      <p className="text-small text-muted">
-        Made from your profile: your title, skills and answers. Copy it into a message to a vendor.
-        CareerOS sends nothing.
+      <p className="text-small text-muted print:hidden">
+        Made from your profile, your proven skills and your case studies. Copy, print or save it for
+        a vendor. CareerOS sends nothing, and never puts an SSN, birth date, visa number or ID on
+        it.
       </p>
+      {card && card.missing.length > 0 && (
+        <p className="text-small print:hidden">
+          Still to fill (not on the card): {card.missing.join(", ")}.
+        </p>
+      )}
       <section
         aria-labelledby="card-heading"
         className="rounded-2xl border border-line bg-surface p-4"
@@ -126,11 +197,40 @@ export function SubmitCard() {
           {text}
         </p>
       </section>
+      {picks.has("links") && card && card.links.length > 0 && (
+        <p className="mt-2 flex flex-wrap gap-3 text-small print:hidden">
+          {card.links.map((l) => (
+            <SafeLink key={l.url} href={l.url}>
+              Open {l.label}
+            </SafeLink>
+          ))}
+        </p>
+      )}
+      <fieldset className="flex flex-col gap-2 print:hidden">
+        <legend className="text-small text-muted">On this card (pick per vendor)</legend>
+        {PICKS.map(([key, label]) => (
+          <Checkbox
+            key={key}
+            label={label}
+            checked={picks.has(key)}
+            onChange={(on) =>
+              setPicks((now) => {
+                const next = new Set(now);
+                if (on) next.add(key);
+                else next.delete(key);
+                return next;
+              })
+            }
+          />
+        ))}
+      </fieldset>
       {floors.length > 0 && (
-        <Checkbox label="Show a rate on this card" checked={showRate} onChange={setShowRate} />
+        <div className="print:hidden">
+          <Checkbox label="Show a rate on this card" checked={showRate} onChange={setShowRate} />
+        </div>
       )}
       {showRate && (
-        <fieldset className="flex flex-col gap-3">
+        <fieldset className="flex flex-col gap-3 print:hidden">
           <legend className="text-small text-muted">
             Starts at your lowest pay from your profile. Raise it before you copy.
           </legend>
@@ -163,14 +263,27 @@ export function SubmitCard() {
           })}
         </fieldset>
       )}
-      {hasStatus && (
-        <Checkbox
-          label="Show my work status on this card"
-          checked={showStatus}
-          onChange={setShowStatus}
-        />
+      {showRate && single && (
+        <div className="flex flex-wrap items-center gap-3 print:hidden">
+          <SecondaryButton disabled={convert.isPending} onClick={() => workOut(single)}>
+            {`Add a ${FLOOR_TERMS[other]} estimate`}
+          </SecondaryButton>
+          <span className="text-small text-muted">
+            Worked out from your {FLOOR_TERMS[single.tax_term]} rate with the rate converter; the
+            card says it is an estimate.
+          </span>
+        </div>
       )}
-      <div className="flex flex-wrap items-center gap-3">
+      {hasStatus && (
+        <div className="print:hidden">
+          <Checkbox
+            label="Show my work status on this card"
+            checked={showStatus}
+            onChange={setShowStatus}
+          />
+        </div>
+      )}
+      <div className="flex flex-wrap items-center gap-3 print:hidden">
         <PrimaryButton
           disabled={!text}
           onClick={() =>
@@ -182,6 +295,12 @@ export function SubmitCard() {
         >
           Copy card
         </PrimaryButton>
+        <SecondaryButton disabled={!text} onClick={() => download(text)}>
+          Download .txt
+        </SecondaryButton>
+        <SecondaryButton disabled={!text} onClick={() => window.print()}>
+          Print
+        </SecondaryButton>
         <output>
           {copied === "yes" && "Copied. Paste it into your message."}
           {copied === "no" && "Could not copy. Select the card text and copy it yourself."}

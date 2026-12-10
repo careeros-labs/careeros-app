@@ -232,7 +232,7 @@ async def add_event(
         sealed = None
         if body.note:  # the person's own words: stored only sealed with the owner's data key
             dek = await crypto.data_key(conn, kek, owner)
-            sealed = crypto.seal(dek, body.note.encode(), _note_ad(who, owner, event_id))
+            sealed = crypto.seal(dek, body.note.encode(), note_ad(who, owner, event_id))
         row = await repo.add_event(
             conn,
             {
@@ -310,7 +310,7 @@ async def timeline(
     items = []
     for row in rows:
         sealed = row["note_enc"]
-        note = crypto.unseal(dek, sealed, _note_ad(who, owner, row["id"])) if sealed else None
+        note = crypto.unseal(dek, sealed, note_ad(who, owner, row["id"])) if sealed else None
         items.append(_event_out(row, note.decode() if note else None))
     return TimelineOut(items=items)
 
@@ -321,10 +321,10 @@ async def _note(
     if not row["note_enc"]:
         return None
     dek = await crypto.data_key(conn, kek, owner)
-    return crypto.unseal(dek, row["note_enc"], _note_ad(who, owner, row["id"])).decode()
+    return crypto.unseal(dek, row["note_enc"], note_ad(who, owner, row["id"])).decode()
 
 
-def _note_ad(who: Principal, owner: UUID, event_id: UUID) -> bytes:
+def note_ad(who: Principal, owner: UUID, event_id: UUID) -> bytes:
     return crypto.bound_to("application_events", "note_enc", who.workspace_id, owner, event_id)
 
 
