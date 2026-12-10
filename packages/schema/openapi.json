@@ -12746,6 +12746,57 @@
         "title": "QuestionReviewIn",
         "type": "object"
       },
+      "RankingQualityOut": {
+        "description": "CO-EVAL-03, read only: of the jobs shown to you in a top 25 in the last `days`, the share\nyou saved or applied to, weighted for how likely each place was seen. Null below `needed`.",
+        "properties": {
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "enough_data": {
+            "title": "Enough Data",
+            "type": "boolean"
+          },
+          "needed": {
+            "title": "Needed",
+            "type": "integer"
+          },
+          "precision_at_25": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Precision At 25"
+          },
+          "saved_or_applied": {
+            "title": "Saved Or Applied",
+            "type": "integer"
+          },
+          "shown": {
+            "title": "Shown",
+            "type": "integer"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "days",
+          "shown",
+          "saved_or_applied",
+          "needed",
+          "enough_data",
+          "precision_at_25",
+          "text"
+        ],
+        "title": "RankingQualityOut",
+        "type": "object"
+      },
       "Rate": {
         "description": "numerator of denominator, shown by one small-number rule: under 5 only \"x of n\"; 5 to 29\n\"x of n\" with the 95% Wilson range; 30 or more the percent with the range. rate is null below\n30 (enough_data false); the range is null below 5. maturity is final once every counted\napplication is old enough for most answers to have come (30 days; offers 60).",
         "properties": {
@@ -29959,6 +30010,76 @@
           }
         },
         "summary": "Approve Plan",
+        "tags": [
+          "insights"
+        ]
+      }
+    },
+    "/api/v1/insights/ranking": {
+      "get": {
+        "description": "How good the job lists are for you (CO-EVAL-03): of the jobs shown to you in a top 25 in\nthe last 30 days, the share you saved or applied to, weighted because lower places are seen\nless. Read only; \"not enough data yet\" below 100 shown jobs.",
+        "operationId": "getRankingQuality",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RankingQualityOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Ranking Quality",
         "tags": [
           "insights"
         ]

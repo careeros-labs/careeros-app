@@ -64,7 +64,12 @@ from careeros_api.matching.coverage import job_skills
 from careeros_api.platform.crypto import Kek
 from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.errors import NotBuiltError, NotFoundError, NothingToCaptureError
-from careeros_api.platform.pagination import read_cursor, read_ranked_cursor, write_cursor
+from careeros_api.platform.pagination import (
+    read_cursor,
+    read_ranked_cursor,
+    shown_before,
+    write_cursor,
+)
 from careeros_api.profile import default_preferences
 from careeros_api.watches.service import search_terms
 
@@ -79,8 +84,8 @@ async def search(
     since_last_visit: bool = False,
     sort: repo.JobSort = "newest",
 ) -> JobSearchOut:
-    """The first page is logged as shown (impressions with their positions); later pages are
-    not, as a cursor does not tell the position."""
+    """Every page is logged as shown (impressions with their positions in the whole list); a
+    page link from before the cursor kept the count has no position and is not logged."""
     read = read_ranked_cursor if sort == "quality" else read_cursor
     after = read(cursor) if cursor else None
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
@@ -105,13 +110,14 @@ async def search(
         rows, total = await repo.search_jobs(conn, filters, after, limit + 1, sort)
         hidden = await repo.count_below_floor(conn, filters) if after is None else 0
         page = rows[:limit]
-        if after is None and page:
-            await activity.jobs_shown(conn, "search", [row["id"] for row in page])
+        before = 0 if cursor is None else shown_before(cursor)
+        if before is not None and page:
+            await activity.jobs_shown(conn, "search", [row["id"] for row in page], before)
         mine = await my_applications(conn, who.workspace_id, [row["id"] for row in page])
     more = len(rows) > limit
     return JobSearchOut(
         items=[job_card(row, mine.get(row["id"]), prefs) for row in page],
-        next_cursor=_next_cursor(page) if more else None,
+        next_cursor=_next_cursor(page, before) if more else None,
         approx_total=total,
         hidden_not_open=hidden_open,
         hidden_below_floor=hidden,
@@ -405,9 +411,10 @@ def pay_out(stored: Any) -> PayOut | None:
 _PERIODS: dict[str, PayPeriod] = {p: p for p in get_args(PayPeriod)}
 
 
-def _next_cursor(page: list[dict[str, Any]]) -> str | None:
+def _next_cursor(page: list[dict[str, Any]], before: int | None) -> str | None:
     if not page:
         return None
     last = page[-1]
     when = last["posted_at"] or last["first_seen_at"]
-    return write_cursor(when, last["id"], last.get("quality_score"))
+    shown = None if before is None else before + len(page)
+    return write_cursor(when, last["id"], last.get("quality_score"), shown)
