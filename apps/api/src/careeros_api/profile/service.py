@@ -263,7 +263,13 @@ async def confirmed_clients(
     }
 
 
-_CURRENT = re.compile(r"\b(present|current|till date|to date|now)\b", re.IGNORECASE)
+# "Present" only as the end of a date range ("Mar 2022 - Present", "2021 to date", "Mar'23 -
+# Till Date"), never a word in a name ("Now Corp", "Current Health").
+_CURRENT = re.compile(
+    r"(?:(?:19|20)\d\d|['\u2019]\d\d)\s*(?:[-\u2013\u2014]|\bto\b|\btill\b|\buntil\b)\s*"
+    r"(?:present|current|till date|to date|date|now)\b",
+    re.IGNORECASE,
+)
 
 
 async def current_engagement(

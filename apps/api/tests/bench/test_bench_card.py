@@ -184,3 +184,21 @@ def test_co_parse_02_the_card_names_the_current_client_only_as_the_person_confir
         "Lina Tech LLC",
         "C2C",
     )
+
+
+def test_co_parse_02_present_counts_only_as_the_end_of_a_date_range(world: World) -> None:
+    with signed_in_client(fresh_email()) as client:
+        resume_id = _resume(
+            client,
+            "Data Engineer, Now Corp, 2020 - 2022",  # 81's probes: a name, not a date
+            "- Built loads",
+            "Client: Current Health | 2019 - 2021",
+            "- Built claims",
+            "Client: Client C Air | Mar'23 - Till Date",
+        )
+        _confirm(client, resume_id, 4, client="Now Corp")
+        _confirm(client, resume_id, 6, client="Current Health")
+        names_only = client.get(URL).json()["current_client"]
+        _confirm(client, resume_id, 8, client="Client C Air")
+        card = client.get(URL).json()["current_client"]
+    assert (names_only, card) == (None, "Client C Air")
