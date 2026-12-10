@@ -91,6 +91,34 @@ function connected(mails = [makeMail({ suggestions: [moveToRejected] })]) {
 }
 
 describe("Inbox", () => {
+  it("shows a move made by mail with an Undo that sends the application's version", async () => {
+    const moved = makeMail({
+      application: makeApplication({ stage: "rejected", version: 5 }),
+      moved: {
+        event_id: "e-moved",
+        from_stage: "applied",
+        to_stage: "rejected",
+        at: "2026-12-08T15:06:00Z",
+      },
+    });
+    connected([moved]);
+    const undone: { url: string; ifMatch: string | null }[] = [];
+    server.use(
+      http.post("/api/v1/mail/moves/:id/undo", ({ request }) => {
+        undone.push({ url: request.url, ifMatch: request.headers.get("If-Match") });
+        return HttpResponse.json({ ...moved, moved: null });
+      }),
+    );
+    renderScreens({ "/inbox": InboxPage }, "/inbox");
+
+    const line = await screen.findByText(/Updated by mail: Applied → Not selected/);
+    fireEvent.click(within(line.closest("p")!).getByRole("button", { name: "Undo" }));
+
+    await waitFor(() => expect(undone).toHaveLength(1));
+    expect(undone[0]!.url).toMatch(/\/api\/v1\/mail\/moves\/e-moved\/undo$/);
+    expect(undone[0]!.ifMatch).toBe('"5"');
+  });
+
   it("asks to connect Gmail in Settings when no mailbox is connected", async () => {
     renderScreens({ "/inbox": InboxPage }, "/inbox");
 
