@@ -243,6 +243,8 @@ export function RateFloorsField({ draft, errors, onChange }: FieldProps) {
   );
 }
 
+const todayIso = () => new Date().toISOString().slice(0, 10); // UTC, like the API
+
 export function WorkStatusField({
   draft,
   errors,
@@ -267,7 +269,17 @@ export function WorkStatusField({
               (s) => s === event.target.value,
             );
             onChange(
-              status ? { work_status: status } : { work_status: null, work_status_consent: false },
+              status
+                ? {
+                    work_status: status,
+                    ...(status === "h1b" ? {} : { h1b_last_work_day: null, h1b_i94_end: null }),
+                  }
+                : {
+                    work_status: null,
+                    work_status_consent: false,
+                    h1b_last_work_day: null,
+                    h1b_i94_end: null,
+                  },
             );
           }}
           className="min-h-9 w-fit rounded-full border border-line-strong bg-surface px-3"
@@ -280,6 +292,32 @@ export function WorkStatusField({
           ))}
         </select>
       </label>
+      {draft.work_status === "h1b" && (
+        <>
+          <label className="flex flex-col gap-1">
+            Your last day of work
+            <input
+              type="date"
+              max={todayIso()}
+              value={draft.h1b_last_work_day ?? ""}
+              onChange={(e) => onChange({ h1b_last_work_day: e.target.value || null })}
+              className="min-h-9 w-fit rounded-full border border-line-strong bg-surface px-3"
+            />
+          </label>
+          <label className="flex flex-col gap-1">
+            I-94 end date (optional)
+            <input
+              type="date"
+              value={draft.h1b_i94_end ?? ""}
+              onChange={(e) => onChange({ h1b_i94_end: e.target.value || null })}
+              className="min-h-9 w-fit rounded-full border border-line-strong bg-surface px-3"
+            />
+          </label>
+          <p className="text-small text-muted">
+            Only if your job has ended. We count your 60-day grace period from it.
+          </p>
+        </>
+      )}
       {draft.work_status && (
         <>
           <Checkbox

@@ -1946,6 +1946,14 @@ export interface DocumentOut {
   version: number;
 }
 
+export interface DraftRtrHolder {
+  end_client: string | null;
+  signed_at: string;
+  /** True: the same job or opening; false: it only looks the same */
+  sure: boolean;
+  vendor: string;
+}
+
 export interface EmailStartIn {
   /**
      * @maxLength 254
@@ -2492,6 +2500,24 @@ export interface FormQuestion {
   options?: string[];
   /** @maxLength 1000 */
   text: string;
+}
+
+/**
+ * H-1B grace period after work ends (8 CFR 214.1(l)(2)), worked out on read. An estimate.
+ */
+export interface H1bGraceOut {
+  days_left: number;
+  days_used: number;
+  /** Today is after the end date */
+  ended: boolean;
+  /** The earlier of last work day + 60 days and the I-94 end */
+  ends_on: string;
+  i94_end: string | null;
+  last_work_day: string;
+  note: string;
+  source: string;
+  /** 60, or fewer when the I-94 ends sooner */
+  total_days: number;
 }
 
 export type ValidationErrorCtx = { [key: string]: unknown };
@@ -3177,6 +3203,8 @@ export interface JobRubricOut {
 export interface JobSearchOut {
   /** Jobs that match, counted up to 1,000: 1,000 means that many or more. */
   approx_total: number;
+  /** With min_rate: jobs the other filters keep that min_rate hides because their stated pay is below it, counted among the newest 1,000 jobs that match (a lower bound when approx_total is that large). 0 without min_rate. */
+  hidden_below_floor?: number;
   items: JobCard[];
   next_cursor: string | null;
 }
@@ -3326,6 +3354,8 @@ export interface MailDraftIn {
 export interface MailDraftOut {
   /** Shown next to the draft to help fill a gap, e.g. the rate floor for the job's tax term; the draft never states the floor */
   hints: MailDraftHint[];
+  /** Active RTRs the person gave for this job or one that looks the same; the mail may come from one of these vendors, so the person decides */
+  rtr_holders?: DraftRtrHolder[];
   /** Gaps the person must fill read "[please fill: ...]"; nothing is guessed */
   text: string;
   /** What was filled in from the person's data, in plain words */
@@ -4159,6 +4189,8 @@ export interface RateFloorInput {
 export interface PreferencesInput {
   /** @maxItems 6 */
   employment_types?: PreferencesInputEmploymentTypesItem[];
+  h1b_i94_end?: string | null;
+  h1b_last_work_day?: string | null;
   level_ceiling?: PreferencesInputLevelCeiling;
   level_floor?: PreferencesInputLevelFloor;
   /**
@@ -4264,6 +4296,8 @@ export const PreferencesOutputWorkplace = {
 export interface PreferencesOutput {
   /** @maxItems 6 */
   employment_types?: PreferencesOutputEmploymentTypesItem[];
+  h1b_i94_end?: string | null;
+  h1b_last_work_day?: string | null;
   level_ceiling?: PreferencesOutputLevelCeiling;
   level_floor?: PreferencesOutputLevelFloor;
   /**
@@ -5556,6 +5590,8 @@ export interface StatusOut {
   checked: string;
   /** Soonest end first */
   clocks: StatusClock[];
+  /** Only for an H-1B work status with a last work day saved */
+  h1b_grace?: H1bGraceOut | null;
   note: string;
   /** The rules were checked over 90 days ago */
   rules_may_have_changed: boolean;
@@ -6544,6 +6580,10 @@ export type SearchJobsParams = {
   hide_ghost?: boolean;
   /** Hide jobs you already applied to */
   hide_applied?: boolean;
+  /** Minimum pay. Hides only jobs whose stated USD pay (its top figure) is below it, compared per hour or per year (2,080 hours a year). A job with no stated pay, another currency or a per-day/week/month figure stays; hidden_below_floor counts the ones hidden. The tax term is not compared: pass the floor you chose. */
+  min_rate?: number | string | null;
+  /** Whether min_rate is per hour or per year */
+  min_rate_unit?: SearchJobsMinRateUnit;
   /** last_visit: only jobs first seen after you last looked at the jobs list before this visit (the `since` of visitJobs); none on a first visit. */
   since?: 'last_visit' | null;
   /** newest (the default): newest first. quality: best job quality first (JobCard.quality.score), then newest, among the newest 1,000 jobs that match; a page link from one sort does not work in the other. */
@@ -6555,6 +6595,14 @@ export type SearchJobsParams = {
   limit?: number;
   cursor?: string | null;
 };
+
+export type SearchJobsMinRateUnit = typeof SearchJobsMinRateUnit[keyof typeof SearchJobsMinRateUnit];
+
+
+export const SearchJobsMinRateUnit = {
+  hour: 'hour',
+  year: 'year',
+} as const;
 
 export type SearchJobsSort = typeof SearchJobsSort[keyof typeof SearchJobsSort];
 
@@ -8815,6 +8863,86 @@ export const useDeleteApplicationView = <TError = ErrorOut,
         TContext
       > => {
       return useMutation(getDeleteApplicationViewMutationOptions(options), queryClient);
+    }
+
+export const getDeleteApplicationUrl = (applicationId: string,) => {
+
+
+
+
+  return `/api/v1/applications/${applicationId}`
+}
+
+/**
+ * Unsave a job: removes an application that is only saved and has nothing else yet (no step,
+ * note, interview, offer, contract, receipt or mail). 409 application_has_history otherwise, 404
+ * for anyone else's.
+ * @summary Delete Application
+ */
+export const deleteApplication = async (applicationId: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getDeleteApplicationUrl(applicationId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteApplicationMutationKey = () => ['deleteApplication'] as const;
+
+export const getDeleteApplicationMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteApplication>>, TError,DeleteApplicationMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteApplication>>, TError,DeleteApplicationMutationVariables, TContext> => {
+
+const mutationKey = getDeleteApplicationMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteApplication>>, DeleteApplicationMutationVariables> = (props) => {
+          const {applicationId} = props ?? {};
+
+          return  deleteApplication(applicationId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteApplicationMutationResult = NonNullable<Awaited<ReturnType<typeof deleteApplication>>>
+
+    export type DeleteApplicationMutationError = ErrorOut
+    export type DeleteApplicationMutationVariables = {applicationId: string}
+
+    /**
+ * Unsave a job: removes an application that is only saved and has nothing else yet (no step,
+ * note, interview, offer, contract, receipt or mail). 409 application_has_history otherwise, 404
+ * for anyone else's.
+ * @summary Delete Application
+ */
+export const useDeleteApplication = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteApplication>>, TError,DeleteApplicationMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteApplication>>,
+        TError,
+        DeleteApplicationMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteApplicationMutationOptions(options), queryClient);
     }
 
 export const getGetApplicationUrl = (applicationId: string,) => {
