@@ -22,7 +22,8 @@ async def windows(conn: AsyncConnection, workspace_id: UUID, user_id: UUID) -> l
 async def replace(
     conn: AsyncConnection, workspace_id: UUID, user_id: UUID, rows: list[dict[str, Any]]
 ) -> None:
-    # shortcut: two saves at the same moment from two tabs can both land; lock once that matters.
+    # Two saves at once (two tabs) wait in line, so their windows never mix.
+    await conn.execute("SELECT pg_advisory_xact_lock(hashtext(%s::text))", (user_id,))
     await conn.execute(
         "DELETE FROM availability_windows WHERE workspace_id = %s AND user_id = %s",
         (workspace_id, user_id),
