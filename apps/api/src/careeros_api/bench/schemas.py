@@ -29,6 +29,15 @@ class BenchCardOut(BaseModel):
     highlights: list[str] = Field(description="At most 3, from case studies with confirmed sources")
     links: list[CardLink]
     missing: list[str] = Field(description="What the person can still fill in; never on the card")
+    current_client: str | None = Field(
+        default=None,
+        description="The client of the one job the person confirmed whose line says Present"
+        " (CO-PARSE-02); never guessed",
+    )
+    employer_of_record: str | None = Field(
+        default=None, description="Who pays the person on that job, as they confirmed it"
+    )
+    tax_type: str | None = Field(default=None, description="W2, C2C or 1099 on that job")
 
 
 CardField = Literal[

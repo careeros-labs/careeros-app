@@ -151,7 +151,8 @@ async def set_document(conn: AsyncConnection, document_id: UUID, status: str) ->
 
 
 _VERSION = (
-    "SELECT d.id, d.user_id, d.kind, d.job_id, d.status, coalesce(d.approved_at, d.created_at)"
+    "SELECT d.id, d.user_id, d.kind, d.job_id, d.resume_id, d.status,"
+    " coalesce(d.approved_at, d.created_at)"
     " AS approved_at, j.title AS job_title, c.name AS company, j.raw_text,"
     " coalesce((SELECT array_agg(p.pinned_for ORDER BY p.pinned_for) FROM resume_pins p"
     "   WHERE p.document_id = d.id), '{}') AS pinned_for"

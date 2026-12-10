@@ -502,6 +502,10 @@ export interface SkillProof {
  */
 export interface BenchCardOut {
   available_from: string | null;
+  /** The client of the one job the person confirmed whose line says Present (CO-PARSE-02); never guessed */
+  current_client?: string | null;
+  /** Who pays the person on that job, as they confirmed it */
+  employer_of_record?: string | null;
   /** At most 3, from case studies with confirmed sources */
   highlights: string[];
   links: CardLink[];
@@ -513,6 +517,8 @@ export interface BenchCardOut {
   relocate: boolean | null;
   /** Proven first, at most 8 */
   skills: SkillProof[];
+  /** W2, C2C or 1099 on that job */
+  tax_type?: string | null;
   title: string | null;
   /** Only as the person stored it, with their OK */
   work_status: string | null;

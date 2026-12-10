@@ -8,6 +8,7 @@ with the owner's data key (platform/crypto.py) and opened only here, when the AP
 import dataclasses
 import hashlib
 import json
+import re
 from datetime import datetime
 from typing import Any
 from uuid import UUID, uuid7
@@ -242,6 +243,46 @@ async def confirm_engagement(
     out = ResumeEngagementOut.model_validate(draft)
     out.confirmed = EngagementConfirmedOut(**body.model_dump(), **saved)
     return out
+
+
+async def confirmed_clients(
+    conn: AsyncConnection, kek: Kek, who: Principal, resume_id: UUID | None
+) -> dict[str, str]:
+    """The client the person confirmed for each entry of a resume, by the entry's first line as
+    written (a job line no tailoring change may touch), for the consultant layout's headings."""
+    if resume_id is None:
+        return {}
+    lines = await open_resume_lines(conn, kek, who.workspace_id, resume_id)
+    if not lines:
+        return {}
+    confirmed = await _confirmed(conn, kek, who, resume_id)
+    return {
+        lines[line - 1].strip(): out.client
+        for line, out in confirmed.items()
+        if out.client and line <= len(lines)
+    }
+
+
+_CURRENT = re.compile(r"\b(present|current|till date|to date|now)\b", re.IGNORECASE)
+
+
+async def current_engagement(
+    pool: AsyncConnectionPool, kek: Kek, who: Principal
+) -> EngagementConfirmedOut | None:
+    """On the person's newest resume, the one confirmed entry whose own first line says it is
+    ongoing ("Present", "Current", "Till date"); None when there is none or more than one."""
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        newest = await repo.newest_resume(conn, who.workspace_id, who.user_id)
+        if newest is None:
+            return None
+        lines = await open_resume_lines(conn, kek, who.workspace_id, newest["id"]) or []
+        confirmed = await _confirmed(conn, kek, who, newest["id"])
+    ongoing = [
+        out
+        for line, out in confirmed.items()
+        if line <= len(lines) and _CURRENT.search(lines[line - 1])
+    ]
+    return ongoing[0] if len(ongoing) == 1 else None
 
 
 async def export_engagements(

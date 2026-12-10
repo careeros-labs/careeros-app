@@ -4,10 +4,13 @@ own confirmed word. Nothing is sent. Fictional people."""
 
 from uuid import uuid7
 
+from fastapi.testclient import TestClient
+
 from careeros_api.bench.card import build
 from careeros_api.evidence.schemas import CaseStudyOut, SkillProof
 from tests.conftest import World
 from tests.support.client import signed_in_client
+from tests.support.files import pdf_with_lines
 from tests.today.test_today import fresh_email
 
 URL = "/api/v1/me/bench-card"
@@ -132,3 +135,52 @@ def test_f10_an_empty_profile_says_what_to_fill(world: World) -> None:
         "your start date (answer bank)",
         "a confirmed story for a skill (Evidence)",
     ]
+
+
+def _resume(http: TestClient, *jobs: str) -> str:
+    lines = ("Lina Example", "lina@example.com", "Experience", *jobs, f"Ref {uuid7().hex[-8:]}")
+    made = http.post("/api/v1/resumes", files={"file": ("r.pdf", pdf_with_lines(*lines), "x")})
+    assert made.status_code == 201, made.text
+    return str(made.json()["id"])
+
+
+def _confirm(http: TestClient, resume_id: str, line: int, **fields: object) -> None:
+    answer = http.put(f"/api/v1/resumes/{resume_id}/engagements/{line}", json=fields)
+    assert answer.status_code == 200, answer.text
+
+
+def test_co_parse_02_the_card_names_the_current_client_only_as_the_person_confirmed_it(
+    world: World,
+) -> None:
+    with signed_in_client(fresh_email()) as client:
+        before = client.get(URL).json()
+        resume_id = _resume(
+            client,
+            "Client A Bank (via Vendor Y Staffing) | Data Engineer | Jan 2023 - Present",
+            "- Built pipelines",
+            "Client B Retail | ETL Developer | 2020 - 2022",
+        )
+        _confirm(client, resume_id, 6, client="Client B Retail", tax_type="w2")
+        past_only = client.get(URL).json()
+        _confirm(
+            client,
+            resume_id,
+            4,
+            client="Client A Bank",
+            employer_of_record="Lina Tech LLC",
+            tax_type="c2c",
+        )
+        card = client.get(URL).json()
+    empty = (None, None, None)
+    assert (before["current_client"], before["employer_of_record"], before["tax_type"]) == empty
+    # A confirmed job whose line does not say Present is never taken as the current one.
+    assert (
+        past_only["current_client"],
+        past_only["employer_of_record"],
+        past_only["tax_type"],
+    ) == empty
+    assert (card["current_client"], card["employer_of_record"], card["tax_type"]) == (
+        "Client A Bank",
+        "Lina Tech LLC",
+        "C2C",
+    )
