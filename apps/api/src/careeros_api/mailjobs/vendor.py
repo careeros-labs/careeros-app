@@ -39,6 +39,10 @@ _DASH = re.compile(rf"({_ANY_LABEL})[ \t]{{1,3}}[-\u2013\u2014][ \t]", re.IGNORE
 _ALONE = re.compile(rf"({_ANY_LABEL})[ \t]{{0,3}}:?", re.IGNORECASE)
 _LEADING = re.compile(r"^[\s>\u2022*\u00b7-]+")
 _TRIM = " \t.,;:|*\u2022"
+# "Client: Example Bank. Send resume." ends at the sentence; "U.S. Bank", "St. Louis", "Sr. Java
+# Developer" and "$65.50/hr" do not. shortcut: a value ending in an initialism followed by a new
+# sentence ("Example Bank N.A. Send resume") is not cut; add a word list if that shows up.
+_SENTENCE_END = re.compile(r"(?<!\b[A-Za-z])(?<!\b(?:St|Ft|Mt|Sr|Jr|Dr))\.\s+(?=[A-Z])")
 # Mail that only talks about a job is not a requirement: it needs a rate, a duration, a client or
 # a contract word.
 _VENDOR_WORDS = re.compile(
@@ -246,6 +250,7 @@ def _title_words(title: str) -> set[str]:
 def _fields(text: str) -> dict[str, list[str]]:
     fields: dict[str, list[str]] = {}
     for field, value in _pairs(_cells(text)):
+        value = _SENTENCE_END.split(value, maxsplit=1)[0]
         value = value.lstrip(_TRIM.replace(".", "")).rstrip(_TRIM)
         if value and len(fields.setdefault(field, [])) < _MAX_VALUES:
             fields[field].append(value)
