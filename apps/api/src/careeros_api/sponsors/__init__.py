@@ -31,8 +31,14 @@ async def load_file(ingest_pool: AsyncConnectionPool, paths: list[Path], fiscal_
     rows = [y | {"top_titles": Jsonb(y["top_titles"]), "states": Jsonb(y["states"])} for y in years]
     async with scoped_tx(ingest_pool, user_id=None, workspace_id=None) as conn:
         await conn.execute("DELETE FROM employer_lca_years WHERE fiscal_year = %s", (fiscal_year,))
+        await conn.execute("DELETE FROM lca_loads WHERE fiscal_year = %s", (fiscal_year,))
         async with conn.cursor() as cur:
             await cur.executemany(_INSERT, rows)
+        if years:
+            await conn.execute(
+                "INSERT INTO lca_loads (fiscal_year, source_file, as_of) VALUES (%s, %s, %s)",
+                (fiscal_year, years[0]["source_file"], years[0]["as_of"]),
+            )
     return len(rows)
 
 

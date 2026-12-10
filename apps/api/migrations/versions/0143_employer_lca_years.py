@@ -32,6 +32,22 @@ CREATE TABLE employer_lca_years (
 -- Which fiscal years are loaded, and replacing one year: both read by year alone.
 CREATE INDEX employer_lca_years_year_idx ON employer_lca_years (fiscal_year);
 
+-- One row per loaded fiscal year: the job page reads its newest years from here, never by
+-- scanning the counts.
+CREATE TABLE lca_loads (
+  fiscal_year bigint PRIMARY KEY CHECK (fiscal_year BETWEEN 2000 AND 2100),
+  source_file text NOT NULL CHECK (length(source_file) BETWEEN 1 AND 200),
+  as_of date NOT NULL,
+  loaded_at timestamptz NOT NULL DEFAULT now()
+);
+
+ALTER TABLE lca_loads ENABLE ROW LEVEL SECURITY;
+ALTER TABLE lca_loads FORCE ROW LEVEL SECURITY;
+CREATE POLICY ingest_all ON lca_loads TO careeros_ingest USING (true) WITH CHECK (true);
+CREATE POLICY app_read ON lca_loads FOR SELECT TO careeros_app USING (true);
+GRANT SELECT, INSERT, DELETE ON lca_loads TO careeros_ingest;
+GRANT SELECT ON lca_loads TO careeros_app;
+
 ALTER TABLE employer_lca_years ENABLE ROW LEVEL SECURITY;
 ALTER TABLE employer_lca_years FORCE ROW LEVEL SECURITY;
 CREATE POLICY ingest_all ON employer_lca_years TO careeros_ingest USING (true) WITH CHECK (true);
