@@ -328,6 +328,12 @@ class MatchItem(BaseModel):
     # CO-ANS-09: a saved legal answer the person has not confirmed for 90 days (or since a new
     # work status); it is not used until they tap "still true" (confirmLegalCore).
     needs_reconfirm: bool = False
+    # CO-ANS-06: why a "worked here before" answer was filled, or what to check; else null.
+    proof: str | None = Field(
+        default=None,
+        description='"Worked here before" only: the confirmed resume entry behind a filled Yes, or'
+        ' "Check: …" for work at the client through a vendor (the person chooses)',
+    )
 
 
 class LegalReconfirmOut(BaseModel):
