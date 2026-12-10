@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 from careeros_api.applications import ApplicationStage
 from careeros_api.interviews.schemas import InterviewOut, QuestionReview
 from careeros_api.jobs.schemas import JobCard
+from careeros_api.profile.schemas import LegalReconfirmOut
 
 
 class TodayApplication(BaseModel):
@@ -56,5 +57,11 @@ class TodayOut(BaseModel):
         default=[],
         description="Questions that felt weak, back for review 1, 3, 7 and 14 days after their "
         "round; oldest due first; at most 7. Mark one done with markQuestionReviewed",
+    )
+    legal_reconfirm: LegalReconfirmOut | None = Field(
+        default=None,
+        description="Legal answers or the work status not confirmed for 90 days (or since a new"
+        " work status): no filler uses them until the person taps 'still true'"
+        " (confirmLegalCore). null when all are fresh (CO-ANS-09)",
     )
     counts: TodayCounts

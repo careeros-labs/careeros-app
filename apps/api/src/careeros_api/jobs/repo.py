@@ -20,7 +20,7 @@ from careeros_api.jobs.facts import (
     content_hash,
     to_facts,
 )
-from careeros_api.jobs.schemas import QualityCode, RawJob, Workplace
+from careeros_api.jobs.schemas import COUNT_CAP, QualityCode, RawJob, Workplace
 
 # Changes only when the content changed, so an unchanged job keeps its facts and first_seen_at.
 _UPSERT = """
@@ -327,6 +327,14 @@ LEFT JOIN job_facts f ON f.job_id = j.id
 LEFT JOIN requisitions r ON r.id = j.requisition_id
 LEFT JOIN passed_jobs p ON p.job_id = j.id
 """
+# For search filters, facts are read job by job (OFFSET 0 keeps the planner from turning it into a
+# join): row-level security hides their statistics, so the planner guessed one row for any facts
+# filter and, at a million jobs, read all jobs once per matching fact (a timeout). Read job by job,
+# the search walks jobs_newest_idx and stops at its limit.
+_SEARCH_FROM = _FROM.replace(
+    "LEFT JOIN job_facts f ON f.job_id = j.id",
+    "LEFT JOIN LATERAL (SELECT * FROM job_facts f WHERE f.job_id = j.id OFFSET 0) f ON true",
+)
 # Row-level security keeps only the signed-in person's own passes in passed_jobs, so the join
 # above finds at most one row per job.
 
@@ -552,6 +560,14 @@ def _quality_sql() -> sql.Composable:
 JobSort = Literal["newest", "quality"]
 
 
+def _newest(where: sql.Composable, limit: sql.Composable) -> sql.Composable:
+    """The ids (and dates) of the newest `limit` jobs that match, as a subquery."""
+    return sql.SQL(
+        "SELECT j.id, coalesce(j.posted_at, j.first_seen_at) AS at {frm} WHERE {where}"
+        " ORDER BY at DESC, j.id DESC LIMIT {limit}"
+    ).format(frm=sql.SQL(_SEARCH_FROM), where=where, limit=limit)
+
+
 async def search_jobs(
     conn: AsyncConnection,
     filters: JobFilters,
@@ -559,24 +575,26 @@ async def search_jobs(
     limit: int,
     sort: JobSort = "newest",
 ) -> tuple[list[dict[str, Any]], int]:
-    """One page of jobs and the total that match (approximate at scale). newest: newest first,
-    after = (date, id). quality: best quality score first, then newest; after = (score, date, id),
-    and each row carries its quality_score."""
+    """One page of jobs and the total that match, counted up to COUNT_CAP. newest: newest first,
+    after = (date, id). quality: best quality score first, then newest, among the newest
+    COUNT_CAP matches; after = (score, date, id), and each row carries its quality_score."""
     where, params = _where(filters)
     page_params = list(params)
     if sort == "quality":
         # The score is read at query time, so a page boundary can move when a job ages a day.
+        # Only the newest COUNT_CAP matches are scored: scoring every match of a broad search
+        # takes seconds at a million jobs.
         keyset = sql.SQL("WHERE (q.quality_score, q.sort_at, q.id) < (%s, %s, %s)")
         query = sql.SQL(
             "SELECT * FROM (SELECT s.*, {score} AS quality_score FROM"
             " (SELECT {cols}, coalesce(j.posted_at, j.first_seen_at) AS sort_at {frm}"
-            " WHERE {where}) s) q {keyset}"
-            " ORDER BY q.quality_score DESC, q.sort_at DESC, q.id DESC LIMIT %s"
+            " WHERE j.id = ANY(ARRAY(SELECT id FROM ({newest}) n))) s)"
+            " q {keyset} ORDER BY q.quality_score DESC, q.sort_at DESC, q.id DESC LIMIT %s"
         ).format(
             score=_quality_sql(),
             cols=sql.SQL(_CARD_COLUMNS),
             frm=sql.SQL(_FROM),
-            where=where,
+            newest=_newest(where, sql.Literal(COUNT_CAP)),
             keyset=keyset if after is not None else sql.SQL(""),
         )
         page_params += list(after or ())
@@ -587,18 +605,24 @@ async def search_jobs(
                 "{} AND (coalesce(j.posted_at, j.first_seen_at), j.id) < (%s, %s)"
             ).format(where)
             page_params += [after[0], after[1]]
+        # The page's ids first, then the card columns for those ids only: with the facts filters
+        # it cannot estimate, the planner joined every table before the limit, reading companies
+        # or all jobs once per match. An id list leaves it only a primary key lookup.
         query = sql.SQL(
-            "SELECT {cols} {frm} WHERE {where}"
-            " ORDER BY coalesce(j.posted_at, j.first_seen_at) DESC, j.id DESC LIMIT %s"
-        ).format(cols=sql.SQL(_CARD_COLUMNS), frm=sql.SQL(_FROM), where=page_where)
+            "SELECT {cols} {frm} WHERE j.id = ANY(ARRAY(SELECT id FROM ({newest}) n))"
+            " ORDER BY coalesce(j.posted_at, j.first_seen_at) DESC, j.id DESC"
+        ).format(
+            cols=sql.SQL(_CARD_COLUMNS),
+            frm=sql.SQL(_FROM),
+            newest=_newest(page_where, sql.Placeholder()),
+        )
     async with conn.cursor(row_factory=dict_row) as cur:
         await cur.execute(query, [*page_params, limit])
         rows = await cur.fetchall()
-        # shortcut: an exact count is fine for thousands of jobs; switch to job_search estimates
-        # before the index reaches about 100,000 jobs.
+        # The count stops at COUNT_CAP, newest first like the page, so it walks the same index.
         await cur.execute(
-            sql.SQL("SELECT count(*) AS n {frm} WHERE {where}").format(
-                frm=sql.SQL(_FROM), where=where
+            sql.SQL("SELECT count(*) AS n FROM ({}) m").format(
+                _newest(where, sql.Literal(COUNT_CAP))
             ),
             params,
         )
