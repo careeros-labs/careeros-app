@@ -45,6 +45,8 @@ from careeros_api.platform.db import make_pool
 from careeros_api.platform.logs import drop_query_strings
 from careeros_api.platform.mail import Mailer, mailer_for
 from careeros_api.profile.router import router as profile_router
+from careeros_api.push import service as push
+from careeros_api.push.router import router as push_router
 from careeros_api.receipts.router import router as receipts_router
 from careeros_api.roles.router import router as briefs_router
 from careeros_api.rtr.router import router as rtr_router
@@ -117,6 +119,7 @@ def create_app(
             else secrets.token_bytes(32)
         )
         app.state.kek = crypto.load_kek(settings)
+        app.state.vapid = push.load_vapid(settings)
         app.state.mailer = mailer or mailer_for(settings)
         app.state.legal_key = legal_log.load_key(settings)
         app.state.google_http = google_http or httpx2.AsyncClient(
@@ -186,6 +189,7 @@ def create_app(
     app.include_router(career_paths_router, responses=errors.COUNTED)
     app.include_router(bridge_work_router, responses=errors.COUNTED)
     app.include_router(linkedin_router, responses=errors.COUNTED)
+    app.include_router(push_router, responses=errors.COUNTED)
     app.add_middleware(SecurityHeaders, env=settings.env, web_dir=settings.web_dir)
     if settings.web_dir is not None:
         mount_web(app, settings.web_dir)

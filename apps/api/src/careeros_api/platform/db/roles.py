@@ -102,6 +102,8 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
         "action_events": frozenset({"SELECT", "INSERT"}),
         # UPDATE is a column grant (not listed here): confirming or dismissing only.
         "mail_suggestions": frozenset({"SELECT", "INSERT"}),
+        # UPDATE is a column grant (not listed here): the sealed keys and send results only.
+        "push_subscriptions": frozenset({"SELECT", "INSERT", "DELETE"}),
     },
     "careeros_queue": {t: _CRUD for t in ("tasks", "leader_leases")},
     "careeros_ingest": {

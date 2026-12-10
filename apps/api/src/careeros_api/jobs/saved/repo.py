@@ -94,7 +94,8 @@ async def due_alerts(
 ) -> list[dict[str, Any]]:
     async with conn.cursor(row_factory=dict_row) as cur:
         await cur.execute(
-            "SELECT id, name, filters, last_sent_at, coalesce(last_sent_at, created_at) AS since"
+            "SELECT id, name, filters, fast_lane, last_sent_at,"
+            " coalesce(last_sent_at, created_at) AS since"
             " FROM saved_searches WHERE workspace_id = %s AND user_id = %s AND notify"
             " AND saved_search_due(frequency, last_sent_at) ORDER BY created_at, id",
             (workspace_id, user_id),

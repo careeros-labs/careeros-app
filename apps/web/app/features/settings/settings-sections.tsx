@@ -40,10 +40,6 @@ export function AppearanceSection() {
 
 const COMING: [title: string, words: string][] = [
   [
-    "Notifications",
-    "Coming soon: choose which updates reach you, by email or on your phone, and when.",
-  ],
-  [
     "Autopilot",
     "Coming soon: decide what CareerOS may do for you on its own, and what always waits for you.",
   ],

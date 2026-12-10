@@ -97,9 +97,17 @@ function startWorker({ online = true } = {}) {
     keys: async () => [...stored.keys()],
     delete: async (name: string) => stored.delete(name),
   };
+  const shown: { title: string; options: NotificationOptions }[] = [];
+  const opened: string[] = [];
   const scope = {
     location: { origin: "https://app.example" },
     addEventListener: (type: string, handler: Handler) => handlers.set(type, handler),
+    registration: {
+      showNotification: async (title: string, options: NotificationOptions) => {
+        shown.push({ title, options });
+      },
+    },
+    clients: { openWindow: async (url: string) => opened.push(url) },
   };
   // oxlint-disable-next-line no-new-func -- runs the shipped worker file as the browser would
   new Function("self", "caches", "fetch", source)(scope, caches, network);
@@ -121,8 +129,25 @@ function startWorker({ online = true } = {}) {
     return answer && (await answer);
   }
 
+  /** Fires a worker event that the worker answers with waitUntil, and waits for that work. */
+  async function fire(type: string, event: object) {
+    const waits: Promise<unknown>[] = [];
+    handlers.get(type)?.({ ...event, waitUntil: (work: Promise<unknown>) => waits.push(work) });
+    await Promise.all(waits);
+  }
+
   const cachedPaths = () => [...stored.values()].flatMap((cache) => [...cache.keys()]);
-  return { lifecycle, send, cachedPaths, stored, network, goOffline: () => (online = false) };
+  return {
+    lifecycle,
+    send,
+    fire,
+    shown,
+    opened,
+    cachedPaths,
+    stored,
+    network,
+    goOffline: () => (online = false),
+  };
 }
 
 describe("the service worker", () => {
@@ -181,6 +206,47 @@ describe("the service worker", () => {
     worker.stored.set("careeros-shell-old", new Map([["/assets/old.js", new Response("x")]]));
     await worker.lifecycle("install");
     await worker.lifecycle("activate");
+    expect(worker.cachedPaths()).toEqual(["/offline.html"]);
+  });
+});
+
+describe("the service worker's push alerts", () => {
+  it("shows one plain notice and never the push's own text", async () => {
+    const worker = startWorker();
+    await worker.fire("push", { data: { text: () => "Offer from Example Bank: $90/hr" } });
+    expect(worker.shown).toEqual([
+      {
+        title: "CareerOS",
+        options: expect.objectContaining({
+          body: "Something new needs you. Open CareerOS to see it.",
+          data: { url: "/" },
+        }),
+      },
+    ]);
+  });
+
+  it("opens the app on a tap, and only this site's pages", async () => {
+    const worker = startWorker();
+    const close = vi.fn<() => void>();
+    for (const url of ["/jobs", "https://evil.example/x", "//evil.example/y", undefined]) {
+      await worker.fire("notificationclick", { notification: { close, data: { url } } });
+    }
+    expect(worker.opened).toEqual([
+      "https://app.example/jobs",
+      "https://app.example/",
+      "https://app.example/",
+      "https://app.example/",
+    ]);
+    expect(close).toHaveBeenCalledTimes(4);
+  });
+
+  it("keeps nothing new in the cache", async () => {
+    const worker = startWorker();
+    await worker.lifecycle("install");
+    await worker.fire("push", {});
+    await worker.fire("notificationclick", {
+      notification: { close: vi.fn<() => void>(), data: {} },
+    });
     expect(worker.cachedPaths()).toEqual(["/offline.html"]);
   });
 });

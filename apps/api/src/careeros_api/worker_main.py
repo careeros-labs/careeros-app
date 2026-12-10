@@ -38,6 +38,7 @@ from careeros_api.platform.mail import mailer_for
 from careeros_api.platform.worker import queue
 from careeros_api.platform.worker.runner import new_worker_id, work
 from careeros_api.profile.service import encrypt_existing
+from careeros_api.push import service as push
 from careeros_api.settings import get_settings
 from careeros_api.sources import service
 from careeros_api.tailor import service as tailoring
@@ -56,10 +57,15 @@ async def run_worker() -> None:
         make_pool(settings.ingest_database_url) as ingest_pool,
         make_pool(settings.database_url) as app_pool,
     ):
-        send_digest = alerts.make_send_digest(
-            app_pool, mailer_for(settings), settings.public_url, settings.api_url
-        )
         google_http = httpx2.AsyncClient(timeout=httpx2.Timeout(20.0), follow_redirects=False)
+        vapid = push.load_vapid(settings)
+        send_digest = alerts.make_send_digest(
+            app_pool,
+            mailer_for(settings),
+            settings.public_url,
+            settings.api_url,
+            push.make_sender(app_pool, google_http, vapid) if vapid else None,
+        )
         sync_mail = mail_sync.make_sync_mail(
             app_pool, crypto.load_kek(settings), settings, google_http
         )

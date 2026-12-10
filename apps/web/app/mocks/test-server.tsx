@@ -100,6 +100,8 @@ export const server = setupServer(
   http.get("/api/v1/me/data-counts", () => HttpResponse.json({ items: [] })),
   // Nothing hidden from search yet, unless a test says otherwise.
   http.get("/api/v1/search-excludes", () => HttpResponse.json({ items: [] })),
+  // Push is off on the server, unless a test says otherwise.
+  http.get("/api/v1/push/config", () => HttpResponse.json({ vapid_public_key: "" })),
   // No events yet, unless a test says otherwise.
   http.get("/api/v1/events", () => HttpResponse.json({ items: [] })),
   // No project briefs yet, unless a test says otherwise.

@@ -1,6 +1,8 @@
 // CareerOS service worker: a fast start from stored app files, and a plain page when offline.
 // It stores only the built app files (/assets/, the same for every person) and the offline page.
 // It never answers or stores /api/ or /auth/ requests or pages: they hold resumes, mail and legal data.
+// Push alerts carry no text: the notice is always the same plain words, so a lock screen never shows a job,
+// a company or pay, and a push cannot put its own words or links on screen.
 // shortcut: old /assets/ files from earlier deploys stay until CACHE changes; trim them if the cache grows.
 const CACHE = "careeros-shell-v1";
 const OFFLINE = "/offline.html";
@@ -34,6 +36,24 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(fetch(request).catch(() => caches.match(OFFLINE)));
   }
   // Everything else goes to the network as if this worker were not here.
+});
+
+self.addEventListener("push", (event) => {
+  event.waitUntil(
+    self.registration.showNotification("CareerOS", {
+      body: "Something new needs you. Open CareerOS to see it.",
+      icon: "/icon-192.png",
+      tag: "careeros",
+      data: { url: "/" },
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const asked = new URL(event.notification.data?.url ?? "/", self.location.origin);
+  const page = asked.origin === self.location.origin ? asked : new URL("/", self.location.origin);
+  event.waitUntil(self.clients.openWindow(page.href));
 });
 
 async function storedOrNetwork(request) {

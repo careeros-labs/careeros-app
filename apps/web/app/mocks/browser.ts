@@ -1129,6 +1129,8 @@ export const worker = setupWorker(
   http.get("/api/v1/resumes", () => HttpResponse.json([])),
   http.get("/api/v1/sources/health", () => HttpResponse.json(SOURCES)),
   http.get("/api/v1/usage", () => HttpResponse.json(usage)),
+  // Push is off on the mock server, as on a server without VAPID keys.
+  http.get("/api/v1/push/config", () => HttpResponse.json({ vapid_public_key: "" })),
   http.patch("/api/v1/usage", async ({ request }) => {
     usage.ai_paused = ((await request.json()) as { ai_paused: boolean }).ai_paused;
     return HttpResponse.json(usage);

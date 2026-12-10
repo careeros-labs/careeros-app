@@ -11,6 +11,7 @@ import secrets
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any
+from uuid import UUID
 
 import anyio
 from psycopg_pool import AsyncConnectionPool
@@ -27,6 +28,8 @@ from careeros_api.platform.worker.queue import NewTask, Task
 from careeros_api.platform.worker.runner import task_tx
 
 TASK_KIND = "alerts.digest"
+# push(workspace_id, user_id): a plain "Open CareerOS" web push; None = push is off.
+Push = Callable[[UUID, UUID], Awaitable[int]]
 JOBS_PER_SEARCH = 10
 logger = logging.getLogger(__name__)
 
@@ -58,7 +61,11 @@ async def enqueue_due_digests(
 
 
 def make_send_digest(
-    app_pool: AsyncConnectionPool, mailer: Mailer, public_url: str, api_url: str
+    app_pool: AsyncConnectionPool,
+    mailer: Mailer,
+    public_url: str,
+    api_url: str,
+    push: Push | None = None,
 ) -> Callable[[Task], Awaitable[None]]:
     async def send_digest(task: Task) -> None:
         if task.workspace_id is None or task.user_id is None:
@@ -66,11 +73,13 @@ def make_send_digest(
         async with task_tx(app_pool, task) as conn:
             alerts = await repo.due_alerts(conn, task.workspace_id, task.user_id)
             sections = []
+            urgent = False
             for alert in alerts:
                 filters = _job_filters(SearchFilters.model_validate(alert["filters"]), alert)
                 rows, total = await search_jobs(conn, filters, None, JOBS_PER_SEARCH)
                 if rows:
                     sections.append(Section(alert["name"], rows, total - len(rows)))
+                    urgent = urgent or alert["fast_lane"]
             email = None
             if sections:
                 token = secrets.token_urlsafe(32)
@@ -80,8 +89,14 @@ def make_send_digest(
                 to = await email_of(conn, task.user_id)
                 email = to and digest_email(to, sections, token, public_url, api_url)
             await repo.mark_sent(conn, task.workspace_id, [a["id"] for a in alerts])
-            if email and not await queue.lease_is_current(conn, task):
+            if (email or urgent) and not await queue.lease_is_current(conn, task):
                 raise LeaseLostError
+        # The only caller of web push today: new jobs for the person's one Fast lane search
+        # (book: push for new jobs only for Fast lane, inside the one-a-day urgent cap). When the
+        # notifications branch's bell lands, its urgent items become the source instead. When the
+        # email below fails, the retry runs this again; the one-a-day cap stops a second push.
+        if urgent and push is not None:
+            await push(task.workspace_id, task.user_id)
         if not email:
             return
         # No transaction is open while we wait on the mail server, and the wait runs in a

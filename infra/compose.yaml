@@ -44,6 +44,10 @@ x-app-env: &app-env
   CAREEROS_QUEUE_DATABASE_URL: postgresql://careeros_queue:${QUEUE_DB_PASSWORD:?set it in infra/.env}@postgres:5432/${POSTGRES_DB:-careeros}
   # Optional: without it tailoring answers 503 not_configured.
   CAREEROS_ANTHROPIC_API_KEY: ${CAREEROS_ANTHROPIC_API_KEY:-}
+  # Optional: any of the three empty = no web push (no button in Settings, nothing sent).
+  CAREEROS_VAPID_PUBLIC_KEY: ${CAREEROS_VAPID_PUBLIC_KEY:-}
+  CAREEROS_VAPID_PRIVATE_KEY: ${CAREEROS_VAPID_PRIVATE_KEY:-}
+  CAREEROS_VAPID_SUBJECT: ${CAREEROS_VAPID_SUBJECT:-}
   CAREEROS_INGEST_DATABASE_URL: postgresql://careeros_ingest:${INGEST_DB_PASSWORD:?set it in infra/.env}@postgres:5432/${POSTGRES_DB:-careeros}
 
 x-app: &app

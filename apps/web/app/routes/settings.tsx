@@ -1,5 +1,6 @@
 import { FollowUpSettings } from "../features/applications/follow-up-settings";
 import { AccountSection } from "../features/auth/account-section";
+import { NotificationsSection } from "../features/notifications/push-opt-in";
 import { YourDataSection } from "../features/auth/your-data";
 import {
   AppearanceSection,
@@ -29,6 +30,7 @@ export default function Settings() {
         <AiUseSection />
         <AccountSection />
         <YourDataSection />
+        <NotificationsSection />
         <ComingSoonSections />
       </div>
     </>

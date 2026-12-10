@@ -3487,6 +3487,44 @@ export interface ProfileOut {
   name: string;
 }
 
+export interface PushConfigOut {
+  /** Empty = push is off on this server */
+  vapid_public_key: string;
+}
+
+export interface PushEndpointIn {
+  /**
+     * @minLength 1
+     * @maxLength 2000
+     */
+  endpoint: string;
+}
+
+export interface PushKeys {
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  auth: string;
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  p256dh: string;
+}
+
+/**
+ * The browser's PushSubscription: its push service address and its two keys.
+ */
+export interface PushSubscriptionIn {
+  /**
+     * @minLength 1
+     * @maxLength 2000
+     */
+  endpoint: string;
+  keys: PushKeys;
+}
+
 /**
  * A question that felt weak, due for review again.
  */
@@ -19364,6 +19402,276 @@ export const useFinishProjectBrief = <TError = ErrorOut,
         TContext
       > => {
       return useMutation(getFinishProjectBriefMutationOptions(options), queryClient);
+    }
+
+export const getGetPushConfigUrl = () => {
+
+
+
+
+  return `/api/v1/push/config`
+}
+
+/**
+ * The server's public VAPID key for pushManager.subscribe; empty = push is off.
+ * @summary Get Config
+ */
+export const getPushConfig = async ( options?: Parameters<typeof apiFetch>[1]): Promise<PushConfigOut> => {
+
+  return apiFetch<PushConfigOut>(getGetPushConfigUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPushConfigQueryKey = () => {
+    return [
+    `/api/v1/push/config`
+    ] as const;
+    }
+
+
+export const getGetPushConfigQueryOptions = <TData = Awaited<ReturnType<typeof getPushConfig>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPushConfig>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPushConfigQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPushConfig>>> = ({ signal }) => getPushConfig({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPushConfig>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetPushConfigQueryResult = NonNullable<Awaited<ReturnType<typeof getPushConfig>>>
+export type GetPushConfigQueryError = ErrorOut
+
+
+/**
+ * The server's public VAPID key for pushManager.subscribe; empty = push is off.
+ * @summary Get Config
+ */
+export function useGetPushConfig<TData = Awaited<ReturnType<typeof getPushConfig>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPushConfig>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPushConfig>>,
+          TError,
+          Awaited<ReturnType<typeof getPushConfig>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The server's public VAPID key for pushManager.subscribe; empty = push is off.
+ * @summary Get Config
+ */
+export function useGetPushConfig<TData = Awaited<ReturnType<typeof getPushConfig>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPushConfig>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPushConfig>>,
+          TError,
+          Awaited<ReturnType<typeof getPushConfig>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The server's public VAPID key for pushManager.subscribe; empty = push is off.
+ * @summary Get Config
+ */
+export function useGetPushConfig<TData = Awaited<ReturnType<typeof getPushConfig>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPushConfig>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The server's public VAPID key for pushManager.subscribe; empty = push is off.
+ * @summary Get Config
+ */
+export function useGetPushConfig<TData = Awaited<ReturnType<typeof getPushConfig>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPushConfig>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetPushConfigQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUnsubscribeFromPushUrl = () => {
+
+
+
+
+  return `/api/v1/push/subscribe`
+}
+
+/**
+ * Forgets this browser's subscription; 204 also when there was none.
+ * @summary Unsubscribe
+ */
+export const unsubscribeFromPush = async (pushEndpointIn: PushEndpointIn, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getUnsubscribeFromPushUrl(),
+  {
+    ...options,
+    method: 'DELETE',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(pushEndpointIn)
+  }
+);}
+
+
+
+
+
+export const getUnsubscribeFromPushMutationKey = () => ['unsubscribeFromPush'] as const;
+
+export const getUnsubscribeFromPushMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unsubscribeFromPush>>, TError,UnsubscribeFromPushMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof unsubscribeFromPush>>, TError,UnsubscribeFromPushMutationVariables, TContext> => {
+
+const mutationKey = getUnsubscribeFromPushMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof unsubscribeFromPush>>, UnsubscribeFromPushMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  unsubscribeFromPush(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UnsubscribeFromPushMutationResult = NonNullable<Awaited<ReturnType<typeof unsubscribeFromPush>>>
+    export type UnsubscribeFromPushMutationBody = PushEndpointIn
+    export type UnsubscribeFromPushMutationError = ErrorOut
+    export type UnsubscribeFromPushMutationVariables = {data: PushEndpointIn}
+
+    /**
+ * Forgets this browser's subscription; 204 also when there was none.
+ * @summary Unsubscribe
+ */
+export const useUnsubscribeFromPush = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unsubscribeFromPush>>, TError,UnsubscribeFromPushMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof unsubscribeFromPush>>,
+        TError,
+        UnsubscribeFromPushMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUnsubscribeFromPushMutationOptions(options), queryClient);
+    }
+
+export const getSubscribeToPushUrl = () => {
+
+
+
+
+  return `/api/v1/push/subscribe`
+}
+
+/**
+ * Saves this browser's push subscription (the same address again replaces its keys). 422
+ * url_not_allowed when the address is not a known push service; 503 not_configured when push
+ * is off.
+ * @summary Subscribe
+ */
+export const subscribeToPush = async (pushSubscriptionIn: PushSubscriptionIn, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getSubscribeToPushUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(pushSubscriptionIn)
+  }
+);}
+
+
+
+
+
+export const getSubscribeToPushMutationKey = () => ['subscribeToPush'] as const;
+
+export const getSubscribeToPushMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof subscribeToPush>>, TError,SubscribeToPushMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof subscribeToPush>>, TError,SubscribeToPushMutationVariables, TContext> => {
+
+const mutationKey = getSubscribeToPushMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof subscribeToPush>>, SubscribeToPushMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  subscribeToPush(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SubscribeToPushMutationResult = NonNullable<Awaited<ReturnType<typeof subscribeToPush>>>
+    export type SubscribeToPushMutationBody = PushSubscriptionIn
+    export type SubscribeToPushMutationError = ErrorOut
+    export type SubscribeToPushMutationVariables = {data: PushSubscriptionIn}
+
+    /**
+ * Saves this browser's push subscription (the same address again replaces its keys). 422
+ * url_not_allowed when the address is not a known push service; 503 not_configured when push
+ * is off.
+ * @summary Subscribe
+ */
+export const useSubscribeToPush = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof subscribeToPush>>, TError,SubscribeToPushMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof subscribeToPush>>,
+        TError,
+        SubscribeToPushMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSubscribeToPushMutationOptions(options), queryClient);
     }
 
 export const getConvertRateUrl = () => {

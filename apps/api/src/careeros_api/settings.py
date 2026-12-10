@@ -81,6 +81,11 @@ class Settings(BaseSettings):
     limit_mail_sync_per_user: PositiveInt = 1
     # How often the scheduler syncs each connected mailbox, in minutes.
     mail_sync_minutes: PositiveInt = 15
+    # Web push (VAPID keys, base64url; infra/.env.example says how to make them) and the mailto:
+    # address push services may write to. Any of the three empty = push is off everywhere.
+    vapid_public_key: str = ""
+    vapid_private_key: SecretStr | None = None
+    vapid_subject: str = ""
 
     @field_validator("trusted_proxies")
     @classmethod

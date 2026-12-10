@@ -27,11 +27,14 @@ UNSUBSCRIBE = "/api/v1/notifications/unsubscribe"
 
 
 async def send_digests_for(
-    user_id: UUID, app_pool: AsyncConnectionPool, queue_pool: AsyncConnectionPool
+    user_id: UUID,
+    app_pool: AsyncConnectionPool,
+    queue_pool: AsyncConnectionPool,
+    push: alerts.Push | None = None,
 ) -> list[Email]:
     """Queues due digests and runs this user's one, as the worker would."""
     mailer = MemoryMailer()
-    send = alerts.make_send_digest(app_pool, mailer, WEB, API)
+    send = alerts.make_send_digest(app_pool, mailer, WEB, API, push)
     await alerts.enqueue_due_digests(app_pool, queue_pool)
     while True:
         async with queue_pool.connection() as conn:  # committed on exit, like the worker's claim
