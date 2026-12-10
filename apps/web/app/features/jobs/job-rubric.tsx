@@ -119,7 +119,10 @@ function GapSummary({ priorities }: { priorities: JobPriority[] }) {
   return (
     <div className="flex flex-wrap items-center gap-x-4">
       <p className="text-small">
-        {proven} of {musts.length} must-haves you can prove are proven
+        {proven} of {musts.length}{" "}
+        {musts.length === 1
+          ? "must-have you can prove is proven"
+          : "must-haves you can prove are proven"}
         {check > 0 && ` · ${check} more must-have${check === 1 ? "" : "s"} to check yourself`}
       </p>
       <a href="#tailor-heading" className={action}>

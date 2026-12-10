@@ -25,7 +25,7 @@ describe("Gap report, CO-EVAL-06", () => {
   it("f3_counts_proven_must_haves_and_what_to_check_yourself", async () => {
     const section = await report();
     expect(section.textContent).toContain(
-      "1 of 1 must-haves you can prove are proven · 1 more must-have to check yourself",
+      "1 of 1 must-have you can prove is proven · 1 more must-have to check yourself",
     );
   });
 
