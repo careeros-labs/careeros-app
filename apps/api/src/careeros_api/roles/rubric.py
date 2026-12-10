@@ -288,7 +288,7 @@ def _work_authorization(facts: dict[str, Any]) -> list[JobPriority]:
     return out
 
 
-def _build(
+def build_rubric(
     row: dict[str, Any], titles: list[str], mine: list[str], items: list[EvidenceOut]
 ) -> JobRubricOut:
     def prove(words: list[str]) -> tuple[ProofLevel, int]:
@@ -316,4 +316,4 @@ async def job_rubric(
     mine = [s for s in prefs.get("skills") or [] if isinstance(s, str)]
     titles = [t for t in prefs.get("titles") or [] if isinstance(t, str)]
     # Pure CPU: off the event loop, so other requests keep moving.
-    return await anyio.to_thread.run_sync(_build, row, titles, mine, bank.items)
+    return await anyio.to_thread.run_sync(build_rubric, row, titles, mine, bank.items)

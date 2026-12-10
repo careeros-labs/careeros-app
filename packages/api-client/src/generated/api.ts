@@ -2534,6 +2534,43 @@ export interface FormQuestion {
   text: string;
 }
 
+export type GapActionInAction = typeof GapActionInAction[keyof typeof GapActionInAction];
+
+
+export const GapActionInAction = {
+  learn_later: 'learn_later',
+  not_for_me: 'not_for_me',
+} as const;
+
+export interface GapActionIn {
+  action: GapActionInAction;
+  /**
+     * The priority's name, as shown
+     * @minLength 1
+     * @maxLength 200
+     */
+  name: string;
+}
+
+export type GapActionOutAction = typeof GapActionOutAction[keyof typeof GapActionOutAction];
+
+
+export const GapActionOutAction = {
+  learn_later: 'learn_later',
+  not_for_me: 'not_for_me',
+} as const;
+
+export interface GapActionOut {
+  action: GapActionOutAction;
+  at: string;
+  name: string;
+}
+
+export interface GapActionListOut {
+  /** The newest choice per priority of this job */
+  items: GapActionOut[];
+}
+
 /**
  * H-1B grace period after work ends (8 CFR 214.1(l)(2)), worked out on read. An estimate.
  */
@@ -6271,6 +6308,19 @@ export interface TokenOut {
   refresh_token: string;
   scope: string;
   token_type: string;
+}
+
+export interface TopGapOut {
+  /** Of your jobs checked, how many ask for it as a must-have */
+  jobs: number;
+  name: string;
+}
+
+export interface TopGapsOut {
+  /** At most 5 must-haves you have no proof of, most jobs first; none you said are not for you */
+  items: TopGapOut[];
+  /** Your newest saved and applied jobs, at most 100 */
+  jobs_checked: number;
 }
 
 export interface UnemploymentIn {
@@ -15643,6 +15693,120 @@ export const usePutFollowUpSettings = <TError = ErrorOut,
       return useMutation(getPutFollowUpSettingsMutationOptions(options), queryClient);
     }
 
+export const getGetTopGapsUrl = () => {
+
+
+
+
+  return `/api/v1/gaps/top`
+}
+
+/**
+ * The must-haves most of your saved and applied jobs ask for that you cannot prove yet.
+ * @summary Get Top Gaps
+ */
+export const getTopGaps = async ( options?: Parameters<typeof apiFetch>[1]): Promise<TopGapsOut> => {
+
+  return apiFetch<TopGapsOut>(getGetTopGapsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetTopGapsQueryKey = () => {
+    return [
+    `/api/v1/gaps/top`
+    ] as const;
+    }
+
+
+export const getGetTopGapsQueryOptions = <TData = Awaited<ReturnType<typeof getTopGaps>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTopGaps>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetTopGapsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getTopGaps>>> = ({ signal }) => getTopGaps({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTopGaps>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetTopGapsQueryResult = NonNullable<Awaited<ReturnType<typeof getTopGaps>>>
+export type GetTopGapsQueryError = ErrorOut
+
+
+/**
+ * The must-haves most of your saved and applied jobs ask for that you cannot prove yet.
+ * @summary Get Top Gaps
+ */
+export function useGetTopGaps<TData = Awaited<ReturnType<typeof getTopGaps>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTopGaps>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTopGaps>>,
+          TError,
+          Awaited<ReturnType<typeof getTopGaps>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The must-haves most of your saved and applied jobs ask for that you cannot prove yet.
+ * @summary Get Top Gaps
+ */
+export function useGetTopGaps<TData = Awaited<ReturnType<typeof getTopGaps>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTopGaps>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTopGaps>>,
+          TError,
+          Awaited<ReturnType<typeof getTopGaps>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The must-haves most of your saved and applied jobs ask for that you cannot prove yet.
+ * @summary Get Top Gaps
+ */
+export function useGetTopGaps<TData = Awaited<ReturnType<typeof getTopGaps>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTopGaps>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The must-haves most of your saved and applied jobs ask for that you cannot prove yet.
+ * @summary Get Top Gaps
+ */
+export function useGetTopGaps<TData = Awaited<ReturnType<typeof getTopGaps>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTopGaps>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetTopGapsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
 export const getGetHealthUrl = () => {
 
 
@@ -17756,6 +17920,199 @@ export const useWriteCoverLetter = <TError = ErrorOut,
         TContext
       > => {
       return useMutation(getWriteCoverLetterMutationOptions(options), queryClient);
+    }
+
+export const getListGapActionsUrl = (jobId: string,) => {
+
+
+
+
+  return `/api/v1/jobs/${jobId}/gaps/actions`
+}
+
+/**
+ * Your newest choice per priority of this job.
+ * @summary List Gap Actions
+ */
+export const listGapActions = async (jobId: string, options?: Parameters<typeof apiFetch>[1]): Promise<GapActionListOut> => {
+
+  return apiFetch<GapActionListOut>(getListGapActionsUrl(jobId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListGapActionsQueryKey = (jobId: string,) => {
+    return [
+    `/api/v1/jobs/${jobId}/gaps/actions`
+    ] as const;
+    }
+
+
+export const getListGapActionsQueryOptions = <TData = Awaited<ReturnType<typeof listGapActions>>, TError = ErrorOut | HTTPValidationError>(jobId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listGapActions>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListGapActionsQueryKey(jobId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listGapActions>>> = ({ signal }) => listGapActions(jobId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: jobId !== null && jobId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listGapActions>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListGapActionsQueryResult = NonNullable<Awaited<ReturnType<typeof listGapActions>>>
+export type ListGapActionsQueryError = ErrorOut | HTTPValidationError
+
+
+/**
+ * Your newest choice per priority of this job.
+ * @summary List Gap Actions
+ */
+export function useListGapActions<TData = Awaited<ReturnType<typeof listGapActions>>, TError = ErrorOut | HTTPValidationError>(
+ jobId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listGapActions>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listGapActions>>,
+          TError,
+          Awaited<ReturnType<typeof listGapActions>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Your newest choice per priority of this job.
+ * @summary List Gap Actions
+ */
+export function useListGapActions<TData = Awaited<ReturnType<typeof listGapActions>>, TError = ErrorOut | HTTPValidationError>(
+ jobId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listGapActions>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listGapActions>>,
+          TError,
+          Awaited<ReturnType<typeof listGapActions>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Your newest choice per priority of this job.
+ * @summary List Gap Actions
+ */
+export function useListGapActions<TData = Awaited<ReturnType<typeof listGapActions>>, TError = ErrorOut | HTTPValidationError>(
+ jobId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listGapActions>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Your newest choice per priority of this job.
+ * @summary List Gap Actions
+ */
+export function useListGapActions<TData = Awaited<ReturnType<typeof listGapActions>>, TError = ErrorOut | HTTPValidationError>(
+ jobId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listGapActions>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListGapActionsQueryOptions(jobId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getActOnGapUrl = (jobId: string,) => {
+
+
+
+
+  return `/api/v1/jobs/${jobId}/gaps/actions`
+}
+
+/**
+ * Say "learn later" or "not for me" about one priority of this job. Kept in your own
+ * append-only log; nothing is written to your resume or evidence.
+ * @summary Act On Gap
+ */
+export const actOnGap = async (jobId: string,
+    gapActionIn: GapActionIn, options?: Parameters<typeof apiFetch>[1]): Promise<GapActionOut> => {
+
+  return apiFetch<GapActionOut>(getActOnGapUrl(jobId),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(gapActionIn)
+  }
+);}
+
+
+
+
+
+export const getActOnGapMutationKey = () => ['actOnGap'] as const;
+
+export const getActOnGapMutationOptions = <TError = ErrorOut | HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof actOnGap>>, TError,ActOnGapMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof actOnGap>>, TError,ActOnGapMutationVariables, TContext> => {
+
+const mutationKey = getActOnGapMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof actOnGap>>, ActOnGapMutationVariables> = (props) => {
+          const {jobId,data} = props ?? {};
+
+          return  actOnGap(jobId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ActOnGapMutationResult = NonNullable<Awaited<ReturnType<typeof actOnGap>>>
+    export type ActOnGapMutationBody = GapActionIn
+    export type ActOnGapMutationError = ErrorOut | HTTPValidationError
+    export type ActOnGapMutationVariables = {jobId: string;data: GapActionIn}
+
+    /**
+ * Say "learn later" or "not for me" about one priority of this job. Kept in your own
+ * append-only log; nothing is written to your resume or evidence.
+ * @summary Act On Gap
+ */
+export const useActOnGap = <TError = ErrorOut | HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof actOnGap>>, TError,ActOnGapMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof actOnGap>>,
+        TError,
+        ActOnGapMutationVariables,
+        TContext
+      > => {
+      return useMutation(getActOnGapMutationOptions(options), queryClient);
     }
 
 export const getGetLikelyFirstCopyUrl = (jobId: string,) => {

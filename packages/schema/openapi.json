@@ -6095,6 +6095,77 @@
         "title": "FromMailOut",
         "type": "object"
       },
+      "GapActionIn": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "learn_later",
+              "not_for_me"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "name": {
+            "description": "The priority's name, as shown",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "action"
+        ],
+        "title": "GapActionIn",
+        "type": "object"
+      },
+      "GapActionListOut": {
+        "properties": {
+          "items": {
+            "description": "The newest choice per priority of this job",
+            "items": {
+              "$ref": "#/components/schemas/GapActionOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "GapActionListOut",
+        "type": "object"
+      },
+      "GapActionOut": {
+        "properties": {
+          "action": {
+            "enum": [
+              "learn_later",
+              "not_for_me"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "action",
+          "at"
+        ],
+        "title": "GapActionOut",
+        "type": "object"
+      },
       "H1bGraceOut": {
         "description": "H-1B grace period after work ends (8 CFR 214.1(l)(2)), worked out on read. An estimate.",
         "properties": {
@@ -18291,6 +18362,48 @@
         "title": "Tool",
         "type": "object"
       },
+      "TopGapOut": {
+        "properties": {
+          "jobs": {
+            "description": "Of your jobs checked, how many ask for it as a must-have",
+            "title": "Jobs",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "jobs"
+        ],
+        "title": "TopGapOut",
+        "type": "object"
+      },
+      "TopGapsOut": {
+        "properties": {
+          "items": {
+            "description": "At most 5 must-haves you have no proof of, most jobs first; none you said are not for you",
+            "items": {
+              "$ref": "#/components/schemas/TopGapOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "jobs_checked": {
+            "description": "Your newest saved and applied jobs, at most 100",
+            "title": "Jobs Checked",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "jobs_checked"
+        ],
+        "title": "TopGapsOut",
+        "type": "object"
+      },
       "TrustReason": {
         "properties": {
           "code": {
@@ -28507,6 +28620,76 @@
         ]
       }
     },
+    "/api/v1/gaps/top": {
+      "get": {
+        "description": "The must-haves most of your saved and applied jobs ask for that you cannot prove yet.",
+        "operationId": "getTopGaps",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TopGapsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Top Gaps",
+        "tags": [
+          "jobs"
+        ]
+      }
+    },
     "/api/v1/health": {
       "get": {
         "operationId": "getHealth",
@@ -30715,6 +30898,198 @@
         "summary": "Write Cover Letter",
         "tags": [
           "tailor"
+        ]
+      }
+    },
+    "/api/v1/jobs/{job_id}/gaps/actions": {
+      "get": {
+        "description": "Your newest choice per priority of this job.",
+        "operationId": "listGapActions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GapActionListOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "List Gap Actions",
+        "tags": [
+          "jobs"
+        ]
+      },
+      "post": {
+        "description": "Say \"learn later\" or \"not for me\" about one priority of this job. Kept in your own\nappend-only log; nothing is written to your resume or evidence.",
+        "operationId": "actOnGap",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GapActionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GapActionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Act On Gap",
+        "tags": [
+          "jobs"
         ]
       }
     },
