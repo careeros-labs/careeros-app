@@ -664,6 +664,30 @@ export const worker = setupWorker(
       history: channelPlan ? [{ shares: channelPlan, approved_at: new Date().toISOString() }] : [],
     }),
   ),
+  // Interview prep: a fixed demo plan that adds up to the time chosen; the API fills it from records.
+  http.get("/api/v1/rounds/:id/prep", ({ request }) => {
+    const minutes = Number(new URL(request.url).searchParams.get("minutes"));
+    return HttpResponse.json({
+      minutes,
+      hidden: false,
+      steps: [
+        {
+          minutes: minutes - 5,
+          step: "Go through the likely questions",
+          detail: "Note one real example from your own work for each.",
+        },
+        { minutes: 5, step: "Logistics", detail: "Check the time, the time zone and the link." },
+      ],
+      ask_them: ["What would I work on in the first month?"],
+      skills: [
+        { skill: "Spark", level: "proven" },
+        { skill: "Airflow", level: "mentioned" },
+      ],
+      stories: [],
+      say_for: minutes <= 10 ? "short" : minutes <= 30 ? "medium" : "long",
+      notes: [],
+    });
+  }),
   http.get("/api/v1/career-paths", () =>
     HttpResponse.json({
       paths: [
