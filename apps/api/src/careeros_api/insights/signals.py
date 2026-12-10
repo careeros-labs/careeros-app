@@ -80,9 +80,9 @@ async def signal_outcomes(
         for signal, value in _signals(job, prefs).items():
             counts = tally[signal][value]
             counts[0] += 1
-            counts[1] += row["first_reply_at"] is not None
-            counts[2] += row["interview_at"] is not None
-            counts[3] += row["offer_at"] is not None
+            counts[1] += row["replied"]
+            counts[2] += row["interviewed"]
+            counts[3] += row["offered"]
     mature = False  # a window ending today is never final
     return SignalOutcomesOut(
         days=days,
