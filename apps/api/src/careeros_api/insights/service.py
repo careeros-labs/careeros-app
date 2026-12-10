@@ -44,7 +44,7 @@ async def insights(pool: AsyncConnectionPool, who: Principal, days: int) -> Insi
 def summarize(rows: list[Row], now: datetime, days: int) -> InsightsOut:
     since = now - timedelta(days=days)
     sent = [r for r in rows if r["sent"] is not None and r["sent"] >= since]
-    interviewed = [r for r in sent if r["interview_at"] is not None]
+    interviewed = [r for r in sent if r["interviewed"]]
     reply, interview = _funnel(sent, now)
     stages = Counter(r["stage"] for r in sent)
     waits = [_days(r["sent"], r["first_reply_at"]) for r in sent if r["first_reply_at"]]
@@ -57,9 +57,13 @@ def summarize(rows: list[Row], now: datetime, days: int) -> InsightsOut:
         applied_to_reply=reply,
         applied_to_interview=interview,
         interview_to_offer=rate_of(
-            sum(r["offer_at"] is not None for r in interviewed),
+            sum(r["offered"] for r in interviewed),
             len(interviewed),
-            mature=all(r["interview_at"] <= now - OFFER_MATURE for r in interviewed),
+            # An imported interview has no known time, so it is never judged final.
+            mature=all(
+                r["interview_at"] is not None and r["interview_at"] <= now - OFFER_MATURE
+                for r in interviewed
+            ),
         ),
         replied_by_day=[replied_by(sent, now, d) for d in REPLY_DAYS],
         median_days_to_first_reply=(
@@ -113,8 +117,8 @@ def _percent(share: float) -> int:
 def _funnel(group: list[Row], now: datetime) -> tuple[Rate, Rate]:
     """applied → any reply and applied → interview for one group of sent applications."""
     mature = all(r["sent"] <= now - MATURE for r in group)
-    replied = sum(r["first_reply_at"] is not None for r in group)
-    interviewed = sum(r["interview_at"] is not None for r in group)
+    replied = sum(r["replied"] for r in group)
+    interviewed = sum(r["interviewed"] for r in group)
     return (
         rate_of(replied, len(group), mature=mature),
         rate_of(interviewed, len(group), mature=mature),
@@ -126,7 +130,12 @@ def replied_by(sent: list[Row], now: datetime, day: int) -> ReplyByDay:
     counted as silence."""
     # Calendar days on both sides, and only once day `day` has fully ended, so a case never flips
     # from "no reply" to "reply" later.
-    old = [r for r in sent if _days(r["sent"], now) > day]
+    # A reply with no known time (an imported stage) can be judged neither way, so it is left out.
+    old = [
+        r
+        for r in sent
+        if _days(r["sent"], now) > day and not (r.get("replied") and r["first_reply_at"] is None)
+    ]
     hit = sum(
         r["first_reply_at"] is not None and _days(r["sent"], r["first_reply_at"]) <= day
         for r in old

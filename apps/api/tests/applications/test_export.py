@@ -43,10 +43,11 @@ def private_job(admin_db: str, workspace_id: object, title: str, company: str) -
     with psycopg.connect(admin_db, autocommit=True) as conn:
         row = conn.execute(
             "INSERT INTO jobs (source, source_job_id, url, title, raw_text, raw_json, content_hash,"
-            " first_seen_at, last_seen_at, owner_workspace_id)"
+            " first_seen_at, last_seen_at, owner_workspace_id, captured_by)"
             " VALUES ('capture', %s, 'https://x.example/job', %s, 't', '{}', '\\x00',"
-            " now(), now(), %s) RETURNING id",
-            (uuid7().hex, title, workspace_id),
+            " now(), now(), %s, (SELECT m.user_id FROM memberships m WHERE m.workspace_id = %s))"
+            " RETURNING id",
+            (uuid7().hex, title, workspace_id, workspace_id),
         ).fetchone()
         assert row is not None
         conn.execute(

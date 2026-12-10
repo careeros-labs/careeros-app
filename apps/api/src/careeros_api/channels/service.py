@@ -39,7 +39,7 @@ async def _counts(
         mail, kind = row["job_id"] in from_vendor_mail, row["poster_kind"]
         channel = plan.channel_of(vendor_mail=mail, poster_kind=kind)
         counts[channel][0] += 1
-        counts[channel][1] += row["first_reply_at"] is not None
+        counts[channel][1] += row["replied"]
     return counts
 
 

@@ -197,7 +197,7 @@ async def capture_job(
             if found is None:
                 raise NotBuiltError  # only a link: reading the page ourselves comes later
             job_id = await repo.add_private_job(
-                conn, who.workspace_id, found.job, found.facts, found.raw
+                conn, who.workspace_id, who.user_id, found.job, found.facts, found.raw
             )
         row = await repo.get_job(conn, job_id)
         mine = await my_applications(conn, who.workspace_id, [job_id])
