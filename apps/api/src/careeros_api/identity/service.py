@@ -10,7 +10,7 @@ from psycopg_pool import AsyncConnectionPool
 
 from careeros_api.identity import repo
 from careeros_api.identity.google import GoogleError
-from careeros_api.identity.schemas import MeOut
+from careeros_api.identity.schemas import MeOut, MeUpdateIn
 from careeros_api.identity.tokens import digest, new_secret
 from careeros_api.notify.messages import render
 from careeros_api.platform import legal_log
@@ -164,13 +164,13 @@ async def get_me(pool: AsyncConnectionPool, settings: Settings, principal: Princ
         return await _me(conn, settings, principal)
 
 
-async def set_time_zone(
-    pool: AsyncConnectionPool, settings: Settings, principal: Principal, zone: str | None
+async def update_me(
+    pool: AsyncConnectionPool, settings: Settings, principal: Principal, changes: MeUpdateIn
 ) -> MeOut:
     async with scoped_tx(
         pool, user_id=principal.user_id, workspace_id=principal.workspace_id
     ) as conn:
-        await repo.set_time_zone(conn, principal.user_id, zone)
+        await repo.update_me(conn, principal.user_id, changes)
         return await _me(conn, settings, principal)
 
 
@@ -182,6 +182,7 @@ async def _me(conn: AsyncConnection, settings: Settings, principal: Principal) -
         conn, principal.user_id, settings.terms_version, settings.privacy_version
     )
     user_id, email, name, role, zone = user
+    locale, currency = await repo.locale_of(conn, principal.user_id)
     return MeOut(
         id=user_id,
         email=email,
@@ -191,6 +192,8 @@ async def _me(conn: AsyncConnection, settings: Settings, principal: Principal) -
         flags=FEATURE_FLAGS | {"google_sign_in": settings.google_sign_in},
         needs_acceptance=not accepted,
         timezone=zone,
+        locale=locale,
+        currency=currency,
     )
 
 
