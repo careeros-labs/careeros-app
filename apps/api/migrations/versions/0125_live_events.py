@@ -12,7 +12,7 @@ events all people get; accepted for now (no one's ids or content can be read fro
 from alembic import op
 
 revision = "0125"
-down_revision = "0120"
+down_revision = "0123"
 
 SQL = """
 SET LOCAL lock_timeout = '5s';
