@@ -215,9 +215,13 @@ async def sync_mail_now(
 async def update_mail(
     body: MailPauseIn, request: Request, who: Annotated[Principal, Depends(signed_in_write)]
 ) -> MailStatusOut:
-    """Pause or resume mail reading (cookie + CSRF). Paused: no syncs, and Sync now answers 409
-    mail_paused. 409 mail_not_connected without a mailbox."""
-    await service.set_paused(_pool(request), who, body.paused)
+    """Pause or resume mail reading, and turn moving stages by mail on or off (cookie + CSRF).
+    Paused: no syncs, and Sync now answers 409 mail_paused. Pausing without a mailbox is 409
+    mail_not_connected."""
+    if body.paused is not None:
+        await service.set_paused(_pool(request), who, body.paused)
+    if body.auto_move is not None:
+        await service.set_auto_move(_pool(request), who, body.auto_move)
     return await service.status(_pool(request), request.app.state.settings, who)
 
 
@@ -335,6 +339,29 @@ async def dismiss_mail_suggestion(
     """Say no to the suggestion (cookie + CSRF); nothing else changes."""
     state = request.app.state
     return await inbox.dismiss(state.pool, state.kek, who, suggestion_id)
+
+
+@router.post(
+    "/moves/{event_id}/undo",
+    operation_id="undoMailMove",
+    responses={**INBOX_ERRORS, 409: {"model": ErrorOut}, 422: {"model": ErrorOut}},
+)
+async def undo_mail_move(
+    event_id: UUID,
+    request: Request,
+    who: Annotated[Principal, Depends(signed_in_write)],
+    if_match: Annotated[
+        str | None,
+        Header(max_length=20, description='The application\'s ETag you loaded, e.g. "3"'),
+    ] = None,
+) -> MailMessageOut:
+    """Undo a stage move a mail made on its own (cookie + CSRF): the application goes back to
+    the stage it had. Needs If-Match (422 without, 409 conflict when the application changed);
+    404 not_found when the move is not yours, is older than 30 days, or is no longer the
+    application's last move. Returns the mail as it is now."""
+    state = request.app.state
+    version = _version(if_match) if if_match is not None else None
+    return await inbox.undo_move(state.pool, state.kek, who, event_id, version)
 
 
 def _version(if_match: str) -> int:
