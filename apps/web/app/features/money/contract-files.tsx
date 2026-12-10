@@ -17,9 +17,14 @@ import { dateText } from "./words";
 const input = "min-h-9 rounded-xl border border-line-strong bg-surface px-3";
 const MAX_BYTES = 10_000_000; // the API's limit, checked here first so a big file never travels
 const KINDS: Record<ContractFileOut["kind"], string> = {
-  contract: "Contract",
+  msa: "MSA (master agreement)",
   work_order: "Work order",
+  extension: "Extension",
+  coi: "Certificate of insurance",
+  invoice: "Invoice",
+  timesheet: "Timesheet",
   rtr: "RTR",
+  contract: "Contract",
   other: "Other",
 };
 const size = new Intl.NumberFormat("en", { style: "unit", unit: "kilobyte" });
@@ -120,7 +125,7 @@ export function ContractFilesSection({ contractId }: { contractId: string }) {
   const files = useListContractFiles(contractId);
   const fileInput = useRef<HTMLInputElement>(null);
   const [picked, setPicked] = useState<File | null>(null);
-  const [kind, setKind] = useState<ContractFileOut["kind"]>("contract");
+  const [kind, setKind] = useState<ContractFileOut["kind"]>("msa");
   const [label, setLabel] = useState("");
   const [message, setMessage] = useState("");
   const upload = useUploadContractFile({

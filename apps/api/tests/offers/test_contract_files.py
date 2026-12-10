@@ -103,10 +103,33 @@ def test_co_ctr_03_the_resume_upload_limits_apply(
     assert listed == []
 
 
-def test_co_ctr_03_a_kind_outside_the_list_is_refused(world: World) -> None:
+KINDS = [
+    "msa",
+    "work_order",
+    "extension",
+    "coi",
+    "invoice",
+    "timesheet",
+    "rtr",
+    "contract",
+    "other",
+]
+
+
+def test_co_ctr_03_every_kind_is_kept(world: World) -> None:
     with signed_in_client("ravi@example.com") as client:
         made = contract(client)
-        refused = attach(client, made, "a.pdf", pdf_with_lines("x"), kind="passport")
+        answers = [attach(client, made, f"{k}.pdf", pdf_with_lines(k), kind=k) for k in KINDS]
+        listed = client.get(files_url(made)).json()["items"]
+    assert [a.status_code for a in answers] == [201] * len(KINDS)
+    assert sorted(f["kind"] for f in listed) == sorted(KINDS)
+
+
+@pytest.mark.parametrize("kind", ["passport", "unknown", "invoice_pdf", ""])
+def test_co_ctr_03_a_kind_outside_the_list_is_refused(world: World, kind: str) -> None:
+    with signed_in_client("ravi@example.com") as client:
+        made = contract(client)
+        refused = attach(client, made, "a.pdf", pdf_with_lines("x"), kind=kind)
     assert refused.status_code == 422
 
 

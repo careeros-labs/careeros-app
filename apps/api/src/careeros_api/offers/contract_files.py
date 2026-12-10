@@ -21,7 +21,11 @@ from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.errors import NotFoundError
 from careeros_api.profile.resume_text import PDF, checked_file, without_controls
 
-ContractFileKind = Literal["contract", "work_order", "rtr", "other"]
+# The book's kinds (invoice PDF and timesheet image named plainly), plus RTR, a plain contract and
+# other. Fixed now: a kind added later would be a breaking change to the contract.
+ContractFileKind = Literal[
+    "msa", "work_order", "extension", "coi", "invoice", "timesheet", "rtr", "contract", "other"
+]
 _COLUMNS = sql.SQL("id, contract_id, kind, label, name_enc, size_bytes, content_type, created_at")
 _UNSAFE = re.compile(r"[^A-Za-z0-9._ -]")
 

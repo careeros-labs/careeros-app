@@ -21,7 +21,9 @@ CREATE TABLE contract_files (
   workspace_id uuid NOT NULL REFERENCES workspaces ON DELETE CASCADE,
   user_id uuid NOT NULL REFERENCES users ON DELETE CASCADE,
   contract_id uuid NOT NULL,
-  kind text NOT NULL CHECK (kind IN ('contract', 'work_order', 'rtr', 'other')),
+  kind text NOT NULL CHECK (kind IN (
+    'msa', 'work_order', 'extension', 'coi', 'invoice', 'timesheet', 'rtr', 'contract', 'other'
+  )),
   label text CHECK (length(label) <= 100),
   name_enc bytea NOT NULL,
   data_enc bytea NOT NULL,

@@ -42,6 +42,31 @@ describe("Contract files", () => {
     expect(fake.files[0]).toMatchObject({ kind: "work_order", label: "Signed WO" });
   });
 
+  it("offers every kind in plain words", async () => {
+    const fake = api();
+    const section = await screen.findByRole("region", { name: "Files" });
+    const picker = within(section).getByLabelText("What it is");
+    expect(
+      within(picker)
+        .getAllByRole("option")
+        .map((o) => o.textContent),
+    ).toEqual([
+      "MSA (master agreement)",
+      "Work order",
+      "Extension",
+      "Certificate of insurance",
+      "Invoice",
+      "Timesheet",
+      "RTR",
+      "Contract",
+      "Other",
+    ]);
+    await upload("coi.pdf", "coi");
+    const item = await within(section).findByRole("listitem");
+    expect(item.textContent).toContain("Certificate of insurance");
+    expect(fake.files[0]?.kind).toBe("coi");
+  });
+
   it("deletes a file only after asking", async () => {
     const fake = api();
     const section = await upload("msa.pdf", "contract");

@@ -716,9 +716,14 @@ export type BodyUploadContractFileKind = typeof BodyUploadContractFileKind[keyof
 
 
 export const BodyUploadContractFileKind = {
-  contract: 'contract',
+  msa: 'msa',
   work_order: 'work_order',
+  extension: 'extension',
+  coi: 'coi',
+  invoice: 'invoice',
+  timesheet: 'timesheet',
   rtr: 'rtr',
+  contract: 'contract',
   other: 'other',
 } as const;
 
@@ -1691,9 +1696,14 @@ export type ContractFileOutKind = typeof ContractFileOutKind[keyof typeof Contra
 
 
 export const ContractFileOutKind = {
-  contract: 'contract',
+  msa: 'msa',
   work_order: 'work_order',
+  extension: 'extension',
+  coi: 'coi',
+  invoice: 'invoice',
+  timesheet: 'timesheet',
   rtr: 'rtr',
+  contract: 'contract',
   other: 'other',
 } as const;
 

@@ -1660,9 +1660,14 @@
           },
           "kind": {
             "enum": [
-              "contract",
+              "msa",
               "work_order",
+              "extension",
+              "coi",
+              "invoice",
+              "timesheet",
               "rtr",
+              "contract",
               "other"
             ],
             "title": "Kind",
@@ -3494,9 +3499,14 @@
           },
           "kind": {
             "enum": [
-              "contract",
+              "msa",
               "work_order",
+              "extension",
+              "coi",
+              "invoice",
+              "timesheet",
               "rtr",
+              "contract",
               "other"
             ],
             "title": "Kind",
