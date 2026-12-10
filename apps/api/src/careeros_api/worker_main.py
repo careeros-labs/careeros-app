@@ -5,6 +5,7 @@ python -m careeros_api.worker_main scheduler   # queue all of that when due; one
 python -m careeros_api.worker_main add-board https://jobs.lever.co/example --company "Example"
 python -m careeros_api.worker_main add-board https://careers.example.com --company X --careers-site
 python -m careeros_api.worker_main add-board https://careers.example.com/feed --company X --feed
+python -m careeros_api.worker_main add-board https://jobs.example.com --company X --bullhorn
 python -m careeros_api.worker_main add-boards infra/seed/boards.json   # a list of {company, url}
 python -m careeros_api.worker_main read-now    # every board due now (after fact rules change)
 python -m careeros_api.worker_main re-enrich   # stored jobs get the current fact rules
@@ -213,6 +214,13 @@ def main() -> None:
         action="store_const",
         const="job_feed",
         help="the company's own RSS or Atom job feed",
+    )
+    own.add_argument(
+        "--bullhorn",
+        dest="reader",
+        action="store_const",
+        const="bullhorn",
+        help="a staffing firm's Bullhorn career portal",
     )
     many = commands.add_parser("add-boards", help="add a JSON list of {company, url} boards")
     many.add_argument("path")
