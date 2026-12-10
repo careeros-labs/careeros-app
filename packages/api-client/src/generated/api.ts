@@ -3036,6 +3036,31 @@ export interface SourceOut {
   url: string;
 }
 
+export interface SponsorYearOut {
+  certified: number;
+  /** H-1B LCAs decided that fiscal year */
+  filings: number;
+  fiscal_year: number;
+  /** Positions requested for workers new to this employer, on certified filings (requested, not people hired) */
+  new_positions: number;
+}
+
+/**
+ * The employer's H-1B wage filings, newest fiscal year first. Information with its source
+ * and date; never a grade and never a promise.
+ */
+export interface SponsorHistoryOut {
+  /** The newest decision in those files */
+  as_of: string;
+  /** The newest year's quarter files */
+  files: string;
+  /** The employer's name as filed, matched to the job by name */
+  legal_name: string;
+  note: string;
+  source: string;
+  years: SponsorYearOut[];
+}
+
 export type SponsorshipFactSource = typeof SponsorshipFactSource[keyof typeof SponsorshipFactSource] | null;
 
 
@@ -3101,6 +3126,8 @@ export interface JobDetail {
   same_opening?: OpeningCopyOut[];
   skills: JobSkillsOut;
   source: SourceOut;
+  /** The employer's H-1B filings (DOL LCA data) in the 3 newest loaded fiscal years, 0 for a loaded year without filings; null when none were found. Sent to everyone; the web shows it only to people whose work status needs sponsorship. */
+  sponsor_history?: SponsorHistoryOut | null;
   tax_terms: TaxTermsFact;
   title: string;
   /** Your watched companies and skills this job matches (search and job detail) */
