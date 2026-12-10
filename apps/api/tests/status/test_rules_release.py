@@ -76,7 +76,12 @@ def test_co_usr_04_a_review_row_is_never_changed_or_deleted(admin_db: str) -> No
             " legal_review_state) VALUES ('status_clocks.json', 'x', repeat('a', 64), 'R', "
             "'changes_needed')"
         )
-        for change in ("UPDATE rules_release SET reviewer = 'S'", "DELETE FROM rules_release"):
+        changes = (
+            "UPDATE rules_release SET reviewer = 'S'",
+            "DELETE FROM rules_release",
+            "TRUNCATE rules_release",
+        )
+        for change in changes:
             with pytest.raises(psycopg.errors.RaiseException), conn.transaction():
                 conn.execute(change)
         conn.rollback()

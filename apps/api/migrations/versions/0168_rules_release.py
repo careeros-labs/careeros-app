@@ -29,7 +29,8 @@ CREATE TABLE rules_release (
 );
 CREATE INDEX rules_release_file_idx ON rules_release (rules_file, file_sha256, created_at);
 
--- Never overwritten, also not by the owner role the founders' command uses.
+-- Never overwritten or wiped, also not by mistake by the owner role the founders' command uses.
+-- Kept from mistakes, not from the owner: the owner can still disable a trigger on purpose.
 CREATE FUNCTION rules_release_keep() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
   RAISE EXCEPTION 'rules_release rows are never changed or deleted; add a new review';
@@ -37,6 +38,8 @@ END
 $$;
 CREATE TRIGGER rules_release_keep BEFORE UPDATE OR DELETE ON rules_release
   FOR EACH ROW EXECUTE FUNCTION rules_release_keep();
+CREATE TRIGGER rules_release_keep_all BEFORE TRUNCATE ON rules_release
+  FOR EACH STATEMENT EXECUTE FUNCTION rules_release_keep();
 
 ALTER TABLE rules_release ENABLE ROW LEVEL SECURITY;
 ALTER TABLE rules_release FORCE ROW LEVEL SECURITY;
