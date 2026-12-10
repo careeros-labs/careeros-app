@@ -12640,6 +12640,12 @@
             ],
             "title": "How",
             "type": "string"
+          },
+          "shows_current_job": {
+            "default": false,
+            "description": "The card also names the current client, employer of record and tax type (CO-PARSE-02); off unless the person ticks it, as many must not name their client",
+            "title": "Shows Current Job",
+            "type": "boolean"
           }
         },
         "required": [
@@ -12716,6 +12722,11 @@
             "format": "date-time",
             "title": "Shared At",
             "type": "string"
+          },
+          "shows_current_job": {
+            "default": false,
+            "title": "Shows Current Job",
+            "type": "boolean"
           },
           "withdrawn_at": {
             "anyOf": [

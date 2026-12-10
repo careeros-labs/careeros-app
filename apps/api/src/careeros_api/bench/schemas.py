@@ -61,6 +61,11 @@ class ShareIn(BaseModel):
     grantee: Name = Field(description="Who the card is for, in the person's words")
     how: Literal["copy", "print", "download"]
     fields: Annotated[list[CardField], Field(min_length=1, max_length=10)]
+    shows_current_job: bool = Field(
+        default=False,
+        description="The card also names the current client, employer of record and tax type"
+        " (CO-PARSE-02); off unless the person ticks it, as many must not name their client",
+    )
 
 
 class ShareOut(BaseModel):
@@ -68,6 +73,7 @@ class ShareOut(BaseModel):
     grantee: str
     how: Literal["copy", "print", "download"]
     fields: list[CardField]
+    shows_current_job: bool = False
     shared_at: datetime
     withdrawn_at: datetime | None
 

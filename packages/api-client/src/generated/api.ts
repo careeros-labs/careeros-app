@@ -4349,6 +4349,8 @@ export interface ShareIn {
      */
   grantee: string;
   how: ShareInHow;
+  /** The card also names the current client, employer of record and tax type (CO-PARSE-02); off unless the person ticks it, as many must not name their client */
+  shows_current_job?: boolean;
 }
 
 export type ShareOutFieldsItem = typeof ShareOutFieldsItem[keyof typeof ShareOutFieldsItem];
@@ -4382,6 +4384,7 @@ export interface ShareOut {
   how: ShareOutHow;
   id: string;
   shared_at: string;
+  shows_current_job?: boolean;
   withdrawn_at: string | null;
 }
 
