@@ -46,4 +46,24 @@ describe("Side scroll", () => {
     act(() => void fireEvent.scroll(box));
     expect(hint()).toBeNull();
   });
+
+  it("f3_watches_the_children_too_so_late_content_updates_the_hint", () => {
+    const watched: Element[] = [];
+    const real = globalThis.ResizeObserver;
+    globalThis.ResizeObserver = class {
+      observe(target: Element) {
+        watched.push(target);
+      }
+      disconnect() {}
+      unobserve() {}
+    } as unknown as typeof ResizeObserver;
+    try {
+      const box = row();
+      // Chips that arrive later grow the content, not the box: the content must be watched too.
+      expect(watched).toContain(box);
+      expect(watched).toContain(screen.getByRole("button", { name: "C2C" }));
+    } finally {
+      globalThis.ResizeObserver = real;
+    }
+  });
 });

@@ -22,6 +22,8 @@ export function SideScroll({
     box.addEventListener("scroll", check, { passive: true });
     const watch = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(check);
     watch?.observe(box);
+    // Content that loads or grows later changes scrollWidth, not the box: watch it too.
+    for (const child of box.children) watch?.observe(child);
     return () => {
       box.removeEventListener("scroll", check);
       watch?.disconnect();
