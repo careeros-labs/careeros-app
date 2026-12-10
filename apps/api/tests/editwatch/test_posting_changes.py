@@ -73,7 +73,7 @@ async def test_n8_changes_since_applying_are_quoted_with_dates(
     assert got == {
         "pay": ("$70-75/hr", None),
         "workplace": ("hybrid", "onsite"),
-        "tax_terms": ("C2C", "No C2C"),
+        "tax_terms": ("C2C", "No C2C, W2"),
     }
     pay = next(c for c in changed["changes"] if c["field"] == "pay")
     assert pay["before_quote"] == "Rate: $70-75/hr C2C."

@@ -54,7 +54,7 @@ def test_n8_no_c2c_added_is_a_tax_term_change() -> None:
     before = "Java Developer, Dallas. Rate: $70/hr. W2 or C2C."
     now = "Java Developer, Dallas. Rate: $70/hr. W2 only, no C2C."
     assert changes(before, now) == [
-        ("tax_terms", "C2C, W2", "No C2C", "W2 or C2C.", "W2 only, no C2C.")
+        ("tax_terms", "C2C, W2", "No C2C, W2", "W2 or C2C.", "W2 only, no C2C.")
     ]
 
 
