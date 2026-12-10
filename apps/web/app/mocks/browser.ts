@@ -63,7 +63,7 @@ import { SOURCES, SUGGESTIONS, SYSTEM_HEALTH } from "./sources";
 import { makeDocument, tailorApi } from "./tailor";
 import { makeSavedSearch } from "./saved-searches";
 import { makeEvent, timelineApi } from "./timeline";
-import { makeToday, makeTodayApplication } from "./today";
+import { demoLegal, makeToday, makeTodayApplication } from "./today";
 import { watchesApi } from "./watches";
 import {
   CONTRACT_JOB,
@@ -674,8 +674,13 @@ export const worker = setupWorker(
           const job = [...saved.values()].find((a) => a.id === r.application_id)?.job;
           return job ? [{ ...r, job }] : [];
         }),
+        legal_reconfirm: demoLegal.stale ? { items: [demoLegal.question] } : null,
       }),
     );
+  }),
+  http.post("/api/v1/me/legal/confirm", () => {
+    demoLegal.stale = false;
+    return HttpResponse.json({ items: [] });
   }),
   http.get("/api/v1/plan", () => HttpResponse.json(plan.get())),
   http.put("/api/v1/plan", async ({ request }) =>
