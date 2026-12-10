@@ -82,6 +82,8 @@ export function makeApplication(overrides: Partial<ApplicationOut> = {}): Applic
     applied_at: null,
     created_at: "2026-12-07T09:00:00Z",
     version: 3,
+    tags: [],
+    archived_at: null,
     job: {
       id: "0193b0a0-0000-7000-8000-00000000a001",
       title: "Senior Data Engineer",

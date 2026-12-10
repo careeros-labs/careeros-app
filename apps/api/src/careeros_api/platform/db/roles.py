@@ -17,11 +17,12 @@ FENCE_ROLE = "careeros_fence"
 NOTIFY_ROLE = "careeros_notify"
 KEYS_ROLE = "careeros_keys"
 LIMITS_ROLE = "careeros_limits"
+ADMIN_ROLE = "careeros_admin"
 # Owns the legal log's cleanup and export functions (schema legal).
 LEGAL_ROLE = "careeros_legal"
 # Roles nobody can log in as. Extra ones made by other branches on a shared server do no harm.
 NOLOGIN_ROLES = frozenset(
-    {OWNER_ROLE, AUTH_ROLE, FENCE_ROLE, NOTIFY_ROLE, KEYS_ROLE, LIMITS_ROLE, LEGAL_ROLE}
+    {OWNER_ROLE, AUTH_ROLE, FENCE_ROLE, NOTIFY_ROLE, KEYS_ROLE, LIMITS_ROLE, ADMIN_ROLE, LEGAL_ROLE}
 )
 _CRUD = frozenset({"SELECT", "INSERT", "UPDATE", "DELETE"})
 # Table privileges per role, added slice by slice.
@@ -51,8 +52,11 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
         "application_events": frozenset({"SELECT", "INSERT"}),
         # UPDATE is a column grant (not listed here): the round's fields, never its owner.
         "interview_rounds": frozenset({"SELECT", "INSERT", "DELETE"}),
+        "application_views": frozenset({"SELECT", "INSERT", "DELETE"}),
         # UPDATE is a column grant: the two waits, never the owner.
         "follow_up_settings": frozenset({"SELECT", "INSERT"}),
+        # UPDATE is a column grant: the text and its time, never the owner or the date.
+        "journal_entries": frozenset({"SELECT", "INSERT", "DELETE"}),
         # UPDATE is a column grant on both: the rules or the run's state, never its owner.
         "autopilot_settings": frozenset({"SELECT", "INSERT"}),
         "autopilot_runs": frozenset({"SELECT", "INSERT"}),
@@ -61,6 +65,9 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
         "profile_facts": frozenset({"SELECT", "INSERT", "DELETE"}),
         "resumes": frozenset({"SELECT", "INSERT", "DELETE"}),
         "saved_searches": frozenset({"SELECT", "INSERT", "DELETE"}),
+        # One row per person; UPDATE is a column grant (not listed here).
+        "plans": frozenset({"SELECT", "INSERT"}),
+        "watches": frozenset({"SELECT", "INSERT", "DELETE"}),
         # UPDATE is a column grant (not listed here): the reason, note and time of a pass.
         "passed_jobs": frozenset({"SELECT", "INSERT", "DELETE"}),
         "unsubscribe_tokens": frozenset({"INSERT"}),
@@ -69,6 +76,16 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
         "user_keys": frozenset({"SELECT", "INSERT"}),
         # Append-only: a consent is never changed or deleted by the app.
         "consents": frozenset({"SELECT", "INSERT"}),
+        # UPDATE is a column grant (not listed here): the contact's fields, never its owner.
+        "contacts": frozenset({"SELECT", "INSERT", "DELETE"}),
+        "contact_applications": frozenset({"SELECT", "INSERT", "DELETE"}),
+        # A logged call can be removed; its links and promises go with it (ON DELETE CASCADE).
+        "calls": frozenset({"SELECT", "INSERT", "DELETE"}),
+        "call_applications": frozenset({"SELECT", "INSERT"}),
+        # UPDATE is a column grant (not listed here): only marking a promise done.
+        "promises": frozenset({"SELECT", "INSERT"}),
+        # UPDATE is a column grant (not listed here); an ask goes only with its contact.
+        "referral_asks": frozenset({"SELECT", "INSERT"}),
         # UPDATE is a column grant (not listed here): status and progress, never the owner.
         **{t: frozenset({"SELECT", "INSERT"}) for t in ("documents", "document_changes")},
         "tailor_runs": frozenset({"SELECT", "INSERT"}),
@@ -114,7 +131,10 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
         "support_tickets": frozenset({"SELECT"}),
         "support_ticket_replies": frozenset({"SELECT"}),
     },
-    "careeros_queue": {t: _CRUD for t in ("tasks", "leader_leases")},
+    "careeros_queue": {
+        **{t: _CRUD for t in ("tasks", "leader_leases")},
+        "worker_heartbeats": frozenset({"SELECT", "INSERT", "UPDATE"}),
+    },
     # UPDATE is a column grant (not listed here): the stream position only.
     "careeros_relay": {"live_events": frozenset({"SELECT", "DELETE"})},
     "careeros_ingest": {
@@ -128,6 +148,35 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
         "employer_lca_years": frozenset({"SELECT", "INSERT", "DELETE"}),
         "lca_loads": frozenset({"SELECT", "INSERT", "DELETE"}),
     },
+    # Only through the admin_* functions it owns; no one logs in as it.
+    "careeros_admin": {
+        "boards": frozenset({"SELECT", "INSERT", "UPDATE"}),
+        "companies": frozenset({"SELECT", "INSERT"}),
+        "worker_heartbeats": frozenset({"SELECT"}),
+        "board_suggestion_dismissals": frozenset({"SELECT", "INSERT"}),
+    },
+}
+# careeros_admin's column grants: {table: {privilege: columns}}. Never a task's payload or key.
+ADMIN_COLUMN_GRANTS: dict[str, dict[str, frozenset[str]]] = {
+    "users": {"SELECT": frozenset({"id", "role", "deleted_at"})},
+    "jobs": {
+        # url, apply_url, title and captured_by only inside admin_board_links(), which returns no
+        # private text.
+        "SELECT": frozenset(
+            {
+                "id",
+                "board_id",
+                "status",
+                "owner_workspace_id",
+                "url",
+                "apply_url",
+                "title",
+                "captured_by",
+            }
+        ),
+        "UPDATE": frozenset({"status"}),
+    },
+    "tasks": {"SELECT": frozenset({"state", "due_at"})},
 }
 # The only users columns the app may UPDATE (never role, email, id or age_confirmed_18).
 APP_UPDATABLE_USER_COLUMNS = frozenset(
@@ -160,6 +209,14 @@ APP_FUNCTIONS: dict[str, str] = {
     "plaintext_owners": KEYS_ROLE,
     # Counters are shared by everyone and used before sign-in; the app never reads them.
     "rate_hit": LIMITS_ROLE,
+    # Each checks admin_only() first: only a person with users.role = 'admin' gets through.
+    "admin_board_add": ADMIN_ROLE,
+    "admin_board_set": ADMIN_ROLE,
+    "admin_board_check": ADMIN_ROLE,
+    "admin_system_health": ADMIN_ROLE,
+    "admin_board_links": ADMIN_ROLE,
+    "admin_dismiss_board": ADMIN_ROLE,
+    "admin_dismissed_boards": ADMIN_ROLE,
 }
 # Functions only the scheduler's role may call: they list or change every person's rows (IDs only).
 QUEUE_FUNCTIONS: dict[str, str] = {

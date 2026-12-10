@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
+import { setLetterKeys } from "../lib/letter-keys";
 import { createShortcuts } from "./shortcuts";
 
 function setup() {
@@ -93,5 +94,16 @@ describe("keyboard shortcuts", () => {
     }
     expect(actions.foldSidebar).not.toHaveBeenCalled();
     expect(actions.go).not.toHaveBeenCalled();
+  });
+
+  it("ignores G then a letter when single-letter keys are off, but Cmd+K still works", () => {
+    setLetterKeys(false);
+    const { actions, press } = setup();
+    press("g");
+    press("j");
+    press("k", { metaKey: true });
+    setLetterKeys(true);
+    expect(actions.go).not.toHaveBeenCalled();
+    expect(actions.openPalette).toHaveBeenCalledTimes(1);
   });
 });

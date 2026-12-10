@@ -8,6 +8,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 
 from careeros_api.applications import MyApplication
+from careeros_api.apply_source.schemas import ApplyAtSourceOut
 from careeros_api.matching.fit import Fact as FitFact
 
 
@@ -85,6 +86,10 @@ QualityCode = Literal[
     "early_id_request",
     "sender_mismatch",
     "ghost_evergreen",
+    "long_unpaid_task",
+    "you_pay_costs",
+    "many_assessments",
+    "long_application",
 ]
 
 
@@ -303,6 +308,10 @@ class JobCard(BaseModel):
     passed: PassedOut | None = None  # only ever your own pass
     quality: JobQualityOut | None = None
     from_mail: FromMailOut | None = None  # None unless the job came from the person's mail
+    watching: list[str] = Field(
+        default=[],
+        description="Your watched companies and skills this job matches (search and job detail)",
+    )
 
 
 class SourceOut(BaseModel):
@@ -336,6 +345,21 @@ class SponsorHistoryOut(BaseModel):
     note: str
 
 
+class SkillAsked(BaseModel):
+    name: str
+    quote: str  # the posting's sentence that asks for it (at most 120 characters)
+    have: bool  # in your profile skills (also by another name: Postgres = PostgreSQL)
+
+
+class JobSkillsOut(BaseModel):
+    """Skills from the skills dictionary and your own skills that the posting names. Required
+    unless the posting puts them under a nice-to-have heading or says "is a plus"."""
+
+    required: list[SkillAsked]
+    nice_to_have: list[SkillAsked]
+    summary: str  # "You match 6 of 8 required skills and 2 of 5 nice-to-have."
+
+
 class JobDetail(JobCard):
     description: str
     source: SourceOut
@@ -347,6 +371,12 @@ class JobDetail(JobCard):
         " years, 0 for a loaded year without filings; null when none were found. Sent to everyone;"
         " the web shows it only to people whose work status needs sponsorship.",
     )
+    apply_at_source: ApplyAtSourceOut | None = Field(
+        default=None,
+        description="For a job from an agency or a captured page: the same opening on the"
+        " employer's own board, with the evidence; null when none is found",
+    )
+    skills: JobSkillsOut
     same_opening: list[OpeningCopyOut] = Field(
         default=[],
         description="Other copies of this opening (other vendors' mail, the company's own posting),"
