@@ -27,19 +27,22 @@ CREATE TABLE support_tickets (
   state text NOT NULL DEFAULT 'open'
     CHECK (state IN ('open', 'waiting_on_team', 'waiting_on_user', 'solved')),
   created_at timestamptz NOT NULL DEFAULT now(),
-  updated_at timestamptz NOT NULL DEFAULT now()
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (id, user_id)
 );
 CREATE INDEX support_tickets_person_idx ON support_tickets (workspace_id, user_id, created_at);
 CREATE INDEX support_tickets_state_idx ON support_tickets (state, updated_at);
 
 CREATE TABLE support_ticket_replies (
   id uuid PRIMARY KEY DEFAULT uuidv7(),
-  ticket_id uuid NOT NULL REFERENCES support_tickets ON DELETE CASCADE,
+  ticket_id uuid NOT NULL,
   workspace_id uuid NOT NULL REFERENCES workspaces ON DELETE CASCADE,
   user_id uuid NOT NULL REFERENCES users ON DELETE CASCADE,
   from_team boolean NOT NULL DEFAULT false,
   body text NOT NULL CHECK (length(body) BETWEEN 1 AND 5000),
-  created_at timestamptz NOT NULL DEFAULT now()
+  created_at timestamptz NOT NULL DEFAULT now(),
+  -- Foreign keys ignore row-level security: this pair keeps a reply on its own person's ticket.
+  FOREIGN KEY (ticket_id, user_id) REFERENCES support_tickets (id, user_id) ON DELETE CASCADE
 );
 CREATE INDEX support_ticket_replies_ticket_idx ON support_ticket_replies (ticket_id, created_at);
 CREATE INDEX support_ticket_replies_person_idx ON support_ticket_replies (user_id);
