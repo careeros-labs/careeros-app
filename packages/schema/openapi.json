@@ -7106,7 +7106,7 @@
           },
           "hidden_below_floor": {
             "default": 0,
-            "description": "With min_rate: jobs the other filters keep that min_rate hides because their stated pay is below it, counted up to 1,000. 0 without min_rate.",
+            "description": "With min_rate: jobs the other filters keep that min_rate hides because their stated pay is below it, counted among the newest 1,000 jobs that match (a lower bound when approx_total is that large). 0 without min_rate.",
             "title": "Hidden Below Floor",
             "type": "integer"
           },

@@ -2718,7 +2718,7 @@ export interface JobRubricOut {
 export interface JobSearchOut {
   /** Jobs that match, counted up to 1,000: 1,000 means that many or more. */
   approx_total: number;
-  /** With min_rate: jobs the other filters keep that min_rate hides because their stated pay is below it, counted up to 1,000. 0 without min_rate. */
+  /** With min_rate: jobs the other filters keep that min_rate hides because their stated pay is below it, counted among the newest 1,000 jobs that match (a lower bound when approx_total is that large). 0 without min_rate. */
   hidden_below_floor?: number;
   items: JobCard[];
   next_cursor: string | null;

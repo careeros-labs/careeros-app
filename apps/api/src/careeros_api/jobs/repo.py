@@ -460,28 +460,37 @@ def _below_floor(filters: JobFilters, rate: Decimal) -> tuple[sql.Composable, li
     """True when the job states USD pay per hour or year whose top figure is under the floor.
     No pay, another currency or another period gives null: such a job is never "low pay"."""
     pay = sql.SQL("f.facts->'pay'->'value'")
-    top = sql.SQL("coalesce({p}->>'max', {p}->>'min')").format(p=pay)
+
+    def figure(key: str) -> sql.Composable:  # a figure that is not a plain number reads as none
+        return sql.SQL(
+            "CASE WHEN {p}->>{k} ~ '^[0-9]+([.][0-9]+)?$' THEN ({p}->>{k})::numeric END"
+        ).format(p=pay, k=sql.Literal(key))
+
+    top = sql.SQL("greatest({}, {})").format(figure("max"), figure("min"))
     yearly = sql.SQL("CASE {p}->>'period' WHEN 'hour' THEN 2080 ELSE 1 END").format(p=pay)
     cond = sql.SQL(
         "CASE WHEN {p}->>'currency' = 'USD' AND {p}->>'period' IN ('hour', 'year')"
-        " AND {top} ~ '^[0-9]+([.][0-9]+)?$' THEN {top}::numeric * {yearly} < %s END"
+        " THEN {top} * {yearly} < %s END"
     ).format(p=pay, top=top, yearly=yearly)
     floor = rate * (2080 if filters.min_rate_unit == "hour" else 1)
     return cond, [floor]
 
 
 async def count_below_floor(conn: AsyncConnection, filters: JobFilters) -> int:
-    """How many jobs the other filters keep that the minimum pay hides (up to COUNT_CAP)."""
+    """How many of the newest COUNT_CAP jobs the other filters keep that the minimum pay hides."""
     if filters.min_rate is None:
         return 0
     where, params = _where(replace(filters, min_rate=None))
     below, below_params = _below_floor(filters, filters.min_rate)
-    inner = _newest(
-        sql.SQL("{} AND coalesce({}, false)").format(where, below), sql.Literal(COUNT_CAP)
-    )
+    # Only within the newest COUNT_CAP matches, like the quality sort: a jsonb filter has no index.
+    newest = _newest(where, sql.Literal(COUNT_CAP))
     async with conn.cursor(row_factory=dict_row) as cur:
         await cur.execute(
-            sql.SQL("SELECT count(*) AS n FROM ({}) m").format(inner), [*params, *below_params]
+            sql.SQL(
+                "SELECT count(*) AS n {frm} WHERE j.id = ANY(ARRAY(SELECT id FROM ({newest}) n))"
+                " AND coalesce({below}, false)"
+            ).format(frm=sql.SQL(_SEARCH_FROM), newest=newest, below=below),
+            [*params, *below_params],
         )
         row = await cur.fetchone()
     return int(row["n"]) if row else 0

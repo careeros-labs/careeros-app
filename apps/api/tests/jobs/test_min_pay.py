@@ -7,6 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 from psycopg_pool import AsyncConnectionPool
 
+from careeros_api.jobs import repo
 from tests.autopilot.test_runs import post_jobs
 from tests.conftest import World
 from tests.support.client import signed_in_client
@@ -66,3 +67,38 @@ async def test_min_pay_is_what_the_request_says_not_anyones_profile(
         every, hidden = search(client, marker)
     assert len(every) == 7
     assert hidden == 0
+
+
+async def test_min_pay_keeps_what_it_cannot_compare(
+    ingest_pool: AsyncConnectionPool, world: World
+) -> None:
+    marker = f"zq{uuid7().hex[-10:]}"
+    await post_jobs(
+        ingest_pool,
+        marker,
+        "Example Bank",
+        {
+            "pounds": "Pay: £20/hr.",
+            "daily": "Pay: $100/day.",
+            "weekly": "Pay: $200/week.",
+            "monthly": "Pay: $300/month.",
+            "words": "Pay: $abc/hr, negotiable.",
+            "backwards": "Pay: $90-$60/hr.",  # the top figure counts, whichever order it is in
+        },
+    )
+    with signed_in_client(fresh_email()) as client:
+        kept, hidden = search(client, marker, min_rate=70)
+    assert kept == ["backwards", "daily", "monthly", "pounds", "weekly", "words"]
+    assert hidden == 0
+
+
+async def test_min_pay_counts_hidden_jobs_among_the_newest_matches_only(
+    ingest_pool: AsyncConnectionPool, world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    marker = f"zq{uuid7().hex[-10:]}"
+    await post_jobs(ingest_pool, marker, "Example Bank", {str(n): "Pay: $10/hr." for n in range(5)})
+    monkeypatch.setattr(repo, "COUNT_CAP", 3)
+    with signed_in_client(fresh_email()) as client:
+        kept, hidden = search(client, marker, min_rate=70)
+    assert kept == []
+    assert hidden == 3

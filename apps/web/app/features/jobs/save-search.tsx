@@ -30,6 +30,8 @@ export function savedFilters({
   hide_ghost: _ghost,
   hide_applied: _applied,
   sort: _sort,
+  min_rate: _rate,
+  min_rate_unit: _unit,
   ...rest
 }: JobFilters): SearchFilters {
   return {

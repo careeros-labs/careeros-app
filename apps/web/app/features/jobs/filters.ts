@@ -58,7 +58,7 @@ export function readFilters(url: URLSearchParams): JobFilters {
   const minRate = Number.isFinite(rate) && rate > 0 && rate < 1e7 ? rate : undefined;
   return {
     min_rate: minRate,
-    min_rate_unit: minRate && url.get("min_rate_unit") === "year" ? "year" : undefined,
+    min_rate_unit: url.get("min_rate_unit") === "year" ? "year" : undefined,
     q: text(url, "q", MAX_Q),
     location: text(url, "location", MAX_LOCATION),
     workplace: known(url, "workplace", WORKPLACE_LABELS),
@@ -87,8 +87,8 @@ export function toggleValue<T>(list: T[] | null | undefined, value: T): T[] {
   return list?.includes(value) ? list.filter((v) => v !== value) : [...(list ?? []), value];
 }
 
-/** The sort is not a filter: it hides nothing. */
-export function hasFilters({ sort: _sort, ...filters }: JobFilters): boolean {
+/** The sort and the pay unit alone are not filters: they hide nothing. */
+export function hasFilters({ sort: _sort, min_rate_unit: _unit, ...filters }: JobFilters): boolean {
   return Object.values(filters).some((v) => (Array.isArray(v) ? v.length > 0 : v != null));
 }
 
@@ -104,7 +104,6 @@ export function describeFilters(filters: JobFilters): string {
     location,
     posted_within ? days : null,
     ...CHIP_KEYS.filter((key) => filters[key]).map((key) => CHIPS[key]),
-    filters.min_rate ? `Min ${rateText(filters.min_rate, filters.min_rate_unit)}` : null,
   ];
   return words.filter(Boolean).join(" · ") || "All jobs";
 }
