@@ -34,6 +34,18 @@ async def add_new_board(
     return cur.rowcount == 1
 
 
+async def board_pack(conn: AsyncConnection) -> list[dict[str, str]]:
+    """Every board as {company, url, reader, tier}, in a stable order."""
+    cur = await conn.execute(
+        "SELECT c.name, b.url, b.reader, b.tier FROM boards b"
+        " JOIN companies c ON c.id = b.company_id ORDER BY lower(c.name), b.url, b.reader"
+    )
+    return [
+        {"company": name, "url": url, "reader": reader, "tier": tier}
+        for name, url, reader, tier in await cur.fetchall()
+    ]
+
+
 async def add_board(
     conn: AsyncConnection, company_id: UUID, reader: str, url: str, host: str, tier: str
 ) -> UUID:

@@ -27,6 +27,7 @@ from careeros_api.sources import repo
 from careeros_api.sources.readers import (
     CHOSEN_READERS,
     BadExtractionError,
+    Reader,
     board_url,
     parse_board_url,
     reader_for_board,
@@ -92,16 +93,20 @@ async def add_board(
 async def add_boards(
     ingest_pool: AsyncConnectionPool, rows: list[dict[str, str]], tier: str
 ) -> tuple[int, list[str]]:
-    """Adds a list of {company, url}; returns how many were new and the links that were skipped:
-    no company name, or a site we cannot read yet. Boards we already have are left alone, so a
-    re-run never wakes up boards that were paused after repeated failures."""
+    """Adds a list (a board pack) of {company, url} with an optional reader and tier; returns how
+    many were new and the links that were skipped: no company name, an unknown tier or reader, or
+    a site we cannot read yet. Boards we already have are left alone, so a re-run never wakes up
+    boards that were paused after repeated failures."""
     added, skipped = 0, []
     for row in rows:
         url, company = str(row.get("url", "")), str(row.get("company", "")).strip()
+        row_tier = row.get("tier") or tier
         try:
             if not company:
                 raise ValueError("no company name")
-            reader, slug = parse_board_url(url)
+            if row_tier not in READ_EVERY:
+                raise ValueError("unknown tier")
+            reader, slug = _pack_reader(row.get("reader"), url)
         except ValueError:
             skipped.append(url)
             continue
@@ -109,8 +114,27 @@ async def add_boards(
             company_id = await jobs_repo.ensure_company(conn, company)
             host = httpx2.URL(reader.api_url(slug)).host
             canonical = board_url(reader.name, slug)
-            added += await repo.add_new_board(conn, company_id, reader.name, canonical, host, tier)
+            added += await repo.add_new_board(
+                conn, company_id, reader.name, canonical, host, row_tier
+            )
     return added, skipped
+
+
+def _pack_reader(name: object, url: str) -> tuple[Reader, str]:
+    """A chosen reader by its name; an ATS board from its link, which must agree with a named
+    reader. An unknown name is refused, never guessed."""
+    if name in CHOSEN_READERS:
+        return reader_for_board(str(name), url)
+    reader, slug = parse_board_url(url)
+    if name is not None and name != reader.name:
+        raise ValueError("the link is not a board of that reader")
+    return reader, slug
+
+
+async def export_boards(ingest_pool: AsyncConnectionPool) -> list[dict[str, str]]:
+    """Every board as a pack that add_boards reads back."""
+    async with scoped_tx(ingest_pool, user_id=None, workspace_id=None) as conn:
+        return await repo.board_pack(conn)
 
 
 async def read_all_now(ingest_pool: AsyncConnectionPool) -> int:
