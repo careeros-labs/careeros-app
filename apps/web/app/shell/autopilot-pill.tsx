@@ -10,16 +10,10 @@ import { Link } from "react-router";
 
 import { PrimaryButton, SecondaryButton } from "../components/button";
 import { UndoToast } from "../components/undo-toast";
+import { pauseUntilForSevenDays } from "../lib/pause-until";
 import { useLegalClockWords } from "./shell-clock";
 
 const link = "font-medium text-primary underline";
-
-// The API counts the "until" day itself, so 7 days from today is today + 6.
-function sevenDaysFromToday(): string {
-  const day = new Date();
-  day.setDate(day.getDate() + 6);
-  return day.toLocaleDateString("en-CA");
-}
 
 /**
  * "Autopilot: Ask each time" or "Paused". Tapping explains first; Pause asks to confirm, then offers Undo.
@@ -73,7 +67,7 @@ export function AutopilotPill() {
 
   function pauseForAWeek() {
     pause.mutate(
-      { data: { until: sevenDaysFromToday() } },
+      { data: { until: pauseUntilForSevenDays() } },
       {
         onSuccess: () => {
           setUndoFailed(false);
