@@ -32,6 +32,7 @@ export default [
       route("jobs/:jobId", "routes/job.tsx"),
       route("saved-searches", "routes/saved-searches.tsx"),
       route("applications", "routes/applications.tsx"),
+      route("applications/import", "routes/import-applications.tsx"),
       route("network", "routes/network.tsx"),
       route("money", "routes/money.tsx"),
       route("money/contracts/:contractId", "routes/contract.tsx"),
@@ -39,6 +40,7 @@ export default [
       route("me", "routes/me.tsx"),
       route("me/status", "routes/me-status.tsx"),
       route("evidence", "routes/evidence.tsx"),
+      route("events", "routes/events.tsx"),
       route("settings", "routes/settings.tsx"),
       route("autopilot", "routes/autopilot.tsx"),
       // The other places share one placeholder page; the route id tells it which place to show.

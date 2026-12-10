@@ -134,6 +134,9 @@ export function ApplicationsPage() {
             Board
           </Chip>
         </fieldset>
+        <Link to="/applications/import" className="font-medium text-primary underline">
+          Import from a spreadsheet
+        </Link>
       </div>
       <output className="block">
         {moved && !undo.isPending && (
@@ -189,7 +192,7 @@ export function ApplicationsPage() {
       {!interviews && pages.hasNextPage && (
         <div className="mt-4">
           <SecondaryButton
-            disabled={pages.isFetchingNextPage}
+            busy={pages.isFetchingNextPage}
             onClick={() => void pages.fetchNextPage()}
           >
             Show more

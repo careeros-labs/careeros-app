@@ -1,7 +1,7 @@
 import type { CaseStudyOut, PrepOut } from "@careeros/api-client";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { makeRound } from "../../mocks/rounds";
 import { renderScreens, server } from "../../mocks/test-server";
@@ -38,6 +38,15 @@ const PREP: PrepOut = {
   stories: [{ case_study_id: STUDY.id, title: "Faster events", skills: ["Kafka"] }],
   say_for: "long",
   notes: ["Recruiter said the team uses Kafka a lot."],
+  asked_before: [
+    {
+      question: "How do you size Kafka partitions?",
+      // 20 Nov, 10 am in New York: the same day in any US zone the test runs in.
+      asked_at: "2026-11-20T15:00:00Z",
+      round_type: "client_technical",
+      job_title: "Data Engineer",
+    },
+  ],
 };
 
 function fake(prep: PrepOut) {
@@ -56,6 +65,13 @@ function open(startsAt = "2027-03-16T15:00:00Z") {
   const round = makeRound({ starts_at: startsAt });
   return renderScreens({ "/": () => <PrepPanel round={round} /> }, "/");
 }
+
+// The rounds here are on fixed days; the clock stands before them so they stay "ahead".
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"], shouldAdvanceTime: true });
+  vi.setSystemTime(new Date("2027-01-01T12:00:00Z"));
+});
+afterEach(() => vi.useRealTimers());
 
 describe("Prep by available time", () => {
   it("asks for the time first, then shows the plan from the person's records", async () => {
@@ -85,6 +101,9 @@ describe("Prep by available time", () => {
       ),
     ).toBeTruthy();
     expect(screen.getByText("What would I work on in the first month?")).toBeTruthy();
+    expect(screen.getByRole("list", { name: "Asked before at this company" }).textContent).toBe(
+      "How do you size Kafka partitions? (Nov 20, 2026, Client technical, Data Engineer)",
+    );
   });
 
   it("says the plan is hidden while the interview is on", async () => {

@@ -7,6 +7,7 @@ import {
   ExportSection,
   PayEstimatesSection,
 } from "../features/settings/settings-sections";
+import { AiUseSection } from "../features/settings/ai-use-section";
 import { JobSourcesSection } from "../features/settings/job-sources";
 import { MailSection } from "../features/settings/mail-section";
 import { PageHeader } from "../shell/page-header";
@@ -25,6 +26,7 @@ export default function Settings() {
         <ExportSection />
         <JobSourcesSection />
         <MailSection />
+        <AiUseSection />
         <AccountSection />
         <YourDataSection />
         <ComingSoonSections />

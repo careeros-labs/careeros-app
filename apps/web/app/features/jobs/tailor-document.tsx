@@ -70,14 +70,14 @@ function ChangeCard({
         <div className="flex flex-wrap gap-2">
           <SecondaryButton
             aria-pressed={change.status === "accepted"}
-            disabled={busy}
+            busy={busy}
             onClick={toggle("accepted")}
           >
             Accept
           </SecondaryButton>
           <SecondaryButton
             aria-pressed={change.status === "rejected"}
-            disabled={busy}
+            busy={busy}
             onClick={toggle("rejected")}
           >
             Reject
@@ -188,7 +188,7 @@ export function DocumentView({ documentId }: { documentId: string }) {
       </ol>
       {editable && (
         <div className="flex flex-wrap items-center gap-3">
-          <PrimaryButton disabled={busy} onClick={() => approve.mutate(draft)}>
+          <PrimaryButton busy={busy} onClick={() => approve.mutate(draft)}>
             Approve this draft
           </PrimaryButton>
           {undecided > 0 && <p>{undecided} not decided will be left out.</p>}

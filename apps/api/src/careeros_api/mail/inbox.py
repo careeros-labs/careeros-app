@@ -20,7 +20,7 @@ from psycopg import AsyncConnection
 from psycopg_pool import AsyncConnectionPool
 
 from careeros_api import mailrules
-from careeros_api.applications import applications_by_id, change_stage
+from careeros_api.applications import application_owner, applications_by_id, change_stage
 from careeros_api.identity import Principal, account_of
 from careeros_api.interviews import RoundIn, add_round
 from careeros_api.mail import repo, signals
@@ -158,9 +158,15 @@ async def message(
     who: Principal,
     mail_id: UUID,
 ) -> MailMessageDetailOut:
-    """One mail as plain text."""
+    """One mail as plain text; an interview mail whose time is unclear also says why."""
     out, _, mail = await _read(pool, kek, google, who, mail_id)
-    return MailMessageDetailOut(**out.model_dump(), body=mailrules.visible_text(mail))
+    unclear = None
+    if out.category == "interview":
+        proposal, why = mailrules.propose_interview(mail)
+        unclear = why[:200] if proposal is None else None
+    return MailMessageDetailOut(
+        **out.model_dump(), body=mailrules.visible_text(mail), interview_unclear=unclear
+    )
 
 
 async def draft(
@@ -309,6 +315,31 @@ async def _apply(
     await _suggest_stage(
         conn, _scope(who), mail_id, mail["category"] if mail else "", application_id
     )
+
+
+async def link(
+    pool: AsyncConnectionPool,
+    kek: Kek,
+    who: Principal,
+    mail_id: UUID,
+    application_id: UUID | None,
+) -> MailMessageOut:
+    """The person's own pick: links the mail to one of their own applications (as a confirmed
+    link question does, with the move it may suggest), or unlinks it with None. Another person's
+    application is NotFoundError, as is a mail that is not theirs."""
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        mail = await repo.one(conn, _scope(who), mail_id)
+        if mail is None:
+            raise NotFoundError
+        # Same rule as the matcher: only the mail owner's own applications, never a member's.
+        if application_id is not None and (
+            await application_owner(conn, who.workspace_id, application_id) != who.user_id
+        ):
+            raise NotFoundError
+        await repo.link(conn, _scope(who), mail_id, application_id)
+        if application_id is not None:
+            await _suggest_stage(conn, _scope(who), mail_id, mail["category"], application_id)
+        return (await _one(conn, kek, who, mail_id))[0]
 
 
 async def dismiss(

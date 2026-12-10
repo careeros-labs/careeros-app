@@ -120,6 +120,17 @@ REQUIRED = ("round_type", "starts_at", "other_tz", "outcome")
 PRIVATE = ("with_whom", "location", "meeting_link", "notes", "debrief", "checklist")
 
 
+class RoundClashOut(BaseModel):
+    """Another round of the same person whose time overlaps this one (any application)."""
+
+    id: UUID
+    application_id: UUID
+    round_type: RoundType
+    starts_at: datetime
+    ends_at: datetime | None
+    job: ApplicationJobOut
+
+
 class RoundOut(BaseModel):
     id: UUID
     application_id: UUID
@@ -136,6 +147,10 @@ class RoundOut(BaseModel):
     # Rounds saved before debriefs and checklists existed have neither.
     debrief: Debrief | None = None
     checklist: list[ChecklistItem] = []
+    # A warning only: an overlapping round is still saved.
+    clashes: list[RoundClashOut] = []
+    # Also a warning: other rounds that start or end less than 30 minutes from this one.
+    too_close: list[RoundClashOut] = []
     created_at: datetime
     updated_at: datetime
     version: int
@@ -175,6 +190,17 @@ class PrepStory(BaseModel):
     skills: list[str] = Field(description="The job's skills its confirmed stories show")
 
 
+class AskedBefore(BaseModel):
+    """CO-INT-05: one question from the person's own debrief of an earlier round there."""
+
+    question: str
+    asked_at: datetime = Field(
+        description="When that round started; show its day in the person's zone"
+    )
+    round_type: RoundType
+    job_title: str
+
+
 class PrepOut(BaseModel):
     """A prep plan sized to the time the person has. While the round is on, `hidden` is true and
     the plan is empty: CareerOS gives no help during a real interview."""
@@ -194,4 +220,8 @@ class PrepOut(BaseModel):
     notes: list[str] = Field(
         default=[],
         description="The round's notes, then your notes on this application, newest first",
+    )
+    asked_before: list[AskedBefore] = Field(
+        default=[],
+        description="Questions asked at this company before, from your own debriefs, newest first",
     )

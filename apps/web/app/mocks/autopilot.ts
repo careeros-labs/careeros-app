@@ -19,6 +19,7 @@ export const SETTINGS: AutopilotSettingsOut = {
   tax_terms: [],
   pause_until: null,
   paused: false,
+  still_looking_due: false,
 };
 
 export function makeRun(overrides: Partial<RunOut> = {}): RunOut {

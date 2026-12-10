@@ -23,15 +23,16 @@ import type {
   SavedSearchIn,
   SavedSearchOut,
   SavedSearchPatch,
+  UsageOut,
 } from "@careeros/api-client";
 import { HttpResponse, http } from "msw";
 import { setupWorker } from "msw/browser";
 
 import { ANSWER_KEYS } from "../features/profile/answers";
-import { applicationPage, makeApplication } from "./applications";
+import { applicationPage, importHandlers, makeApplication } from "./applications";
 import { autopilotApi } from "./autopilot";
 import { INSIGHTS } from "./insights";
-import { moneyApi } from "./money";
+import { makeContract, moneyApi } from "./money";
 import { networkApi } from "./network";
 import { PROFILE, makeResume } from "./profile";
 import { roundsApi } from "./rounds";
@@ -125,6 +126,9 @@ let channelPlan: Record<string, number> | null = null;
 type DemoEvidence = { id: string; verified: boolean; version: number } & Record<string, unknown>;
 let evidence: DemoEvidence[] = [];
 let caseStudies: { id: string }[] = [];
+let cardShares: ({ id: string; withdrawn_at: string | null } & Record<string, unknown>)[] = [];
+let searchExcludes: { id: string; kind: string; value: string; created_at: string }[] = [];
+let events: ({ id: string; on: unknown } & Record<string, unknown>)[] = [];
 type DemoBrief = { id: string; skill: string; status: string; version: number } & Record<
   string,
   unknown
@@ -156,6 +160,14 @@ function evidenceItem(over: Record<string, unknown>): DemoEvidence {
   };
 }
 let profiles: ProfileOut[] = [];
+// AI use: a little used, AI on; Pause lives only in this page's memory.
+const usage: UsageOut = {
+  ai_paused: false,
+  items: [
+    { feature: "tailor", period: "day", used: 1, limit: 5, resets_at: "2026-12-10T00:00:00Z" },
+    { feature: "tailor", period: "month", used: 12, limit: 100, resets_at: "2027-01-01T00:00:00Z" },
+  ],
+};
 const rounds = roundsApi((id) => [...saved.values()].find((a) => a.id === id)?.job);
 // Like saved jobs: only in this page's memory.
 let searches: SavedSearchOut[] = [];
@@ -279,6 +291,10 @@ export const worker = setupWorker(
     );
     return HttpResponse.json(searchPage(found.map(withApplication)));
   }),
+  // Last looked on 8 Dec: the jobs first seen later count as new.
+  http.post("/api/v1/jobs/visit", () =>
+    HttpResponse.json({ since: "2026-12-08T09:05:00Z", count: 1 }),
+  ),
   http.get("/api/v1/jobs/passed", () => {
     const items = JOBS.filter((job) => passes.has(job.id)).map(withApplication);
     return HttpResponse.json<PassedJobsOut>({ items: items.map(toCard), next_cursor: null });
@@ -326,6 +342,7 @@ export const worker = setupWorker(
     );
     return HttpResponse.json(applicationPage(items));
   }),
+  ...importHandlers,
   http.get("/api/v1/applications/:id", ({ params }) => {
     const current = [...saved.values()].find((a) => a.id === params.id);
     return current
@@ -664,6 +681,53 @@ export const worker = setupWorker(
       history: channelPlan ? [{ shares: channelPlan, approved_at: new Date().toISOString() }] : [],
     }),
   ),
+  // Submit card shares: kept in this page only, newest first; no check-in is due in the demo.
+  http.get("/api/v1/me/bench-card/shares", () =>
+    HttpResponse.json({ items: cardShares, still_looking_needed: false }),
+  ),
+  http.post("/api/v1/me/bench-card/shares", async ({ request }) => {
+    const body = (await request.json()) as Record<string, unknown>;
+    const made = {
+      id: crypto.randomUUID(),
+      ...body,
+      shared_at: new Date().toISOString(),
+      withdrawn_at: null,
+    };
+    cardShares = [made, ...cardShares];
+    return HttpResponse.json(made, { status: 201 });
+  }),
+  http.post("/api/v1/me/bench-card/shares/:id/withdraw", ({ params }) => {
+    cardShares = cardShares.map((s) =>
+      s.id === params.id ? { ...s, withdrawn_at: new Date().toISOString() } : s,
+    );
+    return HttpResponse.json(cardShares.find((s) => s.id === params.id));
+  }),
+  // Submit card: built from the demo profile, like the API (no work status, no private numbers).
+  http.get("/api/v1/me/bench-card", () => {
+    const name = [contact.first_name, contact.last_name].filter(Boolean).join(" ") || null;
+    const place = [contact.city, contact.state].filter(Boolean).join(", ") || null;
+    return HttpResponse.json({
+      name,
+      title: contact.current_title ?? preferences?.titles?.[0] ?? null,
+      years_experience: contact.years_experience ?? null,
+      work_status: null,
+      available_from: null,
+      notice: null,
+      location: place,
+      workplace: preferences?.workplace === "remote_only" ? "Remote only" : null,
+      relocate: null,
+      skills: (preferences?.skills ?? [])
+        .slice(0, 8)
+        .map((skill) => ({ skill, level: "mentioned" })),
+      highlights: [],
+      links: contact.linkedin_url ? [{ label: "LinkedIn", url: contact.linkedin_url }] : [],
+      missing: [
+        ...(name ? [] : ["your name"]),
+        "your start date (answer bank)",
+        "a confirmed story for a skill (Evidence)",
+      ],
+    });
+  }),
   // Interview prep: a fixed demo plan that adds up to the time chosen; the API fills it from records.
   http.get("/api/v1/rounds/:id/prep", ({ request }) => {
     const minutes = Number(new URL(request.url).searchParams.get("minutes"));
@@ -688,6 +752,86 @@ export const worker = setupWorker(
       notes: [],
     });
   }),
+  // Counts before a delete: the demo counts its stories only.
+  http.get("/api/v1/me/data-counts", () =>
+    HttpResponse.json({
+      items: evidence.length
+        ? [
+            {
+              key: "evidence",
+              label: evidence.length === 1 ? "story" : "stories",
+              count: evidence.length,
+            },
+          ]
+        : [],
+    }),
+  ),
+  // Search exclude list: kept in this page only. (The demo search does not apply it.)
+  http.get("/api/v1/search-excludes", () => HttpResponse.json({ items: searchExcludes })),
+  http.post("/api/v1/search-excludes", async ({ request }) => {
+    const body = (await request.json()) as { kind: string; value: string };
+    const made = { id: crypto.randomUUID(), ...body, created_at: new Date().toISOString() };
+    searchExcludes = [...searchExcludes, made];
+    return HttpResponse.json(made, { status: 201 });
+  }),
+  http.delete("/api/v1/search-excludes/:id", ({ params }) => {
+    searchExcludes = searchExcludes.filter((e) => e.id !== params.id);
+    return new HttpResponse(null, { status: 204 });
+  }),
+  // Events radar: the events added in this page, plus one found in a demo job post.
+  http.get("/api/v1/events", () =>
+    HttpResponse.json({
+      items: [
+        ...events,
+        {
+          id: null,
+          title: "Hiring event: Senior Data Engineer",
+          on: "2027-03-02",
+          place: null,
+          online: true,
+          url: null,
+          source: "job",
+          source_text: "Job post: Senior Data Engineer",
+          mail_id: null,
+          job_id: null,
+        },
+      ],
+    }),
+  ),
+  http.post("/api/v1/events", async ({ request }) => {
+    const body = (await request.json()) as { on: string } & Record<string, unknown>;
+    const made = {
+      id: crypto.randomUUID(),
+      place: null,
+      online: false,
+      url: null,
+      ...body,
+      source: "typed",
+      source_text: "You added it",
+      mail_id: null,
+      job_id: null,
+    };
+    events = [...events, made].sort((a, b) => String(a.on).localeCompare(String(b.on)));
+    return HttpResponse.json(made, { status: 201 });
+  }),
+  http.delete("/api/v1/events/:id", ({ params }) => {
+    events = events.filter((e) => e.id !== params.id);
+    return new HttpResponse(null, { status: 204 });
+  }),
+  // Counter-offer draft: a fixed demo draft; the API builds it from the person's numbers.
+  http.get("/api/v1/offers/:id/counter-draft", ({ request }) => {
+    const ask = new URL(request.url).searchParams.get("ask") ?? "100";
+    return HttpResponse.json({
+      ask,
+      tax_term: "c2c",
+      period: "hour",
+      floor: "90.00",
+      floor_worked_out: false,
+      reasons: ["Built nightly pipelines in Spark for 40 teams."],
+      text: `Hello,\n\nThank you for the offer. I am glad to move forward.\n\nFor this role I am asking for $${ask}/hr C2C.\n\nHere is what I bring:\n- Built nightly pipelines in Spark for 40 teams.\n\nCan we agree on $${ask}/hr C2C?\n\nThank you,`,
+      walk_away: "Private: your lowest is $90/hr C2C. Keep this number to yourself.",
+    });
+  }),
   http.get("/api/v1/career-paths", () =>
     HttpResponse.json({
       paths: [
@@ -700,6 +844,18 @@ export const worker = setupWorker(
         { name: "O*NET OnLine: occupation details", url: "https://www.onetonline.org/" },
         { name: "BLS Occupational Outlook Handbook", url: "https://www.bls.gov/ooh/" },
       ],
+    }),
+  ),
+  http.get("/api/v1/bridge-work", () =>
+    HttpResponse.json({
+      items: [
+        {
+          job: toCard(CONTRACT_JOB),
+          why: "Contract, C2C, remote. Your work status (Green card) fits this job's terms: C2C.",
+        },
+      ],
+      work_status_set: true,
+      note: "Based on the work status you gave and the posting's own words. General information, not legal advice: check with your DSO or an immigration attorney.",
     }),
   ),
   http.post("/api/v1/insights/channels/plan", async ({ request }) => {
@@ -971,6 +1127,11 @@ export const worker = setupWorker(
   }),
   http.get("/api/v1/resumes", () => HttpResponse.json([])),
   http.get("/api/v1/sources/health", () => HttpResponse.json(SOURCES)),
+  http.get("/api/v1/usage", () => HttpResponse.json(usage)),
+  http.patch("/api/v1/usage", async ({ request }) => {
+    usage.ai_paused = ((await request.json()) as { ai_paused: boolean }).ai_paused;
+    return HttpResponse.json(usage);
+  }),
   // Mocks cannot reach Google, so connecting Gmail is shown as not open to this person.
   http.get("/api/v1/mail/status", () =>
     HttpResponse.json({
@@ -983,13 +1144,15 @@ export const worker = setupWorker(
       last_sync_at: null,
       needs_reconnect: false,
       paused: false,
+      still_looking_due: false,
       last_run: null,
       counts: { messages: 0, jobs: 0, by_category: [] },
     }),
   ),
   ...rounds.handlers,
   ...networkApi().handlers,
-  ...moneyApi().handlers,
+  // One contract to open, so its page can be checked without accepting an offer first.
+  ...moneyApi([], [makeContract()]).handlers,
   ...autopilotApi().handlers,
   http.get("/api/v1/saved-searches", () => HttpResponse.json(searches)),
   http.post("/api/v1/saved-searches", async ({ request }) => {

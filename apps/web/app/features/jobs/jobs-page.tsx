@@ -1,4 +1,5 @@
-import { useGetMe } from "@careeros/api-client";
+import { useGetMe, visitJobs } from "@careeros/api-client";
+import { useQuery } from "@tanstack/react-query";
 import { useRef } from "react";
 import { Link, useSearchParams } from "react-router";
 
@@ -6,6 +7,7 @@ import { Chip } from "../../components/chip";
 import { SearchBar } from "../../components/search-bar";
 import { PageHeader } from "../../shell/page-header";
 import { placeById } from "../../shell/places";
+import { Excludes } from "./excludes";
 import { FilterBar } from "./filter-bar";
 import { type JobFilters, hasFilters, readFilters, writeFilters } from "./filters";
 import { JobDetail } from "./job-detail";
@@ -21,6 +23,15 @@ export function JobsPage() {
   const [url, setUrl] = useSearchParams();
   const wide = useWideScreen();
   const focusRef = useRef(false);
+  // A POST, but read once per opening of the list: filters, paging and a refocus never move the
+  // visit again, so the "New" marks stay.
+  const visit = useQuery({
+    queryKey: ["jobs-visit"],
+    queryFn: () => visitJobs(),
+    staleTime: Infinity,
+  });
+  const newCount = visit.data?.count ?? 0;
+  const onlyNew = url.get("since") === "last_visit";
 
   const filters = readFilters(url);
   const view = url.get("view") === "cards" ? "cards" : "list";
@@ -61,6 +72,7 @@ export function JobsPage() {
         />
         <SearchTips />
         <FilterBar filters={filters} onChange={change} />
+        <Excludes />
         <div className="flex flex-wrap items-center gap-2">
           {hasFilters(filters) && (
             <button
@@ -70,6 +82,14 @@ export function JobsPage() {
             >
               Clear filters
             </button>
+          )}
+          {(onlyNew || newCount > 0) && (
+            <Chip
+              selected={onlyNew}
+              onClick={() => setUrl(withParam("since", onlyNew ? null : "last_visit"))}
+            >
+              New since your last visit ({newCount})
+            </Chip>
           )}
           <Link to="/jobs/passed" className="min-h-8 font-medium text-primary underline">
             Passed jobs
@@ -92,6 +112,8 @@ export function JobsPage() {
       <div className={`mt-4 grid gap-6 ${split ? "grid-cols-[420px_minmax(0,1fr)]" : ""}`}>
         <JobResults
           filters={filters}
+          onlyNew={onlyNew}
+          newSince={visit.isPending ? undefined : (visit.data?.since ?? null)}
           view={view}
           selected={split ? selected : null}
           jobHref={jobHref}

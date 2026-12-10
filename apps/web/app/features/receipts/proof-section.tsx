@@ -9,9 +9,10 @@ import {
   useSavePostingReceipt,
 } from "@careeros/api-client";
 import { useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useId, useState } from "react";
+import { type FormEvent, useId, useRef, useState } from "react";
 
 import { SecondaryButton } from "../../components/button";
+import { focusAfterRemove, focusOnOpen, useAskFirst } from "../../lib/focus-later";
 import { dateText } from "../money/words";
 
 const MAX_FILE = 10_000_000;
@@ -26,9 +27,18 @@ function kindText(receipt: ReceiptOut) {
   return receipt.content_type === "application/pdf" ? "PDF you added" : "Screenshot you added";
 }
 
-function ReceiptItem({ applicationId, receipt }: { applicationId: string; receipt: ReceiptOut }) {
+function ReceiptItem({
+  applicationId,
+  receipt,
+  headingId,
+}: {
+  applicationId: string;
+  receipt: ReceiptOut;
+  headingId: string;
+}) {
   const queryClient = useQueryClient();
-  const [asking, setAsking] = useState(false);
+  const self = useRef<HTMLLIElement>(null);
+  const ask = useAskFirst();
   const remove = useDeleteReceipt({
     mutation: {
       onSettled: () =>
@@ -36,7 +46,7 @@ function ReceiptItem({ applicationId, receipt }: { applicationId: string; receip
     },
   });
   return (
-    <li className="flex flex-wrap items-center gap-x-3 gap-y-1">
+    <li ref={self} className="flex flex-wrap items-center gap-x-3 gap-y-1">
       <span>
         {kindText(receipt)} · {dateText(receipt.happened_at)}
       </span>
@@ -46,22 +56,37 @@ function ReceiptItem({ applicationId, receipt }: { applicationId: string; receip
       >
         Download
       </a>
-      {asking ? (
+      {ask.asking ? (
         <>
           <button
             type="button"
             disabled={remove.isPending}
-            onClick={() => remove.mutate({ applicationId, receiptId: receipt.id })}
+            onClick={() =>
+              remove.mutate(
+                { applicationId, receiptId: receipt.id },
+                {
+                  onSuccess: () =>
+                    focusAfterRemove(self.current, document.getElementById(headingId)),
+                },
+              )
+            }
+            onKeyDown={ask.keepOnEscape}
             className="font-medium text-danger underline"
           >
             Yes, delete
           </button>
-          <button type="button" onClick={() => setAsking(false)} className="underline">
+          <button
+            type="button"
+            ref={focusOnOpen}
+            onClick={ask.keep}
+            onKeyDown={ask.keepOnEscape}
+            className="underline"
+          >
             Keep it
           </button>
         </>
       ) : (
-        <button type="button" onClick={() => setAsking(true)} className="underline">
+        <button type="button" ref={ask.askRef} onClick={ask.ask} className="underline">
           Delete
         </button>
       )}
@@ -102,7 +127,7 @@ export function ProofSection({ applicationId }: { applicationId: string }) {
   const items = receipts.data?.items ?? [];
   return (
     <section aria-labelledby={id} className="flex flex-col gap-3 rounded-2xl bg-soft p-3">
-      <h3 id={id} className="font-semibold">
+      <h3 id={id} tabIndex={-1} className="font-semibold">
         Proof
       </h3>
       {receipts.isError ? (
@@ -114,15 +139,17 @@ export function ProofSection({ applicationId }: { applicationId: string }) {
       ) : (
         <ul aria-label="Proof kept" className="flex flex-col gap-1">
           {items.map((receipt) => (
-            <ReceiptItem key={receipt.id} applicationId={applicationId} receipt={receipt} />
+            <ReceiptItem
+              key={receipt.id}
+              applicationId={applicationId}
+              receipt={receipt}
+              headingId={id}
+            />
           ))}
         </ul>
       )}
       <div>
-        <SecondaryButton
-          disabled={posting.isPending}
-          onClick={() => posting.mutate({ applicationId })}
-        >
+        <SecondaryButton busy={posting.isPending} onClick={() => posting.mutate({ applicationId })}>
           Save the posting now
         </SecondaryButton>
       </div>
@@ -138,7 +165,7 @@ export function ProofSection({ applicationId }: { applicationId: string }) {
           />
         </label>
         <div>
-          <SecondaryButton type="submit" disabled={pasted.isPending}>
+          <SecondaryButton type="submit" busy={pasted.isPending}>
             Save confirmation
           </SecondaryButton>
         </div>
