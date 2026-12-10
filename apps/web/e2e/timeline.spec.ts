@@ -20,6 +20,7 @@ test("Ravi adds a note to the timeline once, then moves a quiet application to N
   const followUps = page.getByRole("region", { name: "Follow-ups (1)" });
   await expect(followUps.getByText(/Looks like no reply is coming/)).toBeVisible();
 
+  await page.getByRole("button", { name: "Table" }).click(); // rounds, history and bulk live in the table
   await page.getByRole("button", { name: "Timeline for Senior Data Engineer" }).click();
   const panel = page.getByRole("region", { name: "Timeline for Senior Data Engineer" });
   await expect(panel.getByText("Moved from Saved to Applied")).toBeVisible();

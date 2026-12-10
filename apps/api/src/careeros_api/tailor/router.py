@@ -5,7 +5,7 @@ approved as a document too."""
 from typing import Annotated, Any
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header, Query, Request, Response
+from fastapi import APIRouter, Depends, Form, Header, Query, Request, Response, UploadFile
 
 from careeros_api.identity import Principal, signed_in, signed_in_write
 from careeros_api.platform.errors import (
@@ -13,9 +13,11 @@ from careeros_api.platform.errors import (
     ErrorOut,
     IdempotencyKeyRequiredError,
     InvalidVersionError,
+    PayloadTooLargeError,
 )
 from careeros_api.platform.pagination import DEFAULT_LIMIT, MAX_LIMIT
-from careeros_api.tailor import service, versions
+from careeros_api.profile.resume_text import MAX_UPLOAD
+from careeros_api.tailor import service, vendor_copy, versions
 from careeros_api.tailor.schemas import (
     AiPauseIn,
     ChangeUpdateIn,
@@ -30,6 +32,7 @@ from careeros_api.tailor.schemas import (
     TaskOut,
     TaskStarted,
     UsageOut,
+    VendorResumeCheckOut,
     VersionListOut,
 )
 
@@ -224,6 +227,29 @@ async def unpin_resume_version(
 ) -> None:
     """204 also when it was not pinned for that."""
     await versions.unpin(request.app.state.pool, who, document_id, on)
+
+
+@router.post(
+    "/applications/{application_id}/vendor-resume-check",
+    operation_id="checkVendorResume",
+    responses={413: {"model": ErrorOut}, 415: {"model": ErrorOut}},
+)
+async def check_vendor_resume(
+    application_id: UUID,
+    file: UploadFile,
+    who: Writer,
+    request: Request,
+    version_id: Annotated[UUID | None, Form()] = None,
+) -> VendorResumeCheckOut:
+    """The vendor's copy of your resume (PDF or DOCX up to 10 MB), compared with `version_id`,
+    else with the newest version you sent or approved for this job: lines they added, dates and
+    titles they changed, jobs left out. Rules only; the file is read and forgotten, never stored.
+    422 when no version is given and none is linked."""
+    body = await file.read(MAX_UPLOAD + 1)
+    if len(body) > MAX_UPLOAD:
+        raise PayloadTooLargeError(limit=MAX_UPLOAD)
+    state = request.app.state
+    return await vendor_copy.check(state.pool, state.kek, who, application_id, body, version_id)
 
 
 @router.get("/jobs/{job_id}/resume-pins", operation_id="listJobResumePins")

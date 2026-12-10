@@ -1,6 +1,5 @@
 """Sorting job mail by rules: each label says why and quotes the words that decided it."""
 
-import time
 from collections import Counter
 from typing import Any, get_args
 
@@ -8,6 +7,7 @@ import pytest
 
 from careeros_api.mailrules import Category, Message, classify, visible_text, worth_reading
 from tests.mailrules.cases import CASES, message, named
+from tests.support.timing import best_cpu_seconds
 
 SORTING = CASES["sorting"]
 
@@ -106,10 +106,12 @@ def test_e2_first_look_skips_mail_whose_header_says_nothing_of_a_job(
 )
 def test_e2_hostile_subjects_are_fast(subject: str) -> None:
     m = Message(sender="a@v.example", subject=subject, text="W2 contract", automatic=True)
-    start = time.process_time()
-    classify(m)
-    worth_reading(m.sender, subject)
-    assert time.process_time() - start < 0.5
+
+    def read() -> None:
+        classify(m)
+        worth_reading(m.sender, subject)
+
+    assert best_cpu_seconds(read, limit=0.5) < 0.5
 
 
 def test_e2_a_vendor_subject_wins_over_interview_words_in_the_body() -> None:

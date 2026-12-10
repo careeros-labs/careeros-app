@@ -29,6 +29,8 @@ from careeros_api.applications import (
 )
 from careeros_api.identity import Principal, account_of
 from careeros_api.interviews import RoundIn, add_round
+from careeros_api.jobs.schemas import TextFact
+from careeros_api.jobs.service import pay_out, tax_terms_fact
 from careeros_api.mail import repo, signals
 from careeros_api.mail.reader import (
     Fetched,
@@ -41,6 +43,7 @@ from careeros_api.mail.reader import (
 from careeros_api.mail.replies import ReplyFacts, reply_draft
 from careeros_api.mail.repo import Scope
 from careeros_api.mail.schemas import (
+    DraftRtrHolder,
     InterviewProposalOut,
     MailDraftHint,
     MailDraftOut,
@@ -49,6 +52,7 @@ from careeros_api.mail.schemas import (
     MailMessageOut,
     MailMoveOut,
     MailSuggestionOut,
+    MailUnderstoodOut,
 )
 from careeros_api.mailjobs import MailJob
 from careeros_api.mailrules import ITEM_NAMES, InterviewProposal
@@ -70,6 +74,7 @@ from careeros_api.platform.errors import (
 from careeros_api.platform.pagination import read_cursor, write_cursor
 from careeros_api.profile import default_preferences
 from careeros_api.profile.schemas import Preferences
+from careeros_api.rtr import service as rtr_service
 from careeros_api.settings import Settings
 
 MAX_LINK_QUESTIONS = 3
@@ -251,9 +256,32 @@ async def draft(
             await default_preferences(conn, kek, who.workspace_id) or {}
         )
         _, name = await account_of(conn, who.user_id)
+        holders = await _rtr_holders(conn, who, job)
     found = reply_draft(replace(_reply_facts(row, mail, job, prefs, name), interested=interested))
     hints = [MailDraftHint(field=h.field, text=h.text) for h in found.hints]
-    return MailDraftOut(text=found.text, used=found.used, hints=hints)
+    return MailDraftOut(text=found.text, used=found.used, hints=hints, rtr_holders=holders)
+
+
+async def _rtr_holders(
+    conn: AsyncConnection, who: Principal, job: dict[str, Any] | None
+) -> list[DraftRtrHolder]:
+    """CO-RTR-02: the RTRs already given for the job this mail is about, shown before replying."""
+    if job is None:
+        return []
+    # A vendor mail's job holds the end client it names as its company; for an agency posting the
+    # likeness check reads the posting's own "End client:" line, so the company is only a hint.
+    found = await rtr_service.holders_for_job(
+        conn, who.workspace_id, job["id"], job["title"], job["company"]
+    )
+    return [
+        DraftRtrHolder(
+            vendor=r["vendor"],
+            end_client=r["end_client"],
+            signed_at=r["signed_at"],
+            sure=how == "block",
+        )
+        for r, how in found
+    ]
 
 
 def _reply_facts(
@@ -526,9 +554,26 @@ async def _outs(
             application=apps.get(r["application_id"]) if r["application_id"] else None,
             suggestions=by_mail.get(r["id"], []),
             moved=MailMoveOut.model_validate(moved[r["id"]]) if r["id"] in moved else None,
+            understood=_understood(r["vendor_facts"]),
         )
         for r in rows
     ]
+
+
+def _understood(facts: dict[str, Any] | None) -> MailUnderstoodOut | None:
+    if not facts:
+        return None
+    client = facts.get("company_as_given")
+    end_client = (
+        TextFact(value=client.get("value"), quote=client.get("quote"))
+        if isinstance(client, dict) and client.get("value")
+        else None
+    )
+    return MailUnderstoodOut(
+        tax_terms=tax_terms_fact(facts.get("tax_terms")),
+        pay=pay_out(facts.get("pay")),
+        end_client=end_client,
+    )
 
 
 def _scope(who: Principal) -> Scope:

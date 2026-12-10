@@ -2,7 +2,7 @@
 
 import re
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any, Literal, get_args
@@ -359,9 +359,15 @@ class JobFilters:
     hide_staffing: bool = False
     hide_ghost: bool = False
     hide_applied: bool = False  # the person's own applications past "saved"
+    # Minimum pay: hides only jobs whose STATED USD hourly/yearly pay is below it (2,080 h a year).
+    min_rate: Decimal | None = None
+    min_rate_unit: str = "hour"
     # CO-SRCH-05: the person's saved exclude list, read as "-company:x" and "-word" would be.
     exclude_companies: tuple[str, ...] = ()
     exclude_words: tuple[str, ...] = ()
+    # hide_not_open is read by the service, which turns it into exclude_ids (jobs to leave out).
+    hide_not_open: bool = False
+    exclude_ids: tuple[UUID, ...] = ()
 
 
 def _contains(text: str) -> str:
@@ -477,15 +483,62 @@ def _where(filters: JobFilters) -> tuple[sql.Composable, list[object]]:
 STAFFING_KINDS = ["staffing_agency", "prime_vendor", "implementation_partner", "consulting"]
 
 
+def _below_floor(filters: JobFilters, rate: Decimal) -> tuple[sql.Composable, list[object]]:
+    """True when the job states USD pay per hour or year whose top figure is under the floor.
+    No pay, another currency or another period gives null: such a job is never "low pay"."""
+    pay = sql.SQL("f.facts->'pay'->'value'")
+
+    def figure(key: str) -> sql.Composable:  # a figure that is not a plain number reads as none
+        return sql.SQL(
+            "CASE WHEN {p}->>{k} ~ '^[0-9]+([.][0-9]+)?$' THEN ({p}->>{k})::numeric END"
+        ).format(p=pay, k=sql.Literal(key))
+
+    top = sql.SQL("greatest({}, {})").format(figure("max"), figure("min"))
+    yearly = sql.SQL("CASE {p}->>'period' WHEN 'hour' THEN 2080 ELSE 1 END").format(p=pay)
+    cond = sql.SQL(
+        "CASE WHEN {p}->>'currency' = 'USD' AND {p}->>'period' IN ('hour', 'year')"
+        " THEN {top} * {yearly} < %s END"
+    ).format(p=pay, top=top, yearly=yearly)
+    floor = rate * (2080 if filters.min_rate_unit == "hour" else 1)
+    return cond, [floor]
+
+
+async def count_below_floor(conn: AsyncConnection, filters: JobFilters) -> int:
+    """How many of the newest COUNT_CAP jobs the other filters keep that the minimum pay hides."""
+    if filters.min_rate is None:
+        return 0
+    where, params = _where(replace(filters, min_rate=None))
+    below, below_params = _below_floor(filters, filters.min_rate)
+    # Only within the newest COUNT_CAP matches, like the quality sort: a jsonb filter has no index.
+    newest = _newest(where, sql.Literal(COUNT_CAP))
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(
+            sql.SQL(
+                "SELECT count(*) AS n {frm} WHERE j.id = ANY(ARRAY(SELECT id FROM ({newest}) n))"
+                " AND coalesce({below}, false)"
+            ).format(frm=sql.SQL(_SEARCH_FROM), newest=newest, below=below),
+            [*params, *below_params],
+        )
+        row = await cur.fetchone()
+    return int(row["n"]) if row else 0
+
+
 def _chips(filters: JobFilters) -> tuple[list[sql.Composable], list[object]]:
     parts: list[sql.Composable] = []
     params: list[object] = []
     if filters.sponsors_visa:
         parts.append(sql.SQL("f.facts->'sponsorship'->>'value' = 'offered'"))
+    if filters.min_rate is not None:
+        below, below_params = _below_floor(filters, filters.min_rate)
+        parts.append(sql.SQL("NOT coalesce({}, false)").format(below))
+        params += below_params
     if filters.no_citizenship_required:
         # CO-LEGAL-02: leaves out only jobs that say US citizens only. "Citizen or green card"
         # and "US person" jobs stay: a green card holder or a US person may take them.
         parts.append(sql.SQL("coalesce(f.facts->'citizenship'->>'value', 'unknown') <> 'usc'"))
+    if filters.exclude_ids:
+        parts.append(sql.SQL("j.id <> ALL(%s)"))
+        params.append(list(filters.exclude_ids))
     if filters.hide_staffing:
         parts.append(sql.SQL("coalesce(f.facts->'poster_kind'->>'value', '') <> ALL(%s)"))
         params.append(STAFFING_KINDS)
@@ -557,8 +610,13 @@ def _quality_sql() -> sql.Composable:
         " THEN 0 ELSE {no_pay} END"
         " + CASE WHEN (jsonb_typeof({places}) = 'array' AND {places} <> '[]')"
         " OR s.facts->'workplace'->>'value' = ANY({workplaces}) THEN 0 ELSE {no_place} END"
-        " + CASE WHEN s.company_id IS NOT NULL"
-        " AND s.facts->'poster_kind'->>'value' = ANY({middle}) THEN {middle_poster} ELSE 0 END"
+        " + CASE WHEN coalesce((s.from_mail->>'vendors')::int, 0) > 0"
+        " AND NOT (s.company_id IS NOT NULL AND s.facts->'poster_kind'->>'value' = 'prime_vendor')"
+        " THEN {two_layers}"
+        " WHEN s.company_id IS NOT NULL AND s.facts->'poster_kind'->>'value' = ANY({one_kinds})"
+        " THEN {one_layer}"
+        " WHEN s.company_id IS NOT NULL AND s.facts->'poster_kind'->>'value' = ANY({two_kinds})"
+        " THEN {two_layers} ELSE 0 END"
         " + CASE WHEN s.requisition_id IS NOT NULL AND s.copies >= {many} THEN {copies} ELSE 0 END"
         " + CASE WHEN s.description_words < {short_words} THEN {short} ELSE 0 END)"
     ).format(
@@ -577,8 +635,10 @@ def _quality_sql() -> sql.Composable:
         no_pay=w.NO_PAY,
         workplaces=sql.Literal(list(get_args(Workplace))),
         no_place=w.NO_PLACE,
-        middle=sql.Literal(w.MIDDLE_KINDS),
-        middle_poster=w.MIDDLE_POSTER,
+        one_kinds=sql.Literal(w.ONE_LAYER_KINDS),
+        two_kinds=sql.Literal(w.TWO_LAYER_KINDS),
+        one_layer=w.ONE_LAYER,
+        two_layers=w.TWO_LAYERS,
         many=w.MANY_COPIES,
         copies=w.COPIES,
         short_words=w.SHORT_WORDS,
@@ -660,6 +720,25 @@ async def search_jobs(
         )
         total = await cur.fetchone()
     return rows, int(total["n"]) if total else 0
+
+
+AUTH_FACTS = ("citizenship", "sponsorship", "clearance", "export_control", "tax_terms")
+
+
+async def eligibility_facts(
+    conn: AsyncConnection, filters: JobFilters
+) -> list[tuple[UUID, dict[str, Any]]]:
+    """Only the facts eligibility reads, for the newest COUNT_CAP matches (never more rows)."""
+    where, params = _where(filters)
+    keys = (*AUTH_FACTS, "employment_type")
+    pairs = sql.SQL(", ").join(sql.SQL("'{0}', f.facts->'{0}'").format(sql.SQL(k)) for k in keys)
+    query = sql.SQL(
+        "SELECT j.id, jsonb_build_object({pairs}) {frm}"
+        " WHERE j.id = ANY(ARRAY(SELECT id FROM ({newest}) n))"
+    ).format(pairs=pairs, frm=sql.SQL(_SEARCH_FROM), newest=_newest(where, sql.Literal(COUNT_CAP)))
+    async with conn.cursor() as cur:
+        await cur.execute(query, params)
+        return [(row[0], row[1]) for row in await cur.fetchall()]
 
 
 async def fresh_jobs(

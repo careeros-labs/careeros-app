@@ -16,6 +16,7 @@ test("Ravi moves two applications at once, undoes it, tags one and saves the vie
     await expect(page.getByRole("link", { name: "Open in Applications" })).toBeVisible();
   }
   await page.getByRole("link", { name: "Open in Applications" }).click();
+  await page.getByRole("button", { name: "Table" }).click(); // rounds, history and bulk live in the table
 
   await page.getByRole("checkbox", { name: "Select all shown" }).check();
   await expect(page.getByText("2 selected")).toBeVisible();
@@ -44,7 +45,7 @@ test("Ravi moves two applications at once, undoes it, tags one and saves the vie
 
   // A reload would forget the mock's saved rows, so the filter is cleared on the page.
   await page.getByRole("button", { name: "Remove the filter: tag referral" }).click();
-  await expect(page).toHaveURL("/applications");
+  await expect(page).toHaveURL("/applications?view=table");
   await page.getByRole("combobox", { name: "Saved view" }).selectOption({ label: "Referrals" });
-  await expect(page).toHaveURL("/applications?tag=referral");
+  await expect(page).toHaveURL("/applications?view=table&tag=referral");
 });

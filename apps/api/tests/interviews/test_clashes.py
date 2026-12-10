@@ -143,23 +143,31 @@ async def test_h7_a_teammates_round_in_the_same_workspace_never_clashes(
         mine = add(ravi, app["id"], starts_at="2028-10-12T15:00:00Z", ends_at=None)
         later = {"starts_at": "2028-10-12T15:30:00Z", "ends_at": None}
         control = add(ravi, app["id"], round_type="other", **later)
-    # As the database admin: Meera's round in Ravi's workspace, inside Ravi's round.
+    # As the database admin: Meera in Ravi's workspace, with her own application for the same job
+    # and a round of hers inside Ravi's round (a round sits under its own person's application).
     with psycopg.connect(admin_db) as conn:
+        theirs = conn.execute(
+            "INSERT INTO applications (workspace_id, user_id, job_id)"
+            " SELECT workspace_id, %s, job_id FROM applications WHERE id = %s RETURNING id",
+            (world.meera.user_id, app["id"]),
+        ).fetchone()
+        assert theirs is not None
         row = conn.execute(
             "INSERT INTO interview_rounds (workspace_id, user_id, application_id, round_type,"
             " starts_at, other_tz, private_enc) VALUES (%s, %s, %s, 'other',"
             " '2028-10-12T15:15:00Z', 'UTC', '') RETURNING id",
-            (world.ravi.workspace_id, world.meera.user_id, app["id"]),
+            (world.ravi.workspace_id, world.meera.user_id, theirs[0]),
         ).fetchone()
     assert row is not None
     try:
         with signed_in_client("ravi@example.com") as ravi:
             mine_now = read(ravi, mine["id"])
     finally:
-        # The API never makes such a row (Meera's round on Ravi's application), so other tests
-        # that open Ravi's rounds must not meet it.
+        # The API never makes such rows (Meera inside Ravi's workspace), so other tests that open
+        # Ravi's rounds must not meet them.
         with psycopg.connect(admin_db) as conn:
             conn.execute("DELETE FROM interview_rounds WHERE id = %s", (row[0],))
+            conn.execute("DELETE FROM applications WHERE id = %s", (theirs[0],))
     assert clash_ids(mine_now) == [control["id"]]  # never Meera's
 
 
