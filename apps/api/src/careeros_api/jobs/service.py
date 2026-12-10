@@ -92,6 +92,7 @@ async def search(
                 return JobSearchOut(items=[], next_cursor=None, approx_total=0)
             filters = replace(filters, seen_after=seen)
         rows, total = await repo.search_jobs(conn, filters, after, limit + 1, sort)
+        hidden = await repo.count_below_floor(conn, filters) if after is None else 0
         page = rows[:limit]
         if after is None and page:
             await activity.jobs_shown(conn, "search", [row["id"] for row in page])
@@ -102,6 +103,7 @@ async def search(
         items=[job_card(row, mine.get(row["id"]), prefs) for row in page],
         next_cursor=_next_cursor(page) if more else None,
         approx_total=total,
+        hidden_below_floor=hidden,
     )
 
 
