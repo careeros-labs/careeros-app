@@ -20,14 +20,16 @@ _COLUMNS = sql.SQL(
     # A captured job has no shared company; it shows the name its page gave.
     " coalesce(c.name, f.facts->'company_as_given'->>'value') AS company_name,"
     " f.facts->'workplace'->>'value' AS job_workplace,"
-    # The newest move into a closed stage, when a mail made it and that mail is still kept: its
+    # The newest move into a closed stage, when a mail made it and that mail is still kept (a
+    # mail_id that is not a uuid matches nothing, never an error for the whole list): its
     # sender and date are joined at read time, never copied. A later move by the person, or
     # deleting the mail, makes it null.
     " (SELECT CASE WHEN e.actor = 'system' AND m.id IS NOT NULL THEN jsonb_build_object("
     "   'category', e.data->>'category', 'from_address', m.from_address,"
     "   'received_at', m.received_at) END"
     "  FROM application_events e LEFT JOIN mail_messages m"
-    "  ON m.workspace_id = e.workspace_id AND m.id = (e.data->>'mail_id')::uuid"
+    "  ON m.workspace_id = e.workspace_id AND m.id = CASE"
+    "   WHEN e.data->>'mail_id' ~ '^[0-9a-f-]{36}$' THEN (e.data->>'mail_id')::uuid END"
     "  WHERE e.workspace_id = a.workspace_id AND e.application_id = a.id"
     "  AND e.to_stage = a.stage AND a.stage IN ('accepted', 'rejected', 'withdrawn', 'ghosted')"
     "  ORDER BY e.at DESC, e.id DESC LIMIT 1) AS closed_by_mail"
@@ -379,7 +381,8 @@ async def timeline(
             "SELECT e.id, e.type, e.at, e.actor, e.from_stage, e.to_stage, e.note_enc, e.data,"
             " m.from_address AS mail_from, m.received_at AS mail_at FROM application_events e"
             " LEFT JOIN mail_messages m ON e.actor = 'system' AND m.workspace_id = e.workspace_id"
-            " AND m.id = (e.data->>'mail_id')::uuid"
+            " AND m.id = CASE WHEN e.data->>'mail_id' ~ '^[0-9a-f-]{36}$'"
+            " THEN (e.data->>'mail_id')::uuid END"
             " WHERE e.workspace_id = %s AND e.application_id = %s ORDER BY e.at DESC, e.id DESC",
             (workspace_id, application_id),
         )

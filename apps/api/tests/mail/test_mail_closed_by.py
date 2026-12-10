@@ -3,12 +3,14 @@ was, so the list can say "Not selected · by mail from X on Dec 8" instead of a 
 Only while the newest move into the stage is that mail's; a later move by the person wins."""
 
 from datetime import datetime
+from uuid import uuid7
 
 import psycopg
 import pytest
+from psycopg.types.json import Jsonb
 from psycopg_pool import AsyncConnectionPool
 
-from tests.conftest import Person
+from tests.conftest import Person, World
 from tests.mail.test_mail_auto_move import (
     LEVER,
     auto_off_after,  # noqa: F401 (fixture)
@@ -29,6 +31,7 @@ from tests.mail.test_mail_inbox import (
 )
 from tests.mail.test_mail_sync import FakeGmail, run_sync
 from tests.support.client import signed_in_client
+from tests.support.jobs import seed
 
 pytestmark = pytest.mark.anyio
 
@@ -102,3 +105,32 @@ def _closing_mail(admin_db: str, application_id: str) -> str:
         ).fetchone()
     assert row is not None
     return str(row[0])
+
+
+async def test_f3_a_bad_mail_id_in_an_event_never_breaks_the_list(
+    ingest_pool: AsyncConnectionPool, admin_db: str, world: World
+) -> None:
+    marker = await seed(ingest_pool)
+    with signed_in_client("ravi@example.com") as client:
+        job = client.get("/api/v1/jobs/search", params={"q": marker}).json()["items"][0]
+        app = client.post("/api/v1/applications", json={"job_id": job["id"]}).json()
+        closed = move(client, app, "rejected")
+        with psycopg.connect(admin_db, autocommit=True) as conn:
+            # A kept mail, so the join really compares ids instead of finding nothing to read.
+            conn.execute(
+                "INSERT INTO mail_messages (workspace_id, user_id, provider_id, from_address,"
+                " subject, received_at) SELECT workspace_id, user_id, %s, 'hr@example.com',"
+                " 'Update', now() FROM applications WHERE id = %s",
+                (uuid7().hex, closed["id"]),
+            )
+            conn.execute(
+                "INSERT INTO application_events (workspace_id, application_id, actor, type,"
+                " from_stage, to_stage, data, at) SELECT workspace_id, id, 'system',"
+                " 'stage_changed', 'rejected', 'rejected', %s, now() + interval '1 second'"
+                " FROM applications WHERE id = %s",
+                (Jsonb({"mail_id": "not-a-uuid", "category": "rejection"}), closed["id"]),
+            )
+        listed = client.get("/api/v1/applications?stage=rejected")
+    assert listed.status_code == 200, listed.text
+    row = next(a for a in listed.json()["items"] if a["id"] == closed["id"])
+    assert row["closed_by_mail"] is None
