@@ -190,3 +190,62 @@ def test_a_teammate_may_hold_the_same_mail_id_from_the_provider(team: Team) -> N
     )
     _hold(team, team.sam, sql)
     _hold(team, team.asha, sql)
+
+
+def test_the_migration_stops_on_an_existing_row_under_another_persons_parent(admin_db: str) -> None:
+    """The migration role sees no rows under FORCE row security, so the check must switch it off."""
+    from alembic import command
+    from alembic.config import Config
+    from psycopg import sql
+    from psycopg.conninfo import make_conninfo
+
+    from tests.conftest import ADMIN_URL, API_DIR, TEST_DB
+
+    db = f"{TEST_DB}_mig"
+    cfg = Config(str(API_DIR / "alembic.ini"))
+    with psycopg.connect(ADMIN_URL, autocommit=True) as c:
+        c.execute(sql.SQL("CREATE DATABASE {} OWNER careeros_owner").format(sql.Identifier(db)))
+    try:
+        import os
+
+        os.environ["CAREEROS_MIGRATE_DATABASE_URL"] = make_conninfo(
+            ADMIN_URL, user="careeros_migrator", password="", dbname=db
+        )
+        from careeros_api.settings import get_settings
+
+        get_settings.cache_clear()
+        command.upgrade(cfg, "0143")
+        url = make_conninfo(ADMIN_URL, dbname=db)
+        forced = "SELECT relname FROM pg_class WHERE relforcerowsecurity ORDER BY 1"
+        with psycopg.connect(url, autocommit=True) as c:
+            before = c.execute(forced).fetchall()
+            ws = _insert(c, "INSERT INTO workspaces (kind, name) VALUES ('personal', 'T')")
+            a, b = (
+                _insert(c, "INSERT INTO users (email, name) VALUES (%s, 'x')", f"{n}@example.com")
+                for n in ("a", "b")
+            )
+            contract = _insert(
+                c,
+                "INSERT INTO contracts (workspace_id, user_id, rate_history) VALUES (%s, %s, '[]')",
+                ws,
+                a,
+            )
+            c.execute(
+                "INSERT INTO timesheets (workspace_id, user_id, contract_id, week_start, hours)"
+                " VALUES (%s, %s, %s, '2026-01-05', 8)",
+                (ws, b, contract),
+            )
+        with pytest.raises(Exception, match="point at another person"):
+            command.upgrade(cfg, "head")
+        with psycopg.connect(url, autocommit=True) as c:
+            c.execute("DELETE FROM timesheets")
+        command.upgrade(cfg, "head")
+        with psycopg.connect(url, autocommit=True) as c:
+            assert c.execute(forced).fetchall() == before
+    finally:
+        os.environ["CAREEROS_MIGRATE_DATABASE_URL"] = make_conninfo(
+            ADMIN_URL, user="careeros_migrator", password="", dbname=TEST_DB
+        )
+        get_settings.cache_clear()
+        with psycopg.connect(ADMIN_URL, autocommit=True) as c:
+            c.execute(sql.SQL("DROP DATABASE IF EXISTS {} WITH (FORCE)").format(sql.Identifier(db)))
