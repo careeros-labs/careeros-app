@@ -58,11 +58,13 @@ const and = new Intl.ListFormat("en", { type: "conjunction" });
 // How the mail rules did on made-up test mail written without seeing them (CO-MAIL-15), in plain
 // words: counts only for the categories with enough proof to move a stage on their own.
 function accuracyText({ mails, categories }: MailAccuracyOut): string[] {
+  const none = "Not enough proof yet, so every stage change asks you first.";
+  if (!mails) return [none]; // the blind test mail is not written yet
   const name = (c: MailCategoryAccuracy) => TESTED_NAMES[c.category] ?? c.category;
   const tested = `Tested on ${mails} made-up mails written without seeing the rules`;
   const proven = categories.filter((c) => c.moves_on_its_own);
   if (!proven.length) {
-    return [`${tested}. Not enough proof yet, so every stage change asks you first.`];
+    return [`${tested}. ${none}`];
   }
   const caught = proven.map((c) => `${c.caught} of ${c.mails} ${name(c)}`);
   const wrong = proven.filter((c) => c.wrong > 0).map((c) => `${c.wrong} for ${name(c)}`);

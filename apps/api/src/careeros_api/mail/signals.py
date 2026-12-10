@@ -64,11 +64,20 @@ SURE_MOVES: dict[str, ApplicationStage] = {
     "offer": "offer",
     "rejection": "rejected",
 }
-# ...and only a category with enough proof on made-up mail written without reading the rules
-# (tests/mailrules/unseen_mail.json, `make mail-accuracy-unseen`): the Wilson 95% lower bound of
-# "named right / named" must reach this. A wrong rejection hides a live job, so it needs more.
-ACCURACY_FILE = Path(__file__).resolve().parents[3] / "rules" / "mail_accuracy_unseen.json"
-ACCURACY: dict[str, Any] = json.loads(ACCURACY_FILE.read_text())
+# ...and only a category with enough proof on made-up mail written without reading the rules,
+# and never used to fix them (tests/mailrules/blind3_mail.json, `make mail-accuracy-gate`): the
+# Wilson 95% lower bound of "named right / named" must reach this. A wrong rejection hides a live
+# job, so it needs more. The earlier sets shaped the rules, so they are reports only.
+ACCURACY_FILE = Path(__file__).resolve().parents[3] / "rules" / "mail_accuracy_gate.json"
+
+
+def load_accuracy(path: Path) -> dict[str, Any]:
+    """The gate's results; no file or an empty one proves nothing, so nothing moves."""
+    text = path.read_text() if path.exists() else ""
+    return json.loads(text) if text.strip() else {"mails": 0, "categories": {}}
+
+
+ACCURACY: dict[str, Any] = load_accuracy(ACCURACY_FILE)
 SURE_BOUND = {"confirmation": 0.80, "interview": 0.80, "offer": 0.80, "rejection": 0.90}
 # Even with it on, a rejection asks until the person has confirmed this many rejection
 # suggestions since they last undid an automatic rejection or dismissed a rejection
