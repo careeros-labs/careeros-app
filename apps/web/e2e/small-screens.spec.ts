@@ -119,3 +119,24 @@ test("table boxes scroll by keyboard only when they need to", async ({ page }) =
   await expectTabStopsOnlyWhereTablesScroll(page);
   await checkPage(page);
 });
+
+// F3.1: the first job mail within 250 px of the top on a 390 px phone (at most 194 px below the
+// bar, no sideways scroll), and the kind chips 44 px tall.
+test("Inbox: the first job mail starts within 250 px on a phone", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("careeros.mock.mail", "1"));
+  await skipWelcome(page);
+  await page.goto("/inbox");
+  const first = page.getByRole("region", { name: "Vendor requirements" }).getByRole("listitem");
+  await expect(first.first()).toBeVisible();
+  if ((page.viewportSize()?.width ?? 0) < 768) {
+    const top = (await first.first().boundingBox())?.y ?? Infinity;
+    const bar = await page.getByRole("banner").boundingBox();
+    expect(top).toBeLessThan(250);
+    expect(top - ((bar?.y ?? 0) + (bar?.height ?? 0))).toBeLessThanOrEqual(194);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  }
+  for (const chip of await page.getByRole("group", { name: "Show" }).getByRole("button").all()) {
+    expect((await chip.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+  }
+  await checkPage(page);
+});
