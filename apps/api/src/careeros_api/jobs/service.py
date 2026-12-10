@@ -135,7 +135,7 @@ async def get(pool: AsyncConnectionPool, kek: Kek, who: Principal, job_id: UUID)
             raise NotFoundError
         card = job_card(row, mine.get(job_id), prefs)
         names = non_solicit.job_names(card, row["raw_text"])
-        radar = await non_solicit.notes(conn, who.workspace_id, who.user_id, names)
+        radar = await non_solicit.notes(conn, who.workspace_id, who.user_id, job_id, names)
     return JobDetail(
         **card.model_dump(),
         description=row["raw_text"],

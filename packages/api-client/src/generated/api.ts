@@ -3130,7 +3130,7 @@ export interface JobDetail {
   level: LevelFact;
   locations: string[];
   my_application: MyApplication | null;
-  /** Your own contracts with a non-solicit whose client this job names (same name once suffixes and punctuation are dropped; a partial name never counts). No length is saved, so none is given. */
+  /** Your own contracts with a non-solicit whose client this job names (same name once suffixes and punctuation are dropped; a partial name never counts). Leaves out a contract not started yet and the one this job led to. No length is saved, so none is given. */
   non_solicit?: NonSolicitNoteOut[];
   passed?: PassedOut | null;
   pay: PayOut | null;

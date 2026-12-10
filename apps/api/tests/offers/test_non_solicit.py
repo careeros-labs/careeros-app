@@ -2,6 +2,7 @@
 non-solicit marked "in the contract" carries a calm note on its detail. Never a block, never a
 length we did not read, never another person's contract."""
 
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 from uuid import uuid7
 
@@ -24,19 +25,29 @@ def someone(name: str) -> str:
     return f"{name}-{uuid7().hex[-10:]}@example.com"
 
 
-def contract(client: TestClient, end_client: str, non_solicit: str = "in_contract") -> Any:
-    offer = client.post(
+def contract(
+    client: TestClient,
+    end_client: str,
+    non_solicit: str = "in_contract",
+    start: date = date(2025, 3, 3),
+    **offer: Any,
+) -> Any:
+    made_offer = client.post(
         "/api/v1/offers",
         json={
             "tax_term": "c2c",
             "rate_amount": "85",
             "end_client": end_client,
             "vendor_chain": ["Apex Staffing", "Blue Talent"],
-        },
+        }
+        | offer,
     ).json()
     made = client.post(
-        f"/api/v1/offers/{offer['id']}/accept",
-        json={"start_date": "2025-03-03", "end_date": "2026-03-03"},
+        f"/api/v1/offers/{made_offer['id']}/accept",
+        json={
+            "start_date": start.isoformat(),
+            "end_date": (start + timedelta(days=365)).isoformat(),
+        },
         headers={"Idempotency-Key": str(uuid7())},
     )
     assert made.status_code == 201, made.text
@@ -47,10 +58,13 @@ def contract(client: TestClient, end_client: str, non_solicit: str = "in_contrac
     return made.json()
 
 
-def notes(client: TestClient, marker: str, title: str) -> Any:
+def job_id(client: TestClient, marker: str, title: str) -> str:
     found = client.get("/api/v1/jobs/search", params={"q": marker}).json()["items"]
-    job_id = next(j["id"] for j in found if j["title"].startswith(title))
-    detail = client.get(f"/api/v1/jobs/{job_id}")
+    return str(next(j["id"] for j in found if j["title"].startswith(title)))
+
+
+def notes(client: TestClient, marker: str, title: str) -> Any:
+    detail = client.get(f"/api/v1/jobs/{job_id(client, marker, title)}")
     assert detail.status_code == 200, detail.text
     return detail.json()["non_solicit"]
 
@@ -104,6 +118,31 @@ async def test_co_ofr_05_another_client_or_a_near_miss_name_shows_nothing(
         contract(client, "Example Health")  # only part of "Example Health <marker>"
         contract(client, f"Example Health {marker} Labs")
         assert notes(client, marker, "React Engineer") == []
+
+
+async def test_co_ofr_05_a_contract_that_has_not_started_shows_nothing(
+    ingest_pool: AsyncConnectionPool, world: World
+) -> None:
+    marker = await seed(ingest_pool)
+    later = datetime.now(UTC).date() + timedelta(days=30)  # relative: never turns into the past
+    with signed_in_client(someone("meera")) as client:
+        contract(client, f"Example Health {marker}", start=later)
+        assert notes(client, marker, "React Engineer") == []
+
+
+async def test_co_ofr_05_the_job_the_contract_came_from_shows_nothing(
+    ingest_pool: AsyncConnectionPool, world: World
+) -> None:
+    marker = await seed(ingest_pool)
+    with signed_in_client(someone("ravi")) as client:
+        own = job_id(client, marker, "React Engineer")
+        app = client.post("/api/v1/applications", json={"job_id": own})
+        assert app.status_code == 201, app.text
+        mine = contract(client, f"Example Health {marker}", application_id=app.json()["id"])
+        on_own = notes(client, marker, "React Engineer")
+        on_other = notes(client, marker, "Data Analyst")
+    assert on_own == []
+    assert [n["contract_id"] for n in on_other] == [mine["id"]]
 
 
 async def test_h7_a_teammates_contract_never_shows(
