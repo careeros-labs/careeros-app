@@ -133,6 +133,40 @@ async def record_ok(
     )
 
 
+async def pages_without_job(
+    conn: AsyncConnection, board_id: UUID, checked_since: datetime
+) -> frozenset[str]:
+    """The board's pages that held no job when read at or after checked_since."""
+    cur = await conn.execute(
+        "SELECT url FROM board_pages_without_job WHERE board_id = %s AND checked_at >= %s",
+        (board_id, checked_since),
+    )
+    return frozenset(row[0] for row in await cur.fetchall())
+
+
+async def remember_pages_without_job(
+    conn: AsyncConnection,
+    board_id: UUID,
+    urls: tuple[str, ...],
+    now: datetime,
+    forget_before: datetime,
+) -> None:
+    """Notes pages that held no job now, and drops notes too old to matter (pages that left the
+    sitemap, or that hold a job by now)."""
+    await conn.execute(
+        "DELETE FROM board_pages_without_job WHERE board_id = %s AND checked_at < %s",
+        (board_id, forget_before),
+    )
+    if urls:
+        async with conn.cursor() as cur:
+            await cur.executemany(
+                "INSERT INTO board_pages_without_job (board_id, url, checked_at)"
+                " VALUES (%s, %s, %s)"
+                " ON CONFLICT (board_id, url) DO UPDATE SET checked_at = EXCLUDED.checked_at",
+                [(board_id, url, now) for url in urls],
+            )
+
+
 async def keep_etag(
     conn: AsyncConnection, board_id: UUID, etag: str | None, read_at: datetime
 ) -> None:
