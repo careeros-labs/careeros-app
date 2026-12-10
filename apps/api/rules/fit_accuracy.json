@@ -58,12 +58,10 @@
  ],
  "held_out": {
   "pairs": 60,
-  "agreed": 43,
-  "agreement": 0.717,
+  "agreed": 44,
+  "agreement": 0.733,
   "traps": 12,
-  "traps_above_low": [
-   "nadia-07"
-  ],
+  "traps_above_low": [],
   "band_order_holds": true,
   "labels": {
    "excellent": {
@@ -83,23 +81,22 @@
    "fair": {
     "pairs": 11,
     "agreed": 9,
-    "called": 16,
+    "called": 15,
     "near": 2,
     "mean_score": 75.1
    },
    "low": {
     "pairs": 20,
-    "agreed": 17,
-    "called": 17,
-    "near": 3,
-    "mean_score": 46.0
+    "agreed": 18,
+    "called": 18,
+    "near": 2,
+    "mean_score": 44.5
    }
   },
   "misses": [
    "nadia-01: want excellent, got good (94)",
    "nadia-02: want good, got fair (83)",
    "nadia-04: want good, got fair (81)",
-   "nadia-07: want low, got fair (69)",
    "nadia-10: want excellent, got good (90)",
    "omar-01: want excellent, got good (92)",
    "omar-06: want fair, got good (88)",
