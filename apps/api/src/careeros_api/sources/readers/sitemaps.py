@@ -9,6 +9,7 @@ import html
 import re
 import zlib
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from urllib.parse import urlsplit
 from urllib.robotparser import RobotFileParser
 
@@ -22,6 +23,10 @@ MAX_ROBOTS_LINES = 2_000
 # Each pattern looks at one tag at a time, so a file is read in linear time.
 _ROOT = re.compile(rb"<(urlset|sitemapindex)\b", re.I)
 _LOC = re.compile(rb"<loc>\s*([^<]{1,2000}?)\s*</loc>", re.I)
+# One page's entry in order: its address, its last change, the end of the entry.
+_ENTRY = re.compile(
+    rb"<loc>\s*([^<]{1,2000}?)\s*</loc>|<lastmod>\s*([^<]{1,40}?)\s*</lastmod>|</url>", re.I
+)
 
 
 @dataclass(frozen=True)
@@ -85,6 +90,37 @@ def parse_sitemap(body: bytes, site: str) -> tuple[tuple[str, ...], tuple[str, .
             found.append(url)
     unique = tuple(dict.fromkeys(found))
     return ((), unique) if roots == {b"sitemapindex"} else (unique, ())
+
+
+def parse_lastmods(body: bytes, site: str) -> dict[str, datetime]:
+    """When each page last changed, as the site says (<lastmod>), for pages on the site. A page
+    without one, or with one that is not a W3C date, is left out; a date alone is midnight UTC."""
+    roots = {found[1].lower() for found in _ROOT.finditer(body)}
+    if roots != {b"urlset"}:
+        return {}
+    found: dict[str, datetime] = {}
+    page: str | None = None
+    for entry in _ENTRY.finditer(body):
+        if len(found) >= MAX_LOCATIONS:
+            break
+        if entry[1] is not None:
+            url = html.unescape(entry[1].decode("utf-8", errors="replace")).strip()
+            page = url if _on_site(url, site) else None
+        elif entry[2] is not None and page is not None:
+            when = _moment(entry[2])
+            if when is not None:
+                found[page] = when
+        else:
+            page = None
+    return found
+
+
+def _moment(text: bytes) -> datetime | None:
+    try:
+        when = datetime.fromisoformat(text.decode("ascii"))
+    except UnicodeDecodeError, ValueError:
+        return None
+    return when.replace(tzinfo=UTC) if when.tzinfo is None else when.astimezone(UTC)
 
 
 def _on_site(url: str, site: str) -> bool:
