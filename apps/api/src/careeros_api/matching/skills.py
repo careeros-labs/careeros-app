@@ -23,18 +23,23 @@ def mentions(skill: str, text: str) -> bool:
     return written(skill, text) is not None
 
 
-def written(skill: str, text: str) -> str | None:
-    """The words in `text` that name the skill, as written there ("Postgres" for PostgreSQL)."""
+def written(skill: str, text: str, first_ok: bool = False) -> str | None:
+    """The words in `text` that name the skill, as written there ("Postgres" for PostgreSQL).
+    first_ok: a resume's skill lines start with "Go, Python"; a posting's "Go" there is the verb."""
     exact, other = _patterns(skill)
     found = other.search(text)
-    return found.group(0) if found else next((w for w in exact if exact_word(w, text)), None)
+    if found:
+        return found.group(0)
+    return next((w for w in exact if exact_word(w, text, first_ok)), None)
 
 
-def exact_word(word: str, text: str) -> bool:
+def exact_word(word: str, text: str, first_ok: bool = False) -> bool:
     """Short skills (Go, R, C) must appear with their own capitals as a whole word, never inside
     "R&D", "C-level" or "C++", and never first in a sentence or line, where "Go" is the verb."""
     pattern = rf"(?<!{_JOINED}){re.escape(word)}(?!{_JOINED})"
-    return any(not _starts_sentence(text, m.start()) for m in re.finditer(pattern, text))
+    return any(
+        first_ok or not _starts_sentence(text, m.start()) for m in re.finditer(pattern, text)
+    )
 
 
 def _starts_sentence(text: str, at: int) -> bool:

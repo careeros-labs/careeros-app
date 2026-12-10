@@ -27,7 +27,7 @@ def check(lines: list[str], priorities: list[JobPriority]) -> KeywordCheckOut:
             proof=p.proof,
             stories=p.stories,
             status="shown"
-            if written(p.name, text)
+            if written(p.name, text, first_ok=True)
             else "missing_with_evidence"
             if p.proof in ("proven", "mentioned")
             else "missing",
@@ -36,10 +36,10 @@ def check(lines: list[str], priorities: list[JobPriority]) -> KeywordCheckOut:
         if p.kind == "skill"
     ]
     counts = {need: _count(items, need) for need in ("must", "listed", "nice")}
-    base = [i for i in items if i.need != "nice"] or items
+    base = [i for i in items if i.need != "nice"]
     score = round(100 * sum(i.status == "shown" for i in base) / len(base)) if base else None
     return KeywordCheckOut(
-        label=_label(counts["must"], counts["listed"], score),
+        label=_label(counts, score),
         coverage_score=score,
         must=counts["must"],
         listed=counts["listed"],
@@ -55,17 +55,26 @@ def _count(items: list[KeywordItem], need: str) -> KeywordCount:
     return KeywordCount(shown=sum(i.status == "shown" for i in mine), total=len(mine))
 
 
-def _label(must: KeywordCount, listed: KeywordCount, score: int | None) -> str:
-    if score is None:
+def _label(counts: dict[str, KeywordCount], score: int | None) -> str:
+    must, listed, nice = counts["must"], counts["listed"], counts["nice"]
+    if score is None:  # no must or listed skill, so no score (the schema's promise)
+        if nice.total:
+            return f"Nice-to-haves only · {nice.shown} of {nice.total} shown"
         return "No skills found in the posting to check"
     part = must if must.total else listed
-    ratio = part.shown / part.total if part.total else score / 100
+    ratio = part.shown / part.total
     word = "Good" if ratio >= 0.8 else "Fair" if ratio >= 0.5 else "Low"
     what = "must-haves" if must.total else "skills"
-    return f"{word} · {part.shown} of {part.total} {what} shown" if part.total else word
+    return f"{word} · {part.shown} of {part.total} {what} shown"
 
 
 def _fix(item: KeywordItem) -> str | None:
+    if item.status == "missing_with_evidence" and not item.stories:
+        # proof_for: "mentioned" is the skills list or a draft story, never a confirmed one
+        return (
+            f"{item.name}: in your skills list or a draft story, not confirmed yet."
+            " Confirm a story, then tailor again."
+        )
     if item.status == "missing_with_evidence":
         stories = f"{item.stories} {'story' if item.stories == 1 else 'stories'}"
         return f"{item.name}: you have proof ({stories}). Tailor again to show it."
