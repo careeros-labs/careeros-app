@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { makeJob } from "../mocks/jobs";
 import { PREFERENCES, PROFILE } from "../mocks/profile";
-import { renderScreens, server } from "../mocks/test-server";
+import { NO_MAILBOX, renderScreens, server } from "../mocks/test-server";
 import { makeInterview, makeToday, makeTodayApplication } from "../mocks/today";
 import Today from "./today";
 
@@ -214,6 +214,20 @@ describe("Today", () => {
     expect(screen.getByRole("link", { name: "Connect Gmail" }).getAttribute("href")).toBe(
       "/settings",
     );
+  });
+
+  it("does not ask a person with Gmail already connected to connect it again", async () => {
+    api({ kept: [] });
+    server.use(
+      http.get("/api/v1/mail/status", () => HttpResponse.json({ ...NO_MAILBOX, connected: true })),
+    );
+    open();
+
+    expect(
+      await screen.findByText(/Gmail is connected; no job mail has been kept yet/),
+    ).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Connect Gmail" })).toBeNull();
+    expect(screen.getByRole("link", { name: "import your applications" })).toBeTruthy();
   });
 
   it("keeps the page when Today fails: each block says so and can try again", async () => {

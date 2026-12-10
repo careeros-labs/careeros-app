@@ -1,4 +1,4 @@
-import { useGetDataCounts } from "@careeros/api-client";
+import { useGetDataCounts, useGetMailStatus } from "@careeros/api-client";
 import { Link } from "react-router";
 
 import { ComingUp, useComingUpStatus } from "../features/applications/coming-up";
@@ -26,6 +26,7 @@ export default function Today() {
   // "Done" is only true when there was something to do. No applications and no kept mail means
   // CareerOS has seen nothing yet.
   const counts = useGetDataCounts();
+  const mailConnected = useGetMailStatus().data?.connected === true;
   const seenNothing =
     counts.isSuccess &&
     !counts.data.items.some((c) => c.key === "applications" || c.key === "mail_messages");
@@ -42,11 +43,17 @@ export default function Today() {
           <p className="text-h1 font-semibold">
             Nothing to show yet.
             <span className="mt-1 block text-body font-normal text-muted">
-              No mail, applications or saved jobs are here yet.{" "}
-              <Link to="/settings" className="underline">
-                Connect Gmail
-              </Link>{" "}
-              or{" "}
+              {mailConnected ? (
+                "Gmail is connected; no job mail has been kept yet. "
+              ) : (
+                <>
+                  No mail, applications or saved jobs are here yet.{" "}
+                  <Link to="/settings" className="underline">
+                    Connect Gmail
+                  </Link>{" "}
+                  or{" "}
+                </>
+              )}
               <Link to="/applications/import" className="underline">
                 import your applications
               </Link>{" "}
