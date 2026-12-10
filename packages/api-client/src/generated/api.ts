@@ -4180,6 +4180,40 @@ export const PostedWithin = {
   NUMBER_14: 14,
 } as const;
 
+export type PostingChangeOutField = typeof PostingChangeOutField[keyof typeof PostingChangeOutField];
+
+
+export const PostingChangeOutField = {
+  pay: 'pay',
+  workplace: 'workplace',
+  tax_terms: 'tax_terms',
+  status: 'status',
+} as const;
+
+export interface PostingChangeOut {
+  /** Short value now; null: not stated */
+  after: string | null;
+  /** The posting's own sentence now */
+  after_quote: string | null;
+  /** Short value when you applied; null: not stated */
+  before: string | null;
+  /** The posting's own sentence when you applied */
+  before_quote: string | null;
+  field: PostingChangeOutField;
+}
+
+export interface PostingChangesOut {
+  applied_at: string | null;
+  /** Set while the job's board is paused, or after a resume until a good read no longer lists the job: the last good read. Open or closed is then unknown and no status change is given */
+  board_unchecked_since: string | null;
+  /** Pay, workplace, tax terms and open/closed only; wording changes are left out */
+  changes: PostingChangeOut[];
+  /** When the board last showed the posting (for a closed one: last seen open) */
+  checked_at: string | null;
+  /** False: no posting copy from when you applied */
+  has_copy: boolean;
+}
+
 export type PreferencesInputEmploymentTypesItem = typeof PreferencesInputEmploymentTypesItem[keyof typeof PreferencesInputEmploymentTypesItem];
 
 
@@ -9320,6 +9354,125 @@ export const useAddApplicationEvent = <TError = ErrorOut,
       > => {
       return useMutation(getAddApplicationEventMutationOptions(options), queryClient);
     }
+
+export const getGetPostingChangesUrl = (applicationId: string,) => {
+
+
+
+
+  return `/api/v1/applications/${applicationId}/posting-changes`
+}
+
+/**
+ * Pay, workplace, tax terms and open/closed: the posting copy from applying against the job
+ * now, each change with both sentences. has_copy is false when no copy was kept then.
+ * @summary Posting Changes
+ */
+export const getPostingChanges = async (applicationId: string, options?: Parameters<typeof apiFetch>[1]): Promise<PostingChangesOut> => {
+
+  return apiFetch<PostingChangesOut>(getGetPostingChangesUrl(applicationId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPostingChangesQueryKey = (applicationId: string,) => {
+    return [
+    `/api/v1/applications/${applicationId}/posting-changes`
+    ] as const;
+    }
+
+
+export const getGetPostingChangesQueryOptions = <TData = Awaited<ReturnType<typeof getPostingChanges>>, TError = ErrorOut | HTTPValidationError>(applicationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPostingChanges>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPostingChangesQueryKey(applicationId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPostingChanges>>> = ({ signal }) => getPostingChanges(applicationId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: applicationId !== null && applicationId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPostingChanges>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetPostingChangesQueryResult = NonNullable<Awaited<ReturnType<typeof getPostingChanges>>>
+export type GetPostingChangesQueryError = ErrorOut | HTTPValidationError
+
+
+/**
+ * Pay, workplace, tax terms and open/closed: the posting copy from applying against the job
+ * now, each change with both sentences. has_copy is false when no copy was kept then.
+ * @summary Posting Changes
+ */
+export function useGetPostingChanges<TData = Awaited<ReturnType<typeof getPostingChanges>>, TError = ErrorOut | HTTPValidationError>(
+ applicationId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPostingChanges>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPostingChanges>>,
+          TError,
+          Awaited<ReturnType<typeof getPostingChanges>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Pay, workplace, tax terms and open/closed: the posting copy from applying against the job
+ * now, each change with both sentences. has_copy is false when no copy was kept then.
+ * @summary Posting Changes
+ */
+export function useGetPostingChanges<TData = Awaited<ReturnType<typeof getPostingChanges>>, TError = ErrorOut | HTTPValidationError>(
+ applicationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPostingChanges>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPostingChanges>>,
+          TError,
+          Awaited<ReturnType<typeof getPostingChanges>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Pay, workplace, tax terms and open/closed: the posting copy from applying against the job
+ * now, each change with both sentences. has_copy is false when no copy was kept then.
+ * @summary Posting Changes
+ */
+export function useGetPostingChanges<TData = Awaited<ReturnType<typeof getPostingChanges>>, TError = ErrorOut | HTTPValidationError>(
+ applicationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPostingChanges>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Pay, workplace, tax terms and open/closed: the posting copy from applying against the job
+ * now, each change with both sentences. has_copy is false when no copy was kept then.
+ * @summary Posting Changes
+ */
+export function useGetPostingChanges<TData = Awaited<ReturnType<typeof getPostingChanges>>, TError = ErrorOut | HTTPValidationError>(
+ applicationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPostingChanges>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetPostingChangesQueryOptions(applicationId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getListReceiptsUrl = (applicationId: string,) => {
 
