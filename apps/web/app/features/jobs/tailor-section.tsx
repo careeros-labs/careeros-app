@@ -175,7 +175,7 @@ export function TailorSection({ jobId }: { jobId: string }) {
           </label>
         )}
         {problem && !problem.retry ? null : (
-          <PrimaryButton onClick={begin} disabled={start.isPending}>
+          <PrimaryButton onClick={begin} busy={start.isPending}>
             Tailor my resume
           </PrimaryButton>
         )}

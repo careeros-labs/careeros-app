@@ -6,7 +6,7 @@ import {
   useCreateSavedSearch,
 } from "@careeros/api-client";
 import { useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useRef, useState } from "react";
 import { Link } from "react-router";
 
 import { PrimaryButton, SecondaryButton } from "../../components/button";
@@ -36,10 +36,16 @@ function savedFilters({
 export function SaveSearch({ filters }: { filters: JobFilters }) {
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
+  const toggle = useRef<HTMLButtonElement>(null);
+  // The form goes away after Cancel or Save, so its button takes the focus back.
+  const close = () => {
+    setOpen(false);
+    toggle.current?.focus();
+  };
   const save = useCreateSavedSearch({
     mutation: {
       onSuccess: () => {
-        setOpen(false);
+        close();
         return queryClient.invalidateQueries({ queryKey: getListSavedSearchesQueryKey() });
       },
     },
@@ -64,6 +70,7 @@ export function SaveSearch({ filters }: { filters: JobFilters }) {
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2">
         <SecondaryButton
+          ref={toggle}
           aria-expanded={open}
           onClick={() => {
             save.reset();
@@ -119,10 +126,10 @@ export function SaveSearch({ filters }: { filters: JobFilters }) {
             <p role="alert">{capReached ? ALERT_CAP_REACHED : "Could not save. Try again."}</p>
           )}
           <div className="flex gap-2">
-            <PrimaryButton type="submit" disabled={save.isPending}>
+            <PrimaryButton type="submit" busy={save.isPending}>
               Save
             </PrimaryButton>
-            <SecondaryButton onClick={() => setOpen(false)}>Cancel</SecondaryButton>
+            <SecondaryButton onClick={close}>Cancel</SecondaryButton>
           </div>
         </form>
       )}

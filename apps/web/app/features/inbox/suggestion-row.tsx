@@ -64,10 +64,10 @@ export function SuggestionRow({ suggestion }: { suggestion: MailSuggestionOut })
         </dl>
       )}
       <div className="flex flex-wrap gap-2">
-        <PrimaryButton disabled={busy} onClick={() => confirm.mutate()}>
+        <PrimaryButton busy={busy} onClick={() => confirm.mutate()}>
           {yes}
         </PrimaryButton>
-        <SecondaryButton disabled={busy} onClick={() => dismiss.mutate()}>
+        <SecondaryButton busy={busy} onClick={() => dismiss.mutate()}>
           No
         </SecondaryButton>
       </div>

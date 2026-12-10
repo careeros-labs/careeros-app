@@ -67,7 +67,7 @@ function ConfirmDelete({
           <SecondaryButton autoFocus onClick={() => dialog.current?.close()}>
             Keep my account
           </SecondaryButton>
-          <PrimaryButton disabled={remove.isPending} onClick={() => remove.mutate()}>
+          <PrimaryButton busy={remove.isPending} onClick={() => remove.mutate()}>
             Delete my account
           </PrimaryButton>
         </div>
@@ -110,7 +110,7 @@ export function DeleteAccount() {
           Your account will be deleted on {day.format(new Date(deletion.data.due_at))}. Until then
           you can change your mind.
         </p>
-        <PrimaryButton ref={next.ref} disabled={cancel.isPending} onClick={() => cancel.mutate()}>
+        <PrimaryButton ref={next.ref} busy={cancel.isPending} onClick={() => cancel.mutate()}>
           Cancel deletion
         </PrimaryButton>
         {cancel.isError && (

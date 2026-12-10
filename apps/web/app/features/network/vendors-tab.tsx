@@ -185,7 +185,7 @@ function VendorForm({ vendor, onDone }: { vendor?: VendorOut; onDone: () => void
         </p>
       )}
       <div className="flex gap-2 sm:col-span-2">
-        <PrimaryButton type="submit" disabled={saving}>
+        <PrimaryButton type="submit" busy={saving}>
           Save vendor
         </PrimaryButton>
         <SecondaryButton onClick={onDone}>Cancel</SecondaryButton>

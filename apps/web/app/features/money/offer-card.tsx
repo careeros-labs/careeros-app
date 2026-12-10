@@ -124,7 +124,7 @@ export function OfferCard({ offer, comparing, compareFull, onCompare }: Props) {
           {canUndo && (
             <SecondaryButton
               ref={undoButton}
-              disabled={undo.isPending}
+              busy={undo.isPending}
               onClick={() => undo.mutate({ offerId: offer.id })}
             >
               Undo
@@ -136,13 +136,13 @@ export function OfferCard({ offer, comparing, compareFull, onCompare }: Props) {
           <div className="flex flex-wrap gap-2">
             <SecondaryButton
               ref={acceptButton}
-              disabled={accept.isPending}
+              busy={accept.isPending}
               onClick={() => accept.mutate({ offerId: offer.id, data: {} })}
             >
               Accept
             </SecondaryButton>
             <SecondaryButton
-              disabled={decline.isPending}
+              busy={decline.isPending}
               onClick={() => decline.mutate({ offerId: offer.id, data: { status: "declined" } })}
             >
               Decline

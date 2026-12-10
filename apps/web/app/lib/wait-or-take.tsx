@@ -296,7 +296,7 @@ export function WaitOrTake({
               />
             ))}
             <div>
-              <PrimaryButton type="submit" disabled={run.isPending}>
+              <PrimaryButton type="submit" busy={run.isPending}>
                 Compare
               </PrimaryButton>
             </div>

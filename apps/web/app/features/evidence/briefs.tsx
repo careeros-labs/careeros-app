@@ -11,10 +11,10 @@ import {
   useUpdateProjectBrief,
 } from "@careeros/api-client";
 import { useQueryClient } from "@tanstack/react-query";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 
 import { SecondaryButton } from "../../components/button";
-import { focusOnOpen, useAskFirst } from "../../lib/focus-later";
+import { focusAfterRemove, focusOnOpen, useAskFirst } from "../../lib/focus-later";
 import { LoadError } from "../../lib/load-error";
 import { serverReason } from "../../lib/server-reason";
 import { Questions } from "./interview";
@@ -25,8 +25,17 @@ const STATUS: Record<BriefOut["status"], string> = {
   done: "Done",
 };
 
-function Brief({ brief, questions }: { brief: BriefOut; questions: Question[] }) {
+function Brief({
+  brief,
+  questions,
+  listHeadingId,
+}: {
+  brief: BriefOut;
+  questions: Question[];
+  listHeadingId: string;
+}) {
   const headingId = useId();
+  const self = useRef<HTMLElement>(null);
   const queryClient = useQueryClient();
   const reload = () => {
     void queryClient.invalidateQueries({ queryKey: getListProjectBriefsQueryKey() });
@@ -43,6 +52,7 @@ function Brief({ brief, questions }: { brief: BriefOut; questions: Question[] })
   const finish = useFinishProjectBrief({ mutation: { onSettled: reload } });
   return (
     <article
+      ref={self}
       aria-labelledby={headingId}
       className="flex flex-col gap-2 rounded-2xl border border-line p-3"
     >
@@ -68,7 +78,7 @@ function Brief({ brief, questions }: { brief: BriefOut; questions: Question[] })
           <div className="flex flex-wrap gap-2">
             {brief.status === "planned" && (
               <SecondaryButton
-                disabled={update.isPending}
+                busy={update.isPending}
                 onClick={() =>
                   update.mutate({ briefId: brief.id, data: { status: "in_progress" } })
                 }
@@ -83,8 +93,16 @@ function Brief({ brief, questions }: { brief: BriefOut; questions: Question[] })
       {ask.asking ? (
         <div className="flex flex-wrap gap-2">
           <SecondaryButton
-            disabled={remove.isPending}
-            onClick={() => remove.mutate({ briefId: brief.id })}
+            busy={remove.isPending}
+            onClick={() =>
+              remove.mutate(
+                { briefId: brief.id },
+                {
+                  onSuccess: () =>
+                    focusAfterRemove(self.current, document.getElementById(listHeadingId)),
+                },
+              )
+            }
             onKeyDown={ask.keepOnEscape}
           >
             Yes, remove this plan
@@ -149,14 +167,19 @@ export function Briefs() {
     body = (
       <div className="flex flex-col gap-3">
         {briefs.data.items.map((b) => (
-          <Brief key={b.id} brief={b} questions={interview.data?.questions ?? []} />
+          <Brief
+            key={b.id}
+            brief={b}
+            questions={interview.data?.questions ?? []}
+            listHeadingId={id}
+          />
         ))}
       </div>
     );
   }
   return (
     <section aria-labelledby={id} className="flex flex-col gap-3">
-      <h2 id={id} className="text-h2 font-semibold">
+      <h2 id={id} tabIndex={-1} className="text-h2 font-semibold">
         Small projects to prove a skill
       </h2>
       <p className="text-small text-muted">

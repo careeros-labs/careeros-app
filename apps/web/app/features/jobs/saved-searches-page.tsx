@@ -131,7 +131,7 @@ function SavedSearchRow({ search, refresh, onGone }: RowProps) {
             />
           </label>
           {blankName && <p role="alert">Type a name for this search.</p>}
-          <PrimaryButton type="submit" disabled={update.isPending}>
+          <PrimaryButton type="submit" busy={update.isPending}>
             Save name
           </PrimaryButton>
           <SecondaryButton onClick={() => setMode(null)}>Cancel</SecondaryButton>
@@ -141,7 +141,7 @@ function SavedSearchRow({ search, refresh, onGone }: RowProps) {
         <div className="flex flex-wrap items-center gap-2">
           <p>Delete this saved search? Its alert emails stop too.</p>
           <PrimaryButton
-            disabled={remove.isPending}
+            busy={remove.isPending}
             onClick={() => remove.mutate({ searchId: search.id })}
             onKeyDown={closeOnEscape}
           >

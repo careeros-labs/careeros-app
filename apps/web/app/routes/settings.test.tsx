@@ -229,7 +229,9 @@ describe("Mail", () => {
     );
     fireEvent.click(within(section).getByRole("button", { name: "Yes, disconnect" }));
 
-    expect(await within(section).findByRole("button", { name: "Connect Gmail" })).toBeTruthy();
+    const connect = await within(section).findByRole("button", { name: "Connect Gmail" });
+    // The buttons just used are gone: the focus moves to the new main button, not the page.
+    expect(document.activeElement).toBe(connect);
     expect(deletes).toEqual(["?delete_data=true"]);
   });
 
