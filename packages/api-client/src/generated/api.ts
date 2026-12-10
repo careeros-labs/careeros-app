@@ -1587,6 +1587,25 @@ export interface EmailVerifyIn {
   token: string;
 }
 
+export type EngagementTaxTypeValue = typeof EngagementTaxTypeValue[keyof typeof EngagementTaxTypeValue];
+
+
+export const EngagementTaxTypeValue = {
+  w2: 'w2',
+  c2c: 'c2c',
+  NUMBER_1099: '1099',
+} as const;
+
+export interface EngagementTaxType {
+  line: number;
+  value: EngagementTaxTypeValue;
+}
+
+export interface EngagementText {
+  line: number;
+  value: string;
+}
+
 export type ErrorBodyDetails = { [key: string]: unknown };
 
 export interface ErrorBody {
@@ -2666,6 +2685,53 @@ export const MailMessageDetailOutKind = {
   job_alert: 'job_alert',
 } as const;
 
+export type MailMoveOutFromStage = typeof MailMoveOutFromStage[keyof typeof MailMoveOutFromStage];
+
+
+export const MailMoveOutFromStage = {
+  saved: 'saved',
+  applied: 'applied',
+  submitted_by_vendor: 'submitted_by_vendor',
+  screening: 'screening',
+  assessment: 'assessment',
+  interview: 'interview',
+  offer: 'offer',
+  negotiating: 'negotiating',
+  accepted: 'accepted',
+  rejected: 'rejected',
+  withdrawn: 'withdrawn',
+  ghosted: 'ghosted',
+} as const;
+
+export type MailMoveOutToStage = typeof MailMoveOutToStage[keyof typeof MailMoveOutToStage];
+
+
+export const MailMoveOutToStage = {
+  saved: 'saved',
+  applied: 'applied',
+  submitted_by_vendor: 'submitted_by_vendor',
+  screening: 'screening',
+  assessment: 'assessment',
+  interview: 'interview',
+  offer: 'offer',
+  negotiating: 'negotiating',
+  accepted: 'accepted',
+  rejected: 'rejected',
+  withdrawn: 'withdrawn',
+  ghosted: 'ghosted',
+} as const;
+
+/**
+ * A stage move CareerOS made from this mail; Undo within 30 days, while it is still the
+ * application's last move.
+ */
+export interface MailMoveOut {
+  at: string;
+  event_id: string;
+  from_stage: MailMoveOutFromStage;
+  to_stage: MailMoveOutToStage;
+}
+
 export type MailSuggestionOutKind = typeof MailSuggestionOutKind[keyof typeof MailSuggestionOutKind];
 
 
@@ -2720,6 +2786,8 @@ export interface MailMessageDetailOut {
   interview_unclear?: string | null;
   /** Set when the mail held jobs: a vendor's requirement or a job site's alert */
   kind: MailMessageDetailOutKind;
+  /** The stage move this mail made on its own, while it can still be undone */
+  moved: MailMoveOut | null;
   /** Why the rules sorted it so, written by CareerOS */
   reason: string | null;
   /** When Gmail got it */
@@ -2771,6 +2839,8 @@ export interface MailMessageOut {
   id: string;
   /** Set when the mail held jobs: a vendor's requirement or a job site's alert */
   kind: MailMessageOutKind;
+  /** The stage move this mail made on its own, while it can still be undone */
+  moved: MailMoveOut | null;
   /** Why the rules sorted it so, written by CareerOS */
   reason: string | null;
   /** When Gmail got it */
@@ -2787,8 +2857,13 @@ export interface MailMessageListOut {
   next_cursor: string | null;
 }
 
+/**
+ * Either or both; a field left out stays as it is.
+ */
 export interface MailPauseIn {
-  paused: boolean;
+  /** Move stages automatically when sure: needs no mailbox to change */
+  auto_move?: boolean | null;
+  paused?: boolean | null;
 }
 
 /**
@@ -2821,6 +2896,8 @@ export interface MailRunOut {
 export interface MailStatusOut {
   /** The connected mailbox */
   address: string | null;
+  /** Move stages automatically when sure (off by default): a receipt, interview, offer or rejection in a thread already linked to an application, from a sender with no warnings, moves it forward with an Undo; anything else stays a suggestion */
+  auto_move: boolean;
   /** This server has a Google client and this person may connect Gmail */
   can_connect: boolean;
   connected: boolean;
@@ -2834,6 +2911,10 @@ export interface MailStatusOut {
   /** The person paused mail reading; nothing is read until resumed */
   paused: boolean;
   provider: 'google' | null;
+  /** How many more rejection suggestions the person must confirm before a rejection moves on its own (0 when done); undoing an automatic rejection or dismissing a rejection suggestion starts again */
+  rejections_to_confirm: number;
+  /** How many rejection suggestions the person confirms in all before a rejection moves on its own */
+  rejections_warmup_total: number;
   /** What Google allowed; gmail.readonly = read only */
   scopes: string[];
   /** Share of kept job mail (0 to 1) the rules could not sort (category unknown; a job site's alert is sorted by its kind and does not count); null when none is kept */
@@ -3694,6 +3775,25 @@ export interface ReminderOut {
 
 export interface ReminderListOut {
   items: ReminderOut[];
+}
+
+/**
+ * One experience entry's contractor fields, read by rules from its lines (CO-PARSE-02). A
+ * draft: the person confirms or fixes each value; null = the resume does not say it for sure.
+ * The employer of record is only read where the resume names one, never guessed from a vendor.
+ */
+export interface ResumeEngagementOut {
+  client: EngagementText | null;
+  employer_of_record: EngagementText | null;
+  environment_tools: EngagementText[];
+  implementation_partner: EngagementText | null;
+  line: number;
+  tax_type: EngagementTaxType | null;
+  vendor: EngagementText | null;
+}
+
+export interface ResumeEngagementsOut {
+  items: ResumeEngagementOut[];
 }
 
 export interface ResumeLine {
@@ -4627,6 +4727,8 @@ export interface TimelineEventOut {
   id: string;
   imported?: boolean;
   note: string | null;
+  /** Why CareerOS moved the stage on its own, e.g. "Moved by mail from no-reply@hire.lever.co on 4 Dec 2026: rejection" */
+  reason: string | null;
   remind_on: string | null;
   round_id: string | null;
   to_stage: TimelineEventOutToStage;
@@ -5133,6 +5235,10 @@ export const SearchJobsSort = {
   quality: 'quality',
 } as const;
 
+export type StreamLiveEventsParams = {
+  last_event_id?: number | null;
+};
+
 export type DisconnectMailParams = {
   /** Also delete the job mail CareerOS kept and the jobs that came only from it; a job with an application stays */
   delete_data?: boolean;
@@ -5341,6 +5447,403 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
   }
   return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
 };
+
+const createEventStream = <T>(
+  initialResponse: Response,
+  fetchFn: (url: string, init?: RequestInit) => Promise<Response>,
+  url: string,
+  init: RequestInit,
+  sseOptions?: {
+    retryDelay?: number | undefined;
+    maxRetryDelay?: number | undefined;
+    reconnect?: boolean | undefined;
+  },
+  reviver?: (key: string, value: unknown) => unknown,
+  isNoContentStatus?: (status: number) => boolean,
+  parseModes:
+    | 'json'
+    | 'text'
+    | 'auto'
+    | Partial<Record<string, 'json' | 'text' | 'auto'>> = 'json',
+  transformEvent?: (data: T) => T,
+): AsyncIterable<T> => ({
+  async *[Symbol.asyncIterator]() {
+    const g = globalThis as unknown as {
+      TextDecoder: new () => {
+        decode(input?: Uint8Array, options?: { stream?: boolean }): string;
+      };
+      TextEncoder: new () => {
+        encode(input?: string): Uint8Array;
+      };
+      setTimeout: (cb: () => void, ms: number) => unknown;
+      clearTimeout: (id: unknown) => void;
+    };
+    const MAX_SSE_BUFFER_SIZE = 16 * 1024 * 1024;
+    const signal =
+      (
+        init as {
+          signal?: {
+            readonly aborted: boolean;
+            addEventListener(
+              type: 'abort',
+              listener: () => void,
+              options?: { once?: boolean },
+            ): void;
+            removeEventListener(type: 'abort', listener: () => void): void;
+          } | null;
+        }
+      ).signal ?? undefined;
+    const initialStatus = initialResponse.status;
+    const statusKey = String(initialStatus);
+    const parseMode =
+      typeof parseModes === 'string'
+        ? parseModes
+        : (parseModes[statusKey] ??
+          parseModes[`${statusKey.charAt(0)}XX`] ??
+          'auto');
+    const method = (init.method ?? 'GET').toUpperCase();
+    // A stream body is consumed by the first request and cannot be resent.
+    const hasStreamBody =
+      typeof (init.body as { getReader?: unknown } | null | undefined)
+        ?.getReader === 'function';
+    const canReconnect =
+      !hasStreamBody &&
+      (sseOptions?.reconnect ?? (method !== 'POST' && method !== 'PATCH'));
+    // Timers treat delays above 2^31 - 1 ms as 1 ms.
+    const maxDelay = Math.min(
+      2147483647,
+      Math.max(0, sseOptions?.maxRetryDelay ?? 30000),
+    );
+    let baseDelay = Math.max(0, sseOptions?.retryDelay ?? 3000);
+    let currentDelay = Math.min(baseDelay, maxDelay);
+    let lastEventId = '';
+    let lastEventIdBuffer = '';
+    let hasServerEventId = false;
+    let hasServerEventIdBuffer = false;
+    let res: Response | undefined = initialResponse;
+    let isInitial = true;
+
+    const cancelBody = (response: Response) => {
+      const body = (
+        response as { body?: { cancel?(): Promise<unknown> } | null }
+      ).body;
+      void body?.cancel?.().catch(() => {});
+    };
+
+    if (signal?.aborted) {
+      cancelBody(res);
+      return;
+    }
+
+    const waitDelay = (ms: number) =>
+      new Promise<boolean>((resolve) => {
+        if (signal?.aborted) {
+          resolve(false);
+          return;
+        }
+        const onAbort = () => {
+          g.clearTimeout(timer);
+          resolve(false);
+        };
+        const timer = g.setTimeout(() => {
+          signal?.removeEventListener('abort', onAbort);
+          resolve(true);
+        }, ms);
+        signal?.addEventListener('abort', onAbort, { once: true });
+      });
+
+    const mergeLastEventId = (
+      headers: RequestInit['headers'],
+      id: string,
+    ): NonNullable<RequestInit['headers']> => {
+      const entries: [string, string][] = [];
+      if (headers) {
+        const raw =
+          headers instanceof Headers
+            ? headers.entries()
+            : Symbol.iterator in headers
+              ? Array.from(
+                  headers as Iterable<Iterable<string>>,
+                  (entry) => Array.from(entry) as [string, string],
+                )
+              : Object.entries(headers as Record<string, string>);
+        for (const [k, v] of raw) {
+          if (k.toLowerCase() !== 'last-event-id') entries.push([k, v]);
+        }
+      }
+      if (id) {
+        const encodedId = Array.from(
+          new g.TextEncoder().encode(id),
+          (byte) => String.fromCharCode(byte),
+        ).join('');
+        entries.push(['Last-Event-ID', encodedId]);
+      }
+      return Object.fromEntries(entries) as NonNullable<RequestInit['headers']>;
+    };
+
+    while (!signal?.aborted) {
+      if (!res) {
+        if (!canReconnect) return;
+        const shouldContinue = await waitDelay(currentDelay);
+        if (!shouldContinue || signal?.aborted) return;
+        const reconnectInit: RequestInit =
+          lastEventId || hasServerEventId
+            ? { ...init, headers: mergeLastEventId(init.headers, lastEventId) }
+            : init;
+        try {
+          res = await fetchFn(url, reconnectInit);
+        } catch (err) {
+          if (signal?.aborted) return;
+          if (
+            (err as { orvalSseFatal?: unknown } | null)?.orvalSseFatal === true
+          ) {
+            throw err;
+          }
+          currentDelay = Math.min(currentDelay * 2, maxDelay);
+          continue;
+        }
+      }
+
+      const wasInitial = isInitial;
+      isInitial = false;
+      if (res.status === 204 || isNoContentStatus?.(res.status)) {
+        cancelBody(res);
+        return;
+      }
+      if (!res.ok) {
+        const status = res.status;
+        cancelBody(res);
+        res = undefined;
+        if (
+          wasInitial ||
+          (status >= 400 && status < 500 && status !== 408 && status !== 429)
+        ) {
+          return;
+        }
+        currentDelay = Math.min(currentDelay * 2, maxDelay);
+        continue;
+      }
+      if (!wasInitial && res.status !== initialStatus) {
+        cancelBody(res);
+        return;
+      }
+
+      const mediaType =
+        res.headers
+          .get('content-type')
+          ?.split(';', 1)[0]
+          ?.trim()
+          .toLowerCase() ?? '';
+      if (mediaType !== 'text/event-stream') {
+        cancelBody(res);
+        return;
+      }
+
+      const body = (
+        res as {
+          body?: {
+            getReader(): {
+              read(): Promise<{ done: boolean; value?: Uint8Array }>;
+              cancel(): Promise<unknown>;
+              releaseLock(): void;
+            };
+          } | null;
+        }
+      ).body;
+      res = undefined;
+      if (!body) {
+        if (!wasInitial) currentDelay = Math.min(currentDelay * 2, maxDelay);
+        continue;
+      }
+
+      lastEventIdBuffer = lastEventId;
+      hasServerEventIdBuffer = hasServerEventId;
+      const reader = body.getReader();
+      const decoder = new g.TextDecoder();
+      let lineParts: string[] = [];
+      let lineLength = 0;
+      let isFirstChunk = true;
+      let skipLeadingLf = false;
+      let dataLines: string[] = [];
+      let dataLength = 0;
+      let eventType = '';
+      let receivedEvent = false;
+      let receivedRetry = false;
+      let streamDone = false;
+      let isFatal = false;
+
+      const onAbortRead = () => {
+        void reader.cancel().catch(() => {});
+      };
+      signal?.addEventListener('abort', onAbortRead, { once: true });
+
+      const dispatchEvent = (): { data: string; event: string } | undefined => {
+        if (hasServerEventIdBuffer) {
+          lastEventId = lastEventIdBuffer;
+          hasServerEventId = true;
+        }
+        const type = eventType || 'message';
+        eventType = '';
+        if (dataLines.length === 0) return undefined;
+        const data = dataLines.join('\n');
+        dataLines = [];
+        dataLength = 0;
+        if (data === '' && parseMode === 'json') return undefined;
+        return { data, event: type };
+      };
+
+      const processLine = (
+        line: string,
+      ): { data: string; event: string } | undefined => {
+        if (line === '') return dispatchEvent();
+        if (line.startsWith(':')) return undefined;
+        const colonIdx = line.indexOf(':');
+        const field = colonIdx === -1 ? line : line.slice(0, colonIdx);
+        let value = colonIdx === -1 ? '' : line.slice(colonIdx + 1);
+        if (value.startsWith(' ')) value = value.slice(1);
+        if (field === 'data') {
+          dataLength += (dataLines.length > 0 ? 1 : 0) + value.length;
+          if (dataLength > MAX_SSE_BUFFER_SIZE) {
+            isFatal = true;
+            throw new globalThis.Error('SSE event data buffer limit exceeded');
+          }
+          dataLines.push(value);
+        } else if (field === 'event') {
+          eventType = value;
+        } else if (field === 'id') {
+          if (!value.includes('\0')) {
+            lastEventIdBuffer = value;
+            hasServerEventIdBuffer = true;
+          }
+        } else if (field === 'retry') {
+          if (/^\d+$/.test(value)) {
+            baseDelay = Number(value);
+            currentDelay = Math.min(baseDelay, maxDelay);
+            receivedRetry = true;
+          }
+        }
+        return undefined;
+      };
+
+      try {
+        while (!signal?.aborted) {
+          const { done, value } = await reader.read();
+          if (signal?.aborted) return;
+          if (done) {
+            streamDone = true;
+            break;
+          }
+          let text = decoder.decode(value, { stream: true });
+          if (text.length === 0) continue;
+          if (isFirstChunk) {
+            isFirstChunk = false;
+            if (text.startsWith('\uFEFF')) text = text.slice(1);
+            if (text.length === 0) continue;
+          }
+          let start = 0;
+          if (skipLeadingLf) {
+            skipLeadingLf = false;
+            if (text.charCodeAt(0) === 10) start = 1;
+          }
+          for (let i = start; i < text.length; i++) {
+            const code = text.charCodeAt(i);
+            if (code === 13 || code === 10) {
+              if (lineLength + (i - start) > MAX_SSE_BUFFER_SIZE) {
+                isFatal = true;
+                throw new globalThis.Error('SSE line buffer limit exceeded');
+              }
+              if (i > start) lineParts.push(text.slice(start, i));
+              const line =
+                lineParts.length === 0
+                  ? ''
+                  : lineParts.length === 1
+                    ? (lineParts[0] ?? '')
+                    : lineParts.join('');
+              lineParts = [];
+              lineLength = 0;
+              if (code === 13) {
+                if (i + 1 < text.length) {
+                  if (text.charCodeAt(i + 1) === 10) i++;
+                } else {
+                  skipLeadingLf = true;
+                }
+              }
+              start = i + 1;
+              const event = processLine(line);
+              if (event) {
+                receivedEvent = true;
+                currentDelay = Math.min(baseDelay, maxDelay);
+                let parsed: T;
+                if (parseMode === 'text') {
+                  parsed = event.data as T;
+                } else {
+                  // The reviver only runs once the text is valid JSON, so
+                  // an error after it was called is fatal even in auto mode.
+                  let reviverCalled = false;
+                  try {
+                    parsed = JSON.parse(
+                      event.data,
+                      reviver
+                        ? function (this: unknown, key: string, value: unknown) {
+                            reviverCalled = true;
+                            return reviver.call(this, key, value);
+                          }
+                        : undefined,
+                    ) as T;
+                  } catch (err) {
+                    if (parseMode === 'auto' && !reviverCalled) {
+                      parsed = event.data as T;
+                    } else {
+                      isFatal = true;
+                      throw err;
+                    }
+                  }
+                }
+                if (transformEvent) {
+                  try {
+                    parsed = transformEvent(parsed);
+                  } catch (err) {
+                    isFatal = true;
+                    throw err;
+                  }
+                }
+                yield parsed;
+                if (signal?.aborted) return;
+              }
+            }
+          }
+          if (start < text.length) {
+            lineLength += text.length - start;
+            if (lineLength > MAX_SSE_BUFFER_SIZE) {
+              isFatal = true;
+              throw new globalThis.Error('SSE line buffer limit exceeded');
+            }
+            lineParts.push(start === 0 ? text : text.slice(start));
+          }
+        }
+      } catch (err) {
+        if (isFatal) throw err;
+        if (signal?.aborted) return;
+        if (!canReconnect) throw err;
+      } finally {
+        signal?.removeEventListener('abort', onAbortRead);
+        if (!streamDone) {
+          try {
+            await reader.cancel();
+          } catch {
+            // ignore cancel errors
+          }
+        }
+        reader.releaseLock();
+      }
+
+      if (signal?.aborted) return;
+      if (!wasInitial && !receivedEvent && !receivedRetry) {
+        currentDelay = Math.min(currentDelay * 2, maxDelay);
+      }
+    }
+  },
+});
 
 
 const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKey: K } => {
@@ -13506,6 +14009,85 @@ export const useCheckLinkedIn = <TError = ErrorOut,
       return useMutation(getCheckLinkedInMutationOptions(options), queryClient);
     }
 
+export const getStreamLiveEventsUrl = (params?: StreamLiveEventsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/live?${stringifiedParams}` : `/api/v1/live`
+}
+
+/**
+ * The signed-in person's live events (Server-Sent Events), for the web app's own pages.
+ *
+ * Each message: `id:` = stream position, `data:` = JSON {type, at, data}; there is no `event:`
+ * line. Data holds ids and counts only; fetch the details. A reconnect sends the last id as
+ * the Last-Event-ID header (or, from a new tab, `?last_event_id=`; the header wins) and gets
+ * what it missed first. Too far behind: one `stream.reset`, then reload what the page shows.
+ * A `: ping` comment comes every 15 s. 429 rate_limited past 5 open streams per person.
+ * Types now: task.done {task_id, state} (tailoring and account exports) and stream.reset.
+ * @summary Stream Live Events
+ */
+export const streamLiveEvents = async (params?: StreamLiveEventsParams, options?: Parameters<typeof apiFetch>[1] & { retryDelay?: number; maxRetryDelay?: number; reconnect?: boolean }): Promise<AsyncIterable<string>> => {
+
+  const { retryDelay: _sseRetryDelay, maxRetryDelay: _sseMaxRetryDelay, reconnect: _sseReconnect, ..._sseFetchOptions } = options ?? {};
+  const _sseFetch = async (url: string, init?: globalThis.RequestInit): Promise<Response> => {
+    const _sseResponse = await apiFetch<Response>(url, (init ?? {}) as unknown as NonNullable<Parameters<typeof apiFetch>[1]>);
+    if (
+      typeof (_sseResponse as { status?: unknown } | null)?.status !== 'number' ||
+      typeof (_sseResponse as { headers?: { get?: unknown } } | null)?.headers?.get !== 'function' ||
+      typeof (_sseResponse as { text?: unknown } | null)?.text !== 'function' ||
+      (_sseResponse as { bodyUsed?: unknown } | null)?.bodyUsed === true ||
+      (_sseResponse as { body?: { locked?: unknown } | null } | null)?.body?.locked === true
+    ) {
+      throw Object.assign(new TypeError("apiFetch must resolve to the raw Response for a text/event-stream operation"), { orvalSseFatal: true });
+    }
+    return _sseResponse;
+  };
+  const _sseUrl = getStreamLiveEventsUrl(params);
+  const requestInit: { body?: unknown } & NonNullable<Parameters<typeof apiFetch>[1]> = {
+    ..._sseFetchOptions,
+    method: 'GET',
+    headers: getHeaders({ Accept: 'text/event-stream' }, _sseFetchOptions?.headers)
+
+  };
+  const _sseInit = requestInit as unknown as globalThis.RequestInit;
+  const res = await _sseFetch(_sseUrl, _sseInit);
+  if (!res.ok) {
+    const errorBody = [204, 205, 304].includes(res.status) ? null : await res.text();
+    const errorMediaType = res.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase() ?? '';
+    const isJsonError = errorMediaType === 'application/json' || errorMediaType.endsWith('+json') || errorMediaType === 'application/x-ndjson' || errorMediaType === 'application/nd-json';
+    let errorData: unknown = {};
+    if (errorBody) {
+      if (isJsonError) {
+        try {
+          errorData = JSON.parse(errorBody);
+        } catch {
+          errorData = errorBody;
+        }
+      } else {
+        errorData = errorBody;
+      }
+    }
+    const err: globalThis.Error & {info?: unknown, status?: number} = new globalThis.Error();
+    err.status = res.status;
+    err.info = errorData;
+    throw err;
+  }
+  const _sseStream = createEventStream<string>(res, _sseFetch, _sseUrl, _sseInit, { retryDelay: _sseRetryDelay, maxRetryDelay: _sseMaxRetryDelay, reconnect: _sseReconnect }, undefined, undefined, 'text');
+  return _sseStream;
+}
+
+
+
+
 export const getDisconnectMailUrl = (params?: DisconnectMailParams,) => {
   const normalizedParams = new URLSearchParams();
 
@@ -13600,8 +14182,9 @@ export const getUpdateMailUrl = () => {
 }
 
 /**
- * Pause or resume mail reading (cookie + CSRF). Paused: no syncs, and Sync now answers 409
- * mail_paused. 409 mail_not_connected without a mailbox.
+ * Pause or resume mail reading, and turn moving stages by mail on or off (cookie + CSRF).
+ * Paused: no syncs, and Sync now answers 409 mail_paused. Pausing without a mailbox is 409
+ * mail_not_connected.
  * @summary Update Mail
  */
 export const updateMail = async (mailPauseIn: MailPauseIn, options?: Parameters<typeof apiFetch>[1]): Promise<MailStatusOut> => {
@@ -13654,8 +14237,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type UpdateMailMutationVariables = {data: MailPauseIn}
 
     /**
- * Pause or resume mail reading (cookie + CSRF). Paused: no syncs, and Sync now answers 409
- * mail_paused. 409 mail_not_connected without a mailbox.
+ * Pause or resume mail reading, and turn moving stages by mail on or off (cookie + CSRF).
+ * Paused: no syncs, and Sync now answers 409 mail_paused. Pausing without a mailbox is 409
+ * mail_not_connected.
  * @summary Update Mail
  */
 export const useUpdateMail = <TError = ErrorOut | HTTPValidationError,
@@ -14318,6 +14902,88 @@ export const useDraftMailReply = <TError = ErrorOut | HTTPValidationError,
         TContext
       > => {
       return useMutation(getDraftMailReplyMutationOptions(options), queryClient);
+    }
+
+export const getUndoMailMoveUrl = (eventId: string,) => {
+
+
+
+
+  return `/api/v1/mail/moves/${eventId}/undo`
+}
+
+/**
+ * Undo a stage move a mail made on its own (cookie + CSRF): the application goes back to
+ * the stage it had. Needs If-Match (422 without, 409 conflict when the application changed);
+ * 404 not_found when the move is not yours, is older than 30 days, or is no longer the
+ * application's last move. Returns the mail as it is now.
+ * @summary Undo Mail Move
+ */
+export const undoMailMove = async (eventId: string, options?: Parameters<typeof apiFetch>[1]): Promise<MailMessageOut> => {
+
+  return apiFetch<MailMessageOut>(getUndoMailMoveUrl(eventId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getUndoMailMoveMutationKey = () => ['undoMailMove'] as const;
+
+export const getUndoMailMoveMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof undoMailMove>>, TError,UndoMailMoveMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof undoMailMove>>, TError,UndoMailMoveMutationVariables, TContext> => {
+
+const mutationKey = getUndoMailMoveMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof undoMailMove>>, UndoMailMoveMutationVariables> = (props) => {
+          const {eventId} = props ?? {};
+
+          return  undoMailMove(eventId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UndoMailMoveMutationResult = NonNullable<Awaited<ReturnType<typeof undoMailMove>>>
+
+    export type UndoMailMoveMutationError = ErrorOut
+    export type UndoMailMoveMutationVariables = {eventId: string}
+
+    /**
+ * Undo a stage move a mail made on its own (cookie + CSRF): the application goes back to
+ * the stage it had. Needs If-Match (422 without, 409 conflict when the application changed);
+ * 404 not_found when the move is not yours, is older than 30 days, or is no longer the
+ * application's last move. Returns the mail as it is now.
+ * @summary Undo Mail Move
+ */
+export const useUndoMailMove = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof undoMailMove>>, TError,UndoMailMoveMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof undoMailMove>>,
+        TError,
+        UndoMailMoveMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUndoMailMoveMutationOptions(options), queryClient);
     }
 
 export const getGetMailStatusUrl = () => {
@@ -20145,6 +20811,125 @@ export function useListResumeWarnings<TData = Awaited<ReturnType<typeof listResu
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getListResumeWarningsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetResumeEngagementsUrl = (resumeId: string,) => {
+
+
+
+
+  return `/api/v1/resumes/${resumeId}/engagements`
+}
+
+/**
+ * Contractor fields per experience entry (employer of record, client, vendor, implementation
+ * partner, tax type, Environment tools), each cited by line; drafts for the person to confirm.
+ * @summary Get Resume Engagements
+ */
+export const getResumeEngagements = async (resumeId: string, options?: Parameters<typeof apiFetch>[1]): Promise<ResumeEngagementsOut> => {
+
+  return apiFetch<ResumeEngagementsOut>(getGetResumeEngagementsUrl(resumeId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetResumeEngagementsQueryKey = (resumeId: string,) => {
+    return [
+    `/api/v1/resumes/${resumeId}/engagements`
+    ] as const;
+    }
+
+
+export const getGetResumeEngagementsQueryOptions = <TData = Awaited<ReturnType<typeof getResumeEngagements>>, TError = ErrorOut>(resumeId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getResumeEngagements>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetResumeEngagementsQueryKey(resumeId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getResumeEngagements>>> = ({ signal }) => getResumeEngagements(resumeId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: resumeId !== null && resumeId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getResumeEngagements>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetResumeEngagementsQueryResult = NonNullable<Awaited<ReturnType<typeof getResumeEngagements>>>
+export type GetResumeEngagementsQueryError = ErrorOut
+
+
+/**
+ * Contractor fields per experience entry (employer of record, client, vendor, implementation
+ * partner, tax type, Environment tools), each cited by line; drafts for the person to confirm.
+ * @summary Get Resume Engagements
+ */
+export function useGetResumeEngagements<TData = Awaited<ReturnType<typeof getResumeEngagements>>, TError = ErrorOut>(
+ resumeId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getResumeEngagements>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getResumeEngagements>>,
+          TError,
+          Awaited<ReturnType<typeof getResumeEngagements>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Contractor fields per experience entry (employer of record, client, vendor, implementation
+ * partner, tax type, Environment tools), each cited by line; drafts for the person to confirm.
+ * @summary Get Resume Engagements
+ */
+export function useGetResumeEngagements<TData = Awaited<ReturnType<typeof getResumeEngagements>>, TError = ErrorOut>(
+ resumeId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getResumeEngagements>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getResumeEngagements>>,
+          TError,
+          Awaited<ReturnType<typeof getResumeEngagements>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Contractor fields per experience entry (employer of record, client, vendor, implementation
+ * partner, tax type, Environment tools), each cited by line; drafts for the person to confirm.
+ * @summary Get Resume Engagements
+ */
+export function useGetResumeEngagements<TData = Awaited<ReturnType<typeof getResumeEngagements>>, TError = ErrorOut>(
+ resumeId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getResumeEngagements>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Contractor fields per experience entry (employer of record, client, vendor, implementation
+ * partner, tax type, Environment tools), each cited by line; drafts for the person to confirm.
+ * @summary Get Resume Engagements
+ */
+export function useGetResumeEngagements<TData = Awaited<ReturnType<typeof getResumeEngagements>>, TError = ErrorOut>(
+ resumeId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getResumeEngagements>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetResumeEngagementsQueryOptions(resumeId,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

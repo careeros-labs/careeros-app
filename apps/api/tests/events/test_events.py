@@ -170,4 +170,5 @@ def _mail(subject: str, days_ago: int) -> dict[str, Any]:
         "document_mention": None,
         "application": None,
         "suggestions": [],
+        "moved": None,
     }

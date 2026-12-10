@@ -14,7 +14,7 @@ from careeros_api.tailor import wording
 from careeros_api.tailor.drafting import is_job_line, role_lines, sections
 
 # Adapted from the old CareerOS careeros/resume/onboarding.py (TITLE_WORDS).
-_TITLE = re.compile(
+TITLE = re.compile(
     r"\b(?:engineer|developer|manager|analyst|intern|lead|scientist|designer|consultant"
     r"|architect|specialist|administrator|director|associate|assistant|officer|programmer"
     r"|technician|coordinator|head)\b",
@@ -77,7 +77,7 @@ def heading(role: list[str]) -> str | None:
         return None
     rest = text[: dates[0].start()] + " | " + text[dates[0].end() :]
     pieces = [p for p in (piece.strip() for piece in _SPLIT.split(rest)) if p]
-    titles = [p for p in pieces if _TITLE.search(p)]
+    titles = [p for p in pieces if TITLE.search(p)]
     if len(pieces) != 2 or len(titles) != 1 or _names_a_company(titles[0]):
         return None
     client = next(p for p in pieces if p != titles[0])
@@ -100,6 +100,6 @@ def _names_a_company(piece: str) -> bool:
     name a company, "Systems Engineer" and "Solutions Architect" are titles."""
     words = re.sub(r"[^a-z0-9 ]+", " ", piece.casefold().replace(".", "")).split()
     return any(
-        w in _COMPANY_WORDS and not (i + 1 < len(words) and _TITLE.fullmatch(words[i + 1]))
+        w in _COMPANY_WORDS and not (i + 1 < len(words) and TITLE.fullmatch(words[i + 1]))
         for i, w in enumerate(words)
     )

@@ -30,6 +30,7 @@ NOT_EXPORTED = {
     "oauth_grants": "connected apps' token fingerprints: secrets; listed in Settings",
     "tasks": "the server's own background jobs, not the person's data",
     "unsubscribe_tokens": "hashed one-click unsubscribe links: secrets",
+    "live_events": "notices to open pages (ids only, kept 7 days); what changed is exported",
 }
 
 

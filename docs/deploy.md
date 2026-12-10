@@ -4,7 +4,7 @@ This runs CareerOS on one Linux server (Stage 0: one Oracle Always Free ARM VM),
 
 How a visit travels: your browser → Cloudflare (HTTPS, login check) → the tunnel → the `api` container →
 the `postgres` container. Two more containers work in the background: the `worker` (reads job boards, sends alert
-emails) and the `scheduler` (decides what is due). The tunnel connects **out** from the server to Cloudflare, so the server opens no port to
+emails), the `scheduler` (decides what is due) and the `relay` (passes live updates on to open pages). The tunnel connects **out** from the server to Cloudflare, so the server opens no port to
 the internet. Example: you open `https://app.example.com/jobs`; Cloudflare checks your email login, then sends the
 request down the tunnel to the API, which answers with the web app.
 
@@ -123,7 +123,7 @@ Every line in `.env.example` has a comment saying what it is. The ones that matt
   and Gmail connect. In Google Cloud, add both redirect addresses to that client:
   `https://app.<your-domain>/auth/google/callback` and `https://app.<your-domain>/api/v1/mail/callback/google`.
   Empty means no Google button. `CAREEROS_GMAIL_ALLOWED_EMAILS`: who may connect Gmail; empty means nobody.
-- One password per database role (`APP_`, `MIGRATOR_`, `QUEUE_`, `INGEST_DB_PASSWORD`): each process logs in as its own
+- One password per database role (`APP_`, `MIGRATOR_`, `QUEUE_`, `INGEST_`, `RELAY_DB_PASSWORD`): each process logs in as its own
   role, and none of them as the superuser.
 
 ## 7. Start
@@ -137,18 +137,22 @@ The first build takes several minutes on the ARM VM. Each image gets the git com
 
 Every `up` runs these in order, by itself: `postgres` → `db-setup` (creates the database roles and sets their
 passwords; safe to repeat) → `migrate` (database changes, as the `careeros_migrator` role; does nothing when there are
-none) → `api`, `worker`, `scheduler` → `cloudflared`. If `db-setup` or `migrate` fails, the rest does not start:
+none) → `api`, `worker`, `scheduler`, `relay` → `cloudflared`. If `db-setup` or `migrate` fails, the rest does not start:
 `docker compose logs db-setup migrate` shows why.
 
 ## 8. Check health
 
 ```sh
-docker compose ps                  # api, postgres, cloudflared "healthy"; worker, scheduler "Up"
-docker compose logs --tail 50 api worker scheduler   # look for errors
+docker compose ps                  # api, postgres, cloudflared "healthy"; worker, scheduler, relay "Up"
+docker compose logs --tail 50 api worker scheduler relay   # look for errors
 ```
 
 In your browser open `https://app.<your-domain>/api/v1/health`. After the Cloudflare login you see `{"status":"ok",...}`.
 The Cloudflare tunnel page should say **Healthy**.
+
+Live updates (`/api/v1/live`) are one long-open answer per page. The API sends a ping every 15 s (inside Cloudflare's
+100 s wait) with `Cache-Control: no-cache` and `X-Accel-Buffering: no`, so nothing holds it back. Do not add a cache,
+compression or "buffer the response" rule for that path at Cloudflare.
 
 ## 9. Add job boards
 
