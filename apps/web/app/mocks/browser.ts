@@ -5,6 +5,7 @@ import type {
   ApplicationCreateIn,
   ApplicationOut,
   ApplicationUpdateIn,
+  Availability,
   ContactDetails,
   DeletionOut,
   ExportOut,
@@ -176,6 +177,11 @@ const timeline = timelineApi();
 const exportsChecked = new Map<string, number>();
 let deletion: DeletionOut | null = null;
 let waits: FollowUpWaits = { follow_up_days: 7, ghost_days: 21 };
+let callTimes: Availability = {
+  time_zone: "America/Chicago",
+  weekly: [{ weekday: 1, starts: "09:00:00", ends: "11:00:00" }],
+  dates: [],
+};
 const QUIET = new Set(["follow_up_sent", "reply_received", "follow_up_snoozed"]);
 
 // shortcut: no clock here. Applied counts as quiet for weeks and Screening as due for a follow-up,
@@ -404,6 +410,11 @@ export const worker = setupWorker(
       { headers: { "Content-Disposition": 'attachment; filename="careeros-export.json"' } },
     ),
   ),
+  http.get("/api/v1/availability", () => HttpResponse.json(callTimes)),
+  http.put("/api/v1/availability", async ({ request }) => {
+    callTimes = (await request.json()) as Availability;
+    return HttpResponse.json(callTimes);
+  }),
   http.get("/api/v1/follow-ups/settings", () => HttpResponse.json(waits)),
   http.put("/api/v1/follow-ups/settings", async ({ request }) => {
     waits = (await request.json()) as FollowUpWaits;
