@@ -4092,7 +4092,7 @@ export interface PostingChangeOut {
 
 export interface PostingChangesOut {
   applied_at: string | null;
-  /** Set while the job's board cannot be read (paused): the last good read. Open or closed is then unknown and no status change is given */
+  /** Set while the job's board is paused, or after a resume until a good read no longer lists the job: the last good read. Open or closed is then unknown and no status change is given */
   board_unchecked_since: string | null;
   /** Pay, workplace, tax terms and open/closed only; wording changes are left out */
   changes: PostingChangeOut[];

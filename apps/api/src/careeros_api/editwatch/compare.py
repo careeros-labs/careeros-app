@@ -48,7 +48,7 @@ def _workplace(title: str, text: str) -> Read:
     return None, None, None
 
 
-def _term_sentences(text: str) -> str:
+def _term_sentences(text: str) -> list[str]:
     kept: list[str] = []
     size = 0
     for sentence in SENTENCES.split(text):
@@ -57,25 +57,34 @@ def _term_sentences(text: str) -> str:
             size += len(kept[-1])
             if size >= _TERM_TEXT:
                 break
-    return "\n".join(kept)
+    return kept
 
 
 def _tax_terms(title: str, text: str) -> Read:
-    fact = tax_terms_in(title, _term_sentences(text))
+    fact = tax_terms_in(title, "\n".join(_term_sentences(text)))
     if fact["value"] == "unknown":
         return None, None, None
     words = sorted(_TERM_WORDS.get(term, term) for term in fact["value"])
     return frozenset(fact["value"]), ", ".join(words), fact["quote"]
 
 
-def _term_sentence_only_in(text: str, other: str) -> str | None:
-    """The first sentence naming a tax term that the other text does not have: the one that
-    changed, when a term was added to or dropped from an otherwise equal posting."""
-    others = {sentence.strip() for sentence in SENTENCES.split(other)}
-    for sentence in SENTENCES.split(text):
-        m = _TAX_WORD.search(sentence)
-        if m and sentence.strip() not in others:
-            return clip(sentence.strip(), m)
+def _term_readings(text: str) -> list[tuple[Any, str]]:
+    """(terms, sentence) for each sentence that by itself says something about tax terms."""
+    readings = (
+        (tax_terms_in("", sentence)["value"], sentence) for sentence in _term_sentences(text)
+    )
+    return [(frozenset(value), sentence) for value, sentence in readings if value != "unknown"]
+
+
+def _changed_term_sentence(
+    mine: list[tuple[Any, str]], theirs: list[tuple[Any, str]]
+) -> str | None:
+    """The first sentence whose own terms no sentence of the other text says: the one that
+    changed ("C2C welcome." -> "C2C not accepted."), not an unchanged "Rate $70 on W2."."""
+    said = {terms for terms, _ in theirs}
+    for terms, sentence in mine:
+        if terms not in said:
+            return clip(sentence.strip(), _TAX_WORD.search(sentence))
     return None
 
 
@@ -87,11 +96,17 @@ _READERS: tuple[tuple[PostingChangeField, Any], ...] = (
 
 
 def posting_changes(
-    copy: dict[str, Any] | None, title: str, text: str, status: str, *, board_paused: bool = False
+    copy: dict[str, Any] | None,
+    title: str,
+    text: str,
+    status: str,
+    *,
+    board_unchecked: bool = False,
 ) -> list[PostingChangeOut] | None:
     """None without a copy from applying. An empty text now (trimmed from an old closed job) says
-    nothing about pay or terms, so only open or closed is compared then. A paused board expires
-    its jobs because it could not be read, which says nothing about the posting being closed."""
+    nothing about pay or terms, so only open or closed is compared then. board_unchecked: no good
+    read of the board showed the job gone (a paused board expires its jobs because reads failed),
+    so an expired job is not called closed."""
     if copy is None:
         return None
     old_title, old_text = str(copy.get("title") or ""), str(copy.get("text") or "")[:MAX_TEXT]
@@ -103,10 +118,15 @@ def posting_changes(
             if before[0] == after[0]:
                 continue
             quotes = before[2], after[2]
-            if field == "tax_terms":
+            if field == "tax_terms":  # a side that states no terms has nothing to quote
+                old_terms, new_terms = _term_readings(old_text), _term_readings(text)
                 quotes = (
-                    _term_sentence_only_in(old_text, text) or before[2],
-                    _term_sentence_only_in(text, old_text) or after[2],
+                    None
+                    if before[0] is None
+                    else _changed_term_sentence(old_terms, new_terms) or before[2],
+                    None
+                    if after[0] is None
+                    else _changed_term_sentence(new_terms, old_terms) or after[2],
                 )
             out.append(
                 PostingChangeOut(
@@ -117,7 +137,7 @@ def posting_changes(
                     after_quote=quotes[1],
                 )
             )
-    if status != "active" and not board_paused:
+    if status != "active" and not board_unchecked:
         out.append(
             PostingChangeOut(
                 field="status", before="open", after="closed", before_quote=None, after_quote=None

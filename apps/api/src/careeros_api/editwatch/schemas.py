@@ -21,8 +21,9 @@ class PostingChangesOut(BaseModel):
         description="When the board last showed the posting (for a closed one: last seen open)"
     )
     board_unchecked_since: datetime | None = Field(
-        description="Set while the job's board cannot be read (paused): the last good read. "
-        "Open or closed is then unknown and no status change is given"
+        description="Set while the job's board is paused, or after a resume until a good read "
+        "no longer lists the job: the last good read. Open or closed is then unknown and no "
+        "status change is given"
     )
     changes: list[PostingChangeOut] = Field(
         description="Pay, workplace, tax terms and open/closed only; wording changes are left out"

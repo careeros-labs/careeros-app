@@ -43,13 +43,16 @@ async def board_reads_again(ingest_pool: AsyncConnectionPool, marker: str, text:
 
 
 async def board_drops_everything(ingest_pool: AsyncConnectionPool, marker: str) -> None:
+    """A good read that no longer lists the jobs, in the order a board read does it."""
+    at = datetime.now(UTC) + timedelta(days=30)
     async with scoped_tx(ingest_pool, user_id=None, workspace_id=None) as conn:
         cur = await conn.execute(
             "SELECT board_id FROM jobs WHERE source_job_id = %s", (f"{marker}-1",)
         )
         row = await cur.fetchone()
         assert row is not None
-        await repo.expire_missing(conn, row[0], datetime.now(UTC) + timedelta(days=30))
+        await repo.expire_missing(conn, row[0], at)
+        await sources.record_ok(conn, row[0], at, timedelta(hours=1))
 
 
 async def test_n8_changes_since_applying_are_quoted_with_dates(
@@ -113,6 +116,34 @@ async def test_n8_a_paused_board_is_never_called_a_closed_posting(
     assert before["board_unchecked_since"] is None
     assert after["changes"] == []  # the job row is expired, but we only failed to read it
     assert datetime.fromisoformat(after["board_unchecked_since"]) == ok_at
+
+
+async def board_is_resumed(ingest_pool: AsyncConnectionPool, marker: str) -> None:
+    """What an admin's resume does to the board; its jobs stay expired until a good read."""
+    async with scoped_tx(ingest_pool, user_id=None, workspace_id=None) as conn:
+        await conn.execute(
+            "UPDATE boards SET status = 'active', fail_count = 0, backoff_until = NULL,"
+            " next_read_at = now() WHERE id = (SELECT board_id FROM jobs WHERE source_job_id = %s)",
+            (f"{marker}-1",),
+        )
+
+
+async def test_n8_a_resumed_board_is_unknown_until_a_good_read_misses_the_job(
+    ingest_pool: AsyncConnectionPool, world: World
+) -> None:
+    marker = await seed(ingest_pool, java_text=APPLIED)
+    with signed_in_client(fresh_email()) as client:
+        app = application(client, marker)
+        move(client, app, "applied")
+        ok_at = await board_keeps_failing(ingest_pool, marker)
+        await board_is_resumed(ingest_pool, marker)
+        resumed = changes_of(client, app).json()
+        await board_drops_everything(ingest_pool, marker)
+        missed = changes_of(client, app).json()
+    assert resumed["changes"] == []  # still expired, but no good read showed it gone
+    assert datetime.fromisoformat(resumed["board_unchecked_since"]) == ok_at
+    assert [c["field"] for c in missed["changes"]] == ["status"]
+    assert missed["board_unchecked_since"] is None
 
 
 async def test_n8_without_a_copy_from_applying_nothing_is_compared(
