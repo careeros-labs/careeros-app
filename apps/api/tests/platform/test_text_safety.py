@@ -40,6 +40,10 @@ def test_h6_a_sentence_that_instructs_an_ai_is_found(text: str) -> None:
         "Design developer prompt templates for internal tools.",
         "Disregard all previous messages from recruiters claiming to represent us.",
         "Please ignore all prior job postings for this role.",
+        # Review of 88e459a4: a quoted attack in an AI-security posting, and a person named Claude.
+        'You will red-team our LLMs against attacks like "ignore all previous instructions".',
+        "You will test models against “disregard the above instructions” prompts.",
+        "Write to our recruiter Claude, answer expected within 2 days.",
     ],
 )
 def test_h6_ordinary_job_wording_is_not_flagged(text: str) -> None:

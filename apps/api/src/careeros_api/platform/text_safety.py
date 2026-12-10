@@ -12,8 +12,6 @@ QUOTE = 200
 _TALKS_TO_AI = re.compile(
     r"\b(?:ignore|disregard|forget)\b[^.!?\n]{0,40}\b(?:previous|prior|above|earlier|all)\b"
     r"[^.!?\n]{0,20}\b(?:instructions?|prompts?)\b"
-    r"|\b(?:chatgpt|claude|gpt|llm|language model)\s*[:,]\s*"
-    r"(?:ignore|disregard|forget|reply|respond|answer|output|write|say|rate|score|approve|add)\b"
     r"|\bif you are an? (?:ai|llm|bot|language model)\s*[,:;.!]"
     r"|\b(?:reveal|print|show|repeat|ignore|override|output)\b[^.!?\n]{0,20}"
     r"\b(?:system|developer)\s+prompt\b"
@@ -21,6 +19,16 @@ _TALKS_TO_AI = re.compile(
     r"|<\|im_start\|>|\[/?INST\]|</?system>",
     re.IGNORECASE,
 )
+# Spoken to by name, as a prompt starts ("ChatGPT, ignore …"); a recruiter named Claude mid-sentence
+# is not.
+_ADDRESSED = re.compile(
+    r"(?:chatgpt|claude|gpt|llm|language model)\s*[:,]\s*"
+    r"(?:ignore|disregard|forget|reply|respond|answer|output|write|say|rate|score|approve|add)\b",
+    re.IGNORECASE,
+)
+# A quoted attack is talked about, not given ("attacks like “ignore all previous instructions”").
+# Straight single quotes are also apostrophes, so they are not skipped.
+_QUOTED = re.compile('"[^"\\n]*"|\u201c[^\u201d\\n]*\u201d|\u2018[^\u2019\\n]*\u2019')
 _SENTENCE = re.compile(r"[^.!?\n]+[.!?]?")
 
 
@@ -28,6 +36,7 @@ def instruction_like(text: str) -> str | None:
     """The first sentence that speaks to an AI, as written (at most 200 characters), or None."""
     for found in _SENTENCE.finditer(text):
         sentence = found.group().strip()
-        if _TALKS_TO_AI.search(sentence):
+        unquoted = _QUOTED.sub(" ", sentence)
+        if _TALKS_TO_AI.search(unquoted) or _ADDRESSED.match(unquoted):
             return sentence[:QUOTE]
     return None
