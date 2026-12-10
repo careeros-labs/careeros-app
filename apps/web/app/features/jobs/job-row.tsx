@@ -1,6 +1,6 @@
 import { type JobCard, getGetJobQueryOptions } from "@careeros/api-client";
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 
 import { rememberJob } from "../../lib/recent-jobs";
@@ -18,6 +18,8 @@ type JobRowProps = {
   selected: boolean;
   onPick: () => void;
   isNew?: boolean;
+  /** Buttons such as Pass and Compare; they sit inside the card, below the link. */
+  actions?: ReactNode;
 };
 
 // Research/09 A5: resting 80 ms on a row (pointer, focus or touch) loads the job ahead.
@@ -65,42 +67,51 @@ function Score({ job }: { job: JobCard }) {
   return <span className="shrink-0 text-small text-muted">Set preferences to see your match</span>;
 }
 
-export function JobRow({ job, href, selected, onPick, isNew }: JobRowProps) {
+export function JobRow({ job, href, selected, onPick, isNew, actions }: JobRowProps) {
   const [now] = useState(() => new Date());
   const prefetch = usePrefetchJob(job.id);
   return (
-    <Link
-      {...prefetch}
-      to={href}
-      onClick={() => {
-        rememberJob(job);
-        onPick();
-      }}
-      aria-current={selected ? "true" : undefined}
-      className={`flex flex-col gap-1 rounded-2xl border p-4 ${
+    <div
+      data-job-card
+      className={`rounded-2xl border ${
         selected ? "border-primary bg-primary-soft" : "border-line bg-surface hover:bg-soft"
       }`}
     >
-      <span className="flex items-start justify-between gap-3">
-        <bdi className="font-semibold">{job.title}</bdi>
-        <Score job={job} />
-      </span>
-      <span className="flex flex-wrap items-center gap-2 text-small text-muted">
-        <CompanyLine job={job} />
-        <TaxTags terms={job.tax_terms} />
-      </span>
-      <span className="text-small">
-        {[payLine(job.pay), placeLine(job)].filter(Boolean).join(" · ")}
-        <RateEstimate job={job} />
-      </span>
-      <span className="flex flex-wrap items-center gap-2 text-small text-muted">
-        {seenText(job, now)}
-        <StatusPills job={job} isNew={isNew} />
-        <WatchingChip names={job.watching} />
-      </span>
-      {honestyLine(job) && <span className="text-small text-muted">{honestyLine(job)}</span>}
-      <FromMailLine fromMail={job.from_mail} />
-      <WarningChips flags={job.quality_flags} />
-    </Link>
+      <Link
+        {...prefetch}
+        to={href}
+        onClick={() => {
+          rememberJob(job);
+          onPick();
+        }}
+        aria-current={selected ? "true" : undefined}
+        // The score has its own column, so a long title never wraps around it.
+        className="grid grid-cols-[1fr_auto] gap-x-3 rounded-2xl p-4"
+      >
+        <span className="flex min-w-0 flex-col gap-1">
+          <bdi className="font-semibold">{job.title}</bdi>
+          <span className="flex flex-wrap items-center gap-2 text-small text-muted">
+            <CompanyLine job={job} />
+            <TaxTags terms={job.tax_terms} />
+          </span>
+          <span className="text-small">
+            {[payLine(job.pay), placeLine(job)].filter(Boolean).join(" · ")}
+            <RateEstimate job={job} />
+          </span>
+          <span className="flex flex-wrap items-center gap-2 text-small text-muted">
+            {seenText(job, now)}
+            <StatusPills job={job} isNew={isNew} />
+            <WatchingChip names={job.watching} />
+          </span>
+          {honestyLine(job) && <span className="text-small text-muted">{honestyLine(job)}</span>}
+          <FromMailLine fromMail={job.from_mail} />
+          <WarningChips flags={job.quality_flags} />
+        </span>
+        <span className="max-w-32">
+          <Score job={job} />
+        </span>
+      </Link>
+      {actions && <div className="flex flex-wrap items-center gap-2 px-4 pb-3">{actions}</div>}
+    </div>
   );
 }

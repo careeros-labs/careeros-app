@@ -18,7 +18,7 @@ test("Ravi searches, filters C2C and opens a job beside the list", async ({ page
 
   await page.getByRole("searchbox", { name: "Search jobs" }).fill("");
   await page.getByRole("button", { name: "Search", exact: true }).click();
-  await page.getByRole("group", { name: "Contract" }).getByRole("button", { name: "C2C" }).click();
+  await page.getByRole("group", { name: "Quick filters" }).getByRole("button", { name: "C2C" }).click();
   await expect(page).toHaveURL("/jobs?tax_terms=c2c");
   await expect(page.getByText("About 2 jobs")).toBeVisible();
 

@@ -361,4 +361,23 @@ describe("New since your last visit", () => {
     expect(screen.queryByText("New")).toBeNull();
     expect(screen.queryByRole("button", { name: /New since your last visit/ })).toBeNull();
   });
+
+  it("f3_on_a_phone_only_search_the_quick_filters_and_filters_sit_above_the_list", async () => {
+    const real = window.matchMedia;
+    window.matchMedia = (query: string) =>
+      Object.defineProperty(real.call(window, query), "matches", { value: false });
+    try {
+      searchReturns(searchPage(JOBS));
+      openJobs("/jobs");
+      await waitFor(() => expect(rows()).toHaveLength(3));
+      const more = screen.getByText("More").closest("details");
+      expect(more?.open).toBe(false);
+      for (const link of ["Passed jobs", "Paste a job post", "Edit watchlist"]) {
+        expect(more?.contains(screen.getByText(link))).toBe(true);
+      }
+      expect(more?.contains(screen.getByRole("group", { name: "Quick filters" }))).toBe(false);
+    } finally {
+      window.matchMedia = real;
+    }
+  });
 });

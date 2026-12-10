@@ -219,6 +219,7 @@ for (const phone of [false, true]) {
       page,
     }) => {
       await page.goto("/jobs?tax_terms=c2c");
+      if (phone) await page.locator("summary", { hasText: "More" }).click(); // folded on a phone
       const toggle = page.getByRole("button", { name: "Save this search" });
       await toggle.click();
       await page.getByRole("button", { name: "Cancel" }).click();

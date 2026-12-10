@@ -14,11 +14,17 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function row(job: JobCard) {
+function row(job: JobCard, actions?: React.ReactNode) {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter>
-        <JobRow job={job} href={`/jobs/${job.id}`} selected={false} onPick={() => {}} />
+        <JobRow
+          job={job}
+          href={`/jobs/${job.id}`}
+          selected={false}
+          onPick={() => {}}
+          actions={actions}
+        />
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -101,5 +107,17 @@ describe("Job row, F3.1", () => {
     fireEvent.focus(link);
     await act(() => vi.advanceTimersByTimeAsync(100));
     expect(asked).toEqual([job.id]);
+  });
+
+  it("f3_the_score_has_its_own_column_and_the_actions_sit_inside_the_card", () => {
+    const link = row(
+      toCard(makeJob({ fit: { score: 82, label: "good", reasons: [] } })),
+      <button type="button">Pass</button>,
+    );
+    const card = screen.getByRole("button", { name: "Pass" }).closest("[data-job-card]");
+    expect(card?.contains(link)).toBe(true);
+    // The title has its line to itself, so a long title never wraps around the score.
+    const title = screen.getByText("Senior Data Engineer");
+    expect(title.parentElement?.textContent).not.toContain("match, estimate");
   });
 });

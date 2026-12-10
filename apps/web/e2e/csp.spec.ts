@@ -106,7 +106,7 @@ test("signs in, accepts the terms, and every screen runs under the CSP with no v
   await page.goto("/");
   await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Jobs" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Jobs" })).toBeVisible();
-  await page.getByRole("group", { name: "Contract" }).getByRole("button", { name: "C2C" }).click();
+  await page.getByRole("group", { name: "Quick filters" }).getByRole("button", { name: "C2C" }).click();
   await expect(page).toHaveURL("/jobs?tax_terms=c2c");
   expect(await violationsOnPage(page)).toEqual([]);
   expect(errors).toEqual([]);

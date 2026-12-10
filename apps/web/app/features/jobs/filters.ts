@@ -68,7 +68,6 @@ function known<T extends string>(url: URLSearchParams, key: string, allowed: Rec
   return values.length > 0 ? values : undefined;
 }
 
-/** "$70/hr" or "$145,600/yr". */
 export type Floor = { amount: string; period: "hour" | "year" };
 
 /** The person's own floor for the first tax type chosen (else their first floor), per hour or
@@ -84,6 +83,7 @@ export function myFloor(
   return found && { amount: found.amount, period: found.period };
 }
 
+/** "$70/hr" or "$145,600/yr". */
 export function rateText(rate: number | string, unit?: string): string {
   return `$${Number(rate).toLocaleString("en-US")}/${unit === "year" ? "yr" : "hr"}`;
 }

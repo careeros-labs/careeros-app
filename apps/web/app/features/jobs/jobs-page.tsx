@@ -1,6 +1,6 @@
 import { useGetMe, visitJobs } from "@careeros/api-client";
 import { useQuery } from "@tanstack/react-query";
-import { useRef } from "react";
+import { type ReactNode, useRef } from "react";
 import { Link, useSearchParams } from "react-router";
 
 import { Chip } from "../../components/chip";
@@ -81,56 +81,58 @@ export function JobsPage() {
           value={filters.q ?? ""}
           onSearch={(q) => change({ q })}
         />
-        <SearchTips />
         <FilterBar
           filters={filters}
           onChange={change}
           lead={student ? "level" : "tax"}
           floor={myFloor(prefs?.rate_floors ?? [], filters.tax_terms)}
         />
-        <Excludes />
-        <div className="flex flex-wrap items-center gap-2">
-          <AddJob />
-          {hasFilters(filters) && (
-            <button
-              type="button"
-              onClick={() => setUrl(writeFilters({ sort: filters.sort }, url))}
-              className="min-h-8 font-medium text-primary underline"
-            >
-              Clear filters
-            </button>
-          )}
-          <Link to="/saved-searches#watchlist" className="text-small text-primary underline">
-            Edit watchlist
-          </Link>
-          {(onlyNew || newCount > 0) && (
-            <Chip
-              selected={onlyNew}
-              onClick={() => setUrl(withParam("since", onlyNew ? null : "last_visit"))}
-            >
-              New since your last visit ({newCount})
-            </Chip>
-          )}
-          <Link to="/jobs/passed" className="min-h-8 font-medium text-primary underline">
-            Passed jobs
-          </Link>
-          <Link to="/jobs/before" className="min-h-8 font-medium text-primary underline">
-            Before it is posted
-          </Link>
-          <Link to="/jobs/paste" className="min-h-8 font-medium text-primary underline">
-            Paste a job post
-          </Link>
-          <fieldset className="ml-auto flex gap-1.5">
-            <legend className="sr-only">View</legend>
-            <Chip selected={view === "list"} onClick={() => setUrl(withParam("view", null))}>
-              List
-            </Chip>
-            <Chip selected={view === "cards"} onClick={() => setUrl(withParam("view", "cards"))}>
-              Cards
-            </Chip>
-          </fieldset>
-        </div>
-        <SaveSearch filters={filters} />
+        <More wide={wide}>
+          <SearchTips />
+          <Excludes />
+          <div className="flex flex-wrap items-center gap-2">
+            <AddJob />
+            {hasFilters(filters) && (
+              <button
+                type="button"
+                onClick={() => setUrl(writeFilters({ sort: filters.sort }, url))}
+                className="min-h-8 font-medium text-primary underline"
+              >
+                Clear filters
+              </button>
+            )}
+            <Link to="/saved-searches#watchlist" className="text-small text-primary underline">
+              Edit watchlist
+            </Link>
+            {(onlyNew || newCount > 0) && (
+              <Chip
+                selected={onlyNew}
+                onClick={() => setUrl(withParam("since", onlyNew ? null : "last_visit"))}
+              >
+                New since your last visit ({newCount})
+              </Chip>
+            )}
+            <Link to="/jobs/passed" className="min-h-8 font-medium text-primary underline">
+              Passed jobs
+            </Link>
+            <Link to="/jobs/before" className="min-h-8 font-medium text-primary underline">
+              Before it is posted
+            </Link>
+            <Link to="/jobs/paste" className="min-h-8 font-medium text-primary underline">
+              Paste a job post
+            </Link>
+            <fieldset className="ml-auto flex gap-1.5">
+              <legend className="sr-only">View</legend>
+              <Chip selected={view === "list"} onClick={() => setUrl(withParam("view", null))}>
+                List
+              </Chip>
+              <Chip selected={view === "cards"} onClick={() => setUrl(withParam("view", "cards"))}>
+                Cards
+              </Chip>
+            </fieldset>
+          </div>
+          <SaveSearch filters={filters} />
+        </More>
         <output>{save.isSuccess && "Saved to Applications."}</output>
         {save.isError && (
           <p role="alert" className="text-danger">
@@ -167,5 +169,16 @@ export function JobsPage() {
         )}
       </div>
     </>
+  );
+}
+
+/** Research/10: on a phone the first job starts high up, so the rest folds into one "More". */
+function More({ wide, children }: { wide: boolean; children: ReactNode }) {
+  if (wide) return children;
+  return (
+    <details>
+      <summary className="min-h-8 cursor-pointer font-medium text-primary">More</summary>
+      <div className="mt-2 flex flex-col gap-3">{children}</div>
+    </details>
   );
 }

@@ -121,20 +121,20 @@ export function JobResults({
       ) : (
         <ul aria-label="Jobs" className="flex flex-col gap-2">
           {jobs.map((job) => (
-            <li key={job.id} data-list-item={job.id} className="flex flex-col gap-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="min-w-0 flex-1">
-                  <JobRow
-                    job={job}
-                    href={jobHref(job.id)}
-                    selected={job.id === selected}
-                    onPick={onPick}
-                    isNew={isNew(job)}
-                  />
-                </div>
-                <PassButton job={job} />
-              </div>
-              <CompareToggle id={job.id} title={job.title} />
+            <li key={job.id} data-list-item={job.id}>
+              <JobRow
+                job={job}
+                href={jobHref(job.id)}
+                selected={job.id === selected}
+                onPick={onPick}
+                isNew={isNew(job)}
+                actions={
+                  <>
+                    <PassButton job={job} />
+                    <CompareToggle id={job.id} title={job.title} />
+                  </>
+                }
+              />
             </li>
           ))}
         </ul>

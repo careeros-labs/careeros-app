@@ -3,8 +3,11 @@ import type { JobCard, JobDetail, JobRubricOut, JobSearchOut } from "@careeros/a
 // Fictional jobs for the mock API and the tests. Never real companies or people.
 const unknownFact = { value: null, quote: null, source: null, confidence: null };
 
+// The fake "today" the mock counts days from, so tests read the same on any day.
+const MOCK_NOW = Date.parse("2026-12-10T09:00:00Z");
+
 export function makeJob(overrides: Partial<JobDetail> = {}): JobDetail {
-  return {
+  const job: JobDetail = {
     id: "0193b0a0-0000-7000-8000-00000000a001",
     title: "Senior Data Engineer",
     company: {
@@ -66,6 +69,19 @@ export function makeJob(overrides: Partial<JobDetail> = {}): JobDetail {
       ],
     },
     ...overrides,
+  };
+  if (overrides.activity || overrides.quality) return job;
+  // Like the API: days open count from posted_at, else first_seen_at.
+  const opened = Date.parse(job.posted_at ?? job.first_seen_at);
+  const days = Math.max(0, Math.floor((MOCK_NOW - opened) / 86_400_000));
+  const reason = days === 0 ? "Open today" : `Open ${days} ${days === 1 ? "day" : "days"}`;
+  return {
+    ...job,
+    activity: { days_open: days },
+    quality: job.quality && {
+      ...job.quality,
+      parts: job.quality.parts.map((p) => (p.code === "days_open" ? { ...p, reason } : p)),
+    },
   };
 }
 
@@ -152,6 +168,7 @@ export const JOBS: JobDetail[] = [
       max: { amount: "160000", currency: "USD", period: "year" },
       quote: null,
     },
+    posted_at: "2026-11-20T09:00:00Z",
     closed: true,
     fit: {
       score: 84,
