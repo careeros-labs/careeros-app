@@ -295,3 +295,16 @@ def test_co_parse_02_another_persons_resume_answers_404(world: World) -> None:
         ).json()
     with signed_in_client("meera@example.com") as client:
         assert client.get(f"/api/v1/resumes/{resume['id']}/engagements").status_code == 404
+
+
+def test_a_label_line_ending_with_a_full_stop_is_still_read() -> None:
+    lines = [  # 81 on #201: a label line is never a description sentence
+        *TOP,
+        "Senior Data Engineer | Mar 2022 - Present",
+        "Client: Example Bank Inc.",
+        "Vendor: Small Staffing Inc.",
+        "- Built loads",
+    ]
+    assert found(lines) == [
+        {"line": 4, "client": ("Example Bank Inc.", 5), "vendor": ("Small Staffing Inc.", 6)}
+    ]
