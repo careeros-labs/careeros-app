@@ -1,0 +1,1 @@
+- 2026-12-10 No contract change. The generated client is now split per tag and per model, and new changelog entries go in one file per PR in this folder (`docs/api-changelog.d/<short-name>.md`), not in `docs/api-changelog.md`.
