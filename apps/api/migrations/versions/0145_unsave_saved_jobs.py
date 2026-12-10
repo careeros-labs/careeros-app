@@ -9,7 +9,7 @@ foreign key on purpose.
 from alembic import op
 
 revision = "0145"
-down_revision = "0129"
+down_revision = "0141"
 
 SQL = """
 SET LOCAL lock_timeout = '5s';

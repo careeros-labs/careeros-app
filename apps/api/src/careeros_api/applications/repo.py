@@ -55,8 +55,13 @@ async def delete_saved(
     conn: AsyncConnection, workspace_id: UUID, user_id: UUID, application_id: UUID
 ) -> bool:
     """Deletes the application only while it is saved and nothing else points at it: no event
-    besides its creation, no interview round, offer, contract, receipt, mail or mail suggestion.
-    Receipts and mail suggestions would go with it (ON DELETE CASCADE), so they must block it."""
+    besides its creation, no interview round, offer, contract, receipt, mail, mail suggestion,
+    contact or call link, or referral ask. Several would go with it (ON DELETE CASCADE), so they
+    must block it. A new table that points at applications must be added here too.
+
+    These checks run under row-level security, so they see only the person's own rows. That is
+    enough while every row pointing at an application is the same person's (person_only on all
+    of them); a shared row would need this check run as the owner role."""
     cur = await conn.execute(
         "DELETE FROM applications a WHERE a.id = %(id)s AND a.workspace_id = %(ws)s"
         " AND a.user_id = %(user)s AND a.stage = 'saved'"
@@ -69,6 +74,9 @@ async def delete_saved(
         " AND NOT EXISTS (SELECT 1 FROM application_receipts p WHERE p.application_id = a.id)"
         " AND NOT EXISTS (SELECT 1 FROM mail_messages m WHERE m.application_id = a.id)"
         " AND NOT EXISTS (SELECT 1 FROM mail_suggestions s WHERE s.application_id = a.id)"
+        " AND NOT EXISTS (SELECT 1 FROM contact_applications ca WHERE ca.application_id = a.id)"
+        " AND NOT EXISTS (SELECT 1 FROM call_applications cl WHERE cl.application_id = a.id)"
+        " AND NOT EXISTS (SELECT 1 FROM referral_asks ra WHERE ra.application_id = a.id)"
         " RETURNING a.id",
         {"id": application_id, "ws": workspace_id, "user": user_id},
     )
