@@ -12,7 +12,7 @@ import { useState } from "react";
 import { Chip } from "../../components/chip";
 import { LoadError } from "../../lib/load-error";
 import { explanations } from "../evidence/explanations";
-import { ROUND_TYPE_LABELS } from "./round-words";
+import { ROUND_TYPE_LABELS, myZone } from "./round-words";
 
 const LENGTHS: [GetInterviewPrepMinutes, string][] = [
   [10, "10 minutes"],
@@ -34,13 +34,14 @@ const SAY: Record<PrepOutSayFor, string> = {
   long: "2 minutes",
 };
 
-// asked_on is a calendar day: read it in UTC so it never shifts a day.
-const askedDay = new Intl.DateTimeFormat("en-US", {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-  timeZone: "UTC",
-});
+// The day the earlier round started, in the person's own time zone (as the rounds panel shows).
+const askedDay = (at: string) =>
+  new Intl.DateTimeFormat("en-US", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: myZone(),
+  }).format(new Date(at));
 
 function Plan({ prep }: { prep: PrepOut }) {
   const {
@@ -96,8 +97,8 @@ function Plan({ prep }: { prep: PrepOut }) {
             <li key={i}>
               <span dir="auto">{a.question}</span>{" "}
               <span className="text-muted">
-                ({askedDay.format(new Date(a.asked_on))}, {ROUND_TYPE_LABELS[a.round_type]},{" "}
-                <bdi>{a.job_title}</bdi>)
+                ({askedDay(a.asked_at)}, {ROUND_TYPE_LABELS[a.round_type]}, <bdi>{a.job_title}</bdi>
+                )
               </span>
             </li>
           ))}

@@ -41,7 +41,8 @@ const PREP: PrepOut = {
   asked_before: [
     {
       question: "How do you size Kafka partitions?",
-      asked_on: "2026-11-20",
+      // 20 Nov, 10 am in New York: the same day in any US zone the test runs in.
+      asked_at: "2026-11-20T15:00:00Z",
       round_type: "client_technical",
       job_title: "Data Engineer",
     },

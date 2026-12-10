@@ -181,7 +181,8 @@ export const AskedBeforeRoundType = {
  * CO-INT-05: one question from the person's own debrief of an earlier round there.
  */
 export interface AskedBefore {
-  asked_on: string;
+  /** When that round started; show its day in the person's zone */
+  asked_at: string;
   job_title: string;
   question: string;
   round_type: AskedBeforeRoundType;

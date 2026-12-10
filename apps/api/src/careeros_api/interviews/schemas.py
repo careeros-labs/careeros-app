@@ -179,7 +179,9 @@ class AskedBefore(BaseModel):
     """CO-INT-05: one question from the person's own debrief of an earlier round there."""
 
     question: str
-    asked_on: date
+    asked_at: datetime = Field(
+        description="When that round started; show its day in the person's zone"
+    )
     round_type: RoundType
     job_title: str
 

@@ -188,7 +188,7 @@ def asked_before(
                 found.append(
                     AskedBefore(
                         question=line.strip(),
-                        asked_on=one.starts_at.date(),
+                        asked_at=one.starts_at,
                         round_type=one.round_type,
                         job_title=job.title,
                     )

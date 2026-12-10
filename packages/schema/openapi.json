@@ -401,9 +401,10 @@
       "AskedBefore": {
         "description": "CO-INT-05: one question from the person's own debrief of an earlier round there.",
         "properties": {
-          "asked_on": {
-            "format": "date",
-            "title": "Asked On",
+          "asked_at": {
+            "description": "When that round started; show its day in the person's zone",
+            "format": "date-time",
+            "title": "Asked At",
             "type": "string"
           },
           "job_title": {
@@ -431,7 +432,7 @@
         },
         "required": [
           "question",
-          "asked_on",
+          "asked_at",
           "round_type",
           "job_title"
         ],

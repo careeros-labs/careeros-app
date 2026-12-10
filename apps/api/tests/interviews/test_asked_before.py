@@ -55,7 +55,8 @@ async def test_co_int_05_prep_lists_questions_asked_before_at_the_same_company(
         ("How do you size Kafka partitions?", first["job"]["title"]),
         ("Tell me about a hard bug.", first["job"]["title"]),
     ]
-    assert prep["asked_before"][0]["asked_on"] == (NOW - timedelta(days=5)).date().isoformat()
+    asked_at = datetime.fromisoformat(prep["asked_before"][0]["asked_at"])
+    assert abs(asked_at - (NOW - timedelta(days=5))) < timedelta(seconds=1)
     assert prep["asked_before"][0]["round_type"] == "client_technical"
 
 
