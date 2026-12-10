@@ -234,6 +234,40 @@ async def keep(
     return row_id
 
 
+async def auto_move(conn: AsyncConnection, user_id: UUID) -> bool:
+    """The person's "move stages automatically when sure"; off until they turn it on."""
+    cur = await conn.execute(
+        "SELECT coalesce((settings->>'mail_auto_move')::boolean, false) FROM users WHERE id = %s",
+        (user_id,),
+    )
+    row = await cur.fetchone()
+    return bool(row and row[0])
+
+
+async def unsure(
+    conn: AsyncConnection, who: Scope, application_id: UUID, thread_id: str, mail_id: UUID
+) -> bool:
+    """The application has a stage move still waiting for the person, or an earlier mail of the
+    thread is an interview (its move or round, confirmed or not)."""
+    cur = await conn.execute(
+        "SELECT EXISTS (SELECT 1 FROM mail_suggestions WHERE workspace_id = %(ws)s"
+        "  AND user_id = %(user)s AND application_id = %(app)s AND kind = 'stage'"
+        "  AND status = 'proposed')"
+        " OR EXISTS (SELECT 1 FROM mail_messages WHERE workspace_id = %(ws)s"
+        "  AND user_id = %(user)s AND thread_id = %(thread)s AND id <> %(mail)s"
+        "  AND category = 'interview')",
+        {
+            "ws": who.workspace_id,
+            "user": who.user_id,
+            "app": application_id,
+            "thread": thread_id,
+            "mail": mail_id,
+        },
+    )
+    row = await cur.fetchone()
+    return bool(row and row[0])
+
+
 async def application_stage(
     conn: AsyncConnection, workspace_id: UUID, application_id: UUID
 ) -> str | None:
@@ -449,6 +483,38 @@ async def decide(conn: AsyncConnection, who: Scope, suggestion_id: UUID, status:
         " WHERE workspace_id = %s AND user_id = %s AND id = %s AND status = 'proposed'",
         (status, who.workspace_id, who.user_id, suggestion_id),
     )
+
+
+# A move a mail of this person made on its own, still undoable: at most 30 days old and still
+# its application's last move (an undo or any later move ends it).
+_MOVE = (
+    "SELECT e.id AS event_id, e.application_id, e.from_stage, e.to_stage, e.at, m.id AS mail_id"
+    " FROM mail_messages m JOIN application_events e ON e.workspace_id = m.workspace_id"
+    " AND e.application_id = m.application_id AND (e.data->>'mail_id')::uuid = m.id"
+    " WHERE m.workspace_id = %(ws)s AND m.user_id = %(user)s AND e.actor = 'system'"
+    " AND e.type = 'stage_changed' AND e.at > now() - interval '30 days'"
+    " AND NOT EXISTS (SELECT 1 FROM application_events l WHERE l.workspace_id = e.workspace_id"
+    "  AND l.application_id = e.application_id AND l.type = 'stage_changed'"
+    "  AND (l.at, l.id) > (e.at, e.id))"
+)
+
+
+async def moves(conn: AsyncConnection, who: Scope, mail_ids: list[UUID]) -> list[dict[str, Any]]:
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(
+            _MOVE + " AND m.id = ANY(%(mails)s)",
+            {"ws": who.workspace_id, "user": who.user_id, "mails": mail_ids},
+        )
+        return await cur.fetchall()
+
+
+async def move(conn: AsyncConnection, who: Scope, event_id: UUID) -> dict[str, Any] | None:
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(
+            _MOVE + " AND e.id = %(event)s",
+            {"ws": who.workspace_id, "user": who.user_id, "event": event_id},
+        )
+        return await cur.fetchone()
 
 
 async def link(

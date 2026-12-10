@@ -105,6 +105,24 @@ describe("Timeline of an application", () => {
     expect(within(list).getByText("Lina said Friday.")).toBeTruthy();
   });
 
+  it("says why CareerOS moved a stage on its own", async () => {
+    const fake = api();
+    const reason = "Moved by mail from no-reply@hire.lever.co on 8 Dec 2026: rejection";
+    fake.add(
+      application.id,
+      makeEvent({
+        type: "stage_changed",
+        actor: "system",
+        from_stage: "applied",
+        to_stage: "rejected",
+        reason,
+      }),
+    );
+    const panel = await openTimeline();
+
+    expect(await within(panel).findByText(reason)).toBeTruthy();
+  });
+
   it("says when there is nothing yet, and when it cannot load, with Try again", async () => {
     api();
     let panel = await openTimeline();

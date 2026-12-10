@@ -2,7 +2,7 @@
 
 from uuid import uuid7
 
-from careeros_api.mail.signals import CATEGORY, Candidate, known_sender, matching
+from careeros_api.mail.signals import CATEGORY, Candidate, known_sender, matching, moves_on_its_own
 from careeros_api.mailrules import Message
 
 JAVA = Candidate(uuid7(), "Senior Java Developer", "Juniper Transit Inc.", None, ())
@@ -50,3 +50,15 @@ def test_e2_rule_names_map_onto_the_product_categories_ending_in_unknown() -> No
     assert CATEGORY["vendor_requirement"] == "recruiter_outreach"
     assert CATEGORY["document_request"] == "info_request"
     assert CATEGORY["job_alert"] == CATEGORY["unknown"] == "unknown"
+
+
+def test_co_trk_07_only_a_forward_move_from_an_open_stage_happens_on_its_own() -> None:
+    assert moves_on_its_own("saved", "confirmation") == "applied"
+    assert moves_on_its_own("applied", "confirmation") is None  # only from saved
+    assert moves_on_its_own("screening", "interview") == "interview"
+    assert moves_on_its_own("offer", "interview") is None  # never backwards
+    assert moves_on_its_own("negotiating", "offer") is None
+    assert moves_on_its_own("assessment", "rejection") == "rejected"
+    assert moves_on_its_own("interview", "rejection") is None  # after an interview: ask
+    assert moves_on_its_own("withdrawn", "offer") is None  # a closed stage never moves
+    assert moves_on_its_own("applied", "assessment") is None  # not a sure category

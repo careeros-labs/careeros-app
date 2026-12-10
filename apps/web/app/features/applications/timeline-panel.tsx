@@ -39,6 +39,7 @@ export function TimelinePanel({ application }: { application: ApplicationOut }) 
               </time>
               {event.imported && <span className="text-small text-muted">Imported</span>}
             </span>
+            {event.reason && <p className="text-small text-muted">{event.reason}</p>}
             {event.note && (
               <p dir="auto" className="whitespace-pre-wrap">
                 {event.note}

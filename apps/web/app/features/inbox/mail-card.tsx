@@ -5,6 +5,7 @@ import { GREEN_CARD_RIGHTS_URL } from "../../lib/job-labels";
 import { SafeLink } from "../../lib/safe-link";
 import { STAGE_LABELS } from "../../lib/stages";
 import { CATEGORY_LABELS, documentWarning, shownTime } from "./inbox-words";
+import { MovedByMail } from "./moved-by-mail";
 import { SuggestionRow } from "./suggestion-row";
 
 /** Warnings about the sender and ID papers, in plain words; the same on the card and the open mail. */
@@ -61,6 +62,7 @@ export function MailCard({ mail, openHref }: { mail: MailMessageOut; openHref: s
         </p>
       )}
       <MailWarnings mail={mail} />
+      {mail.moved && app && <MovedByMail move={mail.moved} version={app.version} />}
       {mail.suggestions.length > 0 && (
         <ul aria-label="Suggestions" className="flex flex-col gap-2">
           {mail.suggestions.map((s) => (
