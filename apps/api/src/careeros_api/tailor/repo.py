@@ -143,9 +143,10 @@ async def set_change(
 
 async def set_document(conn: AsyncConnection, document_id: UUID, status: str) -> None:
     await conn.execute(
-        "UPDATE documents SET status = %s, version = version + 1,"
-        " approved_at = CASE WHEN %s = 'approved' THEN now() END WHERE id = %s",
-        (status, status, document_id),
+        "UPDATE documents SET status = %(status)s, version = version + 1,"
+        " approved_at = CASE WHEN %(status)s = 'approved' THEN now()"
+        " WHEN %(status)s = 'draft' THEN NULL ELSE approved_at END WHERE id = %(id)s",
+        {"status": status, "id": document_id},
     )
 
 
