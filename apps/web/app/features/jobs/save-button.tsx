@@ -142,7 +142,7 @@ export function SaveButton({ job }: { job: Pick<JobCard, "id" | "title" | "my_ap
       </span>
     );
   }
-  if (save.isPending) return <span className="font-medium">Saved</span>;
+  if (save.isPending || save.isSuccess) return <span className="font-medium">Saved</span>;
   return (
     <span className="inline-flex flex-wrap items-center gap-2">
       <SecondaryButton
