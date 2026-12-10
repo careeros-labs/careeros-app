@@ -2086,6 +2086,55 @@ export interface HiringEventListOut {
   items: HiringEventOut[];
 }
 
+/**
+ * A signal you noted yourself. It is never a job and never becomes one.
+ */
+export interface HiringSignalIn {
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  company: string;
+  happened_on?: string | null;
+  /** Where you read it */
+  source_url?: string | null;
+  /**
+     * One line: what happened
+     * @minLength 1
+     * @maxLength 500
+     */
+  summary: string;
+}
+
+export type HiringSignalOutKind = typeof HiringSignalOutKind[keyof typeof HiringSignalOutKind];
+
+
+export const HiringSignalOutKind = {
+  award: 'award',
+  mine: 'mine',
+} as const;
+
+export interface HiringSignalOut {
+  /** An award's value in US dollars as the source gave it; null for yours */
+  amount_usd: string | null;
+  company: string;
+  created_at: string;
+  /** The award date, or the day you gave */
+  happened_on: string | null;
+  id: string;
+  kind: HiringSignalOutKind;
+  /** The award on usaspending.gov, or your link */
+  source_url: string | null;
+  /** One line: what happened; an award's own description */
+  summary: string;
+}
+
+export interface HiringSignalListOut {
+  /** Newest first */
+  items: HiringSignalOut[];
+  next_cursor: string | null;
+}
+
 export interface ImportOut {
   /** New drafts; each needs the person's confirmation */
   made: number;
@@ -4252,55 +4301,6 @@ export interface SignalGroup {
   reply: Rate;
   sent: number;
   value: string;
-}
-
-/**
- * A signal you noted yourself. It is never a job and never becomes one.
- */
-export interface SignalIn {
-  /**
-     * @minLength 1
-     * @maxLength 200
-     */
-  company: string;
-  happened_on?: string | null;
-  /** Where you read it */
-  source_url?: string | null;
-  /**
-     * One line: what happened
-     * @minLength 1
-     * @maxLength 500
-     */
-  summary: string;
-}
-
-export type SignalOutKind = typeof SignalOutKind[keyof typeof SignalOutKind];
-
-
-export const SignalOutKind = {
-  award: 'award',
-  mine: 'mine',
-} as const;
-
-export interface SignalOut {
-  /** An award's value in US dollars as the source gave it; null for yours */
-  amount_usd: string | null;
-  company: string;
-  created_at: string;
-  /** The award date, or the day you gave */
-  happened_on: string | null;
-  id: string;
-  kind: SignalOutKind;
-  /** The award on usaspending.gov, or your link */
-  source_url: string | null;
-  /** One line: what happened; an award's own description */
-  summary: string;
-}
-
-export interface SignalListOut {
-  /** Newest first */
-  items: SignalOut[];
-  next_cursor: string | null;
 }
 
 export type SignalRowSignal = typeof SignalRowSignal[keyof typeof SignalRowSignal];
@@ -21823,9 +21823,9 @@ export const getListSignalsUrl = (params?: ListSignalsParams,) => {
  * services, and the ones you noted. Never jobs: shown apart from them, never mixed in.
  * @summary List Signals
  */
-export const listSignals = async (params?: ListSignalsParams, options?: Parameters<typeof apiFetch>[1]): Promise<SignalListOut> => {
+export const listSignals = async (params?: ListSignalsParams, options?: Parameters<typeof apiFetch>[1]): Promise<HiringSignalListOut> => {
 
-  return apiFetch<SignalListOut>(getListSignalsUrl(params),
+  return apiFetch<HiringSignalListOut>(getListSignalsUrl(params),
   {
     ...options,
     method: 'GET'
@@ -21941,14 +21941,14 @@ export const getCreateSignalUrl = () => {
  * Note a signal of your own (news, a talk, a funding round).
  * @summary Create Signal
  */
-export const createSignal = async (signalIn: SignalIn, options?: Parameters<typeof apiFetch>[1]): Promise<SignalOut> => {
+export const createSignal = async (hiringSignalIn: HiringSignalIn, options?: Parameters<typeof apiFetch>[1]): Promise<HiringSignalOut> => {
 
-  return apiFetch<SignalOut>(getCreateSignalUrl(),
+  return apiFetch<HiringSignalOut>(getCreateSignalUrl(),
   {
     ...options,
     method: 'POST',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(signalIn)
+    body: JSON.stringify(hiringSignalIn)
   }
 );}
 
@@ -21986,9 +21986,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type CreateSignalMutationResult = NonNullable<Awaited<ReturnType<typeof createSignal>>>
-    export type CreateSignalMutationBody = SignalIn
+    export type CreateSignalMutationBody = HiringSignalIn
     export type CreateSignalMutationError = ErrorOut
-    export type CreateSignalMutationVariables = {data: SignalIn}
+    export type CreateSignalMutationVariables = {data: HiringSignalIn}
 
     /**
  * Note a signal of your own (news, a talk, a funding round).

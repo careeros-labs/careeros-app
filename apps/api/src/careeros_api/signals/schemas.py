@@ -25,7 +25,7 @@ Link = Annotated[
 ]
 
 
-class SignalIn(BaseModel):
+class HiringSignalIn(BaseModel):
     """A signal you noted yourself. It is never a job and never becomes one."""
 
     model_config = ConfigDict(extra="forbid")
@@ -35,7 +35,7 @@ class SignalIn(BaseModel):
     happened_on: date | None = None
 
 
-class SignalOut(BaseModel):
+class HiringSignalOut(BaseModel):
     id: UUID
     kind: SignalKind
     company: str
@@ -48,6 +48,6 @@ class SignalOut(BaseModel):
     created_at: datetime
 
 
-class SignalListOut(BaseModel):
-    items: list[SignalOut] = Field(description="Newest first")
+class HiringSignalListOut(BaseModel):
+    items: list[HiringSignalOut] = Field(description="Newest first")
     next_cursor: str | None

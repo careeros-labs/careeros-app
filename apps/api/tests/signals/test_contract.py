@@ -44,7 +44,7 @@ def test_r_070_signals_answer_not_built_until_they_are(
 def test_r_071_signals_are_their_own_list_never_mixed_with_jobs(world: World) -> None:
     settings = Settings(env="dev", database_url=as_role("careeros_app"), data_key=DATA_KEY)
     spec = create_app(settings, MemoryMailer()).openapi()
-    out = spec["components"]["schemas"]["SignalOut"]["properties"]
+    out = spec["components"]["schemas"]["HiringSignalOut"]["properties"]
     assert out["kind"]["enum"] == ["award", "mine"]
     assert "job_id" not in out
     assert spec["paths"][URL]["get"]["operationId"] == "listSignals"

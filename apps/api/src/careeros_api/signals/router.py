@@ -7,7 +7,12 @@ from fastapi import APIRouter, Depends, Query, Response
 
 from careeros_api.identity import Principal, signed_in, signed_in_write
 from careeros_api.platform.errors import ErrorOut, NotBuiltError
-from careeros_api.signals.schemas import SignalIn, SignalKind, SignalListOut, SignalOut
+from careeros_api.signals.schemas import (
+    HiringSignalIn,
+    HiringSignalListOut,
+    HiringSignalOut,
+    SignalKind,
+)
 
 router = APIRouter(
     prefix="/api/v1/signals",
@@ -31,14 +36,14 @@ async def list_signals(
     kind: SignalKind | None = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
     cursor: Annotated[str | None, Query(max_length=300)] = None,
-) -> SignalListOut:
+) -> HiringSignalListOut:
     """Signs that a company may hire soon, newest first: public US federal contract awards for IT
     services, and the ones you noted. Never jobs: shown apart from them, never mixed in."""
     raise NotBuiltError
 
 
 @router.post("", operation_id="createSignal", status_code=201)
-async def create_signal(body: SignalIn, who: Writer) -> SignalOut:
+async def create_signal(body: HiringSignalIn, who: Writer) -> HiringSignalOut:
     """Note a signal of your own (news, a talk, a funding round)."""
     raise NotBuiltError
 
