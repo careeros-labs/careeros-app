@@ -18369,6 +18369,9 @@
             ],
             "title": "Kind"
           },
+          "mail": {
+            "$ref": "#/components/schemas/VendorMailOut"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -18488,6 +18491,50 @@
         "title": "VendorListOut",
         "type": "object"
       },
+      "VendorMailOut": {
+        "description": "From the person's own mail and applications only; never a rating.",
+        "properties": {
+          "jobs_30d": {
+            "default": 0,
+            "description": "Distinct jobs its requirement mails carried in the last 30 days",
+            "title": "Jobs 30D",
+            "type": "integer"
+          },
+          "last_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The newest mail from the vendor's own domain",
+            "title": "Last At"
+          },
+          "median_reply_hours": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Median hours from applying to the first answer; null below 5 timed answers",
+            "title": "Median Reply Hours"
+          },
+          "replies_timed": {
+            "default": 0,
+            "description": "Answers with a time, for the median",
+            "title": "Replies Timed",
+            "type": "integer"
+          }
+        },
+        "title": "VendorMailOut",
+        "type": "object"
+      },
       "VendorOut": {
         "properties": {
           "avoid": {
@@ -18531,6 +18578,9 @@
               }
             ],
             "title": "Kind"
+          },
+          "mail": {
+            "$ref": "#/components/schemas/VendorMailOut"
           },
           "name": {
             "title": "Name",
@@ -18650,6 +18700,12 @@
               }
             ],
             "title": "First Rtr At"
+          },
+          "interviews": {
+            "default": 0,
+            "description": "Of the submissions, how many reached an interview (a stage from interview on, or a booked round)",
+            "title": "Interviews",
+            "type": "integer"
           },
           "last_rtr_at": {
             "anyOf": [

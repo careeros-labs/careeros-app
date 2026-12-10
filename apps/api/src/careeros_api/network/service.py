@@ -1,9 +1,11 @@
 """Vendor records with a scorecard counted from the user's own RTR ledger."""
 
 from datetime import UTC, datetime
+from statistics import median
 from typing import Any
 from uuid import UUID
 
+from psycopg import AsyncConnection
 from psycopg_pool import AsyncConnectionPool
 
 from careeros_api.identity import Principal
@@ -14,6 +16,7 @@ from careeros_api.network.schemas import (
     VendorDetail,
     VendorIn,
     VendorListOut,
+    VendorMailOut,
     VendorOut,
     VendorPatch,
     VendorScorecard,
@@ -23,19 +26,46 @@ from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.errors import NotFoundError
 from careeros_api.rtr import repo as rtr_repo
 from careeros_api.rtr.service import Opener
+from careeros_api.trust.repo import own_domain
 from careeros_api.trust.schemas import VendorTrust
 from careeros_api.trust.vendor import vendor_trust
 
 # shortcut: one page of 500 vendors, no cursor; add one if a person ever has that many.
 _MAX_VENDORS = 500
+# A median of fewer answers says more about luck than about the vendor.
+_MIN_TIMED = 5
 
 
-def _out(row: dict[str, Any]) -> VendorOut:
+def _out(row: dict[str, Any], mail: VendorMailOut) -> VendorOut:
     # Final once the newest RTR is 30 days old, like insights: most answers have come by then.
     last = row["last_rtr_at"]
     mature = last is not None and last <= datetime.now(UTC) - MATURE
     rate = rate_of(row["replies"], row["submissions"], mature=mature)
-    return VendorOut(**row, scorecard=VendorScorecard(**row, reply_rate=rate))
+    return VendorOut(**row, scorecard=VendorScorecard(**row, reply_rate=rate), mail=mail)
+
+
+async def _outs(
+    conn: AsyncConnection, workspace_id: UUID, rows: list[dict[str, Any]]
+) -> list[VendorOut]:
+    """Each vendor with its mail facts: mail matched by domain to the name, as trust does."""
+    domains = await repo.mail_by_domain(conn, workspace_id)
+    timed: dict[str, list[float]] = {}
+    for key, took in await repo.reply_hours(conn, workspace_id, [r["vendor_key"] for r in rows]):
+        timed.setdefault(key, []).append(took)
+    outs = []
+    for row in rows:
+        own = [
+            (last, jobs) for domain, last, jobs in domains if own_domain(domain, row["vendor_key"])
+        ]
+        hours = timed.get(row["vendor_key"], [])
+        mail = VendorMailOut(
+            last_at=max((last for last, _ in own if last), default=None),
+            jobs_30d=sum(jobs for _, jobs in own),
+            median_reply_hours=round(median(hours), 1) if len(hours) >= _MIN_TIMED else None,
+            replies_timed=len(hours),
+        )
+        outs.append(_out(row, mail))
+    return outs
 
 
 async def list_vendors(
@@ -43,7 +73,7 @@ async def list_vendors(
 ) -> VendorListOut:
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         rows = await repo.select(conn, who.workspace_id, avoid=avoid, limit=_MAX_VENDORS)
-    return VendorListOut(items=[_out(r) for r in rows])
+        return VendorListOut(items=await _outs(conn, who.workspace_id, rows))
 
 
 async def create_vendor(
@@ -57,7 +87,7 @@ async def create_vendor(
             wanted.model_dump() | {"vendor_key": norm_company(wanted.name)},
         )
         rows = await repo.select(conn, who.workspace_id, vendor_id=vendor_id)
-    return _out(rows[0]), created
+        return (await _outs(conn, who.workspace_id, rows))[0], created
 
 
 async def get_vendor(
@@ -73,7 +103,8 @@ async def get_vendor(
         )
         opener = Opener(conn, kek)
         rtrs = [await opener.out(who.workspace_id, r) for r in found]
-    return VendorDetail(**_out(rows[0]).model_dump(), rtrs=rtrs)
+        out = (await _outs(conn, who.workspace_id, rows))[0]
+    return VendorDetail(**out.model_dump(), rtrs=rtrs)
 
 
 async def update_vendor(
@@ -89,9 +120,9 @@ async def update_vendor(
             else await repo.vendor_key(conn, who.workspace_id, vendor_id) is not None
         )
         rows = await repo.select(conn, who.workspace_id, vendor_id=vendor_id) if found else []
-    if not rows:
-        raise NotFoundError
-    return _out(rows[0])
+        if not rows:
+            raise NotFoundError
+        return (await _outs(conn, who.workspace_id, rows))[0]
 
 
 async def get_vendor_trust(

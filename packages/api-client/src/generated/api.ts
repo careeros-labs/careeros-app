@@ -6245,6 +6245,20 @@ export const VendorDetailKind = {
 } as const;
 
 /**
+ * From the person's own mail and applications only; never a rating.
+ */
+export interface VendorMailOut {
+  /** Distinct jobs its requirement mails carried in the last 30 days */
+  jobs_30d?: number;
+  /** The newest mail from the vendor's own domain */
+  last_at?: string | null;
+  /** Median hours from applying to the first answer; null below 5 timed answers */
+  median_reply_hours?: number | null;
+  /** Answers with a time, for the median */
+  replies_timed?: number;
+}
+
+/**
  * Counted from the user's own RTR ledger; facts, never a verdict.
  */
 export interface VendorScorecard {
@@ -6252,6 +6266,8 @@ export interface VendorScorecard {
   /** Distinct end clients named, newest first, max 10 */
   end_clients: string[];
   first_rtr_at: string | null;
+  /** Of the submissions, how many reached an interview (a stage from interview on, or a booked round) */
+  interviews?: number;
   last_rtr_at: string | null;
   max_rate_per_hour: string | null;
   min_rate_per_hour: string | null;
@@ -6270,6 +6286,7 @@ export interface VendorDetail {
   created_at: string;
   id: string;
   kind: VendorDetailKind;
+  mail?: VendorMailOut;
   name: string;
   notes: string | null;
   /** Every RTR with this vendor, newest signed first */
@@ -6315,6 +6332,7 @@ export interface VendorOut {
   created_at: string;
   id: string;
   kind: VendorOutKind;
+  mail?: VendorMailOut;
   name: string;
   notes: string | null;
   scorecard: VendorScorecard;

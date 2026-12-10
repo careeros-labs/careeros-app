@@ -51,6 +51,27 @@ class VendorScorecard(BaseModel):
     reply_rate: Rate = Field(
         description="replies of submissions, by the insights small-number rule"
     )
+    interviews: int = Field(
+        default=0,
+        description="Of the submissions, how many reached an interview (a stage from interview"
+        " on, or a booked round)",
+    )
+
+
+class VendorMailOut(BaseModel):
+    """From the person's own mail and applications only; never a rating."""
+
+    last_at: datetime | None = Field(
+        default=None, description="The newest mail from the vendor's own domain"
+    )
+    jobs_30d: int = Field(
+        default=0, description="Distinct jobs its requirement mails carried in the last 30 days"
+    )
+    median_reply_hours: float | None = Field(
+        default=None,
+        description="Median hours from applying to the first answer; null below 5 timed answers",
+    )
+    replies_timed: int = Field(default=0, description="Answers with a time, for the median")
 
 
 class VendorOut(BaseModel):
@@ -62,6 +83,7 @@ class VendorOut(BaseModel):
     avoid_reason: str | None
     created_at: datetime
     scorecard: VendorScorecard
+    mail: VendorMailOut = Field(default_factory=VendorMailOut)
 
 
 class VendorListOut(BaseModel):
