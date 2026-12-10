@@ -59,6 +59,9 @@ export async function panelButtons(target: Target): Promise<string[]> {
 
 /** A real mouse click on a panel button, found by its aria-label or text. */
 export async function clickInPanel(target: Target, name: string): Promise<void> {
+  const frameElement = "mouse" in target ? null : await target.frameElement();
+  const before = await frameElement?.boundingBox();
+  // "nearest" scrolls only when the button is not in view, so a visible button never moves the page.
   const point = await inPanel(
     target,
     `function (name) {
@@ -66,7 +69,7 @@ export async function clickInPanel(target: Target, name: string): Promise<void> 
         (b) => b.getAttribute("aria-label") === name || b.textContent === name,
       );
       if (!button) return null;
-      button.scrollIntoView({ block: "center" });
+      button.scrollIntoView({ block: "nearest" });
       const box = button.getBoundingClientRect();
       return [box.x + box.width / 2, box.y + box.height / 2];
     }`,
@@ -75,6 +78,12 @@ export async function clickInPanel(target: Target, name: string): Promise<void> 
   if (!Array.isArray(point) || typeof point[0] !== "number" || typeof point[1] !== "number")
     throw new Error(`no "${name}" button in the panel`);
   // Inside an iframe the point is relative to the frame, so add where the frame sits on the page.
-  const frame = "mouse" in target ? null : await (await target.frameElement()).boundingBox();
+  let frame = await frameElement?.boundingBox();
+  if (frame && before && (frame.x !== before.x || frame.y !== before.y)) {
+    // Chromium drops clicks in a cross-site frame that moved in the last 500 ms (a clickjacking
+    // guard, on because the panel uses IntersectionObserver v2), so wait as a person would.
+    await pageOf(target).waitForTimeout(600);
+    frame = await frameElement?.boundingBox();
+  }
   await pageOf(target).mouse.click(point[0] + (frame?.x ?? 0), point[1] + (frame?.y ?? 0));
 }

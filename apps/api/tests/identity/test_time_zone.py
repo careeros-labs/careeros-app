@@ -65,7 +65,8 @@ def test_co_adm_01_made_up_time_zones_are_refused(newcomer: TestClient, zone: st
 
 def test_co_adm_01_other_fields_are_refused(newcomer: TestClient) -> None:
     assert "role" in refused_field(newcomer.patch(ME, json={"role": "admin"}))
-    assert "timezone" in refused_field(newcomer.patch(ME, json={}))
+    # One PATCH /me for time zone, locale and currency: each may be left out, but not all three.
+    assert refused_field(newcomer.patch(ME, json={})) == ["body"]
 
 
 def test_co_adm_01_null_clears_the_time_zone(newcomer: TestClient) -> None:
