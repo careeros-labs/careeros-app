@@ -157,7 +157,11 @@ export function InboxPage() {
   }
   return (
     <>
-      <PageHeader title={inbox.label} purpose={inbox.purpose} />
+      {/* On a phone the purpose line is hidden, so the first mail starts well under 250 px.
+          shortcut: a class here, as the shell's PageHeader has no phone option yet; use it once it has. */}
+      <div className="max-md:[&_h1+p]:hidden">
+        <PageHeader title={inbox.label} purpose={inbox.purpose} />
+      </div>
       {body}
     </>
   );

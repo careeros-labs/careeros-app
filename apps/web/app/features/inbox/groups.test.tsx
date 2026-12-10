@@ -15,6 +15,15 @@ const vendor = makeMail({
   kind: "vendor_requirement",
   reason: "Lists a requirement with a rate and a client.",
   application: null,
+  understood: {
+    tax_terms: { value: ["c2c"], quote: "Rate: $70-75/hr C2C" },
+    pay: {
+      min: { amount: "70", currency: "USD", period: "hour" },
+      max: { amount: "75", currency: "USD", period: "hour" },
+      quote: "Rate: $70-75/hr C2C",
+    },
+    end_client: { value: "Example Bank", quote: "Client: Example Bank" },
+  },
 });
 const recruiter = makeMail({
   id: "0193b0a0-0000-7000-8000-0000000000a2",
@@ -76,9 +85,17 @@ describe("Inbox in calm groups (F3.1)", () => {
 
     const vendorGroup = await screen.findByRole("region", { name: "Vendor requirements" });
     const card = within(vendorGroup).getByRole("listitem");
-    expect(within(card).getByText("Understood: a vendor requirement")).toBeTruthy();
+    // The reader's own facts; each quote is the mail's words, shown once, as plain text.
+    expect(
+      within(card).getByText("Understood: a C2C requirement, $70–$75/hr, for Example Bank"),
+    ).toBeTruthy();
+    expect(within(card).getByText(/^Read from the mail:/).textContent).toBe(
+      "Read from the mail: “Rate: $70-75/hr C2C” · “Client: Example Bank”",
+    );
     expect(within(card).getByText("Fairly sure").getAttribute("data-truth")).toBe("fact");
     expect(card.textContent).toContain("From priya@apex-staffing.example");
+    const reply = screen.getByRole("region", { name: "Recruiter replies" });
+    expect(within(reply).queryByText(/^Read from the mail:/)).toBeNull();
     const news = screen.getByRole("region", { name: "Application news" });
     expect(
       within(news).getByText("Understood: interview news about Platform Engineer at Example Bank"),

@@ -35,7 +35,7 @@ from tests.mail.test_mail_sync import (
     run_sync,
     stored,
 )
-from tests.mailjobs.mails import SAME_REQUIREMENT
+from tests.mailjobs.mails import SAME_REQUIREMENT, requirement
 from tests.support.client import signed_in_client
 
 pytestmark = pytest.mark.anyio
@@ -768,3 +768,32 @@ def test_e3_a_non_ascii_digit_version_is_invalid_not_a_crash(tag: str) -> None:
     """str.isdigit() says yes to "²", but int("²") fails: it must be a 422, never a 500."""
     with pytest.raises(InvalidVersionError):
         _version(tag)
+
+
+async def test_co_ing_13_a_vendor_requirement_says_what_was_understood_with_its_quotes(
+    app_pool: AsyncConnectionPool, connected: Person, gmail: FakeGmail
+) -> None:
+    # The vendor reader's own facts (no new rules), each with the words it was read from.
+    gmail.add(requirement("Arjun Rao <arjun@talentbridge.example>", "pipe", rate="$70-75/hr C2C"))
+    gmail.add(CATEGORY_MAILS["offer"])
+    await run_sync(app_pool, gmail, connected)
+    with signed_in_client("ravi@example.com", google_http=fake_google(gmail)) as client:
+        items = inbox(client)
+
+    vendor = next(i for i in items if i["kind"] == "vendor_requirement")
+    offer = next(i for i in items if i["kind"] is None)
+    understood = vendor["understood"]
+    assert understood["tax_terms"]["value"] == ["c2c"]
+    assert "C2C" in understood["tax_terms"]["quote"]
+    pay = understood["pay"]
+    assert (pay["min"]["amount"], pay["max"]["amount"], pay["max"]["period"]) == (
+        "70",
+        "75",
+        "hour",
+    )
+    assert "70-75" in pay["quote"]
+    assert (understood["end_client"]["value"], understood["end_client"]["quote"]) == (
+        "Example Bank",
+        "Example Bank",
+    )
+    assert offer["understood"] is None

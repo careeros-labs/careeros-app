@@ -402,7 +402,13 @@ def _seal(dek: bytes, text: str, who: Scope, row_id: UUID, column: str) -> bytes
 
 _MAIL = (
     "SELECT id, received_at, from_address, subject, coalesce(category, 'unknown') AS category,"
-    " reason, kind, sender_flags, document_item, application_id"
+    " reason, kind, sender_flags, document_item, application_id,"
+    # The facts the vendor reader saved on the job this requirement mail made (same key = same
+    # requirement, pay included).
+    " (SELECT f.facts FROM mail_job_sources s JOIN job_facts f ON f.job_id = s.job_id"
+    "  WHERE s.workspace_id = mail_messages.workspace_id AND s.user_id = mail_messages.user_id"
+    "  AND s.provider_id = mail_messages.provider_id AND s.kind = 'vendor_requirement'"
+    "  ORDER BY s.job_id LIMIT 1) AS vendor_facts"
 )
 
 

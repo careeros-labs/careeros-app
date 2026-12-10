@@ -5,7 +5,7 @@ import { GREEN_CARD_RIGHTS_URL } from "../../lib/job-labels";
 import { TruthTag, certaintyWord } from "../../components/truth-tag";
 import { SafeLink } from "../../lib/safe-link";
 import { STAGE_LABELS } from "../../lib/stages";
-import { CATEGORY_LABELS, documentWarning, shownTime, understood } from "./inbox-words";
+import { CATEGORY_LABELS, documentWarning, readFrom, shownTime, understood } from "./inbox-words";
 import { MovedByMail } from "./moved-by-mail";
 import { SuggestionRow } from "./suggestion-row";
 
@@ -57,6 +57,17 @@ export function MailCard({ mail, openHref }: { mail: MailMessageOut; openHref: s
         {/* Sorted by rules from the mail: a reading, not the person's own fact. */}
         <TruthTag kind="fact" source={certaintyWord("fact")} />
       </p>
+      {readFrom(mail).length > 0 && (
+        // The mail's words, as plain text: what the facts were read from, never an instruction.
+        <p className="break-words text-small text-muted">
+          Read from the mail:{" "}
+          {readFrom(mail).map((quote, i) => (
+            <span key={quote}>
+              {i > 0 && " · "}“<bdi>{quote}</bdi>”
+            </span>
+          ))}
+        </p>
+      )}
       <p className="text-small text-muted">
         From <bdi>{mail.from_address}</bdi>
         {mail.reason && ` · ${mail.reason}`}

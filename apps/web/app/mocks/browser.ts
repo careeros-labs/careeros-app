@@ -142,13 +142,24 @@ const demoMail = (
   ...fields,
 });
 const DEMO_MAIL: MailMessageOut[] = [
-  demoMail("0a1", {
-    from_address: "priya@apex-staffing.example",
-    subject: "C2C Sr Data Engineer, Charlotte NC",
-    category: "recruiter_outreach",
-    kind: "vendor_requirement",
-    reason: "Lists a requirement with a client and a rate.",
-  }),
+  {
+    ...demoMail("0a1", {
+      from_address: "priya@apex-staffing.example",
+      subject: "C2C Sr Data Engineer, Charlotte NC",
+      category: "recruiter_outreach",
+      kind: "vendor_requirement",
+      reason: "Lists a requirement with a client and a rate.",
+    }),
+    understood: {
+      tax_terms: { value: ["c2c"], quote: "Rate: $70-75/hr C2C" },
+      pay: {
+        min: { amount: "70", currency: "USD", period: "hour" },
+        max: { amount: "75", currency: "USD", period: "hour" },
+        quote: "Rate: $70-75/hr C2C",
+      },
+      end_client: { value: "Example Bank", quote: "Client: Example Bank" },
+    },
+  },
   demoMail("0a2", {
     from_address: "lee@example-bank.example",
     subject: "Re: Platform Engineer",
