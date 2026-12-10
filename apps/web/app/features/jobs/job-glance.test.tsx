@@ -3,7 +3,7 @@ import { screen, within } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
 
-import { makeJob } from "../../mocks/jobs";
+import { OPEN_TO_YOU_RULE, makeJob } from "../../mocks/jobs";
 import { openJobs, server } from "./test-setup";
 
 const hoursAgo = (n: number) => new Date(Date.now() - n * 3_600_000).toISOString();
@@ -76,6 +76,7 @@ describe("Job page, F3.1", () => {
       makeJob({
         fit: { score: 82, label: "good", reasons: [] },
         open_to_you: {
+          ...OPEN_TO_YOU_RULE,
           state: "not_open",
           reason: "US citizens only",
           quote: "Must be a US citizen.",
