@@ -1,84 +1,84 @@
 {
- "mails": 220,
+ "mails": 320,
  "categories": {
   "confirmation": {
-   "mails": 22,
-   "caught": 13,
-   "called": 14,
-   "unsure": 5,
-   "lower_bound": 0.685,
+   "mails": 37,
+   "caught": 22,
+   "called": 23,
+   "unsure": 8,
+   "lower_bound": 0.79,
    "needed": 0.8
   },
   "recruiter_outreach": {
-   "mails": 22,
-   "caught": 22,
-   "called": 70,
+   "mails": 27,
+   "caught": 27,
+   "called": 103,
    "unsure": 0,
-   "lower_bound": 0.218,
+   "lower_bound": 0.187,
    "needed": null
   },
   "interview": {
-   "mails": 22,
-   "caught": 12,
-   "called": 12,
-   "unsure": 2,
-   "lower_bound": 0.757,
+   "mails": 37,
+   "caught": 22,
+   "called": 26,
+   "unsure": 3,
+   "lower_bound": 0.665,
    "needed": 0.8
   },
   "assessment": {
-   "mails": 22,
-   "caught": 18,
-   "called": 19,
+   "mails": 27,
+   "caught": 23,
+   "called": 25,
    "unsure": 4,
-   "lower_bound": 0.754,
+   "lower_bound": 0.75,
    "needed": null
   },
   "info_request": {
-   "mails": 22,
+   "mails": 27,
    "caught": 3,
    "called": 3,
-   "unsure": 7,
+   "unsure": 8,
    "lower_bound": 0.438,
    "needed": null
   },
   "rejection": {
-   "mails": 22,
-   "caught": 13,
-   "called": 13,
-   "unsure": 2,
-   "lower_bound": 0.772,
+   "mails": 47,
+   "caught": 24,
+   "called": 24,
+   "unsure": 3,
+   "lower_bound": 0.862,
    "needed": 0.9
   },
   "offer": {
-   "mails": 22,
-   "caught": 13,
-   "called": 14,
+   "mails": 37,
+   "caught": 22,
+   "called": 23,
    "unsure": 1,
-   "lower_bound": 0.685,
+   "lower_bound": 0.79,
    "needed": 0.8
   },
   "otp": {
-   "mails": 22,
+   "mails": 27,
    "caught": 0,
    "called": 0,
-   "unsure": 22,
+   "unsure": 27,
    "lower_bound": 0.0,
    "needed": null
   },
   "follow_up": {
-   "mails": 22,
+   "mails": 27,
    "caught": 0,
    "called": 0,
-   "unsure": 10,
+   "unsure": 12,
    "lower_bound": 0.0,
    "needed": null
   },
   "unknown": {
-   "mails": 22,
-   "caught": 22,
-   "called": 75,
-   "unsure": 22,
-   "lower_bound": 0.202,
+   "mails": 27,
+   "caught": 27,
+   "called": 93,
+   "unsure": 27,
+   "lower_bound": 0.208,
    "needed": null
   }
  }
