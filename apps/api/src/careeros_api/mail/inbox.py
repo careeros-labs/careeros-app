@@ -12,7 +12,7 @@ it is returned as plain text only.
 
 import json
 from dataclasses import dataclass, replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID, uuid7
 
@@ -79,6 +79,9 @@ from careeros_api.settings import Settings
 
 MAX_LINK_QUESTIONS = 3
 
+# Mail received longer ago than this never moves a stage on its own (it is only suggested).
+AUTO_MOVE_MAX_AGE = timedelta(days=7)
+
 
 @dataclass(frozen=True)
 class Kept:
@@ -132,6 +135,9 @@ async def _move_on_its_own(
     # Any flag holds the move, a weak one too: a weak flag alone still allows a reply draft (the
     # person reads and sends it), but a stage moves by itself only for a clean sender.
     if found.sender_flags or found.mailing or not await repo.auto_move(conn, who.user_id):
+        return False
+    # Mail read late (a backfill, or after a long stop) only suggests: the stage may have moved on.
+    if kept.mail.message.date < datetime.now(UTC) - AUTO_MOVE_MAX_AGE:
         return False
     if found.category == "rejection" and (
         await repo.confirmed_rejections(conn, who) < signals.WARMUP_REJECTIONS

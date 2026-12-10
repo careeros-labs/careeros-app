@@ -3831,12 +3831,12 @@ export interface MailMessageListOut {
 }
 
 /**
- * Reading the last 12 months of mail, a few hundred mails a run.
+ * Reading the mail of the whole window (24 months by default), a few hundred mails a run.
  */
 export interface MailOlderOut {
-  /** Mails of the 12-month listing looked at so far */
+  /** Mails of the window listing looked at so far */
   read: number;
-  /** Mails in the 12-month listing (at most the newest 20,000) */
+  /** Mails in the window listing (at most the newest 20,000) */
   total: number;
 }
 
@@ -3910,6 +3910,8 @@ export interface MailStatusOut {
   auto_move: boolean;
   /** This server has a Google client and this person may connect Gmail */
   can_connect: boolean;
+  /** How often CareerOS checks for new mail; the next check is last_sync_at plus this */
+  check_every_minutes: number;
   connected: boolean;
   connected_at: string | null;
   counts: MailCountsOut;
@@ -3937,6 +3939,8 @@ export interface MailStatusOut {
   skip_streak: number;
   /** Share of kept job mail (0 to 1) the rules could not sort (category unknown; a job site's alert is sorted by its kind and does not count); null when none is kept */
   unknown_share: number | null;
+  /** How many months back older mail is read */
+  window_months: number;
 }
 
 export interface MatchIn {
@@ -20686,6 +20690,90 @@ export const useUpdateMail = <TError = ErrorOut | HTTPValidationError,
         TContext
       > => {
       return useMutation(getUpdateMailMutationOptions(options), queryClient);
+    }
+
+export const getReadOlderMailUrl = () => {
+
+
+
+
+  return `/api/v1/mail/backfill`
+}
+
+/**
+ * Read the whole mail window again (24 months by default, received and sent, no drafts): a
+ * new listing, then a few hundred mails a run, shown as older_mail in the status. Mail already
+ * kept is skipped, so pressing it twice adds nothing, and mail this old never moves a stage by
+ * itself. Same limit and answers as sync (429 rate_limited, 409 mail_not_connected or
+ * mail_paused).
+ * @summary Read Older Mail
+ */
+export const readOlderMail = async ( options?: Parameters<typeof apiFetch>[1]): Promise<unknown> => {
+
+  return apiFetch<unknown>(getReadOlderMailUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getReadOlderMailMutationKey = () => ['readOlderMail'] as const;
+
+export const getReadOlderMailMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof readOlderMail>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof readOlderMail>>, TError,void, TContext> => {
+
+const mutationKey = getReadOlderMailMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof readOlderMail>>, void> = () => {
+
+
+          return  readOlderMail(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReadOlderMailMutationResult = NonNullable<Awaited<ReturnType<typeof readOlderMail>>>
+
+    export type ReadOlderMailMutationError = ErrorOut
+
+
+    /**
+ * Read the whole mail window again (24 months by default, received and sent, no drafts): a
+ * new listing, then a few hundred mails a run, shown as older_mail in the status. Mail already
+ * kept is skipped, so pressing it twice adds nothing, and mail this old never moves a stage by
+ * itself. Same limit and answers as sync (429 rate_limited, 409 mail_not_connected or
+ * mail_paused).
+ * @summary Read Older Mail
+ */
+export const useReadOlderMail = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof readOlderMail>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof readOlderMail>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getReadOlderMailMutationOptions(options), queryClient);
     }
 
 export const getFinishGmailConnectUrl = (params?: FinishGmailConnectParams,) => {

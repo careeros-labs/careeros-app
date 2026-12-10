@@ -9633,15 +9633,15 @@
         "type": "object"
       },
       "MailOlderOut": {
-        "description": "Reading the last 12 months of mail, a few hundred mails a run.",
+        "description": "Reading the mail of the whole window (24 months by default), a few hundred mails a run.",
         "properties": {
           "read": {
-            "description": "Mails of the 12-month listing looked at so far",
+            "description": "Mails of the window listing looked at so far",
             "title": "Read",
             "type": "integer"
           },
           "total": {
-            "description": "Mails in the 12-month listing (at most the newest 20,000)",
+            "description": "Mails in the window listing (at most the newest 20,000)",
             "title": "Total",
             "type": "integer"
           }
@@ -9780,6 +9780,11 @@
             "title": "Can Connect",
             "type": "boolean"
           },
+          "check_every_minutes": {
+            "description": "How often CareerOS checks for new mail; the next check is last_sync_at plus this",
+            "title": "Check Every Minutes",
+            "type": "integer"
+          },
           "connected": {
             "title": "Connected",
             "type": "boolean"
@@ -9906,6 +9911,11 @@
             ],
             "description": "Share of kept job mail (0 to 1) the rules could not sort (category unknown; a job site's alert is sorted by its kind and does not count); null when none is kept",
             "title": "Unknown Share"
+          },
+          "window_months": {
+            "description": "How many months back older mail is read",
+            "title": "Window Months",
+            "type": "integer"
           }
         },
         "required": [
@@ -9919,6 +9929,8 @@
           "needs_reconnect",
           "paused",
           "keep_mail",
+          "window_months",
+          "check_every_minutes",
           "older_mail",
           "auto_move",
           "rejections_to_confirm",
@@ -34525,6 +34537,64 @@
           }
         },
         "summary": "Update Mail",
+        "tags": [
+          "mail"
+        ]
+      }
+    },
+    "/api/v1/mail/backfill": {
+      "post": {
+        "description": "Read the whole mail window again (24 months by default, received and sent, no drafts): a\nnew listing, then a few hundred mails a run, shown as older_mail in the status. Mail already\nkept is skipped, so pressing it twice adds nothing, and mail this old never moves a stage by\nitself. Same limit and answers as sync (429 rate_limited, 409 mail_not_connected or\nmail_paused).",
+        "operationId": "readOlderMail",
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Read Older Mail",
         "tags": [
           "mail"
         ]

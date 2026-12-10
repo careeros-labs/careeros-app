@@ -296,7 +296,7 @@ def mail_cards(client: TestClient) -> list[dict[str, Any]]:
         params["cursor"] = page["next_cursor"]
 
 
-async def test_e5_e6_first_sync_lists_12_months_and_keeps_only_job_mail(
+async def test_e5_e6_first_sync_lists_24_months_and_keeps_only_job_mail(
     app_pool: AsyncConnectionPool, connected: Person, gmail: FakeGmail, admin_db: str
 ) -> None:
     vendor = gmail.add(at(SAME_REQUIREMENT[0], 30))
@@ -314,7 +314,7 @@ async def test_e5_e6_first_sync_lists_12_months_and_keeps_only_job_mail(
     await run_sync(app_pool, gmail, connected)
 
     [listed] = gmail.lists()
-    assert listed["q"] == "newer_than:12m -in:drafts"
+    assert listed["q"] == "newer_than:24m -in:drafts"
     assert [call for call, _ in gmail.calls if call == "/history"] == []
     assert gmail.metas() == [vendor, alert, hotlist, personal]  # oldest first
     assert gmail.fulls() == [vendor, alert, hotlist]  # the personal mail is never read in full
@@ -385,7 +385,7 @@ async def test_e5_e6_next_sync_reads_only_the_history_since_the_last(
     assert account(admin_db)["history_id"] == "1100"
 
 
-async def test_e5_e6_history_too_old_falls_back_to_the_12_month_list(
+async def test_e5_e6_history_too_old_falls_back_to_the_24_month_list(
     app_pool: AsyncConnectionPool, connected: Person, gmail: FakeGmail, admin_db: str
 ) -> None:
     first = gmail.add(at(SAME_REQUIREMENT[0], 30))
@@ -398,7 +398,7 @@ async def test_e5_e6_history_too_old_falls_back_to_the_12_month_list(
 
     await run_sync(app_pool, gmail, connected)
 
-    assert [params["q"] for params in gmail.lists()] == ["newer_than:12m -in:drafts"]
+    assert [params["q"] for params in gmail.lists()] == ["newer_than:24m -in:drafts"]
     assert gmail.metas() == [second]  # the one already kept is not fetched again
     assert {r["provider_id"] for r in stored(admin_db)} == {first, second}
     assert account(admin_db)["history_id"] == "5000"
@@ -1122,7 +1122,9 @@ async def board_posting(ingest_pool: AsyncConnectionPool, company: str, text: st
     """One fictional public posting on the company's own board; returns its id."""
     # same shape as tests/mail/test_mail_inbox.py:posting
     key = f"zq{uuid7().hex[-10:]}"
-    job = RawJob(key, "Java Developer", f"https://jobs.example.com/{key}", text, posted_at=T)
+    job = RawJob(
+        key, "Java Developer", f"https://jobs.example.com/{key}", text, posted_at=datetime.now(UTC)
+    )
     async with scoped_tx(ingest_pool, user_id=None, workspace_id=None) as conn:
         company_id = await jobs_repo.ensure_company(conn, company)
         cur = await conn.execute(
@@ -1309,3 +1311,194 @@ async def test_b9_one_title_at_one_client_without_a_duration_is_not_a_copy(
         assert len(cards) == 2
         for card in cards:
             assert ravi.get(f"/api/v1/jobs/{card['id']}").json()["same_opening"] == []
+
+
+def press(path: str, email: str = "ravi@example.com") -> int:
+    with signed_in_client(email, limit_mail_sync_per_user=5) as client:
+        return client.post(path).status_code
+
+
+async def test_co_mail_backfill_reads_the_window_again_and_twice_adds_nothing(
+    app_pool: AsyncConnectionPool, connected: Person, gmail: FakeGmail, admin_db: str
+) -> None:
+    kept = gmail.add(at(SAME_REQUIREMENT[0], 30))
+    await run_sync(app_pool, gmail, connected)
+    # Mail an older version never read: old, and sent.
+    old = datetime.now(UTC) - timedelta(days=500)
+    older = gmail.add(
+        requirement("Sam Lee <sam@quickhire.example>", "pipe", rate="$70/hr C2C"), received=old
+    )
+    sent = gmail.add(at(SAME_REQUIREMENT[0], 5), ("SENT",), received=old)
+    gmail.calls.clear()
+
+    assert press("/api/v1/mail/backfill") == 202
+    await run_sync(app_pool, gmail, connected)
+
+    assert [p["q"] for p in gmail.lists()] == ["newer_than:24m -in:drafts"]
+    assert kept not in gmail.fulls()  # already stored: not fetched again
+    assert {r["provider_id"] for r in stored(admin_db)} >= {kept, older}
+    assert sent in gmail.metas()
+    count = len(stored(admin_db))
+    assert account(admin_db)["history_id"] == "1000"
+
+    assert press("/api/v1/mail/backfill") == 202  # twice is safe
+    await run_sync(app_pool, gmail, connected)
+    assert len(stored(admin_db)) == count
+
+
+def test_co_mail_backfill_needs_a_mailbox_csrf_and_is_limited(
+    world: World, gmail: FakeGmail, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(limits, "MINUTE", 86_400)
+    email = f"backfill-{secrets.token_hex(4)}@example.com"
+    with signed_in_client(email, limit_mail_sync_per_user=1) as client:
+        first = client.post("/api/v1/mail/backfill")
+        assert (first.status_code, first.json()["error"]["code"]) == (409, "mail_not_connected")
+        assert client.post("/api/v1/mail/backfill").status_code == 429
+        del client.headers["X-CSRF-Token"]
+        assert client.post("/api/v1/mail/backfill").json()["error"]["code"] == "csrf_failed"
+
+
+async def test_co_mail_backfill_of_one_person_leaves_another_alone(
+    app_pool: AsyncConnectionPool, connected: Person, gmail: FakeGmail, admin_db: str
+) -> None:
+    await run_sync(app_pool, gmail, connected)
+    assert press("/api/v1/mail/backfill", "meera@example.com") == 409  # Meera has no mailbox
+    assert account(admin_db)["history_id"] == "1000"
+    assert account(admin_db)["sync_requested_at"] is None
+
+
+async def test_co_mail_status_says_the_window_and_how_often_it_checks(
+    app_pool: AsyncConnectionPool, connected: Person, gmail: FakeGmail
+) -> None:
+    with signed_in_client("ravi@example.com") as client:
+        status = client.get("/api/v1/mail/status").json()
+    assert (status["window_months"], status["check_every_minutes"]) == (24, 15)
+
+
+async def test_co_mail_new_mail_appears_after_a_pause_and_after_a_reconnect(
+    app_pool: AsyncConnectionPool, connected: Person, gmail: FakeGmail, admin_db: str, world: World
+) -> None:
+    await run_sync(app_pool, gmail, connected)
+    with signed_in_client("ravi@example.com") as client:
+        assert client.patch("/api/v1/mail", json={"paused": True}).status_code == 200
+        first = gmail.add(at(SAME_REQUIREMENT[0], 3))
+        gmail.added, gmail.history_id = [first], "1100"
+        await run_sync(app_pool, gmail, connected)
+        assert stored(admin_db) == []  # paused: nothing is read, and nothing is lost
+        assert client.patch("/api/v1/mail", json={"paused": False}).status_code == 200
+    await run_sync(app_pool, gmail, connected)
+    assert [r["provider_id"] for r in stored(admin_db)] == [first]
+
+    gmail.token_error = "invalid_grant"  # noqa: S105 (an OAuth error code, not a secret)
+    await run_sync(app_pool, gmail, connected)
+    assert account(admin_db)["needs_reconnect"] is True
+    gmail.token_error = None
+    second = gmail.add(requirement("Sam Lee <sam@quickhire.example>", "pipe", rate="$70/hr C2C"))
+    await service.save(
+        app_pool, KEK, ravi_principal(world), "ravi@example.com", [READONLY], REFRESH
+    )
+    await run_sync(app_pool, gmail, connected)  # connected again: lists the window, finds it
+    assert second in {r["provider_id"] for r in stored(admin_db)}
+
+
+async def test_co_mail_a_busy_scheduler_never_loses_new_mail_left_over_from_a_stopped_run(
+    app_pool: AsyncConnectionPool, connected: Person, gmail: FakeGmail, admin_db: str
+) -> None:
+    await run_sync(app_pool, gmail, connected)
+    new = gmail.add(at(SAME_REQUIREMENT[0], 2))
+    gmail.added, gmail.history_id = [new], "1100"
+    gmail.busy[new] = 99  # Gmail keeps saying "too many requests"
+    with pytest.raises(sync.GmailBusyError):
+        await run_sync(app_pool, gmail, connected)
+    row = account(admin_db)
+    assert (row["pending_ids"], row["history_id"]) == ([new], "1000")  # kept for the next run
+    gmail.busy.clear()
+    await run_sync(app_pool, gmail, connected)
+    assert [r["provider_id"] for r in stored(admin_db)] == [new]
+    assert account(admin_db)["history_id"] == "1100"
+
+
+async def test_co_mail_a_press_during_a_running_sync_is_not_overwritten_by_that_run(
+    app_pool: AsyncConnectionPool,
+    connected: Person,
+    gmail: FakeGmail,
+    admin_db: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    await run_sync(app_pool, gmail, connected)
+    older = gmail.add(
+        requirement("Sam Lee <sam@quickhire.example>", "pipe", rate="$70/hr C2C"),
+        received=datetime.now(UTC) - timedelta(days=500),
+    )
+    original = sync._read
+
+    async def read_then_press(*args: Any, **kwargs: Any) -> Any:
+        run = await original(*args, **kwargs)
+        assert press("/api/v1/mail/backfill") == 202  # pressed while this run is reading
+        return run
+
+    monkeypatch.setattr(sync, "_read", read_then_press)
+    await run_sync(app_pool, gmail, connected)
+    monkeypatch.undo()
+    assert account(admin_db)["history_id"] is None  # the run did not put its position back
+
+    gmail.calls.clear()
+    await run_sync(app_pool, gmail, connected)
+
+    assert [p["q"] for p in gmail.lists()] == ["newer_than:24m -in:drafts"]
+    assert older in {r["provider_id"] for r in stored(admin_db)}
+
+
+async def test_co_mail_after_a_press_mail_that_was_waiting_is_read_first(
+    app_pool: AsyncConnectionPool, connected: Person, gmail: FakeGmail, admin_db: str
+) -> None:
+    await run_sync(app_pool, gmail, connected)
+    old = gmail.add(
+        requirement("Sam Lee <sam@quickhire.example>", "pipe", rate="$70/hr C2C"),
+        received=datetime.now(UTC) - timedelta(days=500),
+    )
+    new = gmail.add(at(SAME_REQUIREMENT[0], 2))
+    gmail.added, gmail.history_id = [new], "1100"
+    gmail.busy[new] = 99
+    with pytest.raises(sync.GmailBusyError):
+        await run_sync(app_pool, gmail, connected)
+    gmail.busy.clear()
+    assert press("/api/v1/mail/backfill") == 202
+    before = len(gmail.metas())
+
+    await run_sync(app_pool, gmail, connected, cap=1)
+
+    assert gmail.metas()[before:] == [new]  # not behind the 500-day-old mail
+    gmail.added = []
+    await run_sync(app_pool, gmail, connected, cap=1)
+    assert {r["provider_id"] for r in stored(admin_db)} >= {new, old}
+    assert account(admin_db)["history_id"] == "1100"
+
+
+async def test_co_mail_jobs_from_old_alert_mail_are_closed_and_their_pages_never_queued(
+    app_pool: AsyncConnectionPool, connected: Person, gmail: FakeGmail, admin_db: str
+) -> None:
+    old = datetime.now(UTC) - timedelta(days=400)
+    gmail.add(at(SAME_REQUIREMENT[0], 5))
+    gmail.add(
+        requirement("Sam Lee <sam@quickhire.example>", "pipe", rate="$70/hr C2C"), received=old
+    )
+    gmail.add(
+        Message("LinkedIn <jobalerts-noreply@linkedin.com>", "3 jobs", T, html=linkedin(rows(3))),
+        received=old,
+    )
+
+    await run_sync(app_pool, gmail, connected)
+
+    with psycopg.connect(admin_db) as conn:
+        found = conn.execute(
+            "SELECT status, page_state FROM jobs WHERE source = 'mail' ORDER BY status"
+        ).fetchall()
+        due = conn.execute(
+            "SELECT count(*) FROM jobs WHERE source = 'mail'"
+            " AND page_state IS NULL AND status = 'active' AND url LIKE '%linkedin%'"
+        ).fetchone()
+    assert [s for s, _ in found].count("active") == 2  # both vendor jobs (old ones just sort low)
+    assert [p for s, p in found if s == "expired" and p] == ["gone"] * 3  # old alert jobs
+    assert due == (0,)
