@@ -20,9 +20,10 @@ _COLUMNS = sql.SQL(
     # A captured job has no shared company; it shows the name its page gave.
     " coalesce(c.name, f.facts->'company_as_given'->>'value') AS company_name,"
     " f.facts->'workplace'->>'value' AS job_workplace,"
-    # The newest move into a closed stage, when a mail made it: its sender and date are read from
-    # the kept mail (null once that mail is gone). Any later move by the person makes it null.
-    " (SELECT CASE WHEN e.actor = 'system' AND e.data ? 'mail_id' THEN jsonb_build_object("
+    # The newest move into a closed stage, when a mail made it and that mail is still kept: its
+    # sender and date are joined at read time, never copied. A later move by the person, or
+    # deleting the mail, makes it null.
+    " (SELECT CASE WHEN e.actor = 'system' AND m.id IS NOT NULL THEN jsonb_build_object("
     "   'category', e.data->>'category', 'from_address', m.from_address,"
     "   'received_at', m.received_at) END"
     "  FROM application_events e LEFT JOIN mail_messages m"

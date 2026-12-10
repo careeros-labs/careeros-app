@@ -41,11 +41,11 @@ class ApplicationJobOut(BaseModel):
 
 
 class ClosedByMailOut(BaseModel):
-    """The mail whose move closed the application, while that mail is kept."""
+    """The mail whose move closed the application; the whole field is null once it is deleted."""
 
     category: str = Field(description="What the mail was, e.g. rejection")
-    from_address: str | None = Field(description="The sender; null once the mail is deleted")
-    received_at: datetime | None = Field(description="The mail's own date; null once deleted")
+    from_address: str = Field(description="The sender, read from the kept mail")
+    received_at: datetime = Field(description="The mail's own date")
 
 
 class ApplicationOut(BaseModel):

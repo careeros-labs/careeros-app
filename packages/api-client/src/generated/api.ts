@@ -240,15 +240,15 @@ export interface ApplicationJobOut {
 }
 
 /**
- * The mail whose move closed the application, while that mail is kept.
+ * The mail whose move closed the application; the whole field is null once it is deleted.
  */
 export interface ClosedByMailOut {
   /** What the mail was, e.g. rejection */
   category: string;
-  /** The sender; null once the mail is deleted */
-  from_address: string | null;
-  /** The mail's own date; null once deleted */
-  received_at: string | null;
+  /** The sender, read from the kept mail */
+  from_address: string;
+  /** The mail's own date */
+  received_at: string;
 }
 
 export type ApplicationOutStage = typeof ApplicationOutStage[keyof typeof ApplicationOutStage];

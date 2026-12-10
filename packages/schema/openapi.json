@@ -3200,7 +3200,7 @@
         "type": "object"
       },
       "ClosedByMailOut": {
-        "description": "The mail whose move closed the application, while that mail is kept.",
+        "description": "The mail whose move closed the application; the whole field is null once it is deleted.",
         "properties": {
           "category": {
             "description": "What the mail was, e.g. rejection",
@@ -3208,29 +3208,15 @@
             "type": "string"
           },
           "from_address": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The sender; null once the mail is deleted",
-            "title": "From Address"
+            "description": "The sender, read from the kept mail",
+            "title": "From Address",
+            "type": "string"
           },
           "received_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The mail's own date; null once deleted",
-            "title": "Received At"
+            "description": "The mail's own date",
+            "format": "date-time",
+            "title": "Received At",
+            "type": "string"
           }
         },
         "required": [
