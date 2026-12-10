@@ -10,6 +10,7 @@ dates are compared with the approved versions, the files that may already be wit
 import io
 import re
 from collections import Counter
+from datetime import UTC, date, datetime
 from uuid import UUID
 
 import anyio
@@ -27,7 +28,7 @@ from careeros_api.platform.crypto import Kek
 from careeros_api.platform.db import scoped_tx
 from careeros_api.profile import repo
 from careeros_api.profile.resume_text import MAX_PAGES, PDF
-from careeros_api.profile.schemas import ResumeWarning
+from careeros_api.profile.schemas import DateCheckKind, ResumeDateCheck, ResumeWarning
 from careeros_api.tailor import repo as tailor_repo
 from careeros_api.tailor import service as tailor_service
 from careeros_api.tailor.drafting import clean, role_lines, sections
@@ -58,6 +59,8 @@ _END = re.compile(
     re.IGNORECASE,
 )
 type End = tuple[int, int | None] | str
+# shortcut: one bar for everyone (the book's P12 names none); make it a setting if people ask.
+GAP_MONTHS = 6
 
 
 async def resume_warnings(
@@ -71,10 +74,7 @@ async def resume_warnings(
         versions = await tailor_repo.versions(conn, who.user_id, None, MAX_VERSIONS)
 
     def opened(column: str, row_id: UUID, sealed: bytes | None, plain: bytes) -> bytes:
-        if sealed is None:  # a row from before encryption
-            return plain
-        ad = crypto.bound_to("resumes", column, who.workspace_id, who.user_id, row_id)
-        return crypto.unseal(dek, sealed, ad)
+        return _opened(dek, who, column, row_id, sealed, plain)
 
     r = newest
     body = opened("body", r["id"], r["body_enc"], r["body"] or b"")
@@ -92,6 +92,28 @@ async def resume_warnings(
         ResumeWarning(kind="dates_differ", resume_id=None, message=m) for m in date_warnings(docs)
     ]
     return out
+
+
+async def resume_date_checks(
+    pool: AsyncConnectionPool, kek: Kek, who: Principal
+) -> list[ResumeDateCheck]:
+    """CO-PARSE-04 on the newest upload, the file the person is about to send."""
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        r = await repo.newest_resume(conn, who.workspace_id, who.user_id)
+        if r is None:  # nothing to check, and a read never makes a data key
+            return []
+        dek = await crypto.data_key(conn, kek, who.user_id)
+    text = _opened(dek, who, "text", r["id"], r["text_enc"], (r["text"] or "").encode())
+    return date_checks(text.decode().split("\n"), datetime.now(UTC).date())
+
+
+def _opened(
+    dek: bytes, who: Principal, column: str, row_id: UUID, sealed: bytes | None, plain: bytes
+) -> bytes:
+    if sealed is None:  # a row from before encryption
+        return plain
+    ad = crypto.bound_to("resumes", column, who.workspace_id, who.user_id, row_id)
+    return crypto.unseal(dek, sealed, ad)
 
 
 def hidden_text(body: bytes, kind: str) -> list[str]:
@@ -140,6 +162,13 @@ def _agree(a: list[End], b: list[End]) -> bool:
 
 def _roles(lines: list[str]) -> dict[str, tuple[str, str]]:
     """norm key -> (the job line without its dates, the dates as written), for jobs found once."""
+    found = [(key, (name, span)) for key, name, span, _ in _dated(lines) if key]
+    counts = Counter(key for key, _ in found)
+    return {key: role for key, role in found if counts[key] == 1}
+
+
+def _dated(lines: list[str]) -> list[tuple[str, str, str, int]]:
+    """(norm key, the job line without its dates, the dates as written, its first line) per job."""
     found = []
     for part in sorted(set(sections(lines)) - {0}):
         text = " ".join(lines[n - 1] for n in role_lines(lines, part))
@@ -148,11 +177,95 @@ def _roles(lines: list[str]) -> dict[str, tuple[str, str]]:
             continue
         start, end = dates[0].start(), dates[-1].end()
         rest = text[:start] + " " + text[end:]
-        if key := norm_company(rest):
-            name = " ".join(rest.split()).strip(" ,|(-\u2013\u2014")
-            found.append((key, (name, text[start:end])))
-    counts = Counter(key for key, _ in found)
-    return {key: role for key, role in found if counts[key] == 1}
+        name = " ".join(rest.split()).strip(" ,|(-\u2013\u2014")
+        found.append((norm_company(rest), name, text[start:end], part))
+    return found
+
+
+def date_checks(lines: list[str], today: date) -> list[ResumeDateCheck]:
+    """CO-PARSE-04 on one resume: an end before its start, a date after this month, years with no
+    month, two jobs sharing two or more months, and more than GAP_MONTHS months with no job."""
+    now = today.year * 12 + today.month - 1
+    out: list[ResumeDateCheck] = []
+    timed: list[tuple[int, int, str, int]] = []  # (first month, last month, job, line)
+    for _, name, span, line in _dated(lines):
+        ends = _ends(span)
+        first, last = ends[0], ends[-1]
+        start, end = _month(first, now), _month(last, now)
+        if len(ends) > 1 and _before(last, first, now):
+            said = f"it ends ({_said(last)}) before it starts ({_said(first)}). Check the order."
+            out.append(_check("end_before_start", [line], f"{name}: {said}"))
+        if any(_after(e, now) for e in ends):
+            out.append(_check("future", [line], f"{name}: {span} is after this month. Check it."))
+        if start is None or end is None:
+            months = "Vendors often ask for months; add them if you know them."
+            out.append(_check("no_month", [line], f"{name}: only years ({span}). {months}"))
+        elif start <= end:
+            timed.append((start, end, name, line))
+    timed.sort()
+    return out + _overlaps(timed) + _gaps(timed)
+
+
+def _overlaps(timed: list[tuple[int, int, str, int]]) -> list[ResumeDateCheck]:
+    out = []
+    for i, (s1, e1, n1, l1) in enumerate(timed):
+        for s2, e2, n2, l2 in timed[i + 1 :]:
+            if min(e1, e2) - max(s1, s2) + 1 >= 2:  # one shared month is an ordinary job change
+                span = f"{_name(max(s1, s2))} to {_name(min(e1, e2))}"
+                note = "Two contracts at once can be right; check it is what you mean."
+                out.append(
+                    _check(
+                        "overlap", sorted([l1, l2]), f"{n1} and {n2} overlap from {span}. {note}"
+                    )
+                )
+    return out
+
+
+def _gaps(timed: list[tuple[int, int, str, int]]) -> list[ResumeDateCheck]:
+    out, reach = [], None  # reach: the latest end so far, its job and line
+    for start, end, name, line in timed:
+        if reach is not None and (empty := start - reach[0] - 1) > GAP_MONTHS:
+            between = f"{reach[1]} (ended {_name(reach[0])}) and {name} (started {_name(start)})"
+            note = "Many careers have breaks; this note is only for you."
+            out.append(_check("gap", [reach[2], line], f"{empty} months between {between}. {note}"))
+        if reach is None or end > reach[0]:
+            reach = (end, name, line)
+    return out
+
+
+def _check(kind: DateCheckKind, lines: list[int], message: str) -> ResumeDateCheck:
+    return ResumeDateCheck(kind=kind, lines=lines, message=message)
+
+
+def _before(a: End, b: End, now: int) -> bool:
+    """a is surely before b: by month when both name one, else by year."""
+    x, y = _month(a, now), _month(b, now)
+    return x < y if x is not None and y is not None else _year(a, now) < _year(b, now)
+
+
+def _after(e: End, now: int) -> bool:
+    return not isinstance(e, str) and e[0] * 12 + (e[1] or 1) - 1 > now
+
+
+def _month(end: End, now: int) -> int | None:
+    """Months since year 0; "present" is this month; a year with no month is None."""
+    if isinstance(end, str):
+        return now
+    return None if end[1] is None else end[0] * 12 + end[1] - 1
+
+
+def _year(end: End, now: int) -> int:
+    return now // 12 if isinstance(end, str) else end[0]
+
+
+def _name(month: int) -> str:
+    return f"{_MONTHS[month % 12].title()} {month // 12}"
+
+
+def _said(end: End) -> str:
+    if isinstance(end, str):
+        return "present"
+    return f"{_MONTHS[end[1] - 1].title()} {end[0]}" if end[1] else str(end[0])
 
 
 def _docx_hidden(body: bytes) -> list[str]:

@@ -27,6 +27,7 @@ from careeros_api.profile.schemas import (
     Preferences,
     ProfileIn,
     ProfileOut,
+    ResumeDateCheck,
     ResumeEngagementOut,
     ResumeEngagementsOut,
     ResumeLinesOut,
@@ -195,6 +196,14 @@ async def list_resume_warnings(request: Request, who: Reader) -> list[ResumeWarn
     """Hidden text in the person's newest upload, and dates in it that differ from their approved
     versions. Only warnings: nothing is changed or blocked; a fixed upload clears them."""
     return await honesty.resume_warnings(request.app.state.pool, request.app.state.kek, who)
+
+
+@router.get("/resumes/date-checks", operation_id="listResumeDateChecks")
+async def list_resume_date_checks(request: Request, who: Reader) -> list[ResumeDateCheck]:
+    """Job dates on the newest upload worth a second look: an end before its start, a date after
+    this month, years with no month, jobs that overlap, and long breaks. Read by code from the
+    dates as written; only notes for the person, nothing is changed or sent."""
+    return await honesty.resume_date_checks(request.app.state.pool, request.app.state.kek, who)
 
 
 @router.post("/me/legal/confirm", operation_id="confirmLegalCore")
