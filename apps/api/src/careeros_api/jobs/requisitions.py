@@ -15,7 +15,7 @@ Ported from the old CareerOS careeros/jobs/requisitions.py and its tests.
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from urllib.parse import parse_qsl, urlencode, urlsplit
 from uuid import UUID
@@ -142,7 +142,7 @@ def pick(me: Copy, others: Iterable[tuple[UUID, Copy]]) -> UUID | None:
 BLOCK_DAYS = 60
 SUGGEST_AT = 0.85
 WEIGHTS = {"title": 0.3, "skills": 0.3, "place": 0.2, "pay": 0.2}
-_UNKNOWN = 0.5  # a side that states no place, pay or skills neither helps nor hurts
+_MIN_KNOWN = 0.5  # parts both sides state, by weight: a title alone is too little to suggest
 _SHORT_WORDS = {"sr": "senior", "jr": "junior"}
 _RATE_SLACK = Decimal("1.1")  # vendors mark one client rate up or down by about 10%
 
@@ -172,9 +172,12 @@ def opening(
     words = [_SHORT_WORDS.get(w, w) for w in norm_title(title).split()]
     hourly = None
     if pay and pay.period == "hour":
-        low, high = pay.min or pay.max, pay.max or pay.min
-        if low and high:
+        low = pay.min if pay.min is not None else pay.max
+        high = pay.max if pay.max is not None else pay.min
+        if low is not None and high is not None and 0 < low <= high:
             hourly = (low, high)
+    if first_seen.tzinfo is None:  # stored times are UTC; a bare one is read as UTC
+        first_seen = first_seen.replace(tzinfo=UTC)
     return Opening(
         employer=norm_company(end_client(text) or company),
         title=" ".join(words),
@@ -196,17 +199,24 @@ def similarity(a: Opening, b: Opening) -> float | None:
         return None
     if a.ids and b.ids and not a.ids & b.ids:
         return None
-    parts = {
-        "title": _overlap(set(a.title.split()), set(b.title.split())),
-        "skills": _overlap(a.skills, b.skills),
-        "place": _UNKNOWN if not (a.place and b.place) else float(a.place == b.place),
-        "pay": _UNKNOWN if not (a.pay and b.pay) else float(_rates_meet(a.pay, b.pay)),
-    }
-    return round(sum(WEIGHTS[k] * v for k, v in parts.items()), 3)
+    # Only what both sides state counts: a vendor that leaves out the pay is not marked down.
+    parts: dict[str, float] = {}
+    if a.title and b.title:
+        parts["title"] = _overlap(set(a.title.split()), set(b.title.split()))
+    if a.skills and b.skills:
+        parts["skills"] = _overlap(a.skills, b.skills)
+    if a.place and b.place:
+        parts["place"] = float(a.place == b.place)
+    if a.pay and b.pay:
+        parts["pay"] = float(_rates_meet(a.pay, b.pay))
+    known = sum(WEIGHTS[k] for k in parts)
+    if "title" not in parts or known < _MIN_KNOWN:
+        return None
+    return round(sum(WEIGHTS[k] * v for k, v in parts.items()) / known, 3)
 
 
 def _overlap(a: set[str] | frozenset[str], b: set[str] | frozenset[str]) -> float:
-    return len(a & b) / len(a | b) if a and b else _UNKNOWN
+    return len(a & b) / len(a | b)
 
 
 def _rates_meet(a: tuple[Decimal, Decimal], b: tuple[Decimal, Decimal]) -> bool:

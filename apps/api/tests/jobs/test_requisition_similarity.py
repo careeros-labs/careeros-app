@@ -77,9 +77,37 @@ def test_co_ing_13_different_stated_requisition_ids_are_two_openings() -> None:
     assert rq.similarity(a, BASE) == 1.0  # one side states no id: no proof either way
 
 
-def test_co_ing_13_unknown_place_and_pay_count_half() -> None:
+def test_co_ing_13_only_what_both_sides_state_counts() -> None:
     bare = replace(BASE, place="", pay=None)
-    half = (rq.WEIGHTS["place"] + rq.WEIGHTS["pay"]) / 2
-    assert rq.similarity(BASE, bare) == round(1.0 - half, 3)
-    yearly = Pay(None, Decimal(90000), "USD", "year", "")
-    assert rq.opening("X", "", "Dev", "", yearly, set(), T0).pay is None
+    assert (
+        rq.similarity(BASE, bare) == 1.0
+    )  # a vendor that leaves out place and pay is not marked down
+    title_only = replace(bare, skills=frozenset())
+    assert rq.similarity(BASE, title_only) is None  # a title alone is too little to suggest
+
+
+def test_co_ing_13_pay_must_be_a_real_hourly_band() -> None:
+    def band(low: int | None, high: int | None, period: str = "hour") -> object:
+        low_d = None if low is None else Decimal(low)
+        high_d = None if high is None else Decimal(high)
+        return rq.opening("X", "", "Dev", "", Pay(low_d, high_d, "USD", period, ""), set(), T0).pay
+
+    assert band(None, 90000, "year") is None
+    assert band(0, 70) is None  # zero is not a rate
+    assert band(-5, -1) is None
+    assert band(80, 60) is None  # low above high
+    assert band(None, 70) == (Decimal(70), Decimal(70))
+
+
+def test_co_ing_13_a_time_without_a_zone_is_read_as_utc() -> None:
+    bare_time = rq.opening(
+        "Fictional Staffing A",
+        VENDOR_A,
+        "Senior Java Developer",
+        "Austin TX",
+        None,
+        {"java", "spring", "kafka"},
+        T0.replace(tzinfo=None),
+    )
+    assert bare_time.first_seen == T0
+    assert rq.similarity(BASE, bare_time) == 1.0
