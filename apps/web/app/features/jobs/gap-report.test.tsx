@@ -1,0 +1,94 @@
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { HttpResponse, http } from "msw";
+import { describe, expect, it } from "vitest";
+
+import { JOB_RUBRIC, makeJob } from "../../mocks/jobs";
+import { openJobs, server } from "./test-setup";
+
+const job = makeJob();
+
+async function report() {
+  server.use(
+    http.get(`/api/v1/jobs/${job.id}`, () => HttpResponse.json(job)),
+    http.get(`/api/v1/jobs/${job.id}/rubric`, () => HttpResponse.json(JOB_RUBRIC)),
+  );
+  openJobs(`/jobs/${job.id}`);
+  return screen.findByRole("region", { name: "What this job asks for" });
+}
+
+const row = (section: HTMLElement, name: string) =>
+  within(section)
+    .getAllByRole("listitem")
+    .find((li) => li.textContent?.startsWith(name))!;
+
+describe("Gap report, CO-EVAL-06", () => {
+  it("f3_counts_proven_must_haves_and_what_to_check_yourself", async () => {
+    const section = await report();
+    expect(section.textContent).toContain("1 of 1 must-haves proven · 1 to check yourself");
+  });
+
+  it("f3_sorts_check_then_missing_then_nice_to_have_then_proven", async () => {
+    const section = await report();
+    const names = within(section)
+      .getAllByRole("listitem")
+      .map((li) => li.textContent ?? "")
+      .filter((text) => !text.startsWith("SQL") && !text.startsWith("Streaming"));
+    expect(names.map((t) => t.split(":")[0])).toEqual([
+      "No visa sponsorship",
+      "On-call ownership",
+      "Airflow",
+      "Kafka",
+    ]);
+  });
+
+  it("f3_work_status_points_to_the_page_s_own_answer_and_gives_no_second_verdict", async () => {
+    const section = await report();
+    const visa = row(section, "No visa sponsorship");
+    const link = within(visa).getByRole("link", { name: /work status/i });
+    expect(link.getAttribute("href")).toBe("#work-authorization");
+    expect(within(visa).queryByRole("button")).toBeNull();
+  });
+
+  it("f3_a_missing_skill_offers_proof_or_a_project_brief_never_add_skill", async () => {
+    const asked: unknown[] = [];
+    server.use(
+      http.post("/api/v1/projects/briefs", async ({ request }) => {
+        asked.push(await request.json());
+        return HttpResponse.json(
+          { id: "0193b0a0-0000-7000-8000-0000000000e1", skill: "On-call ownership" },
+          { status: 201 },
+        );
+      }),
+    );
+    const section = await report();
+    const oncall = row(section, "On-call ownership");
+    expect(
+      within(oncall).getByRole("link", { name: "I have done this" }).getAttribute("href"),
+    ).toBe("/evidence");
+    fireEvent.click(within(oncall).getByRole("button", { name: "Make a project brief" }));
+    await waitFor(() => expect(asked).toEqual([{ skill: "On-call ownership" }]));
+    expect(await within(oncall).findByText(/Project brief started/)).toBeTruthy();
+    // Nothing writes a skill without proof, and no button saves what it cannot keep yet.
+    expect(within(section).queryByRole("button", { name: /add skill/i })).toBeNull();
+    expect(within(section).queryByRole("button", { name: /learn later|not for me/i })).toBeNull();
+  });
+
+  it("f3_a_mentioned_skill_asks_for_numbers_and_a_proven_one_needs_nothing", async () => {
+    const section = await report();
+    const airflow = row(section, "Airflow");
+    expect(within(airflow).getByRole("link", { name: "Add numbers" }).getAttribute("href")).toBe(
+      "/evidence",
+    );
+    expect(within(row(section, "Kafka")).queryByRole("link")).toBeNull();
+    expect(within(row(section, "Kafka")).queryByRole("button")).toBeNull();
+  });
+
+  it("f3_tailor_resume_for_this_job_goes_to_the_tailor_section", async () => {
+    const section = await report();
+    expect(
+      within(section)
+        .getByRole("link", { name: "Tailor resume for this job" })
+        .getAttribute("href"),
+    ).toBe("#tailor-heading");
+  });
+});
