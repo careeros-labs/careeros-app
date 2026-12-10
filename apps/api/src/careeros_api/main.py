@@ -1,9 +1,11 @@
+import asyncio
 import logging
 import secrets
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path, PurePath
 
+import anyio
 import httpx2
 from fastapi import APIRouter, FastAPI
 from pydantic import BaseModel
@@ -33,6 +35,8 @@ from careeros_api.jobs.excludes_router import router as excludes_router
 from careeros_api.jobs.router import router as jobs_router
 from careeros_api.jobs.saved.router import router as saved_searches_router
 from careeros_api.linkedin.router import router as linkedin_router
+from careeros_api.live.router import router as live_router
+from careeros_api.live.service import Hub
 from careeros_api.mail.router import router as mail_router
 from careeros_api.network.router import router as vendors_router
 from careeros_api.offers.invoice_router import router as invoices_router
@@ -129,10 +133,16 @@ def create_app(
         app.state.queue_pool = make_pool(settings.queue_database_url, min_size=0, max_size=2)
         await app.state.pool.open()
         await app.state.queue_pool.open()
+        app.state.live = Hub()
+        listener = asyncio.create_task(app.state.live.listen(settings.database_url))
         try:
             await crypto.check_kek(app.state.pool, app.state.kek)
+            with anyio.fail_after(10):
+                await app.state.live.listening.wait()
             yield
         finally:
+            listener.cancel()
+            await asyncio.wait([listener])
             await app.state.queue_pool.close()
             await app.state.pool.close()
             if google_http is None:
@@ -188,6 +198,7 @@ def create_app(
     app.include_router(career_paths_router, responses=errors.COUNTED)
     app.include_router(bridge_work_router, responses=errors.COUNTED)
     app.include_router(linkedin_router, responses=errors.COUNTED)
+    app.include_router(live_router, responses=errors.COUNTED)
     app.add_middleware(SecurityHeaders, env=settings.env, web_dir=settings.web_dir)
     if settings.web_dir is not None:
         mount_web(app, settings.web_dir)
