@@ -38,7 +38,7 @@ async def list_pending_actions(request: Request, who: Reader) -> PendingActionLi
 @router.post(
     "/{action_id}/confirm",
     operation_id="confirmPendingAction",
-    responses={400: {"model": ErrorOut}},
+    responses={400: {"model": ErrorOut}, 422: {"model": ErrorOut}},
 )
 async def confirm_pending_action(
     action_id: UUID,
@@ -48,9 +48,11 @@ async def confirm_pending_action(
     idempotency_key: Annotated[UUID | None, Header(alias="Idempotency-Key")] = None,
 ) -> PendingActionOut:
     """Do it, as if you had done it yourself (cookie + CSRF + Idempotency-Key). The same key again
-    gives the same answer with Idempotent-Replayed: true. 409 pending_action_decided (answered
-    already), pending_action_expired, pending_action_target_gone (the job or application is gone),
-    or conflict (the application changed since it was proposed); then nothing ran."""
+    gives the same answer with Idempotent-Replayed: true; a key used for another action is 422
+    idempotency_key_reused. 409 pending_action_decided (answered already), pending_action_expired
+    (also a reminder day that has come), pending_action_invalid, pending_action_target_gone (the
+    job or application is gone), or conflict (the application changed since it was proposed);
+    then nothing ran."""
     if idempotency_key is None:
         raise IdempotencyKeyRequiredError
     state = request.app.state

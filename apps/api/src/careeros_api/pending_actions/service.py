@@ -9,7 +9,7 @@ from uuid import UUID
 
 from psycopg import AsyncConnection
 from psycopg_pool import AsyncConnectionPool
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
 from careeros_api import activity
 from careeros_api.applications import (
@@ -25,13 +25,16 @@ from careeros_api.identity import Principal
 from careeros_api.live import publish
 from careeros_api.pending_actions import repo
 from careeros_api.pending_actions.schemas import (
+    PAYLOADS,
     UNDO_STATES,
     AssistantChangeListOut,
     AssistantChangeOut,
     MoveStageUndo,
     PendingActionIn,
     PendingActionListOut,
+    PendingActionMoveStage,
     PendingActionOut,
+    PendingActionSnooze,
     SaveJobUndo,
 )
 from careeros_api.platform.crypto import Kek
@@ -39,9 +42,11 @@ from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.errors import (
     CannotUndoError,
     ConflictError,
+    IdempotencyKeyReusedError,
     NotFoundError,
     PendingActionDecidedError,
     PendingActionExpiredError,
+    PendingActionInvalidError,
     PendingActionTargetGoneError,
     UndoWindowPassedError,
 )
@@ -76,7 +81,9 @@ async def confirm(
     pool: AsyncConnectionPool, kek: Kek, who: Principal, action_id: UUID, key: UUID
 ) -> tuple[PendingActionOut, bool]:
     """Returns the action and whether this call approved it; the same key again gives the same
-    answer. A target gone or changed meanwhile refuses, and nothing runs."""
+    answer. A target gone or changed meanwhile refuses, and nothing runs. A stored request that no
+    longer passes its kind's rules (a reminder day that came while it waited) is marked expired
+    before the refusal, so it leaves the list."""
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         row = await repo.lock(conn, who, action_id)
         if row is None:
@@ -84,12 +91,23 @@ async def confirm(
         if row["status"] == "confirmed" and row["decided_key"] == key:
             return _out(row), False
         _still_open(row)
+        if await repo.key_used_elsewhere(conn, who, action_id, key):
+            raise IdempotencyKeyReusedError
         try:
-            undo_state = await _carry_out(conn, kek, who, row)
-        except NotFoundError:
-            raise PendingActionTargetGoneError from None
-        await repo.remember_undo(conn, who, action_id, undo_state)
-        return await _decide(conn, who, row, "confirmed", key), True
+            payload = PAYLOADS[row["kind"]].model_validate(row["payload"])
+        except ValidationError:
+            # Committed with this transaction; the refusal is raised after it.
+            await repo.decide(conn, who, action_id, "expired", None)
+        else:
+            try:
+                undo_state = await _carry_out(conn, kek, who, row, payload)
+            except NotFoundError:
+                raise PendingActionTargetGoneError from None
+            await repo.remember_undo(conn, who, action_id, undo_state)
+            return await _decide(conn, who, row, "confirmed", key), True
+    if row["kind"] == "snooze_follow_up":
+        raise PendingActionExpiredError
+    raise PendingActionInvalidError
 
 
 async def changes(pool: AsyncConnectionPool, who: Principal) -> AssistantChangeListOut:
@@ -156,27 +174,24 @@ def _still_open(row: dict[str, Any]) -> None:
 
 
 async def _carry_out(
-    conn: AsyncConnection, kek: Kek, who: Principal, row: dict[str, Any]
+    conn: AsyncConnection, kek: Kek, who: Principal, row: dict[str, Any], payload: BaseModel
 ) -> dict[str, Any]:
     """The same calls as the person's own Save, stage move and "remind me on". Returns what an
     undo needs to put things back."""
-    target, payload = row["target_id"], row["payload"]
-    if row["kind"] == "save_job":
-        application_id, created = await save_job_in(conn, who, target)
-        return {"application_id": str(application_id), "created": created}
-    if row["kind"] == "move_stage":
+    target = row["target_id"]
+    if isinstance(payload, PendingActionMoveStage):
         before = (await applications_by_id(conn, who.workspace_id, [target])).get(target)
         if before is None:
             raise NotFoundError
-        await move_in(conn, who, target, payload["version"], payload["stage"])
+        await move_in(conn, who, target, payload.version, payload.stage)
         after = (await applications_by_id(conn, who.workspace_id, [target]))[target]
         return {"from_stage": before.stage, "version": after.version}
-    try:
-        body = EventIn(type="follow_up_snoozed", remind_on=payload["remind_on"])
-    except ValidationError:  # the day came while it waited
-        raise PendingActionExpiredError from None
-    event, _ = await add_event_in(conn, kek, who, target, body, None)
-    return {"event_id": str(event.id)}
+    if isinstance(payload, PendingActionSnooze):
+        body = EventIn(type="follow_up_snoozed", remind_on=payload.remind_on)
+        event, _ = await add_event_in(conn, kek, who, target, body, None)
+        return {"event_id": str(event.id)}
+    application_id, created = await save_job_in(conn, who, target)
+    return {"application_id": str(application_id), "created": created}
 
 
 def _undo_state(row: dict[str, Any]) -> Any:

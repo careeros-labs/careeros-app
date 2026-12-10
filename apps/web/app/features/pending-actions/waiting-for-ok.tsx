@@ -15,6 +15,7 @@ import { LoadError } from "../../lib/load-error";
 const PROBLEMS: Record<string, string> = {
   pending_action_decided: "This was already answered. Reload to see the latest.",
   pending_action_expired: "This waited more than 24 hours, so it was dropped.",
+  pending_action_invalid: "CareerOS cannot carry this out, so nothing was done.",
   pending_action_target_gone: "The job or application is no longer there, so nothing was done.",
   conflict: "The application changed since this was asked, so nothing was done.",
 };

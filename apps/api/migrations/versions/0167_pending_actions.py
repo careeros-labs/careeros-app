@@ -39,10 +39,15 @@ CREATE TABLE pending_actions (
   decided_at timestamptz,
   expires_at timestamptz NOT NULL DEFAULT now() + interval '24 hours',
   CHECK ((status = 'pending') = (decided_at IS NULL)),
-  CHECK (expires_at > created_at)
+  CHECK (expires_at > created_at),
+  -- Accepting is an offer decision; no assistant may propose it (book CO-AI-07).
+  CHECK (NOT (kind = 'move_stage' AND payload->>'stage' = 'accepted'))
 );
 CREATE INDEX pending_actions_waiting ON pending_actions (workspace_id, user_id, created_at DESC)
   WHERE status = 'pending';
+-- One approval per Idempotency-Key, per person (a teammate's key never blocks yours).
+CREATE UNIQUE INDEX pending_actions_decided_key ON pending_actions
+  (workspace_id, user_id, decided_key) WHERE decided_key IS NOT NULL;
 
 ALTER TABLE pending_actions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE pending_actions FORCE ROW LEVEL SECURITY;
