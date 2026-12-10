@@ -6358,6 +6358,18 @@
             "title": "Id",
             "type": "string"
           },
+          "interview_unclear": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An interview mail whose time CareerOS could not read clearly: why, in plain words. CareerOS never guesses a time, so such a mail proposes no round. Null otherwise",
+            "title": "Interview Unclear"
+          },
           "kind": {
             "anyOf": [
               {
@@ -21622,7 +21634,7 @@
     },
     "/api/v1/mail/messages/{mail_id}": {
       "get": {
-        "description": "One kept job mail with its text, as plain text. A vendor requirement opens from its\nstored text; any other mail is read again from Gmail now and not stored. 404 not_found when\nit is not this person's, 404 mail_gone when Gmail no longer has it; 409 mail_not_connected\n(no mailbox, or Google refused it) or mail_paused; 502 upstream_unavailable when Gmail\nfailed or is busy.",
+        "description": "One kept job mail with its text, as plain text. A vendor requirement opens from its\nstored text; any other mail is read again from Gmail now and not stored. An interview mail\nwhose time is unclear carries the reason in interview_unclear. 404 not_found when\nit is not this person's, 404 mail_gone when Gmail no longer has it; 409 mail_not_connected\n(no mailbox, or Google refused it) or mail_paused; 502 upstream_unavailable when Gmail\nfailed or is busy.",
         "operationId": "getMailMessage",
         "parameters": [
           {
