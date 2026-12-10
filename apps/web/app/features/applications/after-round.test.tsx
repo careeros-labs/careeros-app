@@ -66,6 +66,8 @@ describe("Debrief after a round", () => {
         went_well: "Explained the migration.",
         questions: null,
         topic: "their streaming pipelines",
+        interviewer: null,
+        marks: [],
         promises: [{ text: "Send a code sample", due_on: "2027-01-08", done: false }],
       }),
     );
@@ -81,6 +83,57 @@ describe("Debrief after a round", () => {
     fireEvent.click(within(panel).getByRole("button", { name: "Copy draft" }));
     expect(await within(panel).findByText("Copied. CareerOS never sends it.")).toBeTruthy();
     expect(copied).toEqual([draft.value]);
+  });
+
+  it("marks questions that felt weak, tags them with a skill, and keeps the interviewer", async () => {
+    const round = makeRound({
+      starts_at: inDays(-1),
+      ends_at: null,
+      debrief: {
+        questions: "Why Kafka?",
+        marks: [{ question: "Why Kafka?", skill: "Kafka", weak: true, reviews: 2 }],
+      },
+    });
+    const fake = api(round);
+    server.use(
+      http.get(`/api/v1/rounds/${round.id}/prep`, () =>
+        HttpResponse.json({
+          minutes: 480,
+          hidden: false,
+          steps: [],
+          ask_them: [],
+          skills: [{ skill: "Spark", level: "proven" }],
+        }),
+      ),
+    );
+    const panel = await openRounds();
+    fireEvent.click(await within(panel).findByText("Debrief and thank-you note"));
+    const form = within(panel).getByRole("form", { name: "Debrief" });
+    fireEvent.change(within(form).getByLabelText("Questions they asked (one per line)"), {
+      target: { value: "Why Kafka?\n  How do you test Spark jobs?\n\n" },
+    });
+    const second = within(form).getByRole("group", { name: "How do you test Spark jobs?" });
+    fireEvent.click(within(second).getByLabelText("Felt weak"));
+    const skill = within(second).getByLabelText("Skill");
+    fireEvent.focus(skill);
+    await waitFor(() =>
+      expect(form.querySelector("datalist option")?.getAttribute("value")).toBe("Spark"),
+    );
+    fireEvent.change(skill, { target: { value: " Spark " } });
+    fireEvent.change(within(form).getByLabelText(/Interviewer and how to reach them/), {
+      target: { value: "Sam, sam@example.com" },
+    });
+    fireEvent.click(within(form).getByRole("button", { name: "Save debrief" }));
+
+    await waitFor(() =>
+      expect(fake.rounds[0]?.debrief).toMatchObject({
+        interviewer: "Sam, sam@example.com",
+        marks: [
+          { question: "Why Kafka?", skill: "Kafka", weak: true, reviews: 2 },
+          { question: "How do you test Spark jobs?", skill: "Spark", weak: true, reviews: 0 },
+        ],
+      }),
+    );
   });
 
   it("refuses a due date without the promise and sends nothing", async () => {

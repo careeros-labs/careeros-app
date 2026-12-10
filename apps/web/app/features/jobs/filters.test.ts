@@ -102,3 +102,18 @@ describe("search chips (CO-SRCH-02)", () => {
     ).toEqual({ q: "data", tax_terms: ["c2c"] });
   });
 });
+
+describe("quality sort (CO-ING-06)", () => {
+  it("writes and reads sort=quality, drops a sort it does not know, and is not a filter", () => {
+    const url = writeFilters({ q: "data", sort: "quality" }, new URLSearchParams());
+    expect(url.toString()).toBe("q=data&sort=quality");
+    expect(readFilters(url).sort).toBe("quality");
+    expect(readFilters(new URLSearchParams("sort=best")).sort).toBeUndefined();
+    expect(hasFilters({ sort: "quality" })).toBe(false);
+    expect(describeFilters({ q: "data", sort: "quality" })).toBe("data");
+  });
+
+  it("never sends the sort with a saved search (its alerts list new jobs)", () => {
+    expect(savedFilters({ q: "data", sort: "quality" })).toEqual({ q: "data" });
+  });
+});

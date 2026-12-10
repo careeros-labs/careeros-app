@@ -29,6 +29,7 @@ export function savedFilters({
   hide_staffing: _staffing,
   hide_ghost: _ghost,
   hide_applied: _applied,
+  sort: _sort,
   ...rest
 }: JobFilters): SearchFilters {
   return {

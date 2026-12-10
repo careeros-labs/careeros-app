@@ -1093,6 +1093,7 @@ export const worker = setupWorker(
   }),
   // One resume, so a job's "Tailor my resume" can be tried here.
   http.get("/api/v1/resumes", () => HttpResponse.json([makeResume()])),
+  http.get("/api/v1/resumes/warnings", () => HttpResponse.json([])),
   http.get("/api/v1/resumes/:id/lines", () => HttpResponse.json({ lines: makeDocument().lines })),
   ...tailorApi().handlers,
   http.get("/api/v1/profiles/:id/answers", () =>

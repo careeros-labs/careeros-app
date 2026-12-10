@@ -4,7 +4,7 @@ from uuid import UUID
 from pydantic import BaseModel, Field
 
 from careeros_api.applications import ApplicationStage
-from careeros_api.interviews.schemas import InterviewOut
+from careeros_api.interviews.schemas import InterviewOut, QuestionReview
 from careeros_api.jobs.schemas import JobCard
 
 
@@ -27,6 +27,8 @@ class TodayCounts(BaseModel):
     new_matches: int
     saved_not_applied: int
     interviews_soon: int
+    debriefs_due: int = 0
+    reviews_due: int = 0
 
 
 class TodayOut(BaseModel):
@@ -44,5 +46,15 @@ class TodayOut(BaseModel):
     interviews_soon: list[InterviewOut] = Field(
         description="Interview rounds not ended yet that start within 7 days; soonest first; at "
         "most 7"
+    )
+    debriefs_due: list[InterviewOut] = Field(
+        default=[],
+        description="Rounds that ended 2 hours to 7 days ago with no questions written down: "
+        "ask 'which questions did they ask?'; latest first; at most 7",
+    )
+    reviews_due: list[QuestionReview] = Field(
+        default=[],
+        description="Questions that felt weak, back for review 1, 3, 7 and 14 days after their "
+        "round; oldest due first; at most 7. Mark one done with markQuestionReviewed",
     )
     counts: TodayCounts

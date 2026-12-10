@@ -24,6 +24,7 @@ from careeros_api.interviews.schemas import (
     InterviewListOut,
     InterviewOut,
     PrepOut,
+    QuestionReviewIn,
     RoundClashOut,
     RoundIn,
     RoundListOut,
@@ -144,6 +145,34 @@ async def change(
         if changed is None:
             raise RuntimeError("round vanished during its update")
         out = await _opened(conn, kek, who.workspace_id, changed)
+        await _add_clashes(conn, who.workspace_id, [out])
+        return out
+
+
+async def mark_reviewed(
+    pool: AsyncConnectionPool, kek: Kek, who: Principal, round_id: UUID, body: QuestionReviewIn
+) -> RoundOut:
+    """Moves a weak question to its next review day. Only when `step` is the review now due, so a
+    double click counts once."""
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        row = await repo.get(conn, who.workspace_id, round_id, for_update=True)
+        if row is None:
+            raise NotFoundError
+        out = await _opened(conn, kek, who.workspace_id, row)
+        marks = out.debrief.marks if out.debrief else []
+        mark = next((m for m in marks if m.weak and m.question == body.question), None)
+        if mark is None:
+            raise RoundNotValidError("question", "not a question marked weak in this debrief")
+        if mark.reviews == body.step:
+            mark.reviews += 1
+            values = out.model_dump()
+            dek = await crypto.data_key(conn, kek, row["user_id"])
+            values["private_enc"] = _seal(dek, (who.workspace_id, row["user_id"], round_id), values)
+            await repo.update(conn, who.workspace_id, values)
+            row = await repo.get(conn, who.workspace_id, round_id)
+            if row is None:
+                raise RuntimeError("round vanished during its update")
+            out = await _opened(conn, kek, who.workspace_id, row)
         await _add_clashes(conn, who.workspace_id, [out])
         return out
 
