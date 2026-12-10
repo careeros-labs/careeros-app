@@ -205,7 +205,8 @@ export function JobsPage() {
           filters={filters}
           onlyNew={onlyNew}
           newSince={visit.isPending ? undefined : (visit.data?.since ?? null)}
-          view={view}
+          // A wide table does not fit a phone (design v3): the same jobs as cards there.
+          view={view === "table" && !wide ? "cards" : view}
           selected={split ? selected : null}
           jobHref={jobHref}
           onPick={() => (focusRef.current = true)}

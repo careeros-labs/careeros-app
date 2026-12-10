@@ -440,4 +440,19 @@ describe("New since your last visit", () => {
       "true",
     );
   });
+
+  it("v3_a_phone_shows_cards_even_when_the_table_was_chosen", async () => {
+    const real = window.matchMedia;
+    window.matchMedia = (query: string) =>
+      Object.defineProperty(real.call(window, query), "matches", { value: false });
+    try {
+      searchReturns(searchPage(JOBS));
+      openJobs("/jobs?view=table");
+      // A wide table does not fit a phone (design v3): the same jobs as cards.
+      expect(await screen.findAllByRole("article")).toHaveLength(3);
+      expect(screen.queryByRole("table")).toBeNull();
+    } finally {
+      window.matchMedia = real;
+    }
+  });
 });
