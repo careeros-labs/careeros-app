@@ -15686,11 +15686,24 @@
         "type": "object"
       },
       "SkillReturnOut": {
-        "description": "Among the jobs first seen in the last `days` (the `looked_at` closest to your titles), how\nmany more would be strong matches (excellent or good fit) if your profile had this skill with a\nproven story. Past postings, not a promise. Nothing is saved. median_hourly only from 30\nstated hourly USD rates; below that only the counts.",
+        "description": "Among the jobs first seen in the last `days` (the `looked_at` closest to your titles), how\nmany more would be strong matches (excellent or good fit) if your profile had this skill with a\nproven story. Past postings, not a promise. Nothing is saved. Rates are split by tax term,\nnever mixed; a median only from 30 rates of one term, below that only the counts.",
         "properties": {
           "already_proven": {
             "description": "A confirmed story already shows it; more is 0",
             "title": "Already Proven",
+            "type": "boolean"
+          },
+          "by_term": {
+            "description": "Only terms with a rate, in term order",
+            "items": {
+              "$ref": "#/components/schemas/SkillReturnTerm"
+            },
+            "title": "By Term",
+            "type": "array"
+          },
+          "capped": {
+            "description": "looked_at reached the limit: the jobs closest to your titles",
+            "title": "Capped",
             "type": "boolean"
           },
           "days": {
@@ -15719,6 +15732,50 @@
             "title": "Looked At",
             "type": "integer"
           },
+          "more": {
+            "title": "More",
+            "type": "integer"
+          },
+          "skill": {
+            "description": "As the skills dictionary writes it",
+            "title": "Skill",
+            "type": "string"
+          },
+          "unstated": {
+            "description": "Hourly USD rates of jobs that state no tax term",
+            "title": "Unstated",
+            "type": "integer"
+          },
+          "with_pay": {
+            "description": "Of the `more` jobs, how many state any pay",
+            "title": "With Pay",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "skill",
+          "days",
+          "looked_at",
+          "capped",
+          "already_proven",
+          "listed",
+          "more",
+          "examples",
+          "with_pay",
+          "hourly",
+          "by_term",
+          "unstated"
+        ],
+        "title": "SkillReturnOut",
+        "type": "object"
+      },
+      "SkillReturnTerm": {
+        "description": "Hourly USD rates of the jobs that state this tax term (a job stating two counts in both).",
+        "properties": {
+          "hourly": {
+            "title": "Hourly",
+            "type": "integer"
+          },
           "median_hourly": {
             "anyOf": [
               {
@@ -15730,43 +15787,35 @@
             ],
             "description": "Middle of those rates; null under 30"
           },
-          "more": {
-            "title": "More",
-            "type": "integer"
-          },
-          "skill": {
-            "description": "As the skills dictionary writes it",
-            "title": "Skill",
+          "tax_term": {
+            "enum": [
+              "c2c",
+              "w2",
+              "1099",
+              "full_time"
+            ],
+            "title": "Tax Term",
             "type": "string"
           },
-          "with_pay": {
-            "description": "Of the `more` jobs, how many state any pay",
-            "title": "With Pay",
-            "type": "integer"
-          },
-          "your_rates": {
-            "description": "Your hourly USD floors, per tax term",
-            "items": {
-              "$ref": "#/components/schemas/RateFloor-Output"
-            },
-            "title": "Your Rates",
-            "type": "array"
+          "your_floor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RateFloor-Output"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Your hourly USD floor for this term"
           }
         },
         "required": [
-          "skill",
-          "days",
-          "looked_at",
-          "already_proven",
-          "listed",
-          "more",
-          "examples",
-          "with_pay",
+          "tax_term",
           "hourly",
           "median_hourly",
-          "your_rates"
+          "your_floor"
         ],
-        "title": "SkillReturnOut",
+        "title": "SkillReturnTerm",
         "type": "object"
       },
       "SkillToProve": {

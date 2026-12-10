@@ -5466,15 +5466,41 @@ export interface SkillIn {
   skill: string;
 }
 
+export type SkillReturnTermTaxTerm = typeof SkillReturnTermTaxTerm[keyof typeof SkillReturnTermTaxTerm];
+
+
+export const SkillReturnTermTaxTerm = {
+  c2c: 'c2c',
+  w2: 'w2',
+  NUMBER_1099: '1099',
+  full_time: 'full_time',
+} as const;
+
+/**
+ * Hourly USD rates of the jobs that state this tax term (a job stating two counts in both).
+ */
+export interface SkillReturnTerm {
+  hourly: number;
+  /** Middle of those rates; null under 30 */
+  median_hourly: Money | null;
+  tax_term: SkillReturnTermTaxTerm;
+  /** Your hourly USD floor for this term */
+  your_floor: RateFloorOutput | null;
+}
+
 /**
  * Among the jobs first seen in the last `days` (the `looked_at` closest to your titles), how
  * many more would be strong matches (excellent or good fit) if your profile had this skill with a
- * proven story. Past postings, not a promise. Nothing is saved. median_hourly only from 30
- * stated hourly USD rates; below that only the counts.
+ * proven story. Past postings, not a promise. Nothing is saved. Rates are split by tax term,
+ * never mixed; a median only from 30 rates of one term, below that only the counts.
  */
 export interface SkillReturnOut {
   /** A confirmed story already shows it; more is 0 */
   already_proven: boolean;
+  /** Only terms with a rate, in term order */
+  by_term: SkillReturnTerm[];
+  /** looked_at reached the limit: the jobs closest to your titles */
+  capped: boolean;
   days: number;
   /** Up to 3 job titles, best fit first */
   examples: string[];
@@ -5483,15 +5509,13 @@ export interface SkillReturnOut {
   /** Already in your skills: these jobs already count it */
   listed: boolean;
   looked_at: number;
-  /** Middle of those rates; null under 30 */
-  median_hourly: Money | null;
   more: number;
   /** As the skills dictionary writes it */
   skill: string;
+  /** Hourly USD rates of jobs that state no tax term */
+  unstated: number;
   /** Of the `more` jobs, how many state any pay */
   with_pay: number;
-  /** Your hourly USD floors, per tax term */
-  your_rates: RateFloorOutput[];
 }
 
 export interface SkillsOut {

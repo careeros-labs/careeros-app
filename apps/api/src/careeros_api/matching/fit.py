@@ -239,7 +239,7 @@ def _pay(floors: Any, facts: dict[str, Any]) -> FitPart:
     if not isinstance(top, dict):
         return FitPart("pay", "check", "The posting does not state pay.")
     by_term = {floor["tax_term"]: floor for floor in floors if isinstance(floor, dict)}
-    applicable = [by_term[t] for t in _job_terms(facts) if t in by_term]
+    applicable = [by_term[t] for t in floor_terms(facts) if t in by_term]
     if not applicable:
         return FitPart(
             "pay", "check", "No minimum set for this job's tax type, or the type is not stated."
@@ -252,7 +252,7 @@ def _pay(floors: Any, facts: dict[str, Any]) -> FitPart:
     return results[0]
 
 
-def _job_terms(facts: dict[str, Any]) -> list[str]:
+def floor_terms(facts: dict[str, Any]) -> list[str]:
     tax = facts.get("tax_terms")
     stated = tax.get("value") if isinstance(tax, dict) else None
     terms = sorted({_FLOOR_FOR[t] for t in stated or [] if t in _FLOOR_FOR})

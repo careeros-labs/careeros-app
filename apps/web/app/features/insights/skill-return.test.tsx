@@ -9,15 +9,16 @@ import { SkillReturn } from "./skill-return";
 const FEW: SkillReturnOut = {
   skill: "Databricks",
   days: 60,
-  looked_at: 200,
+  looked_at: 120,
+  capped: false,
   already_proven: false,
   listed: false,
   more: 23,
   examples: ["Data Engineer", "Analytics Engineer"],
   with_pay: 12,
   hourly: 9,
-  median_hourly: null,
-  your_rates: [],
+  by_term: [{ tax_term: "c2c", hourly: 9, median_hourly: null, your_floor: null }],
+  unstated: 0,
 };
 
 function answer(body: SkillReturnOut | { status: number }) {
@@ -66,30 +67,54 @@ describe("Is learning a skill worth it?", () => {
         "With a proven Databricks story, 23 more of the jobs we saw in the last 60 days would score Good or better by our fit scoring.",
       ),
     ).toBeTruthy();
+    expect(within(panel).getByText("12 of the 23 state pay.")).toBeTruthy();
     expect(
-      within(panel).getByText(
-        "12 of the 23 state pay (9 as an hourly rate: too few for a typical rate).",
-      ),
+      within(panel).getByText("C2C: 9 jobs state an hourly rate (too few for a typical rate)."),
     ).toBeTruthy();
-    expect(within(panel).queryByText(/median|%/)).toBeNull();
+    expect(within(panel).queryByText(/typical \$|%/)).toBeNull();
     expect(within(panel).getByText(/not a promise of interviews or pay/)).toBeTruthy();
     expect(asked).toEqual(["databricks"]);
   });
 
-  it("shows the median next to your own rate from 30 stated rates", async () => {
+  it("keeps each tax term apart: its own count, typical rate from 30, and your floor for it", async () => {
+    const floor = (tax_term: "c2c" | "w2", amount: string) => ({
+      tax_term,
+      amount,
+      currency: "USD",
+      period: "hour" as const,
+    });
     answer({
       ...FEW,
-      more: 40,
-      with_pay: 35,
-      hourly: 31,
-      median_hourly: { amount: "78.00", currency: "USD", period: "hour" },
-      your_rates: [{ tax_term: "c2c", amount: "70", currency: "USD", period: "hour" }],
+      more: 46,
+      with_pay: 45,
+      hourly: 44,
+      by_term: [
+        {
+          tax_term: "c2c",
+          hourly: 34,
+          median_hourly: { amount: "78.00", currency: "USD", period: "hour" },
+          your_floor: floor("c2c", "70"),
+        },
+        { tax_term: "w2", hourly: 9, median_hourly: null, your_floor: floor("w2", "60") },
+      ],
+      unstated: 1,
     });
     const panel = await ask("Databricks");
 
+    const lines = (await within(panel).findAllByRole("listitem")).map((li) => li.textContent);
+    expect(lines).toEqual([
+      "C2C: 34 jobs state an hourly rate; typical $78/hr; your C2C floor $70/hr.",
+      "W2: 9 jobs state an hourly rate (too few for a typical rate); your W2 floor $60/hr.",
+      "1 job states an hourly rate but no tax term.",
+    ]);
+  });
+
+  it("names the 200 closest jobs when the list reached its limit", async () => {
+    answer({ ...FEW, looked_at: 200, capped: true });
+    const panel = await ask("Databricks");
     expect(
       await within(panel).findByText(
-        "35 of the 40 state pay; their median stated rate is $78/hr; your lowest rate: C2C $70/hr.",
+        "With a proven Databricks story, 23 more of the 200 jobs closest to your titles from the last 60 days would score Good or better by our fit scoring.",
       ),
     ).toBeTruthy();
   });
@@ -99,7 +124,7 @@ describe("Is learning a skill worth it?", () => {
     const panel = await ask("Databricks");
     expect(
       await within(panel).findByText(
-        "Only 1 job we saw in the last 60 days would score Good or better with a proven Databricks story.",
+        "Only 1 of the jobs we saw in the last 60 days would score Good or better with a proven Databricks story.",
       ),
     ).toBeTruthy();
     expect(within(panel).getByText("It states no pay.")).toBeTruthy();

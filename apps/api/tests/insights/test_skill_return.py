@@ -69,24 +69,45 @@ async def test_counts_the_extra_strong_matches_a_proven_skill_would_bring(
     assert (answer["days"], answer["already_proven"], answer["more"]) == (60, False, 2)
     assert [t.split()[-1] for t in answer["examples"]] == ["rated", "unrated"]
     # One stated rate is far too few for a typical rate: counts only.
-    assert (answer["with_pay"], answer["hourly"], answer["median_hourly"]) == (1, 1, None)
-    assert answer["your_rates"] == []
+    assert (answer["with_pay"], answer["hourly"]) == (1, 1)
+    # Other tests' fresh jobs fill the rest of the list, so only the rule is checked here.
+    assert answer["capped"] == (answer["looked_at"] == 200)
+    c2c = {"tax_term": "c2c", "hourly": 1, "median_hourly": None, "your_floor": None}
+    assert (answer["by_term"], answer["unstated"]) == ([c2c], 0)
 
 
-async def test_from_30_stated_hourly_rates_the_median_is_shown_next_to_your_rate(
+async def test_rates_are_counted_per_tax_term_with_a_median_only_from_30(
     ingest_pool: AsyncConnectionPool, world: World
 ) -> None:
     marker = f"zq{uuid7().hex[-10:]}"
-    jobs = {f"h{i}": (job(f"Databricks. Rate: ${60 + i}/hr."), 1.0 + i) for i in range(31)}
-    jobs["yearly"] = (job("Databricks. Salary: $150,000 per year."), 40.0)
+
+    def rated(terms: str, rate: int) -> dict[str, str]:
+        return {**EXCELLENT, "text": f"{terms} Databricks. Rate: ${rate}/hr."}
+
+    jobs = {f"c{i}": (rated("C2C only.", 81 + i % 9), 1.0 + i) for i in range(31)}
+    jobs |= {f"w{i}": (rated("W2 only.", 81 + i), 40.0 + i) for i in range(3)}
+    jobs["both"] = (rated("C2C or W2.", 85), 50.0)
+    jobs["unsaid"] = (rated("", 80), 51.0)
+    jobs["yearly"] = (job("Databricks. Salary: $150,000 per year."), 52.0)
     await post_jobs(ingest_pool, marker, jobs)
-    floor = {"tax_term": "w2", "amount": "70", "currency": "USD", "period": "hour"}
+    # Floors just above every rate (pay "near your floor"), so pay alone never makes a job strong.
+    c2c = {"tax_term": "c2c", "amount": "90", "currency": "USD", "period": "hour"}
+    w2 = {"tax_term": "w2", "amount": "89", "currency": "USD", "period": "hour"}
     with signed_in_client(fresh_email()) as client:
-        wants(client, marker, rate_floors=[floor])
+        wants(client, marker, tax_terms=["c2c", "w2"], rate_floors=[c2c, w2])
         answer = client.get(URL, params={"skill": "Databricks"}).json()
-    assert (answer["more"], answer["with_pay"], answer["hourly"]) == (32, 32, 31)
-    assert answer["median_hourly"] == {"amount": "75.00", "currency": "USD", "period": "hour"}
-    assert answer["your_rates"] == [floor]
+    assert (answer["more"], answer["with_pay"], answer["hourly"]) == (37, 37, 36)
+    # "both" counts in C2C and in W2; "unsaid" states no tax term, so it has no median anywhere.
+    assert answer["by_term"] == [
+        {
+            "tax_term": "c2c",
+            "hourly": 32,
+            "median_hourly": {"amount": "84.50", "currency": "USD", "period": "hour"},
+            "your_floor": c2c,
+        },
+        {"tax_term": "w2", "hourly": 4, "median_hourly": None, "your_floor": w2},
+    ]
+    assert answer["unstated"] == 1
 
 
 async def test_a_skill_already_proven_adds_nothing(
