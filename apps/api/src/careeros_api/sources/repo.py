@@ -22,6 +22,31 @@ class Board:
     last_ok_at: datetime | None
 
 
+@dataclass(frozen=True)
+class BoardCounts:
+    boards: int
+    read: int
+    waiting: int
+    failing: int
+    last_read_at: datetime | None
+
+
+async def board_counts(conn: AsyncConnection) -> BoardCounts:
+    """How far reading the boards we still read has got. One pass over boards, no jobs."""
+    async with conn.cursor(row_factory=class_row(BoardCounts)) as cur:
+        await cur.execute(
+            "SELECT count(*) AS boards,"
+            " count(*) FILTER (WHERE last_checked_at IS NOT NULL OR last_ok_at IS NOT NULL)"
+            "  AS read,"
+            " count(*) FILTER (WHERE last_checked_at IS NULL AND last_ok_at IS NULL) AS waiting,"
+            " count(*) FILTER (WHERE fail_count > 0) AS failing,"
+            " max(last_ok_at) AS last_read_at"
+            " FROM boards WHERE status <> 'paused'"
+        )
+        row = await cur.fetchone()
+    return row or BoardCounts(0, 0, 0, 0, None)
+
+
 async def add_new_board(
     conn: AsyncConnection,
     company_id: UUID,
