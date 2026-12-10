@@ -40,6 +40,8 @@ describe("Unsave", () => {
   it("co_ai_07_save_offers_undo_and_undo_unsaves_it", async () => {
     const { job, unsaved } = jobApi(null);
     fireEvent.click(await screen.findByRole("button", { name: `Save ${job.title}` }));
+    // The way to the saved job is there at once, beside the Undo.
+    expect(await screen.findByRole("link", { name: "Open in Applications" })).toBeTruthy();
     fireEvent.click(await screen.findByRole("button", { name: `Undo save of ${job.title}` }));
     expect(await screen.findByRole("button", { name: `Save ${job.title}` })).toBeTruthy();
     expect(unsaved).toEqual([APP_ID]);

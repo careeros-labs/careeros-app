@@ -122,6 +122,9 @@ export function SaveButton({ job }: { job: Pick<JobCard, "id" | "title" | "my_ap
         >
           Undo
         </SecondaryButton>
+        <Link to="/applications" className="font-medium text-primary underline">
+          Open in Applications
+        </Link>
         {problem}
       </span>
     );
