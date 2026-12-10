@@ -183,6 +183,7 @@ const DEMO_MAIL: MailMessageOut[] = [
     reason: "Says the application was received.",
   }),
 ];
+let fillSharing = true;
 // Signed in until Sign out; a reload signs in again.
 let signedIn = true;
 const NOTICE = "draft-2026-12";
@@ -1510,6 +1511,22 @@ export const worker = setupWorker(
     return new HttpResponse(null, { status: 204 });
   }),
   http.get("/api/v1/resumes", () => HttpResponse.json([])),
+  // "Help others fill forms": on unless turned off (kept in this page only).
+  http.get("/api/v1/fill/question-map/sharing", () =>
+    HttpResponse.json({
+      share: fillSharing,
+      disclosure:
+        "Help others fill forms: share which saved-answer KEY fits a form question (never your answers; counted only when 10+ people agree)",
+    }),
+  ),
+  http.put("/api/v1/fill/question-map/sharing", async ({ request }) => {
+    fillSharing = ((await request.json()) as { share: boolean }).share;
+    return HttpResponse.json({
+      share: fillSharing,
+      disclosure:
+        "Help others fill forms: share which saved-answer KEY fits a form question (never your answers; counted only when 10+ people agree)",
+    });
+  }),
   http.get("/api/v1/usage", () => HttpResponse.json(usage)),
   http.patch("/api/v1/usage", async ({ request }) => {
     usage.ai_paused = ((await request.json()) as { ai_paused: boolean }).ai_paused;
