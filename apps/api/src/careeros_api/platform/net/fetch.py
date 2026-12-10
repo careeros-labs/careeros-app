@@ -52,6 +52,9 @@ class Fetched:
     content_type: str
     body: bytes
     retry_after: str | None = None
+    # The site answered with a browser check (Cloudflare's documented cf-mitigated: challenge).
+    # Such a check is never answered or got around; the read stops and says why.
+    challenged: bool = False
 
 
 def make_client() -> httpx2.AsyncClient:
@@ -139,6 +142,7 @@ async def _fetch(
                     content_type=content_type,
                     body=b"",
                     retry_after=response.headers.get("retry-after"),
+                    challenged=response.headers.get("cf-mitigated", "").lower() == "challenge",
                 )
             if not content_type.startswith(READABLE_TYPES):
                 raise UnsupportedMediaTypeError(content_type=content_type)

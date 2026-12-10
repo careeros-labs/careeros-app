@@ -126,6 +126,11 @@ async def test_co_src_04_private_jobs_are_not_counted(
         ("BadExtractionError", "the site sent something CareerOS could not read"),
         ("payload_too_large", "the site sent something CareerOS could not read"),
         ("url_not_allowed", "the board's link is not a public web address"),
+        (
+            "bot_check",
+            "the site asks for a browser check before it shows jobs, and CareerOS never gets"
+            " around such checks; save its jobs from your browser with the extension",
+        ),
         ("http_<b>", "the last read failed"),
         ("ValueError", "the last read failed"),
         (None, None),

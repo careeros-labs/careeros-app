@@ -187,6 +187,22 @@ async def test_error_answers_come_back_with_their_status_and_retry_after() -> No
     assert (fetched.status, fetched.body, fetched.retry_after) == (429, b"", "120")
 
 
+@pytest.mark.parametrize(
+    ("headers", "challenged"),
+    [({"cf-mitigated": "challenge"}, True), ({"cf-mitigated": "Challenge"}, True), ({}, False)],
+)
+async def test_h3_a_browser_check_answer_is_marked_as_one(
+    headers: dict[str, str], challenged: bool
+) -> None:
+    check = httpx2.Response(403, text="<title>Just a moment...</title>", headers=headers)
+    fetched = await safe_fetch(
+        FakeWeb({"/": check}).client(),
+        "https://jobs.example.com/",
+        resolver=FakeDns({"jobs.example.com": [PUBLIC_IP]}),
+    )
+    assert (fetched.status, fetched.challenged) == (403, challenged)
+
+
 async def test_a_slow_drip_of_bytes_is_cut_off_by_the_total_limit() -> None:
     async def drip() -> AsyncIterator[bytes]:
         for _ in range(20):
