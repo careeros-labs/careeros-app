@@ -7,6 +7,7 @@ place and pay the person chose (from the job card's own fit parts), and their ow
 clearly fits it (eligibility "match"; "check" is not enough). Rules only; nothing is fetched.
 """
 
+import re
 from typing import Any
 
 import anyio
@@ -56,8 +57,8 @@ def check(card: JobCard, prefs: dict[str, Any] | None) -> tuple[bool, str]:
         return False, "Not a work type you chose."
     if prefs.get("workplace") == "remote_only" and card.workplace != "remote":
         return False, "You chose remote only, and this job is not clearly remote."
-    places = [p.casefold() for p in prefs.get("places") or []]
-    near = any(p in where.casefold() for p in places for where in card.locations)
+    places = [_words(p) for p in prefs.get("places") or []]
+    near = any(_has(_words(where), p) for p in places if p for where in card.locations)
     if places and card.workplace != "remote" and not near:
         return False, "Not in a place you chose."
     if "pay" in parts and parts["pay"].status == "miss":
@@ -68,6 +69,18 @@ def check(card: JobCard, prefs: dict[str, Any] | None) -> tuple[bool, str]:
         return False, parts["eligibility"].text
     where = f", {card.workplace}" if card.workplace else ""
     return True, f"{', '.join(dict.fromkeys(kinds))}{where}. {parts['eligibility'].text}"
+
+
+def _words(place: str) -> list[str]:
+    """Whole words, any capitals: "NY" is a word of "New York, NY", never a part of "Sunnyvale"."""
+    return re.findall(r"\w+", place.casefold())
+
+
+def _has(where: list[str], place: list[str]) -> bool:
+    """The place's words, in a row. shortcut: no short forms ("LA" is not "Los Angeles"); add a
+    table of them if people ask."""
+    n = len(place)
+    return any(where[i : i + n] == place for i in range(len(where) - n + 1))
 
 
 def _other(wanted: Any, stated: Any) -> bool:

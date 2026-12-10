@@ -100,6 +100,22 @@ def test_l6_places_you_chose() -> None:
     assert verdict(prefs, **W2)[0]  # remote work is fine wherever you live
 
 
+@pytest.mark.parametrize(
+    ("places", "location", "shown"),
+    [
+        (["NY", "LA"], "Sunnyvale, CA", False),  # "ny" inside a word is not New York
+        (["NY", "LA"], "Atlanta, GA", False),  # "la" inside a word is not Los Angeles
+        (["Los Angeles"], "Los Angeles, CA", True),  # a place of several words
+        (["LA"], "Los Angeles, CA", False),  # no table of city short forms exists yet
+        (["ny"], "New York, NY", True),  # a state code as a whole word, any capitals
+        (["Austin"], "Austin/Remote-friendly, TX", True),  # slashes split places too
+    ],
+)
+def test_l6_places_match_whole_words(places: list[str], location: str, shown: bool) -> None:
+    job = W2 | {"workplace": "onsite", "locations": (location,)}
+    assert verdict({"work_status": "citizen", "places": places}, **job)[0] is shown
+
+
 def test_l6_pay_under_your_minimum() -> None:
     floor = {"tax_term": "w2", "amount": "60", "currency": "USD", "period": "hour"}
     prefs = {"work_status": "citizen", "rate_floors": [floor]}
