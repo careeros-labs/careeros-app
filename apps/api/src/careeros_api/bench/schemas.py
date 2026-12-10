@@ -1,6 +1,10 @@
-from pydantic import BaseModel, Field
+from datetime import datetime
+from typing import Annotated, Literal
+from uuid import UUID
 
-from careeros_api.evidence.schemas import SkillProof
+from pydantic import BaseModel, ConfigDict, Field
+
+from careeros_api.evidence.schemas import Name, SkillProof
 
 
 class CardLink(BaseModel):
@@ -25,3 +29,42 @@ class BenchCardOut(BaseModel):
     highlights: list[str] = Field(description="At most 3, from case studies with confirmed sources")
     links: list[CardLink]
     missing: list[str] = Field(description="What the person can still fill in; never on the card")
+
+
+CardField = Literal[
+    "name",
+    "title",
+    "location",
+    "rate",
+    "work_status",
+    "available",
+    "notice",
+    "skills",
+    "highlights",
+    "links",
+]
+
+
+class ShareIn(BaseModel):
+    """The person is about to copy, print or save their card for this vendor or recruiter."""
+
+    model_config = ConfigDict(extra="forbid")
+    grantee: Name = Field(description="Who the card is for, in the person's words")
+    how: Literal["copy", "print", "download"]
+    fields: Annotated[list[CardField], Field(min_length=1, max_length=10)]
+
+
+class ShareOut(BaseModel):
+    id: UUID
+    grantee: str
+    how: Literal["copy", "print", "download"]
+    fields: list[CardField]
+    shared_at: datetime
+    withdrawn_at: datetime | None
+
+
+class ShareListOut(BaseModel):
+    items: list[ShareOut] = Field(description="Newest first; withdrawn ones stay, marked")
+    still_looking_needed: bool = Field(
+        description="14 days with no share and no check-in: answer before sharing again"
+    )

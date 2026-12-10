@@ -60,7 +60,7 @@ function WeekRow({ sheet }: { sheet: TimesheetOut }) {
       <td className="flex flex-wrap gap-2">
         {!sheet.submitted_on && (
           <SecondaryButton
-            disabled={update.isPending}
+            busy={update.isPending}
             onClick={() => mark({ submitted_on: todayUtc() })}
           >
             Mark submitted
@@ -69,28 +69,25 @@ function WeekRow({ sheet }: { sheet: TimesheetOut }) {
         {sheet.submitted_on && !sheet.approved_on && (
           <>
             <SecondaryButton
-              disabled={update.isPending}
+              busy={update.isPending}
               onClick={() => mark({ approved_on: todayUtc() })}
             >
               Mark approved
             </SecondaryButton>
-            <SecondaryButton
-              disabled={update.isPending}
-              onClick={() => mark({ submitted_on: null })}
-            >
+            <SecondaryButton busy={update.isPending} onClick={() => mark({ submitted_on: null })}>
               Undo submit
             </SecondaryButton>
           </>
         )}
         {sheet.approved_on && (
-          <SecondaryButton disabled={update.isPending} onClick={() => mark({ approved_on: null })}>
+          <SecondaryButton busy={update.isPending} onClick={() => mark({ approved_on: null })}>
             Undo approval
           </SecondaryButton>
         )}
         {deleting ? (
           <>
             <SecondaryButton
-              disabled={remove.isPending}
+              busy={remove.isPending}
               onClick={() => remove.mutate({ timesheetId: sheet.id })}
             >
               <span aria-hidden="true">Yes, delete</span>
@@ -192,7 +189,7 @@ export function TimesheetsSection({ contractId }: { contractId: string }) {
             className={input}
           />
         </label>
-        <PrimaryButton type="submit" disabled={create.isPending}>
+        <PrimaryButton type="submit" busy={create.isPending}>
           Add week
         </PrimaryButton>
         {create.isError && (

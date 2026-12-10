@@ -6,10 +6,11 @@ import {
   usePutStatusDate,
 } from "@careeros/api-client";
 import { useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useId, useState } from "react";
+import { type FormEvent, type RefObject, useId, useRef, useState } from "react";
 
 import { PrimaryButton, SecondaryButton } from "../../components/button";
 import { Checkbox } from "../../components/checkbox";
+import { focusOnOpen, useAskFirst } from "../../lib/focus-later";
 import { LoadError } from "../../lib/load-error";
 import { PageHeader } from "../../shell/page-header";
 import { dateText } from "../money/words";
@@ -54,7 +55,7 @@ function ClockCard({ clock }: { clock: StatusClock }) {
         <div className="mt-2 flex flex-wrap items-center gap-3">
           <p>Is this date still right?</p>
           <SecondaryButton
-            disabled={save.isPending}
+            busy={save.isPending}
             onClick={() =>
               save.mutate({
                 kind: clock.kind,
@@ -70,7 +71,7 @@ function ClockCard({ clock }: { clock: StatusClock }) {
   );
 }
 
-function AddDate() {
+function AddDate({ firstField }: { firstField: RefObject<HTMLSelectElement | null> }) {
   const reload = useReload();
   const save = usePutStatusDate({ mutation: { onSettled: reload } });
   const [kind, setKind] = useState<StatusClock["kind"]>("ead_end");
@@ -96,6 +97,7 @@ function AddDate() {
       <label className="flex flex-col gap-1">
         Which date
         <select
+          ref={firstField}
           value={kind}
           onChange={(e) => setKind(KIND_KEYS.find((k) => k === e.target.value) ?? "ead_end")}
           className="min-h-9 w-fit rounded-full border border-line-strong bg-surface px-3"
@@ -122,7 +124,7 @@ function AddDate() {
         onChange={setConsent}
       />
       <div>
-        <PrimaryButton type="submit" disabled={save.isPending}>
+        <PrimaryButton type="submit" busy={save.isPending}>
           Save date
         </PrimaryButton>
       </div>
@@ -133,23 +135,30 @@ function AddDate() {
   );
 }
 
-function DeleteAll() {
+function DeleteAll({ onDeleted }: { onDeleted: () => void }) {
   const reload = useReload();
-  const [asking, setAsking] = useState(false);
+  const ask = useAskFirst();
   const remove = useDeleteStatusDates({ mutation: { onSettled: reload } });
-  if (!asking) {
-    return <SecondaryButton onClick={() => setAsking(true)}>Delete all my dates</SecondaryButton>;
+  if (!ask.asking) {
+    return (
+      <SecondaryButton ref={ask.askRef} onClick={ask.ask}>
+        Delete all my dates
+      </SecondaryButton>
+    );
   }
   return (
     <div className="flex flex-wrap items-center gap-3">
       <p>Delete every date you stored here?</p>
       <PrimaryButton
-        disabled={remove.isPending}
-        onClick={() => remove.mutate(undefined, { onSuccess: () => setAsking(false) })}
+        busy={remove.isPending}
+        onClick={() => remove.mutate(undefined, { onSuccess: onDeleted })}
+        onKeyDown={ask.keepOnEscape}
       >
         Yes, delete all
       </PrimaryButton>
-      <SecondaryButton onClick={() => setAsking(false)}>Keep them</SecondaryButton>
+      <SecondaryButton ref={focusOnOpen} onClick={ask.keep} onKeyDown={ask.keepOnEscape}>
+        Keep them
+      </SecondaryButton>
     </div>
   );
 }
@@ -157,6 +166,7 @@ function DeleteAll() {
 /** S58: the person's own permit end dates and how many days are left. Not legal advice. */
 export function StatusPage() {
   const status = useGetStatusClocks();
+  const addFirst = useRef<HTMLSelectElement>(null);
   let body;
   if (status.isPending) {
     body = <div aria-hidden="true" className="h-40 rounded-card bg-soft" />;
@@ -186,11 +196,14 @@ export function StatusPage() {
             ))}
           </div>
         )}
-        <AddDate />
+        <AddDate firstField={addFirst} />
         <h2 className="text-h2 font-semibold">Days without a job on OPT</h2>
         {data.unemployment && <OptCounterCard counter={data.unemployment} />}
         <OptCounterForm key={data.unemployment?.version ?? 0} counter={data.unemployment} />
-        {(data.clocks.length > 0 || data.unemployment) && <DeleteAll />}
+        {/* Delete all goes away with the dates, so the focus starts the form to add one again. */}
+        {(data.clocks.length > 0 || data.unemployment) && (
+          <DeleteAll onDeleted={() => addFirst.current?.focus()} />
+        )}
       </>
     );
   }

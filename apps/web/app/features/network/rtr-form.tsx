@@ -9,6 +9,7 @@ import {
 import { type ChangeEvent, type FormEvent, type ReactNode, useId, useRef, useState } from "react";
 
 import { PrimaryButton, SecondaryButton } from "../../components/button";
+import { focusOnOpen } from "../../lib/focus-later";
 import { TAX_LABELS, dateText, useReloadNetwork } from "./words";
 
 type Fields = {
@@ -205,7 +206,7 @@ function ConflictNotice({
             <PrimaryButton onClick={onClose}>Cancel</PrimaryButton>
           )}
           {(!holder || notice.canOverride) && (
-            <SecondaryButton disabled={saving} onClick={onLogAnyway}>
+            <SecondaryButton busy={saving} onClick={onLogAnyway}>
               Log it anyway
             </SecondaryButton>
           )}
@@ -331,7 +332,12 @@ export function RtrForm({ onDone }: { onDone: () => void }) {
       onSubmit={(event) => void submit(event)}
       className="grid gap-3 rounded-2xl border border-line bg-surface p-4 sm:grid-cols-2"
     >
-      {field("vendor", "Vendor", <input {...control("vendor")} maxLength={200} className={box} />)}
+      {/* The form replaces the button that opened it, so the focus starts in its first field. */}
+      {field(
+        "vendor",
+        "Vendor",
+        <input {...control("vendor")} ref={focusOnOpen} maxLength={200} className={box} />,
+      )}
       {field("title", "Job title", <input {...control("title")} maxLength={200} className={box} />)}
       {field(
         "end_client",
@@ -403,7 +409,7 @@ export function RtrForm({ onDone }: { onDone: () => void }) {
         </p>
       )}
       <div className="flex gap-2 sm:col-span-2">
-        <PrimaryButton type="submit" disabled={checkRtr.isPending || create.isPending}>
+        <PrimaryButton type="submit" busy={checkRtr.isPending || create.isPending}>
           Save RTR
         </PrimaryButton>
         <SecondaryButton onClick={onDone}>Cancel</SecondaryButton>

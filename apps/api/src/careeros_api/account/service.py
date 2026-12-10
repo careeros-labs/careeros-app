@@ -16,10 +16,18 @@ from typing import Any
 from uuid import UUID
 
 import httpx2
+from psycopg import sql
 from psycopg_pool import AsyncConnectionPool
 
 from careeros_api.account import repo
-from careeros_api.account.schemas import DeletionOut, ExportOut, ExportStatus
+from careeros_api.account.schemas import (
+    DataCount,
+    DataCountsOut,
+    DeletionOut,
+    ExportOut,
+    ExportStatus,
+)
+from careeros_api.activity import export_activity
 from careeros_api.applications import list_applications, timeline
 from careeros_api.autopilot import get_settings as autopilot_settings
 from careeros_api.autopilot import list_runs as autopilot_runs
@@ -30,6 +38,7 @@ from careeros_api.evidence.service import export_evidence
 from careeros_api.followups import get_waits
 from careeros_api.identity import Principal, account_of
 from careeros_api.interviews import rounds_of_application
+from careeros_api.jobs.excludes import export_excludes
 from careeros_api.jobs.saved import list_searches
 from careeros_api.mail import revoke_grant
 from careeros_api.mail.export import export_mail
@@ -84,6 +93,7 @@ EXPORTED = {
     "evidence": "evidence",
     "case_studies": "case_studies",
     "project_briefs": "project_briefs",
+    "search_excludes": "search_excludes",
     "events": "events",
     "mail_accounts": "mail.mailbox",
     "mail_messages": "mail.messages",
@@ -95,6 +105,7 @@ EXPORTED = {
     "tailor_runs": "tailoring.runs",
     "documents": "tailoring.documents",
     "document_changes": "tailoring.documents",
+    "action_events": "activity",
 }
 
 
@@ -202,8 +213,10 @@ async def build_export(pool: AsyncConnectionPool, kek: Kek, who: Principal, now:
         "evidence": await export_evidence(pool, kek, who),
         "case_studies": await export_case_studies(pool, kek, who),
         "project_briefs": await export_briefs(pool, who),
+        "search_excludes": await export_excludes(pool, who),
         "events": await export_events(pool, who),
         "mail": await export_mail(pool, kek, who),
+        "activity": await export_activity(pool, who),
     }
     return json.dumps(data, ensure_ascii=False, indent=2, default=_plain).encode()
 
@@ -298,3 +311,37 @@ async def erase_account(
         if not await repo.erase(conn, deletion_id):
             raise RuntimeError("account_erase refused a request that was due")
     return True
+
+
+# CO-UX-11: what a delete takes with it, in the person's words. (key, one, many); a fixed order.
+COUNTED = (
+    ("applications", "application", "applications"),
+    ("interview_rounds", "interview round", "interview rounds"),
+    ("resumes", "resume", "resumes"),
+    ("mail_messages", "kept job email", "kept job emails"),
+    ("evidence", "story", "stories"),
+    ("case_studies", "case study", "case studies"),
+    ("saved_searches", "saved search", "saved searches"),
+    ("offers", "offer", "offers"),
+    ("contracts", "contract", "contracts"),
+    ("rtr_records", "RTR record", "RTR records"),
+)
+
+
+async def data_counts(pool: AsyncConnectionPool, who: Principal) -> DataCountsOut:
+    """One count per kind, of this person's own rows only."""
+    one = sql.SQL("(SELECT count(*) FROM {} WHERE workspace_id = %s AND user_id = %s)")
+    query = sql.SQL("SELECT {}").format(
+        sql.SQL(", ").join(one.format(sql.Identifier(key)) for key, _, _ in COUNTED)
+    )
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        cur = await conn.execute(query, [who.workspace_id, who.user_id] * len(COUNTED))
+        row = await cur.fetchone()
+    counts = row or (0,) * len(COUNTED)
+    return DataCountsOut(
+        items=[
+            DataCount(key=key, label=single if n == 1 else many, count=n)
+            for (key, single, many), n in zip(COUNTED, counts, strict=True)
+            if n
+        ]
+    )

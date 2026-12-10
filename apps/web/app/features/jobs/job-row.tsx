@@ -10,9 +10,15 @@ import { RateEstimate } from "./rate-estimate";
 import { CompanyLine, StatusPills, TaxTags, placeLine } from "./job-facts";
 import { WarningChips } from "./job-warnings";
 
-type JobRowProps = { job: JobCard; href: string; selected: boolean; onPick: () => void };
+type JobRowProps = {
+  job: JobCard;
+  href: string;
+  selected: boolean;
+  onPick: () => void;
+  isNew?: boolean;
+};
 
-export function JobRow({ job, href, selected, onPick }: JobRowProps) {
+export function JobRow({ job, href, selected, onPick, isNew }: JobRowProps) {
   const [now] = useState(() => new Date());
   return (
     <Link
@@ -40,7 +46,7 @@ export function JobRow({ job, href, selected, onPick }: JobRowProps) {
       </span>
       <span className="flex flex-wrap items-center gap-2 text-small text-muted">
         {seenText(job, now)}
-        <StatusPills job={job} />
+        <StatusPills job={job} isNew={isNew} />
       </span>
       <FromMailLine fromMail={job.from_mail} />
       <WarningChips flags={job.quality_flags} />

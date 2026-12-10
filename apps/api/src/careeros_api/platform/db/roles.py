@@ -94,7 +94,10 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
         "evidence": frozenset({"SELECT", "INSERT", "DELETE"}),
         "case_studies": frozenset({"SELECT", "INSERT", "DELETE"}),
         "project_briefs": frozenset({"SELECT", "INSERT", "DELETE"}),
+        "search_excludes": frozenset({"SELECT", "INSERT", "DELETE"}),
         "events": frozenset({"SELECT", "INSERT", "DELETE"}),
+        # Append-only: never changed or deleted by the app; rows go with the account.
+        "action_events": frozenset({"SELECT", "INSERT"}),
         # UPDATE is a column grant (not listed here): confirming or dismissing only.
         "mail_suggestions": frozenset({"SELECT", "INSERT"}),
     },
@@ -105,7 +108,9 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
     },
 }
 # The only users columns the app may UPDATE (never role, email, id or age_confirmed_18).
-APP_UPDATABLE_USER_COLUMNS = frozenset({"name", "country", "settings", "last_feed_visit_at"})
+APP_UPDATABLE_USER_COLUMNS = frozenset(
+    {"name", "country", "settings", "last_feed_visit_at", "previous_feed_visit_at"}
+)
 # Functions the app may call, each run as a narrow role nobody can log in as. Nobody else may run
 # them.
 APP_FUNCTIONS: dict[str, str] = {

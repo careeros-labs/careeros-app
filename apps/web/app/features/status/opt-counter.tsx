@@ -110,7 +110,7 @@ export function OptCounterForm({ counter }: { counter: UnemploymentOut | null | 
         onChange={setConsent}
       />
       <div>
-        <PrimaryButton type="submit" disabled={save.isPending}>
+        <PrimaryButton type="submit" busy={save.isPending}>
           Save counter
         </PrimaryButton>
       </div>

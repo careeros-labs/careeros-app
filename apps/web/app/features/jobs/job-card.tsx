@@ -63,7 +63,9 @@ function MatchRing({ score, label }: { score: number; label: string }) {
   );
 }
 
-export function JobCard({ job, detailsHref }: { job: Job; detailsHref: string }) {
+type JobCardProps = { job: Job; detailsHref: string; isNew?: boolean };
+
+export function JobCard({ job, detailsHref, isNew }: JobCardProps) {
   const titleId = useId();
   const [now] = useState(() => new Date());
   return (
@@ -73,7 +75,7 @@ export function JobCard({ job, detailsHref }: { job: Job; detailsHref: string })
           <div className="flex flex-wrap items-center gap-2 text-small text-muted">
             <span>{placeLine(job)}</span>
             <span>{seenText(job, now)}</span>
-            <StatusPills job={job} />
+            <StatusPills job={job} isNew={isNew} />
           </div>
           {job.fit ? (
             <MatchRing score={job.fit.score} label={FIT_LABELS[job.fit.label]} />

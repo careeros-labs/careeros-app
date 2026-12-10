@@ -208,6 +208,11 @@ describe("Mail", () => {
     const deletes: string[] = [];
     server.use(
       http.get("/api/v1/mail/status", () => HttpResponse.json(status)),
+      http.get("/api/v1/me/data-counts", () =>
+        HttpResponse.json({
+          items: [{ key: "mail_messages", label: "kept job emails", count: 312 }],
+        }),
+      ),
       http.delete("/api/v1/mail", ({ request }) => {
         deletes.push(new URL(request.url).search);
         status = { ...NO_MAILBOX, can_connect: true };
@@ -227,9 +232,16 @@ describe("Mail", () => {
     fireEvent.click(
       within(section).getByRole("checkbox", { name: "Also delete the mail data CareerOS kept" }),
     );
+    expect(
+      await within(section).findByText(
+        "This deletes 312 kept job emails and the jobs that came only from them.",
+      ),
+    ).toBeTruthy();
     fireEvent.click(within(section).getByRole("button", { name: "Yes, disconnect" }));
 
-    expect(await within(section).findByRole("button", { name: "Connect Gmail" })).toBeTruthy();
+    const connect = await within(section).findByRole("button", { name: "Connect Gmail" });
+    // The buttons just used are gone: the focus moves to the new main button, not the page.
+    expect(document.activeElement).toBe(connect);
     expect(deletes).toEqual(["?delete_data=true"]);
   });
 
