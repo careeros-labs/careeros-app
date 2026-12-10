@@ -146,7 +146,7 @@ export function ApplicationsPage() {
   return (
     <>
       {/* A phone already names the page in the bottom bar; the heading stays for screen readers. */}
-      <div className="max-lg:sr-only">
+      <div className={wide ? undefined : "sr-only"}>
         <PageHeader title={applications.label} purpose={applications.purpose} />
       </div>
       {wide && <SavedViews />}
@@ -208,7 +208,7 @@ export function ApplicationsPage() {
         // Research/10: the first row starts high up on a phone, so the rest folds into one "More".
         <details className="mb-2">
           <summary className="min-h-11 cursor-pointer content-center font-medium text-primary">
-            More
+            Filters and more
           </summary>
           <div className="mt-2 flex flex-col gap-3">
             <SavedViews />

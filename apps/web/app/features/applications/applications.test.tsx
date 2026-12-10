@@ -90,7 +90,7 @@ describe("Applications", () => {
     expect(screen.getByRole("group", { name: "Columns" })).toBeTruthy();
   });
 
-  it("shows saved applications in a table by default", async () => {
+  it("shows saved applications in the table view", async () => {
     listReturns(applicationPage([ravisJob, vendorJob]));
     open();
 
@@ -150,7 +150,7 @@ describe("Applications", () => {
     listReturns(applicationPage([makeApplication({ stage: "withdrawn" })]));
     open("/applications?tab=closed");
 
-    await screen.findByText("You withdrew (Dec 7)");
+    await screen.findByText("You withdrew · marked Dec 7");
     expect(screen.queryByText(/Silence or a no is normal/)).toBeNull();
   });
 

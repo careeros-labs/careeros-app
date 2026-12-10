@@ -35,11 +35,12 @@ export function nextStep(
 ): { step: string; reason: string } {
   const { stage, stage_changed_at: changed } = application;
   const closed = CLOSED_WHY[stage];
-  if (closed) return { step: "Closed", reason: `${closed} (${day(changed)})` };
+  // stage_changed_at is when the stage was set here; an import sets it on the import day.
+  if (closed) return { step: "Closed", reason: `${closed} · marked ${day(changed)}` };
   if (followUp) {
     const reason = `No reply since ${day(followUp.last_activity_at)}`;
     if (followUp.reason === "maybe_ghosted") {
-      return { step: "Follow up once more, or close it", reason };
+      return { step: "Follow up, or set the stage to No reply", reason };
     }
     const today = now.toISOString().slice(0, 10);
     // due_on is a plain date; noon keeps it on the same day in any time zone.
@@ -55,7 +56,7 @@ export function nextStep(
   }
   return {
     step: OPEN_STEP[stage] ?? "Keep going",
-    reason: `${STAGE_LABELS[stage]} since ${day(changed)}`,
+    reason: `${STAGE_LABELS[stage]} · marked ${day(changed)}`,
   };
 }
 

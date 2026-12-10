@@ -46,9 +46,7 @@ test("F3.1: on a 390x844 phone the first application starts within 250 px of the
   await page.setViewportSize({ width: 390, height: 844 });
   const row = page.locator("[data-list-item]").first();
   await expect(row).toBeVisible();
-  const rowTop = (await row.boundingBox())!.y;
-  const mainTop = (await page.locator("main").boundingBox())!.y;
-  // The shell's top bar is 56 px on a phone; everything below it is this page's to keep short.
-  expect(rowTop - mainTop).toBeLessThanOrEqual(250 - 56);
+  // Measured from the top of the screen, shell bar included (research/10: the first row within 250 px).
+  expect((await row.boundingBox())!.y).toBeLessThanOrEqual(250);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });

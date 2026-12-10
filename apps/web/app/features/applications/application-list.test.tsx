@@ -44,7 +44,7 @@ describe("Next step", () => {
     });
     expect(nextStep(at("interview"), undefined, NOW)).toEqual({
       step: "Prepare for the interview",
-      reason: "Interview since Dec 8",
+      reason: "Interview · marked Dec 8",
     });
     expect(nextStep(at("offer"), undefined, NOW).step).toBe("Decide on the offer");
     expect(nextStep(at("negotiating"), undefined, NOW).step).toBe("Agree the terms");
@@ -59,7 +59,7 @@ describe("Next step", () => {
       "Follow up on Dec 12",
     );
     expect(nextStep(at("applied"), due("maybe_ghosted"), NOW)).toEqual({
-      step: "Follow up once more, or close it",
+      step: "Follow up, or set the stage to No reply",
       reason: "No reply since Dec 1",
     });
   });
@@ -67,11 +67,12 @@ describe("Next step", () => {
   it("f3_closed_says_closed_and_the_reason_with_its_date", () => {
     expect(nextStep(at("rejected"), undefined, NOW)).toEqual({
       step: "Closed",
-      reason: "Not selected (Dec 8)",
+      // The date is when the stage was set here (an import sets it on the import day).
+      reason: "Not selected · marked Dec 8",
     });
-    expect(nextStep(at("withdrawn"), undefined, NOW).reason).toBe("You withdrew (Dec 8)");
-    expect(nextStep(at("ghosted"), undefined, NOW).reason).toBe("No reply (Dec 8)");
-    expect(nextStep(at("accepted"), undefined, NOW).reason).toBe("Accepted (Dec 8)");
+    expect(nextStep(at("withdrawn"), undefined, NOW).reason).toBe("You withdrew · marked Dec 8");
+    expect(nextStep(at("ghosted"), undefined, NOW).reason).toBe("No reply · marked Dec 8");
+    expect(nextStep(at("accepted"), undefined, NOW).reason).toBe("Accepted · marked Dec 8");
   });
 });
 
@@ -116,7 +117,7 @@ describe("Applications list", () => {
     const closed = within(row).getByText("Closed");
     expect(closed.className).toContain("text-neutral");
     expect(row.innerHTML).not.toContain("danger");
-    expect(row.textContent).toContain("Not selected (Dec 8)");
+    expect(row.textContent).toContain("Not selected · marked Dec 8");
     expect(row.textContent).not.toContain("Next:");
   });
 
