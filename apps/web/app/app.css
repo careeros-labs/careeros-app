@@ -211,3 +211,35 @@
     position-try-fallbacks: flip-block, flip-inline;
   }
 }
+
+/* Compact scale (owner, 10 Dec: "everything looks big"). Desktop only: below md the phone keeps 44 px tap
+   targets (e2e/tap-size.spec.ts) and the roomy type. Targets: body 14, secondary 13, labels 12, title 22,
+   section 17, controls 32, chips 24, sidebar 208. The utility overrides below shrink the shared 44 px
+   control height and the big section gaps in one place instead of on every page. */
+@media (min-width: 48rem) {
+  :root {
+    --text-caption: 12px;
+    --text-caption--line-height: 16px;
+    --text-body-l: 14px;
+    --text-body-l--line-height: 20px;
+    --text-h2: 17px;
+    --text-h2--line-height: 24px;
+    --text-h1: 22px;
+    --text-h1--line-height: 28px;
+    --radius-card: 14px;
+  }
+  .min-h-11,
+  .md\:min-h-9 {
+    min-height: 2rem;
+  }
+  .min-h-8 {
+    min-height: 1.75rem;
+  }
+  .gap-6 {
+    gap: 1rem;
+  }
+  .gap-8,
+  .gap-10 {
+    gap: 1.5rem;
+  }
+}
