@@ -96,7 +96,9 @@ def render() -> str:
         + ".",
         "",
         '"Would apply" counts a hand label of Excellent or Good. The calibration error compares it'
-        " with score / 100 over 10 score buckets; 0 is perfect.",
+        " with score / 100 over 10 score buckets; 0 is perfect. The app never shows the score as a"
+        " chance; score / 100 is only the book's measuring stick, and the 0.10 target is marked"
+        " [guess] in metrics.md Q3.",
         "",
     ]
     for title, gold in SETS:
