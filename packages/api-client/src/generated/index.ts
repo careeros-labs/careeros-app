@@ -496,6 +496,8 @@ export * from "./model/getInterviewPrepMinutes";
 
 export * from "./model/getInterviewPrepParams";
 
+export * from "./model/getMetricsParams";
+
 export * from "./model/getOAuthTokenBody";
 
 export * from "./model/getPlanParams";
@@ -753,6 +755,12 @@ export * from "./model/meUpdateInCurrency";
 export * from "./model/meUpdateInLocale";
 
 export * from "./model/metric";
+
+export * from "./model/metricDefOut";
+
+export * from "./model/metricDictionaryOut";
+
+export * from "./model/metricsOut";
 
 export * from "./model/money";
 
@@ -1033,6 +1041,8 @@ export * from "./model/resumeDateChecksOut";
 export * from "./model/resumeEngagementOut";
 
 export * from "./model/resumeEngagementsOut";
+
+export * from "./model/resumeGroup";
 
 export * from "./model/resumeLine";
 
@@ -1457,6 +1467,8 @@ export * from "./model/watchOut";
 export * from "./model/watchOutKind";
 
 export * from "./model/weekCount";
+
+export * from "./model/weekInterviews";
 
 export * from "./model/weekOut";
 
