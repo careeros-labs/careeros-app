@@ -12,9 +12,13 @@ SQL = """
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '60s';
 
+-- Widens the allowed values, so every row passes; small table, one short transaction.
+-- squawk-ignore ban-drop-constraint
 ALTER TABLE evidence DROP CONSTRAINT evidence_origin_check;
 ALTER TABLE evidence ADD CONSTRAINT evidence_origin_check
-  CHECK (origin IN ('typed', 'resume', 'interview'));
+  CHECK (origin IN ('typed', 'resume', 'interview')) NOT VALID;
+-- squawk-ignore constraint-missing-not-valid
+ALTER TABLE evidence VALIDATE CONSTRAINT evidence_origin_check;
 """
 
 
