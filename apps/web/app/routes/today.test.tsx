@@ -69,6 +69,17 @@ describe("Today", () => {
     const line = await screen.findByRole("region", { name: "Today in one line" });
     expect(line.textContent).toContain("1 follow-up due.");
     expect(line.textContent).toContain("Start with Apex: send the follow-up.");
+    expect(line.textContent).toContain("Sure: interviews and follow-ups");
+    expect(line.textContent).not.toContain("Fairly sure");
+  });
+
+  it("calls new jobs Fairly sure, not Sure", async () => {
+    api({ today: makeToday({ new_matches: [job(1)] }) });
+    open();
+
+    const line = await screen.findByRole("region", { name: "Today in one line" });
+    expect(line.textContent).toContain("Fairly sure: new jobs are our reading of public postings.");
+    expect(line.textContent).not.toContain("Sure: interviews");
   });
 
   it("keeps the #legal-reconfirm anchor other pages link to", async () => {

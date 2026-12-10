@@ -17,7 +17,10 @@ describe("summarise", () => {
       ],
     });
     const s = summarise(today);
-    expect(s.facts).toEqual(["2 interviews in the next 7 days", "1 follow-up due"]);
+    expect(s.facts).toEqual([
+      { text: "2 interviews in the next 7 days", own: true },
+      { text: "1 follow-up due", own: true },
+    ]);
     expect(s.next).toBe("Start with Apex: send the follow-up.");
   });
 
@@ -28,6 +31,10 @@ describe("summarise", () => {
       counts: { ...today.counts, new_matches: 14, maybe_ghosted: 2 },
     });
     expect(s.facts.length).toBeLessThanOrEqual(3);
+    expect(s.facts.map((f) => [f.text, f.own])).toEqual([
+      ["1 interview in the next 7 days", true],
+      ["14 new jobs that fit you", false],
+    ]);
     expect(s.next).toMatch(/^Get ready for /);
   });
 });

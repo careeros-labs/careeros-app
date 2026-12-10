@@ -40,7 +40,9 @@ export default function Today() {
     <>
       {/* A short header: the one-line answer below is what Today is for, and it must start high on a phone. */}
       <title>{`${today.label} · CareerOS`}</title>
-      <h1 className="mb-3 text-h1 font-semibold">{today.label}</h1>
+      <div className="mb-3">
+        <h1 className="text-h1 font-semibold">{today.label}</h1>
+      </div>
       <div className="flex max-w-3xl flex-col gap-8">
         <TodaySummary />
         <RunwayLine />
