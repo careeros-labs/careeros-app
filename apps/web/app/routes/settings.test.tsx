@@ -417,25 +417,26 @@ describe("Mail", () => {
     ).toBeTruthy();
   });
 
-  it("says in plain words how the mail rules did on made-up test mail", async () => {
-    const row = (category: string, mails: number, caught: number, wrong = 0) => ({
-      category,
-      mails,
-      caught,
-      wrong,
-      moves_on_its_own: wrong === 0,
-    });
+  const tested = (category: string, mails: number, caught: number, wrong = 0, moves = false) => ({
+    category,
+    mails,
+    caught,
+    wrong,
+    moves_on_its_own: moves,
+  });
+
+  it("says honestly when no category has enough proof to move on its own", async () => {
     server.use(
       http.get("/api/v1/mail/status", () =>
         HttpResponse.json({
           ...CONNECTED,
           accuracy: {
-            mails: 312,
+            mails: 220,
             categories: [
-              row("confirmation", 35, 34),
-              row("interview", 41, 41),
-              row("offer", 30, 29, 2),
-              row("rejection", 59, 58),
+              tested("confirmation", 22, 13, 1),
+              tested("interview", 22, 12),
+              tested("offer", 22, 13, 1),
+              tested("rejection", 22, 13),
             ],
           },
         }),
@@ -445,38 +446,41 @@ describe("Mail", () => {
     const section = await screen.findByRole("region", { name: "Mail" });
     expect(
       await within(section).findByText(
-        "Tested on 312 made-up mails: caught 34 of 35 receipts, 41 of 41 interviews, 29 of 30 offers, and 58 of 59 rejections. Other test mails taken for one of these: 2 for offers.",
+        "Tested on 220 made-up mails written without seeing the rules. Not enough proof yet, so every stage change asks you first.",
+      ),
+    ).toBeTruthy();
+    expect(within(section).queryByText(/caught/)).toBeNull();
+  });
+
+  it("shows the counts of the categories that have enough proof, and which still ask", async () => {
+    server.use(
+      http.get("/api/v1/mail/status", () =>
+        HttpResponse.json({
+          ...CONNECTED,
+          accuracy: {
+            mails: 260,
+            categories: [
+              tested("confirmation", 40, 38, 1, true),
+              tested("interview", 22, 12),
+              tested("offer", 22, 13, 1),
+              tested("rejection", 42, 40, 0, true),
+            ],
+          },
+        }),
+      ),
+    );
+    open();
+    const section = await screen.findByRole("region", { name: "Mail" });
+    expect(
+      await within(section).findByText(
+        "Tested on 260 made-up mails written without seeing the rules: caught 38 of 40 receipts and 40 of 42 rejections. Other test mails taken for one of these: 1 for receipts.",
       ),
     ).toBeTruthy();
     expect(
       within(section).getByText(
-        "Offers always ask you first: on the test mails they were not right often enough.",
+        "Interviews and offers always ask you first: not enough proof yet.",
       ),
     ).toBeTruthy();
-  });
-
-  it("says when no test mail was taken for a category that moves on its own", async () => {
-    server.use(
-      http.get("/api/v1/mail/status", () =>
-        HttpResponse.json({
-          ...CONNECTED,
-          accuracy: {
-            mails: 312,
-            categories: [
-              { category: "rejection", mails: 59, caught: 58, wrong: 0, moves_on_its_own: true },
-            ],
-          },
-        }),
-      ),
-    );
-    open();
-    const section = await screen.findByRole("region", { name: "Mail" });
-    expect(
-      await within(section).findByText(
-        "Tested on 312 made-up mails: caught 58 of 59 rejections. No other test mail was taken for one of these.",
-      ),
-    ).toBeTruthy();
-    expect(within(section).queryByText(/always ask you first/)).toBeNull();
   });
 
   it("drops the rejection count once the person confirmed 10", async () => {

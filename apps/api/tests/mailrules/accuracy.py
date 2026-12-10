@@ -1,14 +1,16 @@
 """How well the mail rules sort the labelled set of made-up mail (labelled_mail.json), per
-category. `make mail-accuracy` writes the result to rules/mail_accuracy.json, the file that
-decides which categories may move an application on their own.
+category. `make mail-accuracy` writes the result to rules/mail_accuracy.json.
 
 The category measured is the one CareerOS acts on by itself: a mailing (it offers an unsubscribe)
 keeps its category for suggestions but never moves a stage, so here it counts as unknown.
 Per category: "mails" carry that label, "caught" of them got it, "called" is how many mails got
-it (right or wrong), and "unsure" of them came out as unknown. Precision = caught / called.
+it (right or wrong), and "unsure" of them came out as unknown. Precision = caught / called;
+"lower_bound" is its Wilson 95% lower bound (z = 1.96) and "needed" the bound a category must reach
+to move a stage on its own.
 
-`make mail-accuracy-unseen` measures a second set (unseen_mail.json), written without reading the
-rules, into rules/mail_accuracy_unseen.json: a report only, never read by the app."""
+The tuned set's file (rules/mail_accuracy.json) is a report only. The gate reads the second set,
+unseen_mail.json, written without reading the rules (`make mail-accuracy-unseen` writes
+rules/mail_accuracy_unseen.json); never tune a rule on its mails."""
 
 import json
 import sys
@@ -23,6 +25,7 @@ LABELLED: list[dict[str, Any]] = json.loads(
     (Path(__file__).parent / "labelled_mail.json").read_text()
 )
 UNSEEN: list[dict[str, Any]] = json.loads((Path(__file__).parent / "unseen_mail.json").read_text())
+TUNED_FILE = signals.ACCURACY_FILE.with_name("mail_accuracy.json")
 UNSEEN_FILE = signals.ACCURACY_FILE.with_name("mail_accuracy_unseen.json")
 
 
@@ -39,7 +42,14 @@ def measure(cases: list[dict[str, Any]] = LABELLED) -> dict[str, Any]:
     return {
         "mails": len(cases),
         "categories": {
-            c: {"mails": mails[c], "caught": caught[c], "called": called[c], "unsure": unsure[c]}
+            c: {
+                "mails": mails[c],
+                "caught": caught[c],
+                "called": called[c],
+                "unsure": unsure[c],
+                "lower_bound": round(signals.lower_bound(caught[c], called[c]), 3),
+                "needed": signals.SURE_BOUND.get(c),
+            }
             for c in get_args(signals.MailCategory)
         },
     }
@@ -49,4 +59,4 @@ if __name__ == "__main__":
     if sys.argv[1:] == ["unseen"]:
         UNSEEN_FILE.write_text(json.dumps(measure(UNSEEN), indent=1) + "\n")
     else:
-        signals.ACCURACY_FILE.write_text(json.dumps(measure(), indent=1) + "\n")
+        TUNED_FILE.write_text(json.dumps(measure(), indent=1) + "\n")

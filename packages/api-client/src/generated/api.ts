@@ -2589,19 +2589,19 @@ export interface MailCategoryAccuracy {
   caught: number;
   /** Test mails of this category */
   mails: number;
-  /** Right at least 97% of the times it was named, so it may move a stage */
+  /** Enough proof to move a stage on its own: the Wilson 95% lower bound of named right / named reaches 0.90 for rejection, 0.80 for the others */
   moves_on_its_own: boolean;
   /** Other test mails the rules wrongly named this category */
   wrong: number;
 }
 
 /**
- * How the mail rules did on a labelled set of made-up test mail.
+ * How the mail rules did on labelled made-up test mail written without reading the rules.
  */
 export interface MailAccuracyOut {
   /** The categories that can move a stage on their own: receipt, interview, offer, rejection */
   categories: MailCategoryAccuracy[];
-  /** Made-up test mails in all */
+  /** Made-up test mails in all, written without reading the rules */
   mails: number;
 }
 

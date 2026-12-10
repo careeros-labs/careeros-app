@@ -55,22 +55,28 @@ const TESTED_NAMES: Partial<Record<string, string>> = {
 };
 const and = new Intl.ListFormat("en", { type: "conjunction" });
 
-// How the mail rules did on made-up test mail (CO-MAIL-15), in plain words.
+// How the mail rules did on made-up test mail written without seeing them (CO-MAIL-15), in plain
+// words: counts only for the categories with enough proof to move a stage on their own.
 function accuracyText({ mails, categories }: MailAccuracyOut): string[] {
   const name = (c: MailCategoryAccuracy) => TESTED_NAMES[c.category] ?? c.category;
-  const caught = categories.map((c) => `${c.caught} of ${c.mails} ${name(c)}`);
-  const wrong = categories.filter((c) => c.wrong > 0).map((c) => `${c.wrong} for ${name(c)}`);
-  const held = categories.filter((c) => !c.moves_on_its_own).map(name);
+  const tested = `Tested on ${mails} made-up mails written without seeing the rules`;
+  const proven = categories.filter((c) => c.moves_on_its_own);
+  if (!proven.length) {
+    return [`${tested}. Not enough proof yet, so every stage change asks you first.`];
+  }
+  const caught = proven.map((c) => `${c.caught} of ${c.mails} ${name(c)}`);
+  const wrong = proven.filter((c) => c.wrong > 0).map((c) => `${c.wrong} for ${name(c)}`);
   const lines = [
-    `Tested on ${mails} made-up mails: caught ${and.format(caught)}. ` +
+    `${tested}: caught ${and.format(caught)}. ` +
       (wrong.length
         ? `Other test mails taken for one of these: ${wrong.join(", ")}.`
         : "No other test mail was taken for one of these."),
   ];
+  const held = categories.filter((c) => !c.moves_on_its_own).map(name);
   if (held.length) {
     const words = and.format(held);
     lines.push(
-      `${words[0]!.toUpperCase()}${words.slice(1)} always ask you first: on the test mails they were not right often enough.`,
+      `${words[0]!.toUpperCase()}${words.slice(1)} always ask you first: not enough proof yet.`,
     );
   }
   return lines;

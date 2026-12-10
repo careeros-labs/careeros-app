@@ -55,14 +55,15 @@ class MailCategoryAccuracy(BaseModel):
     caught: int = Field(description="Of those, how many the rules named rightly")
     wrong: int = Field(description="Other test mails the rules wrongly named this category")
     moves_on_its_own: bool = Field(
-        description="Right at least 97% of the times it was named, so it may move a stage"
+        description="Enough proof to move a stage on its own: the Wilson 95% lower bound of"
+        " named right / named reaches 0.90 for rejection, 0.80 for the others"
     )
 
 
 class MailAccuracyOut(BaseModel):
-    """How the mail rules did on a labelled set of made-up test mail."""
+    """How the mail rules did on labelled made-up test mail written without reading the rules."""
 
-    mails: int = Field(description="Made-up test mails in all")
+    mails: int = Field(description="Made-up test mails in all, written without reading the rules")
     categories: list[MailCategoryAccuracy] = Field(
         description="The categories that can move a stage on their own: receipt, interview,"
         " offer, rejection"

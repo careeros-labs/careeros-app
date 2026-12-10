@@ -1,6 +1,6 @@
 """A second labelled set (unseen_mail.json), written without reading the mail rules, so the
-first set's scores can be checked. A measurement only: low scores do not fail here, and the app
-never reads its results file."""
+first set's scores can be checked. Low scores do not fail here: its results file is the gate
+(mail/signals.ACCURACY_FILE), so a category with too little proof simply never moves on its own."""
 
 import json
 from collections import Counter
