@@ -228,18 +228,22 @@
     --text-h1--line-height: 28px;
     --radius-card: 14px;
   }
-  .min-h-11,
-  .md\:min-h-9 {
-    min-height: 2rem;
-  }
-  .min-h-8 {
-    min-height: 1.75rem;
-  }
   .gap-6 {
     gap: 1rem;
   }
   .gap-8,
   .gap-10 {
     gap: 1.5rem;
+  }
+}
+
+/* The 44 px control height shrinks only for a mouse: a touch tablet at md width keeps the thumb size. */
+@media (min-width: 48rem) and (pointer: fine) {
+  .min-h-11,
+  .md\:min-h-9 {
+    min-height: 2rem;
+  }
+  .min-h-8 {
+    min-height: 1.75rem;
   }
 }
