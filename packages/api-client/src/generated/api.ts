@@ -3365,6 +3365,61 @@ export interface RtrOut {
   vendor: string;
 }
 
+export type VendorTrustLevel = typeof VendorTrustLevel[keyof typeof VendorTrustLevel];
+
+
+export const VendorTrustLevel = {
+  known: 'known',
+  unknown: 'unknown',
+  risky: 'risky',
+} as const;
+
+export type TrustReasonCode = typeof TrustReasonCode[keyof typeof TrustReasonCode];
+
+
+export const TrustReasonCode = {
+  young_domain: 'young_domain',
+  old_domain: 'old_domain',
+  domain_age_unknown: 'domain_age_unknown',
+  scam_signs: 'scam_signs',
+  sender_warnings: 'sender_warnings',
+  rtrs: 'rtrs',
+  answers: 'answers',
+} as const;
+
+export type TrustReasonSign = typeof TrustReasonSign[keyof typeof TrustReasonSign];
+
+
+export const TrustReasonSign = {
+  warning: 'warning',
+  good: 'good',
+  fact: 'fact',
+} as const;
+
+export interface TrustReason {
+  code: TrustReasonCode;
+  sign: TrustReasonSign;
+  /** Plain words, e.g. "domain 3 weeks old" */
+  text: string;
+}
+
+/**
+ * Signs for and against a vendor from facts CareerOS already has. A warning, never a block:
+ * risky = at least one warning; known = no warning and you have worked with them; else
+ * unknown.
+ */
+export interface VendorTrust {
+  /** The vendor's mail domain, when your job mail shows one; its age is checked */
+  domain: string | null;
+  level: VendorTrustLevel;
+  /** Warnings first, then good signs, then facts */
+  reasons: TrustReason[];
+  /** From public RDAP; null when unknown */
+  registered_on: string | null;
+  /** One line to show, e.g. "Trust: risky — domain 3 weeks old; 2 scam-shield warnings" */
+  summary: string;
+}
+
 export interface RtrCheckOut {
   avoid_reason?: string | null;
   /** A holder has the same job or opening: logging another vendor is refused */
@@ -3374,6 +3429,8 @@ export interface RtrCheckOut {
   conflicts: RtrOut[];
   /** The user marked this vendor avoid; a warning, never a block */
   vendor_avoided?: boolean;
+  /** The vendor's trust line; a warning, never a block */
+  vendor_trust: VendorTrust;
 }
 
 export type RtrInTaxTerm = typeof RtrInTaxTerm[keyof typeof RtrInTaxTerm] | null;
@@ -14130,6 +14187,130 @@ export const useUpdateVendor = <TError = ErrorOut,
       > => {
       return useMutation(getUpdateVendorMutationOptions(options), queryClient);
     }
+
+export const getGetVendorTrustUrl = (vendorId: string,) => {
+
+
+
+
+  return `/api/v1/network/vendors/${vendorId}/trust`
+}
+
+/**
+ * Signs for and against this vendor, each with its reason, from the user's own mail, jobs
+ * and RTRs plus the domain's age from public RDAP (only the domain is sent). A warning, never a
+ * block.
+ * @summary Get Vendor Trust
+ */
+export const getVendorTrust = async (vendorId: string, options?: Parameters<typeof apiFetch>[1]): Promise<VendorTrust> => {
+
+  return apiFetch<VendorTrust>(getGetVendorTrustUrl(vendorId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetVendorTrustQueryKey = (vendorId: string,) => {
+    return [
+    `/api/v1/network/vendors/${vendorId}/trust`
+    ] as const;
+    }
+
+
+export const getGetVendorTrustQueryOptions = <TData = Awaited<ReturnType<typeof getVendorTrust>>, TError = ErrorOut>(vendorId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVendorTrust>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetVendorTrustQueryKey(vendorId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getVendorTrust>>> = ({ signal }) => getVendorTrust(vendorId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: vendorId !== null && vendorId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getVendorTrust>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetVendorTrustQueryResult = NonNullable<Awaited<ReturnType<typeof getVendorTrust>>>
+export type GetVendorTrustQueryError = ErrorOut
+
+
+/**
+ * Signs for and against this vendor, each with its reason, from the user's own mail, jobs
+ * and RTRs plus the domain's age from public RDAP (only the domain is sent). A warning, never a
+ * block.
+ * @summary Get Vendor Trust
+ */
+export function useGetVendorTrust<TData = Awaited<ReturnType<typeof getVendorTrust>>, TError = ErrorOut>(
+ vendorId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVendorTrust>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getVendorTrust>>,
+          TError,
+          Awaited<ReturnType<typeof getVendorTrust>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Signs for and against this vendor, each with its reason, from the user's own mail, jobs
+ * and RTRs plus the domain's age from public RDAP (only the domain is sent). A warning, never a
+ * block.
+ * @summary Get Vendor Trust
+ */
+export function useGetVendorTrust<TData = Awaited<ReturnType<typeof getVendorTrust>>, TError = ErrorOut>(
+ vendorId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVendorTrust>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getVendorTrust>>,
+          TError,
+          Awaited<ReturnType<typeof getVendorTrust>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Signs for and against this vendor, each with its reason, from the user's own mail, jobs
+ * and RTRs plus the domain's age from public RDAP (only the domain is sent). A warning, never a
+ * block.
+ * @summary Get Vendor Trust
+ */
+export function useGetVendorTrust<TData = Awaited<ReturnType<typeof getVendorTrust>>, TError = ErrorOut>(
+ vendorId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVendorTrust>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Signs for and against this vendor, each with its reason, from the user's own mail, jobs
+ * and RTRs plus the domain's age from public RDAP (only the domain is sent). A warning, never a
+ * block.
+ * @summary Get Vendor Trust
+ */
+export function useGetVendorTrust<TData = Awaited<ReturnType<typeof getVendorTrust>>, TError = ErrorOut>(
+ vendorId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVendorTrust>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetVendorTrustQueryOptions(vendorId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getUnsubscribeFromAlertsUrl = (params?: UnsubscribeFromAlertsParams,) => {
   const normalizedParams = new URLSearchParams();
