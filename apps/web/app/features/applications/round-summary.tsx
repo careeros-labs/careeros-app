@@ -1,12 +1,7 @@
-import {
-  type ApplicationJobOut,
-  type RoundOut,
-  getGetRoundCalendarFileUrl,
-} from "@careeros/api-client";
+import { type RoundOut, getGetRoundCalendarFileUrl } from "@careeros/api-client";
 import { useState } from "react";
 
 import { SafeLink } from "../../lib/safe-link";
-import { icsHref } from "./ics";
 import {
   FORMAT_LABELS,
   OUTCOME_LABELS,
@@ -16,8 +11,8 @@ import {
   whenText,
 } from "./round-words";
 
-/** One round in plain words: what, when (in both zones), with whom, the link and a calendar file. */
-export function RoundSummary({ round, job }: { round: RoundOut; job: ApplicationJobOut }) {
+/** One round in plain words: what, when (in both zones), with whom, the link and the calendar file from the server. */
+export function RoundSummary({ round }: { round: RoundOut }) {
   const [now] = useState(() => new Date());
   const ahead = new Date(round.starts_at) > now;
   const kind = [
@@ -70,13 +65,6 @@ export function RoundSummary({ round, job }: { round: RoundOut; job: Application
         ))}
       <p className="flex flex-wrap gap-x-4 text-small">
         {round.meeting_link && <SafeLink href={round.meeting_link}>Join the meeting</SafeLink>}
-        <a
-          href={icsHref(round, job, now)}
-          download={`interview-${round.starts_at.slice(0, 10)}.ics`}
-          className="inline-flex min-h-11 items-center font-medium text-primary underline"
-        >
-          Download .ics
-        </a>
         <a
           href={getGetRoundCalendarFileUrl(round.id)}
           className="inline-flex min-h-11 items-center font-medium text-primary underline"

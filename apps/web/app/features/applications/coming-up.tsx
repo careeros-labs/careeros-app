@@ -60,7 +60,7 @@ function AfterInterviews({
             <li key={round.id} className="flex flex-col gap-1">
               <p className="font-medium">1 minute: which questions did they ask?</p>
               <InterviewCard interview={round} />
-              <AfterRound round={round} job={round.job} />
+              <AfterRound round={round} />
             </li>
           ))}
         </ul>

@@ -32,19 +32,14 @@ describe("Debrief after a round", () => {
     api(makeRound({ starts_at: inDays(2), ends_at: null }));
     const panel = await openRounds();
     expect(await within(panel).findByText("Interview-day checklist (0 of 4)")).toBeTruthy();
-    expect(within(panel).queryByText("Debrief and thank-you note")).toBeNull();
+    expect(within(panel).queryByText("Debrief after the round")).toBeNull();
   });
 
-  it("saves the debrief and its promises, shows open promises, and drafts a thank-you", async () => {
+  it("saves the debrief and its promises, and shows open promises", async () => {
     const fake = api(makeRound({ starts_at: inDays(-1), ends_at: null }));
-    const copied: string[] = [];
-    Object.defineProperty(navigator, "clipboard", {
-      configurable: true,
-      value: { writeText: (text: string) => Promise.resolve(void copied.push(text)) },
-    });
     const panel = await openRounds();
 
-    fireEvent.click(await within(panel).findByText("Debrief and thank-you note"));
+    fireEvent.click(await within(panel).findByText("Debrief after the round"));
     const form = within(panel).getByRole("form", { name: "Debrief" });
     fireEvent.change(within(form).getByLabelText("What went well"), {
       target: { value: "Explained the migration." },
@@ -73,16 +68,6 @@ describe("Debrief after a round", () => {
     );
     const open = await within(panel).findByRole("list", { name: "Promises you made" });
     expect(open.textContent).toContain("Send a code sample");
-
-    const draft = within(panel).getByLabelText<HTMLTextAreaElement>("Thank-you draft");
-    expect(draft.readOnly).toBe(true);
-    expect(draft.value).toContain("Hi Lina,");
-    expect(draft.value).toContain("the Senior Data Engineer role at Acme Analytics");
-    expect(draft.value).toContain("learning about their streaming pipelines.");
-    expect(draft.value).toContain("Best,\nRavi");
-    fireEvent.click(within(panel).getByRole("button", { name: "Copy draft" }));
-    expect(await within(panel).findByText("Copied. CareerOS never sends it.")).toBeTruthy();
-    expect(copied).toEqual([draft.value]);
   });
 
   it("marks questions that felt weak, tags them with a skill, and keeps the interviewer", async () => {
@@ -107,7 +92,7 @@ describe("Debrief after a round", () => {
       ),
     );
     const panel = await openRounds();
-    fireEvent.click(await within(panel).findByText("Debrief and thank-you note"));
+    fireEvent.click(await within(panel).findByText("Debrief after the round"));
     const form = within(panel).getByRole("form", { name: "Debrief" });
     fireEvent.change(within(form).getByLabelText("Questions they asked (one per line)"), {
       target: { value: "Why Kafka?\n  How do you test Spark jobs?\n\n" },
@@ -139,7 +124,7 @@ describe("Debrief after a round", () => {
   it("refuses a due date without the promise and sends nothing", async () => {
     const fake = api(makeRound({ starts_at: inDays(-1), ends_at: null }));
     const panel = await openRounds();
-    fireEvent.click(await within(panel).findByText("Debrief and thank-you note"));
+    fireEvent.click(await within(panel).findByText("Debrief after the round"));
     const form = within(panel).getByRole("form", { name: "Debrief" });
     fireEvent.click(within(form).getByRole("button", { name: "Add a promise" }));
     fireEvent.change(within(form).getByLabelText("Due date for promise 1"), {
@@ -216,5 +201,30 @@ describe("Debrief after a round", () => {
       ]),
     );
     expect(fake.rounds[0]?.debrief?.thank_you_sent).toBe(true);
+  });
+
+  it("says so when the note cannot be copied, and shows only one thank-you draft", async () => {
+    const round = makeRound({ starts_at: inDays(-1), ends_at: null });
+    api(round);
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: () => Promise.reject(new Error("no")) },
+    });
+    server.use(
+      http.get(`/api/v1/rounds/${round.id}/drafts`, () =>
+        HttpResponse.json({
+          thank_you: { subject: "Thank you", body: "Hello Lina.", due_on: "2027-01-01" },
+        }),
+      ),
+    );
+    const panel = await openRounds();
+    const note = await within(panel).findByRole("group", { name: "Thank-you note to send" });
+    fireEvent.click(within(note).getByRole("button", { name: "Copy note" }));
+    expect(
+      await within(note).findByText("Could not copy. Select the text and copy it."),
+    ).toBeTruthy();
+    fireEvent.click(within(panel).getByText("Debrief after the round"));
+    expect(within(panel).queryByLabelText("Thank-you draft")).toBeNull();
+    expect(within(panel).queryByRole("button", { name: "Copy draft" })).toBeNull();
   });
 });

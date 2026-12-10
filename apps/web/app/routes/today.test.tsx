@@ -348,7 +348,7 @@ describe("Today", () => {
     expect(within(item).getByRole("link", { name: "Join the meeting" }).getAttribute("href")).toBe(
       "https://meet.example.com/abc",
     );
-    expect(within(item).getByRole("link", { name: "Download .ics" })).toBeTruthy();
+    expect(within(item).getByRole("link", { name: "Add to calendar (.ics)" })).toBeTruthy();
     expect(within(block).getByRole("link", { name: "All interviews" }).getAttribute("href")).toBe(
       "/applications?tab=interviews",
     );
@@ -377,7 +377,7 @@ describe("Today", () => {
     const block = await screen.findByRole("region", { name: "Coming up" });
     const ask = await within(block).findByRole("list", { name: "Questions to write down" });
     expect(within(ask).getByText("1 minute: which questions did they ask?")).toBeTruthy();
-    expect(within(ask).getByText("Debrief and thank-you note")).toBeTruthy();
+    expect(within(ask).getByText("Debrief after the round")).toBeTruthy();
     const again = within(block).getByRole("list", { name: "Questions to go over again" });
     expect(again.textContent).toContain("Felt weak · Kafka · Senior Data Engineer");
     expect(again.textContent).toContain("review 2 of 4");
