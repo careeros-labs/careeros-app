@@ -2545,6 +2545,31 @@ export interface SourceOut {
   url: string;
 }
 
+export interface SponsorYearOut {
+  certified: number;
+  /** H-1B LCAs decided that fiscal year */
+  filings: number;
+  fiscal_year: number;
+  /** Workers new to this employer, on certified filings */
+  new_hires: number;
+}
+
+/**
+ * The employer's H-1B wage filings, newest fiscal year first. Information with its source
+ * and date; never a grade and never a promise.
+ */
+export interface SponsorHistoryOut {
+  /** The newest decision in those files */
+  as_of: string;
+  /** The newest year's quarter files */
+  files: string;
+  /** The employer's name as filed, matched to the job by name */
+  legal_name: string;
+  note: string;
+  source: string;
+  years: SponsorYearOut[];
+}
+
 export type SponsorshipFactSource = typeof SponsorshipFactSource[keyof typeof SponsorshipFactSource] | null;
 
 
@@ -2607,6 +2632,8 @@ export interface JobDetail {
   /** Other copies of this opening (other vendors' mail, the company's own posting), newest first, at most 20. Copies join on a requisition id for the end client, a board's proof, or (mail only, match likely) the same title, named end client and duration in months. */
   same_opening?: OpeningCopyOut[];
   source: SourceOut;
+  /** The employer's H-1B filings (DOL LCA data), last 3 fiscal years; null when none were found. Shown only to people whose work status needs sponsorship. */
+  sponsor_history?: SponsorHistoryOut | null;
   tax_terms: TaxTermsFact;
   title: string;
   work_authorization: WorkAuthorizationOut;

@@ -1,5 +1,5 @@
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from enum import IntEnum
 from typing import Any, Literal
@@ -314,11 +314,35 @@ class ActivityOut(BaseModel):
     days_open: int
 
 
+class SponsorYearOut(BaseModel):
+    fiscal_year: int
+    filings: int = Field(description="H-1B LCAs decided that fiscal year")
+    certified: int
+    new_hires: int = Field(description="Workers new to this employer, on certified filings")
+
+
+class SponsorHistoryOut(BaseModel):
+    """The employer's H-1B wage filings, newest fiscal year first. Information with its source
+    and date; never a grade and never a promise."""
+
+    legal_name: str = Field(description="The employer's name as filed, matched to the job by name")
+    years: list[SponsorYearOut]
+    source: str
+    files: str = Field(description="The newest year's quarter files")
+    as_of: date = Field(description="The newest decision in those files")
+    note: str
+
+
 class JobDetail(JobCard):
     description: str
     source: SourceOut
     activity: ActivityOut
     work_authorization: WorkAuthorizationOut
+    sponsor_history: SponsorHistoryOut | None = Field(
+        default=None,
+        description="The employer's H-1B filings (DOL LCA data), last 3 fiscal years; null when"
+        " none were found. Shown only to people whose work status needs sponsorship.",
+    )
     same_opening: list[OpeningCopyOut] = Field(
         default=[],
         description="Other copies of this opening (other vendors' mail, the company's own posting),"

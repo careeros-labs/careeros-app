@@ -24,6 +24,7 @@ import { SameOpening } from "./same-opening";
 import { SaveButton } from "./save-button";
 import { Skeleton } from "./skeleton";
 import { TailorSection } from "./tailor-section";
+import { SponsorHistory } from "./sponsor-history";
 import { WorkAuthorization } from "./work-authorization";
 
 // Shown with the posting's own words in "Before you apply", so not repeated in the facts line.
@@ -161,6 +162,7 @@ export function JobDetail({ jobId, listHref, focusRef }: JobDetailProps) {
       <ContractFacts job={job} />
       <SameOpening job={job} now={now} />
       <WorkAuthorization facts={job.work_authorization} />
+      <SponsorHistory history={job.sponsor_history} />
       <section aria-labelledby="job-description">
         <h3 id="job-description" className="mb-2 font-semibold">
           Description

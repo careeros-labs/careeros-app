@@ -1,39 +1,18 @@
 """H-1B filing history per employer from public Department of Labor LCA files. A filing is a wage
 form, not a promise to sponsor anyone."""
 
-from pathlib import Path
 from typing import Any
 
 from psycopg import AsyncConnection
 from psycopg.rows import dict_row
-from psycopg.types.json import Jsonb
-from psycopg_pool import AsyncConnectionPool
-
-from careeros_api.platform.db import scoped_tx
-from careeros_api.sponsors.lca import aggregate
 
 # The book shows the last three fiscal years.
 YEARS_SHOWN = 3
-
-_INSERT = (
-    "INSERT INTO employer_lca_years (name_key, fiscal_year, legal_name, filings, certified,"
-    " certified_withdrawn, withdrawn, denied, new_employment, top_titles, states, source_file,"
-    " as_of) VALUES (%(name_key)s, %(fiscal_year)s, %(legal_name)s, %(filings)s, %(certified)s,"
-    " %(certified_withdrawn)s, %(withdrawn)s, %(denied)s, %(new_employment)s, %(top_titles)s,"
-    " %(states)s, %(source_file)s, %(as_of)s)"
+SOURCE = "US Department of Labor, LCA disclosure data"
+NOTE = (
+    "An LCA is a wage filing, not a promise to sponsor you. We matched the employer by name,"
+    " and that match can be wrong."
 )
-
-
-async def load_file(ingest_pool: AsyncConnectionPool, paths: list[Path], fiscal_year: int) -> int:
-    """Replaces that fiscal year with the counts of its quarter files, in one transaction; the
-    number of employers stored. The files are read before the transaction opens."""
-    years = aggregate(paths, fiscal_year)
-    rows = [y | {"top_titles": Jsonb(y["top_titles"]), "states": Jsonb(y["states"])} for y in years]
-    async with scoped_tx(ingest_pool, user_id=None, workspace_id=None) as conn:
-        await conn.execute("DELETE FROM employer_lca_years WHERE fiscal_year = %s", (fiscal_year,))
-        async with conn.cursor() as cur:
-            await cur.executemany(_INSERT, rows)
-    return len(rows)
 
 
 async def read_years(conn: AsyncConnection, name_key: str) -> list[dict[str, Any]]:
@@ -48,4 +27,29 @@ async def read_years(conn: AsyncConnection, name_key: str) -> list[dict[str, Any
         return await cur.fetchall()
 
 
-__all__ = ["YEARS_SHOWN", "load_file", "read_years"]
+async def history(conn: AsyncConnection, name_key: str) -> dict[str, Any] | None:
+    """The job page's sponsor history for a normalised company name (jobs' norm_company); None
+    when it has no H-1B filings in the loaded years, or no name."""
+    years = await read_years(conn, name_key) if name_key else []
+    if not years:
+        return None
+    newest = years[0]
+    return {
+        "legal_name": newest["legal_name"],
+        "years": [
+            {
+                "fiscal_year": y["fiscal_year"],
+                "filings": y["filings"],
+                "certified": y["certified"],
+                "new_hires": y["new_employment"],
+            }
+            for y in years
+        ],
+        "source": SOURCE,
+        "files": newest["source_file"],
+        "as_of": newest["as_of"],
+        "note": NOTE,
+    }
+
+
+__all__ = ["YEARS_SHOWN", "history", "read_years"]

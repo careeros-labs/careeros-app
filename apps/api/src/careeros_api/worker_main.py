@@ -37,7 +37,6 @@ from uuid import UUID
 import httpx2
 import psycopg
 
-from careeros_api import sponsors
 from careeros_api.account import tasks as account_tasks
 from careeros_api.jobs import re_enrich
 from careeros_api.jobs.saved import alerts
@@ -52,6 +51,7 @@ from careeros_api.profile.service import encrypt_existing
 from careeros_api.settings import get_settings
 from careeros_api.signals import reading as award_reading
 from careeros_api.sources import service
+from careeros_api.sponsors.load import load_file as load_lca
 from careeros_api.support_tickets import team as support
 from careeros_api.tailor import service as tailoring
 from careeros_api.tailor.ai import AnthropicModel
@@ -184,7 +184,7 @@ async def run_export_boards(path: str | None) -> None:
 
 async def run_load_lca(paths: list[str], fiscal_year: int) -> None:
     async with make_pool(get_settings().ingest_database_url, max_size=1) as pool:
-        stored = await sponsors.load_file(pool, [Path(p) for p in paths], fiscal_year)
+        stored = await load_lca(pool, [Path(p) for p in paths], fiscal_year)
     sys.stdout.write(f"FY{fiscal_year}: H-1B filing counts stored for {stored} employers.\n")
 
 

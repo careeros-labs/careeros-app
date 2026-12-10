@@ -12,8 +12,9 @@ import pytest
 from psycopg_pool import AsyncConnectionPool
 
 from careeros_api.platform.db import scoped_tx
-from careeros_api.sponsors import load_file, read_years
+from careeros_api.sponsors import read_years
 from careeros_api.sponsors.lca import aggregate
+from careeros_api.sponsors.load import load_file
 
 pytestmark = pytest.mark.anyio
 
