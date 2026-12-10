@@ -9,7 +9,7 @@ import { STAGE_LABELS } from "../../lib/stages";
 import { TAX_TERM_LABELS, WORKPLACE_LABELS } from "../../lib/job-labels";
 import { fitText, kindLabel } from "./format";
 
-const pill = "inline-block rounded-full px-2.5 py-0.5 text-caption font-medium";
+const pill = "inline-block rounded-full px-2.5 py-0.5 text-small font-medium";
 
 /** C2C / W2 / 1099 tags; nothing when the tax terms are unknown. */
 export function TaxTags({ terms }: { terms: JobCard["tax_terms"] }) {
