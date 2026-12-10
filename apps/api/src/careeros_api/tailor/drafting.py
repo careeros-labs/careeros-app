@@ -50,12 +50,9 @@ _SHORT_TITLE = re.compile(r"\b(sr|mgr|dir)\b\.?", re.IGNORECASE)
 # "Vice President" and "VP" are one title: both sides are compared as VP, SVP or EVP.
 _VICE_PRESIDENT = re.compile(r"\b(?:(senior|executive)\s+)?vice[\s-]+president\b", re.IGNORECASE)
 # Drugs, vaccines and regulations, in any case (rules/regulated_terms.json has the sources).
+_REGULATED_LISTS = json.loads(REGULATED_FILE.read_text())
 _REGULATED_TERMS = sorted(
-    (
-        t
-        for k in ("vaccines", "drugs", "regulations")
-        for t in json.loads(REGULATED_FILE.read_text())[k]
-    ),
+    (t for k in ("vaccines", "drugs", "regulations") for t in _REGULATED_LISTS[k]),
     key=len,
     reverse=True,
 )
@@ -63,9 +60,9 @@ _REGULATED = re.compile(
     rf"(?<![\w-])(?:{'|'.join(map(re.escape, _REGULATED_TERMS))})(?![\w-])", re.IGNORECASE
 )
 _AWARD = re.compile(r"\b(?:award|awards|awarded|prize|prizes|medal|medals)\b", re.IGNORECASE)
-# One-word drugs, vaccines and rules count in any case, also for the name rule ("Propofol" =
-# "propofol"). Never skills: "airflow" in a line is air, not Airflow.
-_ANY_CASE = frozenset(t.lower() for t in _REGULATED_TERMS if " " not in t)
+# One-word drugs and vaccines count in any case, also for the name rule ("Propofol" = "propofol").
+# Never skills ("airflow" in a line is air) or rules, written in capitals ("Sox" is not SOX).
+_ANY_CASE = frozenset(t for k in ("vaccines", "drugs") for t in _REGULATED_LISTS[k] if " " not in t)
 # "As charge nurse, ..." states a role: its words must be in the source too.
 _AS_ROLE = re.compile(r"\bas (?:a |an |the )?([^\W\d_][\w&/ -]{1,40}?),", re.IGNORECASE)
 
@@ -333,7 +330,7 @@ def _long_title(m: re.Match[str]) -> str:
 
 
 def _any_case(token: str, source: str) -> bool:
-    """A one-word drug, vaccine or rule the source writes in another case."""
+    """A one-word drug or vaccine the source writes in another case."""
     return token.lower() in _ANY_CASE and _says(source.lower(), token.lower())
 
 

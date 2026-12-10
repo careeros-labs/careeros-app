@@ -147,6 +147,7 @@ def test_nfr_11_known_skills_and_titles_count_in_any_case(text: str, source: str
             False,
         ),
         ("Ran workloads on Azure.", "Painted the workloads room azure.", False),
+        ("Led SOX testing for the sales team.", "Led Sox ticket sales for the sales team.", False),
         ("Taught 40 nurses as an acls instructor", "Taught 40 nurses", False),
         ("Kept bls and acls current", "Kept BLS and ACLS current", True),
         ("Loaded and checked hazmat freight", "Loaded and checked freight", False),
