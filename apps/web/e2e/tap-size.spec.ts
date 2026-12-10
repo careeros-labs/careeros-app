@@ -8,11 +8,11 @@ test.beforeEach(({ page }) => skipWelcome(page));
  * by its label, which is what the thumb hits. A link inside a sentence is the WCAG inline
  * exception and is left out. Returns what is too small, with its size, so a failure says where. */
 async function tooSmall(page: Page, root = "main"): Promise<string[]> {
-  return page.evaluate((root) => {
+  return page.evaluate((scope) => {
     const out: string[] = [];
     const controls = document.querySelectorAll<HTMLElement>(
       ["button", "a[href]", "input", "select", "textarea", "[role=switch]"]
-        .map((tag) => `${root} ${tag}`)
+        .map((tag) => `${scope} ${tag}`)
         .join(", "),
     );
     for (const el of controls) {
