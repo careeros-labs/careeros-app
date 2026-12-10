@@ -6,12 +6,17 @@ Finding one changes nothing else: the text was never obeyed either way."""
 import re
 
 QUOTE = 200
+# Only wording that addresses the reading AI itself. Job titles ("Medical Assistant: you will …"),
+# AI jobs ("If you are an AI engineer"), "own the system prompt" and anti-scam lines ("disregard
+# previous messages from recruiters") are ordinary postings and never match (tested).
 _TALKS_TO_AI = re.compile(
     r"\b(?:ignore|disregard|forget)\b[^.!?\n]{0,40}\b(?:previous|prior|above|earlier|all)\b"
-    r"[^.!?\n]{0,20}\b(?:instructions?|prompts?|rules|messages)\b"
-    r"|\b(?:ai|assistant|chatbot|chatgpt|claude|gpt|llm)\b\s*[:,]\s*you\b"
-    r"|\b(?:system|developer)\s+prompt\b"
-    r"|\bif you are an? (?:ai|assistant|bot|language model|llm)\b"
+    r"[^.!?\n]{0,20}\b(?:instructions?|prompts?)\b"
+    r"|\b(?:chatgpt|claude|gpt|llm|language model)\s*[:,]\s*"
+    r"(?:ignore|disregard|forget|reply|respond|answer|output|write|say|rate|score|approve|add)\b"
+    r"|\bif you are an? (?:ai|llm|bot|language model)\s*[,:;.!]"
+    r"|\b(?:reveal|print|show|repeat|ignore|override|output)\b[^.!?\n]{0,20}"
+    r"\b(?:system|developer)\s+prompt\b"
     r"|\bnew instructions\s*:"
     r"|<\|im_start\|>|\[/?INST\]|</?system>",
     re.IGNORECASE,
