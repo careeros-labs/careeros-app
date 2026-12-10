@@ -39,3 +39,22 @@ test("Ravi brings a resume line in as a draft, confirms it, and adds a story", a
   await expect(spoken).toContainText("30 seconds: Built nightly pipelines in Spark for 40 teams.");
   await expectNoSeriousAccessibilityProblems(page);
 });
+
+test("Ravi answers three questions about Kafka and gets a draft to confirm", async ({ page }) => {
+  await page.goto("/evidence");
+  const section = page.getByRole("region", { name: "Prove a skill your jobs ask for" });
+  await expect(section).toContainText("Kafka: 3 matching jobs name it, proof now mentioned.");
+  await section.getByRole("button", { name: "Answer questions about Kafka" }).click();
+  const form = section.getByRole("form", { name: "Questions about Kafka" });
+  await form.getByLabel("What did you build or change with Kafka?").fill("A payments stream.");
+  await form.getByLabel("Which tools did you use, and how?").fill("Kafka Streams for joins.");
+  await form
+    .getByLabel("What changed after? Give a number only if you know it.")
+    .fill("Fewer late payments.");
+  await expectNoSeriousAccessibilityProblems(page);
+  await form.getByRole("button", { name: "Save as a draft" }).click();
+  await expect(section).toContainText("Saved a draft about Kafka.");
+  const drafts = page.getByRole("region", { name: "1 draft waits for your OK" });
+  await expect(drafts).toContainText("A payments stream.");
+  await expectNoSeriousAccessibilityProblems(page);
+});
