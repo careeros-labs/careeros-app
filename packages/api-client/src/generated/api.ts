@@ -5680,6 +5680,60 @@ export interface SourceUpdateIn {
   tier?: SourceUpdateInTier;
 }
 
+export type StartCheckStepOutKey = typeof StartCheckStepOutKey[keyof typeof StartCheckStepOutKey];
+
+
+export const StartCheckStepOutKey = {
+  background_check: 'background_check',
+  work_order: 'work_order',
+  equipment: 'equipment',
+  start_confirmed: 'start_confirmed',
+} as const;
+
+export interface StartCheckStepOut {
+  /** When the person ticked it; null when not done */
+  done_at: string | null;
+  key: StartCheckStepOutKey;
+  /** The screen that does it, an in-app path */
+  path: string;
+  /** Not done, and nothing was ticked on this contract for 5 days since the accept or the last tick */
+  quiet: boolean;
+  title: string;
+  /** One plain line: why this step matters */
+  why: string;
+}
+
+export interface WarmContactOut {
+  /** non_solicitation: the end client; a vendor agreement may forbid going around the vendor to it, so it is always listed last */
+  caution?: 'non_solicitation' | null;
+  firm: string;
+  last_contact: string | null;
+  /** A person, when one is known; null for a firm only */
+  name: string | null;
+  /** For example "RTR signed 3 Mar 2026 for Example Bank" */
+  why: string;
+}
+
+export interface StartCheckOut {
+  /** On, the contract is running, no timesheet is approved yet, the start date is at most 14 days ago and the end date has not passed */
+  active: boolean;
+  contract_id: string;
+  /** The person's switch; off hides the whole check */
+  on: boolean;
+  /** Empty when not active */
+  steps: StartCheckStepOut[];
+  /** At most 3 vendors who answered most recently, not this contract's own vendor or client; empty when not active. Nothing is ever sent to them. */
+  vendors: WarmContactOut[];
+}
+
+export interface StartCheckSwitchIn {
+  on: boolean;
+}
+
+export interface StartCheckSwitchOut {
+  on: boolean;
+}
+
 export type StatusClockKind = typeof StatusClockKind[keyof typeof StatusClockKind];
 
 
@@ -6449,17 +6503,6 @@ export interface VersionOut {
 export interface VersionListOut {
   items: VersionOut[];
   next_cursor: string | null;
-}
-
-export interface WarmContactOut {
-  /** non_solicitation: the end client; a vendor agreement may forbid going around the vendor to it, so it is always listed last */
-  caution?: 'non_solicitation' | null;
-  firm: string;
-  last_contact: string | null;
-  /** A person, when one is known; null for a firm only */
-  name: string | null;
-  /** For example "RTR signed 3 Mar 2026 for Example Bank" */
-  why: string;
 }
 
 export interface WarmContactsOut {
@@ -13064,6 +13107,84 @@ export function useListContracts<TData = Awaited<ReturnType<typeof listContracts
 
 
 
+export const getPutStartCheckSwitchUrl = () => {
+
+
+
+
+  return `/api/v1/contracts/start-check`
+}
+
+/**
+ * Your one switch for the start check on every contract. On by default; off hides the
+ * checklist, the quiet marks and the vendors to keep warm.
+ * @summary Put Start Check Switch
+ */
+export const putStartCheckSwitch = async (startCheckSwitchIn: StartCheckSwitchIn, options?: Parameters<typeof apiFetch>[1]): Promise<StartCheckSwitchOut> => {
+
+  return apiFetch<StartCheckSwitchOut>(getPutStartCheckSwitchUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(startCheckSwitchIn)
+  }
+);}
+
+
+
+
+
+export const getPutStartCheckSwitchMutationKey = () => ['putStartCheckSwitch'] as const;
+
+export const getPutStartCheckSwitchMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putStartCheckSwitch>>, TError,PutStartCheckSwitchMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof putStartCheckSwitch>>, TError,PutStartCheckSwitchMutationVariables, TContext> => {
+
+const mutationKey = getPutStartCheckSwitchMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof putStartCheckSwitch>>, PutStartCheckSwitchMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  putStartCheckSwitch(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PutStartCheckSwitchMutationResult = NonNullable<Awaited<ReturnType<typeof putStartCheckSwitch>>>
+    export type PutStartCheckSwitchMutationBody = StartCheckSwitchIn
+    export type PutStartCheckSwitchMutationError = ErrorOut
+    export type PutStartCheckSwitchMutationVariables = {data: StartCheckSwitchIn}
+
+    /**
+ * Your one switch for the start check on every contract. On by default; off hides the
+ * checklist, the quiet marks and the vendors to keep warm.
+ * @summary Put Start Check Switch
+ */
+export const usePutStartCheckSwitch = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putStartCheckSwitch>>, TError,PutStartCheckSwitchMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof putStartCheckSwitch>>,
+        TError,
+        PutStartCheckSwitchMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPutStartCheckSwitchMutationOptions(options), queryClient);
+    }
+
 export const getGetContractUrl = (contractId: string,) => {
 
 
@@ -13443,6 +13564,287 @@ export function useGetContractRunway<TData = Awaited<ReturnType<typeof getContra
 
 
 
+
+export const getGetContractStartCheckUrl = (contractId: string,) => {
+
+
+
+
+  return `/api/v1/contracts/${contractId}/start-check`
+}
+
+/**
+ * From the accept until the first approved timesheet: 4 start steps (each quiet after 5 days
+ * with no tick on this contract) and at most 3 vendors who answered most recently, to keep warm.
+ * After the first approved timesheet, for an ended contract, or with the switch off, active is
+ * false and both lists are empty. Read only: nothing is sent.
+ * @summary Get Contract Start Check
+ */
+export const getContractStartCheck = async (contractId: string, options?: Parameters<typeof apiFetch>[1]): Promise<StartCheckOut> => {
+
+  return apiFetch<StartCheckOut>(getGetContractStartCheckUrl(contractId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetContractStartCheckQueryKey = (contractId: string,) => {
+    return [
+    `/api/v1/contracts/${contractId}/start-check`
+    ] as const;
+    }
+
+
+export const getGetContractStartCheckQueryOptions = <TData = Awaited<ReturnType<typeof getContractStartCheck>>, TError = ErrorOut>(contractId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContractStartCheck>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetContractStartCheckQueryKey(contractId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getContractStartCheck>>> = ({ signal }) => getContractStartCheck(contractId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: contractId !== null && contractId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getContractStartCheck>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetContractStartCheckQueryResult = NonNullable<Awaited<ReturnType<typeof getContractStartCheck>>>
+export type GetContractStartCheckQueryError = ErrorOut
+
+
+/**
+ * From the accept until the first approved timesheet: 4 start steps (each quiet after 5 days
+ * with no tick on this contract) and at most 3 vendors who answered most recently, to keep warm.
+ * After the first approved timesheet, for an ended contract, or with the switch off, active is
+ * false and both lists are empty. Read only: nothing is sent.
+ * @summary Get Contract Start Check
+ */
+export function useGetContractStartCheck<TData = Awaited<ReturnType<typeof getContractStartCheck>>, TError = ErrorOut>(
+ contractId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContractStartCheck>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getContractStartCheck>>,
+          TError,
+          Awaited<ReturnType<typeof getContractStartCheck>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * From the accept until the first approved timesheet: 4 start steps (each quiet after 5 days
+ * with no tick on this contract) and at most 3 vendors who answered most recently, to keep warm.
+ * After the first approved timesheet, for an ended contract, or with the switch off, active is
+ * false and both lists are empty. Read only: nothing is sent.
+ * @summary Get Contract Start Check
+ */
+export function useGetContractStartCheck<TData = Awaited<ReturnType<typeof getContractStartCheck>>, TError = ErrorOut>(
+ contractId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContractStartCheck>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getContractStartCheck>>,
+          TError,
+          Awaited<ReturnType<typeof getContractStartCheck>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * From the accept until the first approved timesheet: 4 start steps (each quiet after 5 days
+ * with no tick on this contract) and at most 3 vendors who answered most recently, to keep warm.
+ * After the first approved timesheet, for an ended contract, or with the switch off, active is
+ * false and both lists are empty. Read only: nothing is sent.
+ * @summary Get Contract Start Check
+ */
+export function useGetContractStartCheck<TData = Awaited<ReturnType<typeof getContractStartCheck>>, TError = ErrorOut>(
+ contractId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContractStartCheck>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * From the accept until the first approved timesheet: 4 start steps (each quiet after 5 days
+ * with no tick on this contract) and at most 3 vendors who answered most recently, to keep warm.
+ * After the first approved timesheet, for an ended contract, or with the switch off, active is
+ * false and both lists are empty. Read only: nothing is sent.
+ * @summary Get Contract Start Check
+ */
+export function useGetContractStartCheck<TData = Awaited<ReturnType<typeof getContractStartCheck>>, TError = ErrorOut>(
+ contractId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContractStartCheck>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetContractStartCheckQueryOptions(contractId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUntickContractStartStepUrl = (contractId: string,
+    step: 'background_check' | 'work_order' | 'equipment' | 'start_confirmed',) => {
+
+
+
+
+  return `/api/v1/contracts/${contractId}/start-check/${step}`
+}
+
+/**
+ * @summary Untick Contract Start Step
+ */
+export const untickContractStartStep = async (contractId: string,
+    step: 'background_check' | 'work_order' | 'equipment' | 'start_confirmed', options?: Parameters<typeof apiFetch>[1]): Promise<StartCheckOut> => {
+
+  return apiFetch<StartCheckOut>(getUntickContractStartStepUrl(contractId,step),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getUntickContractStartStepMutationKey = () => ['untickContractStartStep'] as const;
+
+export const getUntickContractStartStepMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof untickContractStartStep>>, TError,UntickContractStartStepMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof untickContractStartStep>>, TError,UntickContractStartStepMutationVariables, TContext> => {
+
+const mutationKey = getUntickContractStartStepMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof untickContractStartStep>>, UntickContractStartStepMutationVariables> = (props) => {
+          const {contractId,step} = props ?? {};
+
+          return  untickContractStartStep(contractId,step,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UntickContractStartStepMutationResult = NonNullable<Awaited<ReturnType<typeof untickContractStartStep>>>
+
+    export type UntickContractStartStepMutationError = ErrorOut
+    export type UntickContractStartStepMutationVariables = {contractId: string;step: 'background_check' | 'work_order' | 'equipment' | 'start_confirmed'}
+
+    /** @summary Untick Contract Start Step */
+export const useUntickContractStartStep = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof untickContractStartStep>>, TError,UntickContractStartStepMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof untickContractStartStep>>,
+        TError,
+        UntickContractStartStepMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUntickContractStartStepMutationOptions(options), queryClient);
+    }
+
+export const getTickContractStartStepUrl = (contractId: string,
+    step: 'background_check' | 'work_order' | 'equipment' | 'start_confirmed',) => {
+
+
+
+
+  return `/api/v1/contracts/${contractId}/start-check/${step}`
+}
+
+/**
+ * Tick one step; a second tick keeps the first time.
+ * @summary Tick Contract Start Step
+ */
+export const tickContractStartStep = async (contractId: string,
+    step: 'background_check' | 'work_order' | 'equipment' | 'start_confirmed', options?: Parameters<typeof apiFetch>[1]): Promise<StartCheckOut> => {
+
+  return apiFetch<StartCheckOut>(getTickContractStartStepUrl(contractId,step),
+  {
+    ...options,
+    method: 'PUT'
+
+
+  }
+);}
+
+
+
+
+
+export const getTickContractStartStepMutationKey = () => ['tickContractStartStep'] as const;
+
+export const getTickContractStartStepMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof tickContractStartStep>>, TError,TickContractStartStepMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof tickContractStartStep>>, TError,TickContractStartStepMutationVariables, TContext> => {
+
+const mutationKey = getTickContractStartStepMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof tickContractStartStep>>, TickContractStartStepMutationVariables> = (props) => {
+          const {contractId,step} = props ?? {};
+
+          return  tickContractStartStep(contractId,step,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type TickContractStartStepMutationResult = NonNullable<Awaited<ReturnType<typeof tickContractStartStep>>>
+
+    export type TickContractStartStepMutationError = ErrorOut
+    export type TickContractStartStepMutationVariables = {contractId: string;step: 'background_check' | 'work_order' | 'equipment' | 'start_confirmed'}
+
+    /**
+ * Tick one step; a second tick keeps the first time.
+ * @summary Tick Contract Start Step
+ */
+export const useTickContractStartStep = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof tickContractStartStep>>, TError,TickContractStartStepMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof tickContractStartStep>>,
+        TError,
+        TickContractStartStepMutationVariables,
+        TContext
+      > => {
+      return useMutation(getTickContractStartStepMutationOptions(options), queryClient);
+    }
 
 export const getGetContractTermsUrl = (contractId: string,) => {
 
