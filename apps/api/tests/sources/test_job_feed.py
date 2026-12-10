@@ -4,6 +4,7 @@ never a crash, and reading it never takes more than linear time. Fictional site 
 import contextlib
 import time
 from datetime import UTC, datetime
+from typing import Any
 from uuid import uuid7
 
 import httpx2
@@ -116,12 +117,29 @@ def test_c2_a_hostile_feed_is_read_in_linear_time(body: bytes) -> None:
     assert time.process_time() - started < 0.5
 
 
+def items(count: int) -> bytes:
+    return rss(
+        *(f"<item><title>Job {n}</title><link>{SITE}/jobs/{n}</link></item>" for n in range(count))
+    )
+
+
 def test_c2_items_past_the_cap_wait() -> None:
-    many = [
-        f"<item><title>Job {n}</title><link>{SITE}/jobs/{n}</link></item>"
-        for n in range(feeds.MAX_ITEMS + 10)
-    ]
-    assert len(feeds.parse(rss(*many), FEED)) == feeds.MAX_ITEMS
+    assert len(feeds.parse(items(feeds.MAX_ITEMS + 10), FEED)) == feeds.MAX_ITEMS
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(("count", "complete"), [(3, True), (feeds.MAX_ITEMS + 1, False)])
+async def test_c2_a_feed_cut_at_the_cap_is_an_incomplete_read(count: int, complete: bool) -> None:
+    """Jobs past the cap were not read, so they must not be taken as closed."""
+
+    async def fetch(method: str, url: str, body: dict[str, Any] | None) -> bytes:
+        assert (method, url) == ("GET", FEED)
+        return items(count)
+
+    paged = feeds.READER.paged
+    assert paged is not None
+    got = await paged(fetch, FEED, frozenset(), datetime(2027, 1, 10, tzinfo=UTC))
+    assert (len(got.postings), got.complete) == (min(count, feeds.MAX_ITEMS), complete)
 
 
 @pytest.mark.parametrize(

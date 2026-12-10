@@ -10,7 +10,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useId, useState } from "react";
 
 import { PrimaryButton, SecondaryButton } from "../../components/button";
-import { serverReason } from "../money/words";
+import { serverReason } from "../../lib/server-reason";
 import { explanations } from "./explanations";
 
 function useReload() {
