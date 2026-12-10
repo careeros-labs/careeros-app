@@ -96,13 +96,17 @@ def _all_rules(m: Message) -> None:
 
 
 def _timed(m: Message) -> float:
-    """The slowest of the rules on this mail, in seconds."""
+    """The slowest of the rules on this mail, in seconds: each rule's best of 3 CPU-time runs,
+    so a busy CI runner does not fail it, while catastrophic backtracking (seconds every run)
+    still does."""
     slowest = 0.0
     for rule in RULES:
-        # CPU time, not wall time: a busy machine must not fail this; slow backtracking still does.
-        start = time.process_time()
-        rule(m)
-        slowest = max(slowest, time.process_time() - start)
+        best = float("inf")
+        for _ in range(3):
+            start = time.process_time()
+            rule(m)
+            best = min(best, time.process_time() - start)
+        slowest = max(slowest, best)
     return slowest
 
 
