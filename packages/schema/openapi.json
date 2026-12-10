@@ -10342,6 +10342,42 @@
         "title": "ResumeOut",
         "type": "object"
       },
+      "ResumeWarning": {
+        "description": "Something in the person's own files a recruiter may read as dishonest. Only a warning.",
+        "properties": {
+          "kind": {
+            "enum": [
+              "hidden_text",
+              "dates_differ"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "resume_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resume Id"
+          }
+        },
+        "required": [
+          "kind",
+          "resume_id",
+          "message"
+        ],
+        "title": "ResumeWarning",
+        "type": "object"
+      },
       "RoundClashOut": {
         "description": "Another round of the same person whose time overlaps this one (any application).",
         "properties": {
@@ -29632,6 +29668,110 @@
           }
         },
         "summary": "Upload Resume",
+        "tags": [
+          "profile"
+        ]
+      }
+    },
+    "/api/v1/resumes/warnings": {
+      "get": {
+        "description": "Hidden text in the person's newest upload, and dates in it that differ from their approved\nversions. Only warnings: nothing is changed or blocked; a fixed upload clears them.",
+        "operationId": "listResumeWarnings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ResumeWarning"
+                  },
+                  "title": "Response Listresumewarnings",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "List Resume Warnings",
         "tags": [
           "profile"
         ]

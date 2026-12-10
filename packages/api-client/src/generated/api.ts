@@ -3583,6 +3583,23 @@ export interface ResumeOut {
   size_bytes: number;
 }
 
+export type ResumeWarningKind = typeof ResumeWarningKind[keyof typeof ResumeWarningKind];
+
+
+export const ResumeWarningKind = {
+  hidden_text: 'hidden_text',
+  dates_differ: 'dates_differ',
+} as const;
+
+/**
+ * Something in the person's own files a recruiter may read as dishonest. Only a warning.
+ */
+export interface ResumeWarning {
+  kind: ResumeWarningKind;
+  message: string;
+  resume_id: string | null;
+}
+
 export type RoundInFormat = typeof RoundInFormat[keyof typeof RoundInFormat] | null;
 
 
@@ -19635,6 +19652,125 @@ export const useUploadResume = <TError = ErrorOut,
       > => {
       return useMutation(getUploadResumeMutationOptions(options), queryClient);
     }
+
+export const getListResumeWarningsUrl = () => {
+
+
+
+
+  return `/api/v1/resumes/warnings`
+}
+
+/**
+ * Hidden text in the person's newest upload, and dates in it that differ from their approved
+ * versions. Only warnings: nothing is changed or blocked; a fixed upload clears them.
+ * @summary List Resume Warnings
+ */
+export const listResumeWarnings = async ( options?: Parameters<typeof apiFetch>[1]): Promise<ResumeWarning[]> => {
+
+  return apiFetch<ResumeWarning[]>(getListResumeWarningsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListResumeWarningsQueryKey = () => {
+    return [
+    `/api/v1/resumes/warnings`
+    ] as const;
+    }
+
+
+export const getListResumeWarningsQueryOptions = <TData = Awaited<ReturnType<typeof listResumeWarnings>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listResumeWarnings>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListResumeWarningsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listResumeWarnings>>> = ({ signal }) => listResumeWarnings({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listResumeWarnings>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListResumeWarningsQueryResult = NonNullable<Awaited<ReturnType<typeof listResumeWarnings>>>
+export type ListResumeWarningsQueryError = ErrorOut
+
+
+/**
+ * Hidden text in the person's newest upload, and dates in it that differ from their approved
+ * versions. Only warnings: nothing is changed or blocked; a fixed upload clears them.
+ * @summary List Resume Warnings
+ */
+export function useListResumeWarnings<TData = Awaited<ReturnType<typeof listResumeWarnings>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listResumeWarnings>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listResumeWarnings>>,
+          TError,
+          Awaited<ReturnType<typeof listResumeWarnings>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Hidden text in the person's newest upload, and dates in it that differ from their approved
+ * versions. Only warnings: nothing is changed or blocked; a fixed upload clears them.
+ * @summary List Resume Warnings
+ */
+export function useListResumeWarnings<TData = Awaited<ReturnType<typeof listResumeWarnings>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listResumeWarnings>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listResumeWarnings>>,
+          TError,
+          Awaited<ReturnType<typeof listResumeWarnings>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Hidden text in the person's newest upload, and dates in it that differ from their approved
+ * versions. Only warnings: nothing is changed or blocked; a fixed upload clears them.
+ * @summary List Resume Warnings
+ */
+export function useListResumeWarnings<TData = Awaited<ReturnType<typeof listResumeWarnings>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listResumeWarnings>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Hidden text in the person's newest upload, and dates in it that differ from their approved
+ * versions. Only warnings: nothing is changed or blocked; a fixed upload clears them.
+ * @summary List Resume Warnings
+ */
+export function useListResumeWarnings<TData = Awaited<ReturnType<typeof listResumeWarnings>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listResumeWarnings>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListResumeWarningsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getGetResumeLinesUrl = (resumeId: string,) => {
 

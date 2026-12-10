@@ -24,6 +24,7 @@ MAX_UPLOAD = 10_000_000
 MAX_UNPACKED = 50_000_000  # a small DOCX that unpacks to gigabytes is refused (a "zip bomb")
 MAX_PAGES = 20  # resumes are short; a hostile PDF with thousands of pages cannot stall a worker
 PDF = "application/pdf"
+_HIDDEN_RUNS = ".//w:r[w:rPr/w:vanish[not(@w:val='0' or @w:val='false' or @w:val='off')]]"
 DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 
 
@@ -70,6 +71,9 @@ def _pdf_text(body: bytes) -> str:
 
 def _docx_text(body: bytes) -> str:
     document = docx.Document(io.BytesIO(body))
+    # Hidden (vanish) words are never resume lines: nobody sees them, so they are no evidence.
+    for run in document.element.body.xpath(_HIDDEN_RUNS):
+        run.getparent().remove(run)
     parts = [paragraph.text for paragraph in document.paragraphs]
     for table in document.tables:
         for row in table.rows:
