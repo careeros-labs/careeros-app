@@ -5,8 +5,8 @@ from fastapi import APIRouter, Depends, Request
 from careeros_api.identity import Principal, signed_in, signed_in_write
 from careeros_api.plan import service
 from careeros_api.plan.schemas import FindableIn, WeeklyPlanIn, WeeklyPlanOut
+from careeros_api.platform.clock import TimeZone
 from careeros_api.platform.errors import ErrorOut
-from careeros_api.platform.time import TimeZone
 
 router = APIRouter(
     prefix="/api/v1/plan",

@@ -6429,6 +6429,22 @@
             "title": "First Arrived At",
             "type": "string"
           },
+          "page": {
+            "anyOf": [
+              {
+                "enum": [
+                  "read",
+                  "not_readable"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An alert job's own board page: read (its text and facts are in), or not_readable (gone, blocked or not a job page; not tried again). Null until then",
+            "title": "Page"
+          },
           "vendor_names": {
             "description": "The vendors' names as their mail gave them",
             "items": {
@@ -9220,6 +9236,15 @@
             "title": "Category",
             "type": "string"
           },
+          "direction": {
+            "description": "received, or sent by the person",
+            "enum": [
+              "received",
+              "sent"
+            ],
+            "title": "Direction",
+            "type": "string"
+          },
           "document_mention": {
             "anyOf": [
               {
@@ -9233,6 +9258,7 @@
             "title": "Document Mention"
           },
           "from_address": {
+            "description": "Who sent it; for sent mail, who it went to",
             "title": "From Address",
             "type": "string"
           },
@@ -9269,6 +9295,12 @@
             "description": "Set when the mail held jobs: a vendor's requirement or a job site's alert",
             "title": "Kind"
           },
+          "last_contact_at": {
+            "description": "The newest kept mail, received or sent, with this same address",
+            "format": "date-time",
+            "title": "Last Contact At",
+            "type": "string"
+          },
           "moved": {
             "anyOf": [
               {
@@ -9293,7 +9325,7 @@
             "title": "Reason"
           },
           "received_at": {
-            "description": "When Gmail got it",
+            "description": "When Gmail got it (sent mail: when it was sent)",
             "format": "date-time",
             "title": "Received At",
             "type": "string"
@@ -9333,7 +9365,9 @@
         "required": [
           "id",
           "received_at",
+          "direction",
           "from_address",
+          "last_contact_at",
           "subject",
           "category",
           "reason",
@@ -9406,6 +9440,15 @@
             "title": "Category",
             "type": "string"
           },
+          "direction": {
+            "description": "received, or sent by the person",
+            "enum": [
+              "received",
+              "sent"
+            ],
+            "title": "Direction",
+            "type": "string"
+          },
           "document_mention": {
             "anyOf": [
               {
@@ -9419,6 +9462,7 @@
             "title": "Document Mention"
           },
           "from_address": {
+            "description": "Who sent it; for sent mail, who it went to",
             "title": "From Address",
             "type": "string"
           },
@@ -9442,6 +9486,12 @@
             ],
             "description": "Set when the mail held jobs: a vendor's requirement or a job site's alert",
             "title": "Kind"
+          },
+          "last_contact_at": {
+            "description": "The newest kept mail, received or sent, with this same address",
+            "format": "date-time",
+            "title": "Last Contact At",
+            "type": "string"
           },
           "moved": {
             "anyOf": [
@@ -9467,7 +9517,7 @@
             "title": "Reason"
           },
           "received_at": {
-            "description": "When Gmail got it",
+            "description": "When Gmail got it (sent mail: when it was sent)",
             "format": "date-time",
             "title": "Received At",
             "type": "string"
@@ -9507,7 +9557,9 @@
         "required": [
           "id",
           "received_at",
+          "direction",
           "from_address",
+          "last_contact_at",
           "subject",
           "category",
           "reason",
@@ -9580,9 +9632,30 @@
         "title": "MailMoveOut",
         "type": "object"
       },
+      "MailOlderOut": {
+        "description": "Reading the last 12 months of mail, a few hundred mails a run.",
+        "properties": {
+          "read": {
+            "description": "Mails of the 12-month listing looked at so far",
+            "title": "Read",
+            "type": "integer"
+          },
+          "total": {
+            "description": "Mails in the 12-month listing (at most the newest 20,000)",
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "read",
+          "total"
+        ],
+        "title": "MailOlderOut",
+        "type": "object"
+      },
       "MailPauseIn": {
         "additionalProperties": false,
-        "description": "Either or both; a field left out stays as it is.",
+        "description": "Change what is given; leave the rest out.",
         "properties": {
           "auto_move": {
             "anyOf": [
@@ -9595,6 +9668,23 @@
             ],
             "description": "Move stages automatically when sure: needs no mailbox to change",
             "title": "Auto Move"
+          },
+          "keep_mail": {
+            "anyOf": [
+              {
+                "enum": [
+                  "until_deleted",
+                  "90_days",
+                  "1_year"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How long kept job mail stays",
+            "title": "Keep Mail"
           },
           "paused": {
             "anyOf": [
@@ -9709,6 +9799,16 @@
           "counts": {
             "$ref": "#/components/schemas/MailCountsOut"
           },
+          "keep_mail": {
+            "description": "How long kept job mail stays: until the person deletes it (default), or 90 days or 1 year after CareerOS stored it",
+            "enum": [
+              "until_deleted",
+              "90_days",
+              "1_year"
+            ],
+            "title": "Keep Mail",
+            "type": "string"
+          },
           "last_run": {
             "anyOf": [
               {
@@ -9737,6 +9837,17 @@
             "title": "Needs Reconnect",
             "type": "boolean"
           },
+          "older_mail": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MailOlderOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set while older mail is still being read; null when there is none left"
+          },
           "paused": {
             "description": "The person paused mail reading; nothing is read until resumed",
             "title": "Paused",
@@ -9753,6 +9864,11 @@
               }
             ],
             "title": "Provider"
+          },
+          "reading_broken": {
+            "description": "skip_streak reached the alert threshold: some job mail is not being read",
+            "title": "Reading Broken",
+            "type": "boolean"
           },
           "rejections_to_confirm": {
             "description": "How many more rejection suggestions the person must confirm before a rejection moves on its own (0 when done); undoing an automatic rejection or dismissing a rejection suggestion starts again",
@@ -9771,6 +9887,11 @@
             },
             "title": "Scopes",
             "type": "array"
+          },
+          "skip_streak": {
+            "description": "How many reads in a row left out a mail they could not read; 0 after a clean read",
+            "title": "Skip Streak",
+            "type": "integer"
           },
           "unknown_share": {
             "anyOf": [
@@ -9797,10 +9918,14 @@
           "last_sync_at",
           "needs_reconnect",
           "paused",
+          "keep_mail",
+          "older_mail",
           "auto_move",
           "rejections_to_confirm",
           "rejections_warmup_total",
           "last_run",
+          "skip_streak",
+          "reading_broken",
           "counts",
           "unknown_share",
           "accuracy"
@@ -9809,7 +9934,7 @@
         "type": "object"
       },
       "MailSuggestionOut": {
-        "description": "What a mail suggests; nothing happens until the person confirms it.\nstage: move `application` to proposed_stage. round: add `interview` to the mail's\napplication. link: this mail may be about `application` (two or more matched).",
+        "description": "What a mail suggests; nothing happens until the person confirms it.\nstage: move `application` to proposed_stage (applied: the person wrote about a job they had\nonly saved). round: add `interview` to the mail's\napplication. link: this mail may be about `application` (two or more matched).",
         "properties": {
           "application": {
             "anyOf": [
@@ -10072,6 +10197,17 @@
             "title": "Role",
             "type": "string"
           },
+          "timezone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timezone"
+          },
           "workspace_id": {
             "format": "uuid",
             "title": "Workspace Id",
@@ -10085,9 +10221,33 @@
           "role",
           "workspace_id",
           "flags",
-          "needs_acceptance"
+          "needs_acceptance",
+          "timezone"
         ],
         "title": "MeOut",
+        "type": "object"
+      },
+      "MeUpdateIn": {
+        "additionalProperties": false,
+        "description": "Only the time zone for now; null clears it.",
+        "properties": {
+          "timezone": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timezone"
+          }
+        },
+        "required": [
+          "timezone"
+        ],
+        "title": "MeUpdateIn",
         "type": "object"
       },
       "Metric": {
@@ -34292,7 +34452,7 @@
         ]
       },
       "patch": {
-        "description": "Pause or resume mail reading, and turn moving stages by mail on or off (cookie + CSRF).\nPaused: no syncs, and Sync now answers 409 mail_paused. Pausing without a mailbox is 409\nmail_not_connected.",
+        "description": "Pause or resume mail reading, say how long kept job mail stays, and turn moving stages by\nmail on or off (cookie + CSRF). Paused: no syncs, and Sync now answers 409 mail_paused.\nkeep_mail 90_days or 1_year deletes kept mail that long after CareerOS stored it;\nuntil_deleted (the default) never deletes it. Pausing or keep_mail without a mailbox is 409\nmail_not_connected.",
         "operationId": "updateMail",
         "requestBody": {
           "content": {
@@ -35520,6 +35680,84 @@
           }
         },
         "summary": "Get Me",
+        "tags": [
+          "identity"
+        ]
+      },
+      "patch": {
+        "description": "Saves the person's time zone (an IANA name such as \"America/Chicago\"; null clears it).\n422 validation_failed for anything else, such as \"UTC+5\" or \"CST\".",
+        "operationId": "updateMe",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MeUpdateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Update Me",
         "tags": [
           "identity"
         ]
