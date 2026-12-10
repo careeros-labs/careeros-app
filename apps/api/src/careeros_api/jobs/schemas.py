@@ -211,10 +211,21 @@ class FitReason(BaseModel):
     text: str
 
 
+class FitPartOut(BaseModel):
+    """One part's share of the score: points earned of its max. Points add up to the score and
+    maxes to 100; "cap" is the points a blocker took away (below 0, max 0)."""
+
+    name: Literal[FitFact, "cap"]
+    points: int
+    max: int
+    status: Literal["match", "miss", "check"]
+
+
 class FitOut(BaseModel):
     score: int
     label: Literal["excellent", "good", "fair", "low"]
     reasons: list[FitReason]
+    parts: list[FitPartOut] = []
 
 
 class OpenToYouOut(BaseModel):

@@ -816,6 +816,41 @@ export const FitOutLabel = {
   low: 'low',
 } as const;
 
+export type FitPartOutName = typeof FitPartOutName[keyof typeof FitPartOutName];
+
+
+export const FitPartOutName = {
+  title: 'title',
+  skills: 'skills',
+  employment_type: 'employment_type',
+  tax_terms: 'tax_terms',
+  workplace: 'workplace',
+  pay: 'pay',
+  eligibility: 'eligibility',
+  level: 'level',
+  cap: 'cap',
+} as const;
+
+export type FitPartOutStatus = typeof FitPartOutStatus[keyof typeof FitPartOutStatus];
+
+
+export const FitPartOutStatus = {
+  match: 'match',
+  miss: 'miss',
+  check: 'check',
+} as const;
+
+/**
+ * One part's share of the score: points earned of its max. Points add up to the score and
+ * maxes to 100; "cap" is the points a blocker took away (below 0, max 0).
+ */
+export interface FitPartOut {
+  max: number;
+  name: FitPartOutName;
+  points: number;
+  status: FitPartOutStatus;
+}
+
 export type FitReasonFact = typeof FitReasonFact[keyof typeof FitReasonFact];
 
 
@@ -847,6 +882,7 @@ export interface FitReason {
 
 export interface FitOut {
   label: FitOutLabel;
+  parts?: FitPartOut[];
   reasons: FitReason[];
   score: number;
 }
