@@ -33627,7 +33627,7 @@
         ]
       },
       "patch": {
-        "description": "Pause or resume mail reading, say how long kept job mail stays, turn drafts to Gmail,\nautomatic simple replies or moving stages by mail on or off (cookie + CSRF). Paused: no syncs, no automatic reply is\nsent, and Sync now answers 409 mail_paused. keep_mail 90_days or 1_year deletes kept mail that\nlong after CareerOS stored it; until_deleted (the default) never deletes it. 409\nmail_not_connected without a mailbox; 403 not_allowed for automatic replies off the founders\nlist (turning them all off always works).",
+        "description": "Pause or resume mail reading, say how long kept job mail stays, turn drafts to Gmail,\nautomatic simple replies or moving stages by mail on or off (cookie + CSRF). Paused: no\nsyncs, no automatic reply is sent, and Sync now answers 409 mail_paused. keep_mail 90_days or\n1_year deletes kept mail that long after CareerOS stored it; until_deleted (the default) never\ndeletes it. 409 mail_not_connected without a mailbox; 403 not_allowed for automatic replies\noff the founders list (turning them all off always works).",
         "operationId": "updateMail",
         "requestBody": {
           "content": {

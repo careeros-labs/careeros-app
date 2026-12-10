@@ -19979,11 +19979,11 @@ export const getUpdateMailUrl = () => {
 
 /**
  * Pause or resume mail reading, say how long kept job mail stays, turn drafts to Gmail,
- * automatic simple replies or moving stages by mail on or off (cookie + CSRF). Paused: no syncs, no automatic reply is
- * sent, and Sync now answers 409 mail_paused. keep_mail 90_days or 1_year deletes kept mail that
- * long after CareerOS stored it; until_deleted (the default) never deletes it. 409
- * mail_not_connected without a mailbox; 403 not_allowed for automatic replies off the founders
- * list (turning them all off always works).
+ * automatic simple replies or moving stages by mail on or off (cookie + CSRF). Paused: no
+ * syncs, no automatic reply is sent, and Sync now answers 409 mail_paused. keep_mail 90_days or
+ * 1_year deletes kept mail that long after CareerOS stored it; until_deleted (the default) never
+ * deletes it. 409 mail_not_connected without a mailbox; 403 not_allowed for automatic replies
+ * off the founders list (turning them all off always works).
  * @summary Update Mail
  */
 export const updateMail = async (mailPauseIn: MailPauseIn, options?: Parameters<typeof apiFetch>[1]): Promise<MailStatusOut> => {
@@ -20037,11 +20037,11 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     /**
  * Pause or resume mail reading, say how long kept job mail stays, turn drafts to Gmail,
- * automatic simple replies or moving stages by mail on or off (cookie + CSRF). Paused: no syncs, no automatic reply is
- * sent, and Sync now answers 409 mail_paused. keep_mail 90_days or 1_year deletes kept mail that
- * long after CareerOS stored it; until_deleted (the default) never deletes it. 409
- * mail_not_connected without a mailbox; 403 not_allowed for automatic replies off the founders
- * list (turning them all off always works).
+ * automatic simple replies or moving stages by mail on or off (cookie + CSRF). Paused: no
+ * syncs, no automatic reply is sent, and Sync now answers 409 mail_paused. keep_mail 90_days or
+ * 1_year deletes kept mail that long after CareerOS stored it; until_deleted (the default) never
+ * deletes it. 409 mail_not_connected without a mailbox; 403 not_allowed for automatic replies
+ * off the founders list (turning them all off always works).
  * @summary Update Mail
  */
 export const useUpdateMail = <TError = ErrorOut | HTTPValidationError,
