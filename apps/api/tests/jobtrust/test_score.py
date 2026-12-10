@@ -41,7 +41,7 @@ def test_co_trust_01_each_input_adds_its_own_points() -> None:
         NOTHING,
         posting_levels=[],
         mails=[Mail(arrived_at=DEC3, flags=())],
-        vendor=(1, 1),
+        vendor=(1, 1, "apex.example"),
         h1b_filings=42,
         h1b_source="US Department of Labor, LCA disclosure data, FY2025",
     )
@@ -86,7 +86,7 @@ def test_co_trust_01_every_input_names_its_source() -> None:
         NOTHING,
         posting_levels=["check"],
         mails=[Mail(arrived_at=DEC3, flags=("reply_to_differs",))],
-        vendor=(2, 1),
+        vendor=(2, 1, "apex.example"),
         h1b_filings=7,
         h1b_source="US Department of Labor, LCA disclosure data, FY2025",
     )

@@ -46,7 +46,7 @@ class Mail:
 class Facts:
     posting_levels: list[str] | None  # the posting's warning signs ("high"/"check"); None: unread
     mails: list[Mail]  # the job mail(s) that made this job; empty for a public job
-    vendor: tuple[int, int] | None  # your RTRs and answered submissions with the sending vendor
+    vendor: tuple[int, int, str] | None  # your RTRs, answers, and the domain that proves it
     h1b_filings: int | None  # the employer's H-1B filings in the newest loaded year
     h1b_source: str | None
 
@@ -114,21 +114,25 @@ def _sender(mails: list[Mail]) -> TrustScoreInputOut:
     )
 
 
-def _history(vendor: tuple[int, int] | None) -> TrustScoreInputOut:
+def _history(vendor: tuple[int, int, str] | None) -> TrustScoreInputOut:
     label = "Your history with the vendor"
-    if not vendor or not any(vendor):
+    if not vendor or not any(vendor[:2]):
         return _unknown(
             "your_history",
             label,
-            "No RTRs or answered submissions with this vendor in your records.",
+            "No earlier mail from this vendor's domain in your RTRs and submissions.",
         )
-    rtrs, answers = vendor
+    rtrs, answers, domain = vendor
     return TrustScoreInputOut(
         code="your_history",
         label=label,
         known=True,
-        value=f"{_n(rtrs, 'RTR')} given, {_n(answers, 'answered submission')}",
-        source="Your own RTRs and submissions with the vendor named like the sender's domain.",
+        value=(
+            f"Matched by mail from {domain} (seen in your earlier submissions): "
+            f"{_n(rtrs, 'RTR')} given, {_n(answers, 'answered submission')}"
+        ),
+        source="Your own RTRs and submissions; the sender's domain must equal one you got mail from"
+        " before.",
         points=KNOWN_VENDOR,
     )
 

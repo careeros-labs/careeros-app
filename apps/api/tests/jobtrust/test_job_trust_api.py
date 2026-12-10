@@ -2,6 +2,7 @@
 public filings; another person's private job is a 404."""
 
 from datetime import UTC, datetime
+from typing import Any
 from uuid import UUID, uuid7
 
 import psycopg
@@ -49,9 +50,11 @@ def mail_for(admin_db: str, who: Person, job_id: str, email: str, flags: list[st
         )
 
 
-async def test_co_trust_01_a_mail_job_shows_every_input_with_its_source(
-    ingest_pool: AsyncConnectionPool, admin_db: str
-) -> None:
+async def trust_of_mail_job(
+    ingest_pool: AsyncConnectionPool, admin_db: str, past_from: str, now_from: str
+) -> tuple[Any, str]:
+    """The trust of a Java job whose mail came from `now_from`, for a person who gave a vendor an
+    RTR on an Analyst job whose mail came from `past_from`. Returns the response and the marker."""
     email, ravi = fresh(admin_db, "Ravi")
     vendor = unique("Apex Staffing")
     marker = await seed(ingest_pool, java_text="Pay the $60 training fee to start.")
@@ -59,16 +62,13 @@ async def test_co_trust_01_a_mail_job_shows_every_input_with_its_source(
     try:
         with signed_in_client(email) as client:
             found = client.get("/api/v1/jobs/search", params={"q": marker}).json()["items"]
-            job = next(j for j in found if j["title"].startswith("Java"))
-            mail_for(
-                admin_db,
-                ravi,
-                job["id"],
-                f"priya@{vendor.lower().replace(' ', '')}.example",
-                ["lookalike_domain", "reply_to_differs"],
-            )
-            log_rtr(client, vendor=vendor, title="Java Developer", job_id=job["id"])
-            got = client.get(f"/api/v1/jobs/{job['id']}/trust")
+            java = next(j for j in found if j["title"].startswith("Java"))
+            past = next(j for j in found if j["title"].startswith("Data Analyst"))
+            mail_for(admin_db, ravi, past["id"], past_from, [])
+            log_rtr(client, vendor=vendor, title="Data Analyst", job_id=past["id"])
+            flags = ["lookalike_domain", "reply_to_differs"]
+            mail_for(admin_db, ravi, java["id"], now_from, flags)
+            got = client.get(f"/api/v1/jobs/{java['id']}/trust")
     finally:
         # The mail tests count every mail_job_sources row in the shared database.
         with psycopg.connect(admin_db, autocommit=True) as conn:
@@ -76,6 +76,16 @@ async def test_co_trust_01_a_mail_job_shows_every_input_with_its_source(
                 "DELETE FROM mail_job_sources WHERE workspace_id = %s", (ravi.workspace_id,)
             )
             conn.execute("DELETE FROM mail_messages WHERE workspace_id = %s", (ravi.workspace_id,))
+    return got, marker
+
+
+async def test_co_trust_01_a_mail_job_shows_every_input_with_its_source(
+    ingest_pool: AsyncConnectionPool, admin_db: str
+) -> None:
+    name = f"apexstaffing{uuid7().hex[-8:]}"
+    got, _ = await trust_of_mail_job(
+        ingest_pool, admin_db, f"sam@{name}.example", f"priya@mail.{name}.example"
+    )
     assert got.status_code == 200, got.text
     body = got.json()
     by = {i["code"]: i for i in body["inputs"]}
@@ -87,6 +97,9 @@ async def test_co_trust_01_a_mail_job_shows_every_input_with_its_source(
     )
     assert by["sender_checks"]["source"] == "Our checks on your job mail of 3 Dec."
     assert by["your_history"]["points"] == 15
+    assert by["your_history"]["value"].startswith(
+        f"Matched by mail from {name}.example (seen in your earlier submissions)"
+    )
     assert (by["h1b_filings"]["value"], by["h1b_filings"]["points"]) == (
         "42 filings in the newest year",
         0,
@@ -98,6 +111,19 @@ async def test_co_trust_01_a_mail_job_shows_every_input_with_its_source(
         assert (by[code]["known"], by[code]["value"], by[code]["points"]) == (False, "not known", 0)
     assert body["rough_estimate"] == 50 + sum(i["points"] for i in body["inputs"])
     assert body["weights_set"] is False
+
+
+@pytest.mark.parametrize(
+    "now_from",
+    ["x@apex-staffing.net", "x@apexstafing.example", "x@apexstaffing.example.net", "x@gmail.com"],
+)
+async def test_co_trust_01_a_lookalike_domain_never_borrows_your_history(
+    ingest_pool: AsyncConnectionPool, admin_db: str, now_from: str
+) -> None:
+    got, _ = await trust_of_mail_job(ingest_pool, admin_db, "sam@apexstaffing.example", now_from)
+    history = {i["code"]: i for i in got.json()["inputs"]}["your_history"]
+    assert (history["known"], history["value"], history["points"]) == (False, "not known", 0)
+    assert history["source"].startswith("No earlier mail from this vendor's domain")
 
 
 async def test_co_trust_01_a_public_job_has_no_sender_inputs(
