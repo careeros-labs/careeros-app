@@ -2156,6 +2156,55 @@ export interface HiringEventListOut {
   items: HiringEventOut[];
 }
 
+/**
+ * A signal you noted yourself. It is never a job and never becomes one.
+ */
+export interface HiringSignalIn {
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  company: string;
+  happened_on?: string | null;
+  /** Where you read it */
+  source_url?: string | null;
+  /**
+     * One line: what happened
+     * @minLength 1
+     * @maxLength 500
+     */
+  summary: string;
+}
+
+export type HiringSignalOutKind = typeof HiringSignalOutKind[keyof typeof HiringSignalOutKind];
+
+
+export const HiringSignalOutKind = {
+  award: 'award',
+  mine: 'mine',
+} as const;
+
+export interface HiringSignalOut {
+  /** An award's value in US dollars as the source gave it; null for yours */
+  amount_usd: string | null;
+  company: string;
+  created_at: string;
+  /** The award date, or the day you gave */
+  happened_on: string | null;
+  id: string;
+  kind: HiringSignalOutKind;
+  /** The award on usaspending.gov, or your link */
+  source_url: string | null;
+  /** One line: what happened; an award's own description */
+  summary: string;
+}
+
+export interface HiringSignalListOut {
+  /** Newest first */
+  items: HiringSignalOut[];
+  next_cursor: string | null;
+}
+
 export interface ImportOut {
   /** New drafts; each needs the person's confirmation */
   made: number;
@@ -2848,6 +2897,8 @@ export interface MailStatusOut {
   provider: 'google' | null;
   /** What Google allowed; gmail.readonly = read only */
   scopes: string[];
+  /** Share of kept job mail (0 to 1) the rules could not sort (category unknown; a job site's alert is sorted by its kind and does not count); null when none is kept */
+  unknown_share: number | null;
 }
 
 export interface MatchIn {
@@ -5280,6 +5331,24 @@ export const ListRtrsStatus = {
   active: 'active',
   expired: 'expired',
   withdrawn: 'withdrawn',
+} as const;
+
+export type ListSignalsParams = {
+  kind?: ListSignalsKind;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number;
+  cursor?: string | null;
+};
+
+export type ListSignalsKind = typeof ListSignalsKind[keyof typeof ListSignalsKind] | null;
+
+
+export const ListSignalsKind = {
+  award: 'award',
+  mine: 'mine',
 } as const;
 
 export type ListTimesheetsParams = {
@@ -22024,6 +22093,284 @@ export const useDeleteSearchExclude = <TError = ErrorOut,
         TContext
       > => {
       return useMutation(getDeleteSearchExcludeMutationOptions(options), queryClient);
+    }
+
+export const getListSignalsUrl = (params?: ListSignalsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/signals?${stringifiedParams}` : `/api/v1/signals`
+}
+
+/**
+ * Signs that a company may hire soon, newest first: public US federal contract awards for IT
+ * services, and the ones you noted. Never jobs: shown apart from them, never mixed in.
+ * @summary List Signals
+ */
+export const listSignals = async (params?: ListSignalsParams, options?: Parameters<typeof apiFetch>[1]): Promise<HiringSignalListOut> => {
+
+  return apiFetch<HiringSignalListOut>(getListSignalsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListSignalsQueryKey = (params?: ListSignalsParams,) => {
+    return [
+    `/api/v1/signals`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListSignalsQueryOptions = <TData = Awaited<ReturnType<typeof listSignals>>, TError = ErrorOut>(params?: ListSignalsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSignals>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListSignalsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listSignals>>> = ({ signal }) => listSignals(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listSignals>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListSignalsQueryResult = NonNullable<Awaited<ReturnType<typeof listSignals>>>
+export type ListSignalsQueryError = ErrorOut
+
+
+/**
+ * Signs that a company may hire soon, newest first: public US federal contract awards for IT
+ * services, and the ones you noted. Never jobs: shown apart from them, never mixed in.
+ * @summary List Signals
+ */
+export function useListSignals<TData = Awaited<ReturnType<typeof listSignals>>, TError = ErrorOut>(
+ params: undefined |  ListSignalsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSignals>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSignals>>,
+          TError,
+          Awaited<ReturnType<typeof listSignals>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Signs that a company may hire soon, newest first: public US federal contract awards for IT
+ * services, and the ones you noted. Never jobs: shown apart from them, never mixed in.
+ * @summary List Signals
+ */
+export function useListSignals<TData = Awaited<ReturnType<typeof listSignals>>, TError = ErrorOut>(
+ params?: ListSignalsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSignals>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSignals>>,
+          TError,
+          Awaited<ReturnType<typeof listSignals>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Signs that a company may hire soon, newest first: public US federal contract awards for IT
+ * services, and the ones you noted. Never jobs: shown apart from them, never mixed in.
+ * @summary List Signals
+ */
+export function useListSignals<TData = Awaited<ReturnType<typeof listSignals>>, TError = ErrorOut>(
+ params?: ListSignalsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSignals>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Signs that a company may hire soon, newest first: public US federal contract awards for IT
+ * services, and the ones you noted. Never jobs: shown apart from them, never mixed in.
+ * @summary List Signals
+ */
+export function useListSignals<TData = Awaited<ReturnType<typeof listSignals>>, TError = ErrorOut>(
+ params?: ListSignalsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSignals>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListSignalsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateSignalUrl = () => {
+
+
+
+
+  return `/api/v1/signals`
+}
+
+/**
+ * Note a signal of your own (news, a talk, a funding round).
+ * @summary Create Signal
+ */
+export const createSignal = async (hiringSignalIn: HiringSignalIn, options?: Parameters<typeof apiFetch>[1]): Promise<HiringSignalOut> => {
+
+  return apiFetch<HiringSignalOut>(getCreateSignalUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(hiringSignalIn)
+  }
+);}
+
+
+
+
+
+export const getCreateSignalMutationKey = () => ['createSignal'] as const;
+
+export const getCreateSignalMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createSignal>>, TError,CreateSignalMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createSignal>>, TError,CreateSignalMutationVariables, TContext> => {
+
+const mutationKey = getCreateSignalMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createSignal>>, CreateSignalMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createSignal(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateSignalMutationResult = NonNullable<Awaited<ReturnType<typeof createSignal>>>
+    export type CreateSignalMutationBody = HiringSignalIn
+    export type CreateSignalMutationError = ErrorOut
+    export type CreateSignalMutationVariables = {data: HiringSignalIn}
+
+    /**
+ * Note a signal of your own (news, a talk, a funding round).
+ * @summary Create Signal
+ */
+export const useCreateSignal = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createSignal>>, TError,CreateSignalMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createSignal>>,
+        TError,
+        CreateSignalMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateSignalMutationOptions(options), queryClient);
+    }
+
+export const getDeleteSignalUrl = (signalId: string,) => {
+
+
+
+
+  return `/api/v1/signals/${signalId}`
+}
+
+/**
+ * Remove a signal you noted. Award signals are public and cannot be removed (404).
+ * @summary Delete Signal
+ */
+export const deleteSignal = async (signalId: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getDeleteSignalUrl(signalId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteSignalMutationKey = () => ['deleteSignal'] as const;
+
+export const getDeleteSignalMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteSignal>>, TError,DeleteSignalMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteSignal>>, TError,DeleteSignalMutationVariables, TContext> => {
+
+const mutationKey = getDeleteSignalMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteSignal>>, DeleteSignalMutationVariables> = (props) => {
+          const {signalId} = props ?? {};
+
+          return  deleteSignal(signalId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteSignalMutationResult = NonNullable<Awaited<ReturnType<typeof deleteSignal>>>
+
+    export type DeleteSignalMutationError = ErrorOut
+    export type DeleteSignalMutationVariables = {signalId: string}
+
+    /**
+ * Remove a signal you noted. Award signals are public and cannot be removed (404).
+ * @summary Delete Signal
+ */
+export const useDeleteSignal = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteSignal>>, TError,DeleteSignalMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteSignal>>,
+        TError,
+        DeleteSignalMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteSignalMutationOptions(options), queryClient);
     }
 
 export const getListSourcesUrl = () => {

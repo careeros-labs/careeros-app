@@ -43,9 +43,9 @@ class SecurityHeaders:
             f"default-src 'self'; script-src {script_src}; style-src 'self'; "
             "img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; "
             "base-uri 'none'; form-action 'self'; object-src 'none'; "
-            # Page code may not write HTML or script URLs into the DOM. When SafeHtml lands it
-            # gets one named Trusted Types policy, listed here.
-            "require-trusted-types-for 'script'; trusted-types 'none'"
+            # Page code may not write HTML or script URLs into the DOM. Named Trusted Types
+            # policies: service-worker (allows only /sw.js). SafeHtml's policy joins it here.
+            "require-trusted-types-for 'script'; trusted-types service-worker"
         )
         if env != "dev":
             csp += "; upgrade-insecure-requests"

@@ -61,6 +61,12 @@ class MailStatusOut(BaseModel):
     )
     last_run: MailRunOut | None
     counts: MailCountsOut
+    unknown_share: float | None = Field(
+        ge=0,
+        le=1,
+        description="Share of kept job mail (0 to 1) the rules could not sort (category unknown;"
+        " a job site's alert is sorted by its kind and does not count); null when none is kept",
+    )
 
 
 class InterviewProposalOut(BaseModel):

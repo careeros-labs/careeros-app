@@ -98,6 +98,7 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
         "resume_engagements": frozenset({"SELECT", "INSERT", "DELETE"}),
         "case_studies": frozenset({"SELECT", "INSERT", "DELETE"}),
         "project_briefs": frozenset({"SELECT", "INSERT", "DELETE"}),
+        "hiring_signals": frozenset({"SELECT", "INSERT", "DELETE"}),
         "search_excludes": frozenset({"SELECT", "INSERT", "DELETE"}),
         "events": frozenset({"SELECT", "INSERT", "DELETE"}),
         # Append-only: never changed or deleted by the app; rows go with the account.
