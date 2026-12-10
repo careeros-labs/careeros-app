@@ -122,5 +122,7 @@ def test_c2_a_gzip_bomb_is_cut_at_the_limit_quickly() -> None:
 
 
 def test_c2_a_broken_gzip_file_is_junk_not_a_crash() -> None:
-    assert unpack(b"\x1f\x8b" + b"not really gzip") == (b"", True)
+    # Not whole: a sitemap we could not read must never count as "read whole, no jobs",
+    # or two such reads in a row would expire every open job of the board.
+    assert unpack(b"\x1f\x8b" + b"not really gzip") == (b"", False)
     assert parse_sitemap(unpack(b"\x1f\x8b\x08\x00broken")[0], SITE) == ((), ())
