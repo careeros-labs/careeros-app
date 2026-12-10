@@ -9,11 +9,25 @@ from psycopg_pool import AsyncConnectionPool
 
 from careeros_api.identity import Principal
 from careeros_api.insights import repo
-from careeros_api.insights.schemas import MetricsOut, Rate, ResumeGroup, WeekInterviews
-from careeros_api.insights.service import MATURE, _monday, rate_of
+from careeros_api.insights.schemas import (
+    MetricsOut,
+    Rate,
+    ResumeGroup,
+    SpeedBucket,
+    VendorSpeed,
+    WeekInterviews,
+)
+from careeros_api.insights.service import MATURE, _days, _monday, rate_of
 from careeros_api.platform.db import scoped_tx
 
 Row = dict[str, Any]
+SPEED_FROM = 30  # a bucket shows its percent only from this many counted applications
+BUCKETS = (
+    ("same_day", "Same day", 0, 0),
+    ("days_1_3", "1-3 days", 1, 3),
+    ("days_4_7", "4-7 days", 4, 7),
+    ("longer", "Longer", 8, None),
+)
 NOT_RECORDED = "not recorded"
 
 
@@ -41,6 +55,7 @@ def summarize(rows: list[Row], now: datetime, days: int) -> MetricsOut:
         screen=share(sent, "screened", now),
         interviews_per_week=_interviews_per_week(sent, since, now),
         by_resume=_by_resume(sent, now),
+        vendor_reply_speed=_vendor_speed(sent, now),
     )
 
 
@@ -69,3 +84,51 @@ def _by_resume(sent: list[Row], now: datetime) -> list[ResumeGroup]:
         )
         for key, group in sorted(groups.items(), key=lambda kv: (-len(kv[1]), kv[0]))
     ]
+
+
+def _vendor_speed(sent: list[Row], now: datetime) -> list[VendorSpeed]:
+    groups: defaultdict[str, list[Row]] = defaultdict(list)
+    for row in sent:
+        if row["vendor"]:
+            groups[row["vendor"].casefold()].append(row)
+    out = []
+    for group in sorted(groups.values(), key=lambda g: (-len(g), g[0]["vendor"])):
+        waits: list[int | None] = []  # None: no reply and old enough to call it silence
+        waiting = 0
+        for r in group:
+            if r["first_reply_at"]:
+                waits.append(_days(r["sent"], r["first_reply_at"]))
+            elif r["replied"]:
+                continue  # replied at an unknown time: counted in neither
+            elif r["sent"] <= now - MATURE:
+                waits.append(None)
+            else:
+                waiting += 1
+        out.append(
+            VendorSpeed(
+                vendor=group[0]["vendor"],
+                applications=len(group),
+                buckets=[
+                    *(_bucket(waits, k, label, lo, hi) for k, label, lo, hi in BUCKETS),
+                    _bucket(waits, "no_reply", "No reply", None, None),
+                ],
+                still_waiting=waiting,
+            )
+        )
+    return out
+
+
+def _bucket(
+    waits: list[int | None], key: str, label: str, low: int | None, high: int | None
+) -> SpeedBucket:
+    """waits: days to the first reply, None for silence. low None means the silence bucket."""
+    n = sum(
+        (w is None) if low is None else (w is not None and low <= w and (high is None or w <= high))
+        for w in waits
+    )
+    return SpeedBucket(
+        key=key,  # type: ignore[arg-type]
+        label=label,
+        count=n,
+        share=n / len(waits) if len(waits) >= SPEED_FROM else None,
+    )

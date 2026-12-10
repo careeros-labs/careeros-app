@@ -1,6 +1,7 @@
 """Metric dictionary and the numbers beyond /insights. Fictional data only; every test signs in
 a new person."""
 
+from datetime import timedelta
 from typing import Any
 from uuid import UUID, uuid7
 
@@ -190,3 +191,80 @@ def test_co_met_01_a_teammates_applications_are_never_counted(admin_db: str) -> 
         body = get(client)
     assert body["applied"] == 5
     assert counts(body["positive_response"]) == (5, 5)
+
+
+def add_rtr(conn: psycopg.Connection[Any], who: tuple[UUID, UUID], vendor: str) -> None:
+    """Logs an RTR from `vendor` for the newest application's job."""
+    job = conn.execute(
+        "SELECT job_id FROM applications WHERE user_id = %s ORDER BY id DESC LIMIT 1", (who[0],)
+    ).fetchone()
+    assert job is not None
+    conn.execute(
+        "INSERT INTO rtr_records (workspace_id, user_id, idempotency_key, request_mac, job_id,"
+        " vendor, vendor_key, end_client_key, title, signed_at, expires_on)"
+        " VALUES (%s, %s, %s, '\\x00', %s, %s, %s, 'none', 'Fictional Engineer', now(),"
+        " current_date + 30)",
+        (who[1], who[0], uuid7(), job[0], vendor, vendor.casefold()),
+    )
+
+
+def seed_vendor(conn: psycopg.Connection[Any], who: tuple[UUID, UUID], vendor: str, n: int) -> None:
+    """n applications through `vendor`, sent 40 days ago: reply on day 0, 2, 5, 12, then none."""
+    delays = [0, 2, 5, 12]
+    for i in range(n):
+        path: Path = [("screening", day(delays[i]))] if i < len(delays) else []
+        add(conn, who, day(-1), [("applied", APPLY), *path])
+        add_rtr(conn, who, vendor)
+
+
+def test_co_met_07_vendor_reply_speed_buckets_are_counts_under_30(admin_db: str) -> None:
+    email = new_email()
+    with signed_in_client(email) as client:
+        with psycopg.connect(admin_db, autocommit=True) as conn:
+            who = owner(conn, email)
+            seed_vendor(conn, who, "Example Staffing", 7)
+            # A fresh application with no answer yet is still waiting, not "no reply".
+            now = APPLY + timedelta(days=39)
+            add(conn, who, now, [("applied", now)])
+            add_rtr(conn, who, "example staffing")
+            # An application with no RTR belongs to no vendor.
+            add(conn, who, day(-1), [("applied", APPLY)])
+        body = get(client)
+    [vendor] = body["vendor_reply_speed"]
+    assert vendor["vendor"] == "Example Staffing"
+    assert vendor["applications"] == 8
+    buckets = {b["key"]: b["count"] for b in vendor["buckets"]}
+    assert buckets == {"same_day": 1, "days_1_3": 1, "days_4_7": 1, "longer": 1, "no_reply": 3}
+    assert vendor["still_waiting"] == 1
+    assert all(b["share"] is None for b in vendor["buckets"])
+
+
+def test_co_met_07_percent_only_from_30_cases(admin_db: str) -> None:
+    shares = {}
+    for n in (29, 30):
+        email = new_email()
+        with signed_in_client(email) as client:
+            with psycopg.connect(admin_db, autocommit=True) as conn:
+                seed_vendor(conn, owner(conn, email), "Example Staffing", n)
+            [vendor] = get(client)["vendor_reply_speed"]
+        shares[n] = {b["key"]: b["share"] for b in vendor["buckets"]}
+    assert all(s is None for s in shares[29].values())
+    assert shares[30]["same_day"] == 1 / 30
+    assert shares[30]["no_reply"] == 26 / 30
+
+
+def test_co_met_07_a_teammates_vendor_is_never_counted(admin_db: str) -> None:
+    email = new_email()
+    with signed_in_client(email) as client:
+        with psycopg.connect(admin_db, autocommit=True) as conn:
+            who = owner(conn, email)
+            member = conn.execute(
+                "INSERT INTO users (email, name) VALUES (%s, 'Sam') RETURNING id", (new_email(),)
+            ).fetchone()
+            assert member is not None
+            conn.execute(
+                "INSERT INTO memberships (workspace_id, user_id, role) VALUES (%s, %s, 'member')",
+                (who[1], member[0]),
+            )
+            seed_vendor(conn, (member[0], who[1]), "Sam Staffing", 5)
+        assert get(client)["vendor_reply_speed"] == []

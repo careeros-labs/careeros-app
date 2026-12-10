@@ -4043,6 +4043,37 @@ export interface WeekInterviews {
   week_start: string;
 }
 
+export type SpeedBucketKey = typeof SpeedBucketKey[keyof typeof SpeedBucketKey];
+
+
+export const SpeedBucketKey = {
+  same_day: 'same_day',
+  days_1_3: 'days_1_3',
+  days_4_7: 'days_4_7',
+  longer: 'longer',
+  no_reply: 'no_reply',
+} as const;
+
+export interface SpeedBucket {
+  count: number;
+  key: SpeedBucketKey;
+  label: string;
+  /** Only from 30 counted applications; else null */
+  share: number | null;
+}
+
+/**
+ * How fast one vendor answers, by calendar days from sending to the first reply. Counts only
+ * under 30 applications. still_waiting: no reply yet and under 30 days old (not counted in the
+ * buckets). A reply with no known time is left out.
+ */
+export interface VendorSpeed {
+  applications: number;
+  buckets: SpeedBucket[];
+  still_waiting: number;
+  vendor: string;
+}
+
 /**
  * The tracker numbers beyond /insights, each named by its key in the metric dictionary.
  */
@@ -4054,6 +4085,7 @@ export interface MetricsOut {
   positive_response: Rate;
   screen: Rate;
   since: string;
+  vendor_reply_speed: VendorSpeed[];
 }
 
 export interface OAuthErrorOut {

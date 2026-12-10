@@ -10369,6 +10369,13 @@
             "format": "date-time",
             "title": "Since",
             "type": "string"
+          },
+          "vendor_reply_speed": {
+            "items": {
+              "$ref": "#/components/schemas/VendorSpeed"
+            },
+            "title": "Vendor Reply Speed",
+            "type": "array"
           }
         },
         "required": [
@@ -10378,7 +10385,8 @@
           "positive_response",
           "screen",
           "interviews_per_week",
-          "by_resume"
+          "by_resume",
+          "vendor_reply_speed"
         ],
         "title": "MetricsOut",
         "type": "object"
@@ -17322,6 +17330,49 @@
         "title": "SourcesSummary",
         "type": "object"
       },
+      "SpeedBucket": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "key": {
+            "enum": [
+              "same_day",
+              "days_1_3",
+              "days_4_7",
+              "longer",
+              "no_reply"
+            ],
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "share": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only from 30 counted applications; else null",
+            "title": "Share"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "count",
+          "share"
+        ],
+        "title": "SpeedBucket",
+        "type": "object"
+      },
       "SponsorHistoryOut": {
         "description": "The employer's H-1B wage filings, newest fiscal year first. Information with its source\nand date; never a grade and never a promise.",
         "properties": {
@@ -20192,6 +20243,38 @@
           "reply_rate"
         ],
         "title": "VendorScorecard",
+        "type": "object"
+      },
+      "VendorSpeed": {
+        "description": "How fast one vendor answers, by calendar days from sending to the first reply. Counts only\nunder 30 applications. still_waiting: no reply yet and under 30 days old (not counted in the\nbuckets). A reply with no known time is left out.",
+        "properties": {
+          "applications": {
+            "title": "Applications",
+            "type": "integer"
+          },
+          "buckets": {
+            "items": {
+              "$ref": "#/components/schemas/SpeedBucket"
+            },
+            "title": "Buckets",
+            "type": "array"
+          },
+          "still_waiting": {
+            "title": "Still Waiting",
+            "type": "integer"
+          },
+          "vendor": {
+            "title": "Vendor",
+            "type": "string"
+          }
+        },
+        "required": [
+          "vendor",
+          "applications",
+          "buckets",
+          "still_waiting"
+        ],
+        "title": "VendorSpeed",
         "type": "object"
       },
       "VendorTrust": {

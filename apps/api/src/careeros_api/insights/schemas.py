@@ -156,6 +156,24 @@ class ResumeGroup(BaseModel):
     applied_to_interview: Rate
 
 
+class SpeedBucket(BaseModel):
+    key: Literal["same_day", "days_1_3", "days_4_7", "longer", "no_reply"]
+    label: str
+    count: int
+    share: float | None = Field(description="Only from 30 counted applications; else null")
+
+
+class VendorSpeed(BaseModel):
+    """How fast one vendor answers, by calendar days from sending to the first reply. Counts only
+    under 30 applications. still_waiting: no reply yet and under 30 days old (not counted in the
+    buckets). A reply with no known time is left out."""
+
+    vendor: str
+    applications: int
+    buckets: list[SpeedBucket]
+    still_waiting: int
+
+
 class MetricsOut(BaseModel):
     """The tracker numbers beyond /insights, each named by its key in the metric dictionary."""
 
@@ -166,3 +184,4 @@ class MetricsOut(BaseModel):
     screen: Rate
     interviews_per_week: list[WeekInterviews]
     by_resume: list[ResumeGroup]
+    vendor_reply_speed: list[VendorSpeed]

@@ -31,6 +31,9 @@ SELECT a.job_id, a.stage, a.created_at, t.sent, t.first_reply_at, t.interview_at
     WHERE d.workspace_id = a.workspace_id AND d.user_id = a.user_id AND d.job_id = a.job_id
       AND d.kind = 'resume' AND d.status IN ('approved', 'sent')
     ORDER BY d.status = 'sent' DESC, coalesce(d.approved_at, d.created_at) DESC LIMIT 1) AS resume,
+  (SELECT r.vendor FROM rtr_records r
+    WHERE r.workspace_id = a.workspace_id AND r.user_id = a.user_id AND r.job_id = a.job_id
+      AND r.withdrawn_at IS NULL ORDER BY r.signed_at, r.id LIMIT 1) AS vendor,
   f.facts->'tax_terms'->'value' AS tax_terms, f.facts->'poster_kind'->>'value' AS poster_kind
 FROM applications a
 JOIN LATERAL (
