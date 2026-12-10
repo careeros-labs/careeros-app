@@ -234,7 +234,7 @@ _LEGAL_TOPIC = re.compile(
     r"|clearance|criminal|convict\w*|felon\w*|disab\w*|veteran\w*|gender|race|ethnic\w*"
     r"|hispanic|sex|birth|ssn|social security|eligib\w*|legal\w*|lawful\w*|permanent resident"
     r"|work permit|right to work|petition\w*|on your behalf|crimes?|charged|arrest\w*"
-    r"|misdemean\w*|background check\w*|pronoun\w*)\b"
+    r"|misdemean\w*|background check\w*|pronoun\w*|age|drug\w*|salary history)\b"
 )
 
 

@@ -88,6 +88,13 @@ async def test_co_prof_10_a_saved_answer_comes_back_only_on_the_same_question(
         "Have you ever been arrested?",
         "Do you consent to a background check?",
         "What are your pronouns?",
+        # ed's list: if unsure, it is legal
+        "Are you willing to take a drug test?",
+        "Have you ever been convicted of a felony?",
+        "What is your age?",
+        "What is your date of birth?",
+        "What is your salary history?",
+        "Do you need an employer to sponsor your work visa?",
     ],
 )
 def test_co_prof_10_legal_questions_are_never_learned(world: World, text: str) -> None:
