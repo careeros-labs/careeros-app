@@ -9,6 +9,8 @@ from typing import Any
 import httpx2
 import pytest
 
+from careeros_api.platform.errors import PayloadTooLargeError, UrlNotAllowedError
+from careeros_api.platform.net.fetch import OffSiteRedirectError
 from careeros_api.sources.readers import READERS, BadExtractionError, board_url, parse_board_url
 from careeros_api.sources.readers.common import BoardReadError, ReadBudgetSpentError
 
@@ -114,6 +116,28 @@ async def test_a_closed_job_page_drops_the_job_and_a_broken_one_keeps_it_textles
     assert [(job.source_job_id, job.text) for job in got.postings] == [
         ("dd44ee55ff66", ""),
         ("0011aa22bb33", ""),
+    ]
+
+
+@pytest.mark.parametrize(
+    "error", [OffSiteRedirectError(), UrlNotAllowedError(), PayloadTooLargeError(limit=5)]
+)
+async def test_one_job_page_refused_by_the_safe_fetcher_skips_only_that_job(
+    error: Exception,
+) -> None:
+    fake = FakeSite(
+        {
+            LIST: listing(),
+            f"{PAGE}aa11bb22cc33-data-engineer": error,
+            f"{PAGE}dd44ee55ff66-support-analyst": JOB_PAGE,
+            f"{PAGE}0011aa22bb33-old-role": JOB_PAGE,
+        }
+    )
+    got = await read(fake)
+    assert [(job.source_job_id, bool(job.text)) for job in got.postings] == [
+        ("aa11bb22cc33", False),
+        ("dd44ee55ff66", True),
+        ("0011aa22bb33", True),
     ]
 
 
