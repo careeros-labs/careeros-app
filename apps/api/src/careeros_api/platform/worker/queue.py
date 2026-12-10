@@ -137,6 +137,15 @@ async def sweep(conn: AsyncConnection) -> int:
     return cur.rowcount
 
 
+async def beat(conn: AsyncConnection, name: str) -> None:
+    """Says "still alive" for the worker or the scheduler, for the admin health card."""
+    await conn.execute(
+        "INSERT INTO worker_heartbeats (name, seen_at) VALUES (%s, now())"
+        " ON CONFLICT (name) DO UPDATE SET seen_at = now()",
+        (name,),
+    )
+
+
 async def lead(conn: AsyncConnection, name: str, holder: str, lease: timedelta) -> int | None:
     """Takes or renews a named lease. Returns its fencing token, or None if someone else leads."""
     cur = await conn.execute(

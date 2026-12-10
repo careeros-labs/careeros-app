@@ -129,8 +129,9 @@ async def status(pool: AsyncConnectionPool, settings: Settings, who: Principal) 
 
 
 def accuracy() -> MailAccuracyOut:
-    rows = signals.ACCURACY["categories"]
+    none = {"mails": 0, "caught": 0, "called": 0}  # no blind set yet: nothing was tested
     categories: list[MailCategory] = ["confirmation", "interview", "offer", "rejection"]
+    rows = {c: signals.ACCURACY["categories"].get(c, none) for c in categories}
     return MailAccuracyOut(
         mails=signals.ACCURACY["mails"],
         categories=[

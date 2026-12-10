@@ -3,6 +3,7 @@ import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 
 import { SecondaryButton } from "../../components/button";
 import { NoAccess, isForbidden } from "../../lib/no-access";
+import { CompareToggle } from "./compare-picker";
 import { type JobFilters, hasFilters, rateText } from "./filters";
 import { JobCard } from "./job-card";
 import { JobRow } from "./job-row";
@@ -111,23 +112,29 @@ export function JobResults({
       {view === "cards" ? (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {jobs.map((job) => (
-            <JobCard key={job.id} job={job} detailsHref={jobHref(job.id)} isNew={isNew(job)} />
+            <div key={job.id} data-list-item={job.id} className="flex flex-col gap-1">
+              <JobCard job={job} detailsHref={jobHref(job.id)} isNew={isNew(job)} />
+              <CompareToggle id={job.id} title={job.title} />
+            </div>
           ))}
         </div>
       ) : (
         <ul aria-label="Jobs" className="flex flex-col gap-2">
           {jobs.map((job) => (
-            <li key={job.id} className="flex flex-wrap items-center gap-2">
-              <div className="min-w-0 flex-1">
-                <JobRow
-                  job={job}
-                  href={jobHref(job.id)}
-                  selected={job.id === selected}
-                  onPick={onPick}
-                  isNew={isNew(job)}
-                />
+            <li key={job.id} data-list-item={job.id} className="flex flex-col gap-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="min-w-0 flex-1">
+                  <JobRow
+                    job={job}
+                    href={jobHref(job.id)}
+                    selected={job.id === selected}
+                    onPick={onPick}
+                    isNew={isNew(job)}
+                  />
+                </div>
+                <PassButton job={job} />
               </div>
-              <PassButton job={job} />
+              <CompareToggle id={job.id} title={job.title} />
             </li>
           ))}
         </ul>

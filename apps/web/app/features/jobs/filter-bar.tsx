@@ -158,6 +158,12 @@ export function FilterBar({ filters, onChange }: FilterBarProps) {
         ))}
       </Group>
       <MinPay filters={filters} onChange={onChange} />
+      <Chip
+        selected={filters.watched ?? false}
+        onClick={() => onChange({ watched: !filters.watched || undefined })}
+      >
+        Only watched
+      </Chip>
       <Group label="Job terms">
         {TERM_CHIPS.map((key) => (
           <Chip
