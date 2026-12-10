@@ -4010,6 +4010,37 @@ export interface PauseIn {
   until: string | null;
 }
 
+export type PendingActionOutStatus = typeof PendingActionOutStatus[keyof typeof PendingActionOutStatus];
+
+
+export const PendingActionOutStatus = {
+  pending: 'pending',
+  confirmed: 'confirmed',
+  rejected: 'rejected',
+  expired: 'expired',
+  undone: 'undone',
+} as const;
+
+export interface PendingActionOut {
+  created_at: string;
+  decided_at: string | null;
+  expires_at: string;
+  id: string;
+  /** What it does, e.g. save_job; new kinds may be added */
+  kind: string;
+  /** system, assistant, or assistant:/mcp:/agent:<id> */
+  proposed_by: string;
+  /** The proposer's own words: untrusted, show as a quote */
+  reason: string | null;
+  status: PendingActionOutStatus;
+  /** What will happen, in plain words, built by CareerOS */
+  summary: string;
+}
+
+export interface PendingActionListOut {
+  items: PendingActionOut[];
+}
+
 /**
  * Days. An enum (not Literal) so the query string "30" is read as the number 30.
  */
@@ -23395,6 +23426,283 @@ export const usePasteJob = <TError = ErrorOut,
         TContext
       > => {
       return useMutation(getPasteJobMutationOptions(options), queryClient);
+    }
+
+export const getListPendingActionsUrl = () => {
+
+
+
+
+  return `/api/v1/pending-actions`
+}
+
+/**
+ * Changes an assistant proposed that wait for your OK, newest first (at most 100). Each
+ * expires 24 hours after it was proposed; expired ones are left out.
+ * @summary List Pending Actions
+ */
+export const listPendingActions = async ( options?: Parameters<typeof apiFetch>[1]): Promise<PendingActionListOut> => {
+
+  return apiFetch<PendingActionListOut>(getListPendingActionsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListPendingActionsQueryKey = () => {
+    return [
+    `/api/v1/pending-actions`
+    ] as const;
+    }
+
+
+export const getListPendingActionsQueryOptions = <TData = Awaited<ReturnType<typeof listPendingActions>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPendingActions>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListPendingActionsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listPendingActions>>> = ({ signal }) => listPendingActions({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listPendingActions>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListPendingActionsQueryResult = NonNullable<Awaited<ReturnType<typeof listPendingActions>>>
+export type ListPendingActionsQueryError = ErrorOut
+
+
+/**
+ * Changes an assistant proposed that wait for your OK, newest first (at most 100). Each
+ * expires 24 hours after it was proposed; expired ones are left out.
+ * @summary List Pending Actions
+ */
+export function useListPendingActions<TData = Awaited<ReturnType<typeof listPendingActions>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPendingActions>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listPendingActions>>,
+          TError,
+          Awaited<ReturnType<typeof listPendingActions>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Changes an assistant proposed that wait for your OK, newest first (at most 100). Each
+ * expires 24 hours after it was proposed; expired ones are left out.
+ * @summary List Pending Actions
+ */
+export function useListPendingActions<TData = Awaited<ReturnType<typeof listPendingActions>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPendingActions>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listPendingActions>>,
+          TError,
+          Awaited<ReturnType<typeof listPendingActions>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Changes an assistant proposed that wait for your OK, newest first (at most 100). Each
+ * expires 24 hours after it was proposed; expired ones are left out.
+ * @summary List Pending Actions
+ */
+export function useListPendingActions<TData = Awaited<ReturnType<typeof listPendingActions>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPendingActions>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Changes an assistant proposed that wait for your OK, newest first (at most 100). Each
+ * expires 24 hours after it was proposed; expired ones are left out.
+ * @summary List Pending Actions
+ */
+export function useListPendingActions<TData = Awaited<ReturnType<typeof listPendingActions>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPendingActions>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListPendingActionsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getConfirmPendingActionUrl = (actionId: string,) => {
+
+
+
+
+  return `/api/v1/pending-actions/${actionId}/confirm`
+}
+
+/**
+ * Do it, as if you had done it yourself (cookie + CSRF + Idempotency-Key). The same key again
+ * gives the same answer with Idempotent-Replayed: true. 409 pending_action_decided (answered
+ * already), pending_action_expired, pending_action_target_gone (the job or application is gone),
+ * or conflict (the application changed since it was proposed); then nothing ran.
+ * @summary Confirm Pending Action
+ */
+export const confirmPendingAction = async (actionId: string, options?: Parameters<typeof apiFetch>[1]): Promise<PendingActionOut> => {
+
+  return apiFetch<PendingActionOut>(getConfirmPendingActionUrl(actionId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getConfirmPendingActionMutationKey = () => ['confirmPendingAction'] as const;
+
+export const getConfirmPendingActionMutationOptions = <TError = ErrorOut | HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmPendingAction>>, TError,ConfirmPendingActionMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof confirmPendingAction>>, TError,ConfirmPendingActionMutationVariables, TContext> => {
+
+const mutationKey = getConfirmPendingActionMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof confirmPendingAction>>, ConfirmPendingActionMutationVariables> = (props) => {
+          const {actionId} = props ?? {};
+
+          return  confirmPendingAction(actionId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ConfirmPendingActionMutationResult = NonNullable<Awaited<ReturnType<typeof confirmPendingAction>>>
+
+    export type ConfirmPendingActionMutationError = ErrorOut | HTTPValidationError
+    export type ConfirmPendingActionMutationVariables = {actionId: string}
+
+    /**
+ * Do it, as if you had done it yourself (cookie + CSRF + Idempotency-Key). The same key again
+ * gives the same answer with Idempotent-Replayed: true. 409 pending_action_decided (answered
+ * already), pending_action_expired, pending_action_target_gone (the job or application is gone),
+ * or conflict (the application changed since it was proposed); then nothing ran.
+ * @summary Confirm Pending Action
+ */
+export const useConfirmPendingAction = <TError = ErrorOut | HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmPendingAction>>, TError,ConfirmPendingActionMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof confirmPendingAction>>,
+        TError,
+        ConfirmPendingActionMutationVariables,
+        TContext
+      > => {
+      return useMutation(getConfirmPendingActionMutationOptions(options), queryClient);
+    }
+
+export const getRejectPendingActionUrl = (actionId: string,) => {
+
+
+
+
+  return `/api/v1/pending-actions/${actionId}/reject`
+}
+
+/**
+ * Say no (cookie + CSRF); nothing else changes. 409 when answered already or expired.
+ * @summary Reject Pending Action
+ */
+export const rejectPendingAction = async (actionId: string, options?: Parameters<typeof apiFetch>[1]): Promise<PendingActionOut> => {
+
+  return apiFetch<PendingActionOut>(getRejectPendingActionUrl(actionId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getRejectPendingActionMutationKey = () => ['rejectPendingAction'] as const;
+
+export const getRejectPendingActionMutationOptions = <TError = ErrorOut | HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof rejectPendingAction>>, TError,RejectPendingActionMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof rejectPendingAction>>, TError,RejectPendingActionMutationVariables, TContext> => {
+
+const mutationKey = getRejectPendingActionMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof rejectPendingAction>>, RejectPendingActionMutationVariables> = (props) => {
+          const {actionId} = props ?? {};
+
+          return  rejectPendingAction(actionId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RejectPendingActionMutationResult = NonNullable<Awaited<ReturnType<typeof rejectPendingAction>>>
+
+    export type RejectPendingActionMutationError = ErrorOut | HTTPValidationError
+    export type RejectPendingActionMutationVariables = {actionId: string}
+
+    /**
+ * Say no (cookie + CSRF); nothing else changes. 409 when answered already or expired.
+ * @summary Reject Pending Action
+ */
+export const useRejectPendingAction = <TError = ErrorOut | HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof rejectPendingAction>>, TError,RejectPendingActionMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof rejectPendingAction>>,
+        TError,
+        RejectPendingActionMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRejectPendingActionMutationOptions(options), queryClient);
     }
 
 export const getGetPlanUrl = (params?: GetPlanParams,) => {

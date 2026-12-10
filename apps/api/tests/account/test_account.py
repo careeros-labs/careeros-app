@@ -24,6 +24,7 @@ from psycopg_pool import AsyncConnectionPool
 from careeros_api.account import tasks
 from careeros_api.identity import Principal
 from careeros_api.mail import service as mail_service
+from careeros_api.pending_actions import PendingActionIn, propose
 from careeros_api.platform import crypto
 from careeros_api.platform.worker.runner import run_once
 from careeros_api.settings import Settings
@@ -66,6 +67,7 @@ PERSONAL = {
     "action_events": "user_id",
     "support_tickets": "user_id",
     "support_ticket_replies": "user_id",
+    "pending_actions": "user_id",
 }
 PER_WORKSPACE = {
     "workspaces": "id",
@@ -433,6 +435,11 @@ async def test_co_adm_01_after_the_grace_every_row_goes_and_the_key_is_shredded(
     with signed_in_client(email) as client:
         user_id, workspace_id = me(client)
         fill_account(client, marker)
+        job = client.get("/api/v1/jobs/search", params={"q": marker}).json()["items"][1]
+        asked = {"kind": "save_job", "target_id": job["id"], "proposed_by": "assistant"}
+        await propose(
+            app_pool, Principal(user_id, workspace_id, b""), PendingActionIn.model_validate(asked)
+        )
         client.post("/api/v1/me/export")
         assert client.delete("/api/v1/me").status_code == 202
         # Someone else with the same kinds of data, and a deletion of their own not due yet.
@@ -461,6 +468,7 @@ async def test_co_adm_01_after_the_grace_every_row_goes_and_the_key_is_shredded(
         "plans",
         "passed_jobs",
         "action_events",
+        "pending_actions",
     )
     assert all(before[table] > 0 for table in kinds)
     assert counts(admin_db, user_id, workspace_id) == {

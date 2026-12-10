@@ -394,3 +394,25 @@ class UpstreamUnavailableError(AppError):
     status = 502
     code = "upstream_unavailable"
     message = "Gmail did not answer. Try again in a minute."
+
+
+class PendingActionDecidedError(AppError):
+    """Approved or rejected already (another tab, a double click with a new key)."""
+
+    status = 409
+    code = "pending_action_decided"
+    message = "You already answered this. Reload to see the latest."
+
+
+class PendingActionExpiredError(AppError):
+    status = 409
+    code = "pending_action_expired"
+    message = "This waited more than 24 hours, so it was dropped. Ask your assistant again."
+
+
+class PendingActionTargetGoneError(AppError):
+    """The job or application it was about is gone or no longer yours; nothing ran."""
+
+    status = 409
+    code = "pending_action_target_gone"
+    message = "The job or application this was about is no longer there, so nothing was done."
