@@ -291,6 +291,7 @@ async def _tailor(
             await repo.set_progress(conn, run_id, 60, "Checking every line against your resume")
 
     edits: list[Edit] = []
+    moves: list[arrange.Move] = []
     if run["kind"] == "cover_letter":
         sentences, refused = await _write_letter(model, settings, job, lines, checking)
         stored = json.dumps(
@@ -301,9 +302,10 @@ async def _tailor(
         )
     else:
         edits, refused = await _suggest_edits(model, settings, run, job, lines, checking)
+        moves = arrange.move_edits(job["raw_text"] or "", job.get("company_name"), lines)
         stored = json.dumps(lines)
     async with task_tx(app_pool, task) as conn:
-        document_id = await _save(conn, kek, run, (stored, lines), edits, refused)
+        document_id = await _save(conn, kek, run, (stored, lines), (edits, moves), refused)
         if not await repo.end_run(conn, run_id, document_id):
             raise ConflictError  # another worker finished it first; roll this copy back
 
@@ -365,10 +367,12 @@ async def _save(
     kek: Kek,
     run: dict[str, Any],
     content: tuple[str, list[str]],
-    edits: list[Edit],
+    changes: tuple[list[Edit], list[arrange.Move]],
     refused: int,
 ) -> UUID:
-    """content: the document's lines as sealed JSON, and the resume lines the edits refer to."""
+    """content: the document's lines as sealed JSON, and the resume lines the edits refer to;
+    changes: the edits, then the moves (a move keeps its own words: before = after)."""
+    edits, moves = changes
     ws, owner = run["workspace_id"], run["user_id"]
     stored, lines = content
     is_letter = run["kind"] == "cover_letter"
@@ -411,6 +415,25 @@ async def _save(
                 "after_enc": sealed("document_changes", "after", change_id, e.text.strip()),
                 "reason_enc": sealed("document_changes", "reason", change_id, e.reason.strip()),
                 "proof_lines": e.evidence,
+                "moved_from": None,
+            }
+        )
+    for position, m in enumerate(moves[: max(0, drafting.MAX_CHANGES - len(edits))], len(edits)):
+        change_id = uuid7()
+        own = lines[m.moved_from - 1]
+        rows.append(
+            {
+                "id": change_id,
+                "workspace_id": ws,
+                "user_id": owner,
+                "document_id": document_id,
+                "position": position,
+                "line_n": m.line_n,
+                "before_enc": sealed("document_changes", "before", change_id, own),
+                "after_enc": sealed("document_changes", "after", change_id, own),
+                "reason_enc": sealed("document_changes", "reason", change_id, m.reason),
+                "proof_lines": [m.moved_from],
+                "moved_from": m.moved_from,
             }
         )
     await repo.add_changes(conn, rows)
@@ -456,6 +479,7 @@ async def _document(
                 reason=opened("document_changes", "reason", c["id"], c["reason_enc"]) or "",
                 proof=proof,
                 status=c["status"],
+                moved_from=c["moved_from"],
             )
         )
     return _out(found, _with_accepted(lines, changes), changes)
@@ -494,12 +518,18 @@ def _out(found: dict[str, Any], lines: list[DocumentLine], changes: list[ChangeO
 
 
 def _with_accepted(lines: list[str], changes: list[ChangeOut]) -> list[DocumentLine]:
-    """The resume with accepted rewrites in place and accepted additions after their line."""
+    """The resume with accepted rewrites in place, accepted additions after their line, and
+    accepted moves putting a bullet above another (each line taken out once and put back once)."""
     accepted = [c for c in changes if c.status == "accepted"]
-    rewrites = {c.line_n: c.after for c in accepted if c.before is not None}
+    moves = [
+        arrange.Move(line_n=c.line_n, moved_from=c.moved_from, reason=c.reason)
+        for c in accepted
+        if c.moved_from
+    ]
+    rewrites = {c.line_n: c.after for c in accepted if c.before is not None and not c.moved_from}
     out = [c.after for c in accepted if c.before is None and c.line_n == 0]
-    for n, line in enumerate(lines, 1):
-        out.append(rewrites.get(n, line))
+    for n in arrange.apply_moves(list(range(1, len(lines) + 1)), moves):
+        out.append(rewrites.get(n, lines[n - 1]))
         out += [c.after for c in accepted if c.before is None and c.line_n == n]
     texts = [t for t in out if t is not None]
     return [DocumentLine(n=n, text=t, proof=[]) for n, t in enumerate(texts, 1)]

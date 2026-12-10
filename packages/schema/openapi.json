@@ -2944,6 +2944,18 @@
             "title": "Line N",
             "type": "integer"
           },
+          "moved_from": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A move (CO-TLR-01): the line it comes from; it goes above line_n, in its own words (before = after). Null for every other change.",
+            "title": "Moved From"
+          },
           "proof": {
             "items": {
               "$ref": "#/components/schemas/ProofOut"

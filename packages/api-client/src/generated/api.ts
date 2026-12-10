@@ -1539,6 +1539,8 @@ export interface ChangeOut {
   before: string | null;
   id: string;
   line_n: number;
+  /** A move (CO-TLR-01): the line it comes from; it goes above line_n, in its own words (before = after). Null for every other change. */
+  moved_from?: number | null;
   proof: ProofOut[];
   reason: string;
   status: ChangeOutStatus;

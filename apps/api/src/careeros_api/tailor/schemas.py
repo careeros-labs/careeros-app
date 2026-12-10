@@ -66,6 +66,11 @@ class ChangeOut(BaseModel):
     reason: str  # "Shows the Airflow use the job asks for"
     proof: list[ProofOut]
     status: ChangeStatus
+    moved_from: int | None = Field(
+        default=None,
+        description="A move (CO-TLR-01): the line it comes from; it goes above line_n, in its own"
+        " words (before = after). Null for every other change.",
+    )
 
 
 class DocumentLine(BaseModel):

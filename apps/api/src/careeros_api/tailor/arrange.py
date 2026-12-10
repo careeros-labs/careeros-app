@@ -1,10 +1,21 @@
-"""CO-TLR-01 by rules, from the person's own lines: a short summary for this job. It names only the
+"""CO-TLR-01 by rules, from the person's own lines: a short summary for this job, and moves that
+put a job's best bullets first. It names only the
 job's required skills that the resume itself shows, cites each line that shows one, and is offered
 only when it passes the case-blind check (drafting.supported_by). Truthful by construction."""
 
+from dataclasses import dataclass
+
 from careeros_api.matching.coverage import job_skills
 from careeros_api.matching.skills import written
-from careeros_api.tailor.drafting import MAX_EVIDENCE, MAX_TEXT, Edit, sections, supported_by
+from careeros_api.tailor.drafting import (
+    MAX_EVIDENCE,
+    MAX_TEXT,
+    Edit,
+    is_job_line,
+    locked_lines,
+    sections,
+    supported_by,
+)
 
 # The skills come first: the check refuses a capital first word the resume does not have.
 TAIL = ": skills this job asks for, each shown below."
@@ -47,3 +58,47 @@ def summary_edit(job_text: str, company: str | None, lines: list[str]) -> Edit |
         reason="A short summary for this job, from your own lines: only skills you show",
         evidence=sorted(evidence),
     )
+
+
+@dataclass(frozen=True)
+class Move:
+    """Put line `moved_from` right above line `line_n`: two bullets of one job, in its own words."""
+
+    line_n: int
+    moved_from: int
+    reason: str
+
+
+def move_edits(job_text: str, company: str | None, lines: list[str]) -> list[Move]:
+    """Within each job, a bullet that shows more of the job's required skills moves above the
+    first bullet above it that shows fewer. Job lines, headings and the top never move, and no
+    bullet leaves its job. Highest first, so taking every move puts the best bullets first."""
+    skills = [s["name"] for s in job_skills(job_text, [], company)["required"]]
+    parts, locked = sections(lines), locked_lines(lines)
+    shows = {
+        n: sum(written(skill, lines[n - 1]) is not None for skill in skills)
+        for n in range(1, len(lines) + 1)
+        if n not in locked
+    }
+    moves = []
+    for start in sorted(set(parts)):
+        if start == 0 or not is_job_line(lines[start - 1]):
+            continue  # only the bullets of a job, never "Skills" or the top
+        bullets = [n for n in shows if parts[n - 1] == start]
+        for i, n in enumerate(bullets):
+            fewer = [t for t in bullets[:i] if shows[t] < shows[n]]
+            if fewer and shows[n] > 0:
+                reason = f"Moves up a line that shows {shows[n]} of the skills this job asks for"
+                moves.append((shows[n], n, Move(line_n=fewer[0], moved_from=n, reason=reason)))
+    return [move for _, _, move in sorted(moves, key=lambda m: (-m[0], m[1]))]
+
+
+def apply_moves(order: list[int], moves: list[Move]) -> list[int]:
+    """The line order after these moves, in their order. A move only takes a line out and puts
+    it back, so no mix of accepted moves can repeat or lose a line."""
+    order = list(order)
+    for move in moves:
+        if move.moved_from in order and move.line_n in order and move.moved_from != move.line_n:
+            order.remove(move.moved_from)
+            order.insert(order.index(move.line_n), move.moved_from)
+    return order

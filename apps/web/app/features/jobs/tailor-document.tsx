@@ -51,10 +51,18 @@ function ChangeCard({
       aria-label={`Change ${n} of ${of}, line ${change.line_n}`}
       className="flex flex-col gap-2 rounded-card border border-line p-3"
     >
-      <div className="grid gap-2 md:grid-cols-2">
-        <Side label="Before" text={change.before} />
-        <Side label="After" text={change.after} />
-      </div>
+      {change.moved_from ? (
+        // A move keeps its own words: the line once, and where it goes.
+        <p className="rounded-lg bg-soft p-3">
+          <span className="font-semibold">{`Moves up, above line ${change.line_n}:`}</span>{" "}
+          <span className="whitespace-pre-wrap break-words">{change.after}</span>
+        </p>
+      ) : (
+        <div className="grid gap-2 md:grid-cols-2">
+          <Side label="Before" text={change.before} />
+          <Side label="After" text={change.after} />
+        </div>
+      )}
       <p>
         <span className="font-semibold">Why: </span>
         {change.reason}

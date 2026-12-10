@@ -125,8 +125,12 @@ async def work(app_pool: AsyncConnectionPool, queue_pool: AsyncConnectionPool, m
 
 
 def ai_changes(document: dict[str, Any]) -> list[dict[str, Any]]:
-    """The model's changes, without the rule-made job summary (CO-TLR-01: test_arrange.py)."""
-    return [c for c in document["changes"] if not (c["after"] or "").endswith(arrange.TAIL)]
+    """The line edits, without the rule-made summary and moves (CO-TLR-01: test_arrange.py)."""
+    return [
+        c
+        for c in document["changes"]
+        if not c["moved_from"] and not (c["after"] or "").endswith(arrange.TAIL)
+    ]
 
 
 async def tailor(
@@ -236,7 +240,7 @@ async def test_r160_a_skill_the_job_names_another_way_is_written_both_ways(
     with signed_in_client("ravi@example.com", **KEY) as client:
         _, document = await tailor(client, pools, fake([]), "Amazon Web Services.", resume)
     assert document is not None
-    [change] = document["changes"]
+    [change] = ai_changes(document)
     assert (change["line_n"], change["before"], change["status"]) == (6, resume[5], "proposed")
     assert change["after"] == "Moved the SQL reports to Amazon Web Services (AWS)"
     assert [p["line_n"] for p in change["proof"]] == [6]

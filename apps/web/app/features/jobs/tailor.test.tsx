@@ -382,3 +382,29 @@ describe("Tailoring a resume", () => {
     expect(screen.queryByText(/Pinned for/)).toBeNull();
   });
 });
+
+describe("A move (CO-TLR-01)", () => {
+  it("co_tlr_01_a_move_shows_its_line_once_and_where_it_goes", async () => {
+    const base = makeDocument();
+    const move = {
+      ...base.changes[0]!,
+      id: "0193b0a0-0000-7000-8000-0000000000c7",
+      line_n: 2,
+      before: base.lines[2]!.text,
+      after: base.lines[2]!.text,
+      reason: "Moves up a line that shows 1 of the skills this job asks for",
+      moved_from: 3,
+    };
+    server.use(
+      http.get("/api/v1/documents/:id", () =>
+        HttpResponse.json(makeDocument({ changes: [...base.changes, move] })),
+      ),
+    );
+    await openDraft();
+
+    const card = change(2);
+    expect(within(card).getByText("Moves up, above line 2:")).toBeTruthy();
+    expect(within(card).getAllByText(base.lines[2]!.text)).toHaveLength(1);
+    expect(within(card).queryByText("Before")).toBeNull();
+  });
+});

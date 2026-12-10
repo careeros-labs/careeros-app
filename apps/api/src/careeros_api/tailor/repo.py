@@ -115,9 +115,9 @@ async def add_changes(conn: AsyncConnection, rows: list[dict[str, Any]]) -> None
     async with conn.cursor() as cur:
         await cur.executemany(
             "INSERT INTO document_changes (id, workspace_id, user_id, document_id, position,"
-            " line_n, before_enc, after_enc, reason_enc, proof_lines) VALUES (%(id)s,"
+            " line_n, before_enc, after_enc, reason_enc, proof_lines, moved_from) VALUES (%(id)s,"
             " %(workspace_id)s, %(user_id)s, %(document_id)s, %(position)s, %(line_n)s,"
-            " %(before_enc)s, %(after_enc)s, %(reason_enc)s, %(proof_lines)s)",
+            " %(before_enc)s, %(after_enc)s, %(reason_enc)s, %(proof_lines)s, %(moved_from)s)",
             rows,
         )
 
@@ -132,7 +132,7 @@ async def get_document(
 async def changes_of(conn: AsyncConnection, document_id: UUID) -> list[dict[str, Any]]:
     async with conn.cursor(row_factory=dict_row) as cur:
         await cur.execute(
-            "SELECT id, line_n, before_enc, after_enc, reason_enc, proof_lines, status"
+            "SELECT id, line_n, before_enc, after_enc, reason_enc, proof_lines, status, moved_from"
             " FROM document_changes WHERE document_id = %s ORDER BY position",
             (document_id,),
         )
