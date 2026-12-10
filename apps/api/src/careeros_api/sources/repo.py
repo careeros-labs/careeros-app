@@ -20,6 +20,8 @@ class Board:
     fail_count: int
     backoff_until: datetime | None
     last_ok_at: datetime | None
+    etag: str | None = None
+    etag_at: datetime | None = None
 
 
 async def add_new_board(
@@ -73,7 +75,7 @@ async def get_board(conn: AsyncConnection, board_id: UUID) -> Board | None:
     async with conn.cursor(row_factory=class_row(Board)) as cur:
         await cur.execute(
             "SELECT id, company_id, reader, url, tier, status, fail_count, backoff_until,"
-            " last_ok_at FROM boards WHERE id = %s",
+            " last_ok_at, etag, etag_at FROM boards WHERE id = %s",
             (board_id,),
         )
         return await cur.fetchone()
@@ -103,6 +105,16 @@ async def record_ok(
         "UPDATE boards SET fail_count = 0, backoff_until = NULL, last_error = NULL,"
         " last_ok_at = %s, last_checked_at = %s, next_read_at = %s WHERE id = %s",
         (seen_at, seen_at, seen_at + every, board_id),
+    )
+
+
+async def keep_etag(
+    conn: AsyncConnection, board_id: UUID, etag: str | None, read_at: datetime
+) -> None:
+    """The ETag of a full answer (None forgets the old one) and when that answer came."""
+    await conn.execute(
+        "UPDATE boards SET etag = %s, etag_at = %s WHERE id = %s",
+        (etag, read_at if etag else None, board_id),
     )
 
 

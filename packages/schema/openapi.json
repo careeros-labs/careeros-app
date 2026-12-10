@@ -31674,6 +31674,42 @@
             }
           },
           {
+            "description": "The posting says it is for new or recent graduates",
+            "in": "query",
+            "name": "new_grad",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "The posting says it is for new or recent graduates",
+              "title": "New Grad",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "The posting names OPT or CPT as welcome (never a no)",
+            "in": "query",
+            "name": "opt_cpt_ok",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "The posting names OPT or CPT as welcome (never a no)",
+              "title": "Opt Cpt Ok",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "The posting says the employer is a non-profit or cap-exempt",
+            "in": "query",
+            "name": "nonprofit",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "The posting says the employer is a non-profit or cap-exempt",
+              "title": "Nonprofit",
+              "type": "boolean"
+            }
+          },
+          {
             "description": "Hide jobs whose posting clearly refuses your work status (open_to_you not_open); needs a saved work status. It only filters within the newest 1,000 matches, so older jobs can still show, and JobSearchOut.hidden_not_open is a lower bound.",
             "in": "query",
             "name": "hide_not_open",

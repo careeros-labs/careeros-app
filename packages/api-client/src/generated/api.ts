@@ -6935,6 +6935,12 @@ export type SearchJobsParams = {
   hide_ghost?: boolean;
   /** Hide jobs you already applied to */
   hide_applied?: boolean;
+  /** The posting says it is for new or recent graduates */
+  new_grad?: boolean;
+  /** The posting names OPT or CPT as welcome (never a no) */
+  opt_cpt_ok?: boolean;
+  /** The posting says the employer is a non-profit or cap-exempt */
+  nonprofit?: boolean;
   /** Hide jobs whose posting clearly refuses your work status (open_to_you not_open); needs a saved work status. It only filters within the newest 1,000 matches, so older jobs can still show, and JobSearchOut.hidden_not_open is a lower bound. */
   hide_not_open?: boolean;
   /** Minimum pay. Hides only jobs whose stated USD pay (its top figure) is below it, compared per hour or per year (2,080 hours a year). A job with no stated pay, another currency or a per-day/week/month figure stays; hidden_below_floor counts the ones hidden. The tax term is not compared: pass the floor you chose. */

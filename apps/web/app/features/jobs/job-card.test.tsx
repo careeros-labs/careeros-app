@@ -9,11 +9,13 @@ import { JobCard } from "./job-card";
 
 afterEach(cleanup);
 
-function renderCard(job = toCard(makeJob())) {
+type Floors = { amount: string; currency: string; period: string; tax_term: string }[];
+
+function renderCard(job = toCard(makeJob()), extra: { floors?: Floors; compact?: boolean } = {}) {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter>
-        <JobCard job={job} detailsHref={`/jobs/${job.id}`} />
+        <JobCard job={job} detailsHref={`/jobs/${job.id}`} {...extra} />
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -161,4 +163,46 @@ it("shows two warnings with the same code, each once, without a React key clash"
   ).toEqual(["Be careful: Asks for a fee", "Be careful: Asks for a training fee"]);
   expect(errors.mock.calls.flat().join(" ")).not.toMatch(/same key/);
   errors.mockRestore();
+});
+
+it("v3_names_the_end_client_and_compares_the_rate_with_your_floor_for_its_own_tax_term", () => {
+  const client = {
+    value: "Example Bank",
+    quote: "Our client",
+    source: "rules" as const,
+    confidence: 0.8,
+  };
+  const floors: Floors = [
+    { amount: "65", currency: "USD", period: "hour", tax_term: "c2c" },
+    { amount: "90", currency: "USD", period: "hour", tax_term: "1099" },
+  ];
+  const card = renderCard(toCard(makeJob({ end_client: client })), { floors });
+  expect(card.textContent).toContain("Client: Example Bank");
+  expect(card.textContent).toContain("$5–$10 above your C2C floor of $65/hr");
+  expect(card.textContent).not.toContain("1099 floor"); // the job offers no 1099
+  cleanup();
+  expect(renderCard().textContent).not.toContain("Client:");
+});
+
+it("v3_marks_each_judged_fact_and_says_why_but_compact_drops_the_why_line", () => {
+  const fit = {
+    score: 72,
+    label: "good" as const,
+    reasons: [
+      { fact: "title" as const, status: "match" as const, text: "The title matches." },
+      {
+        fact: "workplace" as const,
+        status: "miss" as const,
+        text: "On-site; you asked for remote.",
+      },
+    ],
+  };
+  const job = toCard(makeJob({ fit }));
+  let card = renderCard(job);
+  expect(card.textContent).toContain("Match facts: title match, workplace miss");
+  expect(card.textContent).toContain("The title matches. · On-site; you asked for remote.");
+  cleanup();
+  card = renderCard(job, { compact: true });
+  expect(card.textContent).toContain("Match facts: title match, workplace miss");
+  expect(card.textContent).not.toContain("On-site; you asked for remote.");
 });
