@@ -29,6 +29,8 @@ CREATE TABLE employer_lca_years (
   as_of date NOT NULL,
   PRIMARY KEY (name_key, fiscal_year)
 );
+-- Which fiscal years are loaded, and replacing one year: both read by year alone.
+CREATE INDEX employer_lca_years_year_idx ON employer_lca_years (fiscal_year);
 
 ALTER TABLE employer_lca_years ENABLE ROW LEVEL SECURITY;
 ALTER TABLE employer_lca_years FORCE ROW LEVEL SECURITY;

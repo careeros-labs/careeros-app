@@ -189,3 +189,25 @@ async def test_co_ing_07_loading_a_year_again_replaces_it_and_the_app_only_reads
     async with scoped_tx(app_pool, user_id=None, workspace_id=None) as conn:
         with pytest.raises(psycopg.errors.InsufficientPrivilege):
             await conn.execute("DELETE FROM employer_lca_years")
+
+
+def test_co_ing_07_a_file_from_another_fiscal_year_is_refused(tmp_path: Path) -> None:
+    # FY2025 runs from 1 Oct 2024 to 30 Sep 2025; a May 2024 decision belongs to FY2024.
+    early = [[*ROWS[0][:2], date(2024, 5, 1), *ROWS[0][3:]]]
+    with pytest.raises(ValueError, match="FY2025"):
+        aggregate([lca_file(tmp_path, early)], 2025)
+
+
+def test_co_ing_07_the_same_employer_matches_across_spellings(tmp_path: Path) -> None:
+    rows = [
+        [f"S-{n}", "Certified", date(2025, 3, 2), "H-1B", "Analyst", 1, name, "", "", "TX"]
+        for n, name in enumerate(("The Zq Group, L.L.C.", "ZQ GROUP LLP", "Zq Group"))
+    ]
+    keys = {y["name_key"] for y in aggregate([lca_file(tmp_path, rows)], 2025)}
+    assert keys == {"zq group"}
+
+
+def test_co_ing_07_a_broken_number_cell_counts_as_zero(tmp_path: Path) -> None:
+    broken = [[*ROWS[0][:5], "1e400", *ROWS[0][6:]]]
+    zq = aggregate([lca_file(tmp_path, broken)], 2025)[0]
+    assert (zq["filings"], zq["new_employment"]) == (1, 0)
