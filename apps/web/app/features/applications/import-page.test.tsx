@@ -7,6 +7,8 @@ import { renderScreens, server } from "../../mocks/test-server";
 import { ImportPage } from "./import-page";
 
 const PREVIEW: ApplicationImportPreviewOut = {
+  format: "spreadsheet",
+  month_first_dates: false,
   headers: ["Company", "Client", "Role", "Status"],
   mapping: {
     company: "Company",
@@ -43,7 +45,7 @@ const PREVIEW: ApplicationImportPreviewOut = {
 };
 
 /** Answers previews with `status`; returns each preview's form fields and each import's body. */
-function api(status = 200) {
+function api(status = 200, answer: ApplicationImportPreviewOut = PREVIEW) {
   const previews: Record<string, string>[] = [];
   const imports: unknown[] = [];
   server.use(
@@ -58,7 +60,7 @@ function api(status = 200) {
         ),
       );
       return status === 200
-        ? HttpResponse.json(PREVIEW)
+        ? HttpResponse.json(answer)
         : HttpResponse.json({ error: { code: "x", message: "" } }, { status });
     }),
     http.post("/api/v1/applications/import", async ({ request }) => {
@@ -94,6 +96,15 @@ describe("Import from a spreadsheet", () => {
     expect(screen.getByRole("button", { name: "Import 1 application" })).toBeTruthy();
     expect(previews).toEqual([{ file: "file" }]);
     expect(imports).toEqual([]);
+    expect(screen.queryByText(/This is your LinkedIn/)).toBeNull();
+    expect(screen.queryByText(/month first/)).toBeNull();
+  });
+
+  it("names a LinkedIn Job Applications file and says dates were read month first", async () => {
+    api(200, { ...PREVIEW, format: "linkedin", month_first_dates: true });
+    pick();
+    expect(await screen.findByText(/This is your LinkedIn Job Applications file/)).toBeTruthy();
+    expect(screen.getByText(/Dates like 12\/5\/24 were read month first/)).toBeTruthy();
   });
 
   it("reads the file again with the column you choose", async () => {

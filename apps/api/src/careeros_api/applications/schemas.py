@@ -157,6 +157,12 @@ class ApplicationImportMapping(BaseModel):
 
 
 class ApplicationImportPreviewOut(BaseModel):
+    """format: "linkedin" when the header row is LinkedIn's Job Applications file (from "Download
+    your data"); its contact, resume and question columns are never read. month_first_dates: dates
+    with slashes were read month first (11/3/2026 = 3 November)."""
+
+    format: Literal["spreadsheet", "linkedin"]
+    month_first_dates: bool
     headers: list[str]
     mapping: ApplicationImportMapping
     rows: list[ApplicationImportRowOut]

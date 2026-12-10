@@ -86,8 +86,12 @@ _STAGE_WORDS: tuple[tuple[str, ApplicationStage], ...] = (
     ("vendor", "submitted_by_vendor"),
     ("wishlist", "saved"),
 )
-_DATE_FORMATS = ("%m/%d/%Y", "%m/%d/%y", "%Y/%m/%d", "%m-%d-%Y", "%b %d, %Y", "%B %d, %Y",
-                 "%d %b %Y", "%d %B %Y")  # fmt: skip
+# Slashes are read month first, as US sites and LinkedIn write them: "12/5/24, 10:31 AM".
+_MONTH_FIRST = ("%m/%d/%Y", "%m/%d/%y", "%m-%d-%Y", "%m/%d/%y, %I:%M %p", "%m/%d/%Y, %I:%M %p")
+_DATE_FORMATS = (*_MONTH_FIRST, "%Y/%m/%d", "%b %d, %Y", "%B %d, %Y", "%d %b %Y", "%d %B %Y")
+# LinkedIn's "Download your data" -> Job Applications. Its contact, resume and question columns
+# match no field, so they are never read.
+_LINKEDIN = {"application date", "company name", "job title", "job url"}
 
 
 def text(value: object, size: int = SHORT) -> str:
@@ -109,14 +113,19 @@ async def preview_import(
     headers = [text(cell) for cell in found[0][1]] if found else []
     where = columns(headers, chosen)
     rows = []
+    month_first = False
     for line, cells in found[1:]:
         picked: dict[str, Any] = {
             f: cells[i] if i is not None and i < len(cells) else None for f, i in where.items()
         }
-        rows.append(draft(line, picked, stage_of(picked["stage"])))
+        row = draft(line, picked, stage_of(picked["stage"]))
+        month_first = month_first or (row.applied_on is not None and _month_first(picked))
+        rows.append(row)
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         await _mark_repeats(conn, who, rows)
     return ApplicationImportPreviewOut(
+        format="linkedin" if set(map(_header_name, headers)) >= _LINKEDIN else "spreadsheet",
+        month_first_dates=month_first,
         headers=headers,
         mapping=ApplicationImportMapping(
             **{f: None if i is None else headers[i] for f, i in where.items()}
@@ -263,8 +272,7 @@ def columns(
 ) -> dict[ImportField, int | None]:
     """field -> column index. A chosen header wins ("-" or a header not in the file = no column;
     a cleaned header is never "-", as its leading - is dropped); else the first known name."""
-    names = [" ".join(h.casefold().replace("_", " ").replace("-", " ").replace(".", " ").split())
-             for h in headers]  # fmt: skip
+    names = [_header_name(h) for h in headers]
     out: dict[ImportField, int | None] = {}
     for field, known in _HEADERS.items():
         pick = chosen.get(field)
@@ -273,6 +281,10 @@ def columns(
         else:
             out[field] = next((i for i, n in enumerate(names) if n in known), None)
     return out
+
+
+def _header_name(header: str) -> str:
+    return " ".join(header.casefold().replace("_", " ").replace("-", " ").replace(".", " ").split())
 
 
 def stage_of(value: object) -> ApplicationStage:
@@ -292,23 +304,34 @@ def applied_on(value: object, today: date) -> date | None:
     elif not (cell := text(value)):
         return None
     else:
-        found = _parse_date(cell)
+        found = _parse_date(cell)[0]
     if found > today + timedelta(days=1):
         raise ValueError("a date in the future")
     return found
 
 
-def _parse_date(cell: str) -> date:
+def _parse_date(cell: str) -> tuple[date, str]:
+    """The date and how it was written: "iso" or the strptime shape that read it."""
     try:
-        return datetime.fromisoformat(cell).date()
+        return datetime.fromisoformat(cell).date(), "iso"
     except ValueError:
         pass
     for shape in _DATE_FORMATS:
         try:
-            return datetime.strptime(cell, shape).replace(tzinfo=UTC).date()
+            return datetime.strptime(cell, shape).replace(tzinfo=UTC).date(), shape
         except ValueError:
             continue
     raise ValueError("not a date")
+
+
+def _month_first(cells: dict[str, Any]) -> bool:
+    """True when the row's applied date is text written month first. An Excel date cell is a real
+    date, never read month first."""
+    cell = cells.get("applied_on")
+    try:
+        return isinstance(cell, str) and _parse_date(text(cell))[1] in _MONTH_FIRST
+    except ValueError:
+        return False
 
 
 def draft(line: int, cells: dict[str, Any], stage: ApplicationStage) -> ApplicationImportRowOut:

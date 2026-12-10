@@ -195,6 +195,71 @@ async def test_co_trk_01_an_excel_file_is_read_with_its_dates(world: World) -> N
     ]
 
 
+LINKEDIN_HEAD = (
+    "Application Date,Contact Email,Contact Phone Number,Company Name,Job Title,Job Url,"
+    "Resume Name,Question And Answers"
+)
+
+
+async def test_co_prof_06_linkedin_job_applications_file_is_read(world: World) -> None:
+    m = marker()
+    text = "\n".join(
+        [
+            LINKEDIN_HEAD,
+            f'"12/5/24, 10:31 AM",ravi@example.com,555-0100,Example Bank {m},Backend Engineer,'
+            f'https://www.linkedin.com/jobs/view/{m[2:]}1/,Ravi resume.pdf,"Q: Years? A: 5"',
+            f'"11/7/26, 1:02 PM",ravi@example.com,,Example Health {m},Data Analyst,'
+            f"https://www.linkedin.com/jobs/view/{m[2:]}2/?trk=x&utm_source=y,,",
+        ]
+    )
+    with signed_in_client("ravi@example.com") as client:
+        body = preview(client, text)
+    assert body["format"] == "linkedin"
+    assert body["month_first_dates"] is True
+    assert body["mapping"] == {
+        "company": "Company Name",
+        "title": "Job Title",
+        "link": "Job Url",
+        "stage": None,
+        "applied_on": "Application Date",
+        "notes": None,
+    }
+    assert "ravi@example.com" not in str(body["rows"])  # contact details are never read
+    assert (
+        [
+            (r["action"], r["company"], r["title"], r["stage"], r["applied_on"], r["link"])
+            for r in body["rows"]
+        ]
+        == [
+            (
+                "create",
+                f"Example Bank {m}",
+                "Backend Engineer",
+                "applied",
+                "2024-12-05",  # month first: 5 December, never 12 May
+                f"https://www.linkedin.com/jobs/view/{m[2:]}1/",
+            ),
+            (
+                "create",
+                f"Example Health {m}",
+                "Data Analyst",
+                "applied",
+                "2026-11-07",
+                f"https://www.linkedin.com/jobs/view/{m[2:]}2/?trk=x",
+            ),
+        ]
+    )
+
+
+async def test_co_trk_01_preview_says_when_dates_were_read_month_first(world: World) -> None:
+    with signed_in_client("ravi@example.com") as client:
+        slashes = preview(client, "Title,Company,Applied\nRole,Example Bank,11/3/2026\n")
+        iso = preview(client, "Title,Company,Applied\nRole,Example Bank,2026-11-03\n")
+    assert (slashes["format"], slashes["month_first_dates"]) == ("spreadsheet", True)
+    assert slashes["rows"][0]["applied_on"] == "2026-11-03"
+    assert (iso["format"], iso["month_first_dates"]) == ("spreadsheet", False)
+
+
 async def test_co_trk_01_other_files_too_big_files_and_too_many_rows_are_refused(
     world: World,
 ) -> None:
