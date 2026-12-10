@@ -18,7 +18,18 @@ const inbox = placeById("inbox");
 // keep more than that (mail is kept 90 days).
 const SHOWN = 100;
 
-function NotConnected() {
+function NotConnected({ canConnect }: { canConnect: boolean }) {
+  if (!canConnect) {
+    return (
+      <p>
+        Reading your Gmail is open to a few test users for now. You can{" "}
+        <Link to="/jobs/paste" className="font-medium underline">
+          paste a job email
+        </Link>{" "}
+        instead.
+      </p>
+    );
+  }
   return (
     <p>
       Connect Gmail to see your job mail here. CareerOS only reads it, and keeps only job mail.{" "}
@@ -85,7 +96,7 @@ export function InboxPage() {
   else if (status.isError) {
     body = <LoadError what="Mail" error={status.error} onRetry={() => void status.refetch()} />;
   } else if (!status.data.connected && status.data.counts.messages === 0) {
-    body = <NotConnected />;
+    body = <NotConnected canConnect={status.data.can_connect} />;
   } else if (open) {
     body = <MailView mailId={open} closeHref={withParams({ mail: null })} />;
   } else {
