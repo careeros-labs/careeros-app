@@ -107,8 +107,12 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
     },
     "careeros_queue": {t: _CRUD for t in ("tasks", "leader_leases")},
     "careeros_ingest": {
-        t: frozenset({"SELECT", "INSERT", "UPDATE"})
-        for t in ("companies", "boards", "jobs", "job_facts", "requisitions", "award_signals")
+        **{
+            t: frozenset({"SELECT", "INSERT", "UPDATE"})
+            for t in ("companies", "boards", "jobs", "job_facts", "requisitions", "award_signals")
+        },
+        # Read and moved on only; its one row comes with the migration.
+        "signal_sources": frozenset({"SELECT", "UPDATE"}),
     },
 }
 # The only users columns the app may UPDATE (never role, email, id or age_confirmed_18).
