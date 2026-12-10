@@ -1,5 +1,7 @@
 """The live roles, owners, grants and policies match platform/db/roles.py."""
 
+from uuid import uuid7
+
 import psycopg
 import pytest
 
@@ -76,8 +78,13 @@ def test_nfr_09_app_may_update_only_harmless_user_columns(admin_db: str) -> None
 
 
 def test_co_adm_01_email_is_unique_ignoring_case(admin_db: str) -> None:
-    with psycopg.connect(admin_db) as conn, pytest.raises(psycopg.errors.UniqueViolation):
-        conn.execute("INSERT INTO users (email) VALUES ('RAVI@example.com')")
+    # Its own person, so it passes alone and in any order; rolled back, so nothing stays.
+    email = f"sam-{uuid7().hex[-8:]}@example.com"
+    with psycopg.connect(admin_db) as conn:
+        conn.execute("INSERT INTO users (email) VALUES (%s)", (email,))
+        with pytest.raises(psycopg.errors.UniqueViolation):
+            conn.execute("INSERT INTO users (email) VALUES (%s)", (email.upper(),))
+        conn.rollback()
 
 
 def test_nfr_09_each_owner_function_runs_for_exactly_one_role(admin_db: str) -> None:
