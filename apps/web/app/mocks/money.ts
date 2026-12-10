@@ -8,6 +8,8 @@ import type {
   ReminderOut,
   TermsOut,
   TermsPatch,
+  WarmContactOut,
+  WarmContactsOut,
   TimesheetIn,
   TimesheetOut,
   TimesheetPatch,
@@ -166,6 +168,20 @@ export function moneyApi(start: OfferOut[] = [], startContracts: ContractOut[] =
   const contracts: ContractOut[] = [...startContracts];
   const terms = new Map<string, Record<string, string>>();
   const reminders: ReminderOut[] = [];
+  const warmContacts: WarmContactOut[] = [
+    {
+      name: null,
+      firm: "Arjun Staffing",
+      why: "Your vendor on this contract at Example Bank",
+      last_contact: "2027-01-20",
+    },
+    {
+      name: null,
+      firm: "Lakeside Talent",
+      why: "RTR signed 3 Mar 2026 for Example Air",
+      last_contact: "2026-03-03",
+    },
+  ];
   const timesheets: TimesheetOut[] = [];
   const invoices: InvoiceOut[] = [];
   const accepted: { offerId: string; key: string | null }[] = [];
@@ -336,6 +352,23 @@ export function moneyApi(start: OfferOut[] = [], startContracts: ContractOut[] =
       return json(termsOut(id, terms.get(id) ?? {}, contract.version + 1));
     }),
     http.get("/api/v1/reminders", () => json({ items: reminders })),
+    http.get("/api/v1/contracts/:id/warm-contacts", ({ params }) => {
+      const contract = contracts.find((c) => c.id === params.id);
+      if (!contract) return error(404, "not_found");
+      const end = contract.end_date;
+      const days = end
+        ? Math.round((Date.parse(end) - Date.parse(new Date().toISOString().slice(0, 10))) / 864e5)
+        : null;
+      const body: WarmContactsOut = {
+        contract_id: contract.id,
+        end_date: end,
+        ends_in_days: days,
+        in_window: days !== null && days >= 28 && days <= 42,
+        items: warmContacts,
+        note: `Hi, I hope you are doing well. My current contract ends on ${end}.\n\nRavi`,
+      };
+      return json(body);
+    }),
     http.get("/api/v1/timesheets", ({ request }) => {
       const contractId = new URL(request.url).searchParams.get("contract_id");
       if (!contracts.some((c) => c.id === contractId)) return error(404, "not_found");

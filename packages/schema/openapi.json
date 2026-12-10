@@ -14285,6 +14285,118 @@
         "title": "VersionOut",
         "type": "object"
       },
+      "WarmContactOut": {
+        "properties": {
+          "firm": {
+            "title": "Firm",
+            "type": "string"
+          },
+          "last_contact": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Contact"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A person, when one is known; null for a firm only",
+            "title": "Name"
+          },
+          "why": {
+            "description": "For example \"RTR signed 3 Mar 2026 for Example Bank\"",
+            "title": "Why",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "firm",
+          "why",
+          "last_contact"
+        ],
+        "title": "WarmContactOut",
+        "type": "object"
+      },
+      "WarmContactsOut": {
+        "properties": {
+          "contract_id": {
+            "format": "uuid",
+            "title": "Contract Id",
+            "type": "string"
+          },
+          "end_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Date"
+          },
+          "ends_in_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends In Days"
+          },
+          "in_window": {
+            "description": "The contract ends in 4 to 6 weeks (28 to 42 days)",
+            "title": "In Window",
+            "type": "boolean"
+          },
+          "items": {
+            "description": "Most recent contact first, at most 10",
+            "items": {
+              "$ref": "#/components/schemas/WarmContactOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A short note to copy: your name and the day you are free. Never sent.",
+            "title": "Note"
+          }
+        },
+        "required": [
+          "contract_id",
+          "end_date",
+          "ends_in_days",
+          "in_window",
+          "items",
+          "note"
+        ],
+        "title": "WarmContactsOut",
+        "type": "object"
+      },
       "WeekCount": {
         "description": "Applications sent in the week (Monday to Sunday, UTC) that starts on week_start.",
         "properties": {
@@ -18358,6 +18470,98 @@
           }
         },
         "summary": "Update Contract Terms",
+        "tags": [
+          "offers"
+        ]
+      }
+    },
+    "/api/v1/contracts/{contract_id}/warm-contacts": {
+      "get": {
+        "description": "Vendors and clients who helped you before, to tell them you are free again: the most\nrecent good contact first (RTR signed, reply, interview, offer, this contract), at most 10. For\n4 to 6 weeks before the end; readable any time before it. Read only: nothing is sent.",
+        "operationId": "getWarmContacts",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "contract_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Contract Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WarmContactsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Warm Contacts",
         "tags": [
           "offers"
         ]
