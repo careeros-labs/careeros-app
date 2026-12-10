@@ -93,11 +93,13 @@ describe("filling on the user's click", () => {
     findFrame.mockResolvedValue(LEVER_FRAME);
     await expect(fill()).resolves.toEqual({ ok: true });
     expect(mapCalls().map((c) => c.url)).toEqual([`${API}/api/v1/fill/question-map?ats=lever`]);
-    // Your own key wins; a key the filler has no value for, or a bad hash, is left out.
+    // Yours and other people's stay apart (theirs is only "Check"); your own question is never
+    // in theirs; a key the filler has no value for, or a bad hash, is left out.
     expect(sendToFrame).toHaveBeenCalledWith(7, LEVER_FRAME, {
       type: "fill-page",
       profile: MEERA,
       questions: [["lever|q_17|0a1b2c3d", "firstName"]],
+      shared: [["lever|q_20|33334444", "city"]],
     });
   });
 

@@ -72,21 +72,26 @@ export function profileFromSnapshot(raw: unknown): ProfileSnapshot {
 /** [questionKey, profile key] pairs of the question map (CO-APP-14): keys only, never answers. */
 export type Questions = [string, ProfileKey][];
 
-/** The map's rows this filler can use; yours come first from the API, so yours win. */
-export function questionsFromMap(raw: unknown, ats: Ats): Questions {
-  const pairs = new Map<string, ProfileKey>();
+/** The map's rows this filler can use, yours and other people's apart; a question you confirmed is yours. */
+export function questionsFromMap(raw: unknown, ats: Ats): { yours: Questions; shared: Questions } {
+  const yours = new Map<string, ProfileKey>();
+  const shared = new Map<string, ProfileKey>();
   const items = fieldsOf(raw).get("items");
   for (const item of Array.isArray(items) ? items : []) {
     const row = fieldsOf(item);
-    const [path, hash, key] = ["field_path", "question_hash", "answer_key"].map((k) => row.get(k));
+    const [path, hash, key, source] = ["field_path", "question_hash", "answer_key", "source"].map(
+      (k) => row.get(k),
+    );
     if (typeof path !== "string" || typeof hash !== "string" || !/^[0-9a-f]{8}$/.test(hash))
       continue;
     // Answer-bank keys (notice_period) have no value in the fill snapshot, so they are left out.
     if (typeof key !== "string" || !isProfileKey(key)) continue;
     const id = `${ats}|${path}|${hash}`;
-    if (!pairs.has(id)) pairs.set(id, key);
+    if (source === "you") yours.set(id, key);
+    else if (source === "people") shared.set(id, key);
   }
-  return [...pairs];
+  for (const id of yours.keys()) shared.delete(id);
+  return { yours: [...yours], shared: [...shared] };
 }
 
 /** What the content script receives: the profile, once, for this click. */
@@ -94,7 +99,9 @@ export type FillMessage = {
   type: "fill-page";
   profile: ProfileSnapshot;
   label?: string;
+  /** Your own confirmations ("Sure") and other people's ("Check"). */
   questions?: Questions;
+  shared?: Questions;
 };
 export type FillReply = { ok: boolean; error?: string; profile?: ProfileSnapshot };
 export type FillDeps = {
@@ -118,14 +125,17 @@ async function loadProfile(auth: Auth): Promise<ProfileSnapshot | string> {
   return FILL_MESSAGES.failed;
 }
 
-async function loadQuestions(auth: Auth, ats: Ats): Promise<Questions> {
+async function loadQuestions(
+  auth: Auth,
+  ats: Ats,
+): Promise<{ yours: Questions; shared: Questions }> {
   try {
     const response = await auth.apiFetch(`/api/v1/fill/question-map?ats=${ats}`);
-    return response.ok ? questionsFromMap(await response.json(), ats) : [];
+    if (response.ok) return questionsFromMap(await response.json(), ats);
   } catch {
     // The map only helps: without it the form still fills from the rules.
-    return [];
   }
+  return { yours: [], shared: [] };
 }
 
 /** Answers a "fill-page" click from our own pages; anything else gets no answer. */
@@ -155,13 +165,15 @@ export async function fillReply(
   const label = deps.sample?.label;
   // No fill script in this tab: the popup (our own page) shows the values to copy instead.
   if (!frame) return { ok: false, error: FILL_MESSAGES.notAts, profile };
-  const questions = frame.ats && !deps.sample ? await loadQuestions(auth, frame.ats) : [];
+  const { yours, shared } =
+    frame.ats && !deps.sample ? await loadQuestions(auth, frame.ats) : { yours: [], shared: [] };
   try {
     const answer = await deps.sendToFrame(tabId, frame, {
       type: "fill-page",
       profile,
       ...(label ? { label } : {}),
-      ...(questions.length ? { questions } : {}),
+      ...(yours.length ? { questions: yours } : {}),
+      ...(shared.length ? { shared } : {}),
     });
     // The frame checks again as the profile arrives, and drops it when it is hidden.
     if (fieldsOf(answer).get("hidden") === true) return { ok: false, error: FILL_MESSAGES.hidden };

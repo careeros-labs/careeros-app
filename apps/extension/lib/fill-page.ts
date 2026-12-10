@@ -3,10 +3,10 @@ import {
   atsOf,
   planFill,
   readForm,
+  type DetectContext,
   type FieldSwitches,
   type FillStep,
   type ProfileSnapshot,
-  type QuestionMap,
 } from "@careeros/fill-core";
 
 export type PlannedField = { step: FillStep; elements: HTMLElement[] };
@@ -26,22 +26,22 @@ export function isVisible(el: HTMLElement): boolean {
 }
 
 /**
- * `url` is the page's address: a known ATS (CO-APP-14) has its own field names read first, and
- * `confirmed` (the question map) goes before them.
+ * `url` is the page's address: a known ATS (CO-APP-14) has its own field names read first;
+ * `maps` is the question map: yours (`confirmed`) before them, other people's (`shared`) after.
  */
 export function planPage(
   doc: Document,
   profile: ProfileSnapshot,
   switches: FieldSwitches = {},
   url: string = doc.URL,
-  confirmed: QuestionMap = new Map(),
+  maps: Pick<DetectContext, "confirmed" | "shared"> = {},
 ): PlannedField[] {
   const found = readForm(doc).filter((item) => item.elements.some(isVisible));
   const steps = applySwitches(
     planFill(
       found.map((item) => item.field),
       profile,
-      { ats: atsOf(url), confirmed },
+      { ...maps, ats: atsOf(url) },
     ),
     switches,
   );

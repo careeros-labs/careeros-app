@@ -180,12 +180,17 @@ describe("planPage reads the page's ATS (CO-APP-14)", () => {
     if (!field) throw new Error("no field");
     const confirmed = new Map([[questionKey("lever", field), "firstName" as const]]);
     expect(planPage(document, SAMPLE_PROFILE, {}, url)[0]?.step.key).toBeNull();
-    expect(planPage(document, SAMPLE_PROFILE, {}, url, confirmed)[0]?.step).toMatchObject({
+    expect(planPage(document, SAMPLE_PROFILE, {}, url, { confirmed })[0]?.step).toMatchObject({
       key: "firstName",
       value: SAMPLE_PROFILE.firstName,
       confidence: "Sure",
     });
-    const never = planPage(document, SAMPLE_PROFILE, { firstName: "never" }, url, confirmed);
+    const never = planPage(document, SAMPLE_PROFILE, { firstName: "never" }, url, { confirmed });
     expect(never[0]?.step.confidence).not.toBe("Sure");
+    // Other people's mapping is shown for you to check, never filled by itself.
+    const shared = planPage(document, SAMPLE_PROFILE, {}, url, { shared: confirmed });
+    expect(shared[0]?.step).toMatchObject({ key: "firstName", confidence: "Check" });
+    fillSure(shared);
+    expect(byId<HTMLInputElement>("q").value).toBe("");
   });
 });

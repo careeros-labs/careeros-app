@@ -100,8 +100,11 @@ export function normalise(text: string): string {
     .trim();
 }
 
-/** What the page is: its ATS, and the questions this person confirmed there (the shared map). */
-export type DetectContext = { ats?: Ats | null; confirmed?: QuestionMap };
+/**
+ * What the page is: its ATS, the questions this person confirmed there, and the ones 10+ other
+ * people confirmed (`shared`: only "Check", since "Sure" is for the person's own data).
+ */
+export type DetectContext = { ats?: Ats | null; confirmed?: QuestionMap; shared?: QuestionMap };
 
 /**
  * The shared map (CO-APP-14): (ats, field path, hash of the question's words) → an answer key,
@@ -129,7 +132,8 @@ export function questionKey(ats: Ats, field: FormField): string {
 
 /**
  * The ladder: safety blocks first, always; then a question this person confirmed; then the ATS
- * template; then autocomplete; then rules on the label, and last on name, id and placeholder.
+ * template; then other people's mapping (Check); then autocomplete; then rules on the label, and
+ * last on name, id and placeholder.
  */
 export function detectField(field: FormField, context: DetectContext = {}): Detection {
   const seen = [field.label, field.ariaLabel, field.nearbyText];
@@ -153,11 +157,14 @@ export function detectField(field: FormField, context: DetectContext = {}): Dete
   if (SOMEONE_ELSE.test(all)) return { kind: "unknown" };
 
   if (context.ats) {
-    const mapped = context.confirmed?.get(questionKey(context.ats, field));
+    const question = questionKey(context.ats, field);
+    const mapped = context.confirmed?.get(question);
     if (mapped) return { kind: "profile", key: mapped, confidence: "Sure" };
     const name = field.name ?? "";
     const template = SITE_NOTES[context.ats].fields.find((f) => f.name.test(name));
     if (template) return { kind: "profile", key: template.key, confidence: "Sure" };
+    const shared = context.shared?.get(question);
+    if (shared) return { kind: "profile", key: shared, confidence: "Check" };
   }
 
   const found = (rule: Rule): Detection => ({
