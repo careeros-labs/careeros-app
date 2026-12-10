@@ -377,7 +377,8 @@ describe("Applications", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Contract details" }));
 
-    await waitFor(() => expect(address()).toBe("/applications?contract=1"));
+    // The table is asked for in the address (#300); the contract switch keeps it.
+    await waitFor(() => expect(address()).toBe("/applications?view=table&contract=1"));
     expect(await screen.findByRole("columnheader", { name: "Client" })).toBeTruthy();
     const row = screen.getByRole("row", { name: /Senior Data Engineer/ });
     await waitFor(() => expect(row.textContent).toContain("$85/hr C2C"));
