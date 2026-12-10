@@ -15,6 +15,20 @@ import { Link } from "react-router";
 
 import { SecondaryButton } from "../../components/button";
 
+/** Saves a job to Applications, then asks again so the job, its row and its card show the new stage. */
+export function useSaveJob() {
+  const queryClient = useQueryClient();
+  return useCreateApplication({
+    mutation: {
+      onSuccess: (_, { data }) =>
+        Promise.all([
+          queryClient.invalidateQueries({ queryKey: getGetJobQueryKey(data.job_id) }),
+          queryClient.invalidateQueries({ queryKey: getSearchJobsQueryKey() }),
+        ]),
+    },
+  });
+}
+
 const UNDO_MS = 10_000;
 const HAS_HISTORY =
   "This job has history now, so it stays in Applications. Move it to Withdrawn instead.";

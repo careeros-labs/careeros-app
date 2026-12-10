@@ -1,6 +1,7 @@
 """Saving a job can be undone while it is only saved; a job with real history stays. Fictional
 people only."""
 
+import inspect
 from typing import Any
 from uuid import UUID
 
@@ -9,6 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 from psycopg_pool import AsyncConnectionPool
 
+from careeros_api.applications import repo
 from careeros_api.platform.db import scoped_tx
 from tests.applications.test_tracker import job_ids, move
 from tests.conftest import World
@@ -152,3 +154,74 @@ async def test_co_trk_01_a_receipt_or_linked_mail_keeps_the_job(
         ).fetchone()
     assert linked == (UUID(mailed["id"]),)
     assert kept == (1,)
+
+
+async def test_co_trk_01_a_contact_call_or_referral_keeps_the_job(
+    ingest_pool: AsyncConnectionPool, world: World, admin_db: str
+) -> None:
+    marker = await seed(ingest_pool)
+    with signed_in_client(fresh_email()) as client:
+        contacted, called, referred = (save(client, job) for job in job_ids(client, marker))
+        with psycopg.connect(admin_db, autocommit=True) as conn:
+            owner = conn.execute(
+                "SELECT workspace_id, user_id FROM applications WHERE id = %s", (contacted["id"],)
+            ).fetchone()
+            assert owner is not None
+            contact = conn.execute(
+                "INSERT INTO contacts (workspace_id, user_id, role, private_enc)"
+                " VALUES (%s, %s, 'other', 'x') RETURNING id",
+                owner,
+            ).fetchone()
+            assert contact is not None
+            call = conn.execute(
+                "INSERT INTO calls (workspace_id, user_id, contact_id, called_at, private_enc)"
+                " VALUES (%s, %s, %s, now(), 'x') RETURNING id",
+                (*owner, contact[0]),
+            ).fetchone()
+            assert call is not None
+            conn.execute(
+                "INSERT INTO contact_applications (workspace_id, user_id, contact_id,"
+                " application_id) VALUES (%s, %s, %s, %s)",
+                (*owner, contact[0], contacted["id"]),
+            )
+            conn.execute(
+                "INSERT INTO call_applications (workspace_id, user_id, call_id, application_id)"
+                " VALUES (%s, %s, %s, %s)",
+                (*owner, call[0], called["id"]),
+            )
+            conn.execute(
+                "INSERT INTO referral_asks (workspace_id, user_id, contact_id, asked_on,"
+                " private_enc, application_id) VALUES (%s, %s, %s, now(), 'x', %s)",
+                (*owner, contact[0], referred["id"]),
+            )
+        refused = [unsave(client, a) for a in (contacted, called, referred)]
+    for answer in refused:
+        assert (answer.status_code, answer.json()["error"]["code"]) == (
+            409,
+            "application_has_history",
+        )
+    with psycopg.connect(admin_db) as conn:
+        links = [
+            conn.execute(query, (app["id"],)).fetchone()
+            for query, app in (
+                ("SELECT count(*) FROM contact_applications WHERE application_id = %s", contacted),
+                ("SELECT count(*) FROM call_applications WHERE application_id = %s", called),
+                ("SELECT count(*) FROM referral_asks WHERE application_id = %s", referred),
+            )
+        ]
+    assert links == [(1,), (1,), (1,)]
+
+
+def test_co_trk_01_every_table_pointing_at_applications_is_checked(admin_db: str) -> None:
+    with psycopg.connect(admin_db) as conn:
+        tables = {
+            row[0]
+            for row in conn.execute(
+                "SELECT conrelid::regclass::text FROM pg_constraint"
+                " WHERE confrelid = 'applications'::regclass AND contype = 'f'"
+            ).fetchall()
+        }
+    checked = inspect.getsource(repo.delete_saved)
+    # A new table that points at applications must block an unsave too (or be cascaded on purpose).
+    assert tables, "found no foreign keys to applications"
+    assert sorted(t for t in tables if f"FROM {t} " not in checked) == []

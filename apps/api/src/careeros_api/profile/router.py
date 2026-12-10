@@ -32,6 +32,8 @@ from careeros_api.profile.schemas import (
     ResumeLinesOut,
     ResumeOut,
     ResumeWarning,
+    SkillIn,
+    SkillsOut,
 )
 
 router = APIRouter(
@@ -103,6 +105,14 @@ async def put_contact(
     return await service.put_contact(
         request.app.state.pool, request.app.state.kek, who, profile_id, body
     )
+
+
+@router.post("/profiles/default/skills", operation_id="addSkill")
+async def add_skill(body: SkillIn, request: Request, who: Writer) -> SkillsOut:
+    """Adds one skill to your default profile ("I have this" on a job). A skill already there,
+    in any letter case, changes nothing. 404 when you have no profile yet; 422 at 100 skills."""
+    skills = await service.add_skill(request.app.state.pool, request.app.state.kek, who, body.skill)
+    return SkillsOut(skills=skills)
 
 
 @router.get("/profiles/default/fill-snapshot", operation_id="getFillSnapshot")
