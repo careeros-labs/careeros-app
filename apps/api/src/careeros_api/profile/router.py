@@ -12,12 +12,13 @@ from careeros_api.identity import (
 )
 from careeros_api.platform.errors import ErrorOut, PayloadTooLargeError
 from careeros_api.platform.versions import IfMatch, wanted_version
-from careeros_api.profile import honesty, service
+from careeros_api.profile import background_check, honesty, service
 from careeros_api.profile.resume_text import MAX_UPLOAD
 from careeros_api.profile.schemas import (
     AnswerIn,
     AnswerListOut,
     AnswerOut,
+    BackgroundCheckSheetOut,
     ContactDetails,
     EngagementIn,
     FillSnapshot,
@@ -204,6 +205,15 @@ async def list_resume_date_checks(request: Request, who: Reader) -> ResumeDateCh
     this month, years with no month, jobs that overlap, and long breaks. Read by code from the
     dates as written; only notes for the person, nothing is changed or sent."""
     return await honesty.resume_date_checks(request.app.state.pool, request.app.state.kek, who)
+
+
+@router.get("/resumes/background-check-sheet", operation_id="getBackgroundCheckSheet")
+async def get_background_check_sheet(request: Request, who: Reader) -> BackgroundCheckSheetOut:
+    """Each job on the newest upload as a background-check form asks for it: dates, role, client,
+    vendor and who paid you (employer of record; their HR verifies the job), each with the line it
+    came from. Only your own data, re-ordered; nothing is guessed, stored or fetched."""
+    state = request.app.state
+    return await background_check.sheet(state.pool, state.kek, who)
 
 
 @router.post("/me/legal/confirm", operation_id="confirmLegalCore")

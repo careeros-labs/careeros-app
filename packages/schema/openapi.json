@@ -1295,6 +1295,180 @@
         "title": "Availability",
         "type": "object"
       },
+      "BackgroundCheckPeriod": {
+        "description": "One job on the newest resume, as a background-check form asks for it. null = not recorded;\nwho paid the person is never guessed from the client or the vendor.",
+        "properties": {
+          "client": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BackgroundCheckValue"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "date_checks": {
+            "items": {
+              "$ref": "#/components/schemas/DateCheckKind"
+            },
+            "title": "Date Checks",
+            "type": "array"
+          },
+          "dates": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BackgroundCheckValue"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "employer_of_record": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BackgroundCheckValue"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "line": {
+            "title": "Line",
+            "type": "integer"
+          },
+          "pay_type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BackgroundCheckValue"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "role": {
+            "$ref": "#/components/schemas/BackgroundCheckValue"
+          },
+          "vendor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BackgroundCheckValue"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "line",
+          "role",
+          "dates",
+          "employer_of_record",
+          "pay_type",
+          "client",
+          "vendor",
+          "date_checks"
+        ],
+        "title": "BackgroundCheckPeriod",
+        "type": "object"
+      },
+      "BackgroundCheckSheetOut": {
+        "properties": {
+          "more_lines": {
+            "default": false,
+            "title": "More Lines",
+            "type": "boolean"
+          },
+          "periods": {
+            "items": {
+              "$ref": "#/components/schemas/BackgroundCheckPeriod"
+            },
+            "title": "Periods",
+            "type": "array"
+          },
+          "resume_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resume Id"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/BackgroundCheckWarning"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "resume_id",
+          "periods",
+          "warnings"
+        ],
+        "title": "BackgroundCheckSheetOut",
+        "type": "object"
+      },
+      "BackgroundCheckValue": {
+        "properties": {
+          "line": {
+            "title": "Line",
+            "type": "integer"
+          },
+          "source": {
+            "enum": [
+              "resume",
+              "confirmed"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "line",
+          "source"
+        ],
+        "title": "BackgroundCheckValue",
+        "type": "object"
+      },
+      "BackgroundCheckWarning": {
+        "properties": {
+          "kind": {
+            "const": "names_only_client",
+            "title": "Kind",
+            "type": "string"
+          },
+          "line": {
+            "title": "Line",
+            "type": "integer"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "line",
+          "message"
+        ],
+        "title": "BackgroundCheckWarning",
+        "type": "object"
+      },
       "BenchCardOut": {
         "description": "What a vendor needs to submit the person, from their own records only. Never an SSN, birth\ndate, visa number or ID copy. Nothing is sent: the person prints, copies or downloads it.",
         "properties": {
@@ -40617,6 +40791,106 @@
           }
         },
         "summary": "Upload Resume",
+        "tags": [
+          "profile"
+        ]
+      }
+    },
+    "/api/v1/resumes/background-check-sheet": {
+      "get": {
+        "description": "Each job on the newest upload as a background-check form asks for it: dates, role, client,\nvendor and who paid you (employer of record; their HR verifies the job), each with the line it\ncame from. Only your own data, re-ordered; nothing is guessed, stored or fetched.",
+        "operationId": "getBackgroundCheckSheet",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackgroundCheckSheetOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Background Check Sheet",
         "tags": [
           "profile"
         ]
