@@ -148,6 +148,9 @@ export const server = setupServer(
   http.get("/api/v1/jobs/:jobId/rubric", () =>
     HttpResponse.json({ role: null, priorities: [], note: "Rules only." }),
   ),
+  // No gap choices and no gaps across jobs yet, unless a test says otherwise.
+  http.get("/api/v1/jobs/:jobId/gaps/actions", () => HttpResponse.json({ items: [] })),
+  http.get("/api/v1/gaps/top", () => HttpResponse.json({ items: [], jobs_checked: 0 })),
   // Fewer than two vendor copies to compare, unless a test says otherwise.
   http.get("/api/v1/jobs/:jobId/likely-first-copy", () =>
     HttpResponse.json({ copies: 0, likely_first: null, reasons: [], highest_rates: [], note: "" }),

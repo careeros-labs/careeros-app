@@ -77,6 +77,7 @@ import {
 } from "./jobs";
 
 const JOBS = [...TEST_JOBS, CONTRACT_JOB];
+const gapChoices = new Map<string, Map<string, { name: string; action: string; at: string }>>();
 
 // Saved jobs live only in this page's memory, so a reload starts empty.
 const saved = new Map<string, ApplicationOut>();
@@ -475,6 +476,22 @@ export const worker = setupWorker(
     const job = JOBS.find((j) => j.id === params.jobId);
     return HttpResponse.json(job ? rubricFor(job) : JOB_RUBRIC);
   }),
+  // Gap choices kept in this page's memory, newest per name (the API keeps every one).
+  http.get("/api/v1/jobs/:jobId/gaps/actions", ({ params }) =>
+    HttpResponse.json({ items: [...(gapChoices.get(String(params.jobId)) ?? new Map()).values()] }),
+  ),
+  http.post("/api/v1/jobs/:jobId/gaps/actions", async ({ params, request }) => {
+    const body = (await request.json()) as { name: string; action: "learn_later" | "not_for_me" };
+    const choices = gapChoices.get(String(params.jobId)) ?? new Map();
+    const made = { ...body, at: new Date().toISOString() };
+    choices.set(body.name, made);
+    gapChoices.set(String(params.jobId), choices);
+    return HttpResponse.json(made, { status: 201 });
+  }),
+  // shortcut: a fixed cross-job count for the demo; the API counts the person's own jobs.
+  http.get("/api/v1/gaps/top", () =>
+    HttpResponse.json({ items: [{ name: "SQL", jobs: 3 }], jobs_checked: 4 }),
+  ),
   // Shown only for a job with other copies of its opening.
   http.get("/api/v1/jobs/:jobId/likely-first-copy", () => HttpResponse.json(LIKELY_FIRST_COPY)),
   http.get("/api/v1/jobs/:jobId", ({ params }) => {
