@@ -37,6 +37,7 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
                 "companies",
                 "boards",
                 "requisitions",
+                "award_signals",
             )
         },
         # Private jobs only: row-level security limits inserts to the request's own workspace,
@@ -105,11 +106,19 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
         "action_events": frozenset({"SELECT", "INSERT"}),
         # UPDATE is a column grant (not listed here): confirming or dismissing only.
         "mail_suggestions": frozenset({"SELECT", "INSERT"}),
+        # Written in the same transaction as the change it announces; the relay numbers it.
+        "live_events": frozenset({"SELECT", "INSERT"}),
     },
     "careeros_queue": {t: _CRUD for t in ("tasks", "leader_leases")},
+    # UPDATE is a column grant (not listed here): the stream position only.
+    "careeros_relay": {"live_events": frozenset({"SELECT", "DELETE"})},
     "careeros_ingest": {
-        t: frozenset({"SELECT", "INSERT", "UPDATE"})
-        for t in ("companies", "boards", "jobs", "job_facts", "requisitions")
+        **{
+            t: frozenset({"SELECT", "INSERT", "UPDATE"})
+            for t in ("companies", "boards", "jobs", "job_facts", "requisitions", "award_signals")
+        },
+        # Read and moved on only; its one row comes with the migration.
+        "signal_sources": frozenset({"SELECT", "UPDATE"}),
     },
 }
 # The only users columns the app may UPDATE (never role, email, id or age_confirmed_18).

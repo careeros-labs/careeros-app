@@ -40,6 +40,7 @@ from careeros_api.identity import Principal, account_of
 from careeros_api.interviews import rounds_of_application
 from careeros_api.jobs.excludes import export_excludes
 from careeros_api.jobs.saved import list_searches
+from careeros_api.live import publish
 from careeros_api.mail import revoke_grant
 from careeros_api.mail.export import export_mail
 from careeros_api.offers.export import export_money
@@ -171,7 +172,9 @@ async def store_export(
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         dek = await crypto.data_key(conn, kek, who.user_id)
         sealed = crypto.seal(dek, body, _export_ad(who, export_id))
-        await repo.finish_export(conn, export_id, sealed, EXPORT_LIFETIME)
+        if await repo.finish_export(conn, export_id, sealed, EXPORT_LIFETIME):
+            done = {"task_id": str(export_id), "state": "succeeded"}
+            await publish(conn, who.workspace_id, who.user_id, "task.done", done)
 
 
 async def build_export(pool: AsyncConnectionPool, kek: Kek, who: Principal, now: datetime) -> bytes:

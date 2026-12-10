@@ -191,7 +191,7 @@ jobs:
           assert not missing, missing"
       # The real compose stack, read-only containers and all, from infra/.env.example plus test-only secrets
       # made fresh for this run (never stored). Cloudflared is left out: it needs a real tunnel token.
-      - name: Start postgres, roles, migrations, API, worker and scheduler with compose
+      - name: Start postgres, roles, migrations, API, worker, scheduler and relay with compose
         env:
           COMPOSE_FILE: infra/compose.yaml
         run: |
@@ -201,11 +201,11 @@ jobs:
             echo "CAREEROS_SECRET_KEY=$(openssl rand -hex 32)"
             echo "CAREEROS_DATA_KEY=$(openssl rand -base64 32)"
             echo "CAREEROS_LEGAL_LOG_KEY=$(openssl rand -base64 32)"
-            for name in POSTGRES_PASSWORD APP_DB_PASSWORD MIGRATOR_DB_PASSWORD QUEUE_DB_PASSWORD INGEST_DB_PASSWORD; do
+            for name in POSTGRES_PASSWORD APP_DB_PASSWORD MIGRATOR_DB_PASSWORD QUEUE_DB_PASSWORD INGEST_DB_PASSWORD RELAY_DB_PASSWORD; do
               echo "$name=$(openssl rand -hex 16)"
             done
           } >> infra/.env
-          docker compose up -d --no-build api worker scheduler
+          docker compose up -d --no-build api worker scheduler relay
       - name: Wait for the API's own healthcheck, then check it from inside the stack
         env:
           COMPOSE_FILE: infra/compose.yaml
@@ -225,10 +225,10 @@ jobs:
           assert b'<html' in page.read(), 'no web app at /jobs'
           assert csp.startswith(\"default-src 'self'; script-src 'self' 'sha256-\"), csp
           print('content-security-policy:', csp[:60])"
-          # Migrations ran once and finished; the worker and the scheduler stay up (no restarts).
+          # Migrations ran once and finished; the worker, scheduler and relay stay up (no restarts).
           [ "$(docker inspect -f '{{.State.ExitCode}}' "$(docker compose ps -aq migrate)")" = 0 ]
           sleep 15
-          for name in worker scheduler; do
+          for name in worker scheduler relay; do
             state=$(docker inspect -f '{{.State.Running}} {{.RestartCount}}' "$(docker compose ps -q "$name")")
             echo "$name: running restarts = $state"
             [ "$state" = "true 0" ] || { docker compose logs "$name"; exit 1; }

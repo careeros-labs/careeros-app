@@ -361,6 +361,74 @@ describe("Mail", () => {
     expect(sent).toEqual([{ paused: true }, { paused: false }]);
   });
 
+  it("moves stages by mail only after the person turns it on", async () => {
+    let status: MailStatusOut = CONNECTED;
+    const sent: unknown[] = [];
+    server.use(
+      http.get("/api/v1/mail/status", () => HttpResponse.json(status)),
+      http.patch("/api/v1/mail", async ({ request }) => {
+        const body = (await request.json()) as { auto_move: boolean };
+        sent.push(body);
+        status = { ...status, auto_move: body.auto_move };
+        return HttpResponse.json(status);
+      }),
+    );
+    open();
+    const section = await screen.findByRole("region", { name: "Mail" });
+    const auto = await within(section).findByRole("checkbox", {
+      name: "Move stages automatically when sure",
+    });
+    expect((auto as HTMLInputElement).checked).toBe(false);
+    expect(
+      within(section).getByText(/Moves only sure, forward steps; you can Undo for 30 days\./),
+    ).toBeTruthy();
+
+    fireEvent.click(auto);
+
+    await waitFor(() => expect(sent).toEqual([{ auto_move: true }]));
+    await waitFor(() =>
+      expect(
+        (
+          within(section).getByRole("checkbox", {
+            name: "Move stages automatically when sure",
+          }) as HTMLInputElement
+        ).checked,
+      ).toBe(true),
+    );
+  });
+
+  it("says how many rejections the person still confirms before they move on their own", async () => {
+    server.use(
+      http.get("/api/v1/mail/status", () =>
+        HttpResponse.json({
+          ...CONNECTED,
+          auto_move: true,
+          rejections_to_confirm: 3,
+          rejections_warmup_total: 12,
+        }),
+      ),
+    );
+    open();
+    const section = await screen.findByRole("region", { name: "Mail" });
+    expect(
+      await within(section).findByText(
+        "Rejections still ask you until you have confirmed 12 (3 to go).",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("drops the rejection count once the person confirmed 10", async () => {
+    server.use(
+      http.get("/api/v1/mail/status", () =>
+        HttpResponse.json({ ...CONNECTED, auto_move: true, rejections_to_confirm: 0 }),
+      ),
+    );
+    open();
+    const section = await screen.findByRole("region", { name: "Mail" });
+    await within(section).findByRole("checkbox", { name: "Move stages automatically when sure" });
+    expect(within(section).queryByText(/Rejections still ask you/)).toBeNull();
+  });
+
   it("says so when Google sends the person back connected", async () => {
     server.use(http.get("/api/v1/mail/status", () => HttpResponse.json(CONNECTED)));
     open("/settings?mail=connected");
