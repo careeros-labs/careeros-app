@@ -159,4 +159,41 @@ describe("Deal sheet, v3", () => {
     ).getByRole("region", { name: "Rate vs your floor" });
     expect(rate.textContent).toContain("$20,000–$30,000 above your W2 floor of $130,000/yr");
   });
+
+  it("v3_a_full_time_job_is_compared_with_the_full_time_floor", () => {
+    const salaried = toCard(
+      makeJob({
+        tax_terms: { value: null, quote: null, source: null, confidence: null },
+        employment_type: {
+          value: ["full_time"],
+          quote: "Full-time",
+          source: "rules",
+          confidence: 0.9,
+        },
+        pay: {
+          min: { amount: "140000", currency: "USD", period: "year" },
+          max: { amount: "150000", currency: "USD", period: "year" },
+          quote: null,
+        },
+      }),
+    );
+    const rate = within(
+      sheet(salaried, [
+        { amount: "130000", currency: "USD", period: "year", tax_term: "full_time" },
+      ]),
+    ).getByRole("region", { name: "Rate vs your floor" });
+    expect(rate.textContent).toContain("$10,000–$20,000 above your full-time floor of $130,000/yr");
+  });
+
+  it("v3_one_range_for_two_tax_terms_says_so", () => {
+    const both = within(
+      sheet(acme, [
+        { amount: "65", currency: "USD", period: "hour", tax_term: "c2c" },
+        { amount: "60", currency: "USD", period: "hour", tax_term: "w2" },
+      ]),
+    ).getByRole("region", { name: "Rate vs your floor" });
+    expect(both.textContent).toContain("above your C2C floor");
+    expect(both.textContent).toContain("above your W2 floor");
+    expect(both.textContent).toContain("(the posting gives one range for C2C and W2)");
+  });
 });

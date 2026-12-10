@@ -122,6 +122,12 @@ const FLOOR_TERM: Record<string, string> = {
 const money = (n: number) => `$${n.toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
 const range = (a: number, b: number) => (a === b ? money(a) : `${money(a)}–${money(b)}`);
 
+/** The job's tax terms as floor terms ("c2c", "w2", "1099"), each once. */
+function taxTerms(job: JobCard): string[] {
+  const mapped = (job.tax_terms.value ?? []).map((t) => FLOOR_TERM[t]);
+  return [...new Set(mapped.filter((t): t is string => Boolean(t)))];
+}
+
 /** One line per tax term the job offers that has a floor for the same period; never a floor
  * of another term (C2C and W2 pay are not the same thing). */
 export function floorLines(job: JobCard, floors: RateFloor[]): string[] {
@@ -130,16 +136,14 @@ export function floorLines(job: JobCard, floors: RateFloor[]): string[] {
   if (!pay || !period) return [];
   const lo = Number(pay.min?.amount ?? pay.max?.amount);
   const hi = Number(pay.max?.amount ?? pay.min?.amount);
-  const terms = [
-    ...new Set(
-      (job.tax_terms.value ?? []).map((t) => FLOOR_TERM[t]).filter((t): t is string => Boolean(t)),
-    ),
-  ];
-  return terms.flatMap((term) => {
+  // A salaried full-time job has no tax term; it is compared with the full-time floor.
+  const fullTime = (job.employment_type.value ?? []).includes("full_time") ? ["full_time"] : [];
+  return [...fullTime, ...taxTerms(job)].flatMap((term) => {
     const floor = floors.find((f) => f.tax_term === term && f.period === period);
     if (!floor) return [];
     const f = Number(floor.amount);
-    const mine = `your ${term.toUpperCase()} floor of ${money(f)}/${period === "year" ? "yr" : "hr"}`;
+    const name = term === "full_time" ? "full-time" : term.toUpperCase();
+    const mine = `your ${name} floor of ${money(f)}/${period === "year" ? "yr" : "hr"}`;
     if (lo >= f) return [`${range(lo - f, hi - f)} above ${mine}`];
     if (hi < f) return [`${range(f - hi, f - lo)} below ${mine}`];
     return [`Low end is ${money(f - lo)} below ${mine}`];
@@ -162,6 +166,13 @@ function RateVsFloor({ job, floors }: { job: JobCard; floors: RateFloor[] }) {
               {line}
             </p>
           ))}
+          {lines.length > 1 && (
+            <p className="text-small text-muted">
+              {`(the posting gives one range for ${taxTerms(job)
+                .map((t) => t.toUpperCase())
+                .join(" and ")})`}
+            </p>
+          )}
           {floors.length === 0 && (
             <p className="text-small text-muted">Save your lowest pay in Profile to compare.</p>
           )}
