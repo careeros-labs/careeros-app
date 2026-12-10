@@ -41,7 +41,7 @@ const HUE: Record<Column["hue"], { head: string; col: string; bar: string }> = {
 
 const panel = "rounded-2xl border border-line bg-surface shadow-sm";
 const actionLink =
-  "inline-flex min-h-9 shrink-0 items-center rounded-full px-3 text-small font-semibold no-underline";
+  "inline-flex min-h-11 shrink-0 items-center md:min-h-9 rounded-full px-3 text-small font-semibold no-underline";
 const filled = `${actionLink} btn-main`;
 const outlined = `${actionLink} border border-secondary-border bg-secondary-bg text-secondary-fg`;
 
@@ -53,7 +53,29 @@ function useTodayData() {
   return { off, today, apps, mail: mail.data?.items ?? [] };
 }
 
-function Brief({ actions, anyData }: { actions: BriefAction[]; anyData: boolean }) {
+/** One count for "needs you": the Your-move cards, the same list the "Waiting on you" chip counts. */
+function briefHeading(shown: number, yours: number, anyData: boolean, quiet: boolean): string {
+  if (shown > 0)
+    return yours > shown
+      ? `Start with these ${shown} (of ${yours} waiting on you)`
+      : `${shown === 1 ? "One thing needs" : `${shown} things need`} you`;
+  if (yours > 0) return `${yours} waiting on you`;
+  if (!anyData) return "Nothing to do yet";
+  return quiet ? "Nothing needs you right now" : "Nothing in your applications needs you";
+}
+
+function Brief({
+  actions,
+  yours,
+  anyData,
+  quiet,
+}: {
+  actions: BriefAction[];
+  yours: number;
+  anyData: boolean;
+  /** Setup, legal answers, debriefs, interviews and new jobs are all empty too. */
+  quiet: boolean;
+}) {
   return (
     <section
       aria-labelledby="brief-heading"
@@ -61,13 +83,12 @@ function Brief({ actions, anyData }: { actions: BriefAction[]; anyData: boolean 
     >
       <p className="text-small font-semibold tracking-wide text-primary uppercase">This week</p>
       <h2 id="brief-heading" className="text-h2 font-semibold">
-        {actions.length > 0
-          ? `${actions.length === 1 ? "One thing needs" : `${actions.length} things need`} you`
-          : anyData
-            ? "Nothing needs you right now"
-            : "Nothing to do yet"}
+        {briefHeading(actions.length, yours, anyData, quiet)}
       </h2>
       <p className="text-small text-muted">Nothing is sent without your click.</p>
+      {actions.length === 0 && yours > 0 && (
+        <p className="mt-1 text-small">Start with the Your move cards below.</p>
+      )}
       {actions.length > 0 && (
         <ol className="mt-3 grid gap-2 md:grid-cols-3">
           {actions.map((a, i) => (
@@ -123,7 +144,11 @@ function CardView({ card }: { card: Card }) {
       data-who={card.who}
     >
       <div className="flex items-start justify-between gap-2">
-        <Link to={`/jobs/${card.jobId}`} dir="auto" className="font-semibold text-ink no-underline">
+        <Link
+          to={`/jobs/${card.jobId}`}
+          dir="auto"
+          className="inline-flex min-h-11 items-center font-semibold text-ink no-underline md:min-h-0"
+        >
           {card.title}
         </Link>
         <span
@@ -177,7 +202,7 @@ function Board({ columns }: { columns: Column[] }) {
             type="button"
             aria-pressed={filter === f.id}
             onClick={() => setFilter(f.id)}
-            className={`inline-flex min-h-9 items-center gap-1 rounded-full border px-3 text-small font-semibold ${filter === f.id ? "btn-main" : "border-secondary-border bg-surface text-secondary-fg"}`}
+            className={`inline-flex min-h-11 items-center gap-1 rounded-full border md:min-h-9 px-3 text-small font-semibold ${filter === f.id ? "btn-main" : "border-secondary-border bg-surface text-secondary-fg"}`}
           >
             {f.label} <span className="font-normal">{count(f.id)}</span>
           </button>
@@ -225,7 +250,7 @@ function VendorReplies({ mail }: { mail: MailMessageOut[] }) {
         id="vendor-replies-heading"
         className="text-small font-semibold tracking-wide text-muted uppercase"
       >
-        Vendor replies waiting
+        Recruiter messages to check
       </h2>
       <ul className="mt-2 divide-y divide-line">
         {mail.slice(0, 4).map((m) => (
@@ -266,7 +291,7 @@ function NextInterview({ round }: { round: InterviewOut }) {
   );
 }
 
-export function TodayBoard() {
+export function TodayBoard({ quiet }: { quiet: boolean }) {
   const { off, today, apps, mail } = useTodayData();
   const [now] = useState(() => Date.now());
   if (off) return null;
@@ -290,11 +315,18 @@ export function TodayBoard() {
   );
   const next = today.data.interviews_soon[0];
   const ghosted = today.data.counts.maybe_ghosted;
+  const columns = buildColumns(items, today.data, now);
+  const yours = columns.flatMap((c) => c.cards).filter((c) => matches(c, "you")).length;
   return (
     <>
-      <Brief actions={buildBrief(today.data, mail)} anyData={items.length > 0} />
-      <Tiles tiles={metrics(items, today.data, now)} />
-      {items.length > 0 && <Board columns={buildColumns(items, today.data, now)} />}
+      <Brief
+        actions={buildBrief(today.data, mail)}
+        yours={yours}
+        anyData={items.length > 0}
+        quiet={quiet}
+      />
+      <Tiles tiles={metrics(items, today.data, now, apps.data.next_cursor !== null)} />
+      {items.length > 0 && <Board columns={columns} />}
       {apps.data.next_cursor && (
         <p className="text-small text-muted">
           Showing your latest {items.length} applications. All of them are in Applications.

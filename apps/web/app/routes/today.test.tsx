@@ -237,6 +237,41 @@ describe("Today", () => {
     expect(screen.getByText("ML Engineer")).toBeTruthy();
   });
 
+  it("counts what needs you once: the brief, the chip and the empty text agree", async () => {
+    api({
+      today: makeToday({
+        follow_ups_due: [makeTodayApplication({ id: "app-1" })],
+      }),
+    });
+    server.use(
+      http.get("/api/v1/applications", () =>
+        HttpResponse.json({
+          items: ["app-1", "app-2", "app-3"].map((id) =>
+            makeApplication({ id, stage: id === "app-1" ? "applied" : "saved" }),
+          ),
+          next_cursor: null,
+        }),
+      ),
+    );
+    open();
+
+    expect(await screen.findByText("Start with these 1 (of 3 waiting on you)")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Waiting on you/ }).textContent).toContain("3");
+  });
+
+  it("never says nothing needs you while Your move cards wait (saved jobs only)", async () => {
+    api();
+    server.use(
+      http.get("/api/v1/applications", () =>
+        HttpResponse.json({ items: [makeApplication({ stage: "saved" })], next_cursor: null }),
+      ),
+    );
+    open();
+
+    expect(await screen.findByText("1 waiting on you")).toBeTruthy();
+    expect(screen.queryByText(/Nothing needs you/)).toBeNull();
+  });
+
   it("says when the board shows only the latest applications", async () => {
     api();
     server.use(

@@ -65,7 +65,7 @@ function cardFor(a: ApplicationOut, rule: ColumnRule, today: TodayOut, now: numb
   const round = today.interviews_soon.some((r) => r.application_id === a.id);
   const job = `/jobs/${a.job.id}`;
   let who: Move = "them";
-  let step = "No move needed. A reply usually takes a few days.";
+  let step = "No move needed yet.";
   let action = { label: "Open", to: job };
   if (waiting) {
     who = "you";
@@ -130,7 +130,14 @@ const ANSWERED: ApplicationOutStage[] = [
 ];
 
 /** Only numbers the applications list can give; a tile with no data is left out. */
-export function metrics(apps: ApplicationOut[], today: TodayOut, now: number): Tile[] {
+export function metrics(
+  apps: ApplicationOut[],
+  today: TodayOut,
+  now: number,
+  /** The list was cut at the page limit: the numbers cover only the newest applications. */
+  capped = false,
+): Tile[] {
+  const scope = capped ? ` Counted from your latest ${apps.length} applications.` : "";
   const tiles: Tile[] = [];
   const sent = apps.filter((a) => a.applied_at);
   const week = sent.filter((a) => now - Date.parse(a.applied_at!) < 7 * DAY).length;
@@ -138,7 +145,7 @@ export function metrics(apps: ApplicationOut[], today: TodayOut, now: number): T
     tiles.push({
       label: "Applications this week",
       value: String(week),
-      note: "In the last 7 days.",
+      note: `In the last 7 days.${scope}`,
       truth: "Sure",
       source: "your applications",
     });
@@ -148,9 +155,9 @@ export function metrics(apps: ApplicationOut[], today: TodayOut, now: number): T
       label: "Answered",
       value: `${answered} of ${sent.length}`,
       note:
-        sent.length < 10
+        (sent.length < 10
           ? "Small sample: do not read much into it."
-          : "Applications that moved past Applied.",
+          : "Applications that moved past Applied.") + scope,
       truth: "Fairly sure",
       source: "stage changes",
     });
@@ -201,8 +208,8 @@ export function buildBrief(today: TodayOut, mail: MailMessageOut[]): BriefAction
   if (replies > 0)
     all.push({
       id: "replies",
-      title: `Answer ${plural(replies, "vendor message", "vendor messages")}`,
-      detail: "Recruiters wrote to you and wait for a reply.",
+      title: `Check ${plural(replies, "recruiter message", "recruiter messages")}`,
+      detail: "Recruiters wrote to you. Some may be answered already.",
       button: "Open inbox",
       to: "/inbox",
     });

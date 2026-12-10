@@ -124,6 +124,16 @@ describe("buildBrief", () => {
     expect(brief[0]!.to).toBe("#legal-reconfirm");
   });
 
+  it("says when the numbers come from only the newest applications", () => {
+    const tiles = metrics(
+      [app("a", { stage: "applied", applied_at: daysAgo(1) })],
+      makeToday(),
+      NOW,
+      true,
+    );
+    expect(tiles.every((t) => t.note.includes("latest 1 applications"))).toBe(true);
+  });
+
   it("is empty when nothing is due", () => {
     expect(buildBrief(makeToday(), [])).toEqual([]);
   });

@@ -41,7 +41,7 @@ export default function Today() {
         <h1 className="text-h1 font-semibold">{today.label}</h1>
       </div>
       <div className="flex flex-col gap-6">
-        <TodayBoard />
+        <TodayBoard quiet={done} />
         <RunwayLine />
         <SetupBlock />
         <LegalReconfirm />

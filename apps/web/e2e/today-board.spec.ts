@@ -17,7 +17,9 @@ for (const [name, width, height] of [
   }) => {
     await page.setViewportSize({ width, height });
     await page.goto("/");
-    const brief = page.getByRole("region", { name: /things need you/ });
+    const brief = page.getByRole("region", {
+      name: /Start with these 3 \(of \d+ waiting on you\)/,
+    });
     await expect(brief).toContainText("Nothing is sent without your click.");
     await expect(brief.getByRole("listitem")).toHaveCount(3);
     await expect(page.getByRole("list", { name: "Numbers" })).toContainText("Fairly sure");
@@ -26,7 +28,7 @@ for (const [name, width, height] of [
     }
     await page.getByRole("button", { name: /^Stale/ }).click();
     await expect(page.getByText("Stale 9d")).toBeVisible();
-    await expect(page.getByRole("region", { name: "Vendor replies waiting" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Recruiter messages to check" })).toBeVisible();
     // The board scrolls inside its own box; the page itself never scrolls sideways.
     const wide = await page.evaluate(
       () => document.documentElement.scrollWidth > document.documentElement.clientWidth,

@@ -60,3 +60,14 @@ for (const path of ["/me", "/settings"]) {
     expect(await tooSmall(page)).toEqual([]);
   });
 }
+
+test("F3.1: every control on Today, with a full pipeline, is at least 44 px tall at 390 px", async ({
+  page,
+}) => {
+  await page.addInitScript(() => localStorage.setItem("careeros.mock.pipeline", "1"));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await expect(page.getByRole("region", { name: "Saved", exact: true })).toBeAttached();
+  await page.waitForLoadState("networkidle");
+  expect(await tooSmall(page)).toEqual([]);
+});
