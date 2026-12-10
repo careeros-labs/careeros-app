@@ -2068,6 +2068,32 @@ export const InterviewOutChecklistItem = {
   no_ai: 'no_ai',
 } as const;
 
+export type RoundClashOutRoundType = typeof RoundClashOutRoundType[keyof typeof RoundClashOutRoundType];
+
+
+export const RoundClashOutRoundType = {
+  vendor_screen: 'vendor_screen',
+  prime_screen: 'prime_screen',
+  client_technical: 'client_technical',
+  client_coding: 'client_coding',
+  client_manager: 'client_manager',
+  client_panel: 'client_panel',
+  hr_final: 'hr_final',
+  other: 'other',
+} as const;
+
+/**
+ * Another round of the same person whose time overlaps this one (any application).
+ */
+export interface RoundClashOut {
+  application_id: string;
+  ends_at: string | null;
+  id: string;
+  job: ApplicationJobOut;
+  round_type: RoundClashOutRoundType;
+  starts_at: string;
+}
+
 export type InterviewOutFormat = typeof InterviewOutFormat[keyof typeof InterviewOutFormat] | null;
 
 
@@ -2106,6 +2132,7 @@ export const InterviewOutRoundType = {
 export interface InterviewOut {
   application_id: string;
   checklist?: InterviewOutChecklistItem[];
+  clashes?: RoundClashOut[];
   created_at: string;
   debrief?: Debrief | null;
   ends_at: string | null;
@@ -3573,6 +3600,7 @@ export const RoundOutRoundType = {
 export interface RoundOut {
   application_id: string;
   checklist?: RoundOutChecklistItem[];
+  clashes?: RoundClashOut[];
   created_at: string;
   debrief?: Debrief | null;
   ends_at: string | null;

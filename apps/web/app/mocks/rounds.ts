@@ -44,12 +44,28 @@ export function roundsApi(jobOf: (applicationId: string) => ApplicationJobOut | 
   const created: RoundIn[] = [];
   const ending = (round: RoundOut) =>
     new Date(round.ends_at ?? new Date(round.starts_at).getTime() + HOUR).getTime();
+  // Like the API: other rounds whose times overlap; touching ones do not.
+  const withClashes = (round: RoundOut): RoundOut => ({
+    ...round,
+    clashes: rounds
+      .filter(
+        (o) =>
+          o.id !== round.id &&
+          Date.parse(o.starts_at) < ending(round) &&
+          Date.parse(round.starts_at) < ending(o),
+      )
+      .flatMap((o) => {
+        const job = jobOf(o.application_id);
+        return job ? [{ ...o, job }] : [];
+      }),
+  });
   const handlers = [
     http.get("/api/v1/applications/:id/rounds", ({ params }) =>
       HttpResponse.json({
         items: rounds
           .filter((r) => r.application_id === params.id)
-          .sort((a, b) => a.starts_at.localeCompare(b.starts_at)),
+          .sort((a, b) => a.starts_at.localeCompare(b.starts_at))
+          .map(withClashes),
       }),
     ),
     http.post("/api/v1/applications/:id/rounds", async ({ request, params }) => {
@@ -100,7 +116,7 @@ export function roundsApi(jobOf: (applicationId: string) => ApplicationJobOut | 
         .sort((a, b) => (upcoming ? 1 : -1) * a.starts_at.localeCompare(b.starts_at))
         .flatMap((r) => {
           const job = jobOf(r.application_id);
-          return job ? [{ ...r, job }] : [];
+          return job ? [{ ...withClashes(r), job }] : [];
         });
       return HttpResponse.json({ items });
     }),
