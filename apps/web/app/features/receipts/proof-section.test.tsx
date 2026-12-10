@@ -1,4 +1,4 @@
-import type { ReceiptOut } from "@careeros/api-client";
+import type { ReceiptMailOut, ReceiptOut } from "@careeros/api-client";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
@@ -20,9 +20,15 @@ const posting: ReceiptOut = {
   created_at: "2027-01-05T10:00:00Z",
 };
 
+const confirmed: ReceiptMailOut = {
+  id: "0193b0a0-0000-7000-8000-0000000000c1",
+  subject: "Thanks for applying to Example Bank",
+  received_at: "2027-01-06T15:00:00Z",
+};
+
 type Sent = { what: string; body: unknown };
 
-function fake(start: ReceiptOut[]) {
+function fake(start: ReceiptOut[], mails: ReceiptMailOut[] = []) {
   let items = [...start];
   const sent: Sent[] = [];
   const add = (receipt: ReceiptOut) => {
@@ -30,7 +36,7 @@ function fake(start: ReceiptOut[]) {
     return HttpResponse.json(receipt, { status: 201 });
   };
   server.use(
-    http.get(BASE, () => HttpResponse.json({ items })),
+    http.get(BASE, () => HttpResponse.json({ items, confirmation_mails: mails })),
     http.post(`${BASE}/posting`, () => {
       sent.push({ what: "posting", body: null });
       return add({ ...posting, id: "0193b0a0-0000-7000-8000-0000000000b1", automatic: false });
@@ -119,5 +125,27 @@ describe("Proof", () => {
     fireEvent.click(within(item).getByRole("button", { name: "Yes, delete" }));
 
     await waitFor(() => expect(sent).toEqual([{ what: "delete", body: posting.id }]));
+  });
+
+  it("shows a linked confirmation mail with a way to open it in the inbox", async () => {
+    fake([posting], [confirmed]);
+    open();
+
+    const list = await screen.findByRole("list", { name: "Confirmation mail" });
+    const item = within(list).getByRole("listitem");
+    expect(item.textContent).toContain("Thanks for applying to Example Bank");
+    expect(item.textContent).toContain("6 Jan 2027");
+    expect(item.querySelector("bdi")?.textContent).toBe(confirmed.subject);
+    const link = within(item).getByRole("link", { name: "Open" });
+    expect(link.getAttribute("href")).toBe(`/inbox?mail=${confirmed.id}`);
+  });
+
+  it("shows no confirmation mail line when none is linked", async () => {
+    fake([posting]);
+    open();
+
+    await screen.findByRole("list", { name: "Proof kept" });
+    expect(screen.queryByRole("list", { name: "Confirmation mail" })).toBeNull();
+    expect(screen.queryByText(/Confirmation mail/)).toBeNull();
   });
 });

@@ -10,6 +10,7 @@ import {
 } from "@careeros/api-client";
 import { useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useId, useRef, useState } from "react";
+import { Link } from "react-router";
 
 import { SecondaryButton } from "../../components/button";
 import { focusAfterRemove, focusOnOpen, useAskFirst } from "../../lib/focus-later";
@@ -125,6 +126,7 @@ export function ProofSection({ applicationId }: { applicationId: string }) {
   }
 
   const items = receipts.data?.items ?? [];
+  const mails = receipts.data?.confirmation_mails ?? [];
   return (
     <section aria-labelledby={id} className="flex flex-col gap-3 rounded-2xl bg-soft p-3">
       <h3 id={id} tabIndex={-1} className="font-semibold">
@@ -145,6 +147,20 @@ export function ProofSection({ applicationId }: { applicationId: string }) {
               receipt={receipt}
               headingId={id}
             />
+          ))}
+        </ul>
+      )}
+      {mails.length > 0 && (
+        <ul aria-label="Confirmation mail" className="flex flex-col gap-1">
+          {mails.map((mail) => (
+            <li key={mail.id} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span>
+                Confirmation mail: <bdi>{mail.subject}</bdi> · {dateText(mail.received_at)}
+              </span>
+              <Link to={`/inbox?mail=${mail.id}`} className="font-medium text-primary underline">
+                Open
+              </Link>
+            </li>
           ))}
         </ul>
       )}

@@ -737,7 +737,7 @@ export const worker = setupWorker(
   ),
   // Proof per application: kept in this page only.
   http.get("/api/v1/applications/:id/receipts", ({ params }) =>
-    HttpResponse.json({ items: receiptsOf(String(params.id)) }),
+    HttpResponse.json({ items: receiptsOf(String(params.id)), confirmation_mails: [] }),
   ),
   // Same story check: the vendor's mail said $70/hr, the RTR says $65/hr (fictional).
   http.get("/api/v1/applications/:id/story-check", ({ params }) =>

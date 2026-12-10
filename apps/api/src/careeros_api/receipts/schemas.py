@@ -27,5 +27,15 @@ class ReceiptOut(BaseModel):
     created_at: datetime
 
 
+class ReceiptMailOut(BaseModel):
+    id: UUID = Field(description="Opens it in the inbox")
+    subject: str
+    received_at: datetime
+
+
 class ReceiptListOut(BaseModel):
     items: list[ReceiptOut] = Field(description="Newest first")
+    confirmation_mails: list[ReceiptMailOut] = Field(
+        description="Kept confirmation mail linked to this application, newest first; gone once"
+        " the mail is deleted"
+    )

@@ -13157,6 +13157,14 @@
       },
       "ReceiptListOut": {
         "properties": {
+          "confirmation_mails": {
+            "description": "Kept confirmation mail linked to this application, newest first; gone once the mail is deleted",
+            "items": {
+              "$ref": "#/components/schemas/ReceiptMailOut"
+            },
+            "title": "Confirmation Mails",
+            "type": "array"
+          },
           "items": {
             "description": "Newest first",
             "items": {
@@ -13167,9 +13175,36 @@
           }
         },
         "required": [
-          "items"
+          "items",
+          "confirmation_mails"
         ],
         "title": "ReceiptListOut",
+        "type": "object"
+      },
+      "ReceiptMailOut": {
+        "properties": {
+          "id": {
+            "description": "Opens it in the inbox",
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "received_at": {
+            "format": "date-time",
+            "title": "Received At",
+            "type": "string"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "subject",
+          "received_at"
+        ],
+        "title": "ReceiptMailOut",
         "type": "object"
       },
       "ReceiptOut": {

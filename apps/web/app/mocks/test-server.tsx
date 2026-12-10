@@ -81,7 +81,9 @@ export const server = setupServer(
   // No contract details read from a resume, unless a test says otherwise.
   http.get("/api/v1/resumes/:id/engagements", () => HttpResponse.json({ items: [] })),
   // No proof kept, unless a test says otherwise.
-  http.get("/api/v1/applications/:id/receipts", () => HttpResponse.json({ items: [] })),
+  http.get("/api/v1/applications/:id/receipts", () =>
+    HttpResponse.json({ items: [], confirmation_mails: [] }),
+  ),
   // No posting copy from applying, unless a test says otherwise.
   http.get("/api/v1/applications/:id/posting-changes", () =>
     HttpResponse.json({

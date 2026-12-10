@@ -4675,6 +4675,13 @@ export interface RateConvertOut {
   note: string;
 }
 
+export interface ReceiptMailOut {
+  /** Opens it in the inbox */
+  id: string;
+  received_at: string;
+  subject: string;
+}
+
 export type ReceiptOutKind = typeof ReceiptOutKind[keyof typeof ReceiptOutKind];
 
 
@@ -4696,6 +4703,8 @@ export interface ReceiptOut {
 }
 
 export interface ReceiptListOut {
+  /** Kept confirmation mail linked to this application, newest first; gone once the mail is deleted */
+  confirmation_mails: ReceiptMailOut[];
   /** Newest first */
   items: ReceiptOut[];
 }

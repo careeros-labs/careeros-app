@@ -19,7 +19,7 @@ from careeros_api.platform import crypto
 from careeros_api.platform.crypto import Kek
 from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.errors import NotFoundError, UnsupportedMediaTypeError
-from careeros_api.receipts.schemas import ReceiptListOut, ReceiptOut
+from careeros_api.receipts.schemas import ReceiptListOut, ReceiptMailOut, ReceiptOut
 
 MAX_FILE = 10_000_000
 _COLUMNS = sql.SQL("id, kind, content_type, size_bytes, automatic, happened_at, created_at")
@@ -220,7 +220,18 @@ async def list_receipts(
                 (who.workspace_id, application_id),
             )
             rows = await cur.fetchall()
-    return ReceiptListOut(items=[ReceiptOut(**row) for row in rows])
+            # Read from the mail row while it is kept, never copied: a deleted mail leaves nothing.
+            await cur.execute(
+                "SELECT id, subject, received_at FROM mail_messages"
+                " WHERE workspace_id = %s AND user_id = %s AND application_id = %s"
+                " AND category = 'confirmation' ORDER BY received_at DESC, id DESC",
+                (who.workspace_id, who.user_id, application_id),
+            )
+            mails = await cur.fetchall()
+    return ReceiptListOut(
+        items=[ReceiptOut(**row) for row in rows],
+        confirmation_mails=[ReceiptMailOut(**row) for row in mails],
+    )
 
 
 async def download(
