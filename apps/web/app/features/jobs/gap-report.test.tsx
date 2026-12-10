@@ -7,10 +7,10 @@ import { openJobs, server } from "./test-setup";
 
 const job = makeJob();
 
-async function report() {
+async function report(rubric: object = JOB_RUBRIC) {
   server.use(
     http.get(`/api/v1/jobs/${job.id}`, () => HttpResponse.json(job)),
-    http.get(`/api/v1/jobs/${job.id}/rubric`, () => HttpResponse.json(JOB_RUBRIC)),
+    http.get(`/api/v1/jobs/${job.id}/rubric`, () => HttpResponse.json(rubric)),
   );
   openJobs(`/jobs/${job.id}`);
   return screen.findByRole("region", { name: "What this job asks for" });
@@ -24,7 +24,26 @@ const row = (section: HTMLElement, name: string) =>
 describe("Gap report, CO-EVAL-06", () => {
   it("f3_counts_proven_must_haves_and_what_to_check_yourself", async () => {
     const section = await report();
-    expect(section.textContent).toContain("1 of 1 must-haves proven · 1 to check yourself");
+    expect(section.textContent).toContain(
+      "1 of 1 must-haves you can prove are proven · 1 more must-have to check yourself",
+    );
+  });
+
+  it("f3_a_nice_to_have_you_cannot_prove_is_not_counted_as_a_must_have_to_check", async () => {
+    const years = {
+      kind: "years",
+      name: "5 years",
+      need: "nice",
+      quote: "5 years is a plus.",
+      why: null,
+      proof: null,
+      stories: 0,
+    };
+    const section = await report({
+      ...JOB_RUBRIC,
+      priorities: [...JOB_RUBRIC.priorities, years],
+    });
+    expect(section.textContent).toContain("· 1 more must-have to check yourself");
   });
 
   it("f3_sorts_check_then_missing_then_nice_to_have_then_proven", async () => {

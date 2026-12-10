@@ -108,17 +108,19 @@ function GapActions({ priority }: { priority: JobPriority }) {
   );
 }
 
-/** "6 of 9 must-haves proven · 1 to check yourself", and the way to the tailored resume. */
+/** "6 of 9 must-haves you can prove are proven · 1 more must-have to check yourself": each
+ * number counts exactly what it names. Then the way to the tailored resume. */
 function GapSummary({ priorities }: { priorities: JobPriority[] }) {
   const musts = priorities.filter((p) => p.need === "must" && p.proof !== null);
   const proven = musts.filter((p) => p.proof === "proven").length;
-  const check = priorities.filter((p) => p.proof === null).length;
+  // Work status and years: stories cannot prove them, so they are counted apart, musts only.
+  const check = priorities.filter((p) => p.need === "must" && p.proof === null).length;
   if (priorities.length === 0) return null;
   return (
     <div className="flex flex-wrap items-center gap-x-4">
       <p className="text-small">
-        {proven} of {musts.length} must-haves proven
-        {check > 0 && ` · ${check} to check yourself`}
+        {proven} of {musts.length} must-haves you can prove are proven
+        {check > 0 && ` · ${check} more must-have${check === 1 ? "" : "s"} to check yourself`}
       </p>
       <a href="#tailor-heading" className={action}>
         Tailor resume for this job
