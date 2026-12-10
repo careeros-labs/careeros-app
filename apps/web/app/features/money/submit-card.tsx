@@ -268,20 +268,43 @@ export function SubmitCard() {
   const blocked = !text || needed || shareCard.isPending;
 
   /** Each copy, print or save is recorded first: who it is for and which fields (CO-PROF-09). */
-  function act(how: ShareOut["how"], then: () => void) {
-    if (!grantee.trim()) return setProblem("Write who this card is for first.");
-    if (!card) return;
+  function shareData(how: ShareOut["how"]) {
+    if (!grantee.trim()) {
+      setProblem("Write who this card is for first.");
+      return null;
+    }
+    if (!card) return null;
     setProblem("");
-    shareCard.mutate(
-      {
-        data: {
-          grantee: grantee.trim(),
-          how,
-          fields: shownFields(card, { showStatus, rates, picks }),
-        },
-      },
-      { onSuccess: then },
-    );
+    return {
+      grantee: grantee.trim(),
+      how,
+      fields: shownFields(card, { showStatus, rates, picks }),
+    };
+  }
+
+  function act(how: ShareOut["how"], then: () => void) {
+    const data = shareData(how);
+    if (data) shareCard.mutate({ data }, { onSuccess: then });
+  }
+
+  /** Safari copies only inside the click itself, so the clipboard write starts now, with text
+   * that arrives once the share is recorded: a refused share copies nothing. */
+  function copy() {
+    const data = shareData("copy");
+    if (!data) return;
+    let recorded = false;
+    const saving = shareCard.mutateAsync({ data }).then(() => {
+      recorded = true;
+    });
+    const failed = () => setCopied(recorded ? "no" : null);
+    if (typeof ClipboardItem !== "undefined" && navigator.clipboard.write) {
+      const blob = saving.then(() => new Blob([text], { type: "text/plain" }));
+      navigator.clipboard
+        .write([new ClipboardItem({ "text/plain": blob })])
+        .then(() => setCopied("yes"), failed);
+    } else {
+      saving.then(() => navigator.clipboard.writeText(text)).then(() => setCopied("yes"), failed);
+    }
   }
 
   function workOut(from: RateFloor) {
@@ -428,17 +451,7 @@ export function SubmitCard() {
         />
       </label>
       <div className="flex flex-wrap items-center gap-3 print:hidden">
-        <PrimaryButton
-          disabled={blocked}
-          onClick={() =>
-            act("copy", () =>
-              navigator.clipboard.writeText(text).then(
-                () => setCopied("yes"),
-                () => setCopied("no"),
-              ),
-            )
-          }
-        >
+        <PrimaryButton disabled={blocked} onClick={copy}>
           Copy card
         </PrimaryButton>
         <SecondaryButton disabled={blocked} onClick={() => act("download", () => download(text))}>
