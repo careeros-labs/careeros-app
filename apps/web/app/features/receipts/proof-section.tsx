@@ -157,7 +157,11 @@ export function ProofSection({ applicationId }: { applicationId: string }) {
               <span>
                 Confirmation mail: <bdi>{mail.subject}</bdi> · {dateText(mail.received_at)}
               </span>
-              <Link to={`/inbox?mail=${mail.id}`} className="font-medium text-primary underline">
+              <Link
+                to={`/inbox?mail=${mail.id}`}
+                aria-label={`Open: ${mail.subject}`}
+                className="inline-flex min-h-11 items-center font-medium text-primary underline"
+              >
                 Open
               </Link>
             </li>

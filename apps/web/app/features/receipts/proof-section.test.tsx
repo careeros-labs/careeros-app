@@ -136,8 +136,10 @@ describe("Proof", () => {
     expect(item.textContent).toContain("Thanks for applying to Example Bank");
     expect(item.textContent).toContain("6 Jan 2027");
     expect(item.querySelector("bdi")?.textContent).toBe(confirmed.subject);
-    const link = within(item).getByRole("link", { name: "Open" });
+    // The subject is in the link's name, so two mails never read as "Open", "Open".
+    const link = within(item).getByRole("link", { name: `Open: ${confirmed.subject}` });
     expect(link.getAttribute("href")).toBe(`/inbox?mail=${confirmed.id}`);
+    expect(link.className).toContain("min-h-11");
   });
 
   it("shows no confirmation mail line when none is linked", async () => {
