@@ -19,7 +19,7 @@ from careeros_api.platform.errors import (
 
 # Control characters a PDF's text layer may carry (a bell, a colour code); Word files and XML refuse
 # them. Tab, line feed and carriage return stay.
-_CONTROLS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+_CONTROLS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\ufffe\uffff]")
 MAX_UPLOAD = 10_000_000
 MAX_UNPACKED = 50_000_000  # a small DOCX that unpacks to gigabytes is refused (a "zip bomb")
 MAX_PAGES = 20  # resumes are short; a hostile PDF with thousands of pages cannot stall a worker
