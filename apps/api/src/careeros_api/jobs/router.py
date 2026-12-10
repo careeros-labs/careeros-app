@@ -13,6 +13,7 @@ from careeros_api.identity import (
 from careeros_api.jobs import service
 from careeros_api.jobs.repo import JobFilters, JobSort
 from careeros_api.jobs.schemas import (
+    COUNT_CAP,
     EmploymentType,
     JobCaptureIn,
     JobCard,
@@ -96,8 +97,8 @@ async def search_jobs(
         JobSort,
         Query(
             description="newest (the default): newest first. quality: best job quality first"
-            " (JobCard.quality.score), then newest; a page link from one sort does not work in"
-            " the other."
+            " (JobCard.quality.score), then newest, among the newest"
+            f" {COUNT_CAP:,} jobs that match; a page link from one sort does not work in the other."
         ),
     ] = "newest",
     limit: Annotated[int, Query(ge=1, le=100)] = 25,
