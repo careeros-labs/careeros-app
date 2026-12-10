@@ -196,4 +196,30 @@ describe("Deal sheet, v3", () => {
     expect(both.textContent).toContain("above your W2 floor");
     expect(both.textContent).toContain("(the posting gives one range for C2C and W2)");
   });
+
+  it("v3_the_one_range_note_names_the_same_terms_as_the_lines", () => {
+    const both = toCard(
+      makeJob({
+        tax_terms: { value: ["w2"], quote: "W2", source: "rules", confidence: 0.9 },
+        employment_type: {
+          value: ["full_time"],
+          quote: "Full-time",
+          source: "rules",
+          confidence: 0.9,
+        },
+        pay: {
+          min: { amount: "140000", currency: "USD", period: "year" },
+          max: { amount: "150000", currency: "USD", period: "year" },
+          quote: null,
+        },
+      }),
+    );
+    const rate = within(
+      sheet(both, [
+        { amount: "130000", currency: "USD", period: "year", tax_term: "full_time" },
+        { amount: "120000", currency: "USD", period: "year", tax_term: "w2" },
+      ]),
+    ).getByRole("region", { name: "Rate vs your floor" });
+    expect(rate.textContent).toContain("(the posting gives one range for full-time and W2)");
+  });
 });

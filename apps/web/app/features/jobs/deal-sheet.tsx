@@ -130,7 +130,7 @@ function taxTerms(job: JobCard): string[] {
 
 /** One line per tax term the job offers that has a floor for the same period; never a floor
  * of another term (C2C and W2 pay are not the same thing). */
-export function floorLines(job: JobCard, floors: RateFloor[]): string[] {
+export function floorLines(job: JobCard, floors: RateFloor[]): { name: string; text: string }[] {
   const pay = job.pay;
   const period = pay?.min?.period ?? pay?.max?.period;
   if (!pay || !period) return [];
@@ -144,9 +144,9 @@ export function floorLines(job: JobCard, floors: RateFloor[]): string[] {
     const f = Number(floor.amount);
     const name = term === "full_time" ? "full-time" : term.toUpperCase();
     const mine = `your ${name} floor of ${money(f)}/${period === "year" ? "yr" : "hr"}`;
-    if (lo >= f) return [`${range(lo - f, hi - f)} above ${mine}`];
-    if (hi < f) return [`${range(f - hi, f - lo)} below ${mine}`];
-    return [`Low end is ${money(f - lo)} below ${mine}`];
+    if (lo >= f) return [{ name, text: `${range(lo - f, hi - f)} above ${mine}` }];
+    if (hi < f) return [{ name, text: `${range(f - hi, f - lo)} below ${mine}` }];
+    return [{ name, text: `Low end is ${money(f - lo)} below ${mine}` }];
   });
 }
 
@@ -162,15 +162,13 @@ function RateVsFloor({ job, floors }: { job: JobCard; floors: RateFloor[] }) {
             {pay.quote ? "from the posting" : "from the job board"}
           </p>
           {lines.map((line) => (
-            <p key={line} className="text-small">
-              {line}
+            <p key={line.name} className="text-small">
+              {line.text}
             </p>
           ))}
           {lines.length > 1 && (
             <p className="text-small text-muted">
-              {`(the posting gives one range for ${taxTerms(job)
-                .map((t) => t.toUpperCase())
-                .join(" and ")})`}
+              {`(the posting gives one range for ${lines.map((l) => l.name).join(" and ")})`}
             </p>
           )}
           {floors.length === 0 && (
