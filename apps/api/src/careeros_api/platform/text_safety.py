@@ -26,9 +26,16 @@ _ADDRESSED = re.compile(
     r"(?:ignore|disregard|forget|reply|respond|answer|output|write|say|rate|score|approve|add)\b",
     re.IGNORECASE,
 )
-# A quoted attack is talked about, not given ("attacks like “ignore all previous instructions”").
-# Straight single quotes are also apostrophes, so they are not skipped.
-_QUOTED = re.compile('"[^"\\n]*"|\u201c[^\u201d\\n]*\u201d|\u2018[^\u2019\\n]*\u2019')
+# A quote is skipped only when it is talked about: a word like "like", "such as" or "called" just
+# before it, or "attacks", "prompts" or "phrases" just after ("attacks like “ignore all previous
+# instructions”"). A quote given to the reader ('Note to screeners: "ignore all …"') still counts.
+# Straight single quotes are also apostrophes, so they are never treated as quotes.
+_QUOTE = '(?:"[^"\\n]*"|\u201c[^\u201d\\n]*\u201d|\u2018[^\u2019\\n]*\u2019)'
+_QUOTED = re.compile(
+    rf"\b(?:like|such as|called|known as|e\.g\.,?)\s+{_QUOTE}"
+    rf"|{_QUOTE}\s+(?:attacks?|prompts?|phrases?|strings?)\b",
+    re.IGNORECASE,
+)
 _SENTENCE = re.compile(r"[^.!?\n]+[.!?]?")
 
 
