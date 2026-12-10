@@ -47,7 +47,7 @@ def test_co_ats_01_02_each_skill_is_shown_missing_with_evidence_or_missing() -> 
             skill("PostgreSQL", "must"),  # written "Postgres": a synonym counts
             skill("Kafka", "must", "proven", 2),
             skill("Spark", "listed"),
-            skill("Snowflake", "nice", "mentioned", 1),
+            skill("Snowflake", "nice", "mentioned"),  # proof_for never gives mentioned a story
             JobPriority(
                 kind="years",
                 name="5+ years",
@@ -74,7 +74,8 @@ def test_co_ats_01_02_each_skill_is_shown_missing_with_evidence_or_missing() -> 
     assert result.fixes == [
         "Kafka: you have proof (2 stories). Tailor again to show it.",
         "Spark: not in your resume or your stories. Add it only if it is true: tap I have this.",
-        "Snowflake: you have proof (1 story). Tailor again to show it.",
+        "Snowflake: in your skills list or a draft story, not confirmed yet."
+        " Confirm a story, then tailor again.",
     ]
     assert "passes" not in result.note.lower()
 
@@ -83,6 +84,23 @@ def test_co_ats_01_a_posting_with_no_skills_has_no_score() -> None:
     result = check(LINES, [])
     assert (result.coverage_score, result.items) == (None, [])
     assert result.label == "No skills found in the posting to check"
+
+
+def test_co_ats_01_nice_to_haves_only_have_no_score() -> None:
+    result = check(LINES, [skill("Airflow", "nice"), skill("Kafka", "nice")])
+    assert result.coverage_score is None  # the score covers must and listed skills only
+    assert result.label == "Nice-to-haves only · 1 of 2 shown"
+
+
+def test_co_ats_01_a_short_skill_first_on_a_resume_line_is_shown() -> None:
+    lines = ["Skills", "Go, Python, Kubernetes", "R. Spark", "C"]
+    result = check(lines, [skill("Go", "must"), skill("R", "must"), skill("C", "must")])
+    assert statuses(result) == {"Go": "shown", "R": "shown", "C": "shown"}
+    # Joined words still never count, wherever they stand.
+    assert statuses(check(["R&D lead", "C++"], [skill("R", "must"), skill("C", "must")])) == {
+        "R": "missing",
+        "C": "missing",
+    }
 
 
 async def test_co_ats_01_keyword_check_of_my_tailored_draft(pools: Pools, world: World) -> None:
