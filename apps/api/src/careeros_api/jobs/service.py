@@ -8,7 +8,7 @@ from uuid import UUID
 
 from psycopg_pool import AsyncConnectionPool
 
-from careeros_api import activity
+from careeros_api import activity, sponsors
 from careeros_api.applications import MyApplication, my_applications
 from careeros_api.apply_source import service as apply_source
 from careeros_api.identity import Principal, jobs_visit_since, visit_jobs
@@ -49,6 +49,7 @@ from careeros_api.jobs.schemas import (
     QualityFlagOut,
     RequisitionOut,
     SourceOut,
+    SponsorHistoryOut,
     Sponsorship,
     SponsorshipFact,
     TaxTerm,
@@ -128,6 +129,7 @@ async def get(pool: AsyncConnectionPool, kek: Kek, who: Principal, job_id: UUID)
         at_source = await apply_source.find(conn, row) if row else None
         prefs = await default_preferences(conn, kek, who.workspace_id)
         copies = await repo.same_opening(conn, who.workspace_id, job_id, SAME_OPENING_CAP)
+        sponsor = await sponsors.history(conn, row["company_name"]) if row else None
     if row is None:
         raise NotFoundError
     card = job_card(row, mine.get(job_id), prefs)
@@ -146,6 +148,7 @@ async def get(pool: AsyncConnectionPool, kek: Kek, who: Principal, job_id: UUID)
             )
         ),
         same_opening=[_opening_copy(c) for c in copies],
+        sponsor_history=SponsorHistoryOut.model_validate(sponsor) if sponsor else None,
     )
 
 
