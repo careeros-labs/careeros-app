@@ -13,6 +13,9 @@ SQL = r"""
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '120s';
 
+-- A one-time rewrite of jobs under an exclusive lock (about 52k rows: ~8 s locally, maybe 15-30 s
+-- on the server); run at a quiet time. Searches and ingest wait meanwhile, nothing is lost.
+-- squawk-ignore adding-field-with-default
 ALTER TABLE jobs ADD COLUMN description_words integer NOT NULL GENERATED ALWAYS AS (
   CASE WHEN coalesce(raw_text, '') ~ '^\s*$' THEN 0
   ELSE array_length(regexp_split_to_array(regexp_replace(raw_text, '^\s+|\s+$', '', 'g'), '\s+'), 1)
