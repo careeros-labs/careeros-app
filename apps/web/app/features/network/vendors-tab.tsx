@@ -3,6 +3,7 @@ import {
   VendorInKind,
   useCreateVendor,
   useGetVendor,
+  useGetVendorTrust,
   useListVendors,
   useUpdateVendor,
 } from "@careeros/api-client";
@@ -236,6 +237,19 @@ const skeleton = (
   />
 );
 
+/** Signs for and against the vendor, from the person's own mail, jobs and RTRs: a warning only. */
+function TrustLine({ vendorId }: { vendorId: string }) {
+  const trust = useGetVendorTrust(vendorId);
+  if (trust.isError) return <p className="text-small text-muted">Trust could not be checked.</p>;
+  if (!trust.data) return null;
+  const risky = trust.data.level === "risky";
+  return (
+    <p className={risky ? "text-small font-medium text-warn" : "text-small text-muted"}>
+      {trust.data.summary}
+    </p>
+  );
+}
+
 function VendorPanel({ vendorId }: { vendorId: string }) {
   const vendor = useGetVendor(vendorId);
   const [editing, setEditing] = useState(false);
@@ -256,6 +270,7 @@ function VendorPanel({ vendorId }: { vendorId: string }) {
       </h2>
       {v.kind && <p className="text-small text-muted">{KIND_LABELS[v.kind]}</p>}
       <AvoidLine vendor={v} />
+      <TrustLine vendorId={v.id} />
       {v.notes && <p className="whitespace-pre-wrap">{v.notes}</p>}
       <Scorecard card={v.scorecard} />
       {editing ? (

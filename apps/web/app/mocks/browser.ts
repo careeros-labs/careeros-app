@@ -23,12 +23,13 @@ import type {
   SavedSearchIn,
   SavedSearchOut,
   SavedSearchPatch,
+  UsageOut,
 } from "@careeros/api-client";
 import { HttpResponse, http } from "msw";
 import { setupWorker } from "msw/browser";
 
 import { ANSWER_KEYS } from "../features/profile/answers";
-import { applicationPage, makeApplication } from "./applications";
+import { applicationPage, importHandlers, makeApplication } from "./applications";
 import { autopilotApi } from "./autopilot";
 import { INSIGHTS } from "./insights";
 import { moneyApi } from "./money";
@@ -125,11 +126,17 @@ let channelPlan: Record<string, number> | null = null;
 type DemoEvidence = { id: string; verified: boolean; version: number } & Record<string, unknown>;
 let evidence: DemoEvidence[] = [];
 let caseStudies: { id: string }[] = [];
+type DemoBrief = { id: string; skill: string; status: string; version: number } & Record<
+  string,
+  unknown
+>;
+let briefs: DemoBrief[] = [];
 function evidenceItem(over: Record<string, unknown>): DemoEvidence {
   const now = new Date().toISOString();
   return {
     id: crypto.randomUUID(),
     origin: "typed",
+    from_interview: false,
     verified: true,
     source_line: null,
     version: 1,
@@ -150,6 +157,14 @@ function evidenceItem(over: Record<string, unknown>): DemoEvidence {
   };
 }
 let profiles: ProfileOut[] = [];
+// AI use: a little used, AI on; Pause lives only in this page's memory.
+const usage: UsageOut = {
+  ai_paused: false,
+  items: [
+    { feature: "tailor", period: "day", used: 1, limit: 5, resets_at: "2026-12-10T00:00:00Z" },
+    { feature: "tailor", period: "month", used: 12, limit: 100, resets_at: "2027-01-01T00:00:00Z" },
+  ],
+};
 const rounds = roundsApi((id) => [...saved.values()].find((a) => a.id === id)?.job);
 // Like saved jobs: only in this page's memory.
 let searches: SavedSearchOut[] = [];
@@ -320,6 +335,7 @@ export const worker = setupWorker(
     );
     return HttpResponse.json(applicationPage(items));
   }),
+  ...importHandlers,
   http.get("/api/v1/applications/:id", ({ params }) => {
     const current = [...saved.values()].find((a) => a.id === params.id);
     return current
@@ -658,6 +674,82 @@ export const worker = setupWorker(
       history: channelPlan ? [{ shares: channelPlan, approved_at: new Date().toISOString() }] : [],
     }),
   ),
+  // Submit card: built from the demo profile, like the API (no work status, no private numbers).
+  http.get("/api/v1/me/bench-card", () => {
+    const name = [contact.first_name, contact.last_name].filter(Boolean).join(" ") || null;
+    const place = [contact.city, contact.state].filter(Boolean).join(", ") || null;
+    return HttpResponse.json({
+      name,
+      title: contact.current_title ?? preferences?.titles?.[0] ?? null,
+      years_experience: contact.years_experience ?? null,
+      work_status: null,
+      available_from: null,
+      notice: null,
+      location: place,
+      workplace: preferences?.workplace === "remote_only" ? "Remote only" : null,
+      relocate: null,
+      skills: (preferences?.skills ?? [])
+        .slice(0, 8)
+        .map((skill) => ({ skill, level: "mentioned" })),
+      highlights: [],
+      links: contact.linkedin_url ? [{ label: "LinkedIn", url: contact.linkedin_url }] : [],
+      missing: [
+        ...(name ? [] : ["your name"]),
+        "your start date (answer bank)",
+        "a confirmed story for a skill (Evidence)",
+      ],
+    });
+  }),
+  // Interview prep: a fixed demo plan that adds up to the time chosen; the API fills it from records.
+  http.get("/api/v1/rounds/:id/prep", ({ request }) => {
+    const minutes = Number(new URL(request.url).searchParams.get("minutes"));
+    return HttpResponse.json({
+      minutes,
+      hidden: false,
+      steps: [
+        {
+          minutes: minutes - 5,
+          step: "Go through the likely questions",
+          detail: "Note one real example from your own work for each.",
+        },
+        { minutes: 5, step: "Logistics", detail: "Check the time, the time zone and the link." },
+      ],
+      ask_them: ["What would I work on in the first month?"],
+      skills: [
+        { skill: "Spark", level: "proven" },
+        { skill: "Airflow", level: "mentioned" },
+      ],
+      stories: [],
+      say_for: minutes <= 10 ? "short" : minutes <= 30 ? "medium" : "long",
+      notes: [],
+    });
+  }),
+  http.get("/api/v1/career-paths", () =>
+    HttpResponse.json({
+      paths: [
+        { path: "Data", stories: 2, jobs: 5 },
+        { path: "Backend", stories: 1, jobs: 3 },
+        { path: "Applied AI", stories: 0, jobs: 1 },
+      ],
+      best: "Data",
+      sources: [
+        { name: "O*NET OnLine: occupation details", url: "https://www.onetonline.org/" },
+        { name: "BLS Occupational Outlook Handbook", url: "https://www.bls.gov/ooh/" },
+      ],
+    }),
+  ),
+  http.get("/api/v1/bridge-work", () =>
+    HttpResponse.json({
+      items: [
+        {
+          job: toCard(CONTRACT_JOB),
+          why: "Contract, C2C, remote. Your work status (Green card) fits this job's terms: C2C.",
+        },
+      ],
+      work_status_set: true,
+      note: "Based on the work status you gave and the posting's own words. General information, not legal advice: check with your DSO or an immigration attorney.",
+    }),
+  ),
   http.post("/api/v1/insights/channels/plan", async ({ request }) => {
     channelPlan = ((await request.json()) as { shares: Record<string, number> }).shares;
     return HttpResponse.json(
@@ -741,6 +833,94 @@ export const worker = setupWorker(
       message: "1 draft made. Check them: none count until you confirm.",
     });
   }),
+  http.get("/api/v1/evidence/interview", () =>
+    HttpResponse.json({
+      skills: evidence.some((e) => (e.skills as string[] | undefined)?.includes("Kafka"))
+        ? []
+        : [{ skill: "Kafka", jobs: 3, level: "mentioned" }],
+      questions: [
+        { key: "built", text: "What did you build or change with {skill}?", required: true },
+        { key: "tools_how", text: "Which tools did you use, and how?", required: true },
+        {
+          key: "result",
+          text: "What changed after? Give a number only if you know it.",
+          required: true,
+        },
+        { key: "collaboration", text: "Who did you work with?", required: false },
+        { key: "challenge", text: "What was hard, and how did you solve it?", required: false },
+      ],
+    }),
+  ),
+  http.post("/api/v1/evidence/interview", async ({ request }) => {
+    const body = (await request.json()) as Record<string, string>;
+    const made = evidenceItem({
+      origin: "typed",
+      from_interview: true,
+      verified: false,
+      built: body.built,
+      tools: [{ tool: body.skill, how_used: body.tools_how }],
+      result: body.result,
+      skills: [body.skill],
+    });
+    evidence.push(made);
+    return HttpResponse.json(made, { status: 201 });
+  }),
+  // Project briefs: kept in this page only; one fixed template, like the API's data family.
+  http.get("/api/v1/projects/briefs", () => HttpResponse.json({ items: briefs })),
+  http.post("/api/v1/projects/briefs", async ({ request }) => {
+    const { skill } = (await request.json()) as { skill: string };
+    const now = new Date().toISOString();
+    const made: DemoBrief = {
+      id: crypto.randomUUID(),
+      skill,
+      status: "planned",
+      goal: `Build a small data pipeline with ${skill} that loads a public data set and answers one question.`,
+      steps: [
+        "Pick a free public data set and write down the one question it should answer.",
+        `Load the raw files with ${skill}, keeping the raw copy unchanged.`,
+        "Write a short README: how to run it and one number it produced.",
+      ],
+      show: "A public repository with the pipeline and the README.",
+      hours: 12,
+      evidence_id: null,
+      version: 1,
+      created_at: now,
+      updated_at: now,
+    };
+    briefs = [made, ...briefs];
+    return HttpResponse.json(made, { status: 201 });
+  }),
+  http.patch("/api/v1/projects/briefs/:id", async ({ request, params }) => {
+    const body = (await request.json()) as { status: string };
+    briefs = briefs.map((b) =>
+      b.id === params.id ? { ...b, status: body.status, version: b.version + 1 } : b,
+    );
+    return HttpResponse.json(briefs.find((b) => b.id === params.id));
+  }),
+  http.delete("/api/v1/projects/briefs/:id", ({ params }) => {
+    briefs = briefs.filter((b) => b.id !== params.id);
+    return new HttpResponse(null, { status: 204 });
+  }),
+  http.post("/api/v1/projects/briefs/:id/done", async ({ request, params }) => {
+    const body = (await request.json()) as Record<string, string>;
+    const brief = briefs.find((b) => b.id === params.id);
+    if (!brief) return new HttpResponse(null, { status: 404 });
+    const story = evidenceItem({
+      verified: false,
+      from_interview: true,
+      built: body.built,
+      tools: [{ tool: brief.skill, how_used: body.tools_how }],
+      result: body.result,
+      skills: [brief.skill],
+    });
+    evidence.push(story);
+    briefs = briefs.map((b) =>
+      b.id === brief.id
+        ? { ...b, status: "done", evidence_id: story.id, version: b.version + 1 }
+        : b,
+    );
+    return HttpResponse.json(briefs.find((b) => b.id === brief.id));
+  }),
   http.patch("/api/v1/evidence/:id", async ({ request, params }) => {
     const body = (await request.json()) as Record<string, unknown>;
     const at = evidence.findIndex((e) => e.id === params.id);
@@ -753,6 +933,18 @@ export const worker = setupWorker(
   http.delete("/api/v1/evidence/:id", ({ params }) => {
     evidence = evidence.filter((e) => e.id !== params.id);
     return new HttpResponse(null, { status: 204 });
+  }),
+  // Pasted job posts: a fixed demo answer; the API reads the post like vendor mail.
+  http.post("/api/v1/pasted-jobs", async ({ request }) => {
+    const body = (await request.json()) as { text: string };
+    const title = /Role:\s*(.+)/i.exec(body.text)?.[1]?.trim();
+    if (!title) {
+      return HttpResponse.json({ error: { code: "no_job_found", message: "" } }, { status: 422 });
+    }
+    return HttpResponse.json(
+      { job_id: "0193b0a0-0000-7000-8000-00000000a001", created: true, title },
+      { status: 201 },
+    );
   }),
   http.get("/api/v1/insights", ({ request }) => {
     const days = new URL(request.url).searchParams.get("days");
@@ -827,6 +1019,11 @@ export const worker = setupWorker(
   }),
   http.get("/api/v1/resumes", () => HttpResponse.json([])),
   http.get("/api/v1/sources/health", () => HttpResponse.json(SOURCES)),
+  http.get("/api/v1/usage", () => HttpResponse.json(usage)),
+  http.patch("/api/v1/usage", async ({ request }) => {
+    usage.ai_paused = ((await request.json()) as { ai_paused: boolean }).ai_paused;
+    return HttpResponse.json(usage);
+  }),
   // Mocks cannot reach Google, so connecting Gmail is shown as not open to this person.
   http.get("/api/v1/mail/status", () =>
     HttpResponse.json({

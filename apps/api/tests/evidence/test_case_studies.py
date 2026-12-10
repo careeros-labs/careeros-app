@@ -107,3 +107,18 @@ def test_h12_a_case_study_says_when_a_story_it_was_built_from_is_gone(world: Wor
         listed = client.get(URL).json()["items"]
     assert made["sources_missing"] == 0
     assert listed[0]["sources_missing"] == 1
+
+
+def test_h12_an_edit_answer_also_says_a_story_is_gone(world: World) -> None:
+    with signed_in_client(fresh_email()) as client:
+        kept = client.post("/api/v1/evidence", json=STORY).json()
+        gone = client.post(
+            "/api/v1/evidence", json={**STORY, "action": "Tuned Spark memory."}
+        ).json()
+        made = client.post(
+            URL, json={"title": "Loads", "evidence_ids": [kept["id"], gone["id"]]}
+        ).json()
+        client.delete(f"/api/v1/evidence/{gone['id']}")
+        edited = client.patch(f"{URL}/{made['id']}", json={"learned": "Partition first."})
+    assert edited.status_code == 200, edited.text
+    assert edited.json()["sources_missing"] == 1

@@ -1,7 +1,8 @@
 """Board readers, one per ATS. A link like https://jobs.lever.co/example becomes (reader, slug).
 
 Workday hosts differ per company (acme.wd5.myworkdayjobs.com), so its slug is "acme/wd5/<site>";
-Recruitee's too (acme.recruitee.com), with the slug "acme".
+Recruitee's too (acme.recruitee.com), with the slug "acme"; Oracle Recruiting Cloud's
+(acme.fa.us2.oraclecloud.com, site CX_1) has the slug "acme/us2/CX_1".
 """
 
 import re
@@ -9,8 +10,13 @@ from urllib.parse import urlsplit
 
 from careeros_api.sources.readers import (
     ashby,
+    bullhorn,
+    careers_site,
+    feeds,
     greenhouse,
+    jobicy,
     lever,
+    oracle,
     recruitee,
     smartrecruiters,
     workable,
@@ -25,9 +31,14 @@ READERS: dict[str, Reader] = {
         lever.READER,
         ashby.READER,
         workday.READER,
+        oracle.READER,
         workable.READER,
         recruitee.READER,
         smartrecruiters.READER,
+        careers_site.READER,
+        feeds.READER,
+        bullhorn.READER,
+        jobicy.READER,
     )
 }
 
@@ -59,6 +70,12 @@ def board_url(reader: str, slug: str) -> str:
         return workday.board_url(slug)
     if reader == "recruitee":
         return recruitee.board_url(slug)
+    if reader == "oracle":
+        return oracle.board_url(slug)
+    if reader in (careers_site.NAME, feeds.NAME, bullhorn.NAME):
+        return slug  # the site root or the feed address itself
+    if reader == jobicy.NAME:
+        return jobicy.board_url(slug)
     return f"{_BOARD_PAGES[reader]}/{slug}"
 
 
@@ -70,6 +87,8 @@ def parse_board_url(url: str) -> tuple[Reader, str]:
     slug: str | None
     if host.endswith(_WORKDAY_HOSTS):
         reader, slug = "workday", workday.slug_for(host, path)
+    elif host.endswith(oracle.DOMAIN):
+        reader, slug = "oracle", oracle.slug_for(host, path)
     elif host.endswith(recruitee.DOMAIN):
         reader, slug = "recruitee", recruitee.slug_for(host)
     else:
@@ -78,10 +97,35 @@ def parse_board_url(url: str) -> tuple[Reader, str]:
             slug = None
     if parts.scheme != "https" or parts.port or parts.username or not reader or not slug:
         raise ValueError(
-            "Not a Greenhouse, Lever, Ashby, Workable, Recruitee, SmartRecruiters or Workday"
-            " board link"
+            "Not a Greenhouse, Lever, Ashby, Workable, Recruitee, SmartRecruiters, Workday or"
+            " Oracle Recruiting Cloud board link"
         )
     return READERS[reader], slug
 
 
-__all__ = ["READERS", "BadExtractionError", "Reader", "board_url", "parse_board_url"]
+# Boards that are never guessed from a link: their reader comes from the stored or chosen name.
+CHOSEN_READERS = (careers_site.NAME, feeds.NAME, bullhorn.NAME, jobicy.NAME)
+
+
+def reader_for_board(reader: str, url: str) -> tuple[Reader, str]:
+    """The reader and slug of a stored board."""
+    if reader == careers_site.NAME:
+        return careers_site.READER, careers_site.site_root(url)
+    if reader == feeds.NAME:
+        return feeds.READER, feeds.feed_address(url)
+    if reader == bullhorn.NAME:
+        return bullhorn.READER, bullhorn.portal_address(url)
+    if reader == jobicy.NAME:
+        return jobicy.READER, jobicy.area(url)
+    return parse_board_url(url)
+
+
+__all__ = [
+    "CHOSEN_READERS",
+    "READERS",
+    "BadExtractionError",
+    "Reader",
+    "board_url",
+    "parse_board_url",
+    "reader_for_board",
+]

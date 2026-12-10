@@ -11,6 +11,7 @@ function item(over: Partial<EvidenceOut>): EvidenceOut {
   return {
     id: "0193b0a0-0000-7000-8000-0000000000e1",
     origin: "typed",
+    from_interview: false,
     verified: true,
     source_line: null,
     version: 1,
@@ -71,6 +72,7 @@ function fake(items: EvidenceOut[], proof: EvidenceListOut["proof"]) {
       sent.push({ what: `delete ${params.id}`, body: null });
       return new HttpResponse(null, { status: 204 });
     }),
+    http.get("/api/v1/evidence/interview", () => HttpResponse.json({ skills: [], questions: [] })),
     http.post("/api/v1/evidence/import-resume", () => {
       sent.push({ what: "import", body: null });
       return HttpResponse.json({

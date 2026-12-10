@@ -298,9 +298,11 @@ async def test_co_tlr_09_control_characters_from_a_pdf_never_break_the_word_file
 
 
 def test_co_tlr_09_word_file_drops_control_characters_already_stored() -> None:
-    content = versions.as_docx(["Ravi Kumar\x07", "Built \x1b[0mpipelines\x7f", "tab\tkept"])
+    content = versions.as_docx(
+        ["Ravi Kumar\x07", "Built \x1b[0mpipelines\x7f", "tab\tkept", "Data\ufffe Engineer\uffff"]
+    )
     texts = [p.text for p in docx.Document(io.BytesIO(content)).paragraphs]
-    assert texts == ["Ravi Kumar", "Built [0mpipelines", "tab\tkept"]
+    assert texts == ["Ravi Kumar", "Built [0mpipelines", "tab\tkept", "Data Engineer"]
 
 
 async def test_co_tlr_14_a_later_status_keeps_the_approval_date(

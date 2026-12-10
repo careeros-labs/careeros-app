@@ -5,7 +5,6 @@ A scanned PDF (only images) gives no lines; the user is told so instead of getti
 
 import io
 import re
-import zipfile
 
 import docx
 from pypdf import PdfReader
@@ -16,10 +15,11 @@ from careeros_api.platform.errors import (
     PayloadTooLargeError,
     UnsupportedMediaTypeError,
 )
+from careeros_api.platform.zipguard import checked_members
 
 # Control characters a PDF's text layer may carry (a bell, a colour code); Word files and XML refuse
 # them. Tab, line feed and carriage return stay.
-_CONTROLS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+_CONTROLS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\ufffe\uffff]")
 MAX_UPLOAD = 10_000_000
 MAX_UNPACKED = 50_000_000  # a small DOCX that unpacks to gigabytes is refused (a "zip bomb")
 MAX_PAGES = 20  # resumes are short; a hostile PDF with thousands of pages cannot stall a worker
@@ -55,18 +55,8 @@ def without_controls(text: str) -> str:
 
 
 def _is_docx(body: bytes) -> bool:
-    try:
-        with zipfile.ZipFile(io.BytesIO(body)) as archive:
-            members = archive.infolist()
-    except zipfile.BadZipFile:
-        return False
-    # The sizes inside a zip are written by whoever made it. Compression never makes data bigger,
-    # so a member stored larger than it claims to unpack to is lying about its real size.
-    if any(m.compress_size > m.file_size + 1024 + m.file_size // 100 for m in members):
-        raise UnsupportedMediaTypeError(reason="damaged or disguised file")
-    if sum(m.file_size for m in members) > MAX_UNPACKED:
-        raise PayloadTooLargeError(limit=MAX_UNPACKED)
-    return any(m.filename == "word/document.xml" for m in members)
+    members = checked_members(body, MAX_UNPACKED)
+    return members is not None and any(m.filename == "word/document.xml" for m in members)
 
 
 def _pdf_text(body: bytes) -> str:

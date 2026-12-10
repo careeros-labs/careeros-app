@@ -74,6 +74,9 @@ export function JobsPage() {
           <Link to="/jobs/passed" className="min-h-8 font-medium text-primary underline">
             Passed jobs
           </Link>
+          <Link to="/jobs/paste" className="min-h-8 font-medium text-primary underline">
+            Paste a job post
+          </Link>
           <fieldset className="ml-auto flex gap-1.5">
             <legend className="sr-only">View</legend>
             <Chip selected={view === "list"} onClick={() => setUrl(withParam("view", null))}>

@@ -73,12 +73,14 @@ async def get_prep(
     minutes: Annotated[
         Minutes,
         BeforeValidator(int),
-        Query(description="The time you have to prepare: 10, 30, 60 or 180"),
+        Query(description="The time you have to prepare: 10, 30, 60, 180 or 480 (a day)"),
     ],
 ) -> PrepOut:
-    """Fixed prep steps that add up to the time chosen, and questions to ask them, by round type.
-    Empty with `hidden` while the round is on."""
-    return await service.prep_plan(request.app.state.pool, who, round_id, minutes)
+    """Fixed prep steps that add up to the time chosen, questions to ask them by round type, and
+    your own records cut to fit: the job's skills with their proof, case studies to say out loud,
+    and your notes. Rules only. Empty with `hidden` while the round is on."""
+    state = request.app.state
+    return await service.prep_plan(state.pool, state.kek, who, round_id, minutes)
 
 
 @router.patch("/rounds/{round_id}", operation_id="updateInterviewRound")

@@ -41,6 +41,10 @@ test("Ravi opens the weekly review from Autopilot and switches the period", asyn
   await expect(effort.getByRole("row", { name: /Staffing vendor/ })).toContainText("51%");
   await expectNoSeriousAccessibilityProblems(page);
 
+  const paths = page.getByRole("region", { name: "Which path your records point to" });
+  await expect(paths).toContainText("Suggestion: look at Data roles first.");
+  await expect(paths.getByRole("link", { name: /O\*NET OnLine/ })).toBeVisible();
+
   await page.getByRole("button", { name: "90 days" }).click();
   await expect(page).toHaveURL("/autopilot?days=90");
   await expect(page.getByText("39% (28-51%) · 25 of 64")).toBeVisible();

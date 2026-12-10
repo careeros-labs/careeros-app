@@ -5,6 +5,8 @@ import { Chip } from "../../components/chip";
 import { LoadError } from "../../lib/load-error";
 import { STAGE_LABELS } from "../../lib/stages";
 import { SignalOutcomes } from "./signal-outcomes";
+import { BridgeWork } from "./bridge-work";
+import { CareerPaths } from "./career-paths";
 import { ChannelShares } from "./channel-shares";
 import { WhatIf } from "./what-if";
 
@@ -151,6 +153,8 @@ export function WeeklyReview() {
       <SignalOutcomes days={days} />
       <WhatIf />
       <ChannelShares />
+      <CareerPaths />
+      <BridgeWork />
     </div>
   );
 }

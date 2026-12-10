@@ -24,6 +24,11 @@ from tests.support.client import signed_in_client
         ("EIN 12-3456789", "a full EIN"),
         ("Account #: 000123456789", "a bank account number"),
         ("acct no. 98765432", "a bank account number"),
+        ("Green card # A123-456-789", "an A-number"),
+        ("alien number A 123 456 78", "an A-number"),
+        ("USCIS case EAC2190012345", "a USCIS receipt number"),
+        ("EAD card number IOE0912345678", "a USCIS receipt number"),
+        ("receipt wac2190012345", "a USCIS receipt number"),
     ],
 )
 def test_co_ctr_04_finds_each_kind(text: str, kind: str) -> None:
@@ -40,6 +45,9 @@ def test_co_ctr_04_finds_each_kind(text: str, kind: str) -> None:
         "Invoice INV-2027-0042 for 160 hours",
         "Reference 123456789",
         "The account manager has 12 years here",
+        "Trained models on A100 GPUs",
+        "Area 51 and an A1 rating",
+        "API 2024 v3 on Linux 2019",
         "",
     ],
 )
