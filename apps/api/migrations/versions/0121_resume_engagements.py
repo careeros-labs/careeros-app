@@ -7,8 +7,8 @@ own rows only, also in a shared workspace (person_only, as in 0118).
 
 from alembic import op
 
-revision = "0120"
-down_revision = "0119"
+revision = "0121"
+down_revision = "0120"
 
 SQL = """
 SET LOCAL lock_timeout = '5s';

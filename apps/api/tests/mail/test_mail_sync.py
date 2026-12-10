@@ -308,6 +308,35 @@ async def test_e5_e6_first_sync_lists_14_days_and_keeps_only_job_mail(
     assert row["needs_reconnect"] is False
 
 
+async def test_e2_status_shows_the_share_of_kept_mail_that_could_not_be_sorted(
+    app_pool: AsyncConnectionPool, connected: Person, gmail: FakeGmail, admin_db: str
+) -> None:
+    with signed_in_client("ravi@example.com") as client:
+        assert client.get("/api/v1/mail/status").json()["unknown_share"] is None
+    gmail.add(at(SAME_REQUIREMENT[0], 30), thread="t-req")
+    gmail.add(
+        at(
+            Message(
+                "LinkedIn <jobalerts-noreply@linkedin.com>", "3 jobs", T, html=linkedin(rows(3))
+            ),
+            20,
+        )
+    )
+    gmail.add(
+        at(Message("Arjun <arjun@talentbridge.example>", "Re: times", T, "Tuesday works."), 10),
+        thread="t-req",
+    )
+
+    await run_sync(app_pool, gmail, connected)
+
+    assert [r["category"] for r in stored(admin_db)] == ["recruiter_outreach", "unknown", "unknown"]
+    with signed_in_client("ravi@example.com") as client:
+        status = client.get("/api/v1/mail/status").json()
+    assert status["counts"]["messages"] == 3
+    # The alert was sorted (it is kept for its jobs); only the thread reply was not.
+    assert status["unknown_share"] == pytest.approx(1 / 3)
+
+
 async def test_e5_e6_next_sync_reads_only_the_history_since_the_last(
     app_pool: AsyncConnectionPool, connected: Person, gmail: FakeGmail, admin_db: str
 ) -> None:

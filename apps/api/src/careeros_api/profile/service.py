@@ -211,13 +211,17 @@ async def confirm_engagement(
     resume_id: UUID,
     line: int,
     body: EngagementIn,
+    version: int | None = None,
 ) -> ResumeEngagementOut:
-    """Stores what the person confirmed for the entry starting at `line`, sealed with their key."""
+    """Stores what the person confirmed for the entry starting at `line`, sealed with their key.
+    `version` (from If-Match) must be the stored one; with nothing stored yet it must be None."""
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         lines = await open_resume_lines(conn, kek, who.workspace_id, resume_id)
         if lines is None or not 1 <= line <= len(lines):
             raise NotFoundError
         found = await repo.engagement_for_update(conn, resume_id, line)
+        if version is not None and (found is None or found[1] != version):
+            raise ConflictError
         row_id = found[0] if found else uuid7()
         dek = await crypto.data_key(conn, kek, who.user_id)
         fields = json.dumps(body.model_dump(mode="json"), ensure_ascii=False).encode()

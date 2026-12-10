@@ -1165,6 +1165,7 @@ export const worker = setupWorker(
       still_looking_due: false,
       last_run: null,
       counts: { messages: 0, jobs: 0, by_category: [] },
+      unknown_share: null,
     }),
   ),
   ...rounds.handlers,
