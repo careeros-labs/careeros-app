@@ -18,9 +18,15 @@ function job(n: number) {
 }
 
 /** The API answers; each part can be swapped. Returns how often Today was asked. */
-function api({ profiles = [PROFILE], today = makeToday(), todayStatus = 200 } = {}) {
+function api({
+  profiles = [PROFILE],
+  today = makeToday(),
+  todayStatus = 200,
+  kept = [{ key: "applications", label: "applications", count: 3 }],
+} = {}) {
   const asked = { today: 0 };
   server.use(
+    http.get("/api/v1/me/data-counts", () => HttpResponse.json({ items: kept })),
     http.get("/api/v1/profiles", () => HttpResponse.json(profiles)),
     http.get(`/api/v1/profiles/${PROFILE.id}/preferences`, () => HttpResponse.json(PREFERENCES)),
     http.get("/api/v1/today", () => {
@@ -197,6 +203,17 @@ describe("Today", () => {
     expect(screen.getByText("Nothing is waiting on you.")).toBeTruthy();
     expect(screen.getByText("No new jobs that fit you well since yesterday.")).toBeTruthy();
     expect(screen.getByText("No interviews in the next 7 days.")).toBeTruthy();
+  });
+
+  it("does not say done when there is no data yet: it says what is missing and the next step", async () => {
+    api({ kept: [] });
+    open();
+
+    expect(await screen.findByText(/Nothing to show yet/)).toBeTruthy();
+    expect(screen.queryByText("You're done for today.")).toBeNull();
+    expect(screen.getByRole("link", { name: "Connect Gmail" }).getAttribute("href")).toBe(
+      "/settings",
+    );
   });
 
   it("keeps the page when Today fails: each block says so and can try again", async () => {
