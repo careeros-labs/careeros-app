@@ -130,6 +130,7 @@ function evidenceItem(over: Record<string, unknown>): DemoEvidence {
   return {
     id: crypto.randomUUID(),
     origin: "typed",
+    from_interview: false,
     verified: true,
     source_line: null,
     version: 1,
@@ -762,7 +763,8 @@ export const worker = setupWorker(
   http.post("/api/v1/evidence/interview", async ({ request }) => {
     const body = (await request.json()) as Record<string, string>;
     const made = evidenceItem({
-      origin: "interview",
+      origin: "typed",
+      from_interview: true,
       verified: false,
       built: body.built,
       tools: [{ tool: body.skill, how_used: body.tools_how }],

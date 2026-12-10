@@ -46,21 +46,26 @@ def seal_story(dek: bytes, who: Principal, row_id: UUID, story: dict[str, Any]) 
 
 async def items_by_id(conn: AsyncConnection, dek: bytes, who: Principal) -> dict[UUID, EvidenceOut]:
     """Every item of the person, opened, inside the caller's transaction."""
-    return {row["id"]: _out(dek, who, row) for row in await _rows(conn, who)}
+    return {row["id"]: evidence_out(dek, who, row) for row in await evidence_rows(conn, who)}
 
 
 async def actions_in(conn: AsyncConnection, dek: bytes, who: Principal) -> list[str]:
     """The "what you did" text of every item the person has, opened, inside the caller's
     transaction (the importer holds its lock around this read and its inserts)."""
-    return [item.action or "" for item in (_out(dek, who, row) for row in await _rows(conn, who))]
+    return [
+        item.action or ""
+        for item in (evidence_out(dek, who, row) for row in await evidence_rows(conn, who))
+    ]
 
 
-def _out(dek: bytes, who: Principal, row: dict[str, Any]) -> EvidenceOut:
+def evidence_out(dek: bytes, who: Principal, row: dict[str, Any]) -> EvidenceOut:
     story = json.loads(crypto.unseal(dek, row.pop("body_enc"), _ad(who, row["id"])))
+    if row["origin"] == "interview":  # the person typed them; the column keeps where they came from
+        row |= {"origin": "typed", "from_interview": True}
     return EvidenceOut(**story, **row)
 
 
-async def _rows(
+async def evidence_rows(
     conn: AsyncConnection, who: Principal, row_id: UUID | None = None, lock: bool = False
 ) -> list[dict[str, Any]]:
     async with conn.cursor(row_factory=dict_row) as cur:
@@ -75,7 +80,7 @@ async def _rows(
         return await cur.fetchall()
 
 
-def _named(skill: str, text: str) -> bool:
+def names_skill(skill: str, text: str) -> bool:
     # As fit does: short names (Go, R) only with their own capitals.
     return exact_word(skill, text) if len(skill) <= 2 else mentions(skill, text)
 
@@ -98,7 +103,7 @@ def proof_levels(items: list[EvidenceOut], profile_skills: list[str]) -> list[Sk
             item
             for item in items
             if skill.casefold() in {s.casefold() for s in item.skills}
-            or _named(skill, _story_text(item))
+            or names_skill(skill, _story_text(item))
         ]
         level: ProofLevel
         if any(item.verified for item in named):
@@ -113,10 +118,10 @@ def proof_levels(items: list[EvidenceOut], profile_skills: list[str]) -> list[Sk
 
 async def list_evidence(pool: AsyncConnectionPool, kek: Kek, who: Principal) -> EvidenceListOut:
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
-        rows = await _rows(conn, who)
+        rows = await evidence_rows(conn, who)
         dek = await crypto.data_key(conn, kek, who.user_id) if rows else b""
         prefs = await default_preferences(conn, kek, who.workspace_id) or {}
-    items = [_out(dek, who, row) for row in rows]
+    items = [evidence_out(dek, who, row) for row in rows]
     skills = [s for s in prefs.get("skills") or [] if isinstance(s, str)]
     return EvidenceListOut(
         items=items,
@@ -142,7 +147,7 @@ async def create(
                 _seal(dek, who, row_id, body.model_dump(mode="json")),
             ),
         )
-        return _out(dek, who, (await _rows(conn, who, row_id))[0])
+        return evidence_out(dek, who, (await evidence_rows(conn, who, row_id))[0])
 
 
 async def update(
@@ -155,12 +160,12 @@ async def update(
 ) -> EvidenceOut:
     sent = body.model_dump(mode="json", exclude_unset=True)
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
-        rows = await _rows(conn, who, row_id, lock=True)
+        rows = await evidence_rows(conn, who, row_id, lock=True)
         if not rows:
             raise NotFoundError
         check_version(version, rows[0]["version"])
         dek = await crypto.data_key(conn, kek, who.user_id)
-        current = _out(dek, who, dict(rows[0]))
+        current = evidence_out(dek, who, dict(rows[0]))
         story = current.model_dump(mode="json", include=_STORY_FIELDS) | {
             k: v for k, v in sent.items() if k in _STORY_FIELDS
         }
@@ -173,7 +178,7 @@ async def update(
             " updated_at = now() WHERE workspace_id = %s AND id = %s",
             (_seal(dek, who, row_id, story), bool(verified), who.workspace_id, row_id),
         )
-        return _out(dek, who, (await _rows(conn, who, row_id))[0])
+        return evidence_out(dek, who, (await evidence_rows(conn, who, row_id))[0])
 
 
 async def delete(pool: AsyncConnectionPool, who: Principal, row_id: UUID) -> None:

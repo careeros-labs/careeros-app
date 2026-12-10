@@ -82,7 +82,7 @@ def test_co_evd_04_answers_become_a_draft_that_proves_nothing_yet(world: World) 
         body = client.get("/api/v1/evidence").json()
     assert made.status_code == 201, made.text
     item = made.json()
-    assert (item["origin"], item["verified"]) == ("interview", False)
+    assert (item["origin"], item["from_interview"], item["verified"]) == ("typed", True, False)
     assert item["built"] == "Moved order events to Kafka topics."
     assert item["tools"] == [{"tool": "Kafka", "how_used": "Kafka Connect for the database feed."}]
     assert item["skills"] == ["Kafka"]

@@ -1017,7 +1017,6 @@ export type EvidenceOutOrigin = typeof EvidenceOutOrigin[keyof typeof EvidenceOu
 export const EvidenceOutOrigin = {
   typed: 'typed',
   resume: 'resume',
-  interview: 'interview',
 } as const;
 
 export interface EvidenceOut {
@@ -1026,6 +1025,8 @@ export interface EvidenceOut {
   challenge?: string | null;
   collaboration?: string | null;
   created_at: string;
+  /** Typed as answers to the guided interview (origin typed) */
+  from_interview?: boolean;
   id: string;
   /** @maxItems 10 */
   metrics?: Metric[];

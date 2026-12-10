@@ -63,7 +63,10 @@ class EvidencePatch(Story):
 class EvidenceOut(Story):
     model_config = ConfigDict(extra="ignore")
     id: UUID
-    origin: Literal["typed", "resume", "interview"]
+    origin: Literal["typed", "resume"]
+    from_interview: bool = Field(
+        default=False, description="Typed as answers to the guided interview (origin typed)"
+    )
     verified: bool = Field(
         description="Confirmed by the person; only confirmed items prove a skill"
     )

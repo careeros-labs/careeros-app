@@ -45,6 +45,7 @@ function Story({ item }: { item: EvidenceOut }) {
           item.where,
           item.skills?.length ? item.skills.join(", ") : null,
           item.source_line ? `resume line ${item.source_line}` : null,
+          item.from_interview ? "from the interview" : null,
         ]
           .filter(Boolean)
           .join(" · ")}

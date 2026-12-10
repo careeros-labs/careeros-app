@@ -11,6 +11,7 @@ function item(over: Partial<EvidenceOut>): EvidenceOut {
   return {
     id: "0193b0a0-0000-7000-8000-0000000000e1",
     origin: "typed",
+    from_interview: false,
     verified: true,
     source_line: null,
     version: 1,

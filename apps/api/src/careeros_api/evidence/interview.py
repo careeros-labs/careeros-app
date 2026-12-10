@@ -15,7 +15,13 @@ from careeros_api.evidence.schemas import (
     Question,
     SkillToProve,
 )
-from careeros_api.evidence.service import _named, _out, _rows, list_evidence, seal_story
+from careeros_api.evidence.service import (
+    evidence_out,
+    evidence_rows,
+    list_evidence,
+    names_skill,
+    seal_story,
+)
 from careeros_api.identity import Principal
 from careeros_api.jobs.repo import fresh_jobs
 from careeros_api.jobs.service import job_card
@@ -40,7 +46,7 @@ QUESTIONS = [
 
 
 def _count(skills: list[str], texts: list[str]) -> dict[str, int]:
-    return {skill: sum(_named(skill, text) for text in texts) for skill in skills}
+    return {skill: sum(names_skill(skill, text) for text in texts) for skill in skills}
 
 
 async def skills_to_prove(
@@ -95,4 +101,4 @@ async def answer(
             " VALUES (%s, %s, %s, 'interview', false, %s)",
             (row_id, who.workspace_id, who.user_id, seal_story(dek, who, row_id, story)),
         )
-        return _out(dek, who, (await _rows(conn, who, row_id))[0])
+        return evidence_out(dek, who, (await evidence_rows(conn, who, row_id))[0])

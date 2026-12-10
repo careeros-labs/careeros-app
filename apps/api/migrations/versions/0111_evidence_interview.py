@@ -1,5 +1,6 @@
 """Evidence from the short guided interview (CO-EVD-04; book work/resume.md: origin resume /
 interview / typed): a third origin. Its items are drafts the person confirms, like resume imports.
+The API shows them as origin typed with from_interview true (the person typed them).
 """
 
 from alembic import op
@@ -12,10 +13,8 @@ SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '60s';
 
 ALTER TABLE evidence DROP CONSTRAINT evidence_origin_check;
--- Only widens the allowed values, so every row already passes; checked without a long lock.
 ALTER TABLE evidence ADD CONSTRAINT evidence_origin_check
-  CHECK (origin IN ('typed', 'resume', 'interview')) NOT VALID;
-ALTER TABLE evidence VALIDATE CONSTRAINT evidence_origin_check;
+  CHECK (origin IN ('typed', 'resume', 'interview'));
 """
 
 

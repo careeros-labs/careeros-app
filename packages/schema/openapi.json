@@ -2898,6 +2898,12 @@
             "title": "Created At",
             "type": "string"
           },
+          "from_interview": {
+            "default": false,
+            "description": "Typed as answers to the guided interview (origin typed)",
+            "title": "From Interview",
+            "type": "boolean"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -2915,8 +2921,7 @@
           "origin": {
             "enum": [
               "typed",
-              "resume",
-              "interview"
+              "resume"
             ],
             "title": "Origin",
             "type": "string"
