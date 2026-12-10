@@ -7,11 +7,15 @@ import { STATUS_LABELS, TAX_LABELS, dateText, rateText, useReloadNetwork } from 
 
 const pill = "rounded-full bg-soft px-2 text-small font-medium";
 
-function WithdrawButton({ rtr }: { rtr: RtrOut }) {
+function WithdrawButton({ rtr, headingId }: { rtr: RtrOut; headingId: string }) {
   const ask = useAskFirst();
   const reload = useReloadNetwork();
+  // A withdrawn RTR has no buttons left, so the focus goes to its heading.
   const withdraw = useUpdateRtr({
-    mutation: { onSuccess: ask.keep, onSettled: reload },
+    mutation: {
+      onSuccess: () => document.getElementById(headingId)?.focus(),
+      onSettled: reload,
+    },
   });
   return (
     <div className="flex flex-wrap items-center gap-2 pt-1">
@@ -21,7 +25,7 @@ function WithdrawButton({ rtr }: { rtr: RtrOut }) {
             Withdraw this RTR? <bdi>{rtr.vendor}</bdi> may no longer submit you for it.
           </p>
           <SecondaryButton
-            disabled={withdraw.isPending}
+            busy={withdraw.isPending}
             onClick={() => withdraw.mutate({ rtrId: rtr.id, data: { status: "withdrawn" } })}
             onKeyDown={ask.keepOnEscape}
           >
@@ -60,7 +64,7 @@ export function RtrCard({ rtr }: { rtr: RtrOut }) {
       className="flex flex-col gap-1 rounded-2xl border border-line p-4"
     >
       <div className="flex flex-wrap items-center gap-2">
-        <h3 id={id} className="font-semibold">
+        <h3 id={id} tabIndex={-1} className="font-semibold">
           <bdi>{rtr.title}</bdi>
         </h3>
         <span className={pill}>{STATUS_LABELS[rtr.status]}</span>
@@ -89,7 +93,7 @@ export function RtrCard({ rtr }: { rtr: RtrOut }) {
           <p className="mt-1 whitespace-pre-wrap">{rtr.rtr_text}</p>
         </details>
       )}
-      {rtr.status === "active" && <WithdrawButton rtr={rtr} />}
+      {rtr.status === "active" && <WithdrawButton rtr={rtr} headingId={id} />}
     </article>
   );
 }

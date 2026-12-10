@@ -12,7 +12,7 @@ import { useSearchParams } from "react-router";
 
 import { PrimaryButton, SecondaryButton } from "../../components/button";
 import { Checkbox } from "../../components/checkbox";
-import { focusOnOpen, useAskFirst } from "../../lib/focus-later";
+import { focusOnOpen, useAskFirst, useFocusLater } from "../../lib/focus-later";
 import { errorCode } from "../auth/query-client";
 import { arrivedAgo, useNow } from "../jobs/from-mail";
 
@@ -85,10 +85,12 @@ export function MailSection() {
   const now = useNow();
   const sync = useSyncMailNow();
   const pause = useUpdateMail({ mutation: { onSuccess: () => void status.refetch() } });
+  // The confirm buttons go with the mailbox: Connect Gmail takes the focus when it shows.
+  const connected = useFocusLater();
   const disconnect = useDisconnectMail({
     mutation: {
       onSuccess: () => {
-        ask.keep();
+        connected.soon();
         void status.refetch();
       },
     },
@@ -121,7 +123,7 @@ export function MailSection() {
               Google stopped CareerOS from reading this mailbox (the access was removed or has
               expired). Connect Gmail again to keep getting jobs from your mail.
             </p>
-            <PrimaryButton disabled={connect.isPending} onClick={() => connect.mutate()}>
+            <PrimaryButton busy={connect.isPending} onClick={() => connect.mutate()}>
               {connect.isPending ? "Opening Google…" : "Connect Gmail again"}
             </PrimaryButton>
           </>
@@ -149,7 +151,7 @@ export function MailSection() {
             ) : sync.isSuccess ? (
               <output>Reading your mail now. New jobs show up on the Jobs page.</output>
             ) : (
-              <SecondaryButton disabled={sync.isPending} onClick={() => sync.mutate()}>
+              <SecondaryButton busy={sync.isPending} onClick={() => sync.mutate()}>
                 {sync.isPending ? "Asking…" : "Sync now"}
               </SecondaryButton>
             )}
@@ -174,7 +176,7 @@ export function MailSection() {
             {deleteData && <KeptMail />}
             <div className="flex flex-wrap gap-3">
               <PrimaryButton
-                disabled={disconnect.isPending}
+                busy={disconnect.isPending}
                 onClick={() => disconnect.mutate({ params: { delete_data: deleteData } })}
                 onKeyDown={ask.keepOnEscape}
               >
@@ -200,7 +202,11 @@ export function MailSection() {
   } else if (status.data.can_connect) {
     body = (
       <>
-        <PrimaryButton disabled={connect.isPending} onClick={() => connect.mutate()}>
+        <PrimaryButton
+          ref={connected.ref}
+          busy={connect.isPending}
+          onClick={() => connect.mutate()}
+        >
           {connect.isPending ? "Opening Google…" : "Connect Gmail"}
         </PrimaryButton>
         {connect.isError && (

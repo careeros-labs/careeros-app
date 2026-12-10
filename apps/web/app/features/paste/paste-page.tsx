@@ -69,7 +69,7 @@ export function PastePage() {
           </select>
         </label>
         <div>
-          <PrimaryButton type="submit" disabled={save.isPending}>
+          <PrimaryButton type="submit" busy={save.isPending}>
             Save as a private job
           </PrimaryButton>
         </div>

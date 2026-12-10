@@ -206,7 +206,7 @@ function ConflictNotice({
             <PrimaryButton onClick={onClose}>Cancel</PrimaryButton>
           )}
           {(!holder || notice.canOverride) && (
-            <SecondaryButton disabled={saving} onClick={onLogAnyway}>
+            <SecondaryButton busy={saving} onClick={onLogAnyway}>
               Log it anyway
             </SecondaryButton>
           )}
@@ -226,7 +226,6 @@ export function RtrForm({ onDone }: { onDone: () => void }) {
   const [notice, setNotice] = useState<Notice | null>(null);
   const [noReason, setNoReason] = useState(false);
   const sending = useRef(false);
-  const saveButton = useRef<HTMLButtonElement>(null);
   const reload = useReloadNetwork();
   const fields = draft.fields;
 
@@ -410,11 +409,7 @@ export function RtrForm({ onDone }: { onDone: () => void }) {
         </p>
       )}
       <div className="flex gap-2 sm:col-span-2">
-        <PrimaryButton
-          ref={saveButton}
-          type="submit"
-          disabled={checkRtr.isPending || create.isPending}
-        >
+        <PrimaryButton type="submit" busy={checkRtr.isPending || create.isPending}>
           Save RTR
         </PrimaryButton>
         <SecondaryButton onClick={onDone}>Cancel</SecondaryButton>
@@ -427,11 +422,7 @@ export function RtrForm({ onDone }: { onDone: () => void }) {
           saving={create.isPending}
           onKeep={onDone}
           onLogAnyway={logAnyway}
-          onClose={() => {
-            setNotice(null);
-            // Save RTR was disabled while the check ran, so the dialog has no focus of its own to give back.
-            saveButton.current?.focus();
-          }}
+          onClose={() => setNotice(null)}
         />
       )}
     </form>

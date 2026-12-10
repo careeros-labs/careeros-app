@@ -145,7 +145,7 @@ function DebriefForm({ round }: { round: RoundOut }) {
         )}
       </fieldset>
       <div className="flex flex-wrap items-center gap-2">
-        <PrimaryButton type="submit" disabled={change.isPending}>
+        <PrimaryButton type="submit" busy={change.isPending}>
           Save debrief
         </PrimaryButton>
         {change.isSuccess && <output>Saved.</output>}

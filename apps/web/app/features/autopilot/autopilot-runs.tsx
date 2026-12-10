@@ -46,7 +46,7 @@ function PauseControl({ settings }: { settings: AutopilotSettingsOut }) {
       pause.mutate({ data: { until } });
     };
     return (
-      <SecondaryButton disabled={pause.isPending} onClick={pauseAWeek}>
+      <SecondaryButton busy={pause.isPending} onClick={pauseAWeek}>
         Pause for 7 days
       </SecondaryButton>
     );
@@ -61,7 +61,7 @@ function PauseControl({ settings }: { settings: AutopilotSettingsOut }) {
         list stays as it is.
       </span>
       <SecondaryButton
-        disabled={pause.isPending}
+        busy={pause.isPending}
         onClick={() => pause.mutate({ data: { until: null } })}
       >
         Resume now
@@ -103,7 +103,7 @@ function PrepareButton() {
   });
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <PrimaryButton disabled={prepare.isPending} onClick={() => prepare.mutate()}>
+      <PrimaryButton busy={prepare.isPending} onClick={() => prepare.mutate()}>
         {prepare.isPending ? "Preparing…" : "Prepare today's list"}
       </PrimaryButton>
       <output>

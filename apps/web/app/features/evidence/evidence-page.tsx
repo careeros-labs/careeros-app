@@ -9,10 +9,10 @@ import {
   useUpdateEvidence,
 } from "@careeros/api-client";
 import { useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useId, useState } from "react";
+import { type FormEvent, useId, useRef, useState } from "react";
 
 import { PrimaryButton, SecondaryButton } from "../../components/button";
-import { focusOnOpen, useAskFirst } from "../../lib/focus-later";
+import { focusAfterRemove, focusOnOpen, useAskFirst } from "../../lib/focus-later";
 import { LoadError } from "../../lib/load-error";
 import { PageHeader } from "../../shell/page-header";
 import { serverReason } from "../../lib/server-reason";
@@ -27,9 +27,10 @@ function useReload() {
   return () => queryClient.invalidateQueries({ queryKey: getListEvidenceQueryKey() });
 }
 
-function Story({ item }: { item: EvidenceOut }) {
+function Story({ item, headingId }: { item: EvidenceOut; headingId: string }) {
   const reload = useReload();
   const ask = useAskFirst();
+  const self = useRef<HTMLLIElement>(null);
   const confirm = useUpdateEvidence({
     request: { headers: { "If-Match": `"${item.version}"` } },
     mutation: { onSettled: reload },
@@ -39,7 +40,7 @@ function Story({ item }: { item: EvidenceOut }) {
   const studies = useListCaseStudies();
   const using = (studies.data?.items ?? []).filter((s) => s.evidence_ids.includes(item.id)).length;
   return (
-    <li className="flex flex-col gap-1 rounded-2xl border border-line p-3">
+    <li ref={self} className="flex flex-col gap-1 rounded-2xl border border-line p-3">
       <p dir="auto">{item.action ?? item.built}</p>
       {item.result && (
         <p dir="auto" className="text-small">
@@ -59,7 +60,7 @@ function Story({ item }: { item: EvidenceOut }) {
       <div className="flex flex-wrap gap-2">
         {!item.verified && (
           <SecondaryButton
-            disabled={confirm.isPending}
+            busy={confirm.isPending}
             onClick={() => confirm.mutate({ evidenceId: item.id, data: { verified: true } })}
           >
             Confirm
@@ -74,8 +75,16 @@ function Story({ item }: { item: EvidenceOut }) {
               </p>
             )}
             <SecondaryButton
-              disabled={remove.isPending}
-              onClick={() => remove.mutate({ evidenceId: item.id })}
+              busy={remove.isPending}
+              onClick={() =>
+                remove.mutate(
+                  { evidenceId: item.id },
+                  {
+                    onSuccess: () =>
+                      focusAfterRemove(self.current, document.getElementById(headingId)),
+                  },
+                )
+              }
               onKeyDown={ask.keepOnEscape}
             >
               Yes, delete
@@ -176,7 +185,7 @@ function AddStory() {
         <input value={skills} onChange={(e) => setSkills(e.target.value)} className={box} />
       </label>
       <div>
-        <PrimaryButton type="submit" disabled={create.isPending}>
+        <PrimaryButton type="submit" busy={create.isPending}>
           Save story
         </PrimaryButton>
       </div>
@@ -231,7 +240,7 @@ export function EvidencePage() {
           </ul>
         )}
         <div className="flex flex-wrap items-center gap-3">
-          <SecondaryButton disabled={importer.isPending} onClick={() => importer.mutate()}>
+          <SecondaryButton busy={importer.isPending} onClick={() => importer.mutate()}>
             Bring in lines from my resume
           </SecondaryButton>
           <output className="text-small">
@@ -244,14 +253,15 @@ export function EvidencePage() {
               {draftsTitle}
             </h2>
             <ul className="flex flex-col gap-2">
+              {/* The drafts heading goes with the last draft, so Your stories is the fallback. */}
               {drafts.map((d) => (
-                <Story key={d.id} item={d} />
+                <Story key={d.id} item={d} headingId={storiesId} />
               ))}
             </ul>
           </section>
         )}
         <section aria-labelledby={storiesId} className="flex flex-col gap-2">
-          <h2 id={storiesId} className="text-h2 font-semibold">
+          <h2 id={storiesId} tabIndex={-1} className="text-h2 font-semibold">
             Your stories
           </h2>
           {stories.length === 0 ? (
@@ -259,7 +269,7 @@ export function EvidencePage() {
           ) : (
             <ul className="flex flex-col gap-2">
               {stories.map((s) => (
-                <Story key={s.id} item={s} />
+                <Story key={s.id} item={s} headingId={storiesId} />
               ))}
             </ul>
           )}

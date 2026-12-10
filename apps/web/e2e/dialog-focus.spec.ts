@@ -134,6 +134,7 @@ for (const phone of [false, true]) {
       await expectTabStaysInside(page, notice);
       await page.keyboard.press("Escape");
       await expect(notice).toBeHidden();
+      // Save RTR kept the focus while it waited for the check (busy, not disabled), so it gets it back.
       await expect(form.getByRole("button", { name: "Save RTR" })).toBeFocused();
 
       await form.getByRole("button", { name: "Save RTR" }).click();
@@ -162,6 +163,72 @@ for (const phone of [false, true]) {
       await ask.click();
       await page.keyboard.press("Escape");
       await expect(ask).toBeFocused();
+
+      // After the delete the button is gone too: the focus starts the form to add a date again.
+      await ask.click();
+      await page.getByRole("button", { name: "Yes, delete all" }).click();
+      await expect(page.getByText("No dates stored.", { exact: false })).toBeVisible();
+      await expect(form.getByLabel("Which date")).toBeFocused();
+    });
+
+    test("a deleted story hands the focus to the next story, the one before, then the heading", async ({
+      page,
+    }) => {
+      await page.goto("/evidence");
+      const form = page.getByRole("form", { name: "Add a story" });
+      const stories = page.getByRole("region", { name: "Your stories" });
+      for (const story of ["Moved reports to Snowflake.", "Cut costs.", "Led a team."]) {
+        await form.getByLabel("What you did").fill(story);
+        await form.getByRole("button", { name: "Save story" }).click();
+        await expect(stories).toContainText(story);
+      }
+      const item = (text: string) => stories.getByRole("listitem").filter({ hasText: text });
+      async function remove(text: string) {
+        await item(text).getByRole("button", { name: "Delete" }).click();
+        await item(text).getByRole("button", { name: "Yes, delete" }).click();
+        await expect(item(text)).toHaveCount(0);
+      }
+
+      await remove("Cut costs.");
+      await expect(item("Led a team.").getByRole("button", { name: "Delete" })).toBeFocused();
+      await remove("Led a team.");
+      await expect(
+        item("Moved reports to Snowflake.").getByRole("button", { name: "Delete" }),
+      ).toBeFocused();
+      await remove("Moved reports to Snowflake.");
+      await expect(stories.getByRole("heading", { name: "Your stories" })).toBeFocused();
+    });
+
+    test("a withdrawn RTR puts the focus on its own heading", async ({ page }) => {
+      await page.goto("/network?tab=rtr");
+      await page.getByRole("button", { name: "Log an RTR" }).click();
+      const form = page.getByRole("form", { name: "Log an RTR" });
+      await form.getByLabel("Vendor", { exact: true }).fill("Arjun Staffing");
+      await form.getByLabel("Job title").fill("Senior Data Engineer");
+      await form.getByLabel("End client", { exact: true }).fill("Example Bank");
+      await form.getByRole("button", { name: "Save RTR" }).click();
+
+      const card = page.getByRole("article", { name: "Senior Data Engineer" });
+      await card.getByRole("button", { name: "Withdraw" }).click();
+      await card.getByRole("button", { name: "Yes, withdraw" }).click();
+      await expect(card.getByText("Withdrawn")).toBeVisible();
+      await expect(card.getByRole("heading", { name: "Senior Data Engineer" })).toBeFocused();
+    });
+
+    test("Save this search gives the focus back to its button after Cancel and Save", async ({
+      page,
+    }) => {
+      await page.goto("/jobs?tax_terms=c2c");
+      const toggle = page.getByRole("button", { name: "Save this search" });
+      await toggle.click();
+      await page.getByRole("button", { name: "Cancel" }).click();
+      await expect(page.getByRole("textbox", { name: "Name" })).toBeHidden();
+      await expect(toggle).toBeFocused();
+
+      await toggle.click();
+      await page.getByRole("textbox", { name: "Name" }).press("Enter");
+      await expect(page.getByText("Saved.")).toBeVisible();
+      await expect(toggle).toBeFocused();
     });
   });
 }

@@ -10,7 +10,7 @@ export function SignInAgain({ action }: { action: string }) {
         To keep your account safe, {action} needs a fresh sign-in. Sign in again, then come back to
         Settings within 10 minutes.
       </p>
-      <SecondaryButton disabled={pending} onClick={signOut}>
+      <SecondaryButton busy={pending} onClick={signOut}>
         Sign in again
       </SecondaryButton>
       {failed && <p className="text-danger">Could not sign out. Try again.</p>}

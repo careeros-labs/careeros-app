@@ -117,7 +117,7 @@ export function RtrTab() {
         {pages.hasNextPage && (
           <div>
             <SecondaryButton
-              disabled={pages.isFetchingNextPage}
+              busy={pages.isFetchingNextPage}
               onClick={() => void pages.fetchNextPage()}
             >
               Show more

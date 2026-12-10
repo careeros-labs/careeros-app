@@ -22,6 +22,19 @@ export function useFocusLater() {
 }
 
 /**
+ * A confirmed delete removes the item that holds the focus. Call this while the item is still there:
+ * the focus moves to the first control of the next item, else the one before, else to `fallback`
+ * (the list's heading, with tabIndex -1). Items are the item's siblings with the same tag.
+ */
+export function focusAfterRemove(item: Element | null, fallback: HTMLElement | null) {
+  const same = (other: Element | null | undefined) =>
+    other?.tagName === item?.tagName ? other : null;
+  const neighbour = same(item?.nextElementSibling) ?? same(item?.previousElementSibling);
+  const control = neighbour?.querySelector<HTMLElement>("a[href], button, input, select, textarea");
+  (control ?? fallback)?.focus();
+}
+
+/**
  * A two-click delete: Delete swaps for "Yes, delete" and "Keep it". Give the safe button
  * `focusOnOpen`, the Delete button `askRef`, and both new buttons `keepOnEscape`.
  */

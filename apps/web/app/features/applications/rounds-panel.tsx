@@ -67,7 +67,7 @@ function RoundActions({ round, onEdit }: { round: RoundOut; onEdit: () => void }
       </SecondaryButton>
       <SecondaryButton
         aria-label={`Delete ${what}`}
-        disabled={remove.isPending}
+        busy={remove.isPending}
         onClick={() => {
           if (window.confirm(`Delete the ${what} round?`)) remove.mutate({ roundId: round.id });
         }}

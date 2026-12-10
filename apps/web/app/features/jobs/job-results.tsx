@@ -115,10 +115,7 @@ export function JobResults({
         </ul>
       )}
       {pages.hasNextPage && (
-        <SecondaryButton
-          disabled={pages.isFetchingNextPage}
-          onClick={() => void pages.fetchNextPage()}
-        >
+        <SecondaryButton busy={pages.isFetchingNextPage} onClick={() => void pages.fetchNextPage()}>
           {pages.isFetchingNextPage ? "Loading more jobs…" : "Show more jobs"}
         </SecondaryButton>
       )}

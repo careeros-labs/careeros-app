@@ -152,7 +152,7 @@ export function SettingsForm({ initial }: { initial: AutopilotSettingsOut }) {
         </div>
       </fieldset>
       <div className="flex flex-wrap items-center gap-3">
-        <PrimaryButton type="submit" disabled={save.isPending}>
+        <PrimaryButton type="submit" busy={save.isPending}>
           {save.isPending ? "Saving…" : "Save settings"}
         </PrimaryButton>
         <output>
