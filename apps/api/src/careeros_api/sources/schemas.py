@@ -24,6 +24,19 @@ class SourceHealth(BaseModel):
 Tier = Literal["hot", "normal", "cold"]
 
 
+class SourcesSummary(BaseModel):
+    """How far reading the public job boards has got. Counts only: no board, company or job."""
+
+    boards: int = Field(description="Job boards we read (paused ones left out)")
+    read: int = Field(description="Of those, read at least once, well or not")
+    waiting: int = Field(description="Of those, never read yet")
+    failing: int = Field(description="Of those, whose last read failed")
+    last_read_at: datetime | None = Field(description="The newest good read of any board")
+    collecting: bool = Field(
+        description="True while some board was never read: an empty search may fill up soon"
+    )
+
+
 class SourceIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

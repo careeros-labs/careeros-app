@@ -16763,6 +16763,59 @@
         "title": "SourceUpdateIn",
         "type": "object"
       },
+      "SourcesSummary": {
+        "description": "How far reading the public job boards has got. Counts only: no board, company or job.",
+        "properties": {
+          "boards": {
+            "description": "Job boards we read (paused ones left out)",
+            "title": "Boards",
+            "type": "integer"
+          },
+          "collecting": {
+            "description": "True while some board was never read: an empty search may fill up soon",
+            "title": "Collecting",
+            "type": "boolean"
+          },
+          "failing": {
+            "description": "Of those, whose last read failed",
+            "title": "Failing",
+            "type": "integer"
+          },
+          "last_read_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The newest good read of any board",
+            "title": "Last Read At"
+          },
+          "read": {
+            "description": "Of those, read at least once, well or not",
+            "title": "Read",
+            "type": "integer"
+          },
+          "waiting": {
+            "description": "Of those, never read yet",
+            "title": "Waiting",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "boards",
+          "read",
+          "waiting",
+          "failing",
+          "last_read_at",
+          "collecting"
+        ],
+        "title": "SourcesSummary",
+        "type": "object"
+      },
       "SponsorHistoryOut": {
         "description": "The employer's H-1B wage filings, newest fiscal year first. Information with its source\nand date; never a grade and never a promise.",
         "properties": {
@@ -43862,6 +43915,66 @@
           }
         },
         "summary": "List Sources",
+        "tags": [
+          "sources"
+        ]
+      }
+    },
+    "/api/v1/sources/summary": {
+      "get": {
+        "description": "How far reading the job boards has got, in a few counts: cheap enough to ask again every\nfew seconds while `collecting` is true, so the Jobs page can say \"still collecting jobs\".",
+        "operationId": "getSourcesSummary",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourcesSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "summary": "Get Sources Summary",
         "tags": [
           "sources"
         ]
