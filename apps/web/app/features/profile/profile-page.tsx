@@ -12,6 +12,7 @@ import { ContactForm } from "./contact-form";
 import { PreferencesForm } from "./preferences-form";
 import { EMPTY_PREFERENCES } from "./preferences";
 import { ResumesSection } from "./resumes-section";
+import { BackgroundCheckSheet } from "./background-check-sheet";
 import { LinkedInCheck } from "../linkedin-check/linkedin-check";
 import { JsonResumeLink } from "../resume-export/json-resume";
 
@@ -30,7 +31,7 @@ function Loading() {
   return (
     <div
       aria-hidden="true"
-      className="h-60 max-w-3xl rounded-card bg-soft opacity-100 transition-opacity delay-300 starting:opacity-0"
+      className="h-60 rounded-card bg-soft opacity-100 transition-opacity delay-300 starting:opacity-0"
     />
   );
 }
@@ -67,13 +68,15 @@ export function ProfilePage() {
   return (
     <>
       <PageHeader title={me.label} purpose={me.purpose} />
-      <KnownSummary />
-      <section aria-labelledby="preferences-heading" className="flex flex-col gap-4">
-        <h2 id="preferences-heading" className="text-h2 font-semibold">
-          What you are looking for
-        </h2>
-        {body}
-      </section>
+      <div className="grid items-start gap-6 lg:grid-cols-[22rem_minmax(0,1fr)]">
+        <KnownSummary />
+        <section aria-labelledby="preferences-heading" className="flex min-w-0 flex-col gap-4">
+          <h2 id="preferences-heading" className="text-h2 font-semibold">
+            What you are looking for
+          </h2>
+          {body}
+        </section>
+      </div>
       <section aria-labelledby="contact-heading" className="mt-10 flex flex-col gap-4">
         <h2 id="contact-heading" className="text-h2 font-semibold">
           Contact
@@ -110,7 +113,10 @@ export function ProfilePage() {
       <div className="mt-10">
         <ResumesSection />
         <p className="mt-3">
-          <Link to="/me/versions" className="font-medium text-primary underline">
+          <Link
+            to="/me/versions"
+            className="inline-flex min-h-11 items-center font-medium text-primary underline"
+          >
             Resume versions
           </Link>{" "}
           <span className="text-muted">
@@ -118,8 +124,14 @@ export function ProfilePage() {
           </span>
         </p>
       </div>
+      <div className="mt-10">
+        <BackgroundCheckSheet />
+      </div>
       <p className="mt-10">
-        <Link to="/me/journal" className="font-medium text-primary underline">
+        <Link
+          to="/me/journal"
+          className="inline-flex min-h-11 items-center font-medium text-primary underline"
+        >
           Private journal
         </Link>
         <span className="text-muted"> · a place to write how the search feels, only for you</span>

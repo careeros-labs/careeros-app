@@ -5,10 +5,12 @@
  * per tab, in chrome.storage.session, so the list survives the worker being stopped. No page text
  * and no profile data are stored.
  */
+import { atsOf, SITE_NOTES, type Ats } from "@careeros/fill-core";
 import { isAtsUrl } from "./ats-hosts";
 import { fieldsOf } from "./auth";
 
-export type FrameTarget = { frameId: number; documentId: string };
+/** `ats`: which ATS the frame's address is on, for the question map; null for one without a map. */
+export type FrameTarget = { frameId: number; documentId: string; ats: Ats | null };
 type FrameEntry = FrameTarget & { activeAt: number };
 type Store = {
   get(key: string): Promise<Record<string, unknown>>;
@@ -44,8 +46,10 @@ async function framesOf(store: Store, tabId: number): Promise<Record<string, Fra
     const entry = fieldsOf(raw);
     const frameId = entry.get("frameId");
     const activeAt = entry.get("activeAt");
+    const ats =
+      (Object.keys(SITE_NOTES) as Ats[]).find((name) => name === entry.get("ats")) ?? null;
     if (typeof frameId === "number" && typeof activeAt === "number")
-      entries[id] = { frameId, documentId: id, activeAt };
+      entries[id] = { frameId, documentId: id, ats, activeAt };
   }
   return entries;
 }
@@ -71,7 +75,7 @@ export async function frameReply(
     // A frame that loaded a new document keeps its frameId; its old document is gone.
     for (const [id, entry] of Object.entries(frames))
       if (entry.frameId === frameId) delete frames[id];
-    frames[documentId] = { frameId, documentId, activeAt };
+    frames[documentId] = { frameId, documentId, ats: atsOf(sender.url ?? ""), activeAt };
     await store.set({ [frameKey(tabId)]: frames });
     return { ok: true } as const;
   });
@@ -105,5 +109,5 @@ async function pickFrame(
   const [first, second] = live;
   if (!first) return null;
   if (second && first.activeAt === 0) return "ask";
-  return { frameId: first.frameId, documentId: first.documentId };
+  return { frameId: first.frameId, documentId: first.documentId, ats: first.ats };
 }

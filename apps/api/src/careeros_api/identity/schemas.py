@@ -3,6 +3,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, StringConstraints
 
+from careeros_api.platform.clock import TimeZone
+
 EmailText = Annotated[
     str,
     StringConstraints(
@@ -44,6 +46,16 @@ class MeOut(BaseModel):
     # True until the person accepts the current terms and privacy notice; most routes answer 403
     # acceptance_required until then.
     needs_acceptance: bool
+    # The person's IANA time zone, such as America/Chicago; null until they set one (days then
+    # count in UTC).
+    timezone: str | None
+
+
+class MeUpdateIn(BaseModel):
+    """Only the time zone for now; null clears it."""
+
+    model_config = ConfigDict(extra="forbid")
+    timezone: TimeZone | None
 
 
 class AuthOptionsOut(BaseModel):

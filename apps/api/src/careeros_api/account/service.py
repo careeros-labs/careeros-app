@@ -38,6 +38,7 @@ from careeros_api.contacts import list_people
 from careeros_api.events.service import export_events
 from careeros_api.evidence.case_studies import export_case_studies
 from careeros_api.evidence.service import export_evidence
+from careeros_api.fill_map.service import own_rows as fill_map_rows
 from careeros_api.followups import get_waits
 from careeros_api.identity import Principal, account_of
 from careeros_api.interviews import rounds_of_application
@@ -135,6 +136,7 @@ EXPORTED = {
     "journal_entries": "journal",
     "support_tickets": "support_tickets",
     "support_ticket_replies": "support_tickets",
+    "question_confirmations": "fill.question_map",
 }
 
 
@@ -241,6 +243,7 @@ async def build_export(pool: AsyncConnectionPool, kek: Kek, who: Principal, now:
         "contacts": await _contacts(pool, kek, who),
         "calls": [c.model_dump(mode="json") for c in await every_call(pool, kek, who)],
         "referrals": [r.model_dump(mode="json") for r in await every_referral(pool, kek, who)],
+        "fill": {"question_map": await fill_map_rows(pool, who)},
         "journal": await _journal(pool, kek, who),
         "plan": await stored_plan(pool, who),
         "passed_jobs": passed,
@@ -372,8 +375,8 @@ async def erase_account(
     async with scoped_tx(pool, user_id=user_id, workspace_id=None) as conn:
         if not await repo.lock_due_deletion(conn, deletion_id):
             return False
-        # Today the key row also goes with the person; the shred is what still works once keys
-        # live in their own key store, out of reach of the cascade (book data.md §6).
+        # The key row also goes with the person (cascade); the shred is written down in
+        # key_shreds, so a restore from backups shreds the key again (CO-PRIV-04).
         await crypto.shred(conn, user_id)
         if not await repo.erase(conn, deletion_id):
             raise RuntimeError("account_erase refused a request that was due")

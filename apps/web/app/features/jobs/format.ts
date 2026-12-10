@@ -19,6 +19,10 @@ export function fitText(fit: Pick<FitOut, "score" | "label">): string {
   return `${fit.score} · ${FIT_LABELS[fit.label]}`;
 }
 
+/** A reason that only says the profile lacks a fact ("Add target titles…"); the Jobs page shows these once, not on every card. */
+export const isProfileGap = (r: FitOut["reasons"][number]) =>
+  r.status === "check" && (r.fact === "title" || r.fact === "pay") && /^(Add|Set) /.test(r.text);
+
 const PERIOD: Record<Money["period"], string> = {
   hour: "/hr",
   day: "/day",
@@ -91,9 +95,12 @@ export function kindLabel(kind: CompanyOutKind): string | null {
   return KIND[kind];
 }
 
-/** "Open 41 days · Reposted 3 times": the two dated facts worth a glance, good ones too. */
-export function honestyLine(job: Pick<JobCard, "quality">): string {
-  const glance = job.quality?.parts.filter((p) => p.code === "days_open" || p.code === "reposts");
+/** "Open 41 days · Reposted 3 times": the two dated facts worth a glance, good ones too. A closed
+ * job is not open, so it keeps only the reposts. */
+export function honestyLine(job: Pick<JobCard, "quality" | "closed">): string {
+  const glance = job.quality?.parts.filter(
+    (p) => (p.code === "days_open" && !job.closed) || p.code === "reposts",
+  );
   return (glance ?? []).map((p) => p.reason).join(" · ");
 }
 

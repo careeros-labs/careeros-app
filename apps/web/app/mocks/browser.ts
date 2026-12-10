@@ -25,7 +25,9 @@ import type {
   JournalEntryOut,
   FitOut,
   JobDetail,
+  MailMessageOut,
   MeOut,
+  MeUpdateIn,
   WeeklyPlanIn,
   PassIn,
   PassedJobsOut,
@@ -63,6 +65,7 @@ import { SOURCES, SUGGESTIONS, SYSTEM_HEALTH } from "./sources";
 import { makeDocument, tailorApi } from "./tailor";
 import { makeSavedSearch } from "./saved-searches";
 import { makeEvent, timelineApi } from "./timeline";
+import { PIPELINE_APPS, PIPELINE_MAIL, pipelineToday } from "./pipeline";
 import { demoLegal, makeToday, makeTodayApplication } from "./today";
 import { watchesApi } from "./watches";
 import {
@@ -80,6 +83,9 @@ const JOBS = [...TEST_JOBS, CONTRACT_JOB];
 
 // Saved jobs live only in this page's memory, so a reload starts empty.
 const saved = new Map<string, ApplicationOut>();
+// An e2e test or the demo sets this key to start with a fictional job hunt (applications, vendor mail, an interview).
+const PIPELINE = localStorage.getItem("careeros.mock.pipeline") === "1";
+if (PIPELINE) for (const a of PIPELINE_APPS) saved.set(a.job.id, a);
 const views = new Map<string, ApplicationViewOut>();
 
 // shortcut: the mock does not check the stage rules; the real API does.
@@ -126,6 +132,58 @@ let boards: SourceHealth[] = [...SOURCES];
 let suggestions = [...SUGGESTIONS];
 // An e2e test sets this key to see the Google button; the demo has no Google, so it is off.
 const GOOGLE_ON = localStorage.getItem("careeros.mock.google") === "1";
+// An e2e test sets this key to see Gmail connected with a few fictional job mails.
+const MAIL_ON = localStorage.getItem("careeros.mock.mail") === "1";
+const demoMail = (
+  id: string,
+  fields: Pick<MailMessageOut, "from_address" | "subject" | "category" | "kind" | "reason">,
+): MailMessageOut => ({
+  id: `0193b0a0-0000-7000-8000-00000000d${id}`,
+  received_at: "2026-12-10T14:0" + id.slice(-1) + ":00Z",
+  direction: "received",
+  last_contact_at: "2026-12-10T14:0" + id.slice(-1) + ":00Z",
+  sender_warnings: [],
+  document_mention: null,
+  application: null,
+  suggestions: [],
+  moved: null,
+  ...fields,
+});
+const DEMO_MAIL: MailMessageOut[] = [
+  {
+    ...demoMail("0a1", {
+      from_address: "priya@apex-staffing.example",
+      subject: "C2C Sr Data Engineer, Charlotte NC",
+      category: "recruiter_outreach",
+      kind: "vendor_requirement",
+      reason: "Lists a requirement with a client and a rate.",
+    }),
+    understood: {
+      tax_terms: { value: ["c2c"], quote: "Rate: $70-75/hr C2C" },
+      pay: {
+        min: { amount: "70", currency: "USD", period: "hour" },
+        max: { amount: "75", currency: "USD", period: "hour" },
+        quote: "Rate: $70-75/hr C2C",
+      },
+      end_client: { value: "Example Bank", quote: "Client: Example Bank" },
+    },
+  },
+  demoMail("0a2", {
+    from_address: "lee@example-bank.example",
+    subject: "Re: Platform Engineer",
+    category: "recruiter_outreach",
+    kind: null,
+    reason: "A person at the company writes back.",
+  }),
+  demoMail("0a3", {
+    from_address: "no-reply@hire.example",
+    subject: "Thanks for applying",
+    category: "confirmation",
+    kind: null,
+    reason: "Says the application was received.",
+  }),
+];
+let fillSharing = true;
 // Signed in until Sign out; a reload signs in again.
 let signedIn = true;
 const NOTICE = "draft-2026-12";
@@ -258,6 +316,7 @@ const timeline = timelineApi();
 const exportsChecked = new Map<string, number>();
 let deletion: DeletionOut | null = null;
 let waits: FollowUpWaits = { follow_up_days: 7, ghost_days: 21 };
+let timezone: string | null = null;
 let callTimes: Availability = {
   time_zone: "America/Chicago",
   weekly: [{ weekday: 1, starts: "09:00:00", ends: "11:00:00" }],
@@ -387,17 +446,14 @@ export const worker = setupWorker(
   http.get("/api/v1/auth/options", () => HttpResponse.json({ google: GOOGLE_ON })),
   http.get("/api/v1/me", () =>
     signedIn
-      ? HttpResponse.json<MeOut>({
-          id: "0193b0a0-0000-7000-8000-000000000001",
-          email: "ravi@example.com",
-          name: "Ravi",
-          role: ADMIN ? "admin" : "member",
-          workspace_id: "0193b0a0-0000-7000-8000-000000000002",
-          flags: { jobs: true, tracker: true, profile: true },
-          needs_acceptance: !accepted,
-        })
+      ? HttpResponse.json<MeOut>(me())
       : HttpResponse.json({ error: { code: "unauthenticated", message: "" } }, { status: 401 }),
   ),
+  // shortcut: any name is saved here; the real API accepts only real IANA zones.
+  http.patch("/api/v1/me", async ({ request }) => {
+    timezone = ((await request.json()) as MeUpdateIn).timezone;
+    return HttpResponse.json<MeOut>(me());
+  }),
   // No live stream in the mocks (204 closes it): the screens poll for their answers, as they do
   // whenever the real stream is down.
   http.get("/api/v1/live", () => new HttpResponse(null, { status: 204 })),
@@ -658,6 +714,7 @@ export const worker = setupWorker(
   }),
   // shortcut: new matches are the jobs the mock fit calls excellent; follow-ups and saved jobs stay empty.
   http.get("/api/v1/today", () => {
+    if (PIPELINE) return HttpResponse.json(pipelineToday());
     const now = Date.now();
     const soon = rounds.rounds.filter(
       (r) => Date.parse(r.starts_at) > now && Date.parse(r.starts_at) < now + 7 * 86_400_000,
@@ -1401,6 +1458,9 @@ export const worker = setupWorker(
   http.get("/api/v1/resumes", () => HttpResponse.json([makeResume()])),
   http.get("/api/v1/resumes/warnings", () => HttpResponse.json([])),
   http.get("/api/v1/resumes/date-checks", () => HttpResponse.json({ items: [], more: 0 })),
+  http.get("/api/v1/resumes/background-check-sheet", () =>
+    HttpResponse.json({ resume_id: null, periods: [], warnings: [], more_lines: false }),
+  ),
   http.get("/api/v1/resumes/:id/lines", () => HttpResponse.json({ lines: makeDocument().lines })),
   // A fictional contractor entry read from the demo resume, waiting for the person to confirm.
   http.get("/api/v1/resumes/:id/engagements", () =>
@@ -1451,18 +1511,35 @@ export const worker = setupWorker(
     return new HttpResponse(null, { status: 204 });
   }),
   http.get("/api/v1/resumes", () => HttpResponse.json([])),
+  // "Help others fill forms": on unless turned off (kept in this page only).
+  http.get("/api/v1/fill/question-map/sharing", () =>
+    HttpResponse.json({
+      share: fillSharing,
+      disclosure:
+        "Help others fill forms: share which saved-answer KEY fits a form question (never your answers; counted only when 10+ people agree)",
+    }),
+  ),
+  http.put("/api/v1/fill/question-map/sharing", async ({ request }) => {
+    fillSharing = ((await request.json()) as { share: boolean }).share;
+    return HttpResponse.json({
+      share: fillSharing,
+      disclosure:
+        "Help others fill forms: share which saved-answer KEY fits a form question (never your answers; counted only when 10+ people agree)",
+    });
+  }),
   http.get("/api/v1/usage", () => HttpResponse.json(usage)),
   http.patch("/api/v1/usage", async ({ request }) => {
     usage.ai_paused = ((await request.json()) as { ai_paused: boolean }).ai_paused;
     return HttpResponse.json(usage);
   }),
-  // Mocks cannot reach Google, so connecting Gmail is shown as not open to this person.
+  // Mocks cannot reach Google, so connecting Gmail is shown as not open to this person,
+  // unless an e2e test turned on the fictional mailbox.
   http.get("/api/v1/mail/status", () =>
     HttpResponse.json({
-      connected: false,
+      connected: MAIL_ON || PIPELINE,
       can_connect: false,
-      provider: null,
-      address: null,
+      provider: MAIL_ON || PIPELINE ? "google" : null,
+      address: MAIL_ON || PIPELINE ? "ravi@example.com" : null,
       scopes: [],
       connected_at: null,
       last_sync_at: null,
@@ -1470,10 +1547,40 @@ export const worker = setupWorker(
       paused: false,
       still_looking_due: false,
       last_run: null,
-      counts: { messages: 0, jobs: 0, by_category: [] },
+      skip_streak: 0,
+      reading_broken: false,
+      counts: MAIL_ON
+        ? {
+            messages: DEMO_MAIL.length,
+            jobs: 0,
+            by_category: [
+              { category: "recruiter_outreach", messages: 2 },
+              { category: "confirmation", messages: 1 },
+            ],
+          }
+        : { messages: 0, jobs: 0, by_category: [] },
       unknown_share: null,
     }),
   ),
+  http.get("/api/v1/mail/messages", ({ request }) => {
+    const category = new URL(request.url).searchParams.get("category");
+    const items = PIPELINE
+      ? PIPELINE_MAIL
+      : MAIL_ON
+        ? DEMO_MAIL.filter((m) => !category || m.category === category)
+        : [];
+    return HttpResponse.json({ items, next_cursor: null });
+  }),
+  http.get("/api/v1/mail/messages/:id", ({ params }) => {
+    const mail = (PIPELINE ? PIPELINE_MAIL : DEMO_MAIL).find((m) => m.id === params.id);
+    if (!mail || !(PIPELINE || MAIL_ON)) {
+      return HttpResponse.json(
+        { error: { code: "not_found", message: "No such mail." } },
+        { status: 404 },
+      );
+    }
+    return HttpResponse.json({ ...mail, body: `Hi Ravi,\n\n${mail.subject}.\n\nThanks, Sam` });
+  }),
   http.get("/api/v1/sources/health", () => HttpResponse.json(boards)),
   http.post("/api/v1/admin/sources", async ({ request }) => {
     const { url, company, tier = "normal" } = (await request.json()) as SourceIn;
@@ -1587,3 +1694,16 @@ export const worker = setupWorker(
     return new HttpResponse(null, { status: 204 });
   }),
 );
+
+function me(): MeOut {
+  return {
+    id: "0193b0a0-0000-7000-8000-000000000001",
+    email: "ravi@example.com",
+    name: "Ravi",
+    role: ADMIN ? "admin" : "member",
+    workspace_id: "0193b0a0-0000-7000-8000-000000000002",
+    flags: { jobs: true, tracker: true, profile: true },
+    needs_acceptance: !accepted,
+    timezone,
+  };
+}

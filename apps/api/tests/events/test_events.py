@@ -161,6 +161,8 @@ def _mail(subject: str, days_ago: int) -> dict[str, Any]:
     return {
         "id": str(uuid7()),
         "received_at": (datetime.now(UTC) - timedelta(days=days_ago)).isoformat(),
+        "direction": "received",
+        "last_contact_at": (datetime.now(UTC) - timedelta(days=days_ago)).isoformat(),
         "from_address": "recruiting@example.com",
         "subject": subject,
         "category": "unknown",
