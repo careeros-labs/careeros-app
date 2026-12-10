@@ -1,7 +1,7 @@
 """The RTR ledger: log each right-to-represent once, warn before a second vendor takes the same
 opening, keep the signed text unchanged, and keep it private."""
 
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 from uuid import UUID, uuid7
 
@@ -139,7 +139,7 @@ def test_co_rtr_02_no_warning_for_the_same_vendor_or_another_role(world: World) 
 
 def test_co_rtr_02_withdrawn_or_expired_rtrs_do_not_block(world: World) -> None:
     bank, old_bank = client_name(), client_name()
-    long_ago = (date.today() - timedelta(days=200)).isoformat()
+    long_ago = (datetime.now(UTC).date() - timedelta(days=200)).isoformat()
     with signed_in_client("ravi@example.com") as client:
         held = log(client, vendor="Apex Staffing", end_client=bank, title="QA Engineer").json()
         withdrawn = client.patch(f"{URL}/{held['id']}", json={"status": "withdrawn"})

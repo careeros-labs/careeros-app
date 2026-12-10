@@ -168,7 +168,7 @@ async def run_legal_log_export(since: datetime, until: datetime, as_json: bool) 
     settings = get_settings()
     key = legal_log.load_key(settings)
     async with await psycopg.AsyncConnection.connect(
-        settings.migrate_database_url, autocommit=True
+        settings.migrate_database_url, autocommit=True, options="-c TimeZone=UTC"
     ) as conn:
         await conn.execute("SET ROLE careeros_owner")
         rows = await legal_log.export(conn, key, since, until)
