@@ -3,33 +3,43 @@ import { Link } from "react-router";
 
 import { MailSection } from "./mail-section";
 
-// The job boards named in the requirements, in their order. `alerts`: the API reads this board's
-// job alert mails from a connected Gmail (the boards listed in mailjobs/alerts.py).
-const BOARDS: { name: string; alerts: boolean }[] = [
-  { name: "Dice", alerts: true },
-  { name: "Indeed", alerts: true },
-  { name: "ZipRecruiter", alerts: true },
-  { name: "Monster", alerts: false },
-  { name: "LinkedIn", alerts: true },
-  { name: "Wellfound", alerts: true },
-  { name: "Work at a Startup", alerts: false },
-  { name: "Glassdoor", alerts: true },
-  { name: "foundit", alerts: false },
+// The job boards named in the requirements, in their order, then any other board whose alerts are read. `alerts`: the API's key for this board
+// in mailjobs/alerts.py when it reads the board's job alert mails, else null. An API test checks
+// that every board the API reads is listed here.
+const BOARDS: { name: string; alerts: string | null }[] = [
+  { name: "Dice", alerts: "dice" },
+  { name: "Indeed", alerts: "indeed" },
+  { name: "ZipRecruiter", alerts: "ziprecruiter" },
+  { name: "Monster", alerts: null },
+  { name: "LinkedIn", alerts: "linkedin" },
+  { name: "Wellfound", alerts: "wellfound" },
+  { name: "Work at a Startup", alerts: null },
+  { name: "Glassdoor", alerts: "glassdoor" },
+  { name: "foundit", alerts: null },
+  // Not in the requirements' list; listed because its alert mails are read.
+  { name: "HiringCafe", alerts: "hiringcafe" },
 ];
 
-function alertStatus(mail: MailStatusOut | undefined, isError: boolean): string {
+// Gmail's state says only whether CareerOS reads the mailbox, never that the person gets this board's
+// alerts, so every line names Gmail and the board separately.
+function alertStatus(board: string, mail: MailStatusOut | undefined, isError: boolean): string {
   if (isError) return "Could not be loaded. See Mail above.";
   if (!mail) return "Loading…";
-  if (!mail.connected) return "Not connected. Connect Gmail above to turn them into jobs.";
-  if (mail.needs_reconnect) return "Stopped. Google removed the access: connect Gmail again above.";
-  if (mail.paused) return "Paused, because mail reading is paused above.";
-  return "Connected through Gmail. Each listed job becomes a job in CareerOS.";
+  if (!mail.connected) {
+    return `Not connected. Connect Gmail above, then job alerts from ${board} in your Gmail become jobs in CareerOS.`;
+  }
+  if (mail.needs_reconnect) {
+    return `Stopped. Google removed CareerOS's access to your Gmail, so job alerts from ${board} are not read. Connect Gmail again above.`;
+  }
+  if (mail.paused) {
+    return `Paused. Mail reading is paused above, so job alerts from ${board} in your Gmail are not read.`;
+  }
+  return `Read from your Gmail. When a job alert from ${board} arrives, each job in it becomes a job in CareerOS. Set up alerts on ${board} to use this.`;
 }
 
 /** Every job board, what CareerOS reads from it today, and what is not built yet. */
 export function JobBoards() {
   const mail = useGetMailStatus();
-  const alerts = alertStatus(mail.data, mail.isError);
   return (
     <div className="flex max-w-2xl flex-col gap-8">
       <MailSection />
@@ -47,7 +57,11 @@ export function JobBoards() {
               <h3 className="font-semibold">{board.name}</h3>
               <p>
                 Job alert mails:{" "}
-                {board.alerts ? alerts : <span className="text-muted">Not available yet.</span>}
+                {board.alerts ? (
+                  alertStatus(board.name, mail.data, mail.isError)
+                ) : (
+                  <span className="text-muted">Not available yet.</span>
+                )}
               </p>
               <p>
                 Your account: <span className="text-muted">Not available yet.</span>

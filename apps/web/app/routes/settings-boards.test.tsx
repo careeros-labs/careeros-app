@@ -18,6 +18,8 @@ const BOOK_BOARDS = [
   "Glassdoor",
   "foundit",
 ];
+// Not in the book's list, but the API reads its alert mails, so the page lists it after the book's.
+const ALL_BOARDS = [...BOOK_BOARDS, "HiringCafe"];
 const NO_ALERT_READER = ["Monster", "Work at a Startup", "foundit"];
 const CONNECTED: MailStatusOut = {
   ...NO_MAILBOX,
@@ -58,15 +60,22 @@ describe("Job boards page", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Job boards" })).toBeTruthy();
     const list = await screen.findByRole("list", { name: "Job boards" });
     const items = within(list).getAllByRole("listitem");
-    expect(items.map((li) => within(li).getByRole("heading").textContent)).toEqual(BOOK_BOARDS);
+    expect(items.map((li) => within(li).getByRole("heading").textContent)).toEqual(ALL_BOARDS);
     expect(screen.getByText(/More boards are coming/)).toBeTruthy();
   });
 
   it("test_co_brd_01 says not connected for alert mails while Gmail is not connected", async () => {
     mailStatus({ ...NO_MAILBOX, can_connect: true });
     open();
-    expect(await alertsLine("Dice", /Job alert mails: Not connected/)).toBeTruthy();
-    expect(await alertsLine("LinkedIn", /Job alert mails: Not connected/)).toBeTruthy();
+    expect(
+      await alertsLine(
+        "Dice",
+        /Job alert mails: Not connected\. Connect Gmail above, then job alerts from Dice in your Gmail become jobs/,
+      ),
+    ).toBeTruthy();
+    expect(
+      await alertsLine("LinkedIn", /Not connected\. .* job alerts from LinkedIn/),
+    ).toBeTruthy();
   });
 
   it("test_co_brd_01 shows 'Not available yet' with no button or link where nothing is built", async () => {
@@ -80,7 +89,7 @@ describe("Job boards page", () => {
       expect(within(item).queryByRole("link")).toBeNull();
     }
     // Linking the board account itself is not built for any board yet.
-    for (const name of BOOK_BOARDS) {
+    for (const name of ALL_BOARDS) {
       const item = await row(name);
       expect(item.textContent).toMatch(/Your account: Not available yet/);
       expect(within(item).queryByRole("button")).toBeNull();
@@ -90,19 +99,35 @@ describe("Job boards page", () => {
   it("test_co_brd_01 shows the person's true Gmail status on boards whose alerts are read", async () => {
     mailStatus(CONNECTED);
     open();
-    expect(await alertsLine("Indeed", /Job alert mails: Connected through Gmail/)).toBeTruthy();
+    const line = await alertsLine("Indeed", /Job alert mails: Read from your Gmail\./);
+    // Gmail being connected says nothing about whether the person gets this board's alerts.
+    expect(line.textContent).toMatch(
+      /When a job alert from Indeed arrives, each job in it becomes a job in CareerOS\. Set up alerts on Indeed to use this\./,
+    );
+    expect(line.textContent).not.toMatch(/Connected/);
+    expect(await alertsLine("HiringCafe", /Set up alerts on HiringCafe to use this/)).toBeTruthy();
   });
 
   it("test_co_brd_01 says paused while mail reading is paused", async () => {
     mailStatus({ ...CONNECTED, paused: true });
     open();
-    expect(await alertsLine("Glassdoor", /Job alert mails: Paused/)).toBeTruthy();
+    expect(
+      await alertsLine(
+        "Glassdoor",
+        /Job alert mails: Paused\. Mail reading is paused above, so job alerts from Glassdoor in your Gmail are not read\./,
+      ),
+    ).toBeTruthy();
   });
 
   it("test_co_brd_01 says stopped when Google removed the access", async () => {
     mailStatus({ ...CONNECTED, needs_reconnect: true });
     open();
-    expect(await alertsLine("ZipRecruiter", /Job alert mails: Stopped/)).toBeTruthy();
+    expect(
+      await alertsLine(
+        "ZipRecruiter",
+        /Job alert mails: Stopped\. Google removed CareerOS's access to your Gmail, so job alerts from ZipRecruiter are not read\./,
+      ),
+    ).toBeTruthy();
   });
 
   it("test_co_brd_01 links LinkedIn to the real connections-file import", async () => {
