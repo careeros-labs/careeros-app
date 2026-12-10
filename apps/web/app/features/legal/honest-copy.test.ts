@@ -26,7 +26,8 @@ describe("Honest marketing and no fees (CO-LEGAL-05, CO-LEGAL-06)", () => {
 
   it("the API has no field for a fee CareerOS would take; a new money field needs review", () => {
     const api = Object.values(
-      import.meta.glob("../../../../../packages/api-client/src/generated/api.ts", {
+      // Every generated file: one api.ts today, one file per tag and model after the split (#359).
+      import.meta.glob("../../../../../packages/api-client/src/generated/**/*.ts", {
         query: "?raw",
         import: "default",
         eager: true,
