@@ -58,7 +58,7 @@ from careeros_api.matching import score
 from careeros_api.platform.crypto import Kek
 from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.errors import NotBuiltError, NotFoundError, NothingToCaptureError
-from careeros_api.platform.pagination import read_cursor, write_cursor
+from careeros_api.platform.pagination import read_cursor, read_ranked_cursor, write_cursor
 from careeros_api.profile import default_preferences
 
 
@@ -70,10 +70,12 @@ async def search(
     cursor: str | None,
     limit: int,
     since_last_visit: bool = False,
+    sort: repo.JobSort = "newest",
 ) -> JobSearchOut:
     """The first page is logged as shown (impressions with their positions); later pages are
     not, as a cursor does not tell the position."""
-    after = read_cursor(cursor) if cursor else None
+    read = read_ranked_cursor if sort == "quality" else read_cursor
+    after = read(cursor) if cursor else None
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         companies, words = await excludes.lists(conn, who)
         filters = replace(filters, exclude_companies=companies, exclude_words=words)
@@ -82,7 +84,7 @@ async def search(
             if seen is None:  # a first visit: nothing is new yet
                 return JobSearchOut(items=[], next_cursor=None, approx_total=0)
             filters = replace(filters, seen_after=seen)
-        rows, total = await repo.search_jobs(conn, filters, after, limit + 1)
+        rows, total = await repo.search_jobs(conn, filters, after, limit + 1, sort)
         page = rows[:limit]
         if after is None and page:
             await activity.jobs_shown(conn, "search", [row["id"] for row in page])
@@ -355,4 +357,5 @@ def _next_cursor(page: list[dict[str, Any]]) -> str | None:
     if not page:
         return None
     last = page[-1]
-    return write_cursor(last["posted_at"] or last["first_seen_at"], last["id"])
+    when = last["posted_at"] or last["first_seen_at"]
+    return write_cursor(when, last["id"], last.get("quality_score"))

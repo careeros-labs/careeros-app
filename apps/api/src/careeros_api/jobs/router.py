@@ -11,7 +11,7 @@ from careeros_api.identity import (
     signed_in_write_or_token,
 )
 from careeros_api.jobs import service
-from careeros_api.jobs.repo import JobFilters
+from careeros_api.jobs.repo import JobFilters, JobSort
 from careeros_api.jobs.schemas import (
     EmploymentType,
     JobCaptureIn,
@@ -92,6 +92,14 @@ async def search_jobs(
             " before this visit (the `since` of visitJobs); none on a first visit."
         ),
     ] = None,
+    sort: Annotated[
+        JobSort,
+        Query(
+            description="newest (the default): newest first. quality: best job quality first"
+            " (JobCard.quality.score), then newest; a page link from one sort does not work in"
+            " the other."
+        ),
+    ] = "newest",
     limit: Annotated[int, Query(ge=1, le=100)] = 25,
     cursor: Annotated[str | None, Query(max_length=300)] = None,
 ) -> JobSearchOut:
@@ -111,7 +119,14 @@ async def search_jobs(
         hide_applied=hide_applied,
     )
     return await service.search(
-        _pool(request), request.app.state.kek, who, filters, cursor, limit, since == "last_visit"
+        _pool(request),
+        request.app.state.kek,
+        who,
+        filters,
+        cursor,
+        limit,
+        since == "last_visit",
+        sort,
     )
 
 

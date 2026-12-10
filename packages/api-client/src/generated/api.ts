@@ -4858,6 +4858,8 @@ export type SearchJobsParams = {
   hide_applied?: boolean;
   /** last_visit: only jobs first seen after you last looked at the jobs list before this visit (the `since` of visitJobs); none on a first visit. */
   since?: 'last_visit' | null;
+  /** newest (the default): newest first. quality: best job quality first (JobCard.quality.score), then newest; a page link from one sort does not work in the other. */
+  sort?: SearchJobsSort;
   /**
    * @minimum 1
    * @maximum 100
@@ -4865,6 +4867,14 @@ export type SearchJobsParams = {
   limit?: number;
   cursor?: string | null;
 };
+
+export type SearchJobsSort = typeof SearchJobsSort[keyof typeof SearchJobsSort];
+
+
+export const SearchJobsSort = {
+  newest: 'newest',
+  quality: 'quality',
+} as const;
 
 export type DisconnectMailParams = {
   /** Also delete the job mail CareerOS kept and the jobs that came only from it; a job with an application stays */

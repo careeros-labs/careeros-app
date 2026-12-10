@@ -77,7 +77,7 @@ export function JobsPage() {
           {hasFilters(filters) && (
             <button
               type="button"
-              onClick={() => setUrl(writeFilters({}, url))}
+              onClick={() => setUrl(writeFilters({ sort: filters.sort }, url))}
               className="min-h-8 font-medium text-primary underline"
             >
               Clear filters
@@ -118,7 +118,7 @@ export function JobsPage() {
           selected={split ? selected : null}
           jobHref={jobHref}
           onPick={() => (focusRef.current = true)}
-          onClear={() => setUrl(writeFilters({}, url))}
+          onClear={() => setUrl(writeFilters({ sort: filters.sort }, url))}
         />
         {split && (
           <div className="sticky top-4 max-h-[calc(100dvh-2rem)] self-start overflow-y-auto rounded-card border border-line bg-surface p-6">

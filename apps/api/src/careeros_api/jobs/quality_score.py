@@ -7,14 +7,26 @@ from datetime import datetime
 
 from careeros_api.jobs.schemas import JobCard, JobQualityOut, QualityPartOut
 
-SHORT_WORDS = 80
+# The weights, read by these rules and by the search's SQL copy of them (jobs/repo.py).
+OLD_DAYS, OLD = 30, -10
+VERY_OLD_DAYS, VERY_OLD = 60, -20
+REPOSTED, REPOSTED_OFTEN_TIMES, REPOSTED_OFTEN = -5, 3, -15
+ALWAYS_OPEN = -15
+SCAM_SIGNS = -40  # any number of high flags
+CHECK_SIGN = -5  # each
+NO_PAY = -10
+NO_PLACE = -5
+MIDDLE_POSTER = -5
+MANY_COPIES, COPIES = 3, -5
+SHORT_WORDS, SHORT = 80, -10
 _POSTERS = {
     "employer": ("Posted by the employer", 0),
-    "staffing_agency": ("Posted by a staffing agency", -5),
-    "prime_vendor": ("Posted by a prime vendor", -5),
-    "implementation_partner": ("Posted by an implementation partner", -5),
-    "consulting": ("Posted by a consulting firm", -5),
+    "staffing_agency": ("Posted by a staffing agency", MIDDLE_POSTER),
+    "prime_vendor": ("Posted by a prime vendor", MIDDLE_POSTER),
+    "implementation_partner": ("Posted by an implementation partner", MIDDLE_POSTER),
+    "consulting": ("Posted by a consulting firm", MIDDLE_POSTER),
 }
+MIDDLE_KINDS = [kind for kind, (_, points) in _POSTERS.items() if points]
 
 
 def opened_at(card: JobCard) -> datetime:
@@ -38,35 +50,38 @@ def quality_score(card: JobCard, text: str, now: datetime) -> JobQualityOut:
     days = max(0, (now - opened_at(card)).days)
     part(
         "days_open",
-        -20 if days > 60 else -10 if days > 30 else 0,
+        VERY_OLD if days > VERY_OLD_DAYS else OLD if days > OLD_DAYS else 0,
         "Open today" if days == 0 else f"Open {_count(days, 'day', 'days')}",
     )
     if card.requisition is not None:
         n = card.requisition.repost_count
         reason = "Not reposted" if n == 0 else "Reposted once" if n == 1 else f"Reposted {n} times"
-        part("reposts", -15 if n >= 3 else -5 if n else 0, reason)
+        points = REPOSTED_OFTEN if n >= REPOSTED_OFTEN_TIMES else REPOSTED if n else 0
+        part("reposts", points, reason)
     codes = [f.code for f in card.quality_flags]
     if "ghost_evergreen" in codes:
-        part("always_open", -15, "Says it is always hiring")
+        part("always_open", ALWAYS_OPEN, "Says it is always hiring")
     if scams := sum(f.level == "high" for f in card.quality_flags):
-        part("scam_signs", -40, _count(scams, "scam sign", "scam signs"))
+        part("scam_signs", SCAM_SIGNS, _count(scams, "scam sign", "scam signs"))
     checks = sum(f.level == "check" and f.code != "ghost_evergreen" for f in card.quality_flags)
     if checks:
-        part("check_signs", -5 * checks, _count(checks, "thing to check", "things to check"))
+        part(
+            "check_signs", CHECK_SIGN * checks, _count(checks, "thing to check", "things to check")
+        )
     paid = card.pay is not None and (card.pay.min or card.pay.max)
-    part("pay", 0 if paid else -10, "Pay given" if paid else "No pay given")
+    part("pay", 0 if paid else NO_PAY, "Pay given" if paid else "No pay given")
     placed = bool(card.locations) or card.workplace is not None
-    part("place", 0 if placed else -5, "Place given" if placed else "No place given")
+    part("place", 0 if placed else NO_PLACE, "Place given" if placed else "No place given")
     if card.company is not None and card.company.kind in _POSTERS:
         reason, points = _POSTERS[card.company.kind]
         part("poster", points, reason)
-    if card.requisition is not None and (copies := card.requisition.copies) >= 3:
-        part("copies", -5, f"{copies} copies of this opening are open")
+    if card.requisition is not None and (copies := card.requisition.copies) >= MANY_COPIES:
+        part("copies", COPIES, f"{copies} copies of this opening are open")
     words = len(text.split())
     short = words < SHORT_WORDS
     part(
         "description",
-        -10 if short else 0,
+        SHORT if short else 0,
         f"Short description ({_count(words, 'word', 'words')})" if short else "Full description",
     )
     return JobQualityOut(score=max(0, 100 + sum(p.points for p in parts)), parts=parts)
