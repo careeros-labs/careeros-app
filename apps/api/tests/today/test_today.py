@@ -1,6 +1,7 @@
 """Today: follow-ups due, new strong matches and saved jobs waiting, for one workspace only."""
 
 from datetime import UTC, datetime, timedelta
+from typing import Any
 from uuid import uuid7
 
 import psycopg
@@ -21,6 +22,13 @@ pytestmark = pytest.mark.anyio
 
 TODAY = "/api/v1/today"
 EXCELLENT = {"text": "C2C only.", "employment": "Contract", "workplace": "remote"}
+# With KNOWN preferences, a job that states everything fits: Excellent under fit-4.
+TOP = EXCELLENT | {"title": "Senior Zebra Keeper", "text": "C2C only. $90/hr."}
+KNOWN = {
+    "work_status": "citizen",
+    "work_status_consent": True,
+    "rate_floors": [{"tax_term": "c2c", "amount": "80", "currency": "USD", "period": "hour"}],
+}
 
 
 def fresh_email() -> str:
@@ -84,9 +92,10 @@ def track(client: TestClient, admin_db: str, job_id: str, stage: str, age: timed
     return application_id
 
 
-def wants_zebra_jobs(client: TestClient, marker: str) -> None:
+def wants_zebra_jobs(client: TestClient, marker: str, **more: Any) -> None:
+    """more: other preferences, such as a work status or pay floors."""
     profile = client.post("/api/v1/profiles", json={"name": "Zebra"}).json()
-    prefs = {
+    prefs = more | {
         "titles": [f"{marker} Keeper"],  # both words: other tests also post Zebra Keepers
         "skills": [marker],
         "employment_types": ["contract"],
@@ -195,10 +204,14 @@ async def test_co_srch_04_new_strong_matches_of_the_last_day_best_first(
         ingest_pool,
         marker,
         {
-            "best": (EXCELLENT, 1),
-            "older": (EXCELLENT, 20),
-            # Only title, skills and level known: good.
-            "good": ({"title": "Senior Zebra Keeper"}, 2),
+            # Everything known and fitting (level, pay, work status): Excellent under fit-4.
+            "best": (TOP, 1),
+            "older": (TOP, 20),
+            # Title, skills, level, job type and workplace known; tax terms and pay not: good.
+            "good": (
+                {"title": "Senior Zebra Keeper", "employment": "Contract", "workplace": "remote"},
+                2,
+            ),
             "fair": ({"title": "Llama Groomer"}, 1),
             "yesterday": (EXCELLENT, 25),
             "saved": (EXCELLENT, 1),
@@ -213,14 +226,19 @@ async def test_co_srch_04_new_strong_matches_of_the_last_day_best_first(
             (marker, f"Zebra Keeper {marker} meera", marker, world.meera.workspace_id),
         )
     with signed_in_client(fresh_email()) as client:
-        wants_zebra_jobs(client, marker)
+        wants_zebra_jobs(client, marker, **KNOWN)
         ids = job_ids(client, marker)
         track(client, admin_db, ids["saved"], "saved", days(0))
         mine = client.post(
             "/api/v1/jobs/capture",
             json={
                 "url": f"https://careers.example.com/{marker}",
-                "posting": {"title": f"Senior Zebra Keeper {marker} mine", "description": marker},
+                "posting": {
+                    "title": f"Senior Zebra Keeper {marker} mine",
+                    "description": marker,
+                    "employment_type": "Contract",
+                    "location": "Remote",
+                },
             },
         )
         assert mine.status_code == 201, mine.text
