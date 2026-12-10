@@ -137,7 +137,7 @@ def _types_in(sentence: str) -> tuple[set[str], re.Match[str]] | None:
 # "no", or after a negation ("will not be hired as a full-time employee"). A wrong type is worse
 # than none, so anything else counts as about the staff.
 _EMPLOYEE_AFTER = re.compile(
-    r"\s+employee\b(?P<no>\s*[:(\-\u2013\u2014]\s*(?:no|none|n/?a)\b)?(?:\s+(?P<next>[a-z]+))?",
+    r"\s+employee\b(?P<no>\s*[:(\-\u2013\u2014]\s*(?:no|none|n/?a|not\s+applicable)\b)?(?:\s+(?P<next>[a-z]+))?",
     re.IGNORECASE,
 )
 _MODIFIED = {
