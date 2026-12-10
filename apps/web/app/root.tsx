@@ -15,7 +15,7 @@ export function Layout({ children }: { children: ReactNode }) {
         {/* Installable on a phone's home screen; the colours are the --page token. */}
         <link rel="manifest" href="/manifest.webmanifest" />
         <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-        <meta name="theme-color" content="#faf8f4" />
+        <meta name="theme-color" content="#efebe4" />
         <Meta />
         <Links />
       </head>

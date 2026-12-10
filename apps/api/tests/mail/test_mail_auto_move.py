@@ -222,7 +222,7 @@ async def test_co_trk_02_on_a_receipt_in_a_linked_thread_moves_saved_to_applied(
 VENDOR = "Priya Nair <priya@brightstaffing.example>"
 
 
-def vendor_thread(fake: FakeGmail, name: str, thread_id: str) -> None:
+def vendor_thread(fake: FakeGmail, name: str, thread_id: str, **kw: Any) -> None:
     """A staffing vendor's outreach naming the role and client, then, in the same thread, the
     vendor saying it sent the profile on: sorted a receipt, but the truer stage is
     submitted_by_vendor."""
@@ -245,6 +245,7 @@ def vendor_thread(fake: FakeGmail, name: str, thread_id: str) -> None:
             2,
         ),
         thread=thread_id,
+        **kw,
     )
 
 
@@ -272,6 +273,43 @@ async def test_co_trk_02_on_a_vendor_submission_in_a_linked_thread_moves_to_subm
             (app["id"],),
         ).fetchone()
     assert applied == (0,)  # as a move to submitted_by_vendor by hand
+
+
+# What Gmail's check can say about the vendor's own mail (brightstaffing.example, a domain no list
+# knows). A weak flag alone still holds the move: a stage moves by itself only for a clean sender.
+SENDER_TO_CHECK: dict[str, dict[str, Any]] = {
+    "weak: spf softfail": {
+        "headers": {
+            "Authentication-Results": "mx.google.com; spf=softfail"
+            " smtp.mailfrom=brightstaffing.example; dkim=none; dmarc=none"
+            " header.from=brightstaffing.example"
+        }
+    },
+    "weak: no Gmail check": {"gmail_check": False},
+    "strong: answers go elsewhere": {"headers": {"Reply-To": "priya@other-agency.example"}},
+}
+
+
+@pytest.mark.parametrize("auth", list(SENDER_TO_CHECK))
+async def test_co_trk_02_a_sender_to_check_never_moves_a_stage_on_its_own(
+    app_pool: AsyncConnectionPool,
+    ingest_pool: AsyncConnectionPool,
+    connected: Person,  # noqa: F811
+    gmail: FakeGmail,  # noqa: F811
+    auto_off_after: None,
+    auth: str,
+) -> None:
+    name = company()
+    with signed_in_client("ravi@example.com") as client:
+        turn_on(client)
+        app = apply_to(client, await posting(ingest_pool, "Platform Engineer", name))
+        vendor_thread(gmail, name, f"t-check-{uuid7().hex[-6:]}", **SENDER_TO_CHECK[auth])
+
+        await run_sync(app_pool, gmail, connected)
+
+        asked = [s["proposed_stage"] for m in inbox(client) for s in m["suggestions"]]
+        assert stage(client, app)["stage"] == "saved"
+    assert asked == ["submitted_by_vendor"]
 
 
 async def test_co_trk_02_off_a_vendor_submission_suggests_submitted_by_vendor(

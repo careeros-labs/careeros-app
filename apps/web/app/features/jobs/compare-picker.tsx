@@ -6,27 +6,51 @@ import { MAX_COMPARE, MIN_COMPARE, compareHref, readPicked, writePicked } from "
 const KEY = "compare";
 
 /** "Compare" on one job in the list; the picks live in the address. */
-export function CompareToggle({ id, title }: { id: string; title: string }) {
+export function CompareToggle({
+  id,
+  title,
+  corner = false,
+}: {
+  id: string;
+  title: string;
+  /** A small icon checkbox in the top-right corner of the card (the parent is `relative`). */
+  corner?: boolean;
+}) {
   const [url, setUrl] = useSearchParams();
   const picked = readPicked(url, KEY);
   const on = picked.includes(id);
   const full = !on && picked.length >= MAX_COMPARE;
-  if (full) return <span className="text-small text-muted">4 jobs picked to compare</span>;
+  if (full) {
+    return (
+      <span className={`text-small text-muted ${corner ? "absolute top-2 right-2" : ""}`}>
+        4 jobs picked to compare
+      </span>
+    );
+  }
+  const change = (next: boolean) =>
+    setUrl(
+      (current) => {
+        const now = readPicked(current, KEY);
+        return writePicked(next ? [...now, id] : now.filter((p) => p !== id), current, KEY);
+      },
+      { replace: true },
+    );
+  if (corner) {
+    return (
+      <label className="absolute top-1 right-1 grid size-11 cursor-pointer place-items-center md:top-1.5 md:right-1.5 md:size-8">
+        <span className="sr-only">{`Compare ${title}`}</span>
+        <input
+          type="checkbox"
+          checked={on}
+          onChange={(event) => change(event.target.checked)}
+          className="size-4"
+        />
+      </label>
+    );
+  }
   return (
     <div className="text-small">
-      <Checkbox
-        label={`Compare ${title}`}
-        checked={on}
-        onChange={(next) =>
-          setUrl(
-            (current) => {
-              const now = readPicked(current, KEY);
-              return writePicked(next ? [...now, id] : now.filter((p) => p !== id), current, KEY);
-            },
-            { replace: true },
-          )
-        }
-      />
+      <Checkbox label={`Compare ${title}`} checked={on} onChange={change} />
     </div>
   );
 }

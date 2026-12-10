@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 from typing import Any, Literal, get_args
 from uuid import UUID
 
+from psycopg import AsyncConnection
 from psycopg_pool import AsyncConnectionPool
 
 from careeros_api import activity, sponsors
@@ -17,8 +18,11 @@ from careeros_api.jobs.open_to_you import open_to_you
 from careeros_api.jobs.quality_score import opened_at, quality_score
 from careeros_api.jobs.repo import JobFilters
 from careeros_api.jobs.schemas import (
+    COUNT_CAP,
     SAME_OPENING_CAP,
     ActivityOut,
+    Chip,
+    ChipCountOut,
     Citizenship,
     CitizenshipFact,
     Clearance,
@@ -33,6 +37,7 @@ from careeros_api.jobs.schemas import (
     FromMailOut,
     JobCaptureIn,
     JobCard,
+    JobChipCountsOut,
     JobDetail,
     JobSearchOut,
     JobSkillsOut,
@@ -84,26 +89,19 @@ async def search(
     read = read_ranked_cursor if sort == "quality" else read_cursor
     after = read(cursor) if cursor else None
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
-        companies, words = await excludes.lists(conn, who)
-        watches = await search_terms(conn, who.workspace_id)
-        filters = replace(
-            filters, watches=watches, exclude_companies=companies, exclude_words=words
-        )
-        if since_last_visit:
-            seen = await jobs_visit_since(conn, who.user_id)
-            if seen is None:  # a first visit: nothing is new yet
-                return JobSearchOut(items=[], next_cursor=None, approx_total=0)
-            filters = replace(filters, seen_after=seen)
-        prefs = await default_preferences(conn, kek, who.workspace_id)
-        status = (prefs or {}).get("work_status")
-        hidden_open = 0
-        if filters.hide_not_open and status:
-            # Eligibility runs only on the newest COUNT_CAP matches' facts, never on all jobs.
-            found = await repo.eligibility_facts(conn, filters)
-            closed = tuple(i for i, facts in found if _not_open(status, facts))
-            filters, hidden_open = replace(filters, exclude_ids=closed), len(closed)
+        ready = await _prepared_filters(conn, kek, who, filters, since_last_visit)
+        if ready is None:  # a first visit: nothing is new yet
+            return JobSearchOut(items=[], next_cursor=None, approx_total=0)
+        filters, prefs, hidden_open = ready
         rows, total = await repo.search_jobs(conn, filters, after, limit + 1, sort)
-        hidden = await repo.count_below_floor(conn, filters) if after is None else 0
+        hidden_applied = 0
+        if filters.hide_applied and after is None:
+            # The same search without the filter, counted only: the difference is what it hid.
+            _, everything = await repo.search_jobs(
+                conn, replace(filters, hide_applied=False), None, 0, sort
+            )
+            hidden_applied = max(0, everything - total)
+        below_floor = await repo.count_below_floor(conn, filters) if after is None else 0
         page = rows[:limit]
         if after is None and page:
             await activity.jobs_shown(conn, "search", [row["id"] for row in page])
@@ -113,9 +111,55 @@ async def search(
         items=[job_card(row, mine.get(row["id"]), prefs) for row in page],
         next_cursor=_next_cursor(page) if more else None,
         approx_total=total,
+        hidden_applied=hidden_applied,
         hidden_not_open=hidden_open,
-        hidden_below_floor=hidden,
+        hidden_below_floor=below_floor,
     )
+
+
+async def _prepared_filters(
+    conn: AsyncConnection, kek: Kek, who: Principal, filters: JobFilters, since_last_visit: bool
+) -> tuple[JobFilters, dict[str, Any] | None, int] | None:
+    """The person's hide list, watches, last visit and work status added to the filters, with
+    their preferences and how many jobs not open to them are hidden; None on a first visit with
+    since_last_visit (nothing is new yet)."""
+    companies, words = await excludes.lists(conn, who)
+    watches = await search_terms(conn, who.workspace_id)
+    filters = replace(filters, watches=watches, exclude_companies=companies, exclude_words=words)
+    if since_last_visit:
+        seen = await jobs_visit_since(conn, who.user_id)
+        if seen is None:
+            return None
+        filters = replace(filters, seen_after=seen)
+    prefs = await default_preferences(conn, kek, who.workspace_id)
+    status = (prefs or {}).get("work_status")
+    hidden_open = 0
+    if filters.hide_not_open and status:
+        # Eligibility runs only on the newest COUNT_CAP matches' facts, never on all jobs.
+        found = await repo.eligibility_facts(conn, filters)
+        closed = tuple(i for i, facts in found if _not_open(status, facts))
+        filters, hidden_open = replace(filters, exclude_ids=closed), len(closed)
+    return filters, prefs, hidden_open
+
+
+CHIP_NOTE = f"Each count stops at {COUNT_CAP:,}: then it means {COUNT_CAP:,} or more."
+
+
+async def chip_counts(
+    pool: AsyncConnectionPool, kek: Kek, who: Principal, filters: JobFilters, since_last_visit: bool
+) -> JobChipCountsOut:
+    """CO-SRCH-02: for each on/off chip, the jobs this search would list with it on too (the same
+    count as approx_total). Read only; the screen asks after the list, so counts never slow it."""
+    chips: list[ChipCountOut] = []
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        ready = await _prepared_filters(conn, kek, who, filters, since_last_visit)
+        for chip in get_args(Chip):
+            count = 0
+            if ready is not None:
+                on: dict[str, Any] = {chip: True}
+                _, count = await repo.search_jobs(conn, replace(ready[0], **on), None, 0)
+            chips.append(ChipCountOut(chip=chip, count=count, at_least=count >= COUNT_CAP))
+    return JobChipCountsOut(chips=chips, note=CHIP_NOTE)
 
 
 def _not_open(status: str, facts: dict[str, Any]) -> bool:
@@ -287,6 +331,7 @@ def job_card(
         end_client=TextFact(**_fact(facts.get("end_client"))),
         posted_at=row["posted_at"],
         first_seen_at=row["first_seen_at"],
+        last_checked_at=row.get("last_seen_at"),
         fit=None,
         closed=row["status"] != "active",
         my_application=mine,

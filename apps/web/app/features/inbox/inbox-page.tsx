@@ -1,18 +1,30 @@
 import {
+  type MailMessageOut,
   type MailMessageOutCategory,
   useGetAuthOptions,
   useGetMailStatus,
   useListMailMessages,
 } from "@careeros/api-client";
-import { Link, useSearchParams } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
 
 import { Chip } from "../../components/chip";
+import { UndoToast } from "../../components/undo-toast";
+import { useListKeys } from "../../shell/list-keys";
 import { LoadError } from "../../lib/load-error";
 import { PageHeader } from "../../shell/page-header";
 import { placeById } from "../../shell/places";
-import { CATEGORIES, CATEGORY_LABELS, GROUPS, groupOf, isCategory } from "./inbox-words";
+import {
+  CATEGORIES,
+  CATEGORY_LABELS,
+  GROUPS,
+  afterRemoving,
+  groupOf,
+  isCategory,
+  needsYou,
+} from "./inbox-words";
 import { MailCard } from "./mail-card";
 import { MailView } from "./mail-view";
+import { useDoneMail } from "./use-done-mail";
 
 const inbox = placeById("inbox");
 // shortcut: shows the newest 100 job mails only; add "Show older" with next_cursor when people
@@ -47,48 +59,42 @@ function NotConnected({ canConnect }: { canConnect: boolean }) {
 }
 
 function MailList({
-  category,
+  mails,
+  selected,
   hrefFor,
+  grouped,
 }: {
-  category: MailMessageOutCategory | null;
+  mails: MailMessageOut[];
+  selected: string | null;
   hrefFor: (id: string) => string;
+  grouped: boolean;
 }) {
-  // "All" sends no category: the generated client would send the text "null", which the API refuses.
-  const mails = useListMailMessages({ category: category ?? undefined, limit: SHOWN });
-  if (mails.isPending) return <p className="text-muted">Loading…</p>;
-  if (mails.isError) {
+  const cards = (items: MailMessageOut[]) =>
+    items.map((mail) => (
+      <MailCard
+        key={mail.id}
+        mail={mail}
+        openHref={hrefFor(mail.id)}
+        selected={mail.id === selected}
+      />
+    ));
+  if (!grouped) {
     return (
-      <LoadError what="Your job mail" error={mails.error} onRetry={() => void mails.refetch()} />
-    );
-  }
-  if (mails.data.items.length === 0) {
-    return (
-      <p className="text-muted">
-        {category
-          ? "No job mail of this kind yet."
-          : "No job mail yet. New mail is read every few minutes."}
-      </p>
-    );
-  }
-  const cards = (items: typeof mails.data.items) =>
-    items.map((mail) => <MailCard key={mail.id} mail={mail} openHref={hrefFor(mail.id)} />);
-  if (category) {
-    return (
-      <ul aria-label="Job mail" className="flex flex-col gap-3">
-        {cards(mails.data.items)}
+      <ul aria-label="Job mail" className="flex flex-col gap-1">
+        {cards(mails)}
       </ul>
     );
   }
   // "All": calm groups, newest first inside each; a group with no mail is not shown.
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4">
       {GROUPS.map(([group, label]) => {
-        const items = mails.data.items.filter((mail) => groupOf(mail) === group);
+        const items = mails.filter((mail) => groupOf(mail) === group);
         return (
           items.length > 0 && (
             <section key={group} aria-label={label} className="flex flex-col gap-1">
-              <h2 className="text-small font-semibold">{label}</h2>
-              <ul className="flex flex-col gap-3">{cards(items)}</ul>
+              <h2 className="px-3 text-small font-semibold text-muted">{label}</h2>
+              <ul className="flex flex-col gap-1">{cards(items)}</ul>
             </section>
           )
         );
@@ -97,10 +103,130 @@ function MailList({
   );
 }
 
+/** The chips, the mail list and the open mail beside it (on a phone: the list, then the mail). */
+function Mailbox({
+  counts,
+  category,
+  open,
+  withParams,
+}: {
+  counts: Map<MailMessageOutCategory, number>;
+  category: MailMessageOutCategory | null;
+  open: string | null;
+  withParams: (changes: Record<string, string | null>) => string;
+}) {
+  const needs = useSearchParams()[0].get("needs") === "1";
+  const navigate = useNavigate();
+  const go = (to: string) => void navigate(to);
+  const { done, last, markDone, undo, clearLast } = useDoneMail();
+  // "All" sends no category: the generated client would send the text "null", which the API refuses.
+  const mails = useListMailMessages({ category: category ?? undefined, limit: SHOWN });
+  const left = mails.data?.items.filter((mail) => !done.has(mail.id)) ?? [];
+  const shown = needs ? left.filter(needsYou) : left;
+
+  const finish = (id: string) => {
+    if (open === id) {
+      const next = afterRemoving(
+        shown.map((mail) => mail.id),
+        id,
+      );
+      void navigate(withParams({ mail: next }));
+    }
+    markDone(id);
+  };
+  // E marks the chosen mail done (J and K move, as in Jobs).
+  useListKeys({ e: (id) => finish(id) });
+
+  let list;
+  if (mails.isPending) list = <p className="text-muted">Loading…</p>;
+  else if (mails.isError) {
+    list = (
+      <LoadError what="Your job mail" error={mails.error} onRetry={() => void mails.refetch()} />
+    );
+  } else if (shown.length === 0) {
+    list = (
+      <p className="text-muted">
+        {needs
+          ? "Nothing needs you right now."
+          : category
+            ? "No job mail of this kind yet."
+            : "No job mail yet. New mail is read every few minutes."}
+      </p>
+    );
+  } else {
+    list = (
+      <MailList
+        mails={shown}
+        selected={open}
+        hrefFor={(id) => withParams({ mail: id })}
+        grouped={!category && !needs}
+      />
+    );
+  }
+  return (
+    <>
+      {/* One row that scrolls sideways on a phone, so the first mail stays near the top; each
+          chip is a button, so Tab reaches every one. py-1 keeps focus rings unclipped. */}
+      <fieldset
+        className={`mb-4 flex min-w-0 gap-2 overflow-x-auto py-1 *:shrink-0 ${open ? "max-md:hidden" : ""}`}
+      >
+        <legend className="sr-only">Show</legend>
+        <Chip
+          kind="choice"
+          large
+          selected={category === null && !needs}
+          onClick={() => go(withParams({ category: null, needs: null }))}
+        >
+          All
+        </Chip>
+        {CATEGORIES.filter((value) => counts.has(value)).map((value) => (
+          <Chip
+            kind="choice"
+            large
+            key={value}
+            selected={category === value}
+            onClick={() => go(withParams({ category: value, needs: null }))}
+          >
+            {CATEGORY_LABELS[value]} ({counts.get(value)})
+          </Chip>
+        ))}
+        {left.some(needsYou) && (
+          <Chip
+            kind="choice"
+            large
+            selected={needs}
+            onClick={() => go(withParams({ needs: needs ? null : "1" }))}
+          >
+            Needs you ({left.filter(needsYou).length})
+          </Chip>
+        )}
+      </fieldset>
+      <div className="grid items-start gap-6 md:grid-cols-[minmax(20rem,25rem)_minmax(0,1fr)]">
+        <div className={`rounded-card bg-surface p-2 shadow-sm ${open ? "max-md:hidden" : ""}`}>
+          {list}
+        </div>
+        {open ? (
+          <MailView
+            mailId={open}
+            closeHref={withParams({ mail: null })}
+            onDone={() => finish(open)}
+          />
+        ) : (
+          <p className="max-md:hidden rounded-card bg-surface p-6 text-muted">
+            Pick a mail to read it here. J and K move between mails, E hides one on this device.
+            Done mail stays in Gmail.
+          </p>
+        )}
+      </div>
+      {last && <UndoToast key={last} message="Marked done." onUndo={undo} onExpire={clearLast} />}
+    </>
+  );
+}
+
 /** Job mail sorted by rules, with what each mail suggests; the person decides every change. */
 export function InboxPage() {
   const status = useGetMailStatus();
-  const [url, setUrl] = useSearchParams();
+  const [url] = useSearchParams();
   const wanted = url.get("category");
   const category = isCategory(wanted) ? wanted : null;
   const open = url.get("mail");
@@ -121,38 +247,14 @@ export function InboxPage() {
     body = <LoadError what="Mail" error={status.error} onRetry={() => void status.refetch()} />;
   } else if (!status.data.connected && status.data.counts.messages === 0) {
     body = <NotConnected canConnect={status.data.can_connect} />;
-  } else if (open) {
-    body = <MailView mailId={open} closeHref={withParams({ mail: null })} />;
   } else {
-    const counts = new Map(status.data.counts.by_category.map((c) => [c.category, c.messages]));
     body = (
-      <>
-        {/* One row that scrolls sideways on a phone, so the first mail stays near the top; each
-            chip is a button, so Tab reaches every one. py-1 keeps focus rings unclipped. */}
-        <fieldset className="mb-2 flex min-w-0 gap-2 overflow-x-auto py-1 *:shrink-0">
-          <legend className="sr-only">Show</legend>
-          <Chip
-            kind="choice"
-            large
-            selected={category === null}
-            onClick={() => setUrl(withParams({ category: null }))}
-          >
-            All
-          </Chip>
-          {CATEGORIES.filter((value) => counts.has(value)).map((value) => (
-            <Chip
-              kind="choice"
-              large
-              key={value}
-              selected={category === value}
-              onClick={() => setUrl(withParams({ category: value }))}
-            >
-              {CATEGORY_LABELS[value]} ({counts.get(value)})
-            </Chip>
-          ))}
-        </fieldset>
-        <MailList category={category} hrefFor={(id) => withParams({ mail: id })} />
-      </>
+      <Mailbox
+        counts={new Map(status.data.counts.by_category.map((c) => [c.category, c.messages]))}
+        category={category}
+        open={open}
+        withParams={withParams}
+      />
     );
   }
   return (

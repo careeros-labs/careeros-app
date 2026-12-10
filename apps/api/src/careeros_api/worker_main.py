@@ -42,9 +42,10 @@ from careeros_api.account import tasks as account_tasks
 from careeros_api.jobs import re_enrich
 from careeros_api.jobs.saved import alerts
 from careeros_api.live import repo as live_events
+from careeros_api.mail import pages as alert_pages
 from careeros_api.mail import sync as mail_sync
 from careeros_api.notify.messages import render
-from careeros_api.platform import crypto, legal_log
+from careeros_api.platform import clock, crypto, legal_log
 from careeros_api.platform.db import make_pool, scoped_tx
 from careeros_api.platform.mail import Email, Mailer, mailer_for
 from careeros_api.platform.worker import queue
@@ -72,6 +73,7 @@ logger = logging.getLogger(__name__)
 
 async def run_worker() -> None:
     settings = get_settings()
+    clock.check_time_zone_data()
     async with (
         make_pool(settings.queue_database_url) as queue_pool,
         make_pool(settings.ingest_database_url) as ingest_pool,
@@ -90,6 +92,7 @@ async def run_worker() -> None:
             **account_tasks.handlers(app_pool, crypto.load_kek(settings), google_http),
             re_enrich.TASK_KIND: re_enrich.make_handler(ingest_pool, queue_pool),
             mail_sync.TASK_KIND: sync_mail,
+            alert_pages.TASK_KIND: alert_pages.make_read_alert_pages(app_pool),
             award_reading.TASK_KIND: award_reading.make_read_awards(ingest_pool),
         }
         if settings.anthropic_api_key is not None:
@@ -108,6 +111,7 @@ async def run_scheduler() -> None:
     """Every 10 s: whoever holds the leader lease queues due boards and digests, and sweeps dead
     leases. Once at start it queues a re-enrich, so a deploy with new fact rules heals itself."""
     settings = get_settings()
+    clock.check_time_zone_data()
     me = new_worker_id()
     async with (
         make_pool(settings.queue_database_url) as queue_pool,
@@ -127,9 +131,11 @@ async def run_scheduler() -> None:
                     await award_reading.enqueue_due(ingest_pool, queue_pool)
                     await alerts.enqueue_due_digests(app_pool, queue_pool)
                     await account_tasks.enqueue_due(queue_pool)
-                    # Kept job mail stays until the person deletes it (owner rule 9 Dec): no 90-day
-                    # delete. #100's per-person keep time calls mail_sync.forget_old again.
                     await mail_sync.enqueue_due_syncs(queue_pool, settings.mail_sync_minutes)
+                    # Kept job mail stays until the person deletes it (owner rule 9 Dec). This
+                    # deletes only for a person who chose a keep time, and only their own mail.
+                    await mail_sync.forget_old(queue_pool)
+                    await alert_pages.enqueue_due(queue_pool)
                     async with queue_pool.connection() as conn:
                         await queue.sweep(conn)
                         await queue.beat(conn, "scheduler")
@@ -332,7 +338,8 @@ def main() -> None:
     commands.add_parser("relay", help="send live events on to the API processes")
     add = commands.add_parser(
         "add-board",
-        help="add a Greenhouse, Lever, Ashby, Workday, Workable, Recruitee or SmartRecruiters link",
+        help="add a Greenhouse, Lever, Ashby, Gem, Workday, Workable, Recruitee, Breezy or"
+        " SmartRecruiters link",
     )
     add.add_argument("url")
     add.add_argument("--company", required=True)
@@ -381,7 +388,8 @@ def main() -> None:
     many.add_argument("--tier", default="normal", choices=sorted(service.READ_EVERY))
     find = commands.add_parser(
         "find-boards",
-        help="find the Greenhouse, Lever and Ashby boards of a JSON list of company names",
+        help="find the ATS boards (Greenhouse, Lever, Workable, SmartRecruiters, Ashby) of a JSON"
+        " list of company names",
     )
     find.add_argument("path")
     find.add_argument("--out", help="write the board pack here instead of printing it")
