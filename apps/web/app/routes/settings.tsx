@@ -11,6 +11,7 @@ import {
   PayEstimatesSection,
 } from "../features/settings/settings-sections";
 import { AiUseSection } from "../features/settings/ai-use-section";
+import { AvailabilitySection } from "../features/settings/availability-section";
 import { JobSourcesSection } from "../features/settings/job-sources";
 import { MailSection } from "../features/settings/mail-section";
 import { SystemHealthSection } from "../features/settings/system-health";
@@ -34,6 +35,7 @@ export default function Settings() {
         <KeyboardSection />
         <PayEstimatesSection />
         <FollowUpSettings />
+        <AvailabilitySection />
         <ExportSection />
         <JobSourcesSection />
         <MailSection />

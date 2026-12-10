@@ -7,6 +7,7 @@ import type {
   ApplicationUpdateIn,
   ApplicationViewIn,
   ApplicationViewOut,
+  Availability,
   BulkResult,
   BulkUpdateIn,
   ContactDetails,
@@ -63,7 +64,15 @@ import { makeSavedSearch } from "./saved-searches";
 import { makeEvent, timelineApi } from "./timeline";
 import { makeToday } from "./today";
 import { watchesApi } from "./watches";
-import { CONTRACT_JOB, JOB_RUBRIC, JOBS as TEST_JOBS, makeJob, searchPage, toCard } from "./jobs";
+import {
+  CONTRACT_JOB,
+  JOB_RUBRIC,
+  JOBS as TEST_JOBS,
+  makeJob,
+  rubricFor,
+  searchPage,
+  toCard,
+} from "./jobs";
 
 const JOBS = [...TEST_JOBS, CONTRACT_JOB];
 
@@ -247,6 +256,11 @@ const timeline = timelineApi();
 const exportsChecked = new Map<string, number>();
 let deletion: DeletionOut | null = null;
 let waits: FollowUpWaits = { follow_up_days: 7, ghost_days: 21 };
+let callTimes: Availability = {
+  time_zone: "America/Chicago",
+  weekly: [{ weekday: 1, starts: "09:00:00", ends: "11:00:00" }],
+  dates: [],
+};
 // A made-up award and no noted signals, for the "Before it is posted" page.
 const AWARD: HiringSignalOut = {
   id: "0193b0a0-0000-7000-8000-0000000007a1",
@@ -454,8 +468,11 @@ export const worker = setupWorker(
     passes.delete(String(params.jobId));
     return new HttpResponse(null, { status: 204 });
   }),
-  // shortcut: every job shows the same fictional data-job rubric.
-  http.get("/api/v1/jobs/:jobId/rubric", () => HttpResponse.json(JOB_RUBRIC)),
+  // shortcut: every job shows the same fictional data-job rubric, except its work-authorization line.
+  http.get("/api/v1/jobs/:jobId/rubric", ({ params }) => {
+    const job = JOBS.find((j) => j.id === params.jobId);
+    return HttpResponse.json(job ? rubricFor(job) : JOB_RUBRIC);
+  }),
   http.get("/api/v1/jobs/:jobId", ({ params }) => {
     const job = JOBS.find((j) => j.id === params.jobId);
     return job
@@ -578,6 +595,11 @@ export const worker = setupWorker(
       { headers: { "Content-Disposition": 'attachment; filename="careeros-export.json"' } },
     ),
   ),
+  http.get("/api/v1/availability", () => HttpResponse.json(callTimes)),
+  http.put("/api/v1/availability", async ({ request }) => {
+    callTimes = (await request.json()) as Availability;
+    return HttpResponse.json(callTimes);
+  }),
   http.get("/api/v1/signals", ({ request }) => {
     const kind = new URL(request.url).searchParams.get("kind");
     // Like the API: one kind at a time; without a kind, the ones you noted.

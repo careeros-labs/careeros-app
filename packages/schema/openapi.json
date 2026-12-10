@@ -6048,6 +6048,73 @@
         "title": "FromMailOut",
         "type": "object"
       },
+      "H1bGraceOut": {
+        "description": "H-1B grace period after work ends (8 CFR 214.1(l)(2)), worked out on read. An estimate.",
+        "properties": {
+          "days_left": {
+            "title": "Days Left",
+            "type": "integer"
+          },
+          "days_used": {
+            "title": "Days Used",
+            "type": "integer"
+          },
+          "ended": {
+            "description": "Today is after the end date",
+            "title": "Ended",
+            "type": "boolean"
+          },
+          "ends_on": {
+            "description": "The earlier of last work day + 60 days and the I-94 end",
+            "format": "date",
+            "title": "Ends On",
+            "type": "string"
+          },
+          "i94_end": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "I94 End"
+          },
+          "last_work_day": {
+            "format": "date",
+            "title": "Last Work Day",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "total_days": {
+            "description": "60, or fewer when the I-94 ends sooner",
+            "title": "Total Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "last_work_day",
+          "i94_end",
+          "ends_on",
+          "total_days",
+          "days_used",
+          "days_left",
+          "ended",
+          "note",
+          "source"
+        ],
+        "title": "H1bGraceOut",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -11214,6 +11281,30 @@
             "title": "Employment Types",
             "type": "array"
           },
+          "h1b_i94_end": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "H1B I94 End"
+          },
+          "h1b_last_work_day": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "H1B Last Work Day"
+          },
           "level_ceiling": {
             "anyOf": [
               {
@@ -11378,6 +11469,30 @@
             "maxItems": 6,
             "title": "Employment Types",
             "type": "array"
+          },
+          "h1b_i94_end": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "H1B I94 End"
+          },
+          "h1b_last_work_day": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "H1B Last Work Day"
           },
           "level_ceiling": {
             "anyOf": [
@@ -15998,6 +16113,17 @@
             "title": "Clocks",
             "type": "array"
           },
+          "h1b_grace": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/H1bGraceOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only for an H-1B work status with a last work day saved"
+          },
           "note": {
             "title": "Note",
             "type": "string"
@@ -19046,7 +19172,7 @@
     },
     "/api/v1/admin/sources/suggestions": {
       "get": {
-        "description": "Boards we do not read yet that public jobs' links point at; people's saves add to the\ncount only when 10 or more people saved there, give or take 2 of noise. Nothing is fetched;\nadd one with addSource.",
+        "description": "Boards we do not read yet that public jobs' links point at; people's saves add to the\ncount only when 10 or more other people saved there, give or take 2 of noise (the same each\ntime). Nothing is fetched; add one with addSource.",
         "operationId": "listSourceSuggestions",
         "responses": {
           "200": {
@@ -20469,6 +20595,99 @@
       }
     },
     "/api/v1/applications/{application_id}": {
+      "delete": {
+        "description": "Unsave a job: removes an application that is only saved and has nothing else yet (no step,\nnote, interview, offer, contract, receipt or mail). 409 application_has_history otherwise, 404\nfor anyone else's.",
+        "operationId": "deleteApplication",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Application Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Delete Application",
+        "tags": [
+          "applications"
+        ]
+      },
       "get": {
         "operationId": "getApplication",
         "parameters": [

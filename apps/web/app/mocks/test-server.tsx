@@ -58,6 +58,9 @@ export const server = setupServer(
     HttpResponse.json({ follow_up_days: 7, ghost_days: 21 }),
   ),
   http.get("/api/v1/sources/health", () => HttpResponse.json([])),
+  http.get("/api/v1/availability", () =>
+    HttpResponse.json({ time_zone: "UTC", weekly: [], dates: [] }),
+  ),
   http.get("/api/v1/plan", () => HttpResponse.json(makePlan())),
   http.get("/api/v1/admin/sources/suggestions", () => HttpResponse.json([])),
   // No saved Applications views, unless a test says otherwise.
