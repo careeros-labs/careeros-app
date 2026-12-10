@@ -134,6 +134,9 @@ export function ApplicationsPage() {
             Board
           </Chip>
         </fieldset>
+        <Link to="/applications/import" className="font-medium text-primary underline">
+          Import from a spreadsheet
+        </Link>
       </div>
       <output className="block">
         {moved && !undo.isPending && (

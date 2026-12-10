@@ -14,6 +14,7 @@ import { type FormEvent, useId, useRef, useState } from "react";
 import { PrimaryButton, SecondaryButton } from "../components/button";
 import { rateFamily } from "./rates";
 import { SafeLink } from "./safe-link";
+import { ScrollBox } from "../components/scroll-box";
 
 export type From = RateConvertIn["from_tax_type"];
 type Edits = Record<string, string>;
@@ -100,7 +101,7 @@ function CasesTable({ result }: { result: RateConvertOut }) {
   const columns = TYPES.filter((t) => t !== result.from_tax_type);
   const per = result.from_tax_type === "salary" ? "/yr" : "/hr";
   return (
-    <div className="overflow-x-auto">
+    <ScrollBox label="What this pay is worth as other pay">
       <table className="w-full text-left text-small">
         <caption className="pb-2 text-left font-medium">
           What ${result.amount}
@@ -140,7 +141,7 @@ function CasesTable({ result }: { result: RateConvertOut }) {
           ))}
         </tbody>
       </table>
-    </div>
+    </ScrollBox>
   );
 }
 

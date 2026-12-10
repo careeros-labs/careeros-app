@@ -141,13 +141,6 @@ async def tailor(
     return task, document
 
 
-@pytest.fixture
-def pools(
-    ingest_pool: AsyncConnectionPool, app_pool: AsyncConnectionPool, queue_pool: AsyncConnectionPool
-) -> tuple[AsyncConnectionPool, AsyncConnectionPool, AsyncConnectionPool]:
-    return ingest_pool, app_pool, queue_pool
-
-
 async def test_co_tlr_01_draft_then_check_gives_changes_that_cite_resume_lines(
     pools: Any, world: World, caplog: pytest.LogCaptureFixture
 ) -> None:

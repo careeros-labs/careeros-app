@@ -33,6 +33,7 @@ _NAT64_LOCAL = ipaddress.ip_network("64:ff9b:1::/48")
 READABLE_TYPES = (
     "text/",
     "application/json",
+    "application/rdap+json",  # domain registration records
     "application/pdf",
     "application/xhtml+xml",
     "application/xml",

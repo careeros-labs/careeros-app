@@ -14,6 +14,24 @@ function Where() {
 }
 
 describe("UserMenu", () => {
+  it("two menus on one page (sidebar and More) each open their own popover", async () => {
+    server.use(http.get("/api/v1/me", () => HttpResponse.json(ravi)));
+    function Both() {
+      return (
+        <>
+          <UserMenu />
+          <UserMenu />
+        </>
+      );
+    }
+    renderRoutes([{ path: "/", Component: Both }], "/");
+
+    const buttons = await screen.findAllByRole("button", { name: "Ravi" });
+    const targets = buttons.map((button) => button.getAttribute("popovertarget"));
+    expect(new Set(targets).size).toBe(2);
+    for (const target of targets) expect(document.getElementById(target ?? "")).toBeTruthy();
+  });
+
   it("Sign out POSTs logout, clears the cache and shows /sign-in", async () => {
     localStorage.setItem("careeros.recent-jobs", '[{"id":"1","title":"Data Engineer"}]');
     localStorage.setItem("careeros.welcome-offered", "1");
