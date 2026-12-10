@@ -14,8 +14,12 @@ APPLIED = (
 )
 
 
-def changes(before: str, now: str, status: str = "active", title: str = TITLE) -> list[Any]:
-    found = posting_changes({"title": TITLE, "text": before}, title, now, status)
+def changes(
+    before: str, now: str, status: str = "active", title: str = TITLE, board_paused: bool = False
+) -> list[Any]:
+    found = posting_changes(
+        {"title": TITLE, "text": before}, title, now, status, board_paused=board_paused
+    )
     assert found is not None
     return [(c.field, c.before, c.after, c.before_quote, c.after_quote) for c in found]
 
@@ -54,12 +58,22 @@ def test_n8_no_c2c_added_is_a_tax_term_change() -> None:
     ]
 
 
+def test_n8_a_tax_term_added_later_quotes_the_sentence_that_changed() -> None:
+    before = "Java Developer, Dallas. W2 or C2C."
+    now = "Java Developer, Dallas. W2 or C2C. Update: no C2C."
+    assert changes(before, now)[0][3:] == ("W2 or C2C.", "Update: no C2C.")
+
+
 def test_n8_only_wording_changed_shows_nothing() -> None:
     now = (
         "Example Bank is hiring a Java Developer! Rate: $70 - 75 per hour C2C. "
         "Hybrid (2 days a week) in Dallas, Texas."
     )
     assert changes(APPLIED, now) == []
+
+
+def test_n8_a_paused_board_is_never_read_as_a_closed_posting() -> None:
+    assert changes(APPLIED, APPLIED, status="expired", board_paused=True) == []
 
 
 def test_n8_a_closed_posting_is_a_status_change() -> None:
@@ -94,7 +108,11 @@ HOSTILE = [
 
 @pytest.mark.parametrize("text", HOSTILE, ids=lambda t: repr(t[:16]))
 def test_n8_hostile_text_is_compared_quickly(text: str) -> None:
-    # CPU time, not wall time: a busy machine must not fail this; slow backtracking still does.
-    started = time.process_time()
-    posting_changes({"title": TITLE, "text": text}, TITLE, text[::-1], "active")
-    assert time.process_time() - started < 0.5
+    # The best of 3 CPU-time runs: a busy machine must not fail this, while slow backtracking
+    # (slow every run) still does.
+    best = float("inf")
+    for _ in range(3):
+        started = time.process_time()
+        posting_changes({"title": TITLE, "text": text}, TITLE, text[::-1], "active")
+        best = min(best, time.process_time() - started)
+    assert best < 0.5

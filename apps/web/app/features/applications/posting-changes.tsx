@@ -53,14 +53,25 @@ export function PostingChanges({ applicationId }: { applicationId: string }) {
   else if (!found.data.has_copy) {
     body = <p className="text-muted">No copy from when you applied, so nothing to compare.</p>;
   } else {
-    const { applied_at: appliedAt, checked_at: checkedAt, changes } = found.data;
+    const {
+      applied_at: appliedAt,
+      checked_at: checkedAt,
+      board_unchecked_since: uncheckedSince,
+      changes,
+    } = found.data;
     const fields = changes.filter((change) => change.field !== "status");
     const closed = changes.some((change) => change.field === "status");
     const applied = appliedAt ? dateText(appliedAt) : "";
     const now = checkedAt ? dateText(checkedAt) : "";
     body = (
       <>
-        {changes.length === 0 && (
+        {uncheckedSince && (
+          <p>
+            We could not check this board since {dateText(uncheckedSince)}, so we do not know if the
+            posting is still open.
+          </p>
+        )}
+        {changes.length === 0 && !uncheckedSince && (
           <p className="text-muted">
             No change to pay, place, tax terms or status since you applied ({applied}).
           </p>

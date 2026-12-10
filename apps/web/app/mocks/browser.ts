@@ -762,6 +762,7 @@ export const worker = setupWorker(
       has_copy: true,
       applied_at: "2026-12-03T15:00:00Z",
       checked_at: "2026-12-09T08:00:00Z",
+      board_unchecked_since: null,
       changes: [
         {
           field: "pay",

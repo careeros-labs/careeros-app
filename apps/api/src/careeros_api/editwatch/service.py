@@ -15,9 +15,12 @@ from careeros_api.platform.errors import NotFoundError
 
 _QUERY = """
 SELECT coalesce(a.applied_at, r.happened_at) AS applied_at, j.title, j.raw_text, j.status,
-       j.last_seen_at, r.body
+       j.last_seen_at, r.body,
+       CASE WHEN b.status = 'paused' THEN coalesce(b.last_ok_at, j.last_seen_at) END
+         AS board_unchecked_since
 FROM applications a
 JOIN jobs j ON j.id = a.job_id
+LEFT JOIN boards b ON b.id = j.board_id
 LEFT JOIN application_receipts r
   ON r.application_id = a.id AND r.workspace_id = a.workspace_id AND r.automatic
 WHERE a.workspace_id = %s AND a.user_id = %s AND a.id = %s
@@ -36,10 +39,14 @@ async def changes_since_applying(
     if row is None:
         raise NotFoundError
     copy = json.loads(bytes(row["body"])) if row["body"] is not None else None
-    found = posting_changes(copy, row["title"], row["raw_text"] or "", row["status"])
+    unchecked = row["board_unchecked_since"]
+    found = posting_changes(
+        copy, row["title"], row["raw_text"] or "", row["status"], board_paused=unchecked is not None
+    )
     return PostingChangesOut(
         has_copy=found is not None,
         applied_at=row["applied_at"],
         checked_at=row["last_seen_at"],
+        board_unchecked_since=unchecked,
         changes=found or [],
     )

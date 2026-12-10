@@ -83,7 +83,13 @@ export const server = setupServer(
   http.get("/api/v1/applications/:id/receipts", () => HttpResponse.json({ items: [] })),
   // No posting copy from applying, unless a test says otherwise.
   http.get("/api/v1/applications/:id/posting-changes", () =>
-    HttpResponse.json({ has_copy: false, applied_at: null, checked_at: null, changes: [] }),
+    HttpResponse.json({
+      has_copy: false,
+      applied_at: null,
+      checked_at: null,
+      board_unchecked_since: null,
+      changes: [],
+    }),
   ),
   // No applications sent, unless a test says otherwise.
   http.get("/api/v1/insights/signals", ({ request }) =>

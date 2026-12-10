@@ -11346,6 +11346,19 @@
             ],
             "title": "Applied At"
           },
+          "board_unchecked_since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set while the job's board cannot be read (paused): the last good read. Open or closed is then unknown and no status change is given",
+            "title": "Board Unchecked Since"
+          },
           "changes": {
             "description": "Pay, workplace, tax terms and open/closed only; wording changes are left out",
             "items": {
@@ -11377,6 +11390,7 @@
           "has_copy",
           "applied_at",
           "checked_at",
+          "board_unchecked_since",
           "changes"
         ],
         "title": "PostingChangesOut",

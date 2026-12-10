@@ -13,6 +13,7 @@ const base: PostingChangesOut = {
   has_copy: true,
   applied_at: "2026-12-03T15:00:00Z",
   checked_at: "2026-12-09T08:00:00Z",
+  board_unchecked_since: null,
   changes: [],
 };
 
@@ -70,6 +71,16 @@ describe("Posting changes since applying", () => {
       ),
     ).toBeTruthy();
     expect(card.textContent).not.toContain("The posting changed");
+  });
+
+  it("says it does not know when the board could not be read, and never calls it closed", async () => {
+    const card = await answer({ ...base, board_unchecked_since: "2026-12-05T09:00:00Z" });
+    expect(
+      await within(card).findByText(
+        "We could not check this board since 5 Dec 2026, so we do not know if the posting is still open.",
+      ),
+    ).toBeTruthy();
+    expect(card.textContent).not.toMatch(/closed|No change to/);
   });
 
   it("says plainly when nothing changed", async () => {

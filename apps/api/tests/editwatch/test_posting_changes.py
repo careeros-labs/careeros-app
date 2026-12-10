@@ -11,6 +11,7 @@ from psycopg_pool import AsyncConnectionPool
 from careeros_api.jobs import repo
 from careeros_api.jobs.schemas import RawJob
 from careeros_api.platform.db import scoped_tx
+from careeros_api.sources import repo as sources
 from tests.conftest import World
 from tests.receipts.test_receipts import application, fresh_email, move
 from tests.support.client import signed_in_client
@@ -82,6 +83,36 @@ async def test_n8_changes_since_applying_are_quoted_with_dates(
         "after_quote": None,
     }
     assert closed["checked_at"] == changed["checked_at"]  # last seen open
+    assert closed["board_unchecked_since"] is None  # a healthy board: two missed reads
+
+
+async def board_keeps_failing(ingest_pool: AsyncConnectionPool, marker: str) -> datetime:
+    """The board was read fine once, then every read fails until it is paused."""
+    ok_at = datetime(2026, 12, 5, 9, 0, tzinfo=UTC)
+    async with scoped_tx(ingest_pool, user_id=None, workspace_id=None) as conn:
+        cur = await conn.execute(
+            "SELECT board_id FROM jobs WHERE source_job_id = %s", (f"{marker}-1",)
+        )
+        row = await cur.fetchone()
+        assert row is not None
+        await sources.record_ok(conn, row[0], ok_at, timedelta(hours=1))
+        await sources.record_failure(conn, row[0], "http_500", timedelta(hours=1), 1)
+    return ok_at
+
+
+async def test_n8_a_paused_board_is_never_called_a_closed_posting(
+    ingest_pool: AsyncConnectionPool, world: World
+) -> None:
+    marker = await seed(ingest_pool, java_text=APPLIED)
+    with signed_in_client(fresh_email()) as client:
+        app = application(client, marker)
+        move(client, app, "applied")
+        before = changes_of(client, app).json()
+        ok_at = await board_keeps_failing(ingest_pool, marker)
+        after = changes_of(client, app).json()
+    assert before["board_unchecked_since"] is None
+    assert after["changes"] == []  # the job row is expired, but we only failed to read it
+    assert datetime.fromisoformat(after["board_unchecked_since"]) == ok_at
 
 
 async def test_n8_without_a_copy_from_applying_nothing_is_compared(
