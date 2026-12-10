@@ -36,7 +36,7 @@ test("Ravi logs an RTR, and a second vendor for the same opening is stopped with
 
   await page.getByRole("button", { name: "Vendors" }).click();
   const vendor = page.getByRole("article", { name: "Arjun Staffing" });
-  await expect(vendor.getByText("1 RTR · 1 active")).toBeVisible();
+  await expect(vendor.getByText(/^Open RTRs: 1 · last RTR /)).toBeVisible();
   await expectNoSeriousAccessibilityProblems(page);
 });
 
@@ -80,4 +80,25 @@ test("Ravi checks his runway and whether to wait two months for $10/hour more", 
   await expectNoSeriousAccessibilityProblems(page);
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
+});
+
+test("F3.1: on a 390x844 phone the first vendor starts within 250 px of the top", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/network");
+  await page.getByRole("button", { name: "Add a vendor" }).click();
+  const form = page.getByRole("form", { name: "Add a vendor" });
+  await form.getByLabel("Name").fill("Arjun Staffing");
+  await form.getByRole("button", { name: "Save vendor" }).click();
+  const row = page.getByRole("article", { name: "Arjun Staffing" });
+  await expect(row).toBeVisible();
+  // Measured from the top of the screen, shell bar included (research/10).
+  expect((await row.boundingBox())!.y).toBeLessThanOrEqual(250);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  for (const tab of ["Vendors", "RTR"]) {
+    // A thumb taps these often: 44 px (WCAG 2.5.5).
+    const box = await page.getByRole("button", { name: tab, exact: true }).boundingBox();
+    expect(box!.height).toBeGreaterThanOrEqual(44);
+  }
 });
