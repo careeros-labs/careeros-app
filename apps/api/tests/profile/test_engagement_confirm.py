@@ -126,3 +126,17 @@ async def test_co_adm_01_export_holds_the_confirmed_entries_opened(
     kek = crypto.load_kek(Settings(data_key=DATA_KEY))
     data = json.loads(await build_export(app_pool, kek, who, datetime.now(UTC)))
     assert client_name in [e["client"] for e in data["resume_engagements"]]
+
+
+def test_co_parse_02_an_old_if_match_is_refused_so_two_tabs_never_overwrite(world: World) -> None:
+    with signed_in_client("ravi@example.com") as client:
+        resume_id = upload(client)
+        url = f"/api/v1/resumes/{resume_id}/engagements/4"
+        early = client.put(url, json=MINE, headers={"If-Match": '"1"'})  # nothing confirmed yet
+        first = client.put(url, json=MINE)
+        stale = client.put(url, json=MINE | {"vendor": "Other"}, headers={"If-Match": '"0"'})
+        fresh = client.put(url, json=MINE | {"vendor": "Other"}, headers={"If-Match": '"1"'})
+    assert early.status_code == 409
+    assert first.json()["confirmed"]["version"] == 1
+    assert stale.status_code == 409
+    assert (fresh.status_code, fresh.json()["confirmed"]["version"]) == (200, 2)

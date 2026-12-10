@@ -30813,7 +30813,7 @@
     },
     "/api/v1/resumes/{resume_id}/engagements/{line}": {
       "put": {
-        "description": "Confirms or fixes one entry's contractor fields (the entry that starts at `line`). Typed\nvalues are the person's own; a value holding a sensitive number is refused.",
+        "description": "Confirms or fixes one entry's contractor fields (the entry that starts at `line`). Typed\nvalues are the person's own; a value holding a sensitive number is refused. If-Match (the\nconfirmed version you loaded) gives 409 when it is old, so two tabs never overwrite.",
         "operationId": "confirmResumeEngagement",
         "parameters": [
           {
@@ -30834,6 +30834,25 @@
               "minimum": 1,
               "title": "Line",
               "type": "integer"
+            }
+          },
+          {
+            "description": "The ETag you loaded, e.g. \"3\"; an older one gives 409. Optional for now.",
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 20,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The ETag you loaded, e.g. \"3\"; an older one gives 409. Optional for now.",
+              "title": "If-Match"
             }
           }
         ],

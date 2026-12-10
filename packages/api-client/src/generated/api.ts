@@ -20285,7 +20285,8 @@ export const getConfirmResumeEngagementUrl = (resumeId: string,
 
 /**
  * Confirms or fixes one entry's contractor fields (the entry that starts at `line`). Typed
- * values are the person's own; a value holding a sensitive number is refused.
+ * values are the person's own; a value holding a sensitive number is refused. If-Match (the
+ * confirmed version you loaded) gives 409 when it is old, so two tabs never overwrite.
  * @summary Confirm Resume Engagement
  */
 export const confirmResumeEngagement = async (resumeId: string,
@@ -20341,7 +20342,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     /**
  * Confirms or fixes one entry's contractor fields (the entry that starts at `line`). Typed
- * values are the person's own; a value holding a sensitive number is refused.
+ * values are the person's own; a value holding a sensitive number is refused. If-Match (the
+ * confirmed version you loaded) gives 409 when it is old, so two tabs never overwrite.
  * @summary Confirm Resume Engagement
  */
 export const useConfirmResumeEngagement = <TError = ErrorOut,

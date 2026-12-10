@@ -11,6 +11,7 @@ from careeros_api.identity import (
     signed_in_write_or_token,
 )
 from careeros_api.platform.errors import ErrorOut, PayloadTooLargeError
+from careeros_api.platform.versions import IfMatch, wanted_version
 from careeros_api.profile import honesty, service
 from careeros_api.profile.resume_text import MAX_UPLOAD
 from careeros_api.profile.schemas import (
@@ -211,8 +212,12 @@ async def confirm_resume_engagement(
     resume_id: UUID,
     line: Annotated[int, Path(ge=1)],
     body: EngagementIn,
+    if_match: IfMatch = None,
 ) -> ResumeEngagementOut:
     """Confirms or fixes one entry's contractor fields (the entry that starts at `line`). Typed
-    values are the person's own; a value holding a sensitive number is refused."""
+    values are the person's own; a value holding a sensitive number is refused. If-Match (the
+    confirmed version you loaded) gives 409 when it is old, so two tabs never overwrite."""
     state = request.app.state
-    return await service.confirm_engagement(state.pool, state.kek, who, resume_id, line, body)
+    return await service.confirm_engagement(
+        state.pool, state.kek, who, resume_id, line, body, wanted_version(if_match)
+    )
