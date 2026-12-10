@@ -8,6 +8,7 @@ import { useId } from "react";
 
 import { PrimaryButton } from "../../components/button";
 import { LoadError } from "../../lib/load-error";
+import { ScrollBox } from "../../components/scroll-box";
 
 /** How the person splits their effort by channel, what each channel answered, and a suggested
  * split that changes nothing until they approve it. */
@@ -37,7 +38,7 @@ export function ChannelShares() {
     const suggestion = data.suggestion;
     body = (
       <>
-        <div className="overflow-x-auto">
+        <ScrollBox label="Your effort by channel">
           <table className="w-full text-left text-small">
             <caption className="sr-only">Your effort by channel</caption>
             <thead className="text-muted">
@@ -61,7 +62,7 @@ export function ChannelShares() {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollBox>
         <ul className="text-small text-muted">
           {data.why.map((line) => (
             <li key={line}>{line}</li>
