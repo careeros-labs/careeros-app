@@ -478,7 +478,8 @@ async def reply_job(
     """The job a mail is about: its application's job, else the job its vendor mail sent."""
     async with conn.cursor(row_factory=dict_row) as cur:
         await cur.execute(
-            "SELECT j.title, coalesce(c.name, f.facts->'company_as_given'->>'value') AS company,"
+            "SELECT j.id, j.title,"
+            " coalesce(c.name, f.facts->'company_as_given'->>'value') AS company,"
             " f.facts FROM jobs j LEFT JOIN companies c ON c.id = j.company_id"
             " LEFT JOIN job_facts f ON f.job_id = j.id WHERE j.id = coalesce("
             " (SELECT job_id FROM applications WHERE workspace_id = %s AND id = %s),"

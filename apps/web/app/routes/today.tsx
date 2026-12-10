@@ -11,6 +11,7 @@ import { PlanSection } from "../features/plan/plan-section";
 import { LegalReconfirm, useLegalReconfirmStatus } from "../features/profile/legal-reconfirm";
 import { RunwayLine, useRunwayLine } from "../features/money/runway";
 import { SetupBlock, useSetupStatus } from "../features/profile/setup-block";
+import { H1bGraceLine, useH1bGraceStatus } from "../features/status/h1b-grace-line";
 import { PageHeader } from "../shell/page-header";
 import { placeById } from "../shell/places";
 
@@ -21,6 +22,7 @@ export default function Today() {
   const done = [
     useSetupStatus().status,
     useLegalReconfirmStatus(),
+    useH1bGraceStatus(),
     useWaitingStatus(),
     useTodayJobsStatus(),
     useComingUpStatus(),
@@ -41,6 +43,7 @@ export default function Today() {
         <RunwayLine />
         <SetupBlock />
         <LegalReconfirm />
+        <H1bGraceLine />
         <WaitingApplications />
         <TodayJobs />
         <ComingUp />

@@ -7,7 +7,7 @@ from uuid import UUID
 
 from psycopg_pool import AsyncConnectionPool
 
-from careeros_api import activity
+from careeros_api import activity, sponsors
 from careeros_api.applications import MyApplication, my_applications
 from careeros_api.apply_source import service as apply_source
 from careeros_api.identity import Principal, jobs_visit_since, visit_jobs
@@ -48,6 +48,7 @@ from careeros_api.jobs.schemas import (
     QualityFlagOut,
     RequisitionOut,
     SourceOut,
+    SponsorHistoryOut,
     Sponsorship,
     SponsorshipFact,
     TaxTerm,
@@ -92,6 +93,7 @@ async def search(
                 return JobSearchOut(items=[], next_cursor=None, approx_total=0)
             filters = replace(filters, seen_after=seen)
         rows, total = await repo.search_jobs(conn, filters, after, limit + 1, sort)
+        hidden = await repo.count_below_floor(conn, filters) if after is None else 0
         page = rows[:limit]
         if after is None and page:
             await activity.jobs_shown(conn, "search", [row["id"] for row in page])
@@ -102,6 +104,7 @@ async def search(
         items=[job_card(row, mine.get(row["id"]), prefs) for row in page],
         next_cursor=_next_cursor(page) if more else None,
         approx_total=total,
+        hidden_below_floor=hidden,
     )
 
 
@@ -125,6 +128,7 @@ async def get(pool: AsyncConnectionPool, kek: Kek, who: Principal, job_id: UUID)
         at_source = await apply_source.find(conn, row) if row else None
         prefs = await default_preferences(conn, kek, who.workspace_id)
         copies = await repo.same_opening(conn, who.workspace_id, job_id, SAME_OPENING_CAP)
+        sponsor = await sponsors.history(conn, row["company_name"]) if row else None
     if row is None:
         raise NotFoundError
     card = job_card(row, mine.get(job_id), prefs)
@@ -143,6 +147,7 @@ async def get(pool: AsyncConnectionPool, kek: Kek, who: Principal, job_id: UUID)
             )
         ),
         same_opening=[_opening_copy(c) for c in copies],
+        sponsor_history=SponsorHistoryOut.model_validate(sponsor) if sponsor else None,
     )
 
 

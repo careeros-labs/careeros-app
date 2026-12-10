@@ -240,6 +240,13 @@ class MailDraftHint(BaseModel):
     text: str = Field(description="For the person only, e.g. their floor; never in the draft")
 
 
+class DraftRtrHolder(BaseModel):
+    vendor: str
+    end_client: str | None
+    signed_at: datetime
+    sure: bool = Field(description="True: the same job or opening; false: it only looks the same")
+
+
 class MailDraftOut(BaseModel):
     """A reply to copy; CareerOS never sends it and does not keep it. Plain text."""
 
@@ -250,4 +257,10 @@ class MailDraftOut(BaseModel):
     hints: list[MailDraftHint] = Field(
         description="Shown next to the draft to help fill a gap, e.g. the rate floor for the job's"
         " tax term; the draft never states the floor"
+    )
+    # CO-RTR-02: shown before the draft, never in it.
+    rtr_holders: list[DraftRtrHolder] = Field(
+        default_factory=list,
+        description="Active RTRs the person gave for this job or one that looks the same; the mail"
+        " may come from one of these vendors, so the person decides",
     )

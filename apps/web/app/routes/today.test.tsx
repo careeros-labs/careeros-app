@@ -63,6 +63,37 @@ function open() {
 const BLOCKS = ["Waiting on you", "Best new jobs for you", "Coming up"];
 
 describe("Today", () => {
+  it("shows one calm H-1B grace line only when the clock exists", async () => {
+    api();
+    server.use(
+      http.get("/api/v1/me/status", () =>
+        HttpResponse.json({
+          clocks: [],
+          checked: "2026-12-09",
+          rules_may_have_changed: false,
+          note: "n",
+          h1b_grace: {
+            last_work_day: "2026-12-01",
+            i94_end: null,
+            ends_on: "2026-12-31",
+            total_days: 60,
+            days_used: 45,
+            days_left: 15,
+            ended: false,
+            note: "n",
+            source: "s",
+          },
+        }),
+      ),
+    );
+    open();
+
+    const link = await screen.findByRole("link", { name: "H-1B grace: 15 of 60 days left" });
+    expect(link.getAttribute("href")).toBe("/me/status");
+    expect(link.parentElement?.textContent).toContain("· estimate");
+    expect(link.parentElement?.querySelector(".text-danger")).toBeNull();
+  });
+
   it("asks a new user to finish setting up", async () => {
     api({ profiles: [] });
     open();

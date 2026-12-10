@@ -17,6 +17,7 @@ python -m careeros_api.worker_main legal-log-export --since 2027-02-01 --until 2
 python -m careeros_api.worker_main support-tickets   # questions waiting, no text
 python -m careeros_api.worker_main support-ticket <ticket-id>   # one question and its replies
 python -m careeros_api.worker_main support-reply <ticket-id> answer.txt [--solved]   # by email too
+python -m careeros_api.worker_main load-lca --fiscal-year 2025 LCA_..._FY2025_Q1.xlsx ... _Q4.xlsx
 """
 
 import argparse
@@ -51,6 +52,7 @@ from careeros_api.profile.service import encrypt_existing
 from careeros_api.settings import get_settings
 from careeros_api.signals import reading as award_reading
 from careeros_api.sources import service
+from careeros_api.sponsors.load import load_file as load_lca
 from careeros_api.support_tickets import team as support
 from careeros_api.tailor import service as tailoring
 from careeros_api.tailor.ai import AnthropicModel
@@ -184,6 +186,12 @@ async def run_export_boards(path: str | None) -> None:
         sys.stdout.write(f"Boards written: {len(pack)}\n")
     else:
         sys.stdout.write(text)
+
+
+async def run_load_lca(paths: list[str], fiscal_year: int, force_empty: bool) -> None:
+    async with make_pool(get_settings().ingest_database_url, max_size=1) as pool:
+        stored = await load_lca(pool, [Path(p) for p in paths], fiscal_year, force_empty)
+    sys.stdout.write(f"FY{fiscal_year}: H-1B filing counts stored for {stored} employers.\n")
 
 
 async def run_add_boards(path: str, tier: str) -> None:
@@ -360,6 +368,18 @@ def main() -> None:
     )
     many.add_argument("path")
     many.add_argument("--tier", default="normal", choices=sorted(service.READ_EVERY))
+    lca = commands.add_parser(
+        "load-lca", help="store a fiscal year's H-1B counts per employer from DOL LCA files"
+    )
+    lca.add_argument(
+        "paths",
+        nargs="+",
+        help="that year's quarter .xlsx files from dol.gov",
+    )
+    lca.add_argument("--fiscal-year", type=int, required=True)
+    lca.add_argument(
+        "--force-empty", action="store_true", help="clear the year when the files have no H-1B rows"
+    )
     pack = commands.add_parser("export-boards", help="write every board as a JSON board pack")
     pack.add_argument("path", nargs="?", help="file to write; standard output when left out")
     commands.add_parser("read-now", help="make every active board due now")
@@ -393,6 +413,8 @@ def main() -> None:
         asyncio.run(no_arguments[args.command]())
     elif args.command == "add-boards":
         asyncio.run(run_add_boards(args.path, args.tier))
+    elif args.command == "load-lca":
+        asyncio.run(run_load_lca(args.paths, args.fiscal_year, args.force_empty))
     elif args.command == "export-boards":
         asyncio.run(run_export_boards(args.path))
     elif args.command == "shred-key":
