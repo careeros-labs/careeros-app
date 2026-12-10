@@ -36,6 +36,11 @@ export function MailView({ mailId, closeHref }: { mailId: string; closeHref: str
           From <bdi>{mail.data.from_address}</bdi> · {shownTime(mail.data.received_at)}
         </p>
         <MailWarnings mail={mail.data} />
+        {mail.data.end_client_unknown && (
+          <p role="note" className="text-small">
+            End client not named; ask before any RTR.
+          </p>
+        )}
         {!asksForLink(mail.data) && <MailLink mail={mail.data} />}
         <InterviewCard mail={mail.data} />
         <pre

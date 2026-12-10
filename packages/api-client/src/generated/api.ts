@@ -1084,6 +1084,8 @@ export interface JobCard {
   company_as_given: TextFact;
   employment_type: EmploymentFact;
   end_client: TextFact;
+  /** A staffing or vendor posting that names no end client: ask before any RTR (CO-RTR-03). False for an employer's own posting */
+  end_client_unknown?: boolean;
   first_seen_at: string;
   fit: FitOut | null;
   from_mail?: FromMailOut | null;
@@ -3065,6 +3067,8 @@ export interface JobDetail {
   description: string;
   employment_type: EmploymentFact;
   end_client: TextFact;
+  /** A staffing or vendor posting that names no end client: ask before any RTR (CO-RTR-03). False for an employer's own posting */
+  end_client_unknown?: boolean;
   first_seen_at: string;
   fit: FitOut | null;
   from_mail?: FromMailOut | null;
@@ -3477,6 +3481,8 @@ export interface MailMessageDetailOut {
   category: MailMessageDetailOutCategory;
   /** An ID, tax or bank paper the mail names (e.g. passport). CareerOS never drafts a reply to such mail: the person answers it */
   document_mention: string | null;
+  /** A vendor requirement that names no end client: ask before any RTR (CO-RTR-03) */
+  end_client_unknown?: boolean;
   from_address: string;
   id: string;
   /** An interview mail whose time CareerOS could not read clearly: why, in plain words. CareerOS never guesses a time, so such a mail proposes no round. Null otherwise */

@@ -51,8 +51,14 @@ def norm_company(name: str | None) -> str:
 
 def end_client(text: str | None) -> str | None:
     """'End client: Example Bank.' -> 'Example Bank'; None when the posting names none."""
+    said = end_client_said(text)
+    return said[0] if said else None
+
+
+def end_client_said(text: str | None) -> tuple[str, str] | None:
+    """(the end client, the posting's words that name it), or None."""
     found = _END_CLIENT.search(text or "")
-    return found[1].strip() if found else None
+    return (found[1].strip(), " ".join(found[0].split()).rstrip(" .,;")) if found else None
 
 
 def norm_title(title: str | None) -> str:

@@ -29,6 +29,7 @@ from careeros_api.applications import (
 )
 from careeros_api.identity import Principal, account_of
 from careeros_api.interviews import RoundIn, add_round
+from careeros_api.jobs.requisitions import end_client
 from careeros_api.mail import repo, signals
 from careeros_api.mail.reader import (
     Fetched,
@@ -220,7 +221,10 @@ async def message(
         proposal, why = mailrules.propose_interview(mail)
         unclear = why[:200] if proposal is None else None
     return MailMessageDetailOut(
-        **out.model_dump(), body=mailrules.visible_text(mail), interview_unclear=unclear
+        **out.model_dump(),
+        body=(body := mailrules.visible_text(mail)),
+        interview_unclear=unclear,
+        end_client_unknown=out.kind == "vendor_requirement" and end_client(body) is None,
     )
 
 
