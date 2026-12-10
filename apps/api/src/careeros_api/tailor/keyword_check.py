@@ -3,10 +3,16 @@ synonyms (matching/skills.written). A missing skill the person has evidence for 
 tailor again; one with no evidence is added only if true ("I have this", CO-ATS-04). Rules only, so
 the same input gives the same result; shown as parts, label first, never "passes the ATS".
 
-shortcut: the skill list is the job rubric's (roles/rubric.py: must / listed / nice from the
-sentence's own words); switch to matching/coverage.py's heading-aware split when #87 lands.
+The skills come from matching/coverage.py, as on the job card: the posting's headings decide
+required or nice-to-have, and the employer's own name is never a skill. Required counts as a
+must-have, so "listed" stays empty here.
 """
 
+from typing import Literal
+
+from careeros_api.evidence.schemas import EvidenceOut
+from careeros_api.evidence.service import proof_for
+from careeros_api.matching.coverage import job_skills
 from careeros_api.matching.skills import written
 from careeros_api.roles.schemas import JobPriority
 from careeros_api.tailor.schemas import KeywordCheckOut, KeywordCount, KeywordItem
@@ -15,6 +21,29 @@ NOTE = (
     "A keyword check of your own file, read by rules, not AI. An employer's system may read it"
     " differently; it is never a promise that a resume gets through."
 )
+
+
+def skills_of(
+    text: str, company: str | None, mine: list[str], items: list[EvidenceOut]
+) -> list[JobPriority]:
+    """The posting's skills with the person's proof; `mine` = their own skill names."""
+    found = job_skills(text, mine, company)
+
+    def priority(skill: dict[str, str], need: Literal["must", "nice"]) -> JobPriority:
+        level, stories = proof_for([skill["name"]], items, mine)
+        return JobPriority(
+            kind="skill",
+            name=skill["name"],
+            need=need,
+            quote=skill["quote"],
+            why=None,
+            proof=level,
+            stories=stories,
+        )
+
+    return [priority(s, "must") for s in found["required"]] + [
+        priority(s, "nice") for s in found["nice_to_have"]
+    ]
 
 
 def check(lines: list[str], priorities: list[JobPriority]) -> KeywordCheckOut:

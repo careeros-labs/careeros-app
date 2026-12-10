@@ -7,7 +7,7 @@ from typing import Any
 import pytest
 
 from careeros_api.roles.schemas import JobPriority
-from careeros_api.tailor.keyword_check import check
+from careeros_api.tailor.keyword_check import check, skills_of
 from tests.conftest import World
 from tests.support.client import signed_in_client
 from tests.tailor.test_tailoring import KEY
@@ -78,6 +78,28 @@ def test_co_ats_01_02_each_skill_is_shown_missing_with_evidence_or_missing() -> 
         " Confirm a story, then tailor again.",
     ]
     assert "passes" not in result.note.lower()
+
+
+POSTING = """Example Data is hiring a Data Engineer.
+Requirements:
+- Airflow and Python
+Nice to have:
+- Kafka
+"""
+
+
+def test_co_ats_01_skills_follow_the_postings_headings_not_the_employer() -> None:
+    # A bullet under "Nice to have" is nice even with no nice word in it; the employer's own
+    # name ("Example Data" here, Snowflake in real life) is never a skill.
+    found = skills_of(POSTING.replace("Example Data", "Snowflake"), "Snowflake", ["Airflow"], [])
+    # In one sentence coverage lists its dictionary's skills before the person's own.
+    assert [(p.name, p.need) for p in found] == [
+        ("Python", "must"),
+        ("Airflow", "must"),
+        ("Kafka", "nice"),
+    ]
+    # Proof as everywhere else (proof_for): a profile skill with no confirmed story is "mentioned".
+    assert [(p.proof, p.stories) for p in found] == [("none", 0), ("mentioned", 0), ("none", 0)]
 
 
 def test_co_ats_01_a_posting_with_no_skills_has_no_score() -> None:
