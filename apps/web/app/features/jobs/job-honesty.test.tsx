@@ -44,7 +44,7 @@ describe("Job honesty facts", () => {
   });
 
   it("co_ing_02_names_the_earliest_copy_so_a_repost_never_looks_new", () => {
-    expect(earliestCopy(reposted)).toBe("first seen 12 Nov (earliest copy)");
+    expect(earliestCopy(reposted)).toBe("first seen Nov 12 (earliest copy)");
     const sameDay = makeJob({ requisition: requisition("2026-12-07T08:00:00Z") });
     expect(earliestCopy(sameDay)).toBeNull();
     expect(earliestCopy(makeJob({ requisition: null }))).toBeNull();
@@ -69,6 +69,6 @@ describe("Job honesty facts", () => {
   it("co_ing_02_job_detail_says_when_the_opening_was_first_seen", async () => {
     server.use(http.get(`/api/v1/jobs/${reposted.id}`, () => HttpResponse.json(reposted)));
     openJobs(`/jobs/${reposted.id}`);
-    expect(await screen.findByText(/first seen 12 Nov \(earliest copy\)/)).toBeTruthy();
+    expect(await screen.findByText(/first seen Nov 12 \(earliest copy\)/)).toBeTruthy();
   });
 });

@@ -92,14 +92,14 @@ export function honestyLine(job: Pick<JobCard, "quality">): string {
   return (glance ?? []).map((p) => p.reason).join(" · ");
 }
 
-const shortDay = new Intl.DateTimeFormat("en-GB", {
+const shortDay = new Intl.DateTimeFormat("en-US", {
   day: "numeric",
   month: "short",
   timeZone: "UTC",
 });
 const dayOf = (iso: string) => new Date(iso).toISOString().slice(0, 10);
 
-/** "first seen 12 Nov (earliest copy)" when an older copy of this opening came first, so a
+/** "first seen Nov 12 (earliest copy)" when an older copy of this opening came first, so a
  * repost never looks new; null when this posting is the first we saw. */
 export function earliestCopy(
   job: Pick<JobCard, "posted_at" | "first_seen_at" | "requisition">,
