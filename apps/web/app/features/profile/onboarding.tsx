@@ -1,4 +1,10 @@
-import { type PreferencesOutput, usePutStatusDate } from "@careeros/api-client";
+import {
+  type PreferencesOutput,
+  getCreateApplicationMutationKey,
+  getPassJobMutationKey,
+  usePutStatusDate,
+} from "@careeros/api-client";
+import { useMutationState } from "@tanstack/react-query";
 import { type ReactNode, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 
@@ -21,6 +27,7 @@ import {
   WorkplaceField,
 } from "./preference-fields";
 import { OnboardingChoices } from "./onboarding-choices";
+import { OnboardingPreset } from "./onboarding-preset";
 import { type Draft, EMPTY_PREFERENCES, TERMS, checkDraft, toDraft } from "./preferences";
 import { ResumesSection } from "./resumes-section";
 import { useSavePreferences } from "./use-save-preferences";
@@ -84,6 +91,22 @@ function keptAnswers(): Answers | null {
   return ok ? ({ draft, path, started } as Answers) : null;
 }
 
+/** When a job was first saved or passed after the setup opened (its one real action), or null. */
+function useFirstActionAt(): number | null {
+  const [openedAt] = useState(Date.now);
+  const select = (m: { state: { submittedAt: number } }) => m.state.submittedAt;
+  const saves = useMutationState({
+    filters: { mutationKey: getCreateApplicationMutationKey(), status: "success" },
+    select,
+  });
+  const passes = useMutationState({
+    filters: { mutationKey: getPassJobMutationKey(), status: "success" },
+    select,
+  });
+  const times = [...saves, ...passes].filter((t) => t >= openedAt);
+  return times.length ? Math.min(...times) : null;
+}
+
 function readStep(value: string | null): number {
   const step = Number(value);
   return Number.isInteger(step) && step >= 1 && step <= STEPS ? step : 1;
@@ -103,7 +126,10 @@ function Steps({ profileId, initial, matches }: StepsProps) {
   const [path, setPath] = useState<Path | null>(kept?.path ?? null);
   // When this tab started the setup; unknown (no "Done in") when kept answers do not say.
   const [started] = useState<number | null>(() => (kept ? (kept.started ?? null) : Date.now()));
-  const [doneIn, setDoneIn] = useState<number | null>(null);
+  const [skippedAt, setSkippedAt] = useState<number | null>(null);
+  const finishedAt = useFirstActionAt() ?? skippedAt;
+  const doneIn =
+    started !== null && finishedAt !== null ? Math.round((finishedAt - started) / 60_000) : null;
   const [savedDraft, setSavedDraft] = useState<Draft | null>(null);
   // What was saved before this setup: an Undo puts it back (the query refetches after a save).
   const [before] = useState(() => toDraft(initial));
@@ -150,7 +176,6 @@ function Steps({ profileId, initial, matches }: StepsProps) {
     if (result.ok) {
       forgetWelcomeAnswers();
       setSavedDraft(draft);
-      if (started !== null) setDoneIn(Math.round((Date.now() - started) / 60_000));
       goTo(7);
     } else {
       setErrors(result.errors);
@@ -236,9 +261,26 @@ function Steps({ profileId, initial, matches }: StepsProps) {
       )}
       {step === 7 && (
         <>
-          {doneIn !== null && (
+          {/* It ends with one real action (save or pass a first match) or Skip; the time it
+              took is measured, never guessed. */}
+          {finishedAt !== null ? (
             <p className="font-medium">
-              {doneIn < 1 ? "Done in under a minute." : `Done in ${minutes(doneIn)}.`}
+              {doneIn === null
+                ? "Done."
+                : doneIn < 1
+                  ? "Done in under a minute."
+                  : `Done in ${minutes(doneIn)}.`}
+            </p>
+          ) : (
+            <p className="flex flex-wrap items-center gap-3">
+              Save or pass one job to finish.
+              <button
+                type="button"
+                onClick={() => setSkippedAt(Date.now())}
+                className="text-small text-muted underline"
+              >
+                Skip
+              </button>
             </p>
           )}
           {matches}
@@ -249,6 +291,7 @@ function Steps({ profileId, initial, matches }: StepsProps) {
               onUndo={async (next) => (await save(next)).ok}
             />
           )}
+          <OnboardingPreset />
           <div className="flex flex-wrap gap-3">
             <Link to="/" className="font-medium text-primary underline">
               Go to Today
