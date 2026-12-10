@@ -58,8 +58,8 @@ PREFIX = "pref."
 # Immigration status is sensitive data, so its value is sealed. The
 # consent stays readable: a dated yes/no that says nothing about the status, and is the proof of
 # the person's OK.
-# The H-1B dates are sealed too. shortcut: the DB policy lets the app delete only the work-status
-# keys, so withdrawing saves them as null (old sealed versions stay); a migration would delete them.
+# The H-1B dates are sealed too and are deleted (every version) when the status is not H-1B.
+H1B_KEYS = ("pref.h1b_last_work_day", "pref.h1b_i94_end")
 SEALED_KEYS = frozenset({"pref.work_status", "pref.h1b_last_work_day", "pref.h1b_i94_end"})
 WORK_STATUS_KEYS = ("pref.work_status", "pref.work_status_consent")
 # Contact details are all personal data, so every value is sealed, the phone consent too.
@@ -132,6 +132,10 @@ async def put_preferences(
         had = await _consent(conn, kek, who.workspace_id, (profile_id, owner), WORK_STATUS_KEYS[1])
         if wanted.work_status is None:
             await repo.forget(conn, who.workspace_id, profile_id, WORK_STATUS_KEYS)
+        if wanted.work_status != "h1b":
+            for key in H1B_KEYS:
+                await repo.forget_key(conn, who.workspace_id, profile_id, key)
+                new_values.pop(key.removeprefix(PREFIX))
         await _write_facts(conn, kek, who, (profile_id, owner), PREFIX, new_values, SEALED_KEYS)
     await _log_consent(who, profile_id, "work_status", had, wanted.work_status_consent)
     return Preferences.model_validate(new_values)

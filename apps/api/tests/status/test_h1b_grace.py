@@ -4,6 +4,8 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Any
 from uuid import uuid7
 
+import psycopg
+
 from careeros_api.status.grace import grace
 from tests.conftest import World
 from tests.profile.test_contact import new_profile
@@ -80,3 +82,23 @@ def test_no_clock_without_h1b_or_without_a_last_day(world: World) -> None:
         assert client.get(URL).json()["h1b_grace"] is None
         _save(client, "h1b", None)
         assert client.get(URL).json()["h1b_grace"] is None
+
+
+def test_removing_or_changing_the_status_deletes_every_version_of_the_dates(
+    world: World, admin_db: str
+) -> None:
+    keys = ["pref.h1b_last_work_day", "pref.h1b_i94_end"]
+    sql = "SELECT key FROM profile_facts WHERE profile_id = %s AND key = ANY(%s)"
+    last = (datetime.now(UTC).date() - timedelta(days=5)).isoformat()
+    with signed_in_client(f"h1b-{uuid7().hex[-10:]}@example.com") as client:
+        _save(client, "h1b", last, "2027-03-01")
+        _save(client, "h1b", "2026-12-01", "2027-03-01")  # a second version of the last day
+        pid = client.get("/api/v1/profiles").json()[0]["id"]
+        body = {"work_status": "opt", "work_status_consent": True}
+        assert client.put(PREFS.format(pid), json=body).status_code == 200
+        with psycopg.connect(admin_db) as conn:
+            assert conn.execute(sql, (pid, keys)).fetchall() == []
+        _save(client, "h1b", last)
+        assert client.put(PREFS.format(pid), json={}).status_code == 200
+        with psycopg.connect(admin_db) as conn:
+            assert conn.execute(sql, (pid, keys)).fetchall() == []
