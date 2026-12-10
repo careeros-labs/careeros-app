@@ -61,6 +61,15 @@ async def create_application(
     return _with_etag(response, application)
 
 
+@router.delete("/{application_id}", operation_id="deleteApplication", status_code=204)
+async def delete_application(application_id: UUID, request: Request, who: Writer) -> Response:
+    """Unsave a job: removes an application that is only saved and has nothing else yet (no step,
+    note, interview, offer, contract, receipt or mail). 409 application_has_history otherwise, 404
+    for anyone else's."""
+    await service.unsave(request.app.state.pool, who, application_id)
+    return Response(status_code=204)
+
+
 @router.get("", operation_id="listApplications")
 async def list_applications(
     request: Request,
