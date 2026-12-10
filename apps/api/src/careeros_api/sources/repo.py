@@ -101,8 +101,8 @@ async def record_ok(
 ) -> None:
     await conn.execute(
         "UPDATE boards SET fail_count = 0, backoff_until = NULL, last_error = NULL,"
-        " last_ok_at = %s, next_read_at = %s WHERE id = %s",
-        (seen_at, seen_at + every, board_id),
+        " last_ok_at = %s, last_checked_at = %s, next_read_at = %s WHERE id = %s",
+        (seen_at, seen_at, seen_at + every, board_id),
     )
 
 
@@ -110,7 +110,7 @@ async def record_failure(
     conn: AsyncConnection, board_id: UUID, code: str, wait: timedelta, pause_after: int
 ) -> None:
     await conn.execute(
-        "UPDATE boards SET fail_count = fail_count + 1, last_error = %s,"
+        "UPDATE boards SET fail_count = fail_count + 1, last_error = %s, last_checked_at = now(),"
         " backoff_until = now() + %s, next_read_at = now() + %s,"
         " status = CASE WHEN fail_count + 1 >= %s THEN 'paused' ELSE status END"
         " WHERE id = %s",
@@ -134,10 +134,22 @@ class BoardHealth:
     status: str
     fail_count: int
     last_ok_at: datetime | None
+    last_checked_at: datetime | None
     next_read_at: datetime
     last_error: str | None
     jobs: int
     jobs_today: int
+
+
+_HEALTH = (
+    "SELECT b.id, c.name AS company, b.reader, b.url, b.tier, b.status, b.fail_count,"
+    " b.last_ok_at, b.last_checked_at, b.next_read_at, b.last_error,"
+    " count(j.id) AS jobs,"
+    " count(j.id) FILTER (WHERE j.first_seen_at > now() - interval '1 day') AS jobs_today"
+    " FROM boards b JOIN companies c ON c.id = b.company_id"
+    " LEFT JOIN jobs j ON j.board_id = b.id AND j.status = 'active'"
+    " AND j.owner_workspace_id IS NULL"
+)
 
 
 async def board_health(conn: AsyncConnection) -> list[BoardHealth]:
@@ -145,15 +157,101 @@ async def board_health(conn: AsyncConnection) -> list[BoardHealth]:
     shortcut: one unpaged list; add a cursor past a few thousand boards."""
     async with conn.cursor(row_factory=class_row(BoardHealth)) as cur:
         await cur.execute(
-            "SELECT b.id, c.name AS company, b.reader, b.url, b.tier, b.status, b.fail_count,"
-            " b.last_ok_at, b.next_read_at, b.last_error,"
-            " count(j.id) AS jobs,"
-            " count(j.id) FILTER (WHERE j.first_seen_at > now() - interval '1 day') AS jobs_today"
-            " FROM boards b JOIN companies c ON c.id = b.company_id"
-            " LEFT JOIN jobs j ON j.board_id = b.id AND j.status = 'active'"
-            " AND j.owner_workspace_id IS NULL"
-            " GROUP BY b.id, c.name"
+            _HEALTH + " GROUP BY b.id, c.name"
             " ORDER BY CASE WHEN b.status = 'paused' THEN 2 WHEN b.fail_count > 0 THEN 1 ELSE 0"
             " END, lower(c.name), b.url"
         )
         return await cur.fetchall()
+
+
+async def one_board_health(conn: AsyncConnection, board_id: UUID) -> BoardHealth | None:
+    async with conn.cursor(row_factory=class_row(BoardHealth)) as cur:
+        await cur.execute(_HEALTH + " WHERE b.id = %s GROUP BY b.id, c.name", (board_id,))
+        return await cur.fetchone()
+
+
+# The admin_* functions run as careeros_admin and refuse anyone whose users.role is not admin.
+async def admin_only(conn: AsyncConnection) -> None:
+    await conn.execute("SELECT admin_only()")
+
+
+async def admin_add_board(
+    conn: AsyncConnection, company: str, reader: str, url: str, host: str, tier: str
+) -> tuple[UUID, bool]:
+    cur = await conn.execute(
+        "SELECT board_id, created FROM admin_board_add(%s, %s, %s, %s, %s)",
+        (company, reader, url, host, tier),
+    )
+    row = await cur.fetchone()
+    if row is None:
+        raise RuntimeError("admin_board_add returned no row")
+    return row[0], row[1]
+
+
+async def admin_set_board(
+    conn: AsyncConnection,
+    board_id: UUID,
+    status: str | None,
+    tier: str | None,
+    every: timedelta | None,
+) -> bool:
+    cur = await conn.execute(
+        "SELECT admin_board_set(%s, %s, %s, %s)", (board_id, status, tier, every)
+    )
+    row = await cur.fetchone()
+    return bool(row and row[0])
+
+
+async def admin_check_board(conn: AsyncConnection, board_id: UUID) -> tuple[str, datetime | None]:
+    cur = await conn.execute("SELECT outcome, wait_until FROM admin_board_check(%s)", (board_id,))
+    row = await cur.fetchone()
+    if row is None:
+        raise RuntimeError("admin_board_check returned no row")
+    return row[0], row[1]
+
+
+@dataclass(frozen=True)
+class SystemHealthRow:
+    worker_seen_at: datetime | None
+    scheduler_seen_at: datetime | None
+    waiting: int
+    failed: int
+    oldest_waiting_at: datetime | None
+
+
+async def admin_system_health(conn: AsyncConnection) -> SystemHealthRow:
+    async with conn.cursor(row_factory=class_row(SystemHealthRow)) as cur:
+        await cur.execute("SELECT * FROM admin_system_health()")
+        row = await cur.fetchone()
+    if row is None:
+        raise RuntimeError("admin_system_health returned no row")
+    return row
+
+
+@dataclass(frozen=True)
+class BoardLinks:
+    prefix: str
+    jobs: int
+    public_jobs: int
+    example_title: str | None
+    example_url: str | None
+
+
+async def admin_board_links(
+    conn: AsyncConnection, pattern: str, min_people: int
+) -> list[BoardLinks]:
+    """Job links on ATS sites, grouped by their first path part. Only boards public jobs point at;
+    private saves only add to the count, from `min_people` people up."""
+    async with conn.cursor(row_factory=class_row(BoardLinks)) as cur:
+        await cur.execute("SELECT * FROM admin_board_links(%s, %s)", (pattern, min_people))
+        return await cur.fetchall()
+
+
+async def known_board_urls(conn: AsyncConnection) -> set[str]:
+    """Every board we read and every suggestion the team dismissed."""
+    cur = await conn.execute("SELECT url FROM boards UNION SELECT * FROM admin_dismissed_boards()")
+    return {row[0] for row in await cur.fetchall()}
+
+
+async def admin_dismiss_board(conn: AsyncConnection, url: str) -> None:
+    await conn.execute("SELECT admin_dismiss_board(%s)", (url,))

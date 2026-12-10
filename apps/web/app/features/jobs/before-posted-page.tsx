@@ -19,7 +19,14 @@ import { PageHeader } from "../../shell/page-header";
 // shortcut: shows the newest 50 of each list; add "Show more" with the cursor when people have more.
 const AWARDS = { kind: "award", limit: 50 } as const;
 const MINE = { kind: "mine", limit: 50 } as const;
-const day = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "UTC" });
+const day = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" });
+
+// True when the API refused the link field itself (details.fields[].loc names it).
+function linkRefused(error: unknown): boolean {
+  if (!(error instanceof ApiError) || error.status !== 422) return false;
+  const details = error.details as { fields?: { loc?: unknown[] }[] } | undefined;
+  return (details?.fields ?? []).some((f) => f.loc?.includes("source_url"));
+}
 const dollars = new Intl.NumberFormat("en-US", {
   style: "currency",
   currency: "USD",
@@ -116,9 +123,11 @@ function NoteForm({ refresh }: { refresh: () => void }) {
       },
       onError: (error) =>
         setProblem(
-          error instanceof ApiError && error.status === 422
-            ? "Check the link: it must start with https://."
-            : "Could not save. Try again.",
+          linkRefused(error)
+            ? "Check the link: it must start with http:// or https://."
+            : error instanceof ApiError && error.status === 422
+              ? "Check what you typed and try again."
+              : "Could not save. Try again.",
         ),
     },
   });

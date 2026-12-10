@@ -53,7 +53,7 @@ test("the main pages fit a small screen and pass the accessibility check", async
   ).toBeVisible();
   await checkPage(page);
   await page.getByRole("button", { name: "Board" }).click();
-  await expect(page.getByRole("region", { name: "Saved" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Saved", exact: true })).toBeVisible();
   await checkPage(page);
 
   await page.goto("/welcome?step=4");

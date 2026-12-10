@@ -35,7 +35,7 @@ function signalsApi() {
   server.use(
     http.get("/api/v1/signals", ({ request }) => {
       const kind = new URL(request.url).searchParams.get("kind");
-      const items = kind === "award" ? [award] : kind === "mine" ? mine : [award, ...mine];
+      const items = kind === "award" ? [award] : mine;
       return HttpResponse.json({ items, next_cursor: null });
     }),
     http.post("/api/v1/signals", async ({ request }) => {
@@ -74,7 +74,7 @@ describe("Before it is posted", () => {
     const item = within(awards).getByRole("listitem");
     expect(within(item).getByRole("heading", { name: "Example Systems" })).toBeTruthy();
     expect(item.textContent).toContain("Cloud data platform support for the Department of Example");
-    expect(item.textContent).toContain("$4,000,000 · awarded 3 Dec 2026");
+    expect(item.textContent).toContain("$4,000,000 · awarded Dec 3, 2026");
     expect(
       within(item)
         .getByRole("link", { name: /See it on usaspending\.gov/ })
@@ -115,5 +115,36 @@ describe("Before it is posted", () => {
     fireEvent.click(within(mine).getByRole("button", { name: "Yes, delete" }));
     await waitFor(() => expect(screen.queryByText("Lina Health")).toBeNull());
     expect(deleted).toEqual([noted.id]);
+  });
+
+  it("r_070_blames_the_link_only_when_the_link_was_refused", async () => {
+    signalsApi();
+    const refuse = (loc: string) =>
+      server.use(
+        http.post("/api/v1/signals", () =>
+          HttpResponse.json(
+            {
+              error: {
+                code: "validation_failed",
+                message: "",
+                details: { fields: [{ loc: ["body", loc], msg: "x" }] },
+                request_id: "r",
+              },
+            },
+            { status: 422 },
+          ),
+        ),
+      );
+    const form = await screen.findByRole("form", { name: "Note a signal" });
+    fireEvent.change(within(form).getByLabelText("Company"), { target: { value: "Zq Labs" } });
+    fireEvent.change(within(form).getByLabelText("What happened"), { target: { value: "News" } });
+    refuse("source_url");
+    fireEvent.click(within(form).getByRole("button", { name: "Save signal" }));
+    expect(
+      await within(form).findByText("Check the link: it must start with http:// or https://."),
+    ).toBeTruthy();
+    refuse("summary");
+    fireEvent.click(within(form).getByRole("button", { name: "Save signal" }));
+    expect(await within(form).findByText("Check what you typed and try again.")).toBeTruthy();
   });
 });

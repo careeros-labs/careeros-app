@@ -68,6 +68,9 @@ async def search_jobs(
     tax_terms: Annotated[list[TaxTerm] | None, Query(max_length=6)] = None,
     level: Annotated[list[Level] | None, Query(max_length=12)] = None,
     posted_within: Annotated[PostedWithin | None, Query(description="days")] = None,
+    watched: Annotated[
+        bool, Query(description="Only jobs that match a company or skill you watch")
+    ] = False,
     include_passed: Annotated[
         bool, Query(description="Also jobs you passed (said are not for you)")
     ] = False,
@@ -112,6 +115,7 @@ async def search_jobs(
         tax_terms=tuple(tax_terms or ()),
         level=tuple(level or ()),
         posted_within_days=int(posted_within) if posted_within else None,
+        only_watched=watched,
         include_passed=include_passed,
         sponsors_visa=sponsors_visa,
         no_citizenship_required=no_citizenship_required,
