@@ -10237,12 +10237,17 @@
             "description": "The user marked this vendor avoid; a warning, never a block",
             "title": "Vendor Avoided",
             "type": "boolean"
+          },
+          "vendor_trust": {
+            "$ref": "#/components/schemas/VendorTrust",
+            "description": "The vendor's trust line; a warning, never a block"
           }
         },
         "required": [
           "conflicts",
           "client_unknown",
-          "blocked"
+          "blocked",
+          "vendor_trust"
         ],
         "title": "RtrCheckOut",
         "type": "object"
@@ -12614,6 +12619,44 @@
         "title": "Tool",
         "type": "object"
       },
+      "TrustReason": {
+        "properties": {
+          "code": {
+            "enum": [
+              "young_domain",
+              "old_domain",
+              "domain_age_unknown",
+              "scam_signs",
+              "sender_warnings",
+              "rtrs",
+              "answers"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "sign": {
+            "enum": [
+              "warning",
+              "good",
+              "fact"
+            ],
+            "title": "Sign",
+            "type": "string"
+          },
+          "text": {
+            "description": "Plain words, e.g. \"domain 3 weeks old\"",
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "sign",
+          "text"
+        ],
+        "title": "TrustReason",
+        "type": "object"
+      },
       "UnemploymentIn": {
         "additionalProperties": false,
         "properties": {
@@ -13199,6 +13242,67 @@
           "reply_rate"
         ],
         "title": "VendorScorecard",
+        "type": "object"
+      },
+      "VendorTrust": {
+        "description": "Signs for and against a vendor from facts CareerOS already has. A warning, never a block:\nrisky = at least one warning; known = no warning and you have worked with them; else\nunknown.",
+        "properties": {
+          "domain": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The vendor's mail domain, when your job mail shows one; its age is checked",
+            "title": "Domain"
+          },
+          "level": {
+            "enum": [
+              "known",
+              "unknown",
+              "risky"
+            ],
+            "title": "Level",
+            "type": "string"
+          },
+          "reasons": {
+            "description": "Warnings first, then good signs, then facts",
+            "items": {
+              "$ref": "#/components/schemas/TrustReason"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "registered_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "From public RDAP; null when unknown",
+            "title": "Registered On"
+          },
+          "summary": {
+            "description": "One line to show, e.g. \"Trust: risky \u2014 domain 3 weeks old; 2 scam-shield warnings\"",
+            "title": "Summary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "level",
+          "summary",
+          "reasons",
+          "domain",
+          "registered_on"
+        ],
+        "title": "VendorTrust",
         "type": "object"
       },
       "WeekCount": {
@@ -23456,6 +23560,98 @@
           }
         },
         "summary": "Update Vendor",
+        "tags": [
+          "network"
+        ]
+      }
+    },
+    "/api/v1/network/vendors/{vendor_id}/trust": {
+      "get": {
+        "description": "Signs for and against this vendor, each with its reason, from the user's own mail, jobs\nand RTRs plus the domain's age from public RDAP (only the domain is sent). A warning, never a\nblock.",
+        "operationId": "getVendorTrust",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "vendor_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Vendor Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VendorTrust"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Vendor Trust",
         "tags": [
           "network"
         ]

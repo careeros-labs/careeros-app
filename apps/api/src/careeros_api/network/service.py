@@ -23,6 +23,8 @@ from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.errors import NotFoundError
 from careeros_api.rtr import repo as rtr_repo
 from careeros_api.rtr.service import Opener
+from careeros_api.trust.schemas import VendorTrust
+from careeros_api.trust.vendor import vendor_trust
 
 # shortcut: one page of 500 vendors, no cursor; add one if a person ever has that many.
 _MAX_VENDORS = 500
@@ -90,3 +92,13 @@ async def update_vendor(
     if not rows:
         raise NotFoundError
     return _out(rows[0])
+
+
+async def get_vendor_trust(
+    pool: AsyncConnectionPool, who: Principal, vendor_id: UUID
+) -> VendorTrust:
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        key = await repo.vendor_key(conn, who.workspace_id, vendor_id)
+    if key is None:
+        raise NotFoundError
+    return await vendor_trust(pool, who, key)
