@@ -1,5 +1,6 @@
 import { PreferencesInputWorkStatus, RateFloorInputPeriod } from "@careeros/api-client";
 import { type ReactNode, useId } from "react";
+import { Link } from "react-router";
 
 import { SecondaryButton } from "../../components/button";
 import { Checkbox } from "../../components/checkbox";
@@ -257,6 +258,9 @@ export function WorkStatusField({
   return (
     <fieldset className="flex flex-col gap-3">
       <legend className="mb-1 font-medium">Work status</legend>
+      <Link to="/me/status" className="self-start font-medium text-primary underline">
+        Your permit dates and days left →
+      </Link>
       <label className="flex flex-col gap-1">
         Your work status
         <select

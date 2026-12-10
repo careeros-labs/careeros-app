@@ -69,6 +69,9 @@ class ChangeOut(BaseModel):
 class DocumentLine(BaseModel):
     n: int
     text: str
+    # A cover letter sentence: the resume lines it is based on (empty for a sentence about the
+    # job). Always empty on a tailored resume, whose proof is on each change.
+    proof: list[ProofOut]
 
 
 class DocumentOut(BaseModel):
@@ -79,6 +82,9 @@ class DocumentOut(BaseModel):
     status: Literal["draft", "approved", "sent"]
     version: int
     fact_check: Literal["passed", "failed"]  # every line traced to evidence, or not
+    # Proposed changes the fact check threw away (a claim the cited lines do not support).
+    # They are never shown; the count tells the person some were dropped.
+    refused_changes: int
     lines: list[DocumentLine]  # the text with accepted changes applied
     changes: list[ChangeOut]
     frozen: bool  # a sent copy never changes again

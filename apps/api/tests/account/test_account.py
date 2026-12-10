@@ -49,6 +49,7 @@ PERSONAL = {
     "applications": "user_id",
     "interview_rounds": "user_id",
     "saved_searches": "user_id",
+    "passed_jobs": "user_id",
     "account_exports": "user_id",
     "autopilot_settings": "user_id",
     "autopilot_runs": "user_id",
@@ -76,7 +77,7 @@ def me(client: TestClient) -> tuple[UUID, UUID]:
 
 def fill_account(client: TestClient, marker: str) -> dict[str, Any]:
     """A profile with sealed preferences and contact, a resume, an application with a round and a
-    note, follow-up waits, a saved search and a captured job."""
+    note, follow-up waits, a saved search, a captured job and a pass on it."""
     profile = client.post("/api/v1/profiles", json={"name": "Data roles"}).json()
     prefs = {"titles": ["Data Engineer"], "work_status": "green_card", "work_status_consent": True}
     put = client.put(f"/api/v1/profiles/{profile['id']}/preferences", json=prefs)
@@ -112,6 +113,10 @@ def fill_account(client: TestClient, marker: str) -> dict[str, Any]:
         json={"url": f"https://careers.example.com/{marker}", "posting": {"title": "Captured"}},
     )
     assert captured.status_code == 201, captured.text
+    passed = client.post(
+        f"/api/v1/jobs/{captured.json()['id']}/pass", json={"reason": "other", "note": "Too far"}
+    )
+    assert passed.status_code == 204, passed.text
     return {"profile": profile, "application": application}
 
 
@@ -197,6 +202,8 @@ async def test_co_adm_01_export_holds_everything_the_person_owns_opened(
     assert data["saved_searches"][0]["notify"] is True
     assert {c["purpose"] for c in data["consents"]} >= {"terms", "privacy", "age_18_or_older"}
     assert [job["title"] for job in data["captured_jobs"]] == ["Captured"]
+    assert [(p["reason"], p["note"]) for p in data["passed_jobs"]] == [("other", "Too far")]
+    assert data["tailoring"] == {"runs": [], "documents": []}
 
 
 async def test_co_adm_01_nobody_else_can_see_or_download_an_export(
@@ -382,7 +389,14 @@ async def test_co_adm_01_after_the_grace_every_row_goes_and_the_key_is_shredded(
             )
         await work_all(app_pool, queue_pool)
         signed_out = client.get("/api/v1/me")
-    kinds = ("user_keys", "resumes", "interview_rounds", "jobs", "autopilot_settings")
+    kinds = (
+        "user_keys",
+        "resumes",
+        "interview_rounds",
+        "jobs",
+        "autopilot_settings",
+        "passed_jobs",
+    )
     assert all(before[table] > 0 for table in kinds)
     assert counts(admin_db, user_id, workspace_id) == {
         table: 0 for table in PERSONAL | PER_WORKSPACE

@@ -56,6 +56,7 @@ class Reader:
     max_bytes: int = MAX_BYTES
     paged: PagedRead | None = None  # set when one GET cannot hold the board (Workday)
     reread_textless: bool = False  # stored jobs with no text are not "known", so read again
+    same_host: bool = False  # a redirect to another site is refused (robots.txt covers one site)
 
 
 def load_json(body: bytes) -> Any:

@@ -5,10 +5,14 @@ on:
     branches: [main]
 permissions:
   contents: read
+# A new push to a pull request cancels its older run, which only wastes paid minutes; main keeps every run.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   # Three jobs run at the same time, so a run takes about as long as the slowest one, not the sum.
   check-api:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04  # ubuntu-latest became 26.04 (9 Dec 2026); Playwright cannot install its fonts there yet
     timeout-minutes: 20
     services:
       postgres:
@@ -46,7 +50,7 @@ jobs:
       - run: make setup
       - run: make check-api
   check-web:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04  # ubuntu-latest became 26.04 (9 Dec 2026); Playwright cannot install its fonts there yet
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
@@ -59,7 +63,7 @@ jobs:
       - run: make setup
       - run: make check-web check-packages check-extension check-contract check-licenses
   e2e:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04  # ubuntu-latest became 26.04 (9 Dec 2026); Playwright cannot install its fonts there yet
     timeout-minutes: 20
     services:
       postgres:
@@ -100,12 +104,14 @@ jobs:
       - run: make e2e
       - run: make e2e-extension
   audit:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04  # ubuntu-latest became 26.04 (9 Dec 2026); Playwright cannot install its fonts there yet
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           fetch-depth: 0 # the secret scan reads every commit, not only the last one
+      - name: No merge conflict markers left in any file
+        run: "! git grep -nE '^(<<<<<<<|>>>>>>>) ' -- ."
       - name: Scan every commit for leaked secrets
         env:
           GITLEAKS_VERSION: 8.30.1
@@ -146,7 +152,7 @@ jobs:
       - run: make audit
       - run: make report # prints possible dead code and copies; never fails yet
   image:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04  # ubuntu-latest became 26.04 (9 Dec 2026); Playwright cannot install its fonts there yet
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0

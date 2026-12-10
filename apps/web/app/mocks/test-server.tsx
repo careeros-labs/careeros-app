@@ -43,6 +43,99 @@ export const server = setupServer(
     HttpResponse.json({ follow_up_days: 7, ghost_days: 21 }),
   ),
   http.get("/api/v1/sources/health", () => HttpResponse.json([])),
+  // No case studies, unless a test says otherwise.
+  http.get("/api/v1/case-studies", () => HttpResponse.json({ items: [] })),
+  // No saved searches, unless a test says otherwise.
+  http.get("/api/v1/saved-searches", () => HttpResponse.json([])),
+  // No proof kept, unless a test says otherwise.
+  http.get("/api/v1/applications/:id/receipts", () => HttpResponse.json({ items: [] })),
+  // No applications sent, unless a test says otherwise.
+  http.get("/api/v1/insights/signals", ({ request }) =>
+    HttpResponse.json({
+      days: Number(new URL(request.url).searchParams.get("days") ?? 90),
+      applications: 0,
+      signals: [
+        { signal: "fit", title: "Fit", groups: [] },
+        { signal: "sponsorship", title: "Sponsorship in the posting", groups: [] },
+        { signal: "poster", title: "Who posted it", groups: [] },
+      ],
+      note: "Fit is scored with your profile as it is now, not as it was when you applied.",
+    }),
+  ),
+  // An empty submit card, unless a test says otherwise.
+  http.get("/api/v1/me/bench-card", () =>
+    HttpResponse.json({
+      name: null,
+      title: null,
+      years_experience: null,
+      work_status: null,
+      available_from: null,
+      notice: null,
+      location: null,
+      workplace: null,
+      relocate: null,
+      skills: [],
+      highlights: [],
+      links: [],
+      missing: [],
+    }),
+  ),
+  // No project briefs yet, unless a test says otherwise.
+  http.get("/api/v1/projects/briefs", () => HttpResponse.json({ items: [] })),
+  // No stories and no tracked jobs yet, unless a test says otherwise.
+  http.get("/api/v1/career-paths", () =>
+    HttpResponse.json({
+      paths: [{ path: "Backend", stories: 0, jobs: 0 }],
+      best: null,
+      sources: [],
+    }),
+  ),
+  // The default split and no answers yet, unless a test says otherwise.
+  http.get("/api/v1/insights/channels", () =>
+    HttpResponse.json({
+      window_days: 56,
+      rows: ["direct_employer", "staffing_vendor", "vendor_mail", "referral", "other"].map(
+        (channel) => ({
+          channel,
+          label:
+            channel === "direct_employer"
+              ? "Direct employer"
+              : channel === "staffing_vendor"
+                ? "Staffing vendor"
+                : channel === "vendor_mail"
+                  ? "Vendor email"
+                  : channel === "referral"
+                    ? "Referral"
+                    : "Other",
+          applications: 0,
+          answers: 0,
+          rate: {
+            numerator: 0,
+            denominator: 0,
+            rate: null,
+            wilson_low: null,
+            wilson_high: null,
+            enough_data: false,
+            maturity: "still_open",
+            text: "0 of 0",
+          },
+        }),
+      ),
+      plan: {
+        shares: {
+          direct_employer: 40,
+          staffing_vendor: 25,
+          vendor_mail: 15,
+          referral: 15,
+          other: 5,
+        },
+        approved_at: null,
+      },
+      suggestion: null,
+      why: ["Too few applications to compare channels (each needs 5 in the last 56 days)."],
+      history: [],
+    }),
+  ),
   // Nothing to widen, unless a test says otherwise.
   http.get("/api/v1/insights/what-if", () =>
     HttpResponse.json({ days: 7, matches: 0, changes: [] }),
@@ -50,6 +143,8 @@ export const server = setupServer(
   // No account deletion waiting.
   http.get("/api/v1/me/deletion", () => HttpResponse.json(null)),
   http.get("/api/v1/mail/status", () => HttpResponse.json(NO_MAILBOX)),
+  // No resumes, so a job shows "Add a resume" instead of "Tailor my resume".
+  http.get("/api/v1/resumes", () => HttpResponse.json([])),
 );
 beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 afterEach(() => {

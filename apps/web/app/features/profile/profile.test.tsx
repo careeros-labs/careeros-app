@@ -204,7 +204,36 @@ function describedBy(input: HTMLElement) {
 const CONSENT =
   "I agree CareerOS stores my work status to check which jobs I can take. It is sensitive, and it is never sent to an AI.";
 
+describe("JSON Resume", () => {
+  it("offers the profile as a JSON Resume download under Contact", async () => {
+    savedProfile();
+    open();
+    const link = await screen.findByRole("link", { name: "Download as JSON Resume" });
+    expect(link.getAttribute("download")).toBe("resume.json");
+  });
+
+  it("hides the download while the skills could not be loaded, so no file misses them", async () => {
+    savedProfile();
+    server.use(
+      http.get(`/api/v1/profiles/${PROFILE.id}/preferences`, () =>
+        HttpResponse.json({ error: { code: "internal_error", message: "" } }, { status: 500 }),
+      ),
+    );
+    open();
+    expect(await screen.findByText("Your profile could not be loaded.")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Download as JSON Resume" })).toBeNull();
+  });
+});
+
 describe("Work status", () => {
+  it("links to the permit dates page", async () => {
+    savedProfile();
+    open();
+
+    const link = await screen.findByRole("link", { name: "Your permit dates and days left →" });
+    expect(link.getAttribute("href")).toBe("/me/status");
+  });
+
   it("sends the status with its consent in the same save", async () => {
     const sent = savedProfile();
     open();

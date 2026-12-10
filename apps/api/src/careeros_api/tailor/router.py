@@ -1,13 +1,20 @@
-"""The tailoring contract. The web app is built against it now; every call answers 501 until the
-AI step that writes drafts is built (it needs an AI key)."""
+"""Tailored resumes: start a draft (202 + task), follow the task, then accept or reject each
+proposed change and approve the draft. A cover letter is started the same way and is read and
+approved as a document too."""
 
-from typing import Annotated
+from typing import Annotated, Any
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header
+from fastapi import APIRouter, Depends, Header, Request, Response
 
 from careeros_api.identity import Principal, signed_in, signed_in_write
-from careeros_api.platform.errors import ErrorOut, IdempotencyKeyRequiredError, NotBuiltError
+from careeros_api.platform.errors import (
+    RETRY_AFTER,
+    ErrorOut,
+    IdempotencyKeyRequiredError,
+    InvalidVersionError,
+)
+from careeros_api.tailor import service
 from careeros_api.tailor.schemas import (
     ChangeUpdateIn,
     CoverLetterIn,
@@ -27,7 +34,6 @@ router = APIRouter(
         404: {"model": ErrorOut},
         409: {"model": ErrorOut},
         422: {"model": ErrorOut},
-        501: {"model": ErrorOut},
     },
 )
 
@@ -35,33 +41,69 @@ Reader = Annotated[Principal, Depends(signed_in)]
 Writer = Annotated[Principal, Depends(signed_in_write)]
 # A repeated click with the same key starts nothing new and gets the same answer.
 IdempotencyKey = Annotated[UUID | None, Header(alias="Idempotency-Key")]
+IfMatch = Annotated[str, Header(alias="If-Match")]
+TAILOR_ERRORS: dict[int | str, dict[str, Any]] = {
+    429: {
+        "model": ErrorOut,
+        "description": "Too many requests (rate_limited), or today's tailorings are used up"
+        " (usage_limit_reached, details.resets_at)",
+        "headers": RETRY_AFTER,
+    },
+    503: {"model": ErrorOut, "description": "No AI key on the server (not_configured)"},
+}
 
 
-@router.post("/jobs/{job_id}/tailor", operation_id="tailorResume", status_code=202)
+@router.post(
+    "/jobs/{job_id}/tailor", operation_id="tailorResume", status_code=202, responses=TAILOR_ERRORS
+)
 async def tailor_resume(
-    job_id: UUID, body: TailorIn, who: Writer, idempotency_key: IdempotencyKey = None
+    job_id: UUID,
+    body: TailorIn,
+    who: Writer,
+    request: Request,
+    response: Response,
+    idempotency_key: IdempotencyKey = None,
 ) -> TaskStarted:
     """Starts a tailored resume draft; follow it with getTask."""
-    _require(idempotency_key)
-    raise NotBuiltError
+    key = _require(idempotency_key)
+    started = await service.start(request, who, job_id, body, key)
+    response.headers["Location"] = f"/api/v1/tasks/{started.task_id}"
+    return started
 
 
-@router.post("/jobs/{job_id}/cover-letter", operation_id="writeCoverLetter", status_code=202)
+@router.post(
+    "/jobs/{job_id}/cover-letter",
+    operation_id="writeCoverLetter",
+    status_code=202,
+    responses=TAILOR_ERRORS,
+)
 async def write_cover_letter(
-    job_id: UUID, body: CoverLetterIn, who: Writer, idempotency_key: IdempotencyKey = None
+    job_id: UUID,
+    body: CoverLetterIn,
+    who: Writer,
+    request: Request,
+    response: Response,
+    idempotency_key: IdempotencyKey = None,
 ) -> TaskStarted:
-    _require(idempotency_key)
-    raise NotBuiltError
+    """Starts a cover letter draft (at most 250 words); follow it with getTask. It counts toward
+    the same daily limit as tailorResume."""
+    key = _require(idempotency_key)
+    started = await service.start(request, who, job_id, body, key)
+    response.headers["Location"] = f"/api/v1/tasks/{started.task_id}"
+    return started
 
 
 @router.get("/tasks/{task_id}", operation_id="getTask")
-async def get_task(task_id: UUID, who: Reader) -> TaskOut:
-    raise NotBuiltError
+async def get_task(task_id: UUID, who: Reader, request: Request) -> TaskOut:
+    return await service.get_task(request.app.state.pool, who, task_id)
 
 
 @router.get("/documents/{document_id}", operation_id="getDocument")
-async def get_document(document_id: UUID, who: Reader) -> DocumentOut:
-    raise NotBuiltError
+async def get_document(
+    document_id: UUID, who: Reader, request: Request, response: Response
+) -> DocumentOut:
+    state = request.app.state
+    return _with_etag(response, await service.get_document(state.pool, state.kek, who, document_id))
 
 
 @router.patch("/documents/{document_id}/changes/{change_id}", operation_id="updateDocumentChange")
@@ -70,17 +112,43 @@ async def update_document_change(
     change_id: UUID,
     body: ChangeUpdateIn,
     who: Writer,
-    if_match: Annotated[str, Header(alias="If-Match")],
+    if_match: IfMatch,
+    request: Request,
+    response: Response,
 ) -> DocumentOut:
     """Accept, reject, or undo (back to proposed) one change. 409 when the draft changed since."""
-    raise NotBuiltError
+    state = request.app.state
+    ids = (document_id, change_id)
+    changed = await service.update_change(
+        state.pool, state.kek, who, ids, body.status, _version(if_match)
+    )
+    return _with_etag(response, changed)
 
 
 @router.post("/documents/{document_id}/approve", operation_id="approveDocument")
-async def approve_document(document_id: UUID, who: Writer) -> DocumentOut:
-    raise NotBuiltError
+async def approve_document(
+    document_id: UUID, who: Writer, if_match: IfMatch, request: Request, response: Response
+) -> DocumentOut:
+    """Approves the version the person saw (If-Match); 409 when the draft changed since."""
+    state = request.app.state
+    approved = await service.approve(state.pool, state.kek, who, document_id, _version(if_match))
+    return _with_etag(response, approved)
 
 
-def _require(idempotency_key: UUID | None) -> None:
+def _require(idempotency_key: UUID | None) -> UUID:
     if idempotency_key is None:
         raise IdempotencyKeyRequiredError
+    return idempotency_key
+
+
+def _version(if_match: str) -> int:
+    """Reads "3", W/"3" or 3, like the applications endpoints."""
+    tag = if_match.strip().removeprefix("W/").strip('"')
+    if not tag.isdigit():
+        raise InvalidVersionError
+    return int(tag)
+
+
+def _with_etag(response: Response, document: DocumentOut) -> DocumentOut:
+    response.headers["ETag"] = f'"{document.version}"'
+    return document

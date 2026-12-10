@@ -168,16 +168,25 @@ async def resume_lines(
 ) -> ResumeLinesOut:
     """Numbered lines: the parser and the review screen both point at lines by number."""
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
-        found = await repo.resume_text(conn, who.workspace_id, resume_id)
-        if found is None:
-            raise NotFoundError
-        owner, text, sealed = found
-        if sealed is not None:
-            dek = await crypto.data_key(conn, kek, owner)
-            ad = _resume_ad("text", who.workspace_id, owner, resume_id)
-            text = crypto.unseal(dek, sealed, ad).decode()
-    lines = text.split("\n") if text else []
+        lines = await open_resume_lines(conn, kek, who.workspace_id, resume_id)
+    if lines is None:
+        raise NotFoundError
     return ResumeLinesOut(lines=[ResumeLine(n=n, text=line) for n, line in enumerate(lines, 1)])
+
+
+async def open_resume_lines(
+    conn: AsyncConnection, kek: Kek, workspace_id: UUID, resume_id: UUID
+) -> list[str] | None:
+    """The resume's text lines (line n is index n - 1), or None when there is no such resume."""
+    found = await repo.resume_text(conn, workspace_id, resume_id)
+    if found is None:
+        return None
+    owner, text, sealed = found
+    if sealed is not None:
+        dek = await crypto.data_key(conn, kek, owner)
+        ad = _resume_ad("text", workspace_id, owner, resume_id)
+        text = crypto.unseal(dek, sealed, ad).decode()
+    return text.split("\n") if text else []
 
 
 def _resume(row: dict[str, Any]) -> ResumeOut:
@@ -272,6 +281,23 @@ async def fill_snapshot(pool: AsyncConnectionPool, kek: Kek, who: Principal) -> 
         email=email,
         rate_expectation=next((by_term[t] for t in RATE_ORDER if t in by_term), None),
     )
+
+
+async def card_facts(
+    pool: AsyncConnectionPool, kek: Kek, who: Principal
+) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
+    """The default profile's preferences, contact details and saved answers, for the bench card
+    the person copies themselves (CO-PROF-09). Empty when there is no profile yet."""
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        found = await repo.default_profile(conn, who.workspace_id)
+        if found is None:
+            return {}, {}, {}
+        profile_id, owner = found
+        where = (conn, kek, who.workspace_id, profile_id, owner)
+        prefs = _values(await _open_facts(*where, PREFIX), PREFIX)
+        contact = _values(await _open_facts(*where, CONTACT), CONTACT)
+        saved = _values(await _open_facts(*where, ANSWER), ANSWER)
+    return prefs, contact, {key: value["answer"] for key, value in saved.items()}
 
 
 async def list_answers(

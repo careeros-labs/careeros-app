@@ -13,6 +13,7 @@ import { Link, useParams } from "react-router";
 
 import { PrimaryButton, SecondaryButton } from "../../components/button";
 import { NoAccess, isForbidden } from "../../lib/no-access";
+import { serverReason } from "../../lib/server-reason";
 import { PageHeader } from "../../shell/page-header";
 import { TimesheetsSection } from "./timesheets-section";
 import {
@@ -23,7 +24,6 @@ import {
   endText,
   ifMatch,
   payText,
-  serverReason,
   useReloadMoney,
 } from "./words";
 

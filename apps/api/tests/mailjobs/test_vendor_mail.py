@@ -9,7 +9,16 @@ from typing import Any
 import pytest
 
 from careeros_api.mailjobs import MailJob, Message, jobs_from_mail
-from tests.mailjobs.mails import HOTLISTS, NEAR_MISSES, SAME_REQUIREMENT, T0, VENDOR, Labelled, mail
+from tests.mailjobs.mails import (
+    HOTLISTS,
+    NEAR_MISSES,
+    SAME_REQUIREMENT,
+    T0,
+    VENDOR,
+    Labelled,
+    mail,
+    requirement,
+)
 
 
 def one(message: Message) -> MailJob:
@@ -140,6 +149,39 @@ def test_e6_key_without_client_uses_the_place() -> None:
 def test_e6_key_is_stable() -> None:
     assert one(SAME_REQUIREMENT[0]).requirement_key == one(SAME_REQUIREMENT[0]).requirement_key
     assert one(SAME_REQUIREMENT[0]).job.source_job_id == one(SAME_REQUIREMENT[0]).requirement_key
+
+
+def test_b9_same_opening_at_another_rate_shares_an_opening_key() -> None:
+    first = one(SAME_REQUIREMENT[0])
+    cheaper = one(requirement("Sam Lee <sam@quickhire.example>", "table", rate="$58/hr C2C"))
+    assert first.requirement_key != cheaper.requirement_key
+    assert set(first.opening_keys) & set(cheaper.opening_keys)
+    # Another client, title or duration is another opening.
+    for other in NEAR_MISSES[1:]:
+        assert not set(first.opening_keys) & set(one(other).opening_keys)
+
+
+def test_b9_opening_keys_need_a_named_client_or_a_req_id() -> None:
+    no_client = one(requirement("a@v1.example", "pipe", client="Confidential"))
+    assert no_client.opening_keys == ()
+    with_id = one(
+        mail(
+            "Arjun Rao <arjun@talentbridge.example>",
+            "Java Developer",
+            "Role: Java Developer | End Client: Example Bank | Rate: $65/hr C2C | Req ID: JR-4521",
+        )
+    )
+    assert "req example bank JR-4521" in with_id.opening_keys
+
+
+@pytest.mark.parametrize("duration", ["", "long term", "TBD"])
+def test_b9_no_title_client_key_without_a_duration_in_months(duration: str) -> None:
+    text = "Role: Data Engineer | End Client: Example Bank | Rate: {}"
+    if duration:
+        text += f" | Duration: {duration}"
+    first = one(mail("a@v1.example", "Data Engineer", text.format("$60/hr C2C")))
+    second = one(mail("b@v2.example", "Data Engineer", text.format("$55/hr C2C")))
+    assert first.opening_keys == second.opening_keys == ()
 
 
 @pytest.mark.parametrize("message", HOTLISTS, ids=[m.subject for m in HOTLISTS])

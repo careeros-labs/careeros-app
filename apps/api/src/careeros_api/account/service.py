@@ -23,11 +23,16 @@ from careeros_api.account.schemas import DeletionOut, ExportOut, ExportStatus
 from careeros_api.applications import list_applications, timeline
 from careeros_api.autopilot import get_settings as autopilot_settings
 from careeros_api.autopilot import list_runs as autopilot_runs
+from careeros_api.channels.service import export_plans
+from careeros_api.evidence.case_studies import export_case_studies
+from careeros_api.evidence.service import export_evidence
 from careeros_api.followups import get_waits
 from careeros_api.identity import Principal, account_of
 from careeros_api.interviews import rounds_of_application
 from careeros_api.jobs.saved import list_searches
 from careeros_api.mail import revoke_grant
+from careeros_api.mail.export import export_mail
+from careeros_api.offers.export import export_money
 from careeros_api.platform import crypto
 from careeros_api.platform.crypto import Kek
 from careeros_api.platform.db import scoped_tx
@@ -40,6 +45,10 @@ from careeros_api.profile import (
     list_resumes,
     resume_lines,
 )
+from careeros_api.receipts.service import export_receipts
+from careeros_api.roles.briefs import export_briefs
+from careeros_api.status import clocks as work_permits
+from careeros_api.tailor.export import export_tailoring
 
 EXPORT_LIFETIME = timedelta(hours=24)
 # An export not ready by then counts as failed; the person may ask again.
@@ -47,6 +56,44 @@ EXPORT_GIVE_UP = timedelta(days=1)
 # Sending all data out and deleting the account need a sign-in this recent (book api.md §3.3).
 RECENT_SIGN_IN = timedelta(minutes=10)
 FORMAT = "careeros-export-1"
+# Every table whose rows reach the export, and the section they appear in. A test fails when a
+# table with a person's rows is neither here nor in its NOT_EXPORTED list.
+EXPORTED = {
+    "profiles": "profiles",
+    "profile_facts": "profiles",
+    "resumes": "resumes",
+    "applications": "applications",
+    "application_events": "applications",
+    "interview_rounds": "applications",
+    "saved_searches": "saved_searches",
+    "consents": "consents",
+    "jobs": "captured_jobs",
+    "follow_up_settings": "follow_up_settings",
+    "rtr_records": "money.rtrs",
+    "vendor_records": "money.vendors",
+    "offers": "money.offers",
+    "contracts": "money.contracts",
+    "contract_extensions": "money.contracts",
+    "timesheets": "money.contracts",
+    "invoices": "money.invoices",
+    "status_dates": "work_permits",
+    "status_unemployment": "work_permits",
+    "application_receipts": "receipts",
+    "channel_plans": "channel_plans",
+    "evidence": "evidence",
+    "case_studies": "case_studies",
+    "project_briefs": "project_briefs",
+    "mail_accounts": "mail.mailbox",
+    "mail_messages": "mail.messages",
+    "mail_job_sources": "mail.job_sources",
+    "mail_suggestions": "mail.suggestions",
+    "autopilot_settings": "autopilot.settings",
+    "autopilot_runs": "autopilot.runs",
+    "passed_jobs": "passed_jobs",
+    "tailor_runs": "tailoring.runs",
+    "documents": "tailoring.documents",
+    "document_changes": "tailoring.documents",
+}
 
 
 class ReauthRequiredError(AppError):
@@ -115,6 +162,7 @@ async def build_export(pool: AsyncConnectionPool, kek: Kek, who: Principal, now:
         email, name = await account_of(conn, who.user_id)
         consents = await repo.consents(conn, who.user_id)
         captured = await repo.captured_jobs(conn, who.workspace_id)
+        passed = await repo.passed_jobs(conn, who.workspace_id, who.user_id)
     profiles = []
     for profile in await list_profiles(pool, who):
         preferences = await get_preferences(pool, kek, who, profile.id)
@@ -143,6 +191,16 @@ async def build_export(pool: AsyncConnectionPool, kek: Kek, who: Principal, now:
         "saved_searches": [s.model_dump(mode="json") for s in await list_searches(pool, who)],
         "consents": consents,
         "captured_jobs": captured,
+        "passed_jobs": passed,
+        "tailoring": await export_tailoring(pool, kek, who),
+        "money": await export_money(pool, kek, who),
+        "work_permits": (await work_permits.status(pool, kek, who)).model_dump(mode="json"),
+        "receipts": await export_receipts(pool, kek, who),
+        "channel_plans": await export_plans(pool, who),
+        "evidence": await export_evidence(pool, kek, who),
+        "case_studies": await export_case_studies(pool, kek, who),
+        "project_briefs": await export_briefs(pool, who),
+        "mail": await export_mail(pool, kek, who),
     }
     return json.dumps(data, ensure_ascii=False, indent=2, default=_plain).encode()
 

@@ -153,3 +153,45 @@ class InterviewOut(RoundOut):
 
 class InterviewListOut(BaseModel):
     items: list[InterviewOut]
+
+
+class PrepStep(BaseModel):
+    minutes: int
+    step: str
+    detail: str
+
+
+SayFor = Literal["short", "medium", "long"]
+
+
+class PrepSkill(BaseModel):
+    skill: str
+    level: Literal["proven", "mentioned", "none"]
+
+
+class PrepStory(BaseModel):
+    case_study_id: UUID
+    title: str
+    skills: list[str] = Field(description="The job's skills its confirmed stories show")
+
+
+class PrepOut(BaseModel):
+    """A prep plan sized to the time the person has. While the round is on, `hidden` is true and
+    the plan is empty: CareerOS gives no help during a real interview."""
+
+    minutes: int
+    hidden: bool
+    steps: list[PrepStep]
+    ask_them: list[str]
+    skills: list[PrepSkill] = Field(
+        default=[], description="Your skills the job names, the unproven ones first"
+    )
+    stories: list[PrepStory] = Field(default=[], description="Case studies to say out loud")
+    say_for: SayFor = Field(
+        default="long",
+        description="Which spoken case-study version fits the time: 30 seconds, 1 or 2 minutes",
+    )
+    notes: list[str] = Field(
+        default=[],
+        description="The round's notes, then your notes on this application, newest first",
+    )
