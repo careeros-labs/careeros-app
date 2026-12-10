@@ -17,7 +17,9 @@ _NOT_CONTRACT_TO = r"(?![- ]to[- ])"
 # "full-time employees", "full-time hours": about people or hours, not this job. "Full-time employee
 # role" is still the job.
 _NOT_PEOPLE = (
-    r"(?!\s+(?:employees?\b(?!\s+(?:role|position|job))|hours?\b|hrs\b|schedule\b|availability\b"
+    # "full-time employees" is the team; a lone "Full-time employee, …" is this job's type.
+    r"(?!\s+(?:employees\b|employee\b(?!\s*(?:[,.;:(]|with\b|role\b|position\b|job\b))"
+    r"|hours?\b|hrs\b|schedule\b|availability\b"
     r"|equivalent\b|staff\b|students?\b|workers?\b|team\s+members?\b))"
 )
 _RULES = (
