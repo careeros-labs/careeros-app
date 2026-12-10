@@ -810,6 +810,40 @@ export interface PayOut {
   quote: string | null;
 }
 
+export type QualityPartOutCode = typeof QualityPartOutCode[keyof typeof QualityPartOutCode];
+
+
+export const QualityPartOutCode = {
+  days_open: 'days_open',
+  reposts: 'reposts',
+  always_open: 'always_open',
+  scam_signs: 'scam_signs',
+  check_signs: 'check_signs',
+  pay: 'pay',
+  place: 'place',
+  poster: 'poster',
+  copies: 'copies',
+  description: 'description',
+} as const;
+
+export interface QualityPartOut {
+  code: QualityPartOutCode;
+  points: number;
+  reason: string;
+}
+
+/**
+ * Rules only, computed on read (CO-ING-06). The score is for ranking, not for showing.
+ */
+export interface JobQualityOut {
+  parts: QualityPartOut[];
+  /**
+     * @minimum 0
+     * @maximum 100
+     */
+  score: number;
+}
+
 export type QualityFlagOutCode = typeof QualityFlagOutCode[keyof typeof QualityFlagOutCode];
 
 
@@ -898,6 +932,7 @@ export interface JobCard {
   passed?: PassedOut | null;
   pay: PayOut | null;
   posted_at: string | null;
+  quality?: JobQualityOut | null;
   quality_flags: QualityFlagOut[];
   requisition?: RequisitionOut | null;
   tax_terms: TaxTermsFact;
@@ -2396,6 +2431,7 @@ export interface JobDetail {
   passed?: PassedOut | null;
   pay: PayOut | null;
   posted_at: string | null;
+  quality?: JobQualityOut | null;
   quality_flags: QualityFlagOut[];
   requisition?: RequisitionOut | null;
   /** Other copies of this opening (other vendors' mail, the company's own posting), newest first, at most 20. Copies join on a requisition id for the end client, a board's proof, or (mail only, match likely) the same title, named end client and duration in months. */
