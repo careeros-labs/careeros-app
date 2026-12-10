@@ -101,6 +101,24 @@ describe("Compare jobs", () => {
     expect(row("Your stage")).toEqual(["Not saved", "Not saved"]);
   });
 
+  it("shows no score for a job that is not open to you", async () => {
+    const closed = {
+      ...acme,
+      fit: { score: 40, label: "low" as const, reasons: [] },
+      open_to_you: { state: "not_open" as const, reason: "Limited.", quote: "US citizens only" },
+    };
+    server.use(
+      http.get("/api/v1/jobs/:id", ({ params }) =>
+        HttpResponse.json(
+          params.id === acme.id ? closed : JOBS.find((job) => job.id === params.id),
+        ),
+      ),
+    );
+    openCompare([acme.id, lakeside.id]);
+    await screen.findAllByRole("columnheader");
+    expect(row("Fit")[0]).toBe("Not open to you: “US citizens only”");
+  });
+
   it("removes a job from the comparison", async () => {
     jobsAnswer();
     openCompare([acme.id, lakeside.id, northwind.id]);

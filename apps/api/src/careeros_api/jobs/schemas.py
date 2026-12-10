@@ -217,6 +217,16 @@ class FitOut(BaseModel):
     reasons: list[FitReason]
 
 
+class OpenToYouOut(BaseModel):
+    """Can YOU take this job, from your saved work status and the posting's own words (the same
+    rules as the fit's eligibility part; general information, never legal advice). Absent when you
+    have not saved a work status."""
+
+    state: Literal["open", "check", "not_open"]
+    reason: str  # plain words
+    quote: str | None  # the posting's sentence behind the reason, when it has one
+
+
 class RequisitionOut(BaseModel):
     """The real opening this posting is a copy of. Copies join only on proof: the same
     requisition id for the same employer, the same link, or the same ATS posting."""
@@ -301,7 +311,8 @@ class JobCard(BaseModel):
     first_seen_at: datetime
     # The last time a read saw the posting still open; None for rows built without it.
     last_checked_at: datetime | None = None
-    fit: FitOut | None
+    fit: FitOut | None  # null when open_to_you is not_open: no score for a job you cannot take
+    open_to_you: OpenToYouOut | None = None  # null when you have not saved a work status
     closed: bool
     my_application: MyApplication | None
     apply_url: str | None
@@ -418,6 +429,11 @@ class JobSearchOut(BaseModel):
         description="With hide_applied, on the first page: matching jobs it hid (you applied, or"
         f" were not selected), counted among the newest {COUNT_CAP:,} (a lower bound when"
         " approx_total is that large). 0 without hide_applied.",
+    )
+    hidden_not_open: int = Field(
+        default=0,
+        description="With hide_not_open: jobs left out because they are not open to your work"
+        f" status, found among the newest {COUNT_CAP:,} matches only (a lower bound). 0 otherwise.",
     )
     hidden_below_floor: int = Field(
         default=0,

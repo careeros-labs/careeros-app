@@ -6,7 +6,7 @@ import { Link } from "react-router";
 import { rememberJob } from "../../lib/recent-jobs";
 import { STAGE_LABELS } from "../../lib/stages";
 
-import { fitText, honestyLine, payLine, seenText } from "./format";
+import { fitText, honestyLine, payLine, seenText, shownFit } from "./format";
 import { FromMailLine } from "./from-mail";
 import { RateEstimate } from "./rate-estimate";
 import { CompanyLine, StatusPills, TaxTags, WatchingChip, placeLine } from "./job-facts";

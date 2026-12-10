@@ -921,6 +921,26 @@ export interface MyApplication {
   stage: MyApplicationStage;
 }
 
+export type OpenToYouOutState = typeof OpenToYouOutState[keyof typeof OpenToYouOutState];
+
+
+export const OpenToYouOutState = {
+  open: 'open',
+  check: 'check',
+  not_open: 'not_open',
+} as const;
+
+/**
+ * Can YOU take this job, from your saved work status and the posting's own words (the same
+ * rules as the fit's eligibility part; general information, never legal advice). Absent when you
+ * have not saved a work status.
+ */
+export interface OpenToYouOut {
+  quote: string | null;
+  reason: string;
+  state: OpenToYouOutState;
+}
+
 export type PassedOutReason = typeof PassedOutReason[keyof typeof PassedOutReason] | null;
 
 
@@ -1092,6 +1112,7 @@ export interface JobCard {
   level: LevelFact;
   locations: string[];
   my_application: MyApplication | null;
+  open_to_you?: OpenToYouOut | null;
   passed?: PassedOut | null;
   pay: PayOut | null;
   posted_at: string | null;
@@ -3118,6 +3139,7 @@ export interface JobDetail {
   level: LevelFact;
   locations: string[];
   my_application: MyApplication | null;
+  open_to_you?: OpenToYouOut | null;
   passed?: PassedOut | null;
   pay: PayOut | null;
   posted_at: string | null;
@@ -3247,6 +3269,8 @@ export interface JobSearchOut {
   hidden_applied?: number;
   /** With min_rate: jobs the other filters keep that min_rate hides because their stated pay is below it, counted among the newest 1,000 jobs that match (a lower bound when approx_total is that large). 0 without min_rate. */
   hidden_below_floor?: number;
+  /** With hide_not_open: jobs left out because they are not open to your work status, found among the newest 1,000 matches only (a lower bound). 0 otherwise. */
+  hidden_not_open?: number;
   items: JobCard[];
   next_cursor: string | null;
 }
@@ -5657,6 +5681,126 @@ export interface StatusOut {
   unemployment?: UnemploymentOut | null;
 }
 
+export type StoryCheckDifferenceField = typeof StoryCheckDifferenceField[keyof typeof StoryCheckDifferenceField];
+
+
+export const StoryCheckDifferenceField = {
+  rate: 'rate',
+  tax_term: 'tax_term',
+  client: 'client',
+  duration: 'duration',
+  start: 'start',
+  availability: 'availability',
+} as const;
+
+/**
+ * differs: two papers disagree; missing: some papers do not say it
+ */
+export type StoryCheckDifferenceLevel = typeof StoryCheckDifferenceLevel[keyof typeof StoryCheckDifferenceLevel];
+
+
+export const StoryCheckDifferenceLevel = {
+  differs: 'differs',
+  missing: 'missing',
+} as const;
+
+export type StoryCheckDifferenceMissingInItem = typeof StoryCheckDifferenceMissingInItem[keyof typeof StoryCheckDifferenceMissingInItem];
+
+
+export const StoryCheckDifferenceMissingInItem = {
+  vendor_mail: 'vendor_mail',
+  rtr: 'rtr',
+  submit_card: 'submit_card',
+  offer: 'offer',
+  contract: 'contract',
+} as const;
+
+export type StoryCheckValueSource = typeof StoryCheckValueSource[keyof typeof StoryCheckValueSource];
+
+
+export const StoryCheckValueSource = {
+  vendor_mail: 'vendor_mail',
+  rtr: 'rtr',
+  submit_card: 'submit_card',
+  offer: 'offer',
+  contract: 'contract',
+} as const;
+
+export interface StoryCheckValue {
+  /** When the mail came, the RTR was signed, ... */
+  at: string | null;
+  /** The paper's own words, unchanged; for a value the person typed into a form, the form field and its value (Rate per hour: 65.00) */
+  quote: string;
+  source: StoryCheckValueSource;
+  /** The value read, written one way: $70/hr, C2C, 6 months */
+  value: string;
+  /** Who sent or holds this paper, when it names one */
+  vendor: string | null;
+}
+
+export interface StoryCheckDifference {
+  /** A rate on papers with different tax terms */
+  different_tax_terms?: boolean;
+  field: StoryCheckDifferenceField;
+  /** differs: two papers disagree; missing: some papers do not say it */
+  level: StoryCheckDifferenceLevel;
+  /** Papers that do not state it */
+  missing_in: StoryCheckDifferenceMissingInItem[];
+  /** Only values a paper really states */
+  values: StoryCheckValue[];
+}
+
+export type StoryCheckOutFieldsComparedItem = typeof StoryCheckOutFieldsComparedItem[keyof typeof StoryCheckOutFieldsComparedItem];
+
+
+export const StoryCheckOutFieldsComparedItem = {
+  rate: 'rate',
+  tax_term: 'tax_term',
+  client: 'client',
+  duration: 'duration',
+  start: 'start',
+  availability: 'availability',
+} as const;
+
+export type StoryCheckOutNotCheckedItem = typeof StoryCheckOutNotCheckedItem[keyof typeof StoryCheckOutNotCheckedItem];
+
+
+export const StoryCheckOutNotCheckedItem = {
+  rate: 'rate',
+  tax_term: 'tax_term',
+  client: 'client',
+  duration: 'duration',
+  start: 'start',
+  availability: 'availability',
+} as const;
+
+export type StoryCheckOutSourcesReadItem = typeof StoryCheckOutSourcesReadItem[keyof typeof StoryCheckOutSourcesReadItem];
+
+
+export const StoryCheckOutSourcesReadItem = {
+  vendor_mail: 'vendor_mail',
+  rtr: 'rtr',
+  submit_card: 'submit_card',
+  offer: 'offer',
+  contract: 'contract',
+} as const;
+
+/**
+ * A warning only, never a block: the person decides.
+ */
+export interface StoryCheckOut {
+  /** No two papers disagree (gaps do not count) */
+  all_consistent: boolean;
+  application_id: string;
+  differences: StoryCheckDifference[];
+  /** Fields stated on two or more papers, so really compared */
+  fields_compared: StoryCheckOutFieldsComparedItem[];
+  /** Fields CareerOS keeps no value for yet, so they are never compared */
+  not_checked: StoryCheckOutNotCheckedItem[];
+  /** Each kind of paper read, once */
+  sources_read: StoryCheckOutSourcesReadItem[];
+}
+
 export interface SupportReplyIn {
   /**
      * @minLength 1
@@ -6519,6 +6663,8 @@ export type SearchJobsParams = {
   hide_ghost?: boolean;
   /** Hide jobs you already applied to */
   hide_applied?: boolean;
+  /** Hide jobs whose posting clearly refuses your work status (open_to_you not_open); needs a saved work status. It only filters within the newest 1,000 matches, so older jobs can still show, and JobSearchOut.hidden_not_open is a lower bound. */
+  hide_not_open?: boolean;
   /** Minimum pay. Hides only jobs whose stated USD pay (its top figure) is below it, compared per hour or per year (2,080 hours a year). A job with no stated pay, another currency or a per-day/week/month figure stays; hidden_below_floor counts the ones hidden. The tax term is not compared: pass the floor you chose. */
   min_rate?: number | string | null;
   /** Whether min_rate is per hour or per year */
@@ -9855,6 +10001,125 @@ export const useCreateInterviewRound = <TError = ErrorOut,
       > => {
       return useMutation(getCreateInterviewRoundMutationOptions(options), queryClient);
     }
+
+export const getGetStoryCheckUrl = (applicationId: string,) => {
+
+
+
+
+  return `/api/v1/applications/${applicationId}/story-check`
+}
+
+/**
+ * Do the vendor's mail, the RTR, the offer and the contract say the same rate, tax term,
+ * end client, length and start? Only stated values; a warning, never a block.
+ * @summary Get Story Check
+ */
+export const getStoryCheck = async (applicationId: string, options?: Parameters<typeof apiFetch>[1]): Promise<StoryCheckOut> => {
+
+  return apiFetch<StoryCheckOut>(getGetStoryCheckUrl(applicationId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetStoryCheckQueryKey = (applicationId: string,) => {
+    return [
+    `/api/v1/applications/${applicationId}/story-check`
+    ] as const;
+    }
+
+
+export const getGetStoryCheckQueryOptions = <TData = Awaited<ReturnType<typeof getStoryCheck>>, TError = ErrorOut | HTTPValidationError>(applicationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStoryCheck>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetStoryCheckQueryKey(applicationId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getStoryCheck>>> = ({ signal }) => getStoryCheck(applicationId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: applicationId !== null && applicationId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getStoryCheck>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetStoryCheckQueryResult = NonNullable<Awaited<ReturnType<typeof getStoryCheck>>>
+export type GetStoryCheckQueryError = ErrorOut | HTTPValidationError
+
+
+/**
+ * Do the vendor's mail, the RTR, the offer and the contract say the same rate, tax term,
+ * end client, length and start? Only stated values; a warning, never a block.
+ * @summary Get Story Check
+ */
+export function useGetStoryCheck<TData = Awaited<ReturnType<typeof getStoryCheck>>, TError = ErrorOut | HTTPValidationError>(
+ applicationId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStoryCheck>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getStoryCheck>>,
+          TError,
+          Awaited<ReturnType<typeof getStoryCheck>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Do the vendor's mail, the RTR, the offer and the contract say the same rate, tax term,
+ * end client, length and start? Only stated values; a warning, never a block.
+ * @summary Get Story Check
+ */
+export function useGetStoryCheck<TData = Awaited<ReturnType<typeof getStoryCheck>>, TError = ErrorOut | HTTPValidationError>(
+ applicationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStoryCheck>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getStoryCheck>>,
+          TError,
+          Awaited<ReturnType<typeof getStoryCheck>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Do the vendor's mail, the RTR, the offer and the contract say the same rate, tax term,
+ * end client, length and start? Only stated values; a warning, never a block.
+ * @summary Get Story Check
+ */
+export function useGetStoryCheck<TData = Awaited<ReturnType<typeof getStoryCheck>>, TError = ErrorOut | HTTPValidationError>(
+ applicationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStoryCheck>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Do the vendor's mail, the RTR, the offer and the contract say the same rate, tax term,
+ * end client, length and start? Only stated values; a warning, never a block.
+ * @summary Get Story Check
+ */
+export function useGetStoryCheck<TData = Awaited<ReturnType<typeof getStoryCheck>>, TError = ErrorOut | HTTPValidationError>(
+ applicationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStoryCheck>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetStoryCheckQueryOptions(applicationId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getGetApplicationTimelineUrl = (applicationId: string,) => {
 

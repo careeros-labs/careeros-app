@@ -10,6 +10,11 @@ export const FIT_LABELS: Record<FitOut["label"], string> = {
   low: "Low",
 };
 
+/** The fit to show: none for a job that is not open to you (its capped Low score stays hidden). */
+export function shownFit(job: Pick<JobCard, "fit" | "open_to_you">): FitOut | null {
+  return job.open_to_you?.state === "not_open" ? null : (job.fit ?? null);
+}
+
 export function fitText(fit: Pick<FitOut, "score" | "label">): string {
   return `${fit.score} · ${FIT_LABELS[fit.label]}`;
 }
