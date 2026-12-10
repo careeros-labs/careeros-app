@@ -123,7 +123,10 @@ export function JobsPage() {
 
   return (
     <>
-      <PageHeader title={jobs.label} purpose={wide ? jobs.purpose : undefined} />
+      {/* A phone already names the page in the bottom bar; the heading stays for screen readers. */}
+      <div className="max-lg:sr-only">
+        <PageHeader title={jobs.label} purpose={jobs.purpose} />
+      </div>
       <div className="flex flex-col gap-3">
         <SearchBar
           label="Search jobs"
@@ -138,7 +141,8 @@ export function JobsPage() {
           floor={myFloor(prefs?.rate_floors ?? [], filters.tax_terms)}
         />
         {wide && extras}
-        <output>{save.isSuccess && "Saved to Applications."}</output>
+        {/* Empty, it gives back the gap above it so it costs no height. */}
+        <output className="empty:-mt-3">{save.isSuccess && "Saved to Applications."}</output>
         {save.isError && (
           <p role="alert" className="text-danger">
             Could not save. Try again.
@@ -146,7 +150,7 @@ export function JobsPage() {
         )}
         <CompareBar />
       </div>
-      <div className={`mt-4 grid gap-6 ${split ? "grid-cols-[420px_minmax(0,1fr)]" : ""}`}>
+      <div className={`mt-2 grid gap-6 lg:mt-4 ${split ? "grid-cols-[420px_minmax(0,1fr)]" : ""}`}>
         <JobResults
           filters={filters}
           onlyNew={onlyNew}

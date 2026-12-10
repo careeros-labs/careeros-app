@@ -190,7 +190,7 @@ export function FilterBar({ filters, onChange, lead = "tax", floor }: FilterBarP
   const floorOn = onFloor(filters, floor);
   const entry = Boolean(filters.level?.length);
   return (
-    <div className="flex flex-col gap-2 py-1">
+    <div className="flex flex-col gap-2 lg:py-1">
       {/* On a phone the quick filters are one row that scrolls sideways; py-1 keeps focus rings. */}
       <fieldset className="flex min-w-0 items-center gap-1.5 overflow-x-auto py-1 *:shrink-0 lg:flex-wrap lg:overflow-visible">
         <legend className="sr-only">Quick filters</legend>

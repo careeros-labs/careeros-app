@@ -376,9 +376,11 @@ describe("New since your last visit", () => {
         expect(more?.contains(screen.getByText(link))).toBe(true);
       }
       expect(more?.contains(screen.getByRole("group", { name: "Quick filters" }))).toBe(false);
-      // Height for the list: "More" shares the count's line, and the purpose line is dropped.
+      // Height for the list: "More" shares the count's line; the title is hidden but still read out.
       expect(screen.getByText(/^About \d+ jobs$/).parentElement?.contains(more!)).toBe(true);
-      expect(screen.queryByText("Find jobs that fit you and save the good ones.")).toBeNull();
+      expect(
+        screen.getByRole("heading", { level: 1, name: "Jobs" }).closest(".max-lg\\:sr-only"),
+      ).toBeTruthy();
     } finally {
       window.matchMedia = real;
     }
