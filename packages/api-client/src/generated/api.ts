@@ -2738,6 +2738,8 @@ export interface MailStatusOut {
 }
 
 export interface MatchIn {
+  /** The job this form is for: "How did you hear" is then answered from its source */
+  job_id?: string | null;
   /**
      * @minItems 1
      * @maxItems 200
@@ -3024,6 +3026,32 @@ export const Period = {
   NUMBER_30: 30,
   NUMBER_90: 90,
 } as const;
+
+export type PinInOn = typeof PinInOn[keyof typeof PinInOn];
+
+
+export const PinInOn = {
+  company: 'company',
+  end_client: 'end_client',
+} as const;
+
+export interface PinIn {
+  on: PinInOn;
+}
+
+export type PinOutOn = typeof PinOutOn[keyof typeof PinOutOn];
+
+
+export const PinOutOn = {
+  company: 'company',
+  end_client: 'end_client',
+} as const;
+
+export interface PinOut {
+  document_id: string;
+  name: string;
+  on: PinOutOn;
+}
 
 /**
  * A whole split: every channel once, whole percents from 0 to 100 that add up to 100.
@@ -4716,6 +4744,41 @@ export interface VendorPatch {
   notes?: string | null;
 }
 
+export type VersionOutPinnedForItem = typeof VersionOutPinnedForItem[keyof typeof VersionOutPinnedForItem];
+
+
+export const VersionOutPinnedForItem = {
+  company: 'company',
+  end_client: 'end_client',
+} as const;
+
+export type VersionOutStatus = typeof VersionOutStatus[keyof typeof VersionOutStatus];
+
+
+export const VersionOutStatus = {
+  approved: 'approved',
+  sent: 'sent',
+} as const;
+
+/**
+ * An approved tailored resume: the copy that can be downloaded, sent and pinned.
+ */
+export interface VersionOut {
+  approved_at: string;
+  company: string | null;
+  document_id: string;
+  end_client: string | null;
+  job_id: string;
+  job_title: string;
+  pinned_for: VersionOutPinnedForItem[];
+  status: VersionOutStatus;
+}
+
+export interface VersionListOut {
+  items: VersionOut[];
+  next_cursor: string | null;
+}
+
 export type WhatIfChangeKey = typeof WhatIfChangeKey[keyof typeof WhatIfChangeKey];
 
 
@@ -4942,6 +5005,15 @@ export type GetCounterDraftParams = {
 export type ListRemindersParams = {
   /** Default: 60 days from today */
   before?: string | null;
+};
+
+export type ListResumeVersionsParams = {
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number;
+  cursor?: string | null;
 };
 
 export type GetInterviewPrepParams = {
@@ -8921,6 +8993,277 @@ export const useUpdateDocumentChange = <TError = ErrorOut,
       return useMutation(getUpdateDocumentChangeMutationOptions(options), queryClient);
     }
 
+export const getDownloadDocumentDocxUrl = (documentId: string,) => {
+
+
+
+
+  return `/api/v1/documents/${documentId}/docx`
+}
+
+/**
+ * 409 while the document is still a draft.
+ * @summary Download Document Docx
+ */
+export const downloadDocumentDocx = async (documentId: string, options?: Parameters<typeof apiFetch>[1]): Promise<Blob> => {
+
+  return apiFetch<Blob>(getDownloadDocumentDocxUrl(documentId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getDownloadDocumentDocxQueryKey = (documentId: string,) => {
+    return [
+    `/api/v1/documents/${documentId}/docx`
+    ] as const;
+    }
+
+
+export const getDownloadDocumentDocxQueryOptions = <TData = Awaited<ReturnType<typeof downloadDocumentDocx>>, TError = ErrorOut>(documentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadDocumentDocx>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getDownloadDocumentDocxQueryKey(documentId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof downloadDocumentDocx>>> = ({ signal }) => downloadDocumentDocx(documentId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: documentId !== null && documentId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof downloadDocumentDocx>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type DownloadDocumentDocxQueryResult = NonNullable<Awaited<ReturnType<typeof downloadDocumentDocx>>>
+export type DownloadDocumentDocxQueryError = ErrorOut
+
+
+/**
+ * 409 while the document is still a draft.
+ * @summary Download Document Docx
+ */
+export function useDownloadDocumentDocx<TData = Awaited<ReturnType<typeof downloadDocumentDocx>>, TError = ErrorOut>(
+ documentId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadDocumentDocx>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof downloadDocumentDocx>>,
+          TError,
+          Awaited<ReturnType<typeof downloadDocumentDocx>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * 409 while the document is still a draft.
+ * @summary Download Document Docx
+ */
+export function useDownloadDocumentDocx<TData = Awaited<ReturnType<typeof downloadDocumentDocx>>, TError = ErrorOut>(
+ documentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadDocumentDocx>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof downloadDocumentDocx>>,
+          TError,
+          Awaited<ReturnType<typeof downloadDocumentDocx>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * 409 while the document is still a draft.
+ * @summary Download Document Docx
+ */
+export function useDownloadDocumentDocx<TData = Awaited<ReturnType<typeof downloadDocumentDocx>>, TError = ErrorOut>(
+ documentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadDocumentDocx>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * 409 while the document is still a draft.
+ * @summary Download Document Docx
+ */
+export function useDownloadDocumentDocx<TData = Awaited<ReturnType<typeof downloadDocumentDocx>>, TError = ErrorOut>(
+ documentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadDocumentDocx>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getDownloadDocumentDocxQueryOptions(documentId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getPinResumeVersionUrl = (documentId: string,) => {
+
+
+
+
+  return `/api/v1/documents/${documentId}/pin`
+}
+
+/**
+ * Use this version for its company (or end client) from now on; it replaces an older pin.
+ * 409 for a draft, a cover letter, or a posting that names no end client.
+ * @summary Pin Resume Version
+ */
+export const pinResumeVersion = async (documentId: string,
+    pinIn: PinIn, options?: Parameters<typeof apiFetch>[1]): Promise<PinOut> => {
+
+  return apiFetch<PinOut>(getPinResumeVersionUrl(documentId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(pinIn)
+  }
+);}
+
+
+
+
+
+export const getPinResumeVersionMutationKey = () => ['pinResumeVersion'] as const;
+
+export const getPinResumeVersionMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof pinResumeVersion>>, TError,PinResumeVersionMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof pinResumeVersion>>, TError,PinResumeVersionMutationVariables, TContext> => {
+
+const mutationKey = getPinResumeVersionMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof pinResumeVersion>>, PinResumeVersionMutationVariables> = (props) => {
+          const {documentId,data} = props ?? {};
+
+          return  pinResumeVersion(documentId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PinResumeVersionMutationResult = NonNullable<Awaited<ReturnType<typeof pinResumeVersion>>>
+    export type PinResumeVersionMutationBody = PinIn
+    export type PinResumeVersionMutationError = ErrorOut
+    export type PinResumeVersionMutationVariables = {documentId: string;data: PinIn}
+
+    /**
+ * Use this version for its company (or end client) from now on; it replaces an older pin.
+ * 409 for a draft, a cover letter, or a posting that names no end client.
+ * @summary Pin Resume Version
+ */
+export const usePinResumeVersion = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof pinResumeVersion>>, TError,PinResumeVersionMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof pinResumeVersion>>,
+        TError,
+        PinResumeVersionMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPinResumeVersionMutationOptions(options), queryClient);
+    }
+
+export const getUnpinResumeVersionUrl = (documentId: string,
+    on: 'company' | 'end_client',) => {
+
+
+
+
+  return `/api/v1/documents/${documentId}/pin/${on}`
+}
+
+/**
+ * 204 also when it was not pinned for that.
+ * @summary Unpin Resume Version
+ */
+export const unpinResumeVersion = async (documentId: string,
+    on: 'company' | 'end_client', options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getUnpinResumeVersionUrl(documentId,on),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getUnpinResumeVersionMutationKey = () => ['unpinResumeVersion'] as const;
+
+export const getUnpinResumeVersionMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unpinResumeVersion>>, TError,UnpinResumeVersionMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof unpinResumeVersion>>, TError,UnpinResumeVersionMutationVariables, TContext> => {
+
+const mutationKey = getUnpinResumeVersionMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof unpinResumeVersion>>, UnpinResumeVersionMutationVariables> = (props) => {
+          const {documentId,on} = props ?? {};
+
+          return  unpinResumeVersion(documentId,on,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UnpinResumeVersionMutationResult = NonNullable<Awaited<ReturnType<typeof unpinResumeVersion>>>
+
+    export type UnpinResumeVersionMutationError = ErrorOut
+    export type UnpinResumeVersionMutationVariables = {documentId: string;on: 'company' | 'end_client'}
+
+    /**
+ * 204 also when it was not pinned for that.
+ * @summary Unpin Resume Version
+ */
+export const useUnpinResumeVersion = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unpinResumeVersion>>, TError,UnpinResumeVersionMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof unpinResumeVersion>>,
+        TError,
+        UnpinResumeVersionMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUnpinResumeVersionMutationOptions(options), queryClient);
+    }
+
 export const getListEventsUrl = () => {
 
 
@@ -12520,6 +12863,120 @@ export const usePassJob = <TError = ErrorOut,
       > => {
       return useMutation(getPassJobMutationOptions(options), queryClient);
     }
+
+export const getListJobResumePinsUrl = (jobId: string,) => {
+
+
+
+
+  return `/api/v1/jobs/${jobId}/resume-pins`
+}
+
+/**
+ * Your pinned versions for this job's company and end client (at most one each).
+ * @summary List Job Resume Pins
+ */
+export const listJobResumePins = async (jobId: string, options?: Parameters<typeof apiFetch>[1]): Promise<PinOut[]> => {
+
+  return apiFetch<PinOut[]>(getListJobResumePinsUrl(jobId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListJobResumePinsQueryKey = (jobId: string,) => {
+    return [
+    `/api/v1/jobs/${jobId}/resume-pins`
+    ] as const;
+    }
+
+
+export const getListJobResumePinsQueryOptions = <TData = Awaited<ReturnType<typeof listJobResumePins>>, TError = ErrorOut>(jobId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listJobResumePins>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListJobResumePinsQueryKey(jobId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listJobResumePins>>> = ({ signal }) => listJobResumePins(jobId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: jobId !== null && jobId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listJobResumePins>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListJobResumePinsQueryResult = NonNullable<Awaited<ReturnType<typeof listJobResumePins>>>
+export type ListJobResumePinsQueryError = ErrorOut
+
+
+/**
+ * Your pinned versions for this job's company and end client (at most one each).
+ * @summary List Job Resume Pins
+ */
+export function useListJobResumePins<TData = Awaited<ReturnType<typeof listJobResumePins>>, TError = ErrorOut>(
+ jobId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listJobResumePins>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listJobResumePins>>,
+          TError,
+          Awaited<ReturnType<typeof listJobResumePins>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Your pinned versions for this job's company and end client (at most one each).
+ * @summary List Job Resume Pins
+ */
+export function useListJobResumePins<TData = Awaited<ReturnType<typeof listJobResumePins>>, TError = ErrorOut>(
+ jobId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listJobResumePins>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listJobResumePins>>,
+          TError,
+          Awaited<ReturnType<typeof listJobResumePins>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Your pinned versions for this job's company and end client (at most one each).
+ * @summary List Job Resume Pins
+ */
+export function useListJobResumePins<TData = Awaited<ReturnType<typeof listJobResumePins>>, TError = ErrorOut>(
+ jobId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listJobResumePins>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Your pinned versions for this job's company and end client (at most one each).
+ * @summary List Job Resume Pins
+ */
+export function useListJobResumePins<TData = Awaited<ReturnType<typeof listJobResumePins>>, TError = ErrorOut>(
+ jobId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listJobResumePins>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListJobResumePinsQueryOptions(jobId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getTailorResumeUrl = (jobId: string,) => {
 
@@ -18820,6 +19277,127 @@ export function useListReminders<TData = Awaited<ReturnType<typeof listReminders
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getListRemindersQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListResumeVersionsUrl = (params?: ListResumeVersionsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/resume-versions?${stringifiedParams}` : `/api/v1/resume-versions`
+}
+
+/**
+ * Your approved tailored resumes, the newest approval first, with what each is pinned for.
+ * @summary List Resume Versions
+ */
+export const listResumeVersions = async (params?: ListResumeVersionsParams, options?: Parameters<typeof apiFetch>[1]): Promise<VersionListOut> => {
+
+  return apiFetch<VersionListOut>(getListResumeVersionsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListResumeVersionsQueryKey = (params?: ListResumeVersionsParams,) => {
+    return [
+    `/api/v1/resume-versions`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListResumeVersionsQueryOptions = <TData = Awaited<ReturnType<typeof listResumeVersions>>, TError = ErrorOut>(params?: ListResumeVersionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listResumeVersions>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListResumeVersionsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listResumeVersions>>> = ({ signal }) => listResumeVersions(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listResumeVersions>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListResumeVersionsQueryResult = NonNullable<Awaited<ReturnType<typeof listResumeVersions>>>
+export type ListResumeVersionsQueryError = ErrorOut
+
+
+/**
+ * Your approved tailored resumes, the newest approval first, with what each is pinned for.
+ * @summary List Resume Versions
+ */
+export function useListResumeVersions<TData = Awaited<ReturnType<typeof listResumeVersions>>, TError = ErrorOut>(
+ params: undefined |  ListResumeVersionsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listResumeVersions>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listResumeVersions>>,
+          TError,
+          Awaited<ReturnType<typeof listResumeVersions>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Your approved tailored resumes, the newest approval first, with what each is pinned for.
+ * @summary List Resume Versions
+ */
+export function useListResumeVersions<TData = Awaited<ReturnType<typeof listResumeVersions>>, TError = ErrorOut>(
+ params?: ListResumeVersionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listResumeVersions>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listResumeVersions>>,
+          TError,
+          Awaited<ReturnType<typeof listResumeVersions>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Your approved tailored resumes, the newest approval first, with what each is pinned for.
+ * @summary List Resume Versions
+ */
+export function useListResumeVersions<TData = Awaited<ReturnType<typeof listResumeVersions>>, TError = ErrorOut>(
+ params?: ListResumeVersionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listResumeVersions>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Your approved tailored resumes, the newest approval first, with what each is pinned for.
+ * @summary List Resume Versions
+ */
+export function useListResumeVersions<TData = Awaited<ReturnType<typeof listResumeVersions>>, TError = ErrorOut>(
+ params?: ListResumeVersionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listResumeVersions>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListResumeVersionsQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

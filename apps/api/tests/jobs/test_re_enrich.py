@@ -11,7 +11,7 @@ import psycopg
 import pytest
 from psycopg_pool import AsyncConnectionPool
 
-from careeros_api.jobs import re_enrich
+from careeros_api.jobs import re_enrich, repo
 from careeros_api.jobs.facts import RULES_VERSION
 from careeros_api.jobs.schemas import Pay, RawJob
 from careeros_api.platform.db import scoped_tx
@@ -195,3 +195,26 @@ async def test_co_ing_05_two_runs_at_once_write_each_job_once(
             group.start_soon(one)
     assert sum(written) == stale
     assert stale_public(admin_db) == 0
+
+
+async def test_co_ing_05_a_run_that_saw_old_facts_writes_nothing_again(
+    ingest_pool: AsyncConnectionPool, admin_db: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The two-runs race, made repeatable: run B's query snapshot was taken before run A
+    committed, so B still sees A's jobs as stale. Here B's query is made to see every job as
+    stale; the write itself must then change nothing and count nothing."""
+    board = await new_board(ingest_pool)
+    await save(ingest_pool, board, [senior(str(n)) for n in range(3)], T0)
+    make_old(admin_db, board[2])
+    await re_enrich.batch(ingest_pool, 100_000)  # run A: every public job is current now
+    assert stale_public(admin_db) == 0
+    before = facts_of(admin_db, board[2])
+    old_view = repo._STALE.replace(
+        "AND (f.job_id IS NULL OR f.rules_version <> %s OR f.schema_version <> %s)",
+        "AND %s::text IS NOT NULL AND %s::text IS NOT NULL",
+    )
+    assert old_view != repo._STALE  # the query text this test relies on is still there
+    monkeypatch.setattr(repo, "_STALE", old_view)
+    written = await re_enrich.batch(ingest_pool, 100_000)  # run B with its old view
+    assert written == 0
+    assert facts_of(admin_db, board[2]) == before  # not rewritten: enriched_at is unchanged
