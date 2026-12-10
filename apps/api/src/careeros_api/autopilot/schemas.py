@@ -125,3 +125,25 @@ class RunReviewOut(BaseModel):
     resume: ReviewResumeOut | None = Field(description="null: no resume uploaded yet")
     answers: list[ReviewAnswerOut]
     if_ignored: str = Field(description="What happens if you do nothing")
+
+
+class AutopilotTaskEvidenceOut(BaseModel):
+    task: Literal["apply"]
+    submitted: int = Field(description="Runs you marked submitted")
+    clean: int = Field(
+        description="Submitted, no skip of it undone, and none of its review answers saved"
+        " between prepare and submit"
+    )
+    edited: int = Field(description="Submitted after you saved one of its review answers")
+    undone: int = Field(description="Runs whose skip you undid")
+    clean_in_a_row: int = Field(description="Clean runs since the last edit or undo")
+    needed: int = Field(description="Clean runs in a row a promotion would need (CO-AUTO-03)")
+    text: str = Field(description='e.g. "12 of 30 clean in a row · 1 edited · 0 undone"')
+    would_drop: str | None = Field(
+        description="Why the task would drop a level (CO-AUTO-04); shown only, never applied"
+    )
+
+
+class AutopilotEvidenceOut(BaseModel):
+    tasks: list[AutopilotTaskEvidenceOut]
+    note: str

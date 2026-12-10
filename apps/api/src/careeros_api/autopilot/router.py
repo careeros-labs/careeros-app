@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, Header, Query, Request, Response
 
 from careeros_api.autopilot import service
 from careeros_api.autopilot.schemas import (
+    AutopilotEvidenceOut,
     AutopilotSettingsIn,
     AutopilotSettingsOut,
     PauseIn,
@@ -131,3 +132,12 @@ async def undo_skip(
     )
     response.headers["ETag"] = f'"{changed.version}"'
     return changed
+
+
+@router.get("/evidence", operation_id="getAutopilotEvidence")
+async def evidence(request: Request, who: Reader) -> AutopilotEvidenceOut:
+    """Read-only evidence for the apply task (CO-AUTO-03/04): runs you submitted, how many were
+    clean (no skip of it undone, none of its review answers saved between prepare and submit),
+    edited or undone, clean runs in a row toward 30, and why the task would drop a level. Nothing
+    here changes what autopilot may do: nothing moves above L1 until the owner decides."""
+    return await service.evidence(request.app.state.pool, who)
