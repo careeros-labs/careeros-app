@@ -15,6 +15,7 @@ import { LoadError } from "../../lib/load-error";
 import { PageHeader } from "../../shell/page-header";
 import { serverReason } from "../../lib/server-reason";
 import { CaseStudies } from "./case-studies";
+import { Interview } from "./interview";
 
 const box = "rounded-2xl border border-line-strong bg-surface p-2";
 
@@ -44,6 +45,7 @@ function Story({ item }: { item: EvidenceOut }) {
           item.where,
           item.skills?.length ? item.skills.join(", ") : null,
           item.source_line ? `resume line ${item.source_line}` : null,
+          item.from_interview ? "from the interview" : null,
         ]
           .filter(Boolean)
           .join(" · ")}
@@ -245,6 +247,7 @@ export function EvidencePage() {
             </ul>
           )}
         </section>
+        <Interview />
         <AddStory />
         <CaseStudies stories={stories} />
       </>

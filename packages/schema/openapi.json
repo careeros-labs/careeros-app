@@ -2757,6 +2757,95 @@
         "title": "EvidenceIn",
         "type": "object"
       },
+      "EvidenceInterviewIn": {
+        "additionalProperties": false,
+        "description": "CO-EVD-04: three required answers and two optional ones, about one skill.",
+        "properties": {
+          "built": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Built",
+            "type": "string"
+          },
+          "challenge": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Challenge"
+          },
+          "collaboration": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Collaboration"
+          },
+          "result": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Result",
+            "type": "string"
+          },
+          "skill": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Skill",
+            "type": "string"
+          },
+          "tools_how": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Tools How",
+            "type": "string"
+          }
+        },
+        "required": [
+          "skill",
+          "built",
+          "tools_how",
+          "result"
+        ],
+        "title": "EvidenceInterviewIn",
+        "type": "object"
+      },
+      "EvidenceInterviewOut": {
+        "properties": {
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/Question"
+            },
+            "title": "Questions",
+            "type": "array"
+          },
+          "skills": {
+            "description": "At most 5, most needed first",
+            "items": {
+              "$ref": "#/components/schemas/SkillToProve"
+            },
+            "title": "Skills",
+            "type": "array"
+          }
+        },
+        "required": [
+          "skills",
+          "questions"
+        ],
+        "title": "EvidenceInterviewOut",
+        "type": "object"
+      },
       "EvidenceListOut": {
         "properties": {
           "drafts": {
@@ -2847,6 +2936,12 @@
             "format": "date-time",
             "title": "Created At",
             "type": "string"
+          },
+          "from_interview": {
+            "default": false,
+            "description": "Typed as answers to the guided interview (origin typed)",
+            "title": "From Interview",
+            "type": "boolean"
           },
           "id": {
             "format": "uuid",
@@ -7798,6 +7893,36 @@
         "title": "QualityFlagOut",
         "type": "object"
       },
+      "Question": {
+        "properties": {
+          "key": {
+            "enum": [
+              "built",
+              "tools_how",
+              "result",
+              "collaboration",
+              "challenge"
+            ],
+            "title": "Key",
+            "type": "string"
+          },
+          "required": {
+            "title": "Required",
+            "type": "boolean"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "text",
+          "required"
+        ],
+        "title": "Question",
+        "type": "object"
+      },
       "Rate": {
         "description": "numerator of denominator, shown by one small-number rule: under 5 only \"x of n\"; 5 to 29\n\"x of n\" with the 95% Wilson range; 30 or more the percent with the range. rate is null below\n30 (enough_data false); the range is null below 5. maturity is final once every counted\napplication is old enough for most answers to have come (30 days; offers 60).",
         "properties": {
@@ -10176,6 +10301,35 @@
           "level"
         ],
         "title": "SkillProof",
+        "type": "object"
+      },
+      "SkillToProve": {
+        "properties": {
+          "jobs": {
+            "description": "Matching jobs of the last 30 days that name it",
+            "title": "Jobs",
+            "type": "integer"
+          },
+          "level": {
+            "enum": [
+              "proven",
+              "mentioned",
+              "none"
+            ],
+            "title": "Level",
+            "type": "string"
+          },
+          "skill": {
+            "title": "Skill",
+            "type": "string"
+          }
+        },
+        "required": [
+          "skill",
+          "jobs",
+          "level"
+        ],
+        "title": "SkillToProve",
         "type": "object"
       },
       "Source": {
@@ -16573,6 +16727,194 @@
           }
         },
         "summary": "Import From Resume",
+        "tags": [
+          "evidence"
+        ]
+      }
+    },
+    "/api/v1/evidence/interview": {
+      "get": {
+        "description": "CO-EVD-04: up to 5 skills your matching jobs need that no confirmed story proves yet, and\nthe questions (3 required, 2 optional).",
+        "operationId": "getEvidenceInterview",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvidenceInterviewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Interview",
+        "tags": [
+          "evidence"
+        ]
+      },
+      "post": {
+        "description": "Your answers become a DRAFT story about that skill; it counts once you confirm it.",
+        "operationId": "answerEvidenceInterview",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EvidenceInterviewIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvidenceOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Answer Interview",
         "tags": [
           "evidence"
         ]

@@ -966,6 +966,73 @@ export interface EvidenceIn {
   where?: string | null;
 }
 
+/**
+ * CO-EVD-04: three required answers and two optional ones, about one skill.
+ */
+export interface EvidenceInterviewIn {
+  /**
+     * @minLength 1
+     * @maxLength 2000
+     */
+  built: string;
+  challenge?: string | null;
+  collaboration?: string | null;
+  /**
+     * @minLength 1
+     * @maxLength 2000
+     */
+  result: string;
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  skill: string;
+  /**
+     * @minLength 1
+     * @maxLength 2000
+     */
+  tools_how: string;
+}
+
+export type QuestionKey = typeof QuestionKey[keyof typeof QuestionKey];
+
+
+export const QuestionKey = {
+  built: 'built',
+  tools_how: 'tools_how',
+  result: 'result',
+  collaboration: 'collaboration',
+  challenge: 'challenge',
+} as const;
+
+export interface Question {
+  key: QuestionKey;
+  required: boolean;
+  text: string;
+}
+
+export type SkillToProveLevel = typeof SkillToProveLevel[keyof typeof SkillToProveLevel];
+
+
+export const SkillToProveLevel = {
+  proven: 'proven',
+  mentioned: 'mentioned',
+  none: 'none',
+} as const;
+
+export interface SkillToProve {
+  /** Matching jobs of the last 30 days that name it */
+  jobs: number;
+  level: SkillToProveLevel;
+  skill: string;
+}
+
+export interface EvidenceInterviewOut {
+  questions: Question[];
+  /** At most 5, most needed first */
+  skills: SkillToProve[];
+}
+
 export type EvidenceOutOrigin = typeof EvidenceOutOrigin[keyof typeof EvidenceOutOrigin];
 
 
@@ -980,6 +1047,8 @@ export interface EvidenceOut {
   challenge?: string | null;
   collaboration?: string | null;
   created_at: string;
+  /** Typed as answers to the guided interview (origin typed) */
+  from_interview?: boolean;
   id: string;
   /** @maxItems 10 */
   metrics?: Metric[];
@@ -8100,6 +8169,201 @@ export const useImportEvidenceFromResume = <TError = ErrorOut,
         TContext
       > => {
       return useMutation(getImportEvidenceFromResumeMutationOptions(options), queryClient);
+    }
+
+export const getGetEvidenceInterviewUrl = () => {
+
+
+
+
+  return `/api/v1/evidence/interview`
+}
+
+/**
+ * CO-EVD-04: up to 5 skills your matching jobs need that no confirmed story proves yet, and
+ * the questions (3 required, 2 optional).
+ * @summary Get Interview
+ */
+export const getEvidenceInterview = async ( options?: Parameters<typeof apiFetch>[1]): Promise<EvidenceInterviewOut> => {
+
+  return apiFetch<EvidenceInterviewOut>(getGetEvidenceInterviewUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetEvidenceInterviewQueryKey = () => {
+    return [
+    `/api/v1/evidence/interview`
+    ] as const;
+    }
+
+
+export const getGetEvidenceInterviewQueryOptions = <TData = Awaited<ReturnType<typeof getEvidenceInterview>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEvidenceInterview>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetEvidenceInterviewQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getEvidenceInterview>>> = ({ signal }) => getEvidenceInterview({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getEvidenceInterview>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetEvidenceInterviewQueryResult = NonNullable<Awaited<ReturnType<typeof getEvidenceInterview>>>
+export type GetEvidenceInterviewQueryError = ErrorOut
+
+
+/**
+ * CO-EVD-04: up to 5 skills your matching jobs need that no confirmed story proves yet, and
+ * the questions (3 required, 2 optional).
+ * @summary Get Interview
+ */
+export function useGetEvidenceInterview<TData = Awaited<ReturnType<typeof getEvidenceInterview>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEvidenceInterview>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getEvidenceInterview>>,
+          TError,
+          Awaited<ReturnType<typeof getEvidenceInterview>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * CO-EVD-04: up to 5 skills your matching jobs need that no confirmed story proves yet, and
+ * the questions (3 required, 2 optional).
+ * @summary Get Interview
+ */
+export function useGetEvidenceInterview<TData = Awaited<ReturnType<typeof getEvidenceInterview>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEvidenceInterview>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getEvidenceInterview>>,
+          TError,
+          Awaited<ReturnType<typeof getEvidenceInterview>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * CO-EVD-04: up to 5 skills your matching jobs need that no confirmed story proves yet, and
+ * the questions (3 required, 2 optional).
+ * @summary Get Interview
+ */
+export function useGetEvidenceInterview<TData = Awaited<ReturnType<typeof getEvidenceInterview>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEvidenceInterview>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * CO-EVD-04: up to 5 skills your matching jobs need that no confirmed story proves yet, and
+ * the questions (3 required, 2 optional).
+ * @summary Get Interview
+ */
+export function useGetEvidenceInterview<TData = Awaited<ReturnType<typeof getEvidenceInterview>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEvidenceInterview>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetEvidenceInterviewQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getAnswerEvidenceInterviewUrl = () => {
+
+
+
+
+  return `/api/v1/evidence/interview`
+}
+
+/**
+ * Your answers become a DRAFT story about that skill; it counts once you confirm it.
+ * @summary Answer Interview
+ */
+export const answerEvidenceInterview = async (evidenceInterviewIn: EvidenceInterviewIn, options?: Parameters<typeof apiFetch>[1]): Promise<EvidenceOut> => {
+
+  return apiFetch<EvidenceOut>(getAnswerEvidenceInterviewUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(evidenceInterviewIn)
+  }
+);}
+
+
+
+
+
+export const getAnswerEvidenceInterviewMutationKey = () => ['answerEvidenceInterview'] as const;
+
+export const getAnswerEvidenceInterviewMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof answerEvidenceInterview>>, TError,AnswerEvidenceInterviewMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof answerEvidenceInterview>>, TError,AnswerEvidenceInterviewMutationVariables, TContext> => {
+
+const mutationKey = getAnswerEvidenceInterviewMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof answerEvidenceInterview>>, AnswerEvidenceInterviewMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  answerEvidenceInterview(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AnswerEvidenceInterviewMutationResult = NonNullable<Awaited<ReturnType<typeof answerEvidenceInterview>>>
+    export type AnswerEvidenceInterviewMutationBody = EvidenceInterviewIn
+    export type AnswerEvidenceInterviewMutationError = ErrorOut
+    export type AnswerEvidenceInterviewMutationVariables = {data: EvidenceInterviewIn}
+
+    /**
+ * Your answers become a DRAFT story about that skill; it counts once you confirm it.
+ * @summary Answer Interview
+ */
+export const useAnswerEvidenceInterview = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof answerEvidenceInterview>>, TError,AnswerEvidenceInterviewMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof answerEvidenceInterview>>,
+        TError,
+        AnswerEvidenceInterviewMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAnswerEvidenceInterviewMutationOptions(options), queryClient);
     }
 
 export const getDeleteEvidenceUrl = (evidenceId: string,) => {
