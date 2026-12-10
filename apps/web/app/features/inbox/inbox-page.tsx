@@ -16,7 +16,7 @@ import { MailView } from "./mail-view";
 
 const inbox = placeById("inbox");
 // shortcut: shows the newest 100 job mails only; add "Show older" with next_cursor when people
-// keep more than that (mail is kept 90 days).
+// keep more than that (kept mail stays until the person deletes it).
 const SHOWN = 100;
 
 function NotConnected({ canConnect }: { canConnect: boolean }) {
