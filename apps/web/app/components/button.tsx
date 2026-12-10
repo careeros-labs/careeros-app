@@ -25,7 +25,7 @@ export function PrimaryButton(props: ButtonProps) {
   return (
     <button
       {...waiting(props)}
-      className={`${pill} bg-primary text-primary-ink enabled:hover:not-aria-disabled:opacity-90`}
+      className={`${pill} btn-main enabled:hover:not-aria-disabled:opacity-90`}
     />
   );
 }
@@ -34,7 +34,7 @@ export function SecondaryButton(props: ButtonProps) {
   return (
     <button
       {...waiting(props)}
-      className={`${pill} border border-line-strong text-ink enabled:hover:not-aria-disabled:bg-soft`}
+      className={`${pill} border border-secondary-border bg-secondary-bg font-semibold text-secondary-fg enabled:hover:not-aria-disabled:bg-soft`}
     />
   );
 }

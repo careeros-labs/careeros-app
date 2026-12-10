@@ -149,7 +149,7 @@ function ConflictNotice({
         if (el && !el.open) el.showModal();
       }}
       onClose={onClose}
-      className="mx-auto mt-[12vh] w-[min(32rem,calc(100%-2rem))] rounded-card border border-line bg-surface p-0 text-ink backdrop:bg-ink/40"
+      className="mx-auto mt-[12vh] w-[min(32rem,calc(100%-2rem))] rounded-card border border-line bg-surface p-0 text-ink backdrop:bg-soft/80"
     >
       <div className="flex flex-col gap-3 p-5">
         <h2 id={`${id}-title`} className="text-h2 font-semibold">
