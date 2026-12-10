@@ -147,6 +147,7 @@ async def test_co_trk_02_on_a_receipt_in_a_linked_thread_moves_saved_to_applied(
     ingest_pool: AsyncConnectionPool,
     connected: Person,  # noqa: F811
     gmail: FakeGmail,  # noqa: F811
+    admin_db: str,
     auto_off_after: None,
 ) -> None:
     name = company()
@@ -159,6 +160,48 @@ async def test_co_trk_02_on_a_receipt_in_a_linked_thread_moves_saved_to_applied(
         await run_sync(app_pool, gmail, connected)
 
         assert stage(client, app)["stage"] == "applied"
+    with psycopg.connect(admin_db) as conn:
+        copies = conn.execute(
+            "SELECT count(*) FROM application_receipts WHERE application_id = %s"
+            " AND kind = 'posting' AND automatic",
+            (app["id"],),
+        ).fetchone()
+        applied = conn.execute(
+            "SELECT count(*) FROM action_events WHERE application_id = %s AND type = 'app.applied'",
+            (app["id"],),
+        ).fetchone()
+    assert (copies, applied) == ((1,), (1,))  # as a move to applied by hand
+
+
+async def test_co_trk_07_an_open_interview_suggestion_stops_a_rejection_moving_on_its_own(
+    app_pool: AsyncConnectionPool,
+    ingest_pool: AsyncConnectionPool,
+    connected: Person,  # noqa: F811
+    gmail: FakeGmail,  # noqa: F811
+    auto_off_after: None,
+) -> None:
+    name = company()
+    with signed_in_client("ravi@example.com") as client:
+        turn_on(client)
+        app = apply_to(client, await posting(ingest_pool, "Platform Engineer", name))
+        # The invite starts the thread and links by words only, so its move is asked.
+        gmail.add(
+            mail(
+                f"{name} <{LEVER}>",
+                "Interview invitation",
+                f"Thanks for applying to the Platform Engineer role at {name}."
+                " We would like to invite you to an interview.",
+                10,
+            ),
+            thread="t-asked",
+        )
+        gmail.add(rejection(name), thread="t-asked")
+
+        await run_sync(app_pool, gmail, connected)
+
+        asked = sorted(s["proposed_stage"] for m in inbox(client) for s in m["suggestions"])
+        assert stage(client, app)["stage"] == "saved"
+    assert asked == ["interview", "rejected"]
 
 
 async def test_co_trk_07_never_backwards_and_a_rejection_after_an_interview_asks(

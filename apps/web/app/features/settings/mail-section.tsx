@@ -155,11 +155,11 @@ export function MailSection() {
               onChange={(value) => pause.mutate({ data: { auto_move: value } })}
             />
             <p className="text-small text-muted">
-              Off by default. When on, CareerOS moves an application forward by itself only when it
-              is sure: the mail is in a conversation already linked to that application, its sender
-              has no warnings, and it says “thank you for applying”, invites you to an interview,
-              makes an offer, or says no before any interview. Each move shows why and has an Undo
-              for 30 days. Everything else stays a suggestion in your Inbox.
+              Moves only sure, forward steps; you can Undo for 30 days. Off by default. When on,
+              CareerOS moves an application by itself only when the mail is in a conversation
+              already linked to it, its sender has no warnings, nothing else is waiting for you on
+              it, and it says “thank you for applying”, invites you to an interview, makes an offer,
+              or says no before any interview. Everything else stays a suggestion in your Inbox.
             </p>
             {pause.isError && (
               <p role="alert" className="text-danger">

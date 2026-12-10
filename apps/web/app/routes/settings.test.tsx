@@ -377,7 +377,9 @@ describe("Mail", () => {
       name: "Move stages automatically when sure",
     });
     expect((auto as HTMLInputElement).checked).toBe(false);
-    expect(within(section).getByText(/Everything else stays a suggestion/)).toBeTruthy();
+    expect(
+      within(section).getByText(/Moves only sure, forward steps; you can Undo for 30 days\./),
+    ).toBeTruthy();
 
     fireEvent.click(auto);
 

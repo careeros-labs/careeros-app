@@ -21,7 +21,12 @@ from psycopg import AsyncConnection
 from psycopg_pool import AsyncConnectionPool
 
 from careeros_api import mailrules
-from careeros_api.applications import application_owner, applications_by_id, change_stage
+from careeros_api.applications import (
+    application_owner,
+    applications_by_id,
+    change_stage,
+    on_applied,
+)
 from careeros_api.identity import Principal, account_of
 from careeros_api.interviews import RoundIn, add_round
 from careeros_api.mail import repo, signals
@@ -95,7 +100,7 @@ async def keep(conn: AsyncConnection, kek: Kek, who: Scope, kept: Kept) -> None:
         return
     # Words alone are not sure enough: only a thread already linked may move on its own.
     if linked is not None and not (
-        by_thread and await _move_on_its_own(conn, who, mail_id, kept.signals, linked)
+        by_thread and await _move_on_its_own(conn, who, mail_id, kept, linked)
     ):
         await _suggest_stage(conn, who, mail_id, kept.signals.category, linked)
     for application_id in maybe[:MAX_LINK_QUESTIONS]:
@@ -109,12 +114,17 @@ async def _move_on_its_own(
     conn: AsyncConnection,
     who: Scope,
     mail_id: UUID,
-    found: signals.Signals,
+    kept: Kept,
     application_id: UUID,
 ) -> bool:
     """With "move stages automatically" on and a sender with no warnings: a sure, forward move,
-    by the system, on the timeline. False leaves it to a suggestion."""
+    by the system, on the timeline. False leaves it to a suggestion. A move already waiting for
+    the person, or an interview earlier in the thread, makes it unsure: a wrong automatic
+    rejection would hide a live job."""
+    found = kept.signals
     if found.sender_flags or not await repo.auto_move(conn, who.user_id):
+        return False
+    if await repo.unsure(conn, who, application_id, kept.mail.thread_id or "", mail_id):
         return False
     app = (await applications_by_id(conn, who.workspace_id, [application_id])).get(application_id)
     target = signals.moves_on_its_own(app.stage, found.category) if app else None
@@ -124,6 +134,8 @@ async def _move_on_its_own(
     result = await change_stage(
         conn, who.workspace_id, application_id, app.version, target, data=data, actor="system"
     )
+    if result == "changed" and target == "applied":
+        await on_applied(conn, who.workspace_id, who.user_id, application_id)
     return result == "changed"
 
 

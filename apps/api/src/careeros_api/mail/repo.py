@@ -244,6 +244,30 @@ async def auto_move(conn: AsyncConnection, user_id: UUID) -> bool:
     return bool(row and row[0])
 
 
+async def unsure(
+    conn: AsyncConnection, who: Scope, application_id: UUID, thread_id: str, mail_id: UUID
+) -> bool:
+    """The application has a stage move still waiting for the person, or an earlier mail of the
+    thread is an interview (its move or round, confirmed or not)."""
+    cur = await conn.execute(
+        "SELECT EXISTS (SELECT 1 FROM mail_suggestions WHERE workspace_id = %(ws)s"
+        "  AND user_id = %(user)s AND application_id = %(app)s AND kind = 'stage'"
+        "  AND status = 'proposed')"
+        " OR EXISTS (SELECT 1 FROM mail_messages WHERE workspace_id = %(ws)s"
+        "  AND user_id = %(user)s AND thread_id = %(thread)s AND id <> %(mail)s"
+        "  AND category = 'interview')",
+        {
+            "ws": who.workspace_id,
+            "user": who.user_id,
+            "app": application_id,
+            "thread": thread_id,
+            "mail": mail_id,
+        },
+    )
+    row = await cur.fetchone()
+    return bool(row and row[0])
+
+
 async def application_stage(
     conn: AsyncConnection, workspace_id: UUID, application_id: UUID
 ) -> str | None:
