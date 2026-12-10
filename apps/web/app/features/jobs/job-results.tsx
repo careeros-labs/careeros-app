@@ -222,7 +222,7 @@ export function JobResults({
         </>
       ) : view === "cards" ? (
         <>
-          <ProfileBanner jobs={jobs} />
+          {wide && <ProfileBanner jobs={jobs} />}
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {jobs.map((job) => (
               <div key={job.id} data-list-item={job.id} className="relative flex flex-col">
@@ -237,11 +237,14 @@ export function JobResults({
               </div>
             ))}
           </div>
+          {!wide && <ProfileBanner jobs={jobs} />}
         </>
       ) : (
         <>
-          <ProfileBanner jobs={jobs} />
+          {wide && <ProfileBanner jobs={jobs} />}
           {list}
+          {/* On a phone the first job comes first (F3.1: within 250 px of the top). */}
+          {!wide && <ProfileBanner jobs={jobs} />}
         </>
       )}
       {pages.hasNextPage && (

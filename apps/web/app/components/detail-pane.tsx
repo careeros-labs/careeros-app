@@ -69,7 +69,7 @@ export function DetailPane({
   return (
     <section
       aria-label={label}
-      className={`flex min-w-0 flex-col gap-4 rounded-card bg-surface p-4 shadow-sm md:p-6 ${SLIDE_IN} starting:translate-x-6`}
+      className={`flex min-w-0 flex-col gap-4 rounded-card bg-surface p-4 shadow-sm md:p-6 ${SLIDE_IN} md:starting:translate-x-6`}
     >
       <div className="flex flex-wrap items-center gap-2 text-small">
         <Link

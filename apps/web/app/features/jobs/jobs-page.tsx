@@ -248,7 +248,7 @@ export function JobsPage() {
         )}
         <CompareBar />
       </div>
-      <div className="mt-2 lg:mt-4">
+      <div className="lg:mt-4">
         <JobResults
           filters={filters}
           onlyNew={onlyNew}

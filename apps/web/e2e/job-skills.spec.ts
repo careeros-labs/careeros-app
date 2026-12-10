@@ -15,6 +15,8 @@ test("Ravi sees which skills a job asks for and marks one he has", async ({ page
   await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Jobs" }).click();
   await page.getByRole("button", { name: "Cards" }).click();
   await page.getByRole("link", { name: "Details for Senior Data Engineer" }).click();
+  // The job opens beside the list; skills are under its Requirements tab.
+  await page.getByRole("tab", { name: "Requirements" }).click();
   const skills = page.getByRole("region", { name: "Skills" });
   await expect(skills.getByText("You match 1 of 2 required skills.")).toBeVisible();
   await expect(skills.getByText("From the posting: “Build data pipelines").first()).toBeVisible();

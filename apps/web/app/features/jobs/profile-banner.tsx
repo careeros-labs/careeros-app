@@ -17,7 +17,10 @@ export function ProfileBanner({ jobs }: { jobs: JobCard[] }) {
   if (!facts.length) {
     return unscored ? (
       <p className="rounded-card border border-line bg-soft px-4 py-2 text-small">
-        <Link to="/me" className="font-medium text-primary underline">
+        <Link
+          to="/me"
+          className="inline-flex min-h-11 items-center font-medium text-primary underline"
+        >
           Set your preferences to see how well jobs fit
         </Link>
       </p>
