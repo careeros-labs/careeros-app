@@ -9,11 +9,14 @@ from careeros_api.autopilot.schemas import (
     AutopilotSettingsOut,
     PauseIn,
     PrepareOut,
+    PrepareSelectedIn,
     RunListOut,
     RunOut,
     RunReviewOut,
     RunState,
     RunUpdateIn,
+    SelectedIn,
+    SelectedPreviewOut,
 )
 from careeros_api.identity import Principal, signed_in, signed_in_write
 from careeros_api.platform.errors import ErrorOut, IdempotencyKeyRequiredError
@@ -131,3 +134,38 @@ async def undo_skip(
     )
     response.headers["ETag"] = f'"{changed.version}"'
     return changed
+
+
+@router.post("/runs/prepare-selected/preview", operation_id="previewSelectedRuns")
+async def preview_selected(body: SelectedIn, request: Request, who: Writer) -> SelectedPreviewOut:
+    """CO-APP-06: what preparing these chosen jobs (at most 10) would do to each, and the count
+    the person types to confirm. Makes nothing."""
+    state = request.app.state
+    return await service.preview_selected(state.pool, state.kek, who, body.job_ids)
+
+
+@router.post(
+    "/runs/prepare-selected",
+    operation_id="prepareSelectedRuns",
+    responses={400: {"model": ErrorOut}, 422: {"model": ErrorOut}},
+)
+async def prepare_selected(
+    body: PrepareSelectedIn,
+    request: Request,
+    who: Writer,
+    idempotency_key: Annotated[UUID | None, Header(alias="Idempotency-Key")] = None,
+) -> PrepareOut:
+    """Prepares the chosen jobs as the preview said, only when typed_count matches (else 422
+    count_mismatch). Each run waits in the review list; nothing is ever submitted. The same
+    Idempotency-Key again returns the first answer's runs."""
+    if idempotency_key is None:
+        raise IdempotencyKeyRequiredError
+    state = request.app.state
+    return await service.prepare_selected(state.pool, state.kek, who, idempotency_key, body)
+
+
+@router.post("/batches/{batch_key}/undo", operation_id="undoPreparedBatch")
+async def undo_batch(batch_key: UUID, request: Request, who: Writer) -> PrepareOut:
+    """Takes back every run of this batch (its Idempotency-Key) that still waits for you; a
+    submitted run stays submitted."""
+    return await service.undo_batch(request.app.state.pool, who, batch_key)

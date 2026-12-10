@@ -18,7 +18,9 @@ from careeros_api.autopilot.policy import blocked, eligible, first_step, pick
 from careeros_api.autopilot.schemas import (
     AutopilotSettingsIn,
     AutopilotSettingsOut,
+    BatchWill,
     PrepareOut,
+    PrepareSelectedIn,
     ReviewAnswerOut,
     ReviewResumeOut,
     RunCounts,
@@ -28,11 +30,13 @@ from careeros_api.autopilot.schemas import (
     RunReviewOut,
     RunState,
     RunUpdateIn,
+    SelectedItemOut,
+    SelectedPreviewOut,
     StopCode,
 )
 from careeros_api.bench.shares import still_looking_due
 from careeros_api.identity import Principal
-from careeros_api.jobs.repo import jobs_to_apply
+from careeros_api.jobs.repo import get_job, jobs_to_apply
 from careeros_api.jobs.schemas import JobCard
 from careeros_api.jobs.service import job_card
 from careeros_api.platform.crypto import Kek
@@ -352,4 +356,153 @@ def _run(row: dict[str, Any]) -> RunOut:
         version=row["version"],
         created_at=row["created_at"],
         updated_at=row["updated_at"],
+    )
+
+
+class CountMismatchError(AppError):
+    status = 422
+    code = "count_mismatch"
+    message = (
+        "The number you typed is not the number of jobs that will be prepared. Check the list."
+    )
+
+
+Plan = list[tuple[RunJobOut, BatchWill, str, RunState | None]]
+
+
+async def _plan(
+    conn: AsyncConnection,
+    who: Principal,
+    settings: AutopilotSettingsIn,
+    prefs: dict[str, Any],
+    job_ids: list[UUID],
+    now: datetime,
+) -> Plan:
+    """CO-APP-06: what a batch does to each chosen job, in the order chosen. The person picked
+    them, so fit and per-company rules do not apply; safety, "already done" and the daily cap do.
+    The last item is the run state to make, or None for no run."""
+    history = await repo.run_history(conn, who.workspace_id, who.user_id, now - CAP_WINDOW)
+    had = {h["job_id"] for h in history}
+    left = settings.daily_cap - sum(h["counts"] for h in history)
+    ids = list(dict.fromkeys(job_ids))
+    applied = await repo.applied_jobs(conn, who.workspace_id, who.user_id, ids)
+    plan: Plan = []
+    for job_id in ids:
+        row = await get_job(conn, job_id)  # also a job this person may not see: None
+        if row is None:
+            job = RunJobOut(
+                id=job_id, title="A job you cannot open", company_name=None, apply_url=None
+            )
+            plan.append((job, "skip", "This job is not available to you.", None))
+            continue
+        card = job_card(row, None, prefs)
+        name = card.company.name if card.company else card.company_as_given.value
+        job = RunJobOut(id=card.id, title=card.title, company_name=name, apply_url=card.apply_url)
+        if job_id in had:
+            plan.append((job, "skip", "Already in your review list.", None))
+        elif job_id in applied:
+            plan.append((job, "skip", "You already applied to this job.", None))
+        elif (why := blocked(card)) is not None:
+            plan.append((job, "skip", why, "skipped"))
+        elif left <= 0:
+            note = f"Daily cap: at most {settings.daily_cap} a day. This one waits for another day."
+            plan.append((job, "wait", note, None))
+        else:
+            state, reason = first_step(card, row["facts"])
+            plan.append(
+                (job, "prepare" if state == "ready_for_you" else "needs_you", reason, state)
+            )
+            left -= 1
+    return plan
+
+
+def _counted(plan: Plan) -> int:
+    return sum(will in ("prepare", "needs_you") for _, will, _, _ in plan)
+
+
+async def _batch_stop(
+    conn: AsyncConnection, kek: Kek, who: Principal, settings: AutopilotSettingsIn, now: datetime
+) -> tuple[StopCode, str] | None:
+    """The person's own safety stops. "Off" does not stop a batch: choosing the jobs is the
+    person's own click, never Autopilot picking."""
+    # _stop says "off" first; checked as if on, so pause and an interview soon still stop it.
+    stop = await _stop(conn, who, settings.model_copy(update={"mode": "careful"}), now)
+    if stop is not None:
+        return stop
+    if await still_looking_due(conn, who):
+        return "paused", STILL_LOOKING
+    if await default_preferences(conn, kek, who.workspace_id) is None:
+        return "no_profile", NO_PROFILE
+    if await legal_reconfirm(conn, who.workspace_id) is not None:
+        return "paused", LEGAL_RECONFIRM
+    return None
+
+
+async def preview_selected(
+    pool: AsyncConnectionPool, kek: Kek, who: Principal, job_ids: list[UUID]
+) -> SelectedPreviewOut:
+    now = datetime.now(UTC)
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        settings = await _settings(conn, who)
+        stop = await _batch_stop(conn, kek, who, settings, now)
+        if stop is not None:
+            return SelectedPreviewOut(items=[], to_type=0, stopped=stop[0], message=stop[1])
+        prefs = await default_preferences(conn, kek, who.workspace_id) or {}
+        plan = await _plan(conn, who, settings, prefs, job_ids, now)
+    n = _counted(plan)
+    return SelectedPreviewOut(
+        items=[SelectedItemOut(job=job, will=will, reason=why) for job, will, why, _ in plan],
+        to_type=n,
+        stopped=None,
+        message=f"Type {n} to prepare {n}. Nothing is sent: each one waits in your review list.",
+    )
+
+
+async def prepare_selected(
+    pool: AsyncConnectionPool, kek: Kek, who: Principal, key: UUID, body: PrepareSelectedIn
+) -> PrepareOut:
+    """The same plan as the preview, made only when the typed count matches. The same
+    Idempotency-Key again returns the first answer's runs. Nothing is ever submitted."""
+    now = datetime.now(UTC)
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        row = await repo.settings(conn, who.workspace_id, who.user_id, lock=True)
+        made = await repo.runs_made_with(conn, who.workspace_id, who.user_id, key)
+        if made:
+            return _prepared(made, None)
+        settings = AutopilotSettingsIn(**row) if row else AutopilotSettingsIn()
+        stop = await _batch_stop(conn, kek, who, settings, now)
+        if stop is not None:
+            return PrepareOut(items=[], stopped=stop[0], message=stop[1])
+        prefs = await default_preferences(conn, kek, who.workspace_id) or {}
+        plan = await _plan(conn, who, settings, prefs, body.job_ids, now)
+        if body.typed_count != _counted(plan):
+            raise CountMismatchError(expected=_counted(plan))
+        for job, _, reason, state in plan:
+            if state is not None:
+                values = {"workspace_id": who.workspace_id, "user_id": who.user_id}
+                await repo.add_run(
+                    conn, values | {"job_id": job.id, "state": state, "reason": reason, "key": key}
+                )
+        return _prepared(await repo.runs_made_with(conn, who.workspace_id, who.user_id, key), None)
+
+
+async def undo_batch(pool: AsyncConnectionPool, who: Principal, key: UUID) -> PrepareOut:
+    """Takes back every run of this batch that still waits for the person; a submitted run
+    stays submitted. Each becomes "skipped by you", so its own Undo can still bring it back."""
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        rows = await repo.runs_made_with(conn, who.workspace_id, who.user_id, key)
+        if not rows:
+            raise NotFoundError
+        open_runs = [r for r in rows if r["state"] not in CLOSED]
+        for r in open_runs:
+            reason = "Skipped by you: the batch was taken back."
+            await repo.set_state(
+                conn, who.workspace_id, r["id"], "skipped", reason, (r["state"], r["reason"])
+            )
+        after = await repo.runs_made_with(conn, who.workspace_id, who.user_id, key)
+    n = len(open_runs)
+    return PrepareOut(
+        items=[_run(r) for r in after],
+        stopped=None,
+        message=f"Took back {n} {'job' if n == 1 else 'jobs'}. Nothing was sent.",
     )

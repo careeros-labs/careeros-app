@@ -181,3 +181,15 @@ async def newest_resume(
             (workspace_id, user_id),
         )
         return await cur.fetchone()
+
+
+async def applied_jobs(
+    conn: AsyncConnection, workspace_id: UUID, user_id: UUID, job_ids: list[UUID]
+) -> set[UUID]:
+    """The jobs among these the person already applied to (any stage past saved)."""
+    cur = await conn.execute(
+        "SELECT job_id FROM applications WHERE workspace_id = %s AND user_id = %s"
+        " AND job_id = ANY(%s) AND stage <> 'saved'",
+        (workspace_id, user_id, job_ids),
+    )
+    return {row[0] for row in await cur.fetchall()}

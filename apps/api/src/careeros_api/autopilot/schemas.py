@@ -125,3 +125,31 @@ class RunReviewOut(BaseModel):
     resume: ReviewResumeOut | None = Field(description="null: no resume uploaded yet")
     answers: list[ReviewAnswerOut]
     if_ignored: str = Field(description="What happens if you do nothing")
+
+
+# CO-APP-06: what a batch does to each chosen job. prepare and needs_you make a run (never a
+# submit); skip makes none, or a safety-skipped run; wait: the daily cap, another day.
+BatchWill = Literal["prepare", "needs_you", "skip", "wait"]
+BATCH_CAP = 10
+
+
+class SelectedIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    job_ids: list[UUID] = Field(min_length=1, max_length=BATCH_CAP)
+
+
+class PrepareSelectedIn(SelectedIn):
+    typed_count: int = Field(ge=0, description="The count the person typed to confirm")
+
+
+class SelectedItemOut(BaseModel):
+    job: RunJobOut
+    will: BatchWill
+    reason: str
+
+
+class SelectedPreviewOut(BaseModel):
+    items: list[SelectedItemOut]
+    to_type: int = Field(description="How many will be prepared: the number the person types")
+    stopped: StopCode | None = Field(description="Why nothing will be prepared, if so")
+    message: str

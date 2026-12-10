@@ -4578,6 +4578,19 @@ export interface PrepareOut {
   stopped: PrepareOutStopped;
 }
 
+export interface PrepareSelectedIn {
+  /**
+     * @minItems 1
+     * @maxItems 10
+     */
+  job_ids: string[];
+  /**
+     * The count the person typed to confirm
+     * @minimum 0
+     */
+  typed_count: number;
+}
+
 export interface ProfileIn {
   /**
      * @minLength 1
@@ -5480,6 +5493,52 @@ export interface SavedSearchPatch {
   frequency?: SavedSearchPatchFrequency;
   name?: string | null;
   notify?: boolean | null;
+}
+
+export interface SelectedIn {
+  /**
+     * @minItems 1
+     * @maxItems 10
+     */
+  job_ids: string[];
+}
+
+export type SelectedItemOutWill = typeof SelectedItemOutWill[keyof typeof SelectedItemOutWill];
+
+
+export const SelectedItemOutWill = {
+  prepare: 'prepare',
+  needs_you: 'needs_you',
+  skip: 'skip',
+  wait: 'wait',
+} as const;
+
+export interface SelectedItemOut {
+  job: RunJobOut;
+  reason: string;
+  will: SelectedItemOutWill;
+}
+
+/**
+ * Why nothing will be prepared, if so
+ */
+export type SelectedPreviewOutStopped = typeof SelectedPreviewOutStopped[keyof typeof SelectedPreviewOutStopped] | null;
+
+
+export const SelectedPreviewOutStopped = {
+  off: 'off',
+  paused: 'paused',
+  interview_soon: 'interview_soon',
+  no_profile: 'no_profile',
+} as const;
+
+export interface SelectedPreviewOut {
+  items: SelectedItemOut[];
+  message: string;
+  /** Why nothing will be prepared, if so */
+  stopped: SelectedPreviewOutStopped;
+  /** How many will be prepared: the number the person types */
+  to_type: number;
 }
 
 export type ShareInFieldsItem = typeof ShareInFieldsItem[keyof typeof ShareInFieldsItem];
@@ -10640,6 +10699,84 @@ export function useGetAuthOptions<TData = Awaited<ReturnType<typeof getAuthOptio
 
 
 
+export const getUndoPreparedBatchUrl = (batchKey: string,) => {
+
+
+
+
+  return `/api/v1/autopilot/batches/${batchKey}/undo`
+}
+
+/**
+ * Takes back every run of this batch (its Idempotency-Key) that still waits for you; a
+ * submitted run stays submitted.
+ * @summary Undo Batch
+ */
+export const undoPreparedBatch = async (batchKey: string, options?: Parameters<typeof apiFetch>[1]): Promise<PrepareOut> => {
+
+  return apiFetch<PrepareOut>(getUndoPreparedBatchUrl(batchKey),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getUndoPreparedBatchMutationKey = () => ['undoPreparedBatch'] as const;
+
+export const getUndoPreparedBatchMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof undoPreparedBatch>>, TError,UndoPreparedBatchMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof undoPreparedBatch>>, TError,UndoPreparedBatchMutationVariables, TContext> => {
+
+const mutationKey = getUndoPreparedBatchMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof undoPreparedBatch>>, UndoPreparedBatchMutationVariables> = (props) => {
+          const {batchKey} = props ?? {};
+
+          return  undoPreparedBatch(batchKey,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UndoPreparedBatchMutationResult = NonNullable<Awaited<ReturnType<typeof undoPreparedBatch>>>
+
+    export type UndoPreparedBatchMutationError = ErrorOut
+    export type UndoPreparedBatchMutationVariables = {batchKey: string}
+
+    /**
+ * Takes back every run of this batch (its Idempotency-Key) that still waits for you; a
+ * submitted run stays submitted.
+ * @summary Undo Batch
+ */
+export const useUndoPreparedBatch = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof undoPreparedBatch>>, TError,UndoPreparedBatchMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof undoPreparedBatch>>,
+        TError,
+        UndoPreparedBatchMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUndoPreparedBatchMutationOptions(options), queryClient);
+    }
+
 export const getPauseAutopilotUrl = () => {
 
 
@@ -10921,6 +11058,164 @@ export const usePrepareAutopilotRuns = <TError = ErrorOut,
         TContext
       > => {
       return useMutation(getPrepareAutopilotRunsMutationOptions(options), queryClient);
+    }
+
+export const getPrepareSelectedRunsUrl = () => {
+
+
+
+
+  return `/api/v1/autopilot/runs/prepare-selected`
+}
+
+/**
+ * Prepares the chosen jobs as the preview said, only when typed_count matches (else 422
+ * count_mismatch). Each run waits in the review list; nothing is ever submitted. The same
+ * Idempotency-Key again returns the first answer's runs.
+ * @summary Prepare Selected
+ */
+export const prepareSelectedRuns = async (prepareSelectedIn: PrepareSelectedIn, options?: Parameters<typeof apiFetch>[1]): Promise<PrepareOut> => {
+
+  return apiFetch<PrepareOut>(getPrepareSelectedRunsUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(prepareSelectedIn)
+  }
+);}
+
+
+
+
+
+export const getPrepareSelectedRunsMutationKey = () => ['prepareSelectedRuns'] as const;
+
+export const getPrepareSelectedRunsMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof prepareSelectedRuns>>, TError,PrepareSelectedRunsMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof prepareSelectedRuns>>, TError,PrepareSelectedRunsMutationVariables, TContext> => {
+
+const mutationKey = getPrepareSelectedRunsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof prepareSelectedRuns>>, PrepareSelectedRunsMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  prepareSelectedRuns(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PrepareSelectedRunsMutationResult = NonNullable<Awaited<ReturnType<typeof prepareSelectedRuns>>>
+    export type PrepareSelectedRunsMutationBody = PrepareSelectedIn
+    export type PrepareSelectedRunsMutationError = ErrorOut
+    export type PrepareSelectedRunsMutationVariables = {data: PrepareSelectedIn}
+
+    /**
+ * Prepares the chosen jobs as the preview said, only when typed_count matches (else 422
+ * count_mismatch). Each run waits in the review list; nothing is ever submitted. The same
+ * Idempotency-Key again returns the first answer's runs.
+ * @summary Prepare Selected
+ */
+export const usePrepareSelectedRuns = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof prepareSelectedRuns>>, TError,PrepareSelectedRunsMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof prepareSelectedRuns>>,
+        TError,
+        PrepareSelectedRunsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPrepareSelectedRunsMutationOptions(options), queryClient);
+    }
+
+export const getPreviewSelectedRunsUrl = () => {
+
+
+
+
+  return `/api/v1/autopilot/runs/prepare-selected/preview`
+}
+
+/**
+ * CO-APP-06: what preparing these chosen jobs (at most 10) would do to each, and the count
+ * the person types to confirm. Makes nothing.
+ * @summary Preview Selected
+ */
+export const previewSelectedRuns = async (selectedIn: SelectedIn, options?: Parameters<typeof apiFetch>[1]): Promise<SelectedPreviewOut> => {
+
+  return apiFetch<SelectedPreviewOut>(getPreviewSelectedRunsUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(selectedIn)
+  }
+);}
+
+
+
+
+
+export const getPreviewSelectedRunsMutationKey = () => ['previewSelectedRuns'] as const;
+
+export const getPreviewSelectedRunsMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewSelectedRuns>>, TError,PreviewSelectedRunsMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof previewSelectedRuns>>, TError,PreviewSelectedRunsMutationVariables, TContext> => {
+
+const mutationKey = getPreviewSelectedRunsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof previewSelectedRuns>>, PreviewSelectedRunsMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  previewSelectedRuns(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PreviewSelectedRunsMutationResult = NonNullable<Awaited<ReturnType<typeof previewSelectedRuns>>>
+    export type PreviewSelectedRunsMutationBody = SelectedIn
+    export type PreviewSelectedRunsMutationError = ErrorOut
+    export type PreviewSelectedRunsMutationVariables = {data: SelectedIn}
+
+    /**
+ * CO-APP-06: what preparing these chosen jobs (at most 10) would do to each, and the count
+ * the person types to confirm. Makes nothing.
+ * @summary Preview Selected
+ */
+export const usePreviewSelectedRuns = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewSelectedRuns>>, TError,PreviewSelectedRunsMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof previewSelectedRuns>>,
+        TError,
+        PreviewSelectedRunsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPreviewSelectedRunsMutationOptions(options), queryClient);
     }
 
 export const getUpdateAutopilotRunUrl = (runId: string,) => {
