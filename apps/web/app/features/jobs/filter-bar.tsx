@@ -9,7 +9,9 @@ import {
   CHIPS,
   type ChipKey,
   ENTRY_LEVELS,
+  type Floor,
   type JobFilters,
+  myFloor,
   rateText,
   toggleValue,
 } from "./filters";
@@ -44,8 +46,16 @@ const PILL_WORDS: Record<string, string> = {
 
 type Pill = { label: string; remove: JobFilters };
 
+function onFloor(f: JobFilters, floor?: Floor): boolean {
+  return (
+    Boolean(floor) &&
+    Number(floor?.amount) === f.min_rate &&
+    floor?.period === (f.min_rate_unit ?? "hour")
+  );
+}
+
 /** Every filter that lives in Filters and is on, each with the change that turns it off. */
-function activePills(f: JobFilters): Pill[] {
+function activePills(f: JobFilters, floor?: Floor): Pill[] {
   const pills: Pill[] = [];
   for (const type of f.employment_type ?? []) {
     pills.push({
@@ -64,6 +74,12 @@ function activePills(f: JobFilters): Pill[] {
     if (f[key]) pills.push({ label: PILL_WORDS[key] ?? CHIPS[key], remove: { [key]: undefined } });
   }
   if (f.location) pills.push({ label: `Near ${f.location}`, remove: { location: undefined } });
+  if (f.min_rate && !onFloor(f, floor)) {
+    pills.push({
+      label: `Above ${rateText(f.min_rate, f.min_rate_unit ?? "hour")}`,
+      remove: { min_rate: undefined, min_rate_unit: undefined },
+    });
+  }
   if (f.sort === "quality")
     pills.push({ label: "Best quality first", remove: { sort: undefined } });
   return pills;
@@ -97,11 +113,7 @@ function MinPay({ filters, onChange }: FilterBarProps) {
   const { text, type } = useDebouncedText(String(filters.min_rate ?? ""), (value) =>
     onChange({ min_rate: Number(value) > 0 ? Number(value) : undefined }),
   );
-  // The person's own floor for the first tax type chosen (else the first floor), per hour or year.
-  const floors = (preferences.data?.rate_floors ?? []).filter(
-    (f) => f.period === "hour" || f.period === "year",
-  );
-  const floor = floors.find((f) => f.tax_term === filters.tax_terms?.[0]) ?? floors[0];
+  const floor = myFloor(preferences.data?.rate_floors ?? [], filters.tax_terms);
   return (
     <Group label="Min pay">
       <span className="flex items-center gap-1">
@@ -152,15 +164,18 @@ type FilterBarProps = {
   onChange: (changed: JobFilters) => void;
   // The one chip that follows the person: tax terms for contract work, Entry level for students.
   lead?: "tax" | "level";
+  // The person's saved floor: "Above my floor" on the top row only when there is one.
+  floor?: Floor;
 };
 
 /** Research/10: a short top row (the person's chip, Remote, Posted within, Filters (n)), the
  * rest in Filters, and every filter that is on as a pill that removes it. */
-export function FilterBar({ filters, onChange, lead = "tax" }: FilterBarProps) {
+export function FilterBar({ filters, onChange, lead = "tax", floor }: FilterBarProps) {
   const [open, setOpen] = useState(false);
   const moreId = useId();
   const { tax_terms, workplace, posted_within } = filters;
-  const pills = activePills(filters);
+  const pills = activePills(filters, floor);
+  const floorOn = onFloor(filters, floor);
   const entry = Boolean(filters.level?.length);
   return (
     <div className="flex flex-col gap-2 py-1">
@@ -190,6 +205,23 @@ export function FilterBar({ filters, onChange, lead = "tax" }: FilterBarProps) {
         >
           {WORKPLACE_LABELS.remote}
         </Chip>
+        {floor && (
+          <Chip
+            selected={floorOn}
+            onClick={() =>
+              onChange(
+                floorOn
+                  ? { min_rate: undefined, min_rate_unit: undefined }
+                  : {
+                      min_rate: Number(floor.amount),
+                      min_rate_unit: floor.period === "year" ? "year" : undefined,
+                    },
+              )
+            }
+          >
+            {`Above my floor (${rateText(floor.amount, floor.period)})`}
+          </Chip>
+        )}
         <select
           aria-label="Posted within"
           value={posted_within ?? ""}
@@ -283,6 +315,7 @@ export function FilterBar({ filters, onChange, lead = "tax" }: FilterBarProps) {
               ))}
             </Group>
           )}
+          <MinPay filters={filters} onChange={onChange} />
           <Chip
             selected={filters.watched ?? false}
             onClick={() => onChange({ watched: !filters.watched || undefined })}

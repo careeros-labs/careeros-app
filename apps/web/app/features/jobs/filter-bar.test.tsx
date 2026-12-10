@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -6,9 +7,19 @@ import type { JobFilters } from "./filters";
 
 afterEach(cleanup);
 
-function bar(filters: JobFilters = {}, lead: "tax" | "level" = "tax") {
+const FLOOR = { amount: "65", period: "hour" } as const;
+
+function bar(
+  filters: JobFilters = {},
+  lead: "tax" | "level" = "tax",
+  floor?: { amount: string; period: "hour" | "year" },
+) {
   const onChange = vi.fn<(changed: JobFilters) => void>();
-  render(<FilterBar filters={filters} onChange={onChange} lead={lead} />);
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <FilterBar filters={filters} onChange={onChange} lead={lead} floor={floor} />
+    </QueryClientProvider>,
+  );
   return onChange;
 }
 
@@ -64,5 +75,28 @@ describe("Filter bar", () => {
       target: { value: "3" },
     });
     expect(onChange).toHaveBeenCalledWith({ posted_within: 3 });
+  });
+
+  it("f3_above_my_floor_is_a_top_chip_when_a_floor_is_saved", () => {
+    const onChange = bar({}, "tax", FLOOR);
+    fireEvent.click(within(top()).getByRole("button", { name: "Above my floor ($65/hr)" }));
+    expect(onChange).toHaveBeenCalledWith({ min_rate: 65, min_rate_unit: undefined });
+  });
+
+  it("f3_the_floor_chip_turns_the_floor_off_again", () => {
+    const onChange = bar({ min_rate: 65 }, "tax", FLOOR);
+    const chip = within(top()).getByRole("button", { name: /Above my floor/ });
+    expect(chip.getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(chip);
+    expect(onChange).toHaveBeenCalledWith({ min_rate: undefined, min_rate_unit: undefined });
+    expect(screen.queryByRole("list", { name: "Active filters" })).toBeNull();
+  });
+
+  it("f3_another_amount_is_a_pill_and_no_floor_means_no_chip", () => {
+    const onChange = bar({ min_rate: 80 });
+    expect(within(top()).queryByRole("button", { name: /Above my floor/ })).toBeNull();
+    const pills = screen.getByRole("list", { name: "Active filters" });
+    fireEvent.click(within(pills).getByRole("button", { name: "Remove Above $80/hr" }));
+    expect(onChange).toHaveBeenCalledWith({ min_rate: undefined, min_rate_unit: undefined });
   });
 });

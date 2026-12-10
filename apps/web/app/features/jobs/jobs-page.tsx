@@ -13,7 +13,7 @@ import { AddJob } from "./add-job";
 import { CompareBar } from "./compare-picker";
 import { Excludes } from "./excludes";
 import { FilterBar } from "./filter-bar";
-import { type JobFilters, hasFilters, readFilters, writeFilters } from "./filters";
+import { type JobFilters, hasFilters, myFloor, readFilters, writeFilters } from "./filters";
 import { JobDetail } from "./job-detail";
 import { JobResults } from "./job-results";
 import { useSaveJob } from "./save-button";
@@ -82,7 +82,12 @@ export function JobsPage() {
           onSearch={(q) => change({ q })}
         />
         <SearchTips />
-        <FilterBar filters={filters} onChange={change} lead={student ? "level" : "tax"} />
+        <FilterBar
+          filters={filters}
+          onChange={change}
+          lead={student ? "level" : "tax"}
+          floor={myFloor(prefs?.rate_floors ?? [], filters.tax_terms)}
+        />
         <Excludes />
         <div className="flex flex-wrap items-center gap-2">
           <AddJob />
