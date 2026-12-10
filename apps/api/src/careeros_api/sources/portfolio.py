@@ -14,6 +14,9 @@ from dataclasses import dataclass
 from typing import Literal
 from urllib.parse import quote
 
+import httpx2
+
+from careeros_api.platform.errors import AppError
 from careeros_api.sources.readers.common import BoardReadError, Fetch, ReadBudgetSpentError
 
 Match = Literal["same", "other", "unknown", "unchecked"]
@@ -23,6 +26,7 @@ _ENDINGS = re.compile(
     r"\b(inc|incorporated|llc|ltd|limited|corp|corporation|co|company|plc|gmbh|pbc)\b"
 )
 _WORDS = re.compile(r"[a-z0-9]+")
+MAX_NAME = 200
 
 
 @dataclass(frozen=True)
@@ -44,7 +48,11 @@ class Site:
 
 def _greenhouse_name(data: object) -> str | None:
     name = data.get("name") if isinstance(data, dict) else None
-    return name.strip() if isinstance(name, str) and name.strip() else None
+    if not isinstance(name, str):
+        return None
+    # The name is printed to an operator's terminal, so control characters never get through.
+    name = "".join(ch for ch in name if ch.isprintable()).strip()[:MAX_NAME].strip()
+    return name or None
 
 
 SITES = (
@@ -110,7 +118,8 @@ async def _ask(fetch: Fetch, site: Site, slug: str, company: str) -> Found | Non
         if exc.code == "http_404":
             return None
         return Found(company, site.board(slug), site.reader, None, "unchecked")
-    except ReadBudgetSpentError:
+    except ReadBudgetSpentError, httpx2.TransportError, AppError:
+        # A reset, a timeout or a refused address loses this one check, not the whole run.
         return Found(company, site.board(slug), site.reader, None, "unchecked")
     try:
         data = json.loads(body)

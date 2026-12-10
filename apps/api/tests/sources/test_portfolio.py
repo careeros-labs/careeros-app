@@ -2,6 +2,7 @@
 first"): only boards we already read, never added by itself, and a guess is never called a match.
 Fictional companies only."""
 
+import json
 from typing import Any
 from uuid import uuid7
 
@@ -9,6 +10,8 @@ import httpx2
 import pytest
 from psycopg_pool import AsyncConnectionPool
 
+from careeros_api.platform.errors import UrlNotAllowedError
+from careeros_api.platform.net.fetch import OffSiteRedirectError
 from careeros_api.sources import portfolio, service
 from careeros_api.sources.portfolio import Found, find, pack_and_report, same_company, slugs
 from careeros_api.sources.readers.common import BoardReadError
@@ -40,9 +43,10 @@ def test_c10_a_board_name_matches_only_the_same_company(ours: str, theirs: str, 
 
 
 class FakeApis:
-    """Answers by address: bytes = 200, an int = that status; anything else is 404."""
+    """Answers by address: bytes = 200, an int = that status, an error is raised; anything else is
+    404."""
 
-    def __init__(self, answers: dict[str, bytes | int]) -> None:
+    def __init__(self, answers: dict[str, bytes | int | Exception]) -> None:
         self.answers = answers
         self.asked: list[str] = []
 
@@ -51,6 +55,8 @@ class FakeApis:
         answer = self.answers.get(url, 404)
         if isinstance(answer, int):
             raise BoardReadError(f"http_{answer}")
+        if isinstance(answer, Exception):
+            raise answer
         return answer
 
 
@@ -103,6 +109,36 @@ async def test_c10_a_site_that_fails_is_reported_not_guessed() -> None:
     fake = FakeApis({f"{GH}arjun": 503, f"{LEVER}arjun?mode=json&limit=1": b"not json"})
     found = await find(fake, "Arjun")
     assert [(f.reader, f.match) for f in found] == [("greenhouse", "unchecked")]
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        httpx2.ConnectError("connection reset"),
+        httpx2.ReadTimeout("too slow"),
+        OffSiteRedirectError(),
+        UrlNotAllowedError(),
+    ],
+)
+async def test_c10_a_network_or_address_error_is_one_failed_site_not_a_crash(
+    error: Exception,
+) -> None:
+    fake = FakeApis({f"{GH}arjun": error, f"{LEVER}arjun?mode=json&limit=1": b"[]"})
+    found = await find(fake, "Arjun")
+    assert [(f.reader, f.match) for f in found] == [
+        ("greenhouse", "unchecked"),
+        ("lever", "unknown"),
+    ]
+
+
+async def test_c10_a_board_name_is_cut_to_plain_printable_text() -> None:
+    raw = "Arjun\x1b[31m Labs\n" + "x" * 500
+    fake = FakeApis({f"{GH}arjun": json.dumps({"name": raw}).encode()})
+    [found] = await find(fake, "Arjun")
+    assert found.board_name is not None
+    assert found.board_name.isprintable()
+    assert found.board_name.startswith("Arjun[31m Labs")
+    assert len(found.board_name) <= portfolio.MAX_NAME
 
 
 async def test_c10_junk_from_a_board_api_is_not_a_name() -> None:
