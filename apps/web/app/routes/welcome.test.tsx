@@ -168,8 +168,11 @@ describe("Welcome", () => {
     const preset = await screen.findByRole("region", { name: "How much CareerOS does for you" });
     await within(preset).findByText(/prepares up to 5 jobs a day/);
     expect(preset.textContent).toContain("Nothing is sent without you.");
-    expect(preset.textContent).toContain("Balanced: opens after your first 7 days.");
-    expect(preset.textContent).toContain("Hands-off: opens task by task");
+    // Balanced and Hands-off do not exist yet: never promised as if they will open on their own.
+    expect(preset.textContent).toContain(
+      "Planned, not built yet: Balanced (after your first 7 days) and Hands-off (task by task, once you have approved enough).",
+    );
+    expect(preset.textContent).not.toContain("opens after");
     fireEvent.click(within(preset).getByRole("button", { name: "Turn on Careful" }));
     expect(await within(preset).findByText("Careful is on.")).toBeTruthy();
     fireEvent.click(within(preset).getByRole("button", { name: "Undo" }));

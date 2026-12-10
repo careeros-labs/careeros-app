@@ -20,7 +20,7 @@ function body(s: AutopilotSettingsOut, mode: AutopilotSettingsIn["mode"]): Autop
 
 /** CO-AUTO-11 step 6 of the book's setup: how much CareerOS does. Only Careful at launch (it
  * prepares; the person submits, level L1, decision D34); it shows what it sets before saving and
- * has an Undo. Balanced and Hands-off are named with when they open, never offered on day 1. */
+ * has an Undo. Balanced and Hands-off do not exist yet: named as planned, never as offered. */
 export function OnboardingPreset() {
   const heading = useId();
   const queryClient = useQueryClient();
@@ -79,9 +79,9 @@ export function OnboardingPreset() {
           Could not save. Try again.
         </p>
       )}
-      <p className="text-small text-muted">Balanced: opens after your first 7 days.</p>
       <p className="text-small text-muted">
-        Hands-off: opens task by task, once you have approved enough of that kind.
+        Planned, not built yet: Balanced (after your first 7 days) and Hands-off (task by task, once
+        you have approved enough).
       </p>
     </section>
   );
