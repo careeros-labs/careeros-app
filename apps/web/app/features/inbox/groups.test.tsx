@@ -89,13 +89,13 @@ describe("Inbox in calm groups (F3.1)", () => {
     expect(
       within(card).getByText("Understood: a C2C requirement, $70–$75/hr, for Example Bank"),
     ).toBeTruthy();
-    expect(within(card).getByText(/^Read from the mail:/).textContent).toBe(
-      "Read from the mail: “Rate: $70-75/hr C2C” · “Client: Example Bank”",
+    expect(within(card).getByText(/^Read from this requirement:/).textContent).toBe(
+      "Read from this requirement: “Rate: $70-75/hr C2C” · “Client: Example Bank”",
     );
     expect(within(card).getByText("Fairly sure").getAttribute("data-truth")).toBe("fact");
     expect(card.textContent).toContain("From priya@apex-staffing.example");
     const reply = screen.getByRole("region", { name: "Recruiter replies" });
-    expect(within(reply).queryByText(/^Read from the mail:/)).toBeNull();
+    expect(within(reply).queryByText(/^Read from this requirement:/)).toBeNull();
     const news = screen.getByRole("region", { name: "Application news" });
     expect(
       within(news).getByText("Understood: interview news about Platform Engineer at Example Bank"),

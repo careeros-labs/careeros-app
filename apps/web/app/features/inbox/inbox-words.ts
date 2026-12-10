@@ -96,7 +96,7 @@ export function understood(
   return `Understood: ${what}${about}`;
 }
 
-/** The mail's own words each understood fact was read from, each once, in order. */
+/** The requirement's words each understood fact was read from (this mail or an earlier copy), each once. */
 export function readFrom(mail: Pick<MailMessageOut, "understood">): string[] {
   const facts = mail.understood;
   if (!facts) return [];

@@ -58,9 +58,9 @@ export function MailCard({ mail, openHref }: { mail: MailMessageOut; openHref: s
         <TruthTag kind="fact" source={certaintyWord("fact")} />
       </p>
       {readFrom(mail).length > 0 && (
-        // The mail's words, as plain text: what the facts were read from, never an instruction.
+        // The requirement's words (this mail or an earlier copy of it), as plain text, never an instruction.
         <p className="break-words text-small text-muted">
-          Read from the mail:{" "}
+          Read from this requirement:{" "}
           {readFrom(mail).map((quote, i) => (
             <span key={quote}>
               {i > 0 && " · "}“<bdi>{quote}</bdi>”

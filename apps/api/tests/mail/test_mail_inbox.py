@@ -797,3 +797,26 @@ async def test_co_ing_13_a_vendor_requirement_says_what_was_understood_with_its_
         "Example Bank",
     )
     assert offer["understood"] is None
+
+
+async def test_co_ing_13_a_mail_with_two_requirements_says_nothing_rather_than_half(
+    app_pool: AsyncConnectionPool, connected: Person, gmail: FakeGmail, admin_db: str
+) -> None:
+    # Showing the first requirement's facts under a mail that holds two would hide the second.
+    first = gmail.add(requirement("Arjun Rao <arjun@talentbridge.example>", "pipe"))
+    gmail.add(requirement("Meera Shah <meera@bluepeak.example>", "pipe", title="Python Developer"))
+    await run_sync(app_pool, gmail, connected)
+    with psycopg.connect(admin_db, autocommit=True) as conn:
+        conn.execute(
+            "INSERT INTO mail_job_sources (job_id, provider_id, workspace_id, user_id, kind,"
+            " sender_name, sender_email, arrived_at)"
+            " SELECT o.job_id, %s, o.workspace_id, o.user_id, o.kind, o.sender_name,"
+            " o.sender_email, o.arrived_at FROM mail_job_sources o WHERE o.provider_id <> %s",
+            (first, first),
+        )
+    with signed_in_client("ravi@example.com", google_http=fake_google(gmail)) as client:
+        items = inbox(client)
+
+    by_sender = {i["from_address"]: i["understood"] for i in items}
+    assert by_sender["arjun@talentbridge.example"] is None
+    assert by_sender["meera@bluepeak.example"] is not None
