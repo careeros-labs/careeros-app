@@ -8,7 +8,7 @@ EXT_API := WXT_API_BASE=https://api.careeros.example
 UV := env -u VIRTUAL_ENV uv --directory $(API)
 PG_PORT ?= 5433
 
-.PHONY: setup db api web gen fit-accuracy fit-calibration mail-accuracy mail-accuracy-unseen mail-accuracy-gate check check-api check-web check-packages check-extension check-contract check-licenses audit report e2e e2e-extension migrate
+.PHONY: setup db api web gen fit-accuracy fit-calibration mail-accuracy mail-accuracy-unseen mail-accuracy-gate fabrication check check-api check-web check-packages check-extension check-contract check-licenses audit report e2e e2e-extension migrate
 
 setup:            ## install everything and turn on the git hooks in .githooks
 	$(UV) sync
@@ -48,6 +48,9 @@ mail-accuracy-unseen: ## report only: the same measure on a second set written w
 
 mail-accuracy-gate: ## the gate: the same measure on a third blind set only; writes apps/api/rules/mail_accuracy_gate.json
 	$(UV) run python -m tests.mailrules.accuracy gate
+
+fabrication:      ## NFR-11: how many invented facts get past the code checks (tests/eval/test_fabrication.py is the gate)
+	$(UV) run python -m tests.eval.fabrication
 
 check: check-markers check-api check-web check-packages check-extension check-contract check-licenses   ## the gate: must pass before every commit
 
