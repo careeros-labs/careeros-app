@@ -1,6 +1,6 @@
 import type { RoundClashOut } from "@careeros/api-client";
 import { screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { makeRound } from "../../mocks/rounds";
 import { renderScreens } from "../../mocks/test-server";
@@ -25,6 +25,13 @@ const NEXT: RoundClashOut = {
 function show(round = makeRound()) {
   renderScreens({ "/": () => <RoundSummary round={round} job={JOB} /> }, "/");
 }
+
+// The rounds here are on fixed days; the clock stands before them so they stay "ahead".
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"], shouldAdvanceTime: true });
+  vi.setSystemTime(new Date("2027-01-01T12:00:00Z"));
+});
+afterEach(() => vi.useRealTimers());
 
 describe("Rounds too close together", () => {
   it("says to leave time between calls, with the Time clash badge", () => {
