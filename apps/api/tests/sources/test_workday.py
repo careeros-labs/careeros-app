@@ -197,12 +197,19 @@ async def test_when_the_budget_runs_out_during_details_known_jobs_are_still_seen
     assert [job.title for job in got.postings] == ["Engineer 1"]
     assert got.seen_ids == ("fictional/External/x/Engineer_R-3",)
     assert got.complete  # the whole list was read; only new jobs wait for their text
+    assert got.waiting  # so the board comes back soon for R-2
+
+
+async def test_a_read_that_gets_every_new_job_has_nothing_waiting() -> None:
+    page = {"total": 2, "jobPostings": [row(1), row(2)]}
+    got = await read(FakeBoard([page], {"/job/x/Engineer_R-1": {}, "/job/x/Engineer_R-2": {}}))
+    assert (len(got.postings), got.waiting) == (2, False)
 
 
 async def test_the_budget_running_out_during_the_list_makes_a_partial_read() -> None:
     pages = [{"total": 40, "jobPostings": [row(i) for i in range(20)]}, {"jobPostings": []}]
     got = await read(FakeBoard(pages, budget=1))
-    assert (got.postings, got.complete) == ([], False)
+    assert (got.postings, got.complete, got.waiting) == ([], False, False)  # no progress, no hurry
 
 
 async def test_other_errors_from_a_detail_fail_the_read() -> None:

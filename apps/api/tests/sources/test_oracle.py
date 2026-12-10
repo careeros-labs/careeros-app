@@ -201,8 +201,14 @@ async def test_c3_the_budget_running_out_keeps_what_was_read() -> None:
     got = await read(board)
     assert [job.source_job_id for job in got.postings] == ["fictional/CX_1/1000"]
     assert got.complete  # the list was whole; the rest wait for the next read
+    assert got.waiting
     partial = await read(FakeOracle({0: page(rows, total=60)}, budget=1))
     assert not partial.complete
+    assert not partial.waiting  # no job was read, so coming back soon would gain nothing
+    whole = await read(
+        FakeOracle({0: page(rows[:2], total=2)}, {"1000": detail(0), "1001": detail(1)})
+    )
+    assert not whole.waiting
 
 
 async def test_c3_other_errors_from_a_detail_fail_the_read() -> None:
