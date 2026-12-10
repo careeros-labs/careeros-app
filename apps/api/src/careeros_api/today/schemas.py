@@ -6,7 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from careeros_api.applications import ApplicationStage
 from careeros_api.interviews.schemas import InterviewOut, QuestionReview
 from careeros_api.jobs.schemas import JobCard
-from careeros_api.platform.time import TimeZone
+from careeros_api.platform.clock import TimeZone
 from careeros_api.profile.schemas import LegalReconfirmOut
 
 
