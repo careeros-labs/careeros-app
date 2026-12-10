@@ -181,3 +181,57 @@ def test_e2_job_mail_with_marketing_words_keeps_its_category(
     sender: str, subject: str, text: str, want: str
 ) -> None:
     assert classify(Message(sender=sender, subject=subject, text=text)).category == want
+
+
+@pytest.mark.parametrize(
+    ("subject", "text", "want"),
+    [
+        (
+            "Your interview on Wednesday",
+            "We regret to inform you that the hiring manager is out sick, so we need to"
+            " reschedule your interview to Thursday.",
+            "interview",
+        ),
+        (
+            "Interview shift",
+            "You were not selected for the night shift, so your interview is on the day team."
+            " Your interview is confirmed for Monday at 10 am.",
+            "interview",
+        ),
+        (
+            "Senior Java Developer - Dallas",
+            "We have a contract offer for a Senior Java Developer in Dallas, TX. C2C, 12 months.",
+            "vendor_requirement",
+        ),
+        (
+            "Data Engineer role",
+            "Could you take a look at this task list for the Data Engineer role and send me"
+            " your availability for a call?",
+            "interview",
+        ),
+        (
+            "New on our blog",
+            "Read our new case study on scaling data pipelines.",
+            "unknown",
+        ),
+        (
+            "Your application",
+            "Should you apply again in future we would be glad to hear from you, but we have"
+            " decided to move forward with other candidates.",
+            "rejection",
+        ),
+    ],
+    ids=[
+        "regret then reschedule",
+        "not selected for a shift",
+        "vendor contract offer",
+        "task list and a call",
+        "blog case study",
+        "should then a rejection",
+    ],
+)
+def test_e2_ordinary_mail_with_loose_words_keeps_its_category(
+    subject: str, text: str, want: str
+) -> None:
+    m = Message(sender="Lee <lee@juniper.example>", subject=subject, text=text)
+    assert classify(m).category == want

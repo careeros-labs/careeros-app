@@ -21,9 +21,9 @@
   },
   "assessment": {
    "mails": 30,
-   "caught": 29,
-   "called": 29,
-   "unsure": 1
+   "caught": 28,
+   "called": 28,
+   "unsure": 2
   },
   "info_request": {
    "mails": 30,
@@ -58,7 +58,7 @@
   "unknown": {
    "mails": 46,
    "caught": 46,
-   "called": 105,
+   "called": 106,
    "unsure": 46
   }
  }

@@ -71,14 +71,17 @@ _REJECTION = _rule(
     r"|finalists?)"
     r"|(?:position|role|requisition) (?:has (?:now )?been|was) (?:filled|cancel+ed|closed)"
     r"|filled the (?:role|position)|no longer (?:under consideration|hiring for)"
-    r"|not (?:been )?selected|regret to inform|passed on your (?:profile|application|candidacy)"
+    r"|not (?:been )?selected for (?:this|the) (?:role|position|job|post)"
+    r"|regret to (?:inform|tell) you(?: that)? (?:we (?:have |are |will |were )?(?:not|n[\u2019']t"
+    r"|unable|decided|chosen|selected)|you (?:have |were )?not|the (?:position|role))"
+    r"|passed on your (?:profile|application|candidacy)"
     r"|(?:go|going|gone|went) in (?:a )?(?:different|another) direction|not (?:to )?invite you)"
 )
 _OFFER = _rule(
     r"\b(?:(?:pleased|happy|delighted|excited|thrilled) to (?:extend|offer)|offer letter"
     r"|extend (?:you )?an offer|formal offer|offer of employment"
     r"|offer you (?:the|a|this) (?:[\w.+#-]+ ){0,3}(?:position|role|job|post)"
-    r"|(?:written|verbal|conditional|tentative|revised|contract|employment) offer"
+    r"|(?:written|verbal|conditional|tentative|revised|employment) offer"
     r"|offer (?:details|packet)|your offer (?:is|from)"
     r"|selected (?:you )?for the (?:[\w.+#-]+ ){0,5}(?:position|role|job)"
     r"|(?:confirmed|approved) your selection)\b"
@@ -88,9 +91,10 @@ _ASSESSMENT = _rule(
     r" (?:assignment|exercise|test|challenge|project)|technical assessment|skills? (?:assessment"
     r"|test)|hackerrank|codility|codesignal|testgorilla|complete (?:the|this|your|an?) assessment"
     r"|(?:written|practical|short|small|design|python|sql|java|technical|online|pre-screen"
-    r"|hands-on|case|video) (?:[\w-]+ )?(?:exercise|test|assessment|challenge|lab|questionnaire"
-    r"|study)\b|(?:complete|take|do|try) (?:the |this |your |an? |our )?(?:[\w-]+ ){0,3}"
-    r"(?:test|exercise|assignment|task|questionnaire)\b)"
+    r"|hands-on|video) (?:[\w-]+ )?(?:exercise|test|assessment|challenge|lab|questionnaire)\b"
+    r"|(?:complete|take|do|try|finish) (?:the |this |your |an? |our )?(?:[\w-]+ ){0,3}"
+    r"(?:test|assessment|assignment)\b|(?:complete|submit|prepare) (?:a |the |our |this )?"
+    r"(?:short |written )?case study)"
 )
 _INTERVIEW = _rule(
     r"\b(?:phone screen(?:ing)?|screening (?:call|interview)|schedul\w* (?:an? |your |the )?"
@@ -125,7 +129,8 @@ _CALL = _rule(
     r"\b(?:initial (?:call|conversation|chat)|recruiter call|quick (?:phone )?(?:call|chat)"
     r"|(?<!happy to )(?<!glad to )(?:set up|schedule|book) a (?:quick |short )?(?:\d+[- ]minute )?"
     r"(?:phone )?(?:call|chat)"
-    r"|good time (?:to talk|for a call))"
+    r"|good time (?:to talk|for a call)|(?:availability|available|free) for a (?:quick |short )?"
+    r"(?:phone )?call)"
 )
 _JOB_WORDS = _rule(
     r"\b(?:roles?|positions?|openings?|opportunit\w+|jobs?|resume|cv|candidat\w+|recruit\w*"
@@ -141,6 +146,8 @@ _BOUNCE = _rule(
 )
 # An if-clause only says what may happen: "If selected, we will schedule a phone screen."
 _IF = _rule(r"\b(?:if|should|once|whether|unless|might)\b")
+# A new clause ends the if-clause: "Should you apply again, ... but we have decided ...".
+_NEW_CLAUSE = _rule(r"[;:]|\b(?:but|however|although)\b")
 # A reply or forward keeps the old subject; only the new text decides what it says.
 _ANSWER = _rule(r"^\s*(?:re|fwd?|aw|sv)\s*:")
 _NO_REPLY = _rule(r"no-?reply|donotreply|do-not-reply|notifications?@|mailer-daemon")
@@ -151,6 +158,7 @@ _ALERT = _rule(
     r" preferences|recommended jobs?|jobs? you may|is hiring|top job picks|saved search)\b"
 )
 
+_INVITES = "Invites you to an interview or changes its time."
 # Order matters; the document check sits between these (after an offer, before the rest).
 _BEFORE_DOCUMENTS: tuple[tuple[Category, str, re.Pattern[str]], ...] = (
     ("rejection", "Says the application will not move forward.", _REJECTION),
@@ -158,7 +166,7 @@ _BEFORE_DOCUMENTS: tuple[tuple[Category, str, re.Pattern[str]], ...] = (
 )
 _AFTER_DOCUMENTS: tuple[tuple[Category, str, re.Pattern[str]], ...] = (
     ("assessment", "Asks you to take a test or assignment.", _ASSESSMENT),
-    ("interview", "Invites you to an interview or changes its time.", _INTERVIEW),
+    ("interview", _INVITES, _INTERVIEW),
     ("confirmation", "Confirms that an application arrived.", _CONFIRMATION),
     ("vendor_requirement", "A staffing vendor describes an open requirement.", _VENDOR),
     ("recruiter_outreach", "A recruiter reaches out about a role.", _OUTREACH),
@@ -178,6 +186,10 @@ def classify(message: Message) -> Sorted:
     deciding = "" if _ANSWER.match(subject) else subject
     for category, reason, pattern in _BEFORE_DOCUMENTS:
         if evidence := _stated(pattern, deciding, body):
+            # An interview in the same mail wins over a no: the safe side ("we regret ... we
+            # need to reschedule your interview").
+            if category == "rejection" and (moved := _stated(_INTERVIEW, deciding, body)):
+                return Sorted("interview", _INVITES, moved)
             return Sorted(category, reason, evidence)
     if asks := find_document_requests(message):
         where: Literal["subject", "body"] = (
@@ -283,7 +295,7 @@ def _find(pattern: re.Pattern[str], subject: str, body: str) -> Evidence | None:
 
 
 def _stated(pattern: re.Pattern[str], subject: str, body: str) -> Evidence | None:
-    """The first match that is not inside an if-clause of its sentence."""
+    """The first match that is not inside an if-clause of its own clause."""
     places: tuple[tuple[Literal["subject", "body"], str], ...] = (
         ("subject", subject),
         ("body", body),
@@ -291,6 +303,8 @@ def _stated(pattern: re.Pattern[str], subject: str, body: str) -> Evidence | Non
     for where, text in places:
         for m in pattern.finditer(text):
             start = max(text.rfind(end, 0, m.start()) for end in ".!?\n") + 1
+            for clause in _NEW_CLAUSE.finditer(text, start, m.start()):
+                start = clause.end()
             if not _IF.search(text, start, m.start()):
                 return Evidence(where, quote(text, m.start(), m.end()))
     return None
