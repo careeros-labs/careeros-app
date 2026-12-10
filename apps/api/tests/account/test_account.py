@@ -693,7 +693,8 @@ async def test_co_mail_01_asking_to_delete_answers_before_google_does(
         )
         status, answered_after, done_after = timed_delete(client)
     assert status == 202
-    assert answered_after < 1
+    # Relative, so a slow machine can't fail it: the answer must not wait for Google's 3 s revoke.
+    assert answered_after < done_after - 2
     assert done_after >= 3
     assert revoked == ["fake-refresh-lina-7"]
     assert "mail.revoke_failed" not in caplog.text

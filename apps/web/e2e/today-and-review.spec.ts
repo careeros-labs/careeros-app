@@ -11,6 +11,9 @@ test("Today shows its three blocks, each saying plainly when it is empty", async
   for (const name of ["Waiting on you", "Best new jobs for you", "Coming up"]) {
     await expect(page.getByRole("region", { name })).toBeVisible();
   }
+  const line = page.getByRole("region", { name: "Today in one line" });
+  await expect(line).toContainText("1 follow-up due");
+  await expect(line).toContainText("Start with Apex Staffing: send the follow-up.");
   const comingUp = page.getByRole("region", { name: "Coming up" });
   await expect(comingUp.getByText("No interviews in the next 7 days.")).toBeVisible();
   await expect(page.getByText("You're done for today.")).toHaveCount(0);
@@ -19,10 +22,12 @@ test("Today shows its three blocks, each saying plainly when it is empty", async
 
 test("Ravi opens the weekly review from Autopilot and switches the period", async ({ page }) => {
   await page.goto("/");
+  // Autopilot left the main nav: Settings links to it.
   await page
     .getByRole("navigation", { name: "Main" })
-    .getByRole("link", { name: "Autopilot" })
+    .getByRole("link", { name: "Settings" })
     .click();
+  await page.getByRole("link", { name: "Autopilot rules and runs" }).click();
   await expect(page).toHaveURL("/autopilot");
   await expect(page.getByText("Not enough data yet (9 of 23)")).toBeVisible();
   await expect(

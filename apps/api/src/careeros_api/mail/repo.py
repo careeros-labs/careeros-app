@@ -192,7 +192,7 @@ async def keep(
         " from_address, subject, received_at, kind, snippet_enc, body_enc, category, reason,"
         " sender_flags, document_item, application_id)"
         " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)"
-        " ON CONFLICT (workspace_id, provider_id) DO NOTHING RETURNING id",
+        " ON CONFLICT (workspace_id, user_id, provider_id) DO NOTHING RETURNING id",
         (
             row_id,
             who.workspace_id,

@@ -9,7 +9,9 @@ import { NoAccess, isForbidden } from "../../lib/no-access";
 import { UndoMailMove } from "../inbox/moved-by-mail";
 import { ProofSection } from "../receipts/proof-section";
 import { AddEventForm } from "./add-event-form";
+import { PostingChanges } from "./posting-changes";
 import { reloadTracker } from "./stage-select";
+import { StoryCheckPanel } from "./story-check";
 import { eventWords, whenText } from "./timeline-words";
 
 const UNDO_DAYS_MS = 30 * 86_400_000;
@@ -91,7 +93,9 @@ export function TimelinePanel({ application }: { application: ApplicationOut }) 
     >
       <AddEventForm applicationId={application.id} />
       {body}
+      {application.applied_at && <PostingChanges applicationId={application.id} />}
       <ProofSection applicationId={application.id} />
+      <StoryCheckPanel applicationId={application.id} />
     </section>
   );
 }

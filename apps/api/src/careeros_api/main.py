@@ -24,6 +24,7 @@ from careeros_api.calls.router import router as calls_router
 from careeros_api.career_paths.router import router as career_paths_router
 from careeros_api.channels.router import router as channels_router
 from careeros_api.contacts.router import router as contacts_router
+from careeros_api.editwatch.router import router as posting_changes_router
 from careeros_api.events.router import router as events_router
 from careeros_api.evidence.case_studies_router import router as case_studies_router
 from careeros_api.evidence.router import router as evidence_router
@@ -47,6 +48,7 @@ from careeros_api.offers.invoice_router import router as invoices_router
 from careeros_api.offers.router import contracts_router, offers_router, reminders_router
 from careeros_api.offers.router import router as rates_router
 from careeros_api.offers.timesheet_router import router as timesheets_router
+from careeros_api.openingorigin.router import router as opening_origin_router
 from careeros_api.paste.router import router as paste_router
 from careeros_api.plan.router import router as plan_router
 from careeros_api.platform import crypto, errors, legal_log
@@ -65,6 +67,7 @@ from careeros_api.signals.router import router as signals_router
 from careeros_api.sources.router import admin_router
 from careeros_api.sources.router import router as sources_router
 from careeros_api.status.router import router as status_router
+from careeros_api.storycheck.router import router as story_check_router
 from careeros_api.support_tickets.router import router as support_router
 from careeros_api.tailor.router import router as tailor_router
 from careeros_api.today.router import router as today_router
@@ -207,6 +210,8 @@ def create_app(
     app.include_router(case_studies_router, responses=errors.COUNTED)
     app.include_router(status_router, responses=errors.COUNTED)
     app.include_router(receipts_router, responses=errors.COUNTED)
+    app.include_router(posting_changes_router, responses=errors.COUNTED)
+    app.include_router(story_check_router, responses=errors.COUNTED)
     app.include_router(channels_router, responses=errors.COUNTED)
     app.include_router(bench_router, responses=errors.COUNTED)
     app.include_router(excludes_router, responses=errors.COUNTED)
@@ -214,6 +219,7 @@ def create_app(
     app.include_router(briefs_router, responses=errors.COUNTED)
     app.include_router(signals_router, responses=errors.COUNTED)
     app.include_router(rubric_router, responses=errors.COUNTED)
+    app.include_router(opening_origin_router, responses=errors.COUNTED)
     app.include_router(career_paths_router, responses=errors.COUNTED)
     app.include_router(support_router, responses=errors.COUNTED)
     app.include_router(bridge_work_router, responses=errors.COUNTED)

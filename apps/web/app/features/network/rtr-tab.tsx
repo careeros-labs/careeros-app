@@ -156,11 +156,11 @@ export function RtrTab() {
       <div className="flex flex-wrap items-end gap-3">
         <fieldset className="flex flex-wrap gap-1.5">
           <legend className="sr-only">Status</legend>
-          <Chip selected={!status} onClick={() => chooseStatus(undefined)}>
+          <Chip kind="choice" selected={!status} onClick={() => chooseStatus(undefined)}>
             All
           </Chip>
           {STATUSES.map((s) => (
-            <Chip key={s} selected={status === s} onClick={() => chooseStatus(s)}>
+            <Chip kind="choice" key={s} selected={status === s} onClick={() => chooseStatus(s)}>
               {STATUS_LABELS[s]}
             </Chip>
           ))}

@@ -19,7 +19,7 @@ function pick(file: File) {
 }
 
 /** Lists `resumes` and answers uploads with `status`; returns how many uploads arrived. */
-function resumesAre(resumes = [makeResume()], status = 201) {
+function resumesAre(resumes = [makeResume()], status = 201, details = {}) {
   const uploads: string[] = [];
   server.use(
     http.get("/api/v1/resumes", () => HttpResponse.json(resumes)),
@@ -27,7 +27,7 @@ function resumesAre(resumes = [makeResume()], status = 201) {
       uploads.push(request.headers.get("Content-Type") ?? "");
       return status < 300
         ? HttpResponse.json(makeResume({ id: "0193b0a0-0000-7000-8000-0000000000e2" }), { status })
-        : HttpResponse.json({ error: { code: "x", message: "" } }, { status });
+        : HttpResponse.json({ error: { code: "x", message: "", details } }, { status });
     }),
   );
   return uploads;
@@ -68,6 +68,18 @@ describe("Resumes", () => {
     await screen.findByText("ravi-resume.pdf");
     pick(new File(["x"], "odd.pdf", { type: PDF }));
     expect(await screen.findByText("We can read PDF and Word (.docx) files only.")).toBeTruthy();
+  });
+
+  it("tells the person what to do when a file is too complex to read", async () => {
+    resumesAre([makeResume()], 415, { reason: "too complex to read" });
+    open();
+    await screen.findByText("ravi-resume.pdf");
+    pick(new File(["x"], "odd.pdf", { type: PDF }));
+    expect(
+      await screen.findByText(
+        "This file is too complex for us to read. Save it as a simpler PDF or DOCX and upload again.",
+      ),
+    ).toBeTruthy();
   });
 
   it("says when a PDF is a scanned image", async () => {

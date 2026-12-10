@@ -41,6 +41,7 @@ import type {
   SourceUpdateIn,
   WatchIn,
   SkillIn,
+  StoryCheckOut,
   UsageOut,
 } from "@careeros/api-client";
 import { HttpResponse, http } from "msw";
@@ -62,12 +63,13 @@ import { SOURCES, SUGGESTIONS, SYSTEM_HEALTH } from "./sources";
 import { makeDocument, tailorApi } from "./tailor";
 import { makeSavedSearch } from "./saved-searches";
 import { makeEvent, timelineApi } from "./timeline";
-import { makeToday } from "./today";
+import { makeToday, makeTodayApplication } from "./today";
 import { watchesApi } from "./watches";
 import {
   CONTRACT_JOB,
   JOB_RUBRIC,
   JOBS as TEST_JOBS,
+  LIKELY_FIRST_COPY,
   makeJob,
   rubricFor,
   searchPage,
@@ -473,6 +475,8 @@ export const worker = setupWorker(
     const job = JOBS.find((j) => j.id === params.jobId);
     return HttpResponse.json(job ? rubricFor(job) : JOB_RUBRIC);
   }),
+  // Shown only for a job with other copies of its opening.
+  http.get("/api/v1/jobs/:jobId/likely-first-copy", () => HttpResponse.json(LIKELY_FIRST_COPY)),
   http.get("/api/v1/jobs/:jobId", ({ params }) => {
     const job = JOBS.find((j) => j.id === params.jobId);
     return job
@@ -660,6 +664,9 @@ export const worker = setupWorker(
     );
     return HttpResponse.json(
       makeToday({
+        follow_ups_due: [
+          makeTodayApplication({ company_name: "Apex Staffing", job_title: "Data Engineer (C2C)" }),
+        ],
         new_matches: JOBS.map(withApplication)
           .filter((job) => job.fit?.label === "excellent" && !job.my_application && !job.passed)
           .slice(0, 5),
@@ -732,6 +739,40 @@ export const worker = setupWorker(
   http.get("/api/v1/applications/:id/receipts", ({ params }) =>
     HttpResponse.json({ items: receiptsOf(String(params.id)) }),
   ),
+  // Same story check: the vendor's mail said $70/hr, the RTR says $65/hr (fictional).
+  http.get("/api/v1/applications/:id/story-check", ({ params }) =>
+    HttpResponse.json<StoryCheckOut>({
+      application_id: String(params.id),
+      all_consistent: false,
+      differences: [
+        {
+          field: "rate",
+          level: "differs",
+          different_tax_terms: false,
+          missing_in: [],
+          values: [
+            {
+              source: "vendor_mail",
+              vendor: "Meera Shah",
+              value: "$70/hr",
+              quote: "$70/hr C2C",
+              at: "2026-12-03T15:00:00Z",
+            },
+            {
+              source: "rtr",
+              vendor: "Apex Staffing",
+              value: "$65/hr",
+              quote: "Rate per hour: 65.00",
+              at: "2026-12-05T15:00:00Z",
+            },
+          ],
+        },
+      ],
+      sources_read: ["vendor_mail", "rtr"],
+      fields_compared: ["rate"],
+      not_checked: ["availability"],
+    }),
+  ),
   http.post("/api/v1/applications/:id/receipts/:what", ({ params }) => {
     const what = String(params.what);
     const kind = what === "posting" ? "posting" : what === "text" ? "confirmation_text" : "file";
@@ -756,6 +797,24 @@ export const worker = setupWorker(
     );
     return new HttpResponse(null, { status: 204 });
   }),
+  // Posting changes since applying: one fixed fictional change.
+  http.get("/api/v1/applications/:id/posting-changes", () =>
+    HttpResponse.json({
+      has_copy: true,
+      applied_at: "2026-12-03T15:00:00Z",
+      checked_at: "2026-12-09T08:00:00Z",
+      board_unchecked_since: null,
+      changes: [
+        {
+          field: "pay",
+          before: "$75/hr",
+          after: "$70/hr",
+          before_quote: "Rate: $75/hr C2C.",
+          after_quote: "Rate: $70/hr C2C.",
+        },
+      ],
+    }),
+  ),
   // LinkedIn check: a fixed demo answer; the real API compares with the newest resume.
   http.post("/api/v1/linkedin-check", () =>
     HttpResponse.json({

@@ -1,9 +1,9 @@
 """Vendor requirement mail becomes one job posting; consultant hotlists never do."""
 
-import time
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta, timezone
 from decimal import Decimal
+from functools import partial
 from typing import Any
 
 import pytest
@@ -19,6 +19,7 @@ from tests.mailjobs.mails import (
     mail,
     requirement,
 )
+from tests.support.timing import best_cpu_seconds
 
 
 def one(message: Message) -> MailJob:
@@ -261,10 +262,7 @@ def test_e6_hostile_bodies_are_fast(body: str) -> None:
         mail("a@v.example", "Java Developer", body),
         mail("a@v.example", "x", html=body),
     ):
-        # CPU time, not wall time: a busy machine must not fail this; slow backtracking still does.
-        start = time.process_time()
-        jobs_from_mail(message)
-        assert time.process_time() - start < 0.5
+        assert best_cpu_seconds(partial(jobs_from_mail, message)) < 0.5
 
 
 def test_e6_a_requirement_named_only_in_the_subject_is_read_from_it() -> None:
@@ -317,7 +315,9 @@ def test_e6_a_marketing_mailbox_with_a_real_requirement_still_gives_the_job() ->
 )
 def test_e6_hostile_subjects_are_fast(subject: str) -> None:
     message = mail("a@v.example", subject, "W2 contract")
-    start = time.process_time()
-    jobs_from_mail(message)
-    might_hold_jobs("a@v.example", subject)
-    assert time.process_time() - start < 0.5
+
+    def read() -> None:
+        jobs_from_mail(message)
+        might_hold_jobs("a@v.example", subject)
+
+    assert best_cpu_seconds(read) < 0.5

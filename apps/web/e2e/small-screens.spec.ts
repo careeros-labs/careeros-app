@@ -119,3 +119,14 @@ test("table boxes scroll by keyboard only when they need to", async ({ page }) =
   await expectTabStopsOnlyWhereTablesScroll(page);
   await checkPage(page);
 });
+
+test("Today puts its one-line answer within 250 px of the top on a phone", async ({ page }) => {
+  await skipWelcome(page);
+  await page.goto("/");
+  const line = page.getByRole("region", { name: "Today in one line" });
+  await expect(line).toBeVisible();
+  const box = await line.boundingBox();
+  const phone = (page.viewportSize()?.width ?? 0) < 768;
+  if (phone) expect(box?.y ?? 999).toBeLessThan(250);
+  await checkPage(page);
+});

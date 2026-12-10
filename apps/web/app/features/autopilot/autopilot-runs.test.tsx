@@ -120,6 +120,17 @@ describe("Autopilot runs", () => {
     expect(sent[0]?.body).toEqual({ until: null });
   });
 
+  it("pauses until the same day as the top-bar pill (today + 6)", async () => {
+    const api = autopilotApi({ settings: { ...SETTINGS, mode: "careful" as const } });
+    server.use(...api.handlers);
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: "Pause for 7 days" }));
+    await screen.findByRole("status", { name: "Autopilot is paused" });
+    const d = new Date();
+    d.setDate(d.getDate() + 6);
+    expect(api.sent[0]?.body).toEqual({ until: d.toLocaleDateString("en-CA") });
+  });
+
   it("after 14 quiet days, points to the card's 'still looking?' answer", async () => {
     const api = autopilotApi({ settings: { ...SETTINGS, still_looking_due: true } });
     server.use(...api.handlers);
