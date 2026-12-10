@@ -43,7 +43,7 @@ function ConfirmDelete({
       ref={dialog}
       aria-labelledby={titleId}
       onClose={() => remove.reset()}
-      className="mx-auto mt-[12vh] w-[min(36rem,calc(100%-2rem))] rounded-card border border-line bg-surface p-6 text-ink backdrop:bg-ink/40"
+      className="mx-auto mt-[12vh] w-[min(36rem,calc(100%-2rem))] rounded-card border border-line bg-surface p-6 text-ink backdrop:bg-soft/80"
     >
       <div className="flex flex-col gap-3">
         <h2 id={titleId} className="text-h2 font-semibold">

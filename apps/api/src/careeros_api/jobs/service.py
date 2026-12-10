@@ -9,6 +9,7 @@ from psycopg_pool import AsyncConnectionPool
 
 from careeros_api import activity
 from careeros_api.applications import MyApplication, my_applications
+from careeros_api.apply_source import service as apply_source
 from careeros_api.identity import Principal, jobs_visit_since, visit_jobs
 from careeros_api.jobs import capture, excludes, repo
 from careeros_api.jobs.quality_score import opened_at, quality_score
@@ -32,6 +33,7 @@ from careeros_api.jobs.schemas import (
     JobCard,
     JobDetail,
     JobSearchOut,
+    JobSkillsOut,
     JobsVisitOut,
     Level,
     LevelFact,
@@ -55,11 +57,13 @@ from careeros_api.jobs.schemas import (
     Workplace,
 )
 from careeros_api.matching import score
+from careeros_api.matching.coverage import job_skills
 from careeros_api.platform.crypto import Kek
 from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.errors import NotBuiltError, NotFoundError, NothingToCaptureError
 from careeros_api.platform.pagination import read_cursor, read_ranked_cursor, write_cursor
 from careeros_api.profile import default_preferences
+from careeros_api.watches.service import search_terms
 
 
 async def search(
@@ -78,7 +82,10 @@ async def search(
     after = read(cursor) if cursor else None
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         companies, words = await excludes.lists(conn, who)
-        filters = replace(filters, exclude_companies=companies, exclude_words=words)
+        watches = await search_terms(conn, who.workspace_id)
+        filters = replace(
+            filters, watches=watches, exclude_companies=companies, exclude_words=words
+        )
         if since_last_visit:
             seen = await jobs_visit_since(conn, who.user_id)
             if seen is None:  # a first visit: nothing is new yet
@@ -111,10 +118,11 @@ async def visit(pool: AsyncConnectionPool, who: Principal) -> JobsVisitOut:
 
 async def get(pool: AsyncConnectionPool, kek: Kek, who: Principal, job_id: UUID) -> JobDetail:
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
-        row = await repo.get_job(conn, job_id)
+        row = await repo.get_job(conn, job_id, await search_terms(conn, who.workspace_id))
         if row:
             await activity.job_opened(conn, job_id)
         mine = await my_applications(conn, who.workspace_id, [job_id]) if row else {}
+        at_source = await apply_source.find(conn, row) if row else None
         prefs = await default_preferences(conn, kek, who.workspace_id)
         copies = await repo.same_opening(conn, who.workspace_id, job_id, SAME_OPENING_CAP)
     if row is None:
@@ -126,6 +134,14 @@ async def get(pool: AsyncConnectionPool, kek: Kek, who: Principal, job_id: UUID)
         source=SourceOut(name=row["source"], url=row["url"]),
         activity=ActivityOut(days_open=max(0, (datetime.now(UTC) - opened_at(card)).days)),
         work_authorization=_work_authorization(row["facts"]),
+        apply_at_source=at_source,
+        skills=JobSkillsOut(
+            **job_skills(
+                f"{row['title']}\n{row['raw_text'] or ''}",
+                (prefs or {}).get("skills") or [],
+                row["company_name"],
+            )
+        ),
         same_opening=[_opening_copy(c) for c in copies],
     )
 
@@ -254,6 +270,7 @@ def job_card(
         my_application=mine,
         apply_url=row["apply_url"],
         quality_flags=_quality_flags(facts.get("quality_flags")),
+        watching=row.get("watching") or [],
         requisition=RequisitionOut(
             id=row["requisition_id"],
             copies=row["copies"],
