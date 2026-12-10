@@ -95,7 +95,7 @@ def test_c2_a_huge_or_junk_sitemap_is_capped_or_empty() -> None:
 def test_c2_a_hostile_sitemap_is_read_in_linear_time() -> None:
     # Tags with no <loc> once made each match scan to the end of the file: hours for 5 MB.
     body = b"<urlset>" + b"<url>x</url>" * 50_000 + b"</urlset>"
-    assert best_cpu_seconds(lambda: parse_sitemap(body, SITE)) < 0.5
+    assert best_cpu_seconds(lambda: parse_sitemap(body, SITE), limit=0.5) < 0.5
     assert parse_sitemap(body, SITE) == ((), ())
 
 
@@ -156,5 +156,5 @@ def test_c2_lastmod_of_a_sitemap_index_or_junk_is_nothing() -> None:
 
 def test_c2_lastmod_is_read_in_linear_time() -> None:
     body = b"<urlset>" + b"<lastmod>2027-01-05</lastmod><url>" * 50_000 + b"</urlset>"
-    assert best_cpu_seconds(lambda: parse_lastmods(body, SITE)) < 0.5
+    assert best_cpu_seconds(lambda: parse_lastmods(body, SITE), limit=0.5) < 0.5
     assert parse_lastmods(body, SITE) == {}
