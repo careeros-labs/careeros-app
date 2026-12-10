@@ -105,6 +105,10 @@ def test_co_ai_01_initialize_and_tools_list(world: World) -> None:
         assert [t["name"] for t in listed] == [
             "search_jobs",
             "show_job",
+            "list_applications",
+            "today",
+            "follow_ups_due",
+            "upcoming_interviews",
         ]
         for tool in listed:
             assert tool["annotations"]["readOnlyHint"] is True
@@ -170,6 +174,15 @@ async def test_co_fnd_06_each_tool_returns_its_rest_twin(
                 {"q": marker, "limit": 5},
             ),
             ("show_job", {"job_id": job_id}, f"/api/v1/jobs/{job_id}", {}),
+            ("list_applications", {"stage": ["saved"]}, "/api/v1/applications", {"stage": "saved"}),
+            ("today", {}, "/api/v1/today", {}),
+            ("follow_ups_due", {}, "/api/v1/follow-ups", {}),
+            (
+                "upcoming_interviews",
+                {"limit": 10},
+                "/api/v1/interviews",
+                {"upcoming": True, "limit": 10},
+            ),
         ]
         results = {name: data(call(client, token, name, **args)) for name, args, _, _ in twins}
         with psycopg.connect(admin_db) as conn:
@@ -192,15 +205,18 @@ async def test_h7_another_persons_data_never_appears(world: World) -> None:
         shown = call(client, token, "show_job", job_id=hers)
         assert shown["isError"] is True
         assert "could not find" in shown["content"][0]["text"]
+        listed = data(call(client, token, "list_applications", limit=100))
+        assert hers not in [item["job"]["id"] for item in listed["items"]]
 
 
 def test_co_ai_02_a_tool_without_its_scope_is_a_tool_error(world: World) -> None:
     with signed_in_client("ravi@example.com") as client:
-        token = make_token(client, ["today:read"])
-        refused = call(client, token, "search_jobs", query="zebra")
+        token = make_token(client, ["jobs:read"])
+        refused = call(client, token, "today")
         assert refused["isError"] is True
-        assert "jobs:read" in refused["content"][0]["text"]
+        assert "today:read" in refused["content"][0]["text"]
         assert "structuredContent" not in refused
+        assert data(call(client, token, "search_jobs", query="zebra"))["items"] is not None
 
 
 def test_co_ai_01_no_token_bad_token_cookie_or_revoked_token_is_401(
