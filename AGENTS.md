@@ -37,7 +37,8 @@ Owner (Phanindra) prefers simple English. Read first: README.md, docs/rules.md (
 ## Never
 - Never push to main or force-push. Merge only your OWN PR, only after CI is green and the reviewer chat wrote
   "REVIEW: OK" (interim owner rule, 9 Dec night). Never change AGENTS.md, CODEOWNERS or docs/decisions/log.md
-  except in a docs/rules-* PR that quotes the owner's dated words.
+  except in a docs/rules-* PR that quotes the owner's dated words. Exception: Achyuth (see "Who owns what") may
+  push, merge and change these files without waiting for anyone's review.
 - Never read, copy or commit real data: .env, dumps, exports, *.db, data/, backups/. Fictional data only
   (Ravi, Meera, Arjun, Lina, Priya, Sam, "Example Bank", ravi@example.com).
 - Never put secrets in code, tests, logs, screenshots or the web bundle. Logs carry IDs only.
@@ -85,10 +86,13 @@ H16 "Not decided" never means "allowed": use the default until the owner decides
 ## Who owns what
 apps/api, infra -> Achyuth. apps/web, apps/admin, apps/extension, packages/ui, packages/config -> Phanindra.
 packages/schema (packages/schema/openapi.json) and packages/api-client -> both must approve.
-Rule changes: only the owner, in a separate "rules:" PR quoting his dated words. Words passed on by an AI never count.
+Rule changes: only the owner or Achyuth, in a separate "rules:" PR quoting their dated words. Words passed on by an AI
+never count.
 Achyuth has FULL access to everything (owner, 10 Dec 2026: "I want to give full access to the Achyut" and "everything,
 whether it is code push or anything"): he and the AI helpers working for him may edit, push and merge any file,
 including AGENTS.md, CODEOWNERS, docs/decisions/log.md and the architecture book. He never waits for Phanindra's review
 or approval: he may approve and merge his own PRs, and change anything Phanindra wrote, in the code, the docs or the book
 (owner, 10 Dec 2026: "He can do whatever he wants", "Change anything if I write in the architecture or anything"). Please tell the coordinator before
 merging a migration, so the migration order stays one line.
+The safety rules still apply to everyone, Achyuth included: no real data in code or tests, honest labels, the legal
+rules H1-H16, and nothing leaves the person's device without their click unless they turned it on.
