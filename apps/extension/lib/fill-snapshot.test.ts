@@ -11,6 +11,7 @@ import {
   silentFrame,
 } from "./fake-api";
 import { FILL_MESSAGES, fillReply, profileFromSnapshot } from "./fill-snapshot";
+import type { FrameTarget } from "./fill-frames";
 import { seenByUser } from "./visibility";
 
 const MEERA = {
@@ -50,7 +51,8 @@ describe("profileFromSnapshot", () => {
 
 describe("filling on the user's click", () => {
   let server: ReturnType<typeof fakeApi>;
-  const FRAME = { frameId: 3, documentId: "doc-a" };
+  const FRAME: FrameTarget = { frameId: 3, documentId: "doc-a", ats: null };
+  const LEVER_FRAME: FrameTarget = { ...FRAME, ats: "lever" };
   const findFrame = vi.fn<(tabId: number) => Promise<typeof FRAME | "ask" | null>>();
   const checkVisible = vi.fn<(tabId: number, frame: unknown) => Promise<boolean>>();
   const sendToFrame =
@@ -63,6 +65,8 @@ describe("filling on the user's click", () => {
       sendToFrame,
       ...(sample ? { sample: { profile: sample, label: "Sample data" } } : {}),
     });
+  const mapCalls = () =>
+    server.api.calls.filter((c) => c.url.startsWith(`${API}/api/v1/fill/question-map`));
   const snapshotCalls = () =>
     server.api.calls.filter((c) => c.url === `${API}/api/v1/profiles/default/fill-snapshot`);
 
@@ -82,6 +86,37 @@ describe("filling on the user's click", () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
+  });
+
+  it("co_app_14_sends_the_question_map_keys_for_that_ats_with_the_profile", async () => {
+    await server.ask("sign-in");
+    findFrame.mockResolvedValue(LEVER_FRAME);
+    await expect(fill()).resolves.toEqual({ ok: true });
+    expect(mapCalls().map((c) => c.url)).toEqual([`${API}/api/v1/fill/question-map?ats=lever`]);
+    // Your own key wins; a key the filler has no value for, or a bad hash, is left out.
+    expect(sendToFrame).toHaveBeenCalledWith(7, LEVER_FRAME, {
+      type: "fill-page",
+      profile: MEERA,
+      questions: [["lever|q_17|0a1b2c3d", "firstName"]],
+    });
+  });
+
+  it("co_app_14_fills_without_the_map_when_it_fails_and_never_asks_without_an_ats", async () => {
+    await server.ask("sign-in");
+    findFrame.mockResolvedValue(LEVER_FRAME);
+    server.api.questionMapAnswers.push(problem(500, "internal"));
+    await expect(fill()).resolves.toEqual({ ok: true });
+    expect(sendToFrame).toHaveBeenLastCalledWith(7, LEVER_FRAME, {
+      type: "fill-page",
+      profile: MEERA,
+    });
+    findFrame.mockResolvedValue(FRAME);
+    await fill();
+    expect(mapCalls()).toHaveLength(1);
+    // Sample data in development builds: no sign-in, so no map either.
+    findFrame.mockResolvedValue(LEVER_FRAME);
+    await fill({ tabId: 7 }, popup, MEERA);
+    expect(mapCalls()).toHaveLength(1);
   });
 
   it("fetches the snapshot only on the click and sends it to that one tab", async () => {
