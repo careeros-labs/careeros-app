@@ -16,6 +16,7 @@ from careeros_api.platform.worker import queue
 from careeros_api.platform.worker.queue import Task
 
 Handler = Callable[[Task], Awaitable[None]]
+BEAT_SECONDS = 15.0  # how often a worker writes its heartbeat
 
 logger = logging.getLogger(__name__)
 
@@ -63,8 +64,13 @@ async def work(
 ) -> None:
     """The worker loop. When nothing is due it also sweeps tasks whose last worker vanished."""
     worker_id = new_worker_id()
+    beat_at = -BEAT_SECONDS
     while True:
         try:
+            if anyio.current_time() - beat_at >= BEAT_SECONDS:
+                async with queue_pool.connection() as conn:
+                    await queue.beat(conn, "worker")
+                beat_at = anyio.current_time()
             if await run_once(queue_pool, handlers, worker_id, lease):
                 continue
             async with queue_pool.connection() as conn:

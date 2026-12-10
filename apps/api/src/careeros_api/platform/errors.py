@@ -171,6 +171,12 @@ class AlertCapReachedError(AppError):
     message = "You have 20 alerts. Pause one first."
 
 
+class ViewCapReachedError(AppError):
+    status = 409
+    code = "view_cap_reached"
+    message = "You have 30 saved views. Delete one first."
+
+
 class FastLaneTakenError(AppError):
     status = 409
     code = "fast_lane_taken"
@@ -195,6 +201,18 @@ class UndoWindowPassedError(AppError):
     message = "The time to undo this has passed."
 
 
+class WatchCapReachedError(AppError):
+    status = 422
+    code = "validation_failed"
+    message = "You watch 50 names. Remove one first."
+
+
+class TooManySkillsError(AppError):
+    status = 422
+    code = "validation_failed"
+    message = "Your profile has 100 skills. Remove one first."
+
+
 class InvalidVersionError(AppError):
     status = 422
     code = "validation_failed"
@@ -205,6 +223,21 @@ class InvalidCursorError(AppError):
     status = 422
     code = "validation_failed"
     message = "This page link is not valid any more. Start the list again."
+
+
+class UnknownBoardError(AppError):
+    status = 422
+    code = "validation_failed"
+    message = (
+        "CareerOS cannot read that link yet. Use a public Greenhouse, Lever, Ashby, Workday,"
+        " Workable, Recruitee or SmartRecruiters board link."
+    )
+
+
+class BoardPausedError(AppError):
+    status = 409
+    code = "board_paused"
+    message = "This board is paused. Resume it first."
 
 
 class NothingToCaptureError(AppError):

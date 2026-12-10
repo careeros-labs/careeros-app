@@ -11,8 +11,11 @@ from psycopg import AsyncConnection, sql
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
+from careeros_api.applications.schemas import ListFilters
+
 _COLUMNS = sql.SQL(
     "a.id, a.stage, a.stage_changed_at, a.applied_at, a.created_at, a.version,"
+    " a.tags, a.archived_at,"
     " j.id AS job_id, j.title AS job_title,"
     # A captured job has no shared company; it shows the name its page gave.
     " coalesce(c.name, f.facts->'company_as_given'->>'value') AS company_name,"
@@ -140,21 +143,33 @@ async def get_many(
 async def list_page(
     conn: AsyncConnection,
     workspace_id: UUID,
-    stages: tuple[str, ...],
+    filters: ListFilters,
     after: tuple[datetime, UUID] | None,
     limit: int,
 ) -> list[dict[str, Any]]:
-    parts: list[sql.Composable] = [sql.SQL("a.workspace_id = %s")]
+    parts: list[sql.Composable] = [
+        sql.SQL("a.workspace_id = %s"),
+        sql.SQL("a.archived_at IS NOT NULL" if filters.archived else "a.archived_at IS NULL"),
+    ]
     params: list[object] = [workspace_id]
-    if stages:
+    if filters.stages:
         parts.append(sql.SQL("a.stage = ANY(%s)"))
-        params.append(list(stages))
+        params.append(list(filters.stages))
+    if filters.tag is not None:
+        parts.append(sql.SQL("%s = ANY(a.tags)"))
+        params.append(filters.tag)
+    oldest = filters.sort == "changed_asc"
     if after is not None:
-        parts.append(sql.SQL("(a.stage_changed_at, a.id) < (%s, %s)"))
+        parts.append(
+            sql.SQL("(a.stage_changed_at, a.id) {} (%s, %s)").format(
+                sql.SQL(">" if oldest else "<")
+            )
+        )
         params += [after[0], after[1]]
+    order = sql.SQL("ASC" if oldest else "DESC")
     query = sql.SQL(
-        "SELECT {} {} WHERE {} ORDER BY a.stage_changed_at DESC, a.id DESC LIMIT %s"
-    ).format(_COLUMNS, _FROM, sql.SQL(" AND ").join(parts))
+        "SELECT {} {} WHERE {} ORDER BY a.stage_changed_at {order}, a.id {order} LIMIT %s"
+    ).format(_COLUMNS, _FROM, sql.SQL(" AND ").join(parts), order=order)
     async with conn.cursor(row_factory=dict_row) as cur:
         await cur.execute(query, [*params, limit])
         return await cur.fetchall()
@@ -203,6 +218,73 @@ async def change_stage(
     )
     await _record(conn, workspace_id, application_id, current, stage, actor, data)
     return "changed"
+
+
+async def lock_marks(
+    conn: AsyncConnection, workspace_id: UUID, application_id: UUID
+) -> tuple[list[str], datetime | None, int] | None:
+    """(tags, archived_at, version), locked until the transaction ends; None when not here."""
+    cur = await conn.execute(
+        "SELECT tags, archived_at, version FROM applications"
+        " WHERE workspace_id = %s AND id = %s FOR UPDATE",
+        (workspace_id, application_id),
+    )
+    row = await cur.fetchone()
+    return (row[0], row[1], row[2]) if row else None
+
+
+async def set_marks(
+    conn: AsyncConnection,
+    workspace_id: UUID,
+    application_id: UUID,
+    tags: list[str],
+    archived_at: datetime | None,
+) -> None:
+    await conn.execute(
+        "UPDATE applications SET tags = %s, archived_at = %s, version = version + 1"
+        " WHERE workspace_id = %s AND id = %s",
+        (tags, archived_at, workspace_id, application_id),
+    )
+
+
+async def list_views(
+    conn: AsyncConnection, workspace_id: UUID, user_id: UUID
+) -> list[dict[str, Any]]:
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(
+            "SELECT id, name, settings, updated_at FROM application_views"
+            " WHERE workspace_id = %s AND user_id = %s ORDER BY lower(name), id",
+            (workspace_id, user_id),
+        )
+        return await cur.fetchall()
+
+
+async def save_view(
+    conn: AsyncConnection, workspace_id: UUID, user_id: UUID, name: str, settings: dict[str, Any]
+) -> tuple[dict[str, Any], bool]:
+    """Returns (the view, created). The same name again replaces its settings."""
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(
+            "INSERT INTO application_views (workspace_id, user_id, name, settings)"
+            " VALUES (%s, %s, %s, %s) ON CONFLICT (workspace_id, user_id, name)"
+            " DO UPDATE SET settings = EXCLUDED.settings, updated_at = now()"
+            " RETURNING id, name, settings, updated_at, xmax = 0 AS created",
+            (workspace_id, user_id, name, Jsonb(settings)),
+        )
+        row = await cur.fetchone()
+    if row is None:
+        raise RuntimeError("view upsert returned no row")
+    return row, row.pop("created")
+
+
+async def delete_view(
+    conn: AsyncConnection, workspace_id: UUID, user_id: UUID, view_id: UUID
+) -> bool:
+    cur = await conn.execute(
+        "DELETE FROM application_views WHERE workspace_id = %s AND user_id = %s AND id = %s",
+        (workspace_id, user_id, view_id),
+    )
+    return cur.rowcount == 1
 
 
 async def stages_for_jobs(
