@@ -97,7 +97,9 @@ describe("ShellClock", () => {
     status([]);
     withWorkStatus("opt");
     open();
-    const link = await screen.findByRole("link", { name: "OPT clock: ? · add your start date" });
+    const link = await screen.findByRole("link", {
+      name: "OPT clock: unknown — add your start date",
+    });
     expect(link.getAttribute("href")).toBe("/me/status");
   });
 
@@ -105,7 +107,7 @@ describe("ShellClock", () => {
     status([]);
     withWorkStatus("h1b");
     open();
-    expect(await screen.findByText("H-1B grace: ? · add your last work day")).toBeTruthy();
+    expect(await screen.findByText("H-1B grace: unknown — add your last work day")).toBeTruthy();
   });
 
   it("shows nothing for a citizen with no dates", async () => {
@@ -132,5 +134,46 @@ describe("ShellClock", () => {
     expect(
       await screen.findByText(/Contract with Acme: 50 of 100 days left · estimate/),
     ).toBeTruthy();
+  });
+
+  it("says the OPT jobless limit is reached instead of 0 of 90", async () => {
+    server.use(
+      http.get("/api/v1/me/status", () =>
+        HttpResponse.json({
+          checked: day(-1),
+          clocks: [],
+          note: "",
+          rules_may_have_changed: false,
+          unemployment: { days_left: 0, days_used: 90, limit: 90 },
+        }),
+      ),
+    );
+    open();
+    expect(
+      await screen.findByText("OPT jobless days: limit reached — talk to your DSO today"),
+    ).toBeTruthy();
+  });
+
+  it("never lets an unknown clock hide a contract that ends in 3 days", async () => {
+    status([]);
+    withWorkStatus("h1b");
+    server.use(
+      http.get("/api/v1/contracts", () =>
+        HttpResponse.json({
+          items: [
+            { id: "c1", status: "active", client: "Acme", start_date: day(-50), end_date: day(3) },
+          ],
+          next_cursor: null,
+        }),
+      ),
+    );
+    const { container } = open();
+    expect(await screen.findByText(/Contract with Acme: 3 of 53 days left/)).toBeTruthy();
+    // The unknown clock is a second line (desktop) and a tappable "+1 more" (phone).
+    expect(await screen.findByText("H-1B grace: unknown — add your last work day")).toBeTruthy();
+    const more = screen.getByRole("link", { name: "+1 more" });
+    expect(more.getAttribute("href")).toBe("/me/status");
+    // The first line in the page is the known deadline.
+    expect(container.querySelector("a")?.textContent).toMatch(/Contract with Acme/);
   });
 });

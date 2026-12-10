@@ -190,6 +190,15 @@ export const server = setupServer(
   http.get("/api/v1/insights/what-if", () =>
     HttpResponse.json({ days: 7, matches: 0, changes: [] }),
   ),
+  // No dates saved (no clocks), unless a test says otherwise.
+  http.get("/api/v1/me/status", () =>
+    HttpResponse.json({
+      checked: "2026-12-01",
+      clocks: [],
+      note: "",
+      rules_may_have_changed: false,
+    }),
+  ),
   // No contracts, so Today shows no runway line, unless a test says otherwise.
   http.get("/api/v1/contracts", () => HttpResponse.json({ items: [], next_cursor: null })),
   // No account deletion waiting.

@@ -8,6 +8,8 @@ export type Clock = {
   missing?: string;
   /** A date in words: the clock has run out, so no count is shown. */
   endedOn?: string;
+  /** The whole line in words, when the count does not fit the usual pattern. */
+  words?: string;
 };
 
 /** One slim, calm line for a real clock (contract end, OPT, H-1B grace). Never red; nothing when there is no clock. */
@@ -19,9 +21,11 @@ export function ClockStrip({ clock }: { clock?: Clock }) {
     known || clock.totalDays !== undefined
       ? `${known ? clock.daysLeft : "?"}${clock.totalDays === undefined ? "" : ` of ${clock.totalDays}`} days left`
       : "?";
-  const text = clock.endedOn
-    ? `${clock.name} ended ${clock.endedOn}`
-    : `${clock.name}: ${count} · ${known ? "estimate" : (clock.missing ?? "add your start date")}`;
+  const text = clock.words
+    ? clock.words
+    : clock.endedOn
+      ? `${clock.name} ended ${clock.endedOn}`
+      : `${clock.name}: ${count} · ${known ? "estimate" : (clock.missing ?? "add your start date")}`;
   return (
     <Link
       to={clock.href}

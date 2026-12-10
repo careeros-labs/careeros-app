@@ -87,7 +87,10 @@ describe("TopBar", () => {
     open({ ...SETTINGS, mode: "off" });
     fireEvent.click(await screen.findByRole("button", { name: "Autopilot: Off" }));
     expect(screen.queryByRole("button", { name: "Pause" })).toBeNull();
-    expect(screen.getByText(/Turn it on in Settings/)).toBeTruthy();
+    expect(screen.getByText(/Turn it on in/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Autopilot rules" }).getAttribute("href")).toBe(
+      "/autopilot?tab=runs",
+    );
   });
 
   it("does not talk about Gmail when no mailbox is connected", async () => {
@@ -102,7 +105,9 @@ describe("TopBar", () => {
     const pill = await screen.findByRole("button", { name: "Autopilot: Waiting for you" });
     fireEvent.click(pill);
     expect(screen.getByText(/Answer .still looking/)).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Your submit card" }).getAttribute("href")).toBe("/me");
+    expect(screen.getByRole("link", { name: "Your submit card" }).getAttribute("href")).toBe(
+      "/money?tab=card",
+    );
   });
 
   it("shows an error outside the panel when Undo fails", async () => {
@@ -128,5 +133,27 @@ describe("TopBar", () => {
     fireEvent.click(screen.getByRole("button", { name: "Pause for 7 days" }));
     await screen.findByText("Autopilot is paused for 7 days.");
     await waitFor(() => expect(document.activeElement?.textContent).toBe("Paused"));
+  });
+
+  it("tells a person with few grace days left, calmly, before they confirm a pause", async () => {
+    server.use(
+      http.get("/api/v1/me/status", () =>
+        HttpResponse.json({
+          checked: "2026-12-01",
+          clocks: [],
+          note: "",
+          rules_may_have_changed: false,
+          h1b_grace: { ended: false, days_left: 15, total_days: 60, ends_on: "2026-12-25" },
+        }),
+      ),
+    );
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: /^Autopilot/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Pause" }));
+    expect(
+      await screen.findByText(
+        "You have 15 H-1B grace days left. Pausing stops prepared applications for 7 days. It is your choice.",
+      ),
+    ).toBeTruthy();
   });
 });

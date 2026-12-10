@@ -10,6 +10,7 @@ import { Link } from "react-router";
 
 import { PrimaryButton, SecondaryButton } from "../components/button";
 import { UndoToast } from "../components/undo-toast";
+import { useLegalClockWords } from "./shell-clock";
 
 const link = "font-medium text-primary underline";
 
@@ -28,6 +29,7 @@ export function AutopilotPill() {
   const queryClient = useQueryClient();
   const settings = useGetAutopilotSettings();
   const mail = useGetMailStatus();
+  const clockWords = useLegalClockWords();
   const panel = useId();
   const pill = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
@@ -116,20 +118,29 @@ export function AutopilotPill() {
           {waiting && !paused && (
             <p>
               It is waiting for you. Answer &ldquo;still looking?&rdquo; on{" "}
-              <Link to="/me" onClick={close} className={link}>
+              <Link to="/money?tab=card" onClick={close} className={link}>
                 Your submit card
               </Link>{" "}
               and it carries on.
             </p>
           )}
           {mode === "off" && !paused && (
-            <p>Autopilot is off, so nothing new is prepared. Turn it on in Settings.</p>
+            <p>
+              Autopilot is off, so nothing new is prepared. Turn it on in{" "}
+              <Link to="/autopilot?tab=runs" onClick={close} className={link}>
+                Autopilot rules
+              </Link>
+              .
+            </p>
           )}
           {(running || paused) && (
             <p>
               Pause stops new jobs from being prepared for 7 days.
               {mail.data?.connected && " Gmail reading continues, so your job mail still arrives."}
             </p>
+          )}
+          {confirming && clockWords && (
+            <p>{clockWords} Pausing stops prepared applications for 7 days. It is your choice.</p>
           )}
           {confirming ? (
             <div className="flex flex-wrap items-center gap-2">
