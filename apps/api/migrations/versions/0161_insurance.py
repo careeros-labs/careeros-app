@@ -6,7 +6,7 @@ Statuses (missing, too low, expiring, expired) are worked out on read, never sto
 from alembic import op
 
 revision = "0161"
-down_revision = "0128"
+down_revision = "0155"
 
 SQL = """
 SET LOCAL lock_timeout = '5s';
