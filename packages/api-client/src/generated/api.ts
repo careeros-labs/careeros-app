@@ -4560,6 +4560,8 @@ export interface RunOut {
   /** Why it is in this state, in plain words */
   reason: string;
   state: RunOutState;
+  /** Skipped by you: undoAutopilotSkip puts it back */
+  undoable: boolean;
   updated_at: string;
   version: number;
 }
@@ -4887,6 +4889,46 @@ export interface ResumeWarning {
   kind: ResumeWarningKind;
   message: string;
   resume_id: string | null;
+}
+
+/**
+ * profile: your saved answer. needs_you: not saved, or waiting for your 'still true?'; you answer it on the form. Never an AI answer.
+ */
+export type ReviewAnswerOutSource = typeof ReviewAnswerOutSource[keyof typeof ReviewAnswerOutSource];
+
+
+export const ReviewAnswerOutSource = {
+  profile: 'profile',
+  needs_you: 'needs_you',
+} as const;
+
+export interface ReviewAnswerOut {
+  answer: string | null;
+  key: string;
+  /** The question as forms usually ask it */
+  label: string;
+  /** Work status or sponsorship: only ever typed by you */
+  legal: boolean;
+  /** A saved legal answer waiting for your 'still true' (confirmLegalCore) */
+  needs_reconfirm: boolean;
+  /** profile: your saved answer. needs_you: not saved, or waiting for your 'still true?'; you answer it on the form. Never an AI answer. */
+  source: ReviewAnswerOutSource;
+}
+
+export type ReviewResumeOutKind = typeof ReviewResumeOutKind[keyof typeof ReviewResumeOutKind];
+
+
+export const ReviewResumeOutKind = {
+  pinned_version: 'pinned_version',
+  newest_upload: 'newest_upload',
+} as const;
+
+export interface ReviewResumeOut {
+  /** The tailored version's document id, or the upload's resume id */
+  id: string;
+  kind: ReviewResumeOutKind;
+  /** The company it is pinned for, or the upload's file name */
+  name: string;
 }
 
 export type RoundInFormat = typeof RoundInFormat[keyof typeof RoundInFormat] | null;
@@ -5243,6 +5285,15 @@ export interface RunListOut {
   counts: RunCounts;
   items: RunOut[];
   next_cursor: string | null;
+}
+
+export interface RunReviewOut {
+  answers: ReviewAnswerOut[];
+  /** What happens if you do nothing */
+  if_ignored: string;
+  /** null: no resume uploaded yet */
+  resume: ReviewResumeOut | null;
+  run: RunOut;
 }
 
 export type RunUpdateInState = typeof RunUpdateInState[keyof typeof RunUpdateInState];
@@ -10951,6 +11002,213 @@ export const useUpdateAutopilotRun = <TError = ErrorOut,
         TContext
       > => {
       return useMutation(getUpdateAutopilotRunMutationOptions(options), queryClient);
+    }
+
+export const getGetAutopilotRunReviewUrl = (runId: string,) => {
+
+
+
+
+  return `/api/v1/autopilot/runs/${runId}/review`
+}
+
+/**
+ * What applying would use, for the Careful review queue: the resume (a version pinned for
+ * this company or end client, else your newest upload) and the usual form answers, each from
+ * your saved answers or left for you (needs_you). Never an AI answer; nothing is submitted, and
+ * nothing happens if you do nothing.
+ * @summary Review Run
+ */
+export const getAutopilotRunReview = async (runId: string, options?: Parameters<typeof apiFetch>[1]): Promise<RunReviewOut> => {
+
+  return apiFetch<RunReviewOut>(getGetAutopilotRunReviewUrl(runId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAutopilotRunReviewQueryKey = (runId: string,) => {
+    return [
+    `/api/v1/autopilot/runs/${runId}/review`
+    ] as const;
+    }
+
+
+export const getGetAutopilotRunReviewQueryOptions = <TData = Awaited<ReturnType<typeof getAutopilotRunReview>>, TError = ErrorOut>(runId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAutopilotRunReview>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAutopilotRunReviewQueryKey(runId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAutopilotRunReview>>> = ({ signal }) => getAutopilotRunReview(runId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: runId !== null && runId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAutopilotRunReview>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAutopilotRunReviewQueryResult = NonNullable<Awaited<ReturnType<typeof getAutopilotRunReview>>>
+export type GetAutopilotRunReviewQueryError = ErrorOut
+
+
+/**
+ * What applying would use, for the Careful review queue: the resume (a version pinned for
+ * this company or end client, else your newest upload) and the usual form answers, each from
+ * your saved answers or left for you (needs_you). Never an AI answer; nothing is submitted, and
+ * nothing happens if you do nothing.
+ * @summary Review Run
+ */
+export function useGetAutopilotRunReview<TData = Awaited<ReturnType<typeof getAutopilotRunReview>>, TError = ErrorOut>(
+ runId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAutopilotRunReview>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAutopilotRunReview>>,
+          TError,
+          Awaited<ReturnType<typeof getAutopilotRunReview>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * What applying would use, for the Careful review queue: the resume (a version pinned for
+ * this company or end client, else your newest upload) and the usual form answers, each from
+ * your saved answers or left for you (needs_you). Never an AI answer; nothing is submitted, and
+ * nothing happens if you do nothing.
+ * @summary Review Run
+ */
+export function useGetAutopilotRunReview<TData = Awaited<ReturnType<typeof getAutopilotRunReview>>, TError = ErrorOut>(
+ runId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAutopilotRunReview>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAutopilotRunReview>>,
+          TError,
+          Awaited<ReturnType<typeof getAutopilotRunReview>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * What applying would use, for the Careful review queue: the resume (a version pinned for
+ * this company or end client, else your newest upload) and the usual form answers, each from
+ * your saved answers or left for you (needs_you). Never an AI answer; nothing is submitted, and
+ * nothing happens if you do nothing.
+ * @summary Review Run
+ */
+export function useGetAutopilotRunReview<TData = Awaited<ReturnType<typeof getAutopilotRunReview>>, TError = ErrorOut>(
+ runId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAutopilotRunReview>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * What applying would use, for the Careful review queue: the resume (a version pinned for
+ * this company or end client, else your newest upload) and the usual form answers, each from
+ * your saved answers or left for you (needs_you). Never an AI answer; nothing is submitted, and
+ * nothing happens if you do nothing.
+ * @summary Review Run
+ */
+export function useGetAutopilotRunReview<TData = Awaited<ReturnType<typeof getAutopilotRunReview>>, TError = ErrorOut>(
+ runId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAutopilotRunReview>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAutopilotRunReviewQueryOptions(runId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUndoAutopilotSkipUrl = (runId: string,) => {
+
+
+
+
+  return `/api/v1/autopilot/runs/${runId}/undo-skip`
+}
+
+/**
+ * Puts a run you skipped back where it was. 409 run_closed for a submitted run or one
+ * autopilot skipped for your safety; 409 conflict for an older ETag or a run not skipped.
+ * @summary Undo Skip
+ */
+export const undoAutopilotSkip = async (runId: string, options?: Parameters<typeof apiFetch>[1]): Promise<RunOut> => {
+
+  return apiFetch<RunOut>(getUndoAutopilotSkipUrl(runId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getUndoAutopilotSkipMutationKey = () => ['undoAutopilotSkip'] as const;
+
+export const getUndoAutopilotSkipMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof undoAutopilotSkip>>, TError,UndoAutopilotSkipMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof undoAutopilotSkip>>, TError,UndoAutopilotSkipMutationVariables, TContext> => {
+
+const mutationKey = getUndoAutopilotSkipMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof undoAutopilotSkip>>, UndoAutopilotSkipMutationVariables> = (props) => {
+          const {runId} = props ?? {};
+
+          return  undoAutopilotSkip(runId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UndoAutopilotSkipMutationResult = NonNullable<Awaited<ReturnType<typeof undoAutopilotSkip>>>
+
+    export type UndoAutopilotSkipMutationError = ErrorOut
+    export type UndoAutopilotSkipMutationVariables = {runId: string}
+
+    /**
+ * Puts a run you skipped back where it was. 409 run_closed for a submitted run or one
+ * autopilot skipped for your safety; 409 conflict for an older ETag or a run not skipped.
+ * @summary Undo Skip
+ */
+export const useUndoAutopilotSkip = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof undoAutopilotSkip>>, TError,UndoAutopilotSkipMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof undoAutopilotSkip>>,
+        TError,
+        UndoAutopilotSkipMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUndoAutopilotSkipMutationOptions(options), queryClient);
     }
 
 export const getGetAutopilotSettingsUrl = () => {
