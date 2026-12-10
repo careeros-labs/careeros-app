@@ -7,7 +7,7 @@ read into the database. One list for everyone, written only by the loader comman
 from alembic import op
 
 revision = "0143"
-down_revision = "0141"
+down_revision = "0145"
 
 SQL = """
 SET LOCAL lock_timeout = '5s';
