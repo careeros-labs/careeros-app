@@ -53,6 +53,10 @@ export interface ActivityOut {
   days_open: number;
 }
 
+export interface AiPauseIn {
+  ai_paused: boolean;
+}
+
 /**
  * The person's own answer. The key decides its kind: yes_no takes true/false, number a
  * number from 0 to 60, text 1 to 2,000 characters. A legal or work-status answer (`legal` on
@@ -559,6 +563,337 @@ export interface Breakdown {
   key: string;
 }
 
+export type CompanyOutKind = typeof CompanyOutKind[keyof typeof CompanyOutKind];
+
+
+export const CompanyOutKind = {
+  employer: 'employer',
+  staffing_agency: 'staffing_agency',
+  prime_vendor: 'prime_vendor',
+  implementation_partner: 'implementation_partner',
+  consulting: 'consulting',
+  unknown: 'unknown',
+} as const;
+
+export interface CompanyOut {
+  id: string;
+  kind: CompanyOutKind;
+  kind_quote: string | null;
+  name: string;
+}
+
+export type TextFactSource = typeof TextFactSource[keyof typeof TextFactSource] | null;
+
+
+export const TextFactSource = {
+  source_field: 'source_field',
+  rules: 'rules',
+  ai: 'ai',
+  user: 'user',
+} as const;
+
+export interface TextFact {
+  confidence?: number | null;
+  quote?: string | null;
+  source?: TextFactSource;
+  value?: string | null;
+}
+
+export type EmploymentFactSource = typeof EmploymentFactSource[keyof typeof EmploymentFactSource] | null;
+
+
+export const EmploymentFactSource = {
+  source_field: 'source_field',
+  rules: 'rules',
+  ai: 'ai',
+  user: 'user',
+} as const;
+
+export interface EmploymentFact {
+  confidence?: number | null;
+  quote?: string | null;
+  source?: EmploymentFactSource;
+  value?: ('full_time' | 'part_time' | 'contract' | 'contract_to_hire' | 'temporary' | 'internship')[] | null;
+}
+
+export type FitOutLabel = typeof FitOutLabel[keyof typeof FitOutLabel];
+
+
+export const FitOutLabel = {
+  excellent: 'excellent',
+  good: 'good',
+  fair: 'fair',
+  low: 'low',
+} as const;
+
+export type FitReasonFact = typeof FitReasonFact[keyof typeof FitReasonFact];
+
+
+export const FitReasonFact = {
+  title: 'title',
+  skills: 'skills',
+  employment_type: 'employment_type',
+  tax_terms: 'tax_terms',
+  workplace: 'workplace',
+  pay: 'pay',
+  eligibility: 'eligibility',
+  level: 'level',
+} as const;
+
+export type FitReasonStatus = typeof FitReasonStatus[keyof typeof FitReasonStatus];
+
+
+export const FitReasonStatus = {
+  match: 'match',
+  miss: 'miss',
+  check: 'check',
+} as const;
+
+export interface FitReason {
+  fact: FitReasonFact;
+  status: FitReasonStatus;
+  text: string;
+}
+
+export interface FitOut {
+  label: FitOutLabel;
+  reasons: FitReason[];
+  score: number;
+}
+
+/**
+ * A private job read from the person's own job mail (a vendor requirement or a board alert).
+ */
+export interface FromMailOut {
+  /** Only from board alert mail: title, company, place and link, nothing more */
+  alert_only: boolean;
+  /** When the first of these mails arrived */
+  first_arrived_at: string;
+  /** The vendors' names as their mail gave them */
+  vendor_names: string[];
+  /** How many vendors sent this requirement (0 for alert mail) */
+  vendors: number;
+}
+
+export type LevelFactSource = typeof LevelFactSource[keyof typeof LevelFactSource] | null;
+
+
+export const LevelFactSource = {
+  source_field: 'source_field',
+  rules: 'rules',
+  ai: 'ai',
+  user: 'user',
+} as const;
+
+export type LevelFactValue = typeof LevelFactValue[keyof typeof LevelFactValue] | null;
+
+
+export const LevelFactValue = {
+  internship: 'internship',
+  entry_level: 'entry_level',
+  junior: 'junior',
+  mid_level: 'mid_level',
+  senior: 'senior',
+  staff: 'staff',
+  principal: 'principal',
+  lead: 'lead',
+  architect: 'architect',
+  manager: 'manager',
+  director: 'director',
+  executive: 'executive',
+} as const;
+
+export interface LevelFact {
+  confidence?: number | null;
+  quote?: string | null;
+  source?: LevelFactSource;
+  value?: LevelFactValue;
+}
+
+export type MyApplicationStage = typeof MyApplicationStage[keyof typeof MyApplicationStage];
+
+
+export const MyApplicationStage = {
+  saved: 'saved',
+  applied: 'applied',
+  submitted_by_vendor: 'submitted_by_vendor',
+  screening: 'screening',
+  assessment: 'assessment',
+  interview: 'interview',
+  offer: 'offer',
+  negotiating: 'negotiating',
+  accepted: 'accepted',
+  rejected: 'rejected',
+  withdrawn: 'withdrawn',
+  ghosted: 'ghosted',
+} as const;
+
+/**
+ * What a job card shows when the user already saved or applied to the job.
+ */
+export interface MyApplication {
+  id: string;
+  stage: MyApplicationStage;
+}
+
+export type PassedOutReason = typeof PassedOutReason[keyof typeof PassedOutReason] | null;
+
+
+export const PassedOutReason = {
+  not_my_field: 'not_my_field',
+  too_junior: 'too_junior',
+  too_senior: 'too_senior',
+  wrong_place: 'wrong_place',
+  pay_too_low: 'pay_too_low',
+  no_c2c: 'no_c2c',
+  bad_company: 'bad_company',
+  other: 'other',
+} as const;
+
+/**
+ * You said this job is not for you. Search and Today hide it from you until you undo.
+ */
+export interface PassedOut {
+  at: string;
+  note: string | null;
+  reason: PassedOutReason;
+}
+
+export type MoneyPeriod = typeof MoneyPeriod[keyof typeof MoneyPeriod];
+
+
+export const MoneyPeriod = {
+  hour: 'hour',
+  day: 'day',
+  week: 'week',
+  month: 'month',
+  year: 'year',
+  unknown: 'unknown',
+} as const;
+
+export interface Money {
+  amount: string;
+  currency: string;
+  period: MoneyPeriod;
+}
+
+export interface PayOut {
+  max: Money | null;
+  min: Money | null;
+  quote: string | null;
+}
+
+export type QualityFlagOutCode = typeof QualityFlagOutCode[keyof typeof QualityFlagOutCode];
+
+
+export const QualityFlagOutCode = {
+  asks_fee: 'asks_fee',
+  equipment_cheque: 'equipment_cheque',
+  chat_app: 'chat_app',
+  text_interview: 'text_interview',
+  asks_ssn_or_bank: 'asks_ssn_or_bank',
+  high_pay_easy_work: 'high_pay_easy_work',
+  crypto_or_gift_cards: 'crypto_or_gift_cards',
+  early_id_request: 'early_id_request',
+  sender_mismatch: 'sender_mismatch',
+  ghost_evergreen: 'ghost_evergreen',
+} as const;
+
+export type QualityFlagOutLevel = typeof QualityFlagOutLevel[keyof typeof QualityFlagOutLevel];
+
+
+export const QualityFlagOutLevel = {
+  high: 'high',
+  check: 'check',
+} as const;
+
+/**
+ * A warning sign. high: a scam sign. check: look first; never a reason to hide the job.
+ */
+export interface QualityFlagOut {
+  code: QualityFlagOutCode;
+  level: QualityFlagOutLevel;
+  quote: string;
+  reason: string;
+}
+
+/**
+ * The real opening this posting is a copy of. Copies join only on proof: the same
+ * requisition id for the same employer, the same link, or the same ATS posting.
+ */
+export interface RequisitionOut {
+  copies: number;
+  first_seen_at: string;
+  id: string;
+  repost_count: number;
+}
+
+export type TaxTermsFactSource = typeof TaxTermsFactSource[keyof typeof TaxTermsFactSource] | null;
+
+
+export const TaxTermsFactSource = {
+  source_field: 'source_field',
+  rules: 'rules',
+  ai: 'ai',
+  user: 'user',
+} as const;
+
+export interface TaxTermsFact {
+  confidence?: number | null;
+  quote?: string | null;
+  source?: TaxTermsFactSource;
+  value?: ('w2' | 'c2c' | '1099' | 'w2_only' | 'no_c2c' | 'corp_to_corp_ok')[] | null;
+}
+
+export type JobCardWorkplace = typeof JobCardWorkplace[keyof typeof JobCardWorkplace] | null;
+
+
+export const JobCardWorkplace = {
+  remote: 'remote',
+  hybrid: 'hybrid',
+  onsite: 'onsite',
+} as const;
+
+export interface JobCard {
+  apply_url: string | null;
+  closed: boolean;
+  company: CompanyOut | null;
+  company_as_given: TextFact;
+  employment_type: EmploymentFact;
+  end_client: TextFact;
+  first_seen_at: string;
+  fit: FitOut | null;
+  from_mail?: FromMailOut | null;
+  id: string;
+  level: LevelFact;
+  locations: string[];
+  my_application: MyApplication | null;
+  passed?: PassedOut | null;
+  pay: PayOut | null;
+  posted_at: string | null;
+  quality_flags: QualityFlagOut[];
+  requisition?: RequisitionOut | null;
+  tax_terms: TaxTermsFact;
+  title: string;
+  workplace: JobCardWorkplace;
+  workplace_quote: string | null;
+}
+
+export interface BridgeJob {
+  job: JobCard;
+  /** One plain line: why this job passed every gate */
+  why: string;
+}
+
+export interface BridgeWorkOut {
+  /** Newest first, at most 50 */
+  items: BridgeJob[];
+  /** Based on what the person told us; not legal advice */
+  note: string;
+  /** False: nothing shows until the person adds their own work status */
+  work_status_set: boolean;
+}
+
 /**
  * The same questions as the guided interview: three required, two optional.
  */
@@ -882,25 +1217,6 @@ export interface ClearanceFact {
   value?: ClearanceFactValue;
 }
 
-export type CompanyOutKind = typeof CompanyOutKind[keyof typeof CompanyOutKind];
-
-
-export const CompanyOutKind = {
-  employer: 'employer',
-  staffing_agency: 'staffing_agency',
-  prime_vendor: 'prime_vendor',
-  implementation_partner: 'implementation_partner',
-  consulting: 'consulting',
-  unknown: 'unknown',
-} as const;
-
-export interface CompanyOut {
-  id: string;
-  kind: CompanyOutKind;
-  kind_quote: string | null;
-  name: string;
-}
-
 /**
  * The person's own contact facts, for filling forms. Email is not here: it is the sign-in
  * address. Links are checked in the service (public http(s), and the right site).
@@ -1149,23 +1465,6 @@ export interface EmailVerifyIn {
      * @maxLength 200
      */
   token: string;
-}
-
-export type EmploymentFactSource = typeof EmploymentFactSource[keyof typeof EmploymentFactSource] | null;
-
-
-export const EmploymentFactSource = {
-  source_field: 'source_field',
-  rules: 'rules',
-  ai: 'ai',
-  user: 'user',
-} as const;
-
-export interface EmploymentFact {
-  confidence?: number | null;
-  quote?: string | null;
-  source?: EmploymentFactSource;
-  value?: ('full_time' | 'part_time' | 'contract' | 'contract_to_hire' | 'temporary' | 'internship')[] | null;
 }
 
 export type ErrorBodyDetails = { [key: string]: unknown };
@@ -1487,51 +1786,6 @@ export interface FillSnapshot {
   years_experience: number | null;
 }
 
-export type FitOutLabel = typeof FitOutLabel[keyof typeof FitOutLabel];
-
-
-export const FitOutLabel = {
-  excellent: 'excellent',
-  good: 'good',
-  fair: 'fair',
-  low: 'low',
-} as const;
-
-export type FitReasonFact = typeof FitReasonFact[keyof typeof FitReasonFact];
-
-
-export const FitReasonFact = {
-  title: 'title',
-  skills: 'skills',
-  employment_type: 'employment_type',
-  tax_terms: 'tax_terms',
-  workplace: 'workplace',
-  pay: 'pay',
-  eligibility: 'eligibility',
-  level: 'level',
-} as const;
-
-export type FitReasonStatus = typeof FitReasonStatus[keyof typeof FitReasonStatus];
-
-
-export const FitReasonStatus = {
-  match: 'match',
-  miss: 'miss',
-  check: 'check',
-} as const;
-
-export interface FitReason {
-  fact: FitReasonFact;
-  status: FitReasonStatus;
-  text: string;
-}
-
-export interface FitOut {
-  label: FitOutLabel;
-  reasons: FitReason[];
-  score: number;
-}
-
 export type FollowUpOutReason = typeof FollowUpOutReason[keyof typeof FollowUpOutReason];
 
 
@@ -1613,20 +1867,6 @@ export interface FormQuestion {
   options?: string[];
   /** @maxLength 1000 */
   text: string;
-}
-
-/**
- * A private job read from the person's own job mail (a vendor requirement or a board alert).
- */
-export interface FromMailOut {
-  /** Only from board alert mail: title, company, place and link, nothing more */
-  alert_only: boolean;
-  /** When the first of these mails arrived */
-  first_arrived_at: string;
-  /** The vendors' names as their mail gave them */
-  vendor_names: string[];
-  /** How many vendors sent this requirement (0 for alert mail) */
-  vendors: number;
 }
 
 export type ValidationErrorCtx = { [key: string]: unknown };
@@ -1889,227 +2129,6 @@ export interface JobCaptureIn {
      * @maxLength 2048
      */
   url: string;
-}
-
-export type JobCardWorkplace = typeof JobCardWorkplace[keyof typeof JobCardWorkplace] | null;
-
-
-export const JobCardWorkplace = {
-  remote: 'remote',
-  hybrid: 'hybrid',
-  onsite: 'onsite',
-} as const;
-
-export type TextFactSource = typeof TextFactSource[keyof typeof TextFactSource] | null;
-
-
-export const TextFactSource = {
-  source_field: 'source_field',
-  rules: 'rules',
-  ai: 'ai',
-  user: 'user',
-} as const;
-
-export interface TextFact {
-  confidence?: number | null;
-  quote?: string | null;
-  source?: TextFactSource;
-  value?: string | null;
-}
-
-export type LevelFactSource = typeof LevelFactSource[keyof typeof LevelFactSource] | null;
-
-
-export const LevelFactSource = {
-  source_field: 'source_field',
-  rules: 'rules',
-  ai: 'ai',
-  user: 'user',
-} as const;
-
-export type LevelFactValue = typeof LevelFactValue[keyof typeof LevelFactValue] | null;
-
-
-export const LevelFactValue = {
-  internship: 'internship',
-  entry_level: 'entry_level',
-  junior: 'junior',
-  mid_level: 'mid_level',
-  senior: 'senior',
-  staff: 'staff',
-  principal: 'principal',
-  lead: 'lead',
-  architect: 'architect',
-  manager: 'manager',
-  director: 'director',
-  executive: 'executive',
-} as const;
-
-export interface LevelFact {
-  confidence?: number | null;
-  quote?: string | null;
-  source?: LevelFactSource;
-  value?: LevelFactValue;
-}
-
-export type MyApplicationStage = typeof MyApplicationStage[keyof typeof MyApplicationStage];
-
-
-export const MyApplicationStage = {
-  saved: 'saved',
-  applied: 'applied',
-  submitted_by_vendor: 'submitted_by_vendor',
-  screening: 'screening',
-  assessment: 'assessment',
-  interview: 'interview',
-  offer: 'offer',
-  negotiating: 'negotiating',
-  accepted: 'accepted',
-  rejected: 'rejected',
-  withdrawn: 'withdrawn',
-  ghosted: 'ghosted',
-} as const;
-
-/**
- * What a job card shows when the user already saved or applied to the job.
- */
-export interface MyApplication {
-  id: string;
-  stage: MyApplicationStage;
-}
-
-export type PassedOutReason = typeof PassedOutReason[keyof typeof PassedOutReason] | null;
-
-
-export const PassedOutReason = {
-  not_my_field: 'not_my_field',
-  too_junior: 'too_junior',
-  too_senior: 'too_senior',
-  wrong_place: 'wrong_place',
-  pay_too_low: 'pay_too_low',
-  no_c2c: 'no_c2c',
-  bad_company: 'bad_company',
-  other: 'other',
-} as const;
-
-/**
- * You said this job is not for you. Search and Today hide it from you until you undo.
- */
-export interface PassedOut {
-  at: string;
-  note: string | null;
-  reason: PassedOutReason;
-}
-
-export type MoneyPeriod = typeof MoneyPeriod[keyof typeof MoneyPeriod];
-
-
-export const MoneyPeriod = {
-  hour: 'hour',
-  day: 'day',
-  week: 'week',
-  month: 'month',
-  year: 'year',
-  unknown: 'unknown',
-} as const;
-
-export interface Money {
-  amount: string;
-  currency: string;
-  period: MoneyPeriod;
-}
-
-export interface PayOut {
-  max: Money | null;
-  min: Money | null;
-  quote: string | null;
-}
-
-export type QualityFlagOutCode = typeof QualityFlagOutCode[keyof typeof QualityFlagOutCode];
-
-
-export const QualityFlagOutCode = {
-  asks_fee: 'asks_fee',
-  equipment_cheque: 'equipment_cheque',
-  chat_app: 'chat_app',
-  text_interview: 'text_interview',
-  asks_ssn_or_bank: 'asks_ssn_or_bank',
-  high_pay_easy_work: 'high_pay_easy_work',
-  crypto_or_gift_cards: 'crypto_or_gift_cards',
-  early_id_request: 'early_id_request',
-  sender_mismatch: 'sender_mismatch',
-  ghost_evergreen: 'ghost_evergreen',
-} as const;
-
-export type QualityFlagOutLevel = typeof QualityFlagOutLevel[keyof typeof QualityFlagOutLevel];
-
-
-export const QualityFlagOutLevel = {
-  high: 'high',
-  check: 'check',
-} as const;
-
-/**
- * A warning sign. high: a scam sign. check: look first; never a reason to hide the job.
- */
-export interface QualityFlagOut {
-  code: QualityFlagOutCode;
-  level: QualityFlagOutLevel;
-  quote: string;
-  reason: string;
-}
-
-/**
- * The real opening this posting is a copy of. Copies join only on proof: the same
- * requisition id for the same employer, the same link, or the same ATS posting.
- */
-export interface RequisitionOut {
-  copies: number;
-  first_seen_at: string;
-  id: string;
-  repost_count: number;
-}
-
-export type TaxTermsFactSource = typeof TaxTermsFactSource[keyof typeof TaxTermsFactSource] | null;
-
-
-export const TaxTermsFactSource = {
-  source_field: 'source_field',
-  rules: 'rules',
-  ai: 'ai',
-  user: 'user',
-} as const;
-
-export interface TaxTermsFact {
-  confidence?: number | null;
-  quote?: string | null;
-  source?: TaxTermsFactSource;
-  value?: ('w2' | 'c2c' | '1099' | 'w2_only' | 'no_c2c' | 'corp_to_corp_ok')[] | null;
-}
-
-export interface JobCard {
-  apply_url: string | null;
-  closed: boolean;
-  company: CompanyOut | null;
-  company_as_given: TextFact;
-  employment_type: EmploymentFact;
-  end_client: TextFact;
-  first_seen_at: string;
-  fit: FitOut | null;
-  from_mail?: FromMailOut | null;
-  id: string;
-  level: LevelFact;
-  locations: string[];
-  my_application: MyApplication | null;
-  passed?: PassedOut | null;
-  pay: PayOut | null;
-  posted_at: string | null;
-  quality_flags: QualityFlagOut[];
-  requisition?: RequisitionOut | null;
-  tax_terms: TaxTermsFact;
-  title: string;
-  workplace: JobCardWorkplace;
-  workplace_quote: string | null;
 }
 
 export type JobDetailWorkplace = typeof JobDetailWorkplace[keyof typeof JobDetailWorkplace] | null;
@@ -3554,6 +3573,61 @@ export interface RtrOut {
   vendor: string;
 }
 
+export type VendorTrustLevel = typeof VendorTrustLevel[keyof typeof VendorTrustLevel];
+
+
+export const VendorTrustLevel = {
+  known: 'known',
+  unknown: 'unknown',
+  risky: 'risky',
+} as const;
+
+export type TrustReasonCode = typeof TrustReasonCode[keyof typeof TrustReasonCode];
+
+
+export const TrustReasonCode = {
+  young_domain: 'young_domain',
+  old_domain: 'old_domain',
+  domain_age_unknown: 'domain_age_unknown',
+  scam_signs: 'scam_signs',
+  sender_warnings: 'sender_warnings',
+  rtrs: 'rtrs',
+  answers: 'answers',
+} as const;
+
+export type TrustReasonSign = typeof TrustReasonSign[keyof typeof TrustReasonSign];
+
+
+export const TrustReasonSign = {
+  warning: 'warning',
+  good: 'good',
+  fact: 'fact',
+} as const;
+
+export interface TrustReason {
+  code: TrustReasonCode;
+  sign: TrustReasonSign;
+  /** Plain words, e.g. "domain 3 weeks old" */
+  text: string;
+}
+
+/**
+ * Signs for and against a vendor from facts CareerOS already has. A warning, never a block:
+ * risky = at least one warning; known = no warning and you have worked with them; else
+ * unknown.
+ */
+export interface VendorTrust {
+  /** The vendor's mail domain, when your job mail shows one; its age is checked */
+  domain: string | null;
+  level: VendorTrustLevel;
+  /** Warnings first, then good signs, then facts */
+  reasons: TrustReason[];
+  /** From public RDAP; null when unknown */
+  registered_on: string | null;
+  /** One line to show, e.g. "Trust: risky — domain 3 weeks old; 2 scam-shield warnings" */
+  summary: string;
+}
+
 export interface RtrCheckOut {
   avoid_reason?: string | null;
   /** A holder has the same job or opening: logging another vendor is refused */
@@ -3563,6 +3637,8 @@ export interface RtrCheckOut {
   conflicts: RtrOut[];
   /** The user marked this vendor avoid; a warning, never a block */
   vendor_avoided?: boolean;
+  /** The vendor's trust line; a warning, never a block */
+  vendor_trust: VendorTrust;
 }
 
 export type RtrInTaxTerm = typeof RtrInTaxTerm[keyof typeof RtrInTaxTerm] | null;
@@ -4216,6 +4292,30 @@ export interface UnemploymentIn {
   sevis_as_of?: string | null;
   /** Days without work as your DSO's SEVIS record says */
   sevis_days?: number | null;
+}
+
+export type UsageItemPeriod = typeof UsageItemPeriod[keyof typeof UsageItemPeriod];
+
+
+export const UsageItemPeriod = {
+  day: 'day',
+  month: 'month',
+} as const;
+
+export interface UsageItem {
+  feature: 'tailor';
+  limit: number;
+  period: UsageItemPeriod;
+  resets_at: string;
+  used: number;
+}
+
+/**
+ * Counts and dates only: never credits, money or tokens.
+ */
+export interface UsageOut {
+  ai_paused: boolean;
+  items: UsageItem[];
 }
 
 export type VendorDetailKind = typeof VendorDetailKind[keyof typeof VendorDetailKind] | null;
@@ -7118,6 +7218,130 @@ export const usePutAutopilotSettings = <TError = ErrorOut,
       > => {
       return useMutation(getPutAutopilotSettingsMutationOptions(options), queryClient);
     }
+
+export const getGetBridgeWorkUrl = () => {
+
+
+
+
+  return `/api/v1/bridge-work`
+}
+
+/**
+ * Short paid work while you look: open contract, temporary or part-time jobs already in
+ * CareerOS that pass every gate (your work types, workplace, places, pay and work status; no
+ * warning signs). Unknown never passes. Nothing is fetched.
+ * @summary Get Bridge Work
+ */
+export const getBridgeWork = async ( options?: Parameters<typeof apiFetch>[1]): Promise<BridgeWorkOut> => {
+
+  return apiFetch<BridgeWorkOut>(getGetBridgeWorkUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetBridgeWorkQueryKey = () => {
+    return [
+    `/api/v1/bridge-work`
+    ] as const;
+    }
+
+
+export const getGetBridgeWorkQueryOptions = <TData = Awaited<ReturnType<typeof getBridgeWork>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBridgeWork>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetBridgeWorkQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getBridgeWork>>> = ({ signal }) => getBridgeWork({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getBridgeWork>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetBridgeWorkQueryResult = NonNullable<Awaited<ReturnType<typeof getBridgeWork>>>
+export type GetBridgeWorkQueryError = ErrorOut
+
+
+/**
+ * Short paid work while you look: open contract, temporary or part-time jobs already in
+ * CareerOS that pass every gate (your work types, workplace, places, pay and work status; no
+ * warning signs). Unknown never passes. Nothing is fetched.
+ * @summary Get Bridge Work
+ */
+export function useGetBridgeWork<TData = Awaited<ReturnType<typeof getBridgeWork>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBridgeWork>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getBridgeWork>>,
+          TError,
+          Awaited<ReturnType<typeof getBridgeWork>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Short paid work while you look: open contract, temporary or part-time jobs already in
+ * CareerOS that pass every gate (your work types, workplace, places, pay and work status; no
+ * warning signs). Unknown never passes. Nothing is fetched.
+ * @summary Get Bridge Work
+ */
+export function useGetBridgeWork<TData = Awaited<ReturnType<typeof getBridgeWork>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBridgeWork>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getBridgeWork>>,
+          TError,
+          Awaited<ReturnType<typeof getBridgeWork>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Short paid work while you look: open contract, temporary or part-time jobs already in
+ * CareerOS that pass every gate (your work types, workplace, places, pay and work status; no
+ * warning signs). Unknown never passes. Nothing is fetched.
+ * @summary Get Bridge Work
+ */
+export function useGetBridgeWork<TData = Awaited<ReturnType<typeof getBridgeWork>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBridgeWork>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Short paid work while you look: open contract, temporary or part-time jobs already in
+ * CareerOS that pass every gate (your work types, workplace, places, pay and work status; no
+ * warning signs). Unknown never passes. Nothing is fetched.
+ * @summary Get Bridge Work
+ */
+export function useGetBridgeWork<TData = Awaited<ReturnType<typeof getBridgeWork>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBridgeWork>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetBridgeWorkQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getGetCareerPathsUrl = () => {
 
@@ -11657,7 +11881,8 @@ export const getTailorResumeUrl = (jobId: string,) => {
 }
 
 /**
- * Starts a tailored resume draft; follow it with getTask.
+ * Starts a tailored resume draft; follow it with getTask. 409 ai_paused while the person
+ * has paused AI.
  * @summary Tailor Resume
  */
 export const tailorResume = async (jobId: string,
@@ -11711,7 +11936,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type TailorResumeMutationVariables = {jobId: string;data: TailorIn}
 
     /**
- * Starts a tailored resume draft; follow it with getTask.
+ * Starts a tailored resume draft; follow it with getTask. 409 ai_paused while the person
+ * has paused AI.
  * @summary Tailor Resume
  */
 export const useTailorResume = <TError = ErrorOut,
@@ -14623,6 +14849,130 @@ export const useUpdateVendor = <TError = ErrorOut,
       > => {
       return useMutation(getUpdateVendorMutationOptions(options), queryClient);
     }
+
+export const getGetVendorTrustUrl = (vendorId: string,) => {
+
+
+
+
+  return `/api/v1/network/vendors/${vendorId}/trust`
+}
+
+/**
+ * Signs for and against this vendor, each with its reason, from the user's own mail, jobs
+ * and RTRs plus the domain's age from public RDAP (only the domain is sent). A warning, never a
+ * block.
+ * @summary Get Vendor Trust
+ */
+export const getVendorTrust = async (vendorId: string, options?: Parameters<typeof apiFetch>[1]): Promise<VendorTrust> => {
+
+  return apiFetch<VendorTrust>(getGetVendorTrustUrl(vendorId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetVendorTrustQueryKey = (vendorId: string,) => {
+    return [
+    `/api/v1/network/vendors/${vendorId}/trust`
+    ] as const;
+    }
+
+
+export const getGetVendorTrustQueryOptions = <TData = Awaited<ReturnType<typeof getVendorTrust>>, TError = ErrorOut>(vendorId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVendorTrust>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetVendorTrustQueryKey(vendorId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getVendorTrust>>> = ({ signal }) => getVendorTrust(vendorId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: vendorId !== null && vendorId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getVendorTrust>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetVendorTrustQueryResult = NonNullable<Awaited<ReturnType<typeof getVendorTrust>>>
+export type GetVendorTrustQueryError = ErrorOut
+
+
+/**
+ * Signs for and against this vendor, each with its reason, from the user's own mail, jobs
+ * and RTRs plus the domain's age from public RDAP (only the domain is sent). A warning, never a
+ * block.
+ * @summary Get Vendor Trust
+ */
+export function useGetVendorTrust<TData = Awaited<ReturnType<typeof getVendorTrust>>, TError = ErrorOut>(
+ vendorId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVendorTrust>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getVendorTrust>>,
+          TError,
+          Awaited<ReturnType<typeof getVendorTrust>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Signs for and against this vendor, each with its reason, from the user's own mail, jobs
+ * and RTRs plus the domain's age from public RDAP (only the domain is sent). A warning, never a
+ * block.
+ * @summary Get Vendor Trust
+ */
+export function useGetVendorTrust<TData = Awaited<ReturnType<typeof getVendorTrust>>, TError = ErrorOut>(
+ vendorId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVendorTrust>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getVendorTrust>>,
+          TError,
+          Awaited<ReturnType<typeof getVendorTrust>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Signs for and against this vendor, each with its reason, from the user's own mail, jobs
+ * and RTRs plus the domain's age from public RDAP (only the domain is sent). A warning, never a
+ * block.
+ * @summary Get Vendor Trust
+ */
+export function useGetVendorTrust<TData = Awaited<ReturnType<typeof getVendorTrust>>, TError = ErrorOut>(
+ vendorId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVendorTrust>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Signs for and against this vendor, each with its reason, from the user's own mail, jobs
+ * and RTRs plus the domain's age from public RDAP (only the domain is sent). A warning, never a
+ * block.
+ * @summary Get Vendor Trust
+ */
+export function useGetVendorTrust<TData = Awaited<ReturnType<typeof getVendorTrust>>, TError = ErrorOut>(
+ vendorId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVendorTrust>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetVendorTrustQueryOptions(vendorId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getUnsubscribeFromAlertsUrl = (params?: UnsubscribeFromAlertsParams,) => {
   const normalizedParams = new URLSearchParams();
@@ -19540,6 +19890,203 @@ export function useGetToday<TData = Awaited<ReturnType<typeof getToday>>, TError
 
 
 
+
+export const getGetUsageUrl = () => {
+
+
+
+
+  return `/api/v1/usage`
+}
+
+/**
+ * AI runs today and this month against their limits, when each starts again, and whether
+ * AI is paused. Counts and dates only.
+ * @summary Get Usage
+ */
+export const getUsage = async ( options?: Parameters<typeof apiFetch>[1]): Promise<UsageOut> => {
+
+  return apiFetch<UsageOut>(getGetUsageUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetUsageQueryKey = () => {
+    return [
+    `/api/v1/usage`
+    ] as const;
+    }
+
+
+export const getGetUsageQueryOptions = <TData = Awaited<ReturnType<typeof getUsage>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getUsage>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetUsageQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getUsage>>> = ({ signal }) => getUsage({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getUsage>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetUsageQueryResult = NonNullable<Awaited<ReturnType<typeof getUsage>>>
+export type GetUsageQueryError = ErrorOut
+
+
+/**
+ * AI runs today and this month against their limits, when each starts again, and whether
+ * AI is paused. Counts and dates only.
+ * @summary Get Usage
+ */
+export function useGetUsage<TData = Awaited<ReturnType<typeof getUsage>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getUsage>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getUsage>>,
+          TError,
+          Awaited<ReturnType<typeof getUsage>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * AI runs today and this month against their limits, when each starts again, and whether
+ * AI is paused. Counts and dates only.
+ * @summary Get Usage
+ */
+export function useGetUsage<TData = Awaited<ReturnType<typeof getUsage>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getUsage>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getUsage>>,
+          TError,
+          Awaited<ReturnType<typeof getUsage>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * AI runs today and this month against their limits, when each starts again, and whether
+ * AI is paused. Counts and dates only.
+ * @summary Get Usage
+ */
+export function useGetUsage<TData = Awaited<ReturnType<typeof getUsage>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getUsage>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * AI runs today and this month against their limits, when each starts again, and whether
+ * AI is paused. Counts and dates only.
+ * @summary Get Usage
+ */
+export function useGetUsage<TData = Awaited<ReturnType<typeof getUsage>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getUsage>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetUsageQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUpdateUsageUrl = () => {
+
+
+
+
+  return `/api/v1/usage`
+}
+
+/**
+ * Pause or resume AI (cookie + CSRF). Paused: tailoring answers 409 ai_paused and waiting
+ * runs end without calling the AI.
+ * @summary Update Usage
+ */
+export const updateUsage = async (aiPauseIn: AiPauseIn, options?: Parameters<typeof apiFetch>[1]): Promise<UsageOut> => {
+
+  return apiFetch<UsageOut>(getUpdateUsageUrl(),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(aiPauseIn)
+  }
+);}
+
+
+
+
+
+export const getUpdateUsageMutationKey = () => ['updateUsage'] as const;
+
+export const getUpdateUsageMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateUsage>>, TError,UpdateUsageMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateUsage>>, TError,UpdateUsageMutationVariables, TContext> => {
+
+const mutationKey = getUpdateUsageMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateUsage>>, UpdateUsageMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  updateUsage(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateUsageMutationResult = NonNullable<Awaited<ReturnType<typeof updateUsage>>>
+    export type UpdateUsageMutationBody = AiPauseIn
+    export type UpdateUsageMutationError = ErrorOut
+    export type UpdateUsageMutationVariables = {data: AiPauseIn}
+
+    /**
+ * Pause or resume AI (cookie + CSRF). Paused: tailoring answers 409 ai_paused and waiting
+ * runs end without calling the AI.
+ * @summary Update Usage
+ */
+export const useUpdateUsage = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateUsage>>, TError,UpdateUsageMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateUsage>>,
+        TError,
+        UpdateUsageMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateUsageMutationOptions(options), queryClient);
+    }
 
 export const getStartEmailSignInUrl = () => {
 

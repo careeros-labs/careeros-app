@@ -1,6 +1,7 @@
 """SQL for tailoring runs, documents and their changes. Every call runs as careeros_app inside a
 scoped transaction, so row-level security keeps each workspace to itself."""
 
+from datetime import datetime
 from typing import Any
 from uuid import UUID
 
@@ -145,3 +146,38 @@ async def set_document(conn: AsyncConnection, document_id: UUID, status: str) ->
         "UPDATE documents SET status = %s, version = version + 1 WHERE id = %s",
         (status, document_id),
     )
+
+
+async def ai_paused(conn: AsyncConnection, user_id: UUID) -> bool:
+    cur = await conn.execute(
+        "SELECT coalesce((settings->>'ai_paused')::boolean, false) FROM users WHERE id = %s",
+        (user_id,),
+    )
+    found = await cur.fetchone()
+    return bool(found and found[0])
+
+
+async def set_ai_paused(conn: AsyncConnection, user_id: UUID, paused: bool) -> None:
+    await conn.execute(
+        "UPDATE users SET settings = settings || jsonb_build_object('ai_paused', %s::boolean)"
+        " WHERE id = %s",
+        (paused, user_id),
+    )
+
+
+# Runs that ended with one of these never called the AI, so they use no daily or monthly slot.
+# A failed run with any other code may have called it (internal also covers a worker that died
+# mid-run), so it counts.
+NEVER_CALLED_AI = ["ai_paused", "not_configured", "not_started"]
+
+
+async def runs_since(conn: AsyncConnection, user_id: UUID, since: datetime) -> int:
+    """The person's own runs that may have used the AI; RLS is per workspace, so filter by user
+    too."""
+    cur = await conn.execute(
+        "SELECT count(*) FROM tailor_runs WHERE user_id = %s AND created_at >= %s"
+        " AND NOT (state = 'failed' AND coalesce(error_code, '') = ANY(%s))",
+        (user_id, since, NEVER_CALLED_AI),
+    )
+    found = await cur.fetchone()
+    return found[0] if found else 0

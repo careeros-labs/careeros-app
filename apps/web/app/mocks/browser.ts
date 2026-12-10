@@ -23,6 +23,7 @@ import type {
   SavedSearchIn,
   SavedSearchOut,
   SavedSearchPatch,
+  UsageOut,
 } from "@careeros/api-client";
 import { HttpResponse, http } from "msw";
 import { setupWorker } from "msw/browser";
@@ -156,6 +157,14 @@ function evidenceItem(over: Record<string, unknown>): DemoEvidence {
   };
 }
 let profiles: ProfileOut[] = [];
+// AI use: a little used, AI on; Pause lives only in this page's memory.
+const usage: UsageOut = {
+  ai_paused: false,
+  items: [
+    { feature: "tailor", period: "day", used: 1, limit: 5, resets_at: "2026-12-10T00:00:00Z" },
+    { feature: "tailor", period: "month", used: 12, limit: 100, resets_at: "2027-01-01T00:00:00Z" },
+  ],
+};
 const rounds = roundsApi((id) => [...saved.values()].find((a) => a.id === id)?.job);
 // Like saved jobs: only in this page's memory.
 let searches: SavedSearchOut[] = [];
@@ -743,6 +752,18 @@ export const worker = setupWorker(
       ],
     }),
   ),
+  http.get("/api/v1/bridge-work", () =>
+    HttpResponse.json({
+      items: [
+        {
+          job: toCard(CONTRACT_JOB),
+          why: "Contract, C2C, remote. Your work status (Green card) fits this job's terms: C2C.",
+        },
+      ],
+      work_status_set: true,
+      note: "Based on the work status you gave and the posting's own words. General information, not legal advice: check with your DSO or an immigration attorney.",
+    }),
+  ),
   http.post("/api/v1/insights/channels/plan", async ({ request }) => {
     channelPlan = ((await request.json()) as { shares: Record<string, number> }).shares;
     return HttpResponse.json(
@@ -1012,6 +1033,11 @@ export const worker = setupWorker(
   }),
   http.get("/api/v1/resumes", () => HttpResponse.json([])),
   http.get("/api/v1/sources/health", () => HttpResponse.json(SOURCES)),
+  http.get("/api/v1/usage", () => HttpResponse.json(usage)),
+  http.patch("/api/v1/usage", async ({ request }) => {
+    usage.ai_paused = ((await request.json()) as { ai_paused: boolean }).ai_paused;
+    return HttpResponse.json(usage);
+  }),
   // Mocks cannot reach Google, so connecting Gmail is shown as not open to this person.
   http.get("/api/v1/mail/status", () =>
     HttpResponse.json({
