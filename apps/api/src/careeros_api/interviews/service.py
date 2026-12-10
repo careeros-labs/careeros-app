@@ -17,10 +17,11 @@ from careeros_api.applications import application_owner, jobs_of, round_added, t
 from careeros_api.evidence.case_studies import list_case_studies
 from careeros_api.evidence.service import list_evidence
 from careeros_api.identity import Principal
-from careeros_api.interviews import prep, repo
+from careeros_api.interviews import after, ics, prep, repo
 from careeros_api.interviews.schemas import (
     PRIVATE,
     REQUIRED,
+    AfterRoundOut,
     InterviewListOut,
     InterviewOut,
     PrepOut,
@@ -303,3 +304,21 @@ async def prep_plan(
         notes=notes[: prep.NOTES[minutes]],
         asked_before=asked,
     )
+
+
+async def after_round(
+    pool: AsyncConnectionPool, kek: Kek, who: Principal, round_id: UUID
+) -> AfterRoundOut:
+    """The thank-you and follow-up drafts that are due now: text to edit, never sent."""
+    found = await get(pool, kek, who, round_id)
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        job = (await jobs_of(conn, who.workspace_id, [found.application_id]))[found.application_id]
+    made = {n.kind: after.draft(found, job, n) for n in after.nudges(found, datetime.now(UTC))}
+    return AfterRoundOut(**made)
+
+
+async def calendar_file(pool: AsyncConnectionPool, kek: Kek, who: Principal, round_id: UUID) -> str:
+    found = await get(pool, kek, who, round_id)
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        job = (await jobs_of(conn, who.workspace_id, [found.application_id]))[found.application_id]
+    return ics.calendar_file(found, job)

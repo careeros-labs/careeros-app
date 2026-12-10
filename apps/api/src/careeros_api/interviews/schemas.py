@@ -88,6 +88,15 @@ class Debrief(_Form):
         default=[],
         description="Per question line: felt weak and skill; a mark without its line is dropped",
     )
+    reply_by: date | None = Field(
+        default=None, description="The day the recruiter said you would hear back"
+    )
+    thank_you_sent: bool = Field(
+        default=False, description="You sent the thank-you note yourself; CareerOS sends nothing"
+    )
+    follow_ups_sent: Annotated[list[date], Field(max_length=2)] = Field(
+        default=[], description="The days you sent a follow-up yourself; at most two"
+    )
 
     @model_validator(mode="after")
     def marks_follow_the_lines(self) -> Debrief:
@@ -222,6 +231,29 @@ class AskedBefore(BaseModel):
     job_title: str
     skill: str | None = None
     felt_weak: bool = False
+
+
+NudgeKind = Literal["thank_you", "follow_up"]
+
+
+class RoundNudge(BaseModel):
+    """CO-INT-08: a thank-you or follow-up note the person should send after a round."""
+
+    round_id: UUID
+    kind: NudgeKind
+    due_on: date
+    job: ApplicationJobOut
+
+
+class RoundDraft(BaseModel):
+    subject: str
+    body: str = Field(description="A draft to edit and send yourself; it holds only your own facts")
+    due_on: date
+
+
+class AfterRoundOut(BaseModel):
+    thank_you: RoundDraft | None = None
+    follow_up: RoundDraft | None = None
 
 
 class QuestionReviewIn(BaseModel):

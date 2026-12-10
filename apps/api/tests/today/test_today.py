@@ -329,6 +329,7 @@ def test_g40_an_empty_account_gets_empty_lists(world: World) -> None:
         "interviews_soon": [],
         "debriefs_due": [],
         "reviews_due": [],
+        "round_nudges": [],
         "legal_reconfirm": None,
         "counts": {
             "follow_ups_due": 0,

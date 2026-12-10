@@ -76,6 +76,32 @@
         "title": "ActivityOut",
         "type": "object"
       },
+      "AfterRoundOut": {
+        "properties": {
+          "follow_up": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RoundDraft"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "thank_you": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RoundDraft"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "AfterRoundOut",
+        "type": "object"
+      },
       "AiPauseIn": {
         "additionalProperties": false,
         "properties": {
@@ -4150,6 +4176,17 @@
         "additionalProperties": false,
         "description": "Written after the round: what went well, the questions asked (one per line), one topic\nfor the thank-you note, and the promises made.",
         "properties": {
+          "follow_ups_sent": {
+            "default": [],
+            "description": "The days you sent a follow-up yourself; at most two",
+            "items": {
+              "format": "date",
+              "type": "string"
+            },
+            "maxItems": 2,
+            "title": "Follow Ups Sent",
+            "type": "array"
+          },
           "interviewer": {
             "anyOf": [
               {
@@ -4193,6 +4230,25 @@
               }
             ],
             "title": "Questions"
+          },
+          "reply_by": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The day the recruiter said you would hear back",
+            "title": "Reply By"
+          },
+          "thank_you_sent": {
+            "default": false,
+            "description": "You sent the thank-you note yourself; CareerOS sends nothing",
+            "title": "Thank You Sent",
+            "type": "boolean"
           },
           "topic": {
             "anyOf": [
@@ -14825,6 +14881,31 @@
         "title": "RoundClashOut",
         "type": "object"
       },
+      "RoundDraft": {
+        "properties": {
+          "body": {
+            "description": "A draft to edit and send yourself; it holds only your own facts",
+            "title": "Body",
+            "type": "string"
+          },
+          "due_on": {
+            "format": "date",
+            "title": "Due On",
+            "type": "string"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          }
+        },
+        "required": [
+          "subject",
+          "body",
+          "due_on"
+        ],
+        "title": "RoundDraft",
+        "type": "object"
+      },
       "RoundIn": {
         "additionalProperties": false,
         "description": "Times need their offset (\"2027-03-16T10:00:00-05:00\" or \"\u2026Z\"): a time without one is\nrefused, because nobody could tell whose 10 am it is.",
@@ -14962,6 +15043,40 @@
           "items"
         ],
         "title": "RoundListOut",
+        "type": "object"
+      },
+      "RoundNudge": {
+        "description": "CO-INT-08: a thank-you or follow-up note the person should send after a round.",
+        "properties": {
+          "due_on": {
+            "format": "date",
+            "title": "Due On",
+            "type": "string"
+          },
+          "job": {
+            "$ref": "#/components/schemas/ApplicationJobOut"
+          },
+          "kind": {
+            "enum": [
+              "thank_you",
+              "follow_up"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "round_id": {
+            "format": "uuid",
+            "title": "Round Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "round_id",
+          "kind",
+          "due_on",
+          "job"
+        ],
+        "title": "RoundNudge",
         "type": "object"
       },
       "RoundOut": {
@@ -19107,6 +19222,15 @@
               "$ref": "#/components/schemas/QuestionReview"
             },
             "title": "Reviews Due",
+            "type": "array"
+          },
+          "round_nudges": {
+            "default": [],
+            "description": "Thank-you and follow-up notes to send after a round (CO-INT-08); oldest first; at most 7. The drafts are at getAfterRoundDrafts; you send them yourself",
+            "items": {
+              "$ref": "#/components/schemas/RoundNudge"
+            },
+            "title": "Round Nudges",
             "type": "array"
           },
           "saved_not_applied": {
@@ -43015,6 +43139,210 @@
           }
         },
         "summary": "Update Round",
+        "tags": [
+          "interviews"
+        ]
+      }
+    },
+    "/api/v1/rounds/{round_id}/calendar.ics": {
+      "get": {
+        "description": "The round as a calendar file (.ics) to add to any calendar. Holds the times, the job, who\nyou meet, the place and the link you entered; never your notes or debrief.",
+        "operationId": "getRoundCalendarFile",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "round_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Round Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/calendar": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Calendar File",
+        "tags": [
+          "interviews"
+        ]
+      }
+    },
+    "/api/v1/rounds/{round_id}/drafts": {
+      "get": {
+        "description": "The thank-you (from the moment the round ends, for a week) and the follow-up (when due;\nat most two) as drafts. Nothing is sent: you send them. Mark one sent in the debrief.",
+        "operationId": "getAfterRoundDrafts",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "round_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Round Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AfterRoundOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Drafts",
         "tags": [
           "interviews"
         ]
