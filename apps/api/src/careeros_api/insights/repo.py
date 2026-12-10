@@ -27,10 +27,7 @@ NOT_SENT = ["saved", "withdrawn"]
 _QUERY = """
 SELECT a.job_id, a.stage, a.created_at, t.sent, t.first_reply_at, t.interview_at, t.offer_at,
   t.replied, t.interviewed, t.offered, t.positive, t.screened, j.source, j.title,
-  (SELECT r.filename FROM documents d JOIN resumes r ON r.id = d.resume_id
-    WHERE d.workspace_id = a.workspace_id AND d.user_id = a.user_id AND d.job_id = a.job_id
-      AND d.kind = 'resume' AND d.status IN ('approved', 'sent')
-    ORDER BY d.status = 'sent' DESC, coalesce(d.approved_at, d.created_at) DESC LIMIT 1) AS resume,
+  rs.resume_id, rs.resume, rs.resume_on,
   (SELECT r.vendor FROM rtr_records r
     WHERE r.workspace_id = a.workspace_id AND r.user_id = a.user_id AND r.job_id = a.job_id
       AND r.withdrawn_at IS NULL ORDER BY r.signed_at, r.id LIMIT 1) AS vendor,
@@ -51,6 +48,13 @@ JOIN LATERAL (
   WHERE e.workspace_id = a.workspace_id AND e.application_id = a.id
 ) t ON true
 JOIN jobs j ON j.id = a.job_id
+LEFT JOIN LATERAL (
+  SELECT r.id AS resume_id, r.filename AS resume, r.created_at::date AS resume_on
+  FROM documents d JOIN resumes r ON r.id = d.resume_id
+  WHERE d.workspace_id = a.workspace_id AND d.user_id = a.user_id AND d.job_id = a.job_id
+    AND d.kind = 'resume' AND d.status IN ('approved', 'sent')
+  ORDER BY d.status = 'sent' DESC, coalesce(d.approved_at, d.created_at) DESC LIMIT 1
+) rs ON true
 LEFT JOIN job_facts f ON f.job_id = j.id
 WHERE a.workspace_id = %(ws)s AND (a.created_at >= %(since)s OR t.sent >= %(since)s)
 """.replace("{reply_event}", REPLY_EVENT).replace("{not_imported}", NOT_IMPORTED)

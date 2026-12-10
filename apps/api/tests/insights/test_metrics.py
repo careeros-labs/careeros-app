@@ -113,7 +113,12 @@ def test_co_met_01_small_number_rule_at_29_and_30_and_4(admin_db: str) -> None:
 
 
 def add_resume_document(
-    conn: psycopg.Connection[Any], who: tuple[UUID, UUID], filename: str, status: str
+    conn: psycopg.Connection[Any],
+    who: tuple[UUID, UUID],
+    filename: str,
+    status: str,
+    *,
+    new: bool = False,
 ) -> None:
     """Gives the newest application of this person a resume document in `status`."""
     job = conn.execute(
@@ -123,6 +128,7 @@ def add_resume_document(
     resume = conn.execute(
         "SELECT id FROM resumes WHERE user_id = %s AND filename = %s", (who[0], filename)
     ).fetchone()
+    resume = None if new else resume
     resume_id = (
         resume[0]
         if resume
@@ -157,8 +163,8 @@ def test_co_met_01_results_by_resume(admin_db: str) -> None:
                 if filename:
                     add_resume_document(conn, who, filename, status)
         body = get(client)
-    groups = {g["key"]: g for g in body["by_resume"]}
-    assert [g["key"] for g in body["by_resume"]] == [
+    groups = {g["label"]: g for g in body["by_resume"]}
+    assert [g["label"] for g in body["by_resume"]] == [
         "resume-a.docx",
         "not recorded",
         "resume-b.docx",
@@ -170,6 +176,24 @@ def test_co_met_01_results_by_resume(admin_db: str) -> None:
     assert counts(groups["resume-b.docx"]["applied_to_positive"]) == (1, 1)
     assert counts(groups["not recorded"]["applied_to_reply"]) == (0, 1)
     assert groups["not recorded"]["applied_to_reply"]["rate"] is None
+
+
+def test_co_met_01_two_resumes_with_one_file_name_stay_two_groups(admin_db: str) -> None:
+    email = new_email()
+    with signed_in_client(email) as client:
+        with psycopg.connect(admin_db, autocommit=True) as conn:
+            who = owner(conn, email)
+            for path in ([("screening", day(2))], []):
+                add(conn, who, day(-1), [("applied", APPLY), *path])
+                add_resume_document(conn, who, "Resume.pdf", "sent", new=True)
+        body = get(client)
+    groups = body["by_resume"]
+    assert len(groups) == 2
+    assert len({g["key"] for g in groups}) == 2
+    # The same name twice is told apart by the day each file was added, then a number.
+    assert len({g["label"] for g in groups}) == 2
+    assert all(g["label"].startswith("Resume.pdf (added ") for g in groups)
+    assert sorted(counts(g["applied_to_positive"]) for g in groups) == [(0, 1), (1, 1)]
 
 
 def test_co_met_01_a_teammates_applications_are_never_counted(admin_db: str) -> None:
