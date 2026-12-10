@@ -10,7 +10,7 @@ type PlaceLinkProps = { to: string; className: string; children: ReactNode };
 function placeClass(className: string, isActive: boolean): string {
   return `${className} relative rounded-full font-medium ${
     isActive
-      ? "bg-primary-soft font-semibold text-ink before:absolute before:inset-y-2 before:left-0 before:w-0.75 before:rounded-full before:bg-primary"
+      ? "bg-primary-soft font-semibold text-ink before:absolute before:inset-y-2 before:left-0 before:w-0.75 before:rounded-full before:bg-bar"
       : "text-muted hover:bg-soft hover:text-ink"
   }`;
 }
@@ -29,7 +29,7 @@ const icon = { size: 20, "aria-hidden": true } as const;
 
 // Collapsed: the label stays in the accessibility tree and shows as a tip on hover and keyboard focus.
 const collapsedLabel =
-  "pointer-events-none absolute left-full z-10 ml-2 rounded-full bg-ink px-3 py-1 whitespace-nowrap text-page opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100";
+  "pointer-events-none absolute left-full z-10 ml-2 rounded-full border border-line bg-surface px-3 py-1 whitespace-nowrap text-ink shadow-sm opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100";
 
 // children sit at the bottom of the sidebar (the user menu).
 export function Sidebar({ children }: { children?: ReactNode }) {

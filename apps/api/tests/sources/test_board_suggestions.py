@@ -223,6 +223,37 @@ def test_co_priv_05_noise_moves_only_the_shared_part() -> None:
     assert shared is not None
     assert public_only is not None
     assert (shared.jobs, public_only.jobs) == (11, 3)
-    draws = {shared_noise() for _ in range(500)}
+    draws = {shared_noise(b"key", f"https://jobs.lever.co/b{n}", 13) for n in range(500)}
     assert draws <= set(range(-SHARED_NOISE, SHARED_NOISE + 1))
     assert len(draws) > 1
+
+
+def test_co_priv_05_reading_again_gives_the_same_noise() -> None:
+    """Noise drawn fresh on every read would average out to the true count after many reads."""
+    from careeros_api.sources.service import shared_noise
+
+    board = "https://jobs.lever.co/acme"
+    assert len({shared_noise(b"key", board, 13) for _ in range(50)}) == 1
+
+
+def test_co_priv_05_the_viewers_own_save_does_not_make_ten(lina: TestClient, admin_db: str) -> None:
+    """Lina knows her own save; with 9 other people she could work out the rest."""
+    m = uuid7().hex[-8:]
+    board = f"https://jobs.lever.co/own{m}"
+    job(admin_db, f"https://example.com/{m}/0", f"{board}/0")
+    people_saved(admin_db, board, 9)
+    with psycopg.connect(admin_db, autocommit=True) as conn:
+        me = conn.execute(
+            "SELECT u.id, m.workspace_id FROM users u JOIN memberships m ON m.user_id = u.id"
+            " WHERE u.email = %s LIMIT 1",
+            (LINA,),
+        ).fetchone()
+        assert me is not None
+        conn.execute(
+            "INSERT INTO jobs (source, source_job_id, url, title, raw_text, raw_json,"
+            " content_hash, first_seen_at, last_seen_at, owner_workspace_id, captured_by)"
+            " VALUES ('capture', %s, %s, %s, '', '{}', '\\x00', now(), now(), %s, %s)",
+            (uuid7().hex, f"{board}/lina", PRIVATE_TITLE, me[1], me[0]),
+        )
+    found = mine(lina, f"own{m}")
+    assert (found[0]["jobs"], found[0]["public_jobs"]) == (1, 1)

@@ -25,6 +25,7 @@ from careeros_api.mailrules.sorting import (
     Sorted,
     classify,
     is_mailing,
+    sent_to_client,
     worth_reading,
 )
 
@@ -49,6 +50,7 @@ __all__ = [
     "propose_interview",
     "registrable",
     "sender_checks",
+    "sent_to_client",
     "unquoted",
     "visible_text",
     "worth_reading",
