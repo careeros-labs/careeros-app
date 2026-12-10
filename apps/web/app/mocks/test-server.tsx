@@ -62,6 +62,24 @@ export const server = setupServer(
       note: "Fit is scored with your profile as it is now, not as it was when you applied.",
     }),
   ),
+  // An empty submit card, unless a test says otherwise.
+  http.get("/api/v1/me/bench-card", () =>
+    HttpResponse.json({
+      name: null,
+      title: null,
+      years_experience: null,
+      work_status: null,
+      available_from: null,
+      notice: null,
+      location: null,
+      workplace: null,
+      relocate: null,
+      skills: [],
+      highlights: [],
+      links: [],
+      missing: [],
+    }),
+  ),
   // No events yet, unless a test says otherwise.
   http.get("/api/v1/events", () => HttpResponse.json({ items: [] })),
   // No project briefs yet, unless a test says otherwise.
