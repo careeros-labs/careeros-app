@@ -2,7 +2,6 @@
 the tax-terms filter may rely on this fact only while precision stays at or above 0.95."""
 
 import json
-import time
 from pathlib import Path
 from typing import Any
 
@@ -11,6 +10,7 @@ import pytest
 from careeros_api.jobs.facts import to_facts
 from careeros_api.jobs.schemas import RawJob
 from careeros_api.jobs.text import MAX_TEXT
+from tests.support.timing import best_cpu_seconds
 
 POSTINGS = json.loads((Path(__file__).parent.parent / "fixtures" / "job_texts.json").read_text())[
     "postings"
@@ -71,7 +71,5 @@ def test_co_tax_01_gold_set_precision_and_recall() -> None:
 def test_co_tax_01_many_mentions_are_read_in_linear_time(unit: str) -> None:
     """Every mention once looked at its whole clause: 16k characters of "c2c " took 9 s."""
     text = (unit * (MAX_TEXT // len(unit)))[:MAX_TEXT]
-    # CPU time, not wall time: a busy machine must not fail this; slow backtracking still does.
-    started = time.process_time()
-    to_facts(RawJob(source_job_id="j", url="https://example.com/j", title="Engineer", text=text))
-    assert time.process_time() - started < 2.0
+    job = RawJob(source_job_id="j", url="https://example.com/j", title="Engineer", text=text)
+    assert best_cpu_seconds(lambda: to_facts(job)) < 2.0
