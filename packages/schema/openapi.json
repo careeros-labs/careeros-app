@@ -7141,6 +7141,17 @@
             "description": "Set when the mail held jobs: a vendor's requirement or a job site's alert",
             "title": "Kind"
           },
+          "moved": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MailMoveOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The stage move this mail made on its own, while it can still be undone"
+          },
           "reason": {
             "anyOf": [
               {
@@ -7192,6 +7203,7 @@
           "document_mention",
           "application",
           "suggestions",
+          "moved",
           "body"
         ],
         "title": "MailMessageDetailOut",
@@ -7292,6 +7304,17 @@
             "description": "Set when the mail held jobs: a vendor's requirement or a job site's alert",
             "title": "Kind"
           },
+          "moved": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MailMoveOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The stage move this mail made on its own, while it can still be undone"
+          },
           "reason": {
             "anyOf": [
               {
@@ -7342,22 +7365,99 @@
           "sender_warnings",
           "document_mention",
           "application",
-          "suggestions"
+          "suggestions",
+          "moved"
         ],
         "title": "MailMessageOut",
         "type": "object"
       },
-      "MailPauseIn": {
-        "additionalProperties": false,
+      "MailMoveOut": {
+        "description": "A stage move CareerOS made from this mail; Undo within 30 days, while it is still the\napplication's last move.",
         "properties": {
-          "paused": {
-            "title": "Paused",
-            "type": "boolean"
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "event_id": {
+            "format": "uuid",
+            "title": "Event Id",
+            "type": "string"
+          },
+          "from_stage": {
+            "enum": [
+              "saved",
+              "applied",
+              "submitted_by_vendor",
+              "screening",
+              "assessment",
+              "interview",
+              "offer",
+              "negotiating",
+              "accepted",
+              "rejected",
+              "withdrawn",
+              "ghosted"
+            ],
+            "title": "From Stage",
+            "type": "string"
+          },
+          "to_stage": {
+            "enum": [
+              "saved",
+              "applied",
+              "submitted_by_vendor",
+              "screening",
+              "assessment",
+              "interview",
+              "offer",
+              "negotiating",
+              "accepted",
+              "rejected",
+              "withdrawn",
+              "ghosted"
+            ],
+            "title": "To Stage",
+            "type": "string"
           }
         },
         "required": [
-          "paused"
+          "event_id",
+          "from_stage",
+          "to_stage",
+          "at"
         ],
+        "title": "MailMoveOut",
+        "type": "object"
+      },
+      "MailPauseIn": {
+        "additionalProperties": false,
+        "description": "Either or both; a field left out stays as it is.",
+        "properties": {
+          "auto_move": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Move stages automatically when sure: needs no mailbox to change",
+            "title": "Auto Move"
+          },
+          "paused": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paused"
+          }
+        },
         "title": "MailPauseIn",
         "type": "object"
       },
@@ -7426,6 +7526,11 @@
             ],
             "description": "The connected mailbox",
             "title": "Address"
+          },
+          "auto_move": {
+            "description": "Move stages automatically when sure (off by default): a receipt, interview, offer or rejection in a thread already linked to an application, from a sender with no warnings, moves it forward with an Undo; anything else stays a suggestion",
+            "title": "Auto Move",
+            "type": "boolean"
           },
           "can_connect": {
             "description": "This server has a Google client and this person may connect Gmail",
@@ -7529,6 +7634,7 @@
           "last_sync_at",
           "needs_reconnect",
           "paused",
+          "auto_move",
           "last_run",
           "counts",
           "unknown_share"
@@ -13388,6 +13494,18 @@
             ],
             "title": "Note"
           },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why CareerOS moved the stage on its own, e.g. \"Moved by mail from no-reply@hire.lever.co on 4 Dec 2026: rejection\"",
+            "title": "Reason"
+          },
           "remind_on": {
             "anyOf": [
               {
@@ -13459,7 +13577,8 @@
           "to_stage",
           "note",
           "remind_on",
-          "round_id"
+          "round_id",
+          "reason"
         ],
         "title": "TimelineEventOut",
         "type": "object"
@@ -23833,7 +23952,7 @@
         ]
       },
       "patch": {
-        "description": "Pause or resume mail reading (cookie + CSRF). Paused: no syncs, and Sync now answers 409\nmail_paused. 409 mail_not_connected without a mailbox.",
+        "description": "Pause or resume mail reading, and turn moving stages by mail on or off (cookie + CSRF).\nPaused: no syncs, and Sync now answers 409 mail_paused. Pausing without a mailbox is 409\nmail_not_connected.",
         "operationId": "updateMail",
         "requestBody": {
           "content": {
@@ -24523,6 +24642,119 @@
           }
         },
         "summary": "Draft Mail Reply",
+        "tags": [
+          "mail"
+        ]
+      }
+    },
+    "/api/v1/mail/moves/{event_id}/undo": {
+      "post": {
+        "description": "Undo a stage move a mail made on its own (cookie + CSRF): the application goes back to\nthe stage it had. Needs If-Match (422 without, 409 conflict when the application changed);\n404 not_found when the move is not yours, is older than 30 days, or is no longer the\napplication's last move. Returns the mail as it is now.",
+        "operationId": "undoMailMove",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The application's ETag you loaded, e.g. \"3\"",
+            "in": "header",
+            "name": "if-match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 20,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The application's ETag you loaded, e.g. \"3\"",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailMessageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Undo Mail Move",
         "tags": [
           "mail"
         ]

@@ -77,8 +77,7 @@ async def move(
         if result == "stale":
             raise ConflictError
         if result == "changed" and stage == "applied":
-            await receipts.snapshot_on_apply(conn, who.workspace_id, who.user_id, application_id)
-            await activity.record(conn, "app.applied", application_id=application_id)
+            await on_applied(conn, who.workspace_id, who.user_id, application_id)
         return await _load(conn, who.workspace_id, application_id)
 
 
@@ -282,6 +281,13 @@ async def mark_applied(
         "missing",
     ):
         raise ConflictError
+    await on_applied(conn, workspace_id, user_id, application_id)
+
+
+async def on_applied(
+    conn: AsyncConnection, workspace_id: UUID, user_id: UUID, application_id: UUID
+) -> None:
+    """What every move to applied does in its transaction: the posting copy and the activity."""
     await receipts.snapshot_on_apply(conn, workspace_id, user_id, application_id)
     await activity.record(conn, "app.applied", application_id=application_id)
 
@@ -348,5 +354,13 @@ def _event_out(row: dict[str, Any], note: str | None) -> TimelineEventOut:
         note=note,
         remind_on=data.get("remind_on"),
         round_id=data.get("round_id"),
+        reason=_by_mail(row, data["category"]) if "category" in data else None,
         imported=bool(data.get("imported")),
     )
+
+
+def _by_mail(row: dict[str, Any], category: str) -> str:
+    if row.get("mail_from") is None:
+        return f"Moved by mail: {category}"
+    at = row["mail_at"]
+    return f"Moved by mail from {row['mail_from']} on {at.day} {at:%b %Y}: {category}"
