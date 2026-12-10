@@ -2058,6 +2058,13 @@ export interface JobSearchOut {
   next_cursor: string | null;
 }
 
+export interface JobsVisitOut {
+  /** Open jobs first seen after `since` (passed jobs left out). */
+  count: number;
+  /** When you last looked at the jobs list before this visit; jobs first seen later are new. Null on a first visit. */
+  since: string | null;
+}
+
 export interface LinkedInCheckOut {
   /** Jobs read from the pasted text */
   linkedin_roles: number;
@@ -4269,6 +4276,8 @@ export type SearchJobsParams = {
   posted_within?: PostedWithin | null;
   /** Also jobs you passed (said are not for you) */
   include_passed?: boolean;
+  /** last_visit: only jobs first seen after you last looked at the jobs list before this visit (the `since` of visitJobs); none on a first visit. */
+  since?: 'last_visit' | null;
   /**
    * @minimum 1
    * @maximum 100
@@ -10938,6 +10947,86 @@ export function useSearchJobs<TData = Awaited<ReturnType<typeof searchJobs>>, TE
 
 
 
+
+export const getVisitJobsUrl = () => {
+
+
+
+
+  return `/api/v1/jobs/visit`
+}
+
+/**
+ * Call when the person opens the jobs list. Opening it again within 30 minutes is the same
+ * visit, so `since` stays the same and the "New" marks stay. A job is new when its
+ * first_seen_at is later than `since`; searchJobs with since=last_visit lists only those.
+ * @summary Visit Jobs
+ */
+export const visitJobs = async ( options?: Parameters<typeof apiFetch>[1]): Promise<JobsVisitOut> => {
+
+  return apiFetch<JobsVisitOut>(getVisitJobsUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getVisitJobsMutationKey = () => ['visitJobs'] as const;
+
+export const getVisitJobsMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof visitJobs>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof visitJobs>>, TError,void, TContext> => {
+
+const mutationKey = getVisitJobsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof visitJobs>>, void> = () => {
+
+
+          return  visitJobs(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type VisitJobsMutationResult = NonNullable<Awaited<ReturnType<typeof visitJobs>>>
+
+    export type VisitJobsMutationError = ErrorOut
+
+
+    /**
+ * Call when the person opens the jobs list. Opening it again within 30 minutes is the same
+ * visit, so `since` stays the same and the "New" marks stay. A job is new when its
+ * first_seen_at is later than `since`; searchJobs with since=last_visit lists only those.
+ * @summary Visit Jobs
+ */
+export const useVisitJobs = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof visitJobs>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof visitJobs>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getVisitJobsMutationOptions(options), queryClient);
+    }
 
 export const getGetJobUrl = (jobId: string,) => {
 

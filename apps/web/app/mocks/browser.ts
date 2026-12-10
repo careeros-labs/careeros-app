@@ -279,6 +279,10 @@ export const worker = setupWorker(
     );
     return HttpResponse.json(searchPage(found.map(withApplication)));
   }),
+  // Last looked on 8 Dec: the jobs first seen later count as new.
+  http.post("/api/v1/jobs/visit", () =>
+    HttpResponse.json({ since: "2026-12-08T09:05:00Z", count: 1 }),
+  ),
   http.get("/api/v1/jobs/passed", () => {
     const items = JOBS.filter((job) => passes.has(job.id)).map(withApplication);
     return HttpResponse.json<PassedJobsOut>({ items: items.map(toCard), next_cursor: null });

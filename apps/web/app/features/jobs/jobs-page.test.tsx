@@ -205,3 +205,56 @@ describe("Jobs list", () => {
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
   });
 });
+
+describe("New since your last visit", () => {
+  // The Java job was first seen on 9 Dec; the other two on 7 Dec.
+  function lastVisit(since: string | null, count: number) {
+    let visits = 0;
+    server.use(
+      http.post("/api/v1/jobs/visit", () => {
+        visits += 1;
+        return HttpResponse.json({ since, count });
+      }),
+    );
+    return () => visits;
+  }
+
+  it("marks the jobs first seen after the last visit as New, once per opening", async () => {
+    const visits = lastVisit("2026-12-08T09:05:00Z", 1);
+    searchReturns(searchPage(JOBS));
+    openJobs("/jobs");
+    await screen.findByText("About 3 jobs");
+
+    await waitFor(() => expect(within(rows()[1]!).queryByText("New")).toBeTruthy());
+    expect(within(rows()[0]!).queryByText("New")).toBeNull();
+    expect(within(rows()[2]!).queryByText("New")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "C2C" }));
+    await waitFor(() => expect(address()).toBe("/jobs?tax_terms=c2c"));
+    expect(visits()).toBe(1);
+  });
+
+  it("filters to the new jobs and back", async () => {
+    lastVisit("2026-12-08T09:05:00Z", 1);
+    const asked = searchReturns(searchPage(JOBS));
+    openJobs("/jobs");
+    const only = await screen.findByRole("button", { name: "New since your last visit (1)" });
+
+    fireEvent.click(only);
+
+    await waitFor(() => expect(address()).toBe("/jobs?since=last_visit"));
+    await waitFor(() => expect(asked.at(-1)?.toString()).toBe("since=last_visit&limit=25"));
+    expect(only.getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(only);
+    await waitFor(() => expect(address()).toBe("/jobs"));
+  });
+
+  it("shows no New marks and no filter on a first visit", async () => {
+    lastVisit(null, 0);
+    searchReturns(searchPage(JOBS));
+    openJobs("/jobs");
+    await screen.findByText("About 3 jobs");
+
+    expect(screen.queryByText("New")).toBeNull();
+    expect(screen.queryByRole("button", { name: /New since your last visit/ })).toBeNull();
+  });
+});

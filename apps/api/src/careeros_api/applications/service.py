@@ -9,6 +9,7 @@ from uuid import UUID, uuid7
 from psycopg import AsyncConnection
 from psycopg_pool import AsyncConnectionPool
 
+from careeros_api import activity
 from careeros_api.applications import repo
 from careeros_api.applications.schemas import (
     ApplicationJobOut,
@@ -38,6 +39,8 @@ async def save_job(
         if not await repo.job_is_visible(conn, job_id):
             raise NotFoundError
         application_id, created = await repo.create(conn, who.workspace_id, who.user_id, job_id)
+        if created:
+            await activity.record(conn, "job.save", job_id=job_id, application_id=application_id)
         return await _load(conn, who.workspace_id, application_id), created
 
 
@@ -75,6 +78,7 @@ async def move(
             raise ConflictError
         if result == "changed" and stage == "applied":
             await receipts.snapshot_on_apply(conn, who.workspace_id, who.user_id, application_id)
+            await activity.record(conn, "app.applied", application_id=application_id)
         return await _load(conn, who.workspace_id, application_id)
 
 
@@ -246,6 +250,8 @@ async def add_event(
             },
         )
         if row is not None:
+            if body.type == "reply_received":
+                await activity.record(conn, "app.reply", application_id=application_id)
             return _event_out(row, body.note), True
         # shortcut: keys are kept with their row for good, not 24 hours; fine for a timeline.
         earlier = await repo.event_by_key(conn, who.workspace_id, key) if key else None
@@ -277,6 +283,7 @@ async def mark_applied(
     ):
         raise ConflictError
     await receipts.snapshot_on_apply(conn, workspace_id, user_id, application_id)
+    await activity.record(conn, "app.applied", application_id=application_id)
 
 
 async def round_added(
@@ -295,6 +302,7 @@ async def round_added(
             "idempotency_key": None,
         },
     )
+    await activity.record(conn, "interview.scheduled", application_id=application_id)
 
 
 async def timeline(

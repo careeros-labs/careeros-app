@@ -20,6 +20,7 @@ from psycopg_pool import AsyncConnectionPool
 
 from careeros_api.account import repo
 from careeros_api.account.schemas import DeletionOut, ExportOut, ExportStatus
+from careeros_api.activity import export_activity
 from careeros_api.applications import list_applications, timeline
 from careeros_api.autopilot import get_settings as autopilot_settings
 from careeros_api.autopilot import list_runs as autopilot_runs
@@ -93,6 +94,7 @@ EXPORTED = {
     "tailor_runs": "tailoring.runs",
     "documents": "tailoring.documents",
     "document_changes": "tailoring.documents",
+    "action_events": "activity",
 }
 
 
@@ -201,6 +203,7 @@ async def build_export(pool: AsyncConnectionPool, kek: Kek, who: Principal, now:
         "case_studies": await export_case_studies(pool, kek, who),
         "project_briefs": await export_briefs(pool, who),
         "mail": await export_mail(pool, kek, who),
+        "activity": await export_activity(pool, who),
     }
     return json.dumps(data, ensure_ascii=False, indent=2, default=_plain).encode()
 

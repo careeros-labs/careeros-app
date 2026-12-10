@@ -1,4 +1,5 @@
-import { useGetMe } from "@careeros/api-client";
+import { useGetMe, visitJobs } from "@careeros/api-client";
+import { useQuery } from "@tanstack/react-query";
 import { useRef } from "react";
 import { Link, useSearchParams } from "react-router";
 
@@ -21,6 +22,15 @@ export function JobsPage() {
   const [url, setUrl] = useSearchParams();
   const wide = useWideScreen();
   const focusRef = useRef(false);
+  // A POST, but read once per opening of the list: filters, paging and a refocus never move the
+  // visit again, so the "New" marks stay.
+  const visit = useQuery({
+    queryKey: ["jobs-visit"],
+    queryFn: () => visitJobs(),
+    staleTime: Infinity,
+  });
+  const newCount = visit.data?.count ?? 0;
+  const onlyNew = url.get("since") === "last_visit";
 
   const filters = readFilters(url);
   const view = url.get("view") === "cards" ? "cards" : "list";
@@ -71,6 +81,14 @@ export function JobsPage() {
               Clear filters
             </button>
           )}
+          {(onlyNew || newCount > 0) && (
+            <Chip
+              selected={onlyNew}
+              onClick={() => setUrl(withParam("since", onlyNew ? null : "last_visit"))}
+            >
+              New since your last visit ({newCount})
+            </Chip>
+          )}
           <Link to="/jobs/passed" className="min-h-8 font-medium text-primary underline">
             Passed jobs
           </Link>
@@ -92,6 +110,8 @@ export function JobsPage() {
       <div className={`mt-4 grid gap-6 ${split ? "grid-cols-[420px_minmax(0,1fr)]" : ""}`}>
         <JobResults
           filters={filters}
+          onlyNew={onlyNew}
+          newSince={visit.data?.since ?? null}
           view={view}
           selected={split ? selected : null}
           jobHref={jobHref}
