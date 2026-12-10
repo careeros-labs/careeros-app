@@ -64,6 +64,8 @@ PERSONAL = {
     "autopilot_settings": "user_id",
     "autopilot_runs": "user_id",
     "action_events": "user_id",
+    "support_tickets": "user_id",
+    "support_ticket_replies": "user_id",
 }
 PER_WORKSPACE = {
     "workspaces": "id",
@@ -161,6 +163,10 @@ def fill_account(client: TestClient, marker: str) -> dict[str, Any]:
         f"/api/v1/jobs/{captured.json()['id']}/pass", json={"reason": "other", "note": "Too far"}
     )
     assert passed.status_code == 204, passed.text
+    ticket = client.post("/api/v1/support/tickets", json={"question": "Where is my export?"})
+    assert ticket.status_code == 201, ticket.text
+    asked = {"body": "It came, thank you."}
+    assert client.post(f"/api/v1/support/tickets/{ticket.json()['id']}/replies", json=asked)
     return {"profile": profile, "application": application}
 
 

@@ -4,13 +4,13 @@
 Today's tasks belong to `day` (the person's own date); a new day starts with none. The row is the
 person's own, so the policy checks the user as well as the workspace.
 
-Was 0037 on the d2 branch; renumbered to follow main (down_revision 0127).
+Was 0037 on the d2 branch; renumbered to follow main (down_revision 0129).
 """
 
 from alembic import op
 
 revision = "0131"
-down_revision = "0127"
+down_revision = "0129"
 
 SQL = """
 SET LOCAL lock_timeout = '5s';

@@ -125,6 +125,9 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
         "mail_suggestions": frozenset({"SELECT", "INSERT"}),
         # Written in the same transaction as the change it announces; the relay numbers it.
         "live_events": frozenset({"SELECT", "INSERT"}),
+        # INSERT and UPDATE are column grants (not listed here): the app never writes a team reply.
+        "support_tickets": frozenset({"SELECT"}),
+        "support_ticket_replies": frozenset({"SELECT"}),
     },
     "careeros_queue": {
         **{t: _CRUD for t in ("tasks", "leader_leases")},
