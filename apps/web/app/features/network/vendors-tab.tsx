@@ -17,7 +17,7 @@ import { PeopleSection, WarmContacts } from "./network-people";
 import { RtrCard } from "./rtr-card";
 import { KIND_LABELS, dateText, rateText, useReloadNetwork } from "./words";
 
-const box = "min-h-9 rounded-xl border border-line-strong bg-surface px-3";
+const box = "min-h-11 rounded-xl border border-line-strong bg-surface px-3";
 
 /** Facts counted from the person's own RTRs, never a verdict on the vendor. */
 function Scorecard({ card }: { card: VendorOut["scorecard"] }) {
