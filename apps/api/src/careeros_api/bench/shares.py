@@ -37,13 +37,19 @@ class StillLookingError(AppError):
     )
 
 
+# Kept in the same scope text after the fields, so the CardField list stays as it was.
+CURRENT_JOB = ";current_job"
+
+
 def _out(row: Any) -> ShareOut:
     how, _, fields = row[2].partition(":")
+    fields, current, _ = fields.partition(CURRENT_JOB)
     return ShareOut(
         id=row[0],
         grantee=row[1],
         how=how,
         fields=cast(list[CardField], fields.split(",")),
+        shows_current_job=bool(current),
         shared_at=row[3],
         withdrawn_at=row[4],
     )
@@ -91,7 +97,13 @@ async def share(pool: AsyncConnectionPool, who: Principal, body: ShareIn) -> Sha
             "INSERT INTO consents (workspace_id, user_id, grantee, data_kind, purpose, scope,"
             " channel) VALUES (%s, %s, %s, 'submit_card', 'vendor_submission', %s, 'web')"
             " RETURNING id, grantee, scope, granted_at, NULL",
-            (who.workspace_id, who.user_id, body.grantee, f"{body.how}:{','.join(body.fields)}"),
+            (
+                who.workspace_id,
+                who.user_id,
+                body.grantee,
+                f"{body.how}:{','.join(body.fields)}"
+                + (CURRENT_JOB if body.shows_current_job else ""),
+            ),
         )
         return _out(await cur.fetchone())
 

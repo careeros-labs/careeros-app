@@ -502,6 +502,10 @@ export interface SkillProof {
  */
 export interface BenchCardOut {
   available_from: string | null;
+  /** The client of the one job the person confirmed whose line says Present (CO-PARSE-02); never guessed */
+  current_client?: string | null;
+  /** Who pays the person on that job, as they confirmed it */
+  employer_of_record?: string | null;
   /** At most 3, from case studies with confirmed sources */
   highlights: string[];
   links: CardLink[];
@@ -513,6 +517,8 @@ export interface BenchCardOut {
   relocate: boolean | null;
   /** Proven first, at most 8 */
   skills: SkillProof[];
+  /** W2, C2C or 1099 on that job */
+  tax_type?: string | null;
   title: string | null;
   /** Only as the person stored it, with their OK */
   work_status: string | null;
@@ -967,6 +973,8 @@ export interface BridgeJob {
 export interface BridgeWorkOut {
   /** Newest first, at most 50 */
   items: BridgeJob[];
+  /** The work status is saved but waits for 'still true' (CO-ANS-09); nothing shows until the person confirms it on Today */
+  legal_reconfirm_due?: boolean;
   /** Based on what the person told us; not legal advice */
   note: string;
   /** False: nothing shows until the person adds their own work status */
@@ -1583,6 +1591,76 @@ export interface EmailVerifyIn {
      * @maxLength 200
      */
   token: string;
+}
+
+export type EngagementConfirmedOutTaxType = typeof EngagementConfirmedOutTaxType[keyof typeof EngagementConfirmedOutTaxType] | null;
+
+
+export const EngagementConfirmedOutTaxType = {
+  w2: 'w2',
+  c2c: 'c2c',
+  NUMBER_1099: '1099',
+} as const;
+
+export interface EngagementConfirmedOut {
+  client?: string | null;
+  confirmed_at: string;
+  employer_of_record?: string | null;
+  /**
+     * @maxItems 50
+     * @items.minLength 1
+     * @items.maxLength 200
+     */
+  environment_tools?: string[];
+  implementation_partner?: string | null;
+  tax_type?: EngagementConfirmedOutTaxType;
+  vendor?: string | null;
+  version: number;
+}
+
+export type EngagementInTaxType = typeof EngagementInTaxType[keyof typeof EngagementInTaxType] | null;
+
+
+export const EngagementInTaxType = {
+  w2: 'w2',
+  c2c: 'c2c',
+  NUMBER_1099: '1099',
+} as const;
+
+/**
+ * What the person confirms for one experience entry; null = they leave it out.
+ */
+export interface EngagementIn {
+  client?: string | null;
+  employer_of_record?: string | null;
+  /**
+     * @maxItems 50
+     * @items.minLength 1
+     * @items.maxLength 200
+     */
+  environment_tools?: string[];
+  implementation_partner?: string | null;
+  tax_type?: EngagementInTaxType;
+  vendor?: string | null;
+}
+
+export type EngagementTaxTypeValue = typeof EngagementTaxTypeValue[keyof typeof EngagementTaxTypeValue];
+
+
+export const EngagementTaxTypeValue = {
+  w2: 'w2',
+  c2c: 'c2c',
+  NUMBER_1099: '1099',
+} as const;
+
+export interface EngagementTaxType {
+  line: number;
+  value: EngagementTaxTypeValue;
+}
+
+export interface EngagementText {
+  line: number;
+  value: string;
 }
 
 export type ErrorBodyDetails = { [key: string]: unknown };
@@ -2536,6 +2614,107 @@ export interface JobDetail {
   workplace_quote: string | null;
 }
 
+export type JobPriorityKind = typeof JobPriorityKind[keyof typeof JobPriorityKind];
+
+
+export const JobPriorityKind = {
+  skill: 'skill',
+  years: 'years',
+  domain: 'domain',
+  work_authorization: 'work_authorization',
+  hidden: 'hidden',
+} as const;
+
+/**
+ * must or nice from the posting sentence's own words; listed when the sentence does not say
+ */
+export type JobPriorityNeed = typeof JobPriorityNeed[keyof typeof JobPriorityNeed];
+
+
+export const JobPriorityNeed = {
+  must: 'must',
+  nice: 'nice',
+  listed: 'listed',
+} as const;
+
+/**
+ * Your proof; null when stories cannot prove it (work status, years)
+ */
+export type JobPriorityProof = typeof JobPriorityProof[keyof typeof JobPriorityProof] | null;
+
+
+export const JobPriorityProof = {
+  proven: 'proven',
+  mentioned: 'mentioned',
+  none: 'none',
+} as const;
+
+export interface JobPriority {
+  kind: JobPriorityKind;
+  name: string;
+  /** must or nice from the posting sentence's own words; listed when the sentence does not say */
+  need: JobPriorityNeed;
+  /** Your proof; null when stories cannot prove it (work status, years) */
+  proof: JobPriorityProof;
+  /** The posting's own words it came from */
+  quote: string;
+  /** Your confirmed stories that show it */
+  stories: number;
+  /** For a hidden priority: what the phrase points to */
+  why: string | null;
+}
+
+/**
+ * Your proof: proven, mentioned or none
+ */
+export type RolePriorityProof = typeof RolePriorityProof[keyof typeof RolePriorityProof];
+
+
+export const RolePriorityProof = {
+  proven: 'proven',
+  mentioned: 'mentioned',
+  none: 'none',
+} as const;
+
+export type RolePriorityWeight = typeof RolePriorityWeight[keyof typeof RolePriorityWeight];
+
+
+export const RolePriorityWeight = {
+  high: 'high',
+  medium: 'medium',
+  low: 'low',
+} as const;
+
+export interface RolePriority {
+  /** What convincing proof looks like */
+  good_proof: string;
+  name: string;
+  /** Your proof: proven, mentioned or none */
+  proof: RolePriorityProof;
+  /** Your confirmed stories that show it */
+  stories: number;
+  weight: RolePriorityWeight;
+  /** Why recruiters check it */
+  why: string;
+}
+
+export interface RoleRubricOut {
+  /** 8 to 15, from a fixed list per role */
+  priorities: RolePriority[];
+  /** The role family, for example Data Engineer */
+  role: string;
+  /** Your target title it came from; null when this job's title named the role */
+  target_title: string | null;
+}
+
+export interface JobRubricOut {
+  note: string;
+  /** Work authorization first, then must, listed and nice */
+  priorities: JobPriority[];
+  /** Null when no role family fits */
+  role: RoleRubricOut | null;
+}
+
 export interface JobSearchOut {
   approx_total: number;
   items: JobCard[];
@@ -2547,6 +2726,13 @@ export interface JobsVisitOut {
   count: number;
   /** When you last looked at the jobs list before this visit; jobs first seen later are new. Null on a first visit. */
   since: string | null;
+}
+
+/**
+ * The legal facts waiting for "still true", as plain questions; empty when all are fresh.
+ */
+export interface LegalReconfirmOut {
+  items: string[];
 }
 
 export interface LinkedInCheckOut {
@@ -2970,6 +3156,7 @@ export const MatchItemStatus = {
 export interface MatchItem {
   key: string | null;
   legal: boolean;
+  needs_reconfirm?: boolean;
   reason: MatchItemReason;
   status: MatchItemStatus;
   value: string | null;
@@ -3617,6 +3804,8 @@ export interface RunOut {
 export interface PrepareOut {
   /** The runs this request made (or made before) */
   items: RunOut[];
+  /** Stopped as paused until the person confirms their legal answers are still true (CO-ANS-09, confirmLegalCore) */
+  legal_reconfirm_due?: boolean;
   message: string;
   /** Stopped as paused until 'still looking?' is answered */
   still_looking_due?: boolean;
@@ -3783,6 +3972,26 @@ export interface ReminderOut {
 
 export interface ReminderListOut {
   items: ReminderOut[];
+}
+
+/**
+ * One experience entry's contractor fields, read by rules from its lines (CO-PARSE-02). A
+ * draft: the person confirms or fixes each value; null = the resume does not say it for sure.
+ * The employer of record is only read where the resume names one, never guessed from a vendor.
+ */
+export interface ResumeEngagementOut {
+  client: EngagementText | null;
+  confirmed?: EngagementConfirmedOut | null;
+  employer_of_record: EngagementText | null;
+  environment_tools: EngagementText[];
+  implementation_partner: EngagementText | null;
+  line: number;
+  tax_type: EngagementTaxType | null;
+  vendor: EngagementText | null;
+}
+
+export interface ResumeEngagementsOut {
+  items: ResumeEngagementOut[];
 }
 
 export interface ResumeLine {
@@ -4354,6 +4563,8 @@ export interface ShareIn {
      */
   grantee: string;
   how: ShareInHow;
+  /** The card also names the current client, employer of record and tax type (CO-PARSE-02); off unless the person ticks it, as many must not name their client */
+  shows_current_job?: boolean;
 }
 
 export type ShareOutFieldsItem = typeof ShareOutFieldsItem[keyof typeof ShareOutFieldsItem];
@@ -4387,6 +4598,7 @@ export interface ShareOut {
   how: ShareOutHow;
   id: string;
   shared_at: string;
+  shows_current_job?: boolean;
   withdrawn_at: string | null;
 }
 
@@ -4833,6 +5045,8 @@ export interface TodayOut {
   follow_ups_due: TodayApplication[];
   /** Interview rounds not ended yet that start within 7 days; soonest first; at most 7 */
   interviews_soon: InterviewOut[];
+  /** Legal answers or the work status not confirmed for 90 days (or since a new work status): no filler uses them until the person taps 'still true' (confirmLegalCore). null when all are fresh (CO-ANS-09) */
+  legal_reconfirm?: LegalReconfirmOut | null;
   /** Open jobs first seen in the last 24 hours with an excellent or good fit, not saved yet; best first; at most 5. Empty until the person has a profile */
   new_matches: JobCard[];
   /** Questions that felt weak, back for review 1, 3, 7 and 14 days after their round; oldest due first; at most 7. Mark one done with markQuestionReviewed */
@@ -5222,6 +5436,10 @@ export const SearchJobsSort = {
   quality: 'quality',
 } as const;
 
+export type StreamLiveEventsParams = {
+  last_event_id?: number | null;
+};
+
 export type DisconnectMailParams = {
   /** Also delete the job mail CareerOS kept and the jobs that came only from it; a job with an application stays */
   delete_data?: boolean;
@@ -5430,6 +5648,403 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
   }
   return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
 };
+
+const createEventStream = <T>(
+  initialResponse: Response,
+  fetchFn: (url: string, init?: RequestInit) => Promise<Response>,
+  url: string,
+  init: RequestInit,
+  sseOptions?: {
+    retryDelay?: number | undefined;
+    maxRetryDelay?: number | undefined;
+    reconnect?: boolean | undefined;
+  },
+  reviver?: (key: string, value: unknown) => unknown,
+  isNoContentStatus?: (status: number) => boolean,
+  parseModes:
+    | 'json'
+    | 'text'
+    | 'auto'
+    | Partial<Record<string, 'json' | 'text' | 'auto'>> = 'json',
+  transformEvent?: (data: T) => T,
+): AsyncIterable<T> => ({
+  async *[Symbol.asyncIterator]() {
+    const g = globalThis as unknown as {
+      TextDecoder: new () => {
+        decode(input?: Uint8Array, options?: { stream?: boolean }): string;
+      };
+      TextEncoder: new () => {
+        encode(input?: string): Uint8Array;
+      };
+      setTimeout: (cb: () => void, ms: number) => unknown;
+      clearTimeout: (id: unknown) => void;
+    };
+    const MAX_SSE_BUFFER_SIZE = 16 * 1024 * 1024;
+    const signal =
+      (
+        init as {
+          signal?: {
+            readonly aborted: boolean;
+            addEventListener(
+              type: 'abort',
+              listener: () => void,
+              options?: { once?: boolean },
+            ): void;
+            removeEventListener(type: 'abort', listener: () => void): void;
+          } | null;
+        }
+      ).signal ?? undefined;
+    const initialStatus = initialResponse.status;
+    const statusKey = String(initialStatus);
+    const parseMode =
+      typeof parseModes === 'string'
+        ? parseModes
+        : (parseModes[statusKey] ??
+          parseModes[`${statusKey.charAt(0)}XX`] ??
+          'auto');
+    const method = (init.method ?? 'GET').toUpperCase();
+    // A stream body is consumed by the first request and cannot be resent.
+    const hasStreamBody =
+      typeof (init.body as { getReader?: unknown } | null | undefined)
+        ?.getReader === 'function';
+    const canReconnect =
+      !hasStreamBody &&
+      (sseOptions?.reconnect ?? (method !== 'POST' && method !== 'PATCH'));
+    // Timers treat delays above 2^31 - 1 ms as 1 ms.
+    const maxDelay = Math.min(
+      2147483647,
+      Math.max(0, sseOptions?.maxRetryDelay ?? 30000),
+    );
+    let baseDelay = Math.max(0, sseOptions?.retryDelay ?? 3000);
+    let currentDelay = Math.min(baseDelay, maxDelay);
+    let lastEventId = '';
+    let lastEventIdBuffer = '';
+    let hasServerEventId = false;
+    let hasServerEventIdBuffer = false;
+    let res: Response | undefined = initialResponse;
+    let isInitial = true;
+
+    const cancelBody = (response: Response) => {
+      const body = (
+        response as { body?: { cancel?(): Promise<unknown> } | null }
+      ).body;
+      void body?.cancel?.().catch(() => {});
+    };
+
+    if (signal?.aborted) {
+      cancelBody(res);
+      return;
+    }
+
+    const waitDelay = (ms: number) =>
+      new Promise<boolean>((resolve) => {
+        if (signal?.aborted) {
+          resolve(false);
+          return;
+        }
+        const onAbort = () => {
+          g.clearTimeout(timer);
+          resolve(false);
+        };
+        const timer = g.setTimeout(() => {
+          signal?.removeEventListener('abort', onAbort);
+          resolve(true);
+        }, ms);
+        signal?.addEventListener('abort', onAbort, { once: true });
+      });
+
+    const mergeLastEventId = (
+      headers: RequestInit['headers'],
+      id: string,
+    ): NonNullable<RequestInit['headers']> => {
+      const entries: [string, string][] = [];
+      if (headers) {
+        const raw =
+          headers instanceof Headers
+            ? headers.entries()
+            : Symbol.iterator in headers
+              ? Array.from(
+                  headers as Iterable<Iterable<string>>,
+                  (entry) => Array.from(entry) as [string, string],
+                )
+              : Object.entries(headers as Record<string, string>);
+        for (const [k, v] of raw) {
+          if (k.toLowerCase() !== 'last-event-id') entries.push([k, v]);
+        }
+      }
+      if (id) {
+        const encodedId = Array.from(
+          new g.TextEncoder().encode(id),
+          (byte) => String.fromCharCode(byte),
+        ).join('');
+        entries.push(['Last-Event-ID', encodedId]);
+      }
+      return Object.fromEntries(entries) as NonNullable<RequestInit['headers']>;
+    };
+
+    while (!signal?.aborted) {
+      if (!res) {
+        if (!canReconnect) return;
+        const shouldContinue = await waitDelay(currentDelay);
+        if (!shouldContinue || signal?.aborted) return;
+        const reconnectInit: RequestInit =
+          lastEventId || hasServerEventId
+            ? { ...init, headers: mergeLastEventId(init.headers, lastEventId) }
+            : init;
+        try {
+          res = await fetchFn(url, reconnectInit);
+        } catch (err) {
+          if (signal?.aborted) return;
+          if (
+            (err as { orvalSseFatal?: unknown } | null)?.orvalSseFatal === true
+          ) {
+            throw err;
+          }
+          currentDelay = Math.min(currentDelay * 2, maxDelay);
+          continue;
+        }
+      }
+
+      const wasInitial = isInitial;
+      isInitial = false;
+      if (res.status === 204 || isNoContentStatus?.(res.status)) {
+        cancelBody(res);
+        return;
+      }
+      if (!res.ok) {
+        const status = res.status;
+        cancelBody(res);
+        res = undefined;
+        if (
+          wasInitial ||
+          (status >= 400 && status < 500 && status !== 408 && status !== 429)
+        ) {
+          return;
+        }
+        currentDelay = Math.min(currentDelay * 2, maxDelay);
+        continue;
+      }
+      if (!wasInitial && res.status !== initialStatus) {
+        cancelBody(res);
+        return;
+      }
+
+      const mediaType =
+        res.headers
+          .get('content-type')
+          ?.split(';', 1)[0]
+          ?.trim()
+          .toLowerCase() ?? '';
+      if (mediaType !== 'text/event-stream') {
+        cancelBody(res);
+        return;
+      }
+
+      const body = (
+        res as {
+          body?: {
+            getReader(): {
+              read(): Promise<{ done: boolean; value?: Uint8Array }>;
+              cancel(): Promise<unknown>;
+              releaseLock(): void;
+            };
+          } | null;
+        }
+      ).body;
+      res = undefined;
+      if (!body) {
+        if (!wasInitial) currentDelay = Math.min(currentDelay * 2, maxDelay);
+        continue;
+      }
+
+      lastEventIdBuffer = lastEventId;
+      hasServerEventIdBuffer = hasServerEventId;
+      const reader = body.getReader();
+      const decoder = new g.TextDecoder();
+      let lineParts: string[] = [];
+      let lineLength = 0;
+      let isFirstChunk = true;
+      let skipLeadingLf = false;
+      let dataLines: string[] = [];
+      let dataLength = 0;
+      let eventType = '';
+      let receivedEvent = false;
+      let receivedRetry = false;
+      let streamDone = false;
+      let isFatal = false;
+
+      const onAbortRead = () => {
+        void reader.cancel().catch(() => {});
+      };
+      signal?.addEventListener('abort', onAbortRead, { once: true });
+
+      const dispatchEvent = (): { data: string; event: string } | undefined => {
+        if (hasServerEventIdBuffer) {
+          lastEventId = lastEventIdBuffer;
+          hasServerEventId = true;
+        }
+        const type = eventType || 'message';
+        eventType = '';
+        if (dataLines.length === 0) return undefined;
+        const data = dataLines.join('\n');
+        dataLines = [];
+        dataLength = 0;
+        if (data === '' && parseMode === 'json') return undefined;
+        return { data, event: type };
+      };
+
+      const processLine = (
+        line: string,
+      ): { data: string; event: string } | undefined => {
+        if (line === '') return dispatchEvent();
+        if (line.startsWith(':')) return undefined;
+        const colonIdx = line.indexOf(':');
+        const field = colonIdx === -1 ? line : line.slice(0, colonIdx);
+        let value = colonIdx === -1 ? '' : line.slice(colonIdx + 1);
+        if (value.startsWith(' ')) value = value.slice(1);
+        if (field === 'data') {
+          dataLength += (dataLines.length > 0 ? 1 : 0) + value.length;
+          if (dataLength > MAX_SSE_BUFFER_SIZE) {
+            isFatal = true;
+            throw new globalThis.Error('SSE event data buffer limit exceeded');
+          }
+          dataLines.push(value);
+        } else if (field === 'event') {
+          eventType = value;
+        } else if (field === 'id') {
+          if (!value.includes('\0')) {
+            lastEventIdBuffer = value;
+            hasServerEventIdBuffer = true;
+          }
+        } else if (field === 'retry') {
+          if (/^\d+$/.test(value)) {
+            baseDelay = Number(value);
+            currentDelay = Math.min(baseDelay, maxDelay);
+            receivedRetry = true;
+          }
+        }
+        return undefined;
+      };
+
+      try {
+        while (!signal?.aborted) {
+          const { done, value } = await reader.read();
+          if (signal?.aborted) return;
+          if (done) {
+            streamDone = true;
+            break;
+          }
+          let text = decoder.decode(value, { stream: true });
+          if (text.length === 0) continue;
+          if (isFirstChunk) {
+            isFirstChunk = false;
+            if (text.startsWith('\uFEFF')) text = text.slice(1);
+            if (text.length === 0) continue;
+          }
+          let start = 0;
+          if (skipLeadingLf) {
+            skipLeadingLf = false;
+            if (text.charCodeAt(0) === 10) start = 1;
+          }
+          for (let i = start; i < text.length; i++) {
+            const code = text.charCodeAt(i);
+            if (code === 13 || code === 10) {
+              if (lineLength + (i - start) > MAX_SSE_BUFFER_SIZE) {
+                isFatal = true;
+                throw new globalThis.Error('SSE line buffer limit exceeded');
+              }
+              if (i > start) lineParts.push(text.slice(start, i));
+              const line =
+                lineParts.length === 0
+                  ? ''
+                  : lineParts.length === 1
+                    ? (lineParts[0] ?? '')
+                    : lineParts.join('');
+              lineParts = [];
+              lineLength = 0;
+              if (code === 13) {
+                if (i + 1 < text.length) {
+                  if (text.charCodeAt(i + 1) === 10) i++;
+                } else {
+                  skipLeadingLf = true;
+                }
+              }
+              start = i + 1;
+              const event = processLine(line);
+              if (event) {
+                receivedEvent = true;
+                currentDelay = Math.min(baseDelay, maxDelay);
+                let parsed: T;
+                if (parseMode === 'text') {
+                  parsed = event.data as T;
+                } else {
+                  // The reviver only runs once the text is valid JSON, so
+                  // an error after it was called is fatal even in auto mode.
+                  let reviverCalled = false;
+                  try {
+                    parsed = JSON.parse(
+                      event.data,
+                      reviver
+                        ? function (this: unknown, key: string, value: unknown) {
+                            reviverCalled = true;
+                            return reviver.call(this, key, value);
+                          }
+                        : undefined,
+                    ) as T;
+                  } catch (err) {
+                    if (parseMode === 'auto' && !reviverCalled) {
+                      parsed = event.data as T;
+                    } else {
+                      isFatal = true;
+                      throw err;
+                    }
+                  }
+                }
+                if (transformEvent) {
+                  try {
+                    parsed = transformEvent(parsed);
+                  } catch (err) {
+                    isFatal = true;
+                    throw err;
+                  }
+                }
+                yield parsed;
+                if (signal?.aborted) return;
+              }
+            }
+          }
+          if (start < text.length) {
+            lineLength += text.length - start;
+            if (lineLength > MAX_SSE_BUFFER_SIZE) {
+              isFatal = true;
+              throw new globalThis.Error('SSE line buffer limit exceeded');
+            }
+            lineParts.push(start === 0 ? text : text.slice(start));
+          }
+        }
+      } catch (err) {
+        if (isFatal) throw err;
+        if (signal?.aborted) return;
+        if (!canReconnect) throw err;
+      } finally {
+        signal?.removeEventListener('abort', onAbortRead);
+        if (!streamDone) {
+          try {
+            await reader.cancel();
+          } catch {
+            // ignore cancel errors
+          }
+        }
+        reader.releaseLock();
+      }
+
+      if (signal?.aborted) return;
+      if (!wasInitial && !receivedEvent && !receivedRetry) {
+        currentDelay = Math.min(currentDelay * 2, maxDelay);
+      }
+    }
+  },
+});
 
 
 const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKey: K } => {
@@ -13438,6 +14053,125 @@ export function useListJobResumePins<TData = Awaited<ReturnType<typeof listJobRe
 
 
 
+export const getGetJobRubricUrl = (jobId: string,) => {
+
+
+
+
+  return `/api/v1/jobs/${jobId}/rubric`
+}
+
+/**
+ * What this job asks for, with the posting's words, and what recruiters check for your
+ * target role; each with your proof from the evidence bank. Rules only, no AI.
+ * @summary Get Job Rubric
+ */
+export const getJobRubric = async (jobId: string, options?: Parameters<typeof apiFetch>[1]): Promise<JobRubricOut> => {
+
+  return apiFetch<JobRubricOut>(getGetJobRubricUrl(jobId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetJobRubricQueryKey = (jobId: string,) => {
+    return [
+    `/api/v1/jobs/${jobId}/rubric`
+    ] as const;
+    }
+
+
+export const getGetJobRubricQueryOptions = <TData = Awaited<ReturnType<typeof getJobRubric>>, TError = ErrorOut | HTTPValidationError>(jobId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getJobRubric>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetJobRubricQueryKey(jobId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getJobRubric>>> = ({ signal }) => getJobRubric(jobId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: jobId !== null && jobId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getJobRubric>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetJobRubricQueryResult = NonNullable<Awaited<ReturnType<typeof getJobRubric>>>
+export type GetJobRubricQueryError = ErrorOut | HTTPValidationError
+
+
+/**
+ * What this job asks for, with the posting's words, and what recruiters check for your
+ * target role; each with your proof from the evidence bank. Rules only, no AI.
+ * @summary Get Job Rubric
+ */
+export function useGetJobRubric<TData = Awaited<ReturnType<typeof getJobRubric>>, TError = ErrorOut | HTTPValidationError>(
+ jobId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getJobRubric>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getJobRubric>>,
+          TError,
+          Awaited<ReturnType<typeof getJobRubric>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * What this job asks for, with the posting's words, and what recruiters check for your
+ * target role; each with your proof from the evidence bank. Rules only, no AI.
+ * @summary Get Job Rubric
+ */
+export function useGetJobRubric<TData = Awaited<ReturnType<typeof getJobRubric>>, TError = ErrorOut | HTTPValidationError>(
+ jobId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getJobRubric>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getJobRubric>>,
+          TError,
+          Awaited<ReturnType<typeof getJobRubric>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * What this job asks for, with the posting's words, and what recruiters check for your
+ * target role; each with your proof from the evidence bank. Rules only, no AI.
+ * @summary Get Job Rubric
+ */
+export function useGetJobRubric<TData = Awaited<ReturnType<typeof getJobRubric>>, TError = ErrorOut | HTTPValidationError>(
+ jobId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getJobRubric>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * What this job asks for, with the posting's words, and what recruiters check for your
+ * target role; each with your proof from the evidence bank. Rules only, no AI.
+ * @summary Get Job Rubric
+ */
+export function useGetJobRubric<TData = Awaited<ReturnType<typeof getJobRubric>>, TError = ErrorOut | HTTPValidationError>(
+ jobId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getJobRubric>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetJobRubricQueryOptions(jobId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
 export const getTailorResumeUrl = (jobId: string,) => {
 
 
@@ -13594,6 +14328,85 @@ export const useCheckLinkedIn = <TError = ErrorOut,
       > => {
       return useMutation(getCheckLinkedInMutationOptions(options), queryClient);
     }
+
+export const getStreamLiveEventsUrl = (params?: StreamLiveEventsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/live?${stringifiedParams}` : `/api/v1/live`
+}
+
+/**
+ * The signed-in person's live events (Server-Sent Events), for the web app's own pages.
+ *
+ * Each message: `id:` = stream position, `data:` = JSON {type, at, data}; there is no `event:`
+ * line. Data holds ids and counts only; fetch the details. A reconnect sends the last id as
+ * the Last-Event-ID header (or, from a new tab, `?last_event_id=`; the header wins) and gets
+ * what it missed first. Too far behind: one `stream.reset`, then reload what the page shows.
+ * A `: ping` comment comes every 15 s. 429 rate_limited past 5 open streams per person.
+ * Types now: task.done {task_id, state} (tailoring and account exports) and stream.reset.
+ * @summary Stream Live Events
+ */
+export const streamLiveEvents = async (params?: StreamLiveEventsParams, options?: Parameters<typeof apiFetch>[1] & { retryDelay?: number; maxRetryDelay?: number; reconnect?: boolean }): Promise<AsyncIterable<string>> => {
+
+  const { retryDelay: _sseRetryDelay, maxRetryDelay: _sseMaxRetryDelay, reconnect: _sseReconnect, ..._sseFetchOptions } = options ?? {};
+  const _sseFetch = async (url: string, init?: globalThis.RequestInit): Promise<Response> => {
+    const _sseResponse = await apiFetch<Response>(url, (init ?? {}) as unknown as NonNullable<Parameters<typeof apiFetch>[1]>);
+    if (
+      typeof (_sseResponse as { status?: unknown } | null)?.status !== 'number' ||
+      typeof (_sseResponse as { headers?: { get?: unknown } } | null)?.headers?.get !== 'function' ||
+      typeof (_sseResponse as { text?: unknown } | null)?.text !== 'function' ||
+      (_sseResponse as { bodyUsed?: unknown } | null)?.bodyUsed === true ||
+      (_sseResponse as { body?: { locked?: unknown } | null } | null)?.body?.locked === true
+    ) {
+      throw Object.assign(new TypeError("apiFetch must resolve to the raw Response for a text/event-stream operation"), { orvalSseFatal: true });
+    }
+    return _sseResponse;
+  };
+  const _sseUrl = getStreamLiveEventsUrl(params);
+  const requestInit: { body?: unknown } & NonNullable<Parameters<typeof apiFetch>[1]> = {
+    ..._sseFetchOptions,
+    method: 'GET',
+    headers: getHeaders({ Accept: 'text/event-stream' }, _sseFetchOptions?.headers)
+
+  };
+  const _sseInit = requestInit as unknown as globalThis.RequestInit;
+  const res = await _sseFetch(_sseUrl, _sseInit);
+  if (!res.ok) {
+    const errorBody = [204, 205, 304].includes(res.status) ? null : await res.text();
+    const errorMediaType = res.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase() ?? '';
+    const isJsonError = errorMediaType === 'application/json' || errorMediaType.endsWith('+json') || errorMediaType === 'application/x-ndjson' || errorMediaType === 'application/nd-json';
+    let errorData: unknown = {};
+    if (errorBody) {
+      if (isJsonError) {
+        try {
+          errorData = JSON.parse(errorBody);
+        } catch {
+          errorData = errorBody;
+        }
+      } else {
+        errorData = errorBody;
+      }
+    }
+    const err: globalThis.Error & {info?: unknown, status?: number} = new globalThis.Error();
+    err.status = res.status;
+    err.info = errorData;
+    throw err;
+  }
+  const _sseStream = createEventStream<string>(res, _sseFetch, _sseUrl, _sseInit, { retryDelay: _sseRetryDelay, maxRetryDelay: _sseMaxRetryDelay, reconnect: _sseReconnect }, undefined, undefined, 'text');
+  return _sseStream;
+}
+
+
+
 
 export const getDisconnectMailUrl = (params?: DisconnectMailParams,) => {
   const normalizedParams = new URLSearchParams();
@@ -16179,6 +16992,84 @@ export function useDownloadAccountExport<TData = Awaited<ReturnType<typeof downl
 
 
 
+
+export const getConfirmLegalCoreUrl = () => {
+
+
+
+
+  return `/api/v1/me/legal/confirm`
+}
+
+/**
+ * One tap "still true" for the default profile's legal answers and work status (CO-ANS-09):
+ * fillers use them again for 90 days. 404 without a profile.
+ * @summary Confirm Legal Core
+ */
+export const confirmLegalCore = async ( options?: Parameters<typeof apiFetch>[1]): Promise<LegalReconfirmOut> => {
+
+  return apiFetch<LegalReconfirmOut>(getConfirmLegalCoreUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getConfirmLegalCoreMutationKey = () => ['confirmLegalCore'] as const;
+
+export const getConfirmLegalCoreMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmLegalCore>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof confirmLegalCore>>, TError,void, TContext> => {
+
+const mutationKey = getConfirmLegalCoreMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof confirmLegalCore>>, void> = () => {
+
+
+          return  confirmLegalCore(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ConfirmLegalCoreMutationResult = NonNullable<Awaited<ReturnType<typeof confirmLegalCore>>>
+
+    export type ConfirmLegalCoreMutationError = ErrorOut
+
+
+    /**
+ * One tap "still true" for the default profile's legal answers and work status (CO-ANS-09):
+ * fillers use them again for 90 days. 404 without a profile.
+ * @summary Confirm Legal Core
+ */
+export const useConfirmLegalCore = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmLegalCore>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof confirmLegalCore>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getConfirmLegalCoreMutationOptions(options), queryClient);
+    }
 
 export const getDeleteStatusDatesUrl = () => {
 
@@ -20251,6 +21142,208 @@ export function useListResumeWarnings<TData = Awaited<ReturnType<typeof listResu
 
 
 
+
+export const getGetResumeEngagementsUrl = (resumeId: string,) => {
+
+
+
+
+  return `/api/v1/resumes/${resumeId}/engagements`
+}
+
+/**
+ * Contractor fields per experience entry (employer of record, client, vendor, implementation
+ * partner, tax type, Environment tools), each cited by line; drafts for the person to confirm.
+ * @summary Get Resume Engagements
+ */
+export const getResumeEngagements = async (resumeId: string, options?: Parameters<typeof apiFetch>[1]): Promise<ResumeEngagementsOut> => {
+
+  return apiFetch<ResumeEngagementsOut>(getGetResumeEngagementsUrl(resumeId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetResumeEngagementsQueryKey = (resumeId: string,) => {
+    return [
+    `/api/v1/resumes/${resumeId}/engagements`
+    ] as const;
+    }
+
+
+export const getGetResumeEngagementsQueryOptions = <TData = Awaited<ReturnType<typeof getResumeEngagements>>, TError = ErrorOut>(resumeId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getResumeEngagements>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetResumeEngagementsQueryKey(resumeId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getResumeEngagements>>> = ({ signal }) => getResumeEngagements(resumeId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: resumeId !== null && resumeId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getResumeEngagements>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetResumeEngagementsQueryResult = NonNullable<Awaited<ReturnType<typeof getResumeEngagements>>>
+export type GetResumeEngagementsQueryError = ErrorOut
+
+
+/**
+ * Contractor fields per experience entry (employer of record, client, vendor, implementation
+ * partner, tax type, Environment tools), each cited by line; drafts for the person to confirm.
+ * @summary Get Resume Engagements
+ */
+export function useGetResumeEngagements<TData = Awaited<ReturnType<typeof getResumeEngagements>>, TError = ErrorOut>(
+ resumeId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getResumeEngagements>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getResumeEngagements>>,
+          TError,
+          Awaited<ReturnType<typeof getResumeEngagements>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Contractor fields per experience entry (employer of record, client, vendor, implementation
+ * partner, tax type, Environment tools), each cited by line; drafts for the person to confirm.
+ * @summary Get Resume Engagements
+ */
+export function useGetResumeEngagements<TData = Awaited<ReturnType<typeof getResumeEngagements>>, TError = ErrorOut>(
+ resumeId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getResumeEngagements>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getResumeEngagements>>,
+          TError,
+          Awaited<ReturnType<typeof getResumeEngagements>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Contractor fields per experience entry (employer of record, client, vendor, implementation
+ * partner, tax type, Environment tools), each cited by line; drafts for the person to confirm.
+ * @summary Get Resume Engagements
+ */
+export function useGetResumeEngagements<TData = Awaited<ReturnType<typeof getResumeEngagements>>, TError = ErrorOut>(
+ resumeId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getResumeEngagements>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Contractor fields per experience entry (employer of record, client, vendor, implementation
+ * partner, tax type, Environment tools), each cited by line; drafts for the person to confirm.
+ * @summary Get Resume Engagements
+ */
+export function useGetResumeEngagements<TData = Awaited<ReturnType<typeof getResumeEngagements>>, TError = ErrorOut>(
+ resumeId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getResumeEngagements>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetResumeEngagementsQueryOptions(resumeId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getConfirmResumeEngagementUrl = (resumeId: string,
+    line: number,) => {
+
+
+
+
+  return `/api/v1/resumes/${resumeId}/engagements/${line}`
+}
+
+/**
+ * Confirms or fixes one entry's contractor fields (the entry that starts at `line`). Typed
+ * values are the person's own; a value holding a sensitive number is refused. If-Match (the
+ * confirmed version you loaded) gives 409 when it is old, so two tabs never overwrite.
+ * @summary Confirm Resume Engagement
+ */
+export const confirmResumeEngagement = async (resumeId: string,
+    line: number,
+    engagementIn: EngagementIn, options?: Parameters<typeof apiFetch>[1]): Promise<ResumeEngagementOut> => {
+
+  return apiFetch<ResumeEngagementOut>(getConfirmResumeEngagementUrl(resumeId,line),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(engagementIn)
+  }
+);}
+
+
+
+
+
+export const getConfirmResumeEngagementMutationKey = () => ['confirmResumeEngagement'] as const;
+
+export const getConfirmResumeEngagementMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmResumeEngagement>>, TError,ConfirmResumeEngagementMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof confirmResumeEngagement>>, TError,ConfirmResumeEngagementMutationVariables, TContext> => {
+
+const mutationKey = getConfirmResumeEngagementMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof confirmResumeEngagement>>, ConfirmResumeEngagementMutationVariables> = (props) => {
+          const {resumeId,line,data} = props ?? {};
+
+          return  confirmResumeEngagement(resumeId,line,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ConfirmResumeEngagementMutationResult = NonNullable<Awaited<ReturnType<typeof confirmResumeEngagement>>>
+    export type ConfirmResumeEngagementMutationBody = EngagementIn
+    export type ConfirmResumeEngagementMutationError = ErrorOut
+    export type ConfirmResumeEngagementMutationVariables = {resumeId: string;line: number;data: EngagementIn}
+
+    /**
+ * Confirms or fixes one entry's contractor fields (the entry that starts at `line`). Typed
+ * values are the person's own; a value holding a sensitive number is refused. If-Match (the
+ * confirmed version you loaded) gives 409 when it is old, so two tabs never overwrite.
+ * @summary Confirm Resume Engagement
+ */
+export const useConfirmResumeEngagement = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmResumeEngagement>>, TError,ConfirmResumeEngagementMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof confirmResumeEngagement>>,
+        TError,
+        ConfirmResumeEngagementMutationVariables,
+        TContext
+      > => {
+      return useMutation(getConfirmResumeEngagementMutationOptions(options), queryClient);
+    }
 
 export const getGetResumeLinesUrl = (resumeId: string,) => {
 

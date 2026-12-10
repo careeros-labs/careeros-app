@@ -1158,6 +1158,30 @@
             ],
             "title": "Available From"
           },
+          "current_client": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The client of the one job the person confirmed whose line says Present (CO-PARSE-02); never guessed",
+            "title": "Current Client"
+          },
+          "employer_of_record": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who pays the person on that job, as they confirmed it",
+            "title": "Employer Of Record"
+          },
           "highlights": {
             "description": "At most 3, from case studies with confirmed sources",
             "items": {
@@ -1232,6 +1256,18 @@
             },
             "title": "Skills",
             "type": "array"
+          },
+          "tax_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "W2, C2C or 1099 on that job",
+            "title": "Tax Type"
           },
           "title": {
             "anyOf": [
@@ -1501,6 +1537,12 @@
             },
             "title": "Items",
             "type": "array"
+          },
+          "legal_reconfirm_due": {
+            "default": false,
+            "description": "The work status is saved but waits for 'still true' (CO-ANS-09); nothing shows until the person confirms it on Today",
+            "title": "Legal Reconfirm Due",
+            "type": "boolean"
           },
           "note": {
             "description": "Based on what the person told us; not legal advice",
@@ -3539,6 +3581,233 @@
           }
         },
         "title": "EmploymentFact",
+        "type": "object"
+      },
+      "EngagementConfirmedOut": {
+        "additionalProperties": false,
+        "properties": {
+          "client": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client"
+          },
+          "confirmed_at": {
+            "format": "date-time",
+            "title": "Confirmed At",
+            "type": "string"
+          },
+          "employer_of_record": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Employer Of Record"
+          },
+          "environment_tools": {
+            "default": [],
+            "items": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Environment Tools",
+            "type": "array"
+          },
+          "implementation_partner": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Implementation Partner"
+          },
+          "tax_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "w2",
+                  "c2c",
+                  "1099"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tax Type"
+          },
+          "vendor": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vendor"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "confirmed_at"
+        ],
+        "title": "EngagementConfirmedOut",
+        "type": "object"
+      },
+      "EngagementIn": {
+        "additionalProperties": false,
+        "description": "What the person confirms for one experience entry; null = they leave it out.",
+        "properties": {
+          "client": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client"
+          },
+          "employer_of_record": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Employer Of Record"
+          },
+          "environment_tools": {
+            "default": [],
+            "items": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Environment Tools",
+            "type": "array"
+          },
+          "implementation_partner": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Implementation Partner"
+          },
+          "tax_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "w2",
+                  "c2c",
+                  "1099"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tax Type"
+          },
+          "vendor": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vendor"
+          }
+        },
+        "title": "EngagementIn",
+        "type": "object"
+      },
+      "EngagementTaxType": {
+        "properties": {
+          "line": {
+            "title": "Line",
+            "type": "integer"
+          },
+          "value": {
+            "enum": [
+              "w2",
+              "c2c",
+              "1099"
+            ],
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "line"
+        ],
+        "title": "EngagementTaxType",
+        "type": "object"
+      },
+      "EngagementText": {
+        "properties": {
+          "line": {
+            "title": "Line",
+            "type": "integer"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "line"
+        ],
+        "title": "EngagementText",
         "type": "object"
       },
       "Equivalent": {
@@ -6691,6 +6960,85 @@
         "title": "JobDetail",
         "type": "object"
       },
+      "JobPriority": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "skill",
+              "years",
+              "domain",
+              "work_authorization",
+              "hidden"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "need": {
+            "description": "must or nice from the posting sentence's own words; listed when the sentence does not say",
+            "enum": [
+              "must",
+              "nice",
+              "listed"
+            ],
+            "title": "Need",
+            "type": "string"
+          },
+          "proof": {
+            "anyOf": [
+              {
+                "enum": [
+                  "proven",
+                  "mentioned",
+                  "none"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Your proof; null when stories cannot prove it (work status, years)",
+            "title": "Proof"
+          },
+          "quote": {
+            "description": "The posting's own words it came from",
+            "title": "Quote",
+            "type": "string"
+          },
+          "stories": {
+            "description": "Your confirmed stories that show it",
+            "title": "Stories",
+            "type": "integer"
+          },
+          "why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For a hidden priority: what the phrase points to",
+            "title": "Why"
+          }
+        },
+        "required": [
+          "kind",
+          "name",
+          "need",
+          "quote",
+          "why",
+          "proof",
+          "stories"
+        ],
+        "title": "JobPriority",
+        "type": "object"
+      },
       "JobQualityOut": {
         "description": "Rules only, computed on read (CO-ING-06). The score is for ranking, not for showing.",
         "properties": {
@@ -6713,6 +7061,40 @@
           "parts"
         ],
         "title": "JobQualityOut",
+        "type": "object"
+      },
+      "JobRubricOut": {
+        "properties": {
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "priorities": {
+            "description": "Work authorization first, then must, listed and nice",
+            "items": {
+              "$ref": "#/components/schemas/JobPriority"
+            },
+            "title": "Priorities",
+            "type": "array"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RoleRubricOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when no role family fits"
+          }
+        },
+        "required": [
+          "role",
+          "priorities",
+          "note"
+        ],
+        "title": "JobRubricOut",
         "type": "object"
       },
       "JobSearchOut": {
@@ -6774,6 +7156,23 @@
           "count"
         ],
         "title": "JobsVisitOut",
+        "type": "object"
+      },
+      "LegalReconfirmOut": {
+        "description": "The legal facts waiting for \"still true\", as plain questions; empty when all are fresh.",
+        "properties": {
+          "items": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "LegalReconfirmOut",
         "type": "object"
       },
       "LevelFact": {
@@ -7852,6 +8251,11 @@
           },
           "legal": {
             "title": "Legal",
+            "type": "boolean"
+          },
+          "needs_reconfirm": {
+            "default": false,
+            "title": "Needs Reconfirm",
             "type": "boolean"
           },
           "reason": {
@@ -9723,6 +10127,12 @@
             "title": "Items",
             "type": "array"
           },
+          "legal_reconfirm_due": {
+            "default": false,
+            "description": "Stopped as paused until the person confirms their legal answers are still true (CO-ANS-09, confirmLegalCore)",
+            "title": "Legal Reconfirm Due",
+            "type": "boolean"
+          },
           "message": {
             "title": "Message",
             "type": "string"
@@ -10795,6 +11205,109 @@
         "title": "RequisitionOut",
         "type": "object"
       },
+      "ResumeEngagementOut": {
+        "description": "One experience entry's contractor fields, read by rules from its lines (CO-PARSE-02). A\ndraft: the person confirms or fixes each value; null = the resume does not say it for sure.\nThe employer of record is only read where the resume names one, never guessed from a vendor.",
+        "properties": {
+          "client": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EngagementText"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "confirmed": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EngagementConfirmedOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "employer_of_record": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EngagementText"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "environment_tools": {
+            "items": {
+              "$ref": "#/components/schemas/EngagementText"
+            },
+            "title": "Environment Tools",
+            "type": "array"
+          },
+          "implementation_partner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EngagementText"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "line": {
+            "title": "Line",
+            "type": "integer"
+          },
+          "tax_type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EngagementTaxType"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "vendor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EngagementText"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "line",
+          "employer_of_record",
+          "client",
+          "vendor",
+          "implementation_partner",
+          "tax_type",
+          "environment_tools"
+        ],
+        "title": "ResumeEngagementOut",
+        "type": "object"
+      },
+      "ResumeEngagementsOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ResumeEngagementOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "ResumeEngagementsOut",
+        "type": "object"
+      },
       "ResumeLine": {
         "properties": {
           "n": {
@@ -10913,6 +11426,94 @@
           "message"
         ],
         "title": "ResumeWarning",
+        "type": "object"
+      },
+      "RolePriority": {
+        "properties": {
+          "good_proof": {
+            "description": "What convincing proof looks like",
+            "title": "Good Proof",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "proof": {
+            "description": "Your proof: proven, mentioned or none",
+            "enum": [
+              "proven",
+              "mentioned",
+              "none"
+            ],
+            "title": "Proof",
+            "type": "string"
+          },
+          "stories": {
+            "description": "Your confirmed stories that show it",
+            "title": "Stories",
+            "type": "integer"
+          },
+          "weight": {
+            "enum": [
+              "high",
+              "medium",
+              "low"
+            ],
+            "title": "Weight",
+            "type": "string"
+          },
+          "why": {
+            "description": "Why recruiters check it",
+            "title": "Why",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "weight",
+          "why",
+          "good_proof",
+          "proof",
+          "stories"
+        ],
+        "title": "RolePriority",
+        "type": "object"
+      },
+      "RoleRubricOut": {
+        "properties": {
+          "priorities": {
+            "description": "8 to 15, from a fixed list per role",
+            "items": {
+              "$ref": "#/components/schemas/RolePriority"
+            },
+            "title": "Priorities",
+            "type": "array"
+          },
+          "role": {
+            "description": "The role family, for example Data Engineer",
+            "title": "Role",
+            "type": "string"
+          },
+          "target_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Your target title it came from; null when this job's title named the role",
+            "title": "Target Title"
+          }
+        },
+        "required": [
+          "role",
+          "target_title",
+          "priorities"
+        ],
+        "title": "RoleRubricOut",
         "type": "object"
       },
       "RoundClashOut": {
@@ -12469,6 +13070,12 @@
             ],
             "title": "How",
             "type": "string"
+          },
+          "shows_current_job": {
+            "default": false,
+            "description": "The card also names the current client, employer of record and tax type (CO-PARSE-02); off unless the person ticks it, as many must not name their client",
+            "title": "Shows Current Job",
+            "type": "boolean"
           }
         },
         "required": [
@@ -12545,6 +13152,11 @@
             "format": "date-time",
             "title": "Shared At",
             "type": "string"
+          },
+          "shows_current_job": {
+            "default": false,
+            "title": "Shows Current Job",
+            "type": "boolean"
           },
           "withdrawn_at": {
             "anyOf": [
@@ -14032,6 +14644,17 @@
             },
             "title": "Interviews Soon",
             "type": "array"
+          },
+          "legal_reconfirm": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LegalReconfirmOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Legal answers or the work status not confirmed for 90 days (or since a new work status): no filler uses them until the person taps 'still true' (confirmLegalCore). null when all are fresh (CO-ANS-09)"
           },
           "new_matches": {
             "description": "Open jobs first seen in the last 24 hours with an excellent or good fit, not saved yet; best first; at most 5. Empty until the person has a profile",
@@ -23659,6 +24282,98 @@
         ]
       }
     },
+    "/api/v1/jobs/{job_id}/rubric": {
+      "get": {
+        "description": "What this job asks for, with the posting's words, and what recruiters check for your\ntarget role; each with your proof from the evidence bank. Rules only, no AI.",
+        "operationId": "getJobRubric",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobRubricOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Job Rubric",
+        "tags": [
+          "jobs"
+        ]
+      }
+    },
     "/api/v1/jobs/{job_id}/tailor": {
       "post": {
         "description": "Starts a tailored resume draft; follow it with getTask. 409 ai_paused while the person\nhas paused AI.",
@@ -23885,6 +24600,92 @@
         "summary": "Check Linkedin",
         "tags": [
           "profile"
+        ]
+      }
+    },
+    "/api/v1/live": {
+      "get": {
+        "description": "The signed-in person's live events (Server-Sent Events), for the web app's own pages.\n\nEach message: `id:` = stream position, `data:` = JSON {type, at, data}; there is no `event:`\nline. Data holds ids and counts only; fetch the details. A reconnect sends the last id as\nthe Last-Event-ID header (or, from a new tab, `?last_event_id=`; the header wins) and gets\nwhat it missed first. Too far behind: one `stream.reset`, then reload what the page shows.\nA `: ping` comment comes every 15 s. 429 rate_limited past 5 open streams per person.\nTypes now: task.done {task_id, state} (tailoring and account exports) and stream.reset.",
+        "operationId": "streamLiveEvents",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "last_event_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Last Event Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "last-event-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Last-Event-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The event stream"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Stream Live Events",
+        "tags": [
+          "live"
         ]
       }
     },
@@ -26163,6 +26964,106 @@
         "summary": "Download Export",
         "tags": [
           "account"
+        ]
+      }
+    },
+    "/api/v1/me/legal/confirm": {
+      "post": {
+        "description": "One tap \"still true\" for the default profile's legal answers and work status (CO-ANS-09):\nfillers use them again for 90 days. 404 without a profile.",
+        "operationId": "confirmLegalCore",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LegalReconfirmOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Confirm Legal Core",
+        "tags": [
+          "profile"
         ]
       }
     },
@@ -30685,6 +31586,279 @@
           }
         },
         "summary": "List Resume Warnings",
+        "tags": [
+          "profile"
+        ]
+      }
+    },
+    "/api/v1/resumes/{resume_id}/engagements": {
+      "get": {
+        "description": "Contractor fields per experience entry (employer of record, client, vendor, implementation\npartner, tax type, Environment tools), each cited by line; drafts for the person to confirm.",
+        "operationId": "getResumeEngagements",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "resume_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Resume Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResumeEngagementsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Resume Engagements",
+        "tags": [
+          "profile"
+        ]
+      }
+    },
+    "/api/v1/resumes/{resume_id}/engagements/{line}": {
+      "put": {
+        "description": "Confirms or fixes one entry's contractor fields (the entry that starts at `line`). Typed\nvalues are the person's own; a value holding a sensitive number is refused. If-Match (the\nconfirmed version you loaded) gives 409 when it is old, so two tabs never overwrite.",
+        "operationId": "confirmResumeEngagement",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "resume_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Resume Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "line",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "title": "Line",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The ETag you loaded, e.g. \"3\"; an older one gives 409. Optional for now.",
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 20,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The ETag you loaded, e.g. \"3\"; an older one gives 409. Optional for now.",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EngagementIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResumeEngagementOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Confirm Resume Engagement",
         "tags": [
           "profile"
         ]

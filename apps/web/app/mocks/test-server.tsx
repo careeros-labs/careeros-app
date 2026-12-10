@@ -64,6 +64,8 @@ export const server = setupServer(
   http.get("/api/v1/saved-searches", () => HttpResponse.json([])),
   // No warnings about the resumes, unless a test says otherwise.
   http.get("/api/v1/resumes/warnings", () => HttpResponse.json([])),
+  // No contract details read from a resume, unless a test says otherwise.
+  http.get("/api/v1/resumes/:id/engagements", () => HttpResponse.json({ items: [] })),
   // No proof kept, unless a test says otherwise.
   http.get("/api/v1/applications/:id/receipts", () => HttpResponse.json({ items: [] })),
   // No applications sent, unless a test says otherwise.
@@ -107,6 +109,10 @@ export const server = setupServer(
   http.get("/api/v1/search-excludes", () => HttpResponse.json({ items: [] })),
   // No events yet, unless a test says otherwise.
   http.get("/api/v1/events", () => HttpResponse.json({ items: [] })),
+  // A posting that names nothing we know, unless a test says otherwise.
+  http.get("/api/v1/jobs/:jobId/rubric", () =>
+    HttpResponse.json({ role: null, priorities: [], note: "Rules only." }),
+  ),
   // No project briefs yet, unless a test says otherwise.
   http.get("/api/v1/projects/briefs", () => HttpResponse.json({ items: [] })),
   // No stories and no tracked jobs yet, unless a test says otherwise.
