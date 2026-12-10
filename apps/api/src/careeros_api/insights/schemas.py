@@ -204,3 +204,25 @@ class CompareOut(BaseModel):
     b: CompareSide
     p_a_better: float | None = Field(description="Null until both sides have 20 applications")
     verdict: Literal["a_better", "b_better", "no_clear_winner", "not_enough_data"]
+
+
+class ChannelShare(BaseModel):
+    channel: str
+    label: str
+    share: Rate = Field(description="Applications through this channel of all applications sent")
+
+
+class PredictorsOut(BaseModel):
+    """What the person's own search looks like on the things linked to getting hired. They describe
+    the search; none of them proves it causes a hire. A channel mix share follows the small-number
+    rule; the per-week lists are counts. days_since_last_interview is null with no interview in
+    the period; former-employer and referral shares wait for those channels to be recorded."""
+
+    days: int
+    applied: int
+    interviews_per_week: list[WeekInterviews]
+    applications_per_week: list[WeekCount]
+    channel_mix: list[ChannelShare]
+    role_breadth: int = Field(description="Distinct job titles among the applications sent")
+    days_since_last_interview: int | None
+    note: str

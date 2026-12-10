@@ -7,17 +7,22 @@ from typing import Any
 
 from psycopg_pool import AsyncConnectionPool
 
+from careeros_api.channels import plan
+from careeros_api.channels.service import _counts as channel_counts
 from careeros_api.identity import Principal
 from careeros_api.insights import repo
 from careeros_api.insights.schemas import (
+    ChannelShare,
     MetricsOut,
+    PredictorsOut,
     Rate,
     ResumeGroup,
     SpeedBucket,
     VendorSpeed,
     WeekInterviews,
 )
-from careeros_api.insights.service import MATURE, _days, _monday, rate_of
+from careeros_api.insights.service import MATURE, _days, _monday, _weekly, rate_of
+from careeros_api.jobs.requisitions import norm_title
 from careeros_api.platform.db import scoped_tx
 
 Row = dict[str, Any]
@@ -131,4 +136,38 @@ def _bucket(
         label=label,
         count=n,
         share=n / len(waits) if len(waits) >= SPEED_FROM else None,
+    )
+
+
+NOTE = (
+    "These describe your search. A number here does not prove it causes a hire; people with more"
+    " interviews per week tend to get more offers, nothing more."
+)
+
+
+async def predictors(pool: AsyncConnectionPool, who: Principal, days: int) -> PredictorsOut:
+    now = datetime.now(UTC)
+    since = now - timedelta(days=days)
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        rows = await repo.applications(conn, who.workspace_id, since)
+        by_channel = await channel_counts(conn, who.workspace_id, since)
+    sent = [r for r in rows if r["sent"] is not None and r["sent"] >= since]
+    interviews = [r["interview_at"] for r in sent if r["interview_at"]]
+    return PredictorsOut(
+        days=days,
+        applied=len(sent),
+        interviews_per_week=_interviews_per_week(sent, since, now),
+        applications_per_week=_weekly(sent, since, now),
+        channel_mix=[
+            ChannelShare(
+                channel=c,
+                label=plan.LABELS[c],
+                share=rate_of(by_channel[c][0], len(sent), mature=False),
+            )
+            for c in plan.CHANNELS
+            if by_channel[c][0]
+        ],
+        role_breadth=len({norm_title(r["title"]) for r in sent}),
+        days_since_last_interview=_days(max(interviews), now) if interviews else None,
+        note=NOTE,
     )

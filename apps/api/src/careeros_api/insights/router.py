@@ -13,6 +13,7 @@ from careeros_api.insights.schemas import (
     MetricDictionaryOut,
     MetricsOut,
     Period,
+    PredictorsOut,
     SignalOutcomesOut,
     WhatIfOut,
 )
@@ -89,3 +90,13 @@ async def compare_insights(
     file name, or "not recorded"), on the reply rate. Only when each side has 20 applications; a
     winner only at P(A better) of 0.9 or more."""
     return await comparison.compare(request.app.state.pool, who, by, a, b, int(days))
+
+
+@router.get("/predictors", operation_id="getPredictors")
+async def get_predictors(
+    request: Request, who: Annotated[Principal, Depends(signed_in)], days: Period = Period.quarter
+) -> PredictorsOut:
+    """What predicts hiring, for your own search: interviews and applications per week, your
+    channel mix, role breadth and days since your last interview. They describe your search and
+    prove no cause."""
+    return await metrics.predictors(request.app.state.pool, who, int(days))

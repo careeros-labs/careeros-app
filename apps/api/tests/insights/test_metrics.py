@@ -11,9 +11,11 @@ from fastapi.testclient import TestClient
 
 from careeros_api.insights.dictionary import DICTIONARY
 from tests.insights.test_insights import (
+    AGENCY,
     APPLY,
     EMPLOYER,
     INSIGHTS,
+    NOW,
     Path,
     add,
     counts,
@@ -345,3 +347,73 @@ def test_co_met_04_needs_two_different_sides(admin_db: str) -> None:
         bad = client.get(f"{INSIGHTS}/compare", params={"by": "color", "a": "x", "b": "y"})
         missing = client.get(f"{INSIGHTS}/compare", params={"by": "source", "a": "x"})
     assert bad.status_code == missing.status_code == 422
+
+
+def seed_mix(
+    conn: psycopg.Connection[Any], who: tuple[UUID, UUID], direct: int, agency: int
+) -> None:
+    for facts, n in ((EMPLOYER, direct), (AGENCY, agency)):
+        for _ in range(n):
+            add(conn, who, day(-1), [("applied", APPLY)], "greenhouse", facts)
+
+
+def test_co_met_06_predictors_panel(admin_db: str) -> None:
+    email = new_email()
+    with signed_in_client(email) as client:
+        with psycopg.connect(admin_db, autocommit=True) as conn:
+            who = owner(conn, email)
+            seed_mix(conn, who, 12, 3)
+            # Two interviews, the last one 5 days ago.
+            for ago in (12, 5):
+                at = NOW - timedelta(days=ago)
+                add(
+                    conn,
+                    who,
+                    at - timedelta(days=9),
+                    [("applied", at - timedelta(days=8)), ("interview", at)],
+                )
+        body = get(client, f"{INSIGHTS}/predictors")
+    assert body["applied"] == 17
+    mix = {c["channel"]: c for c in body["channel_mix"]}
+    assert counts(mix["direct_employer"]["share"]) == (12, 17)
+    assert counts(mix["staffing_vendor"]["share"]) == (3, 17)
+    # 17 cases: "x of n" with a range, no percent.
+    assert mix["direct_employer"]["share"]["rate"] is None
+    assert body["role_breadth"] == 1
+    assert body["days_since_last_interview"] == 5
+    assert sum(w["interviews"] for w in body["interviews_per_week"]) == 2
+    assert sum(w["applied"] for w in body["applications_per_week"]) == 17
+    assert "does not prove" in body["note"]
+
+
+def test_co_met_06_share_shows_a_percent_from_30_cases(admin_db: str) -> None:
+    email = new_email()
+    with signed_in_client(email) as client:
+        with psycopg.connect(admin_db, autocommit=True) as conn:
+            seed_mix(conn, owner(conn, email), 24, 6)
+        body = get(client, f"{INSIGHTS}/predictors")
+    mix = {c["channel"]: c["share"] for c in body["channel_mix"]}
+    assert mix["direct_employer"]["text"].startswith("80% (")
+    assert body["days_since_last_interview"] is None
+
+
+def test_co_met_06_never_counts_a_teammates_work(admin_db: str) -> None:
+    email = new_email()
+    with signed_in_client(email) as client:
+        with psycopg.connect(admin_db, autocommit=True) as conn:
+            who = owner(conn, email)
+            member = conn.execute(
+                "INSERT INTO users (email, name) VALUES (%s, 'Sam') RETURNING id", (new_email(),)
+            ).fetchone()
+            assert member is not None
+            conn.execute(
+                "INSERT INTO memberships (workspace_id, user_id, role) VALUES (%s, %s, 'member')",
+                (who[1], member[0]),
+            )
+            seed_mix(conn, (member[0], who[1]), 5, 5)
+            at = NOW - timedelta(days=2)
+            add(conn, (member[0], who[1]), at, [("applied", at), ("interview", at)])
+        body = get(client, f"{INSIGHTS}/predictors")
+    assert body["applied"] == 0
+    assert body["days_since_last_interview"] is None
+    assert body["role_breadth"] == 0
