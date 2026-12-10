@@ -25,7 +25,7 @@ function withWorkStatus(work_status: string) {
   );
 }
 
-const open = () => renderScreens({ "/": ShellClock }, "/");
+const open = (path = "/") => renderScreens({ "/": ShellClock, "/jobs": ShellClock }, path);
 
 describe("ShellClock", () => {
   it("shows nothing when there is no clock", async () => {
@@ -175,5 +175,41 @@ describe("ShellClock", () => {
     expect(more.getAttribute("href")).toBe("/me/status");
     // The first line in the page is the known deadline.
     expect(container.querySelector("a")?.textContent).toMatch(/Contract with Acme/);
+  });
+
+  it("hides a calm clock on phone widths except on Today", async () => {
+    status([]);
+    server.use(
+      http.get("/api/v1/contracts", () =>
+        HttpResponse.json({
+          items: [
+            { id: "c1", status: "active", client: "Acme", start_date: day(-5), end_date: day(233) },
+          ],
+          next_cursor: null,
+        }),
+      ),
+    );
+    const { container, unmount } = open("/jobs");
+    await screen.findByText(/Contract with Acme/);
+    expect(container.firstElementChild?.className).toContain("max-md:hidden");
+    unmount();
+    const today = open("/");
+    await screen.findByText(/Contract with Acme/);
+    expect(today.container.firstElementChild?.className).not.toContain("max-md:hidden");
+  });
+
+  it("shows an urgent clock (under 30 days) on phone widths on every page", async () => {
+    status([{ id: "b", kind: "ead_end", label: "EAD ends", days_left: 12, ends_on: day(12) }]);
+    const { container } = open("/jobs");
+    await screen.findByText(/EAD ends: 12 days left/);
+    expect(container.firstElementChild?.className).not.toContain("max-md:hidden");
+  });
+
+  it("shows an unknown legal clock on phone widths on every page", async () => {
+    status([]);
+    withWorkStatus("opt");
+    const { container } = open("/jobs");
+    await screen.findByText("OPT clock: unknown — add your start date");
+    expect(container.firstElementChild?.className).not.toContain("max-md:hidden");
   });
 });

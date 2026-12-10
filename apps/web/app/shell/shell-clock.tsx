@@ -1,6 +1,6 @@
 import { useGetStatusClocks, useListContracts } from "@careeros/api-client";
 import { useState } from "react";
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 
 import { type Clock, ClockStrip } from "../components/clock-strip";
 import { dateText } from "../features/money/words";
@@ -34,6 +34,7 @@ export function useLegalClockWords(): string | undefined {
 export function ShellClock() {
   const status = useGetStatusClocks();
   const contracts = useListContracts();
+  const onToday = useLocation().pathname === "/";
   const workStatus = useDefaultProfile().preferences.data?.work_status;
   // Fixed per visit (a lazy initial value keeps render pure); local date, not UTC.
   const [today] = useState(() => new Date().toLocaleDateString("en-CA"));
@@ -99,9 +100,17 @@ export function ShellClock() {
   const [first, ...rest] = found.length ? found : unknown;
   if (!first) return null;
   const shown = found.length ? unknown : rest;
+  // A phone has little room: a calm clock shows there only on Today. Urgent ones show everywhere.
+  const urgent =
+    unknown.length > 0 ||
+    !!first.endedOn ||
+    !!first.words ||
+    (first.daysLeft !== undefined && first.daysLeft < 30);
   // Desktop: the unknown clocks are a second line. Phone: one slim line plus a tappable "+1 more".
   return (
-    <div className="flex items-center gap-2 border-b border-line px-3 py-1 max-md:[&_a]:block max-md:[&_a]:truncate max-md:[&_a]:leading-11 md:flex-col md:items-stretch md:px-4">
+    <div
+      className={`${urgent || onToday ? "" : "max-md:hidden "}flex items-center gap-2 border-b border-line px-3 py-1 max-md:[&_a]:block max-md:[&_a]:truncate max-md:[&_a]:leading-11 md:flex-col md:items-stretch md:px-4`}
+    >
       <div className="min-w-0 flex-1 md:flex-none">
         <ClockStrip clock={first} />
       </div>
