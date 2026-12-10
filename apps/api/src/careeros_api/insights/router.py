@@ -3,8 +3,17 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Request
 
 from careeros_api.identity import Principal, signed_in
-from careeros_api.insights import service, signals, whatif
-from careeros_api.insights.schemas import InsightsOut, Period, SignalOutcomesOut, WhatIfOut
+from careeros_api.insights import metrics, service, signals, whatif
+from careeros_api.insights.dictionary import DICTIONARY
+from careeros_api.insights.schemas import (
+    InsightsOut,
+    MetricDefOut,
+    MetricDictionaryOut,
+    MetricsOut,
+    Period,
+    SignalOutcomesOut,
+    WhatIfOut,
+)
 from careeros_api.platform.errors import ErrorOut
 
 router = APIRouter(
@@ -46,3 +55,20 @@ async def get_signal_outcomes(
     return await signals.signal_outcomes(
         request.app.state.pool, request.app.state.kek, who, int(days)
     )
+
+
+@router.get("/metrics/dictionary", operation_id="getMetricDictionary")
+async def get_metric_dictionary(_: Annotated[Principal, Depends(signed_in)]) -> MetricDictionaryOut:
+    """What every tracker number means: its plain definition, what is counted over what, the
+    window and the small-number rule. The same words the code counts by."""
+    return MetricDictionaryOut(metrics=[MetricDefOut(**m.model_dump()) for m in DICTIONARY])
+
+
+@router.get("/metrics", operation_id="getMetrics")
+async def get_metrics(
+    request: Request, who: Annotated[Principal, Depends(signed_in)], days: Period = Period.month
+) -> MetricsOut:
+    """Positive response rate, screen rate, interviews per week and results by resume, for the
+    applications you sent in the last 7, 30 or 90 days. Each number is defined in the metric
+    dictionary and follows its small-number rule."""
+    return await metrics.metrics(request.app.state.pool, who, int(days))

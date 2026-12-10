@@ -121,3 +121,48 @@ class SignalOutcomesOut(BaseModel):
     applications: int
     signals: list[SignalRow]
     note: str
+
+
+class MetricDefOut(BaseModel):
+    """One written definition: what a number means and exactly how it is counted."""
+
+    key: str
+    name: str
+    definition: str
+    numerator: str
+    denominator: str
+    window: str
+    small_number_rule: str
+
+
+class MetricDictionaryOut(BaseModel):
+    metrics: list[MetricDefOut]
+
+
+class WeekInterviews(BaseModel):
+    """Applications whose first interview step was in the week (Monday to Sunday, UTC)."""
+
+    week_start: date
+    interviews: int
+
+
+class ResumeGroup(BaseModel):
+    """Applications sent with one resume (its file name), or "not recorded"."""
+
+    key: str
+    applied: int
+    applied_to_reply: Rate
+    applied_to_positive: Rate
+    applied_to_interview: Rate
+
+
+class MetricsOut(BaseModel):
+    """The tracker numbers beyond /insights, each named by its key in the metric dictionary."""
+
+    days: int
+    since: datetime
+    applied: int
+    positive_response: Rate
+    screen: Rate
+    interviews_per_week: list[WeekInterviews]
+    by_resume: list[ResumeGroup]

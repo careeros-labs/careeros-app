@@ -15,6 +15,10 @@ from careeros_api.followups import NOT_IMPORTED, REPLY_EVENT, REPLY_STAGES
 REPLY = list(REPLY_STAGES)
 INTERVIEW = ["interview", "offer", "negotiating", "accepted"]
 OFFER = ["offer", "negotiating", "accepted"]
+# A positive answer: someone moved you forward (a rejection is a reply, not a positive one). An
+# assessment is positive; a screening call is the first live step, so SCREEN leaves assessment out.
+POSITIVE = ["screening", "assessment", *INTERVIEW]
+SCREEN = ["screening", *INTERVIEW]
 NOT_SENT = ["saved", "withdrawn"]
 
 # sent: when it was applied for. A job moved straight from Saved to a later stage was sent by
@@ -22,7 +26,11 @@ NOT_SENT = ["saved", "withdrawn"]
 # date does), but still say which stages were reached (replied, interviewed, offered).
 _QUERY = """
 SELECT a.job_id, a.stage, a.created_at, t.sent, t.first_reply_at, t.interview_at, t.offer_at,
-  t.replied, t.interviewed, t.offered, j.source,
+  t.replied, t.interviewed, t.offered, t.positive, t.screened, j.source, j.title,
+  (SELECT r.filename FROM documents d JOIN resumes r ON r.id = d.resume_id
+    WHERE d.workspace_id = a.workspace_id AND d.user_id = a.user_id AND d.job_id = a.job_id
+      AND d.kind = 'resume' AND d.status IN ('approved', 'sent')
+    ORDER BY d.status = 'sent' DESC, coalesce(d.approved_at, d.created_at) DESC LIMIT 1) AS resume,
   f.facts->'tax_terms'->'value' AS tax_terms, f.facts->'poster_kind'->>'value' AS poster_kind
 FROM applications a
 JOIN LATERAL (
@@ -33,7 +41,9 @@ JOIN LATERAL (
     min(e.at) FILTER (WHERE e.to_stage = ANY(%(offer)s) AND {not_imported}) AS offer_at,
     coalesce(bool_or({reply_event}), false) AS replied,
     coalesce(bool_or(e.to_stage = ANY(%(interview)s)), false) AS interviewed,
-    coalesce(bool_or(e.to_stage = ANY(%(offer)s)), false) AS offered
+    coalesce(bool_or(e.to_stage = ANY(%(offer)s)), false) AS offered,
+    coalesce(bool_or(e.to_stage = ANY(%(positive)s)), false) AS positive,
+    coalesce(bool_or(e.to_stage = ANY(%(screen)s)), false) AS screened
   FROM application_events e
   WHERE e.workspace_id = a.workspace_id AND e.application_id = a.id
 ) t ON true
@@ -55,6 +65,8 @@ async def applications(
         "reply": REPLY,
         "interview": INTERVIEW,
         "offer": OFFER,
+        "positive": POSITIVE,
+        "screen": SCREEN,
     }
     async with conn.cursor(row_factory=dict_row) as cur:
         await cur.execute(_QUERY, params)

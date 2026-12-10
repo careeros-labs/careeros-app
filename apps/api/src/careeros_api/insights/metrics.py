@@ -1,0 +1,71 @@
+"""More tracker numbers. Every one is defined in dictionary.py and shown by the one rule in
+service.rate_of; an application with no event has no answer, and an empty group has no rate."""
+
+from collections import Counter, defaultdict
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+from psycopg_pool import AsyncConnectionPool
+
+from careeros_api.identity import Principal
+from careeros_api.insights import repo
+from careeros_api.insights.schemas import MetricsOut, Rate, ResumeGroup, WeekInterviews
+from careeros_api.insights.service import MATURE, _monday, rate_of
+from careeros_api.platform.db import scoped_tx
+
+Row = dict[str, Any]
+NOT_RECORDED = "not recorded"
+
+
+async def metrics(pool: AsyncConnectionPool, who: Principal, days: int) -> MetricsOut:
+    now = datetime.now(UTC)
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        rows = await repo.applications(conn, who.workspace_id, now - timedelta(days=days))
+    return summarize(rows, now, days)
+
+
+def share(group: list[Row], field: str, now: datetime) -> Rate:
+    """How many sent applications in `group` have `field` set; final once all are 30 days old."""
+    mature = all(r["sent"] <= now - MATURE for r in group)
+    return rate_of(sum(bool(r[field]) for r in group), len(group), mature=mature)
+
+
+def summarize(rows: list[Row], now: datetime, days: int) -> MetricsOut:
+    since = now - timedelta(days=days)
+    sent = [r for r in rows if r["sent"] is not None and r["sent"] >= since]
+    return MetricsOut(
+        days=days,
+        since=since,
+        applied=len(sent),
+        positive_response=share(sent, "positive", now),
+        screen=share(sent, "screened", now),
+        interviews_per_week=_interviews_per_week(sent, since, now),
+        by_resume=_by_resume(sent, now),
+    )
+
+
+def _interviews_per_week(sent: list[Row], since: datetime, now: datetime) -> list[WeekInterviews]:
+    weeks = Counter(
+        _monday(r["interview_at"].astimezone(UTC).date()) for r in sent if r["interview_at"]
+    )
+    week = _monday(since.date())
+    while week <= now.date():
+        weeks[week] += 0  # a quiet week shows as 0
+        week += timedelta(weeks=1)
+    return [WeekInterviews(week_start=w, interviews=n) for w, n in sorted(weeks.items())]
+
+
+def _by_resume(sent: list[Row], now: datetime) -> list[ResumeGroup]:
+    groups: defaultdict[str, list[Row]] = defaultdict(list)
+    for row in sent:
+        groups[row["resume"] or NOT_RECORDED].append(row)
+    return [
+        ResumeGroup(
+            key=key,
+            applied=len(group),
+            applied_to_reply=share(group, "replied", now),
+            applied_to_positive=share(group, "positive", now),
+            applied_to_interview=share(group, "interviewed", now),
+        )
+        for key, group in sorted(groups.items(), key=lambda kv: (-len(kv[1]), kv[0]))
+    ]
