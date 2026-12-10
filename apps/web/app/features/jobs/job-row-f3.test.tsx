@@ -37,7 +37,7 @@ describe("Job row, F3.1", () => {
     expect(scored.textContent).toContain("match, estimate");
     cleanup();
     expect(row(toCard(makeJob({ fit: null }))).textContent).toContain(
-      "Add skills to see your match",
+      "Set preferences to see your match",
     );
   });
 
@@ -55,6 +55,11 @@ describe("Job row, F3.1", () => {
     cleanup();
     expect(row(toCard(makeJob({ my_application: mine("rejected") }))).textContent).toContain(
       "— Not selected",
+    );
+    cleanup();
+    // The real stage, not just "Applied".
+    expect(row(toCard(makeJob({ my_application: mine("interview") }))).textContent).toContain(
+      "— Interview",
     );
   });
 
@@ -78,7 +83,8 @@ describe("Job row, F3.1", () => {
     expect(asked).toEqual([job.id]);
   });
 
-  it("f3_keyboard_focus_loads_the_job_ahead_at_once", async () => {
+  it("f3_keyboard_focus_loads_the_job_ahead_after_the_same_wait", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     const asked: string[] = [];
     const job = toCard(makeJob());
     server.use(
@@ -87,7 +93,13 @@ describe("Job row, F3.1", () => {
         return HttpResponse.json(makeJob());
       }),
     );
-    fireEvent.focus(row(job));
-    await vi.waitFor(() => expect(asked).toEqual([job.id]));
+    const link = row(job);
+    fireEvent.focus(link);
+    fireEvent.blur(link); // holding J or K passes over rows: no load for each one
+    await act(() => vi.advanceTimersByTimeAsync(200));
+    expect(asked).toEqual([]);
+    fireEvent.focus(link);
+    await act(() => vi.advanceTimersByTimeAsync(100));
+    expect(asked).toEqual([job.id]);
   });
 });

@@ -27,9 +27,10 @@ describe("Job page, F3.1", () => {
     expect(within(glance()).getByRole("button", { name: "how it is worked out" })).toBeTruthy();
   });
 
-  it("f3_without_skills_there_is_no_match_number", async () => {
+  it("f3_without_preferences_there_is_no_match_number", async () => {
+    // A match needs saved job preferences; skills alone never produce one.
     await open(makeJob({ fit: null }));
-    expect(glance().textContent).toContain("Add your skills to see your match");
+    expect(glance().textContent).toContain("Set your job preferences to see a match estimate");
     expect(glance().textContent).not.toMatch(/\d+ · /);
   });
 
@@ -57,5 +58,16 @@ describe("Job page, F3.1", () => {
     expect(screen.getByText("You already have an application for this job.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^Save / })).toBeNull();
     expect(screen.queryByRole("button", { name: /^Pass/ })).toBeNull();
+  });
+
+  it("f3_a_closed_job_says_so_and_offers_no_apply_or_tailor", async () => {
+    await open(makeJob({ closed: true, last_checked_at: null }));
+    expect(screen.getByText("This job is closed.")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: /Apply on the employer/ })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Tailored resume" })).toBeNull();
+    expect(screen.getByRole("button", { name: /^Save / })).toBeTruthy(); // keeping a record is fine
+    const honesty = screen.getByRole("region", { name: "Job honesty" });
+    expect(honesty.textContent).toContain("Closed");
+    expect(honesty.textContent).not.toMatch(/Open \d+ days/);
   });
 });

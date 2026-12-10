@@ -55,8 +55,20 @@ function onFloor(f: JobFilters, floor?: Floor): boolean {
 }
 
 /** Every filter that lives in Filters and is on, each with the change that turns it off. */
-function activePills(f: JobFilters, floor?: Floor): Pill[] {
+function activePills(f: JobFilters, lead: "tax" | "level", floor?: Floor): Pill[] {
   const pills: Pill[] = [];
+  // The chip that is not on this person's top row still shows when it is on.
+  if (lead === "tax" && f.level?.length) {
+    pills.push({ label: "Entry level", remove: { level: undefined } });
+  }
+  if (lead === "level") {
+    for (const term of f.tax_terms ?? []) {
+      pills.push({
+        label: TAX_TERM_LABELS[term],
+        remove: { tax_terms: f.tax_terms?.filter((t) => t !== term) },
+      });
+    }
+  }
   for (const type of f.employment_type ?? []) {
     pills.push({
       label: EMPLOYMENT_LABELS[type],
@@ -174,7 +186,7 @@ export function FilterBar({ filters, onChange, lead = "tax", floor }: FilterBarP
   const [open, setOpen] = useState(false);
   const moreId = useId();
   const { tax_terms, workplace, posted_within } = filters;
-  const pills = activePills(filters, floor);
+  const pills = activePills(filters, lead, floor);
   const floorOn = onFloor(filters, floor);
   const entry = Boolean(filters.level?.length);
   return (

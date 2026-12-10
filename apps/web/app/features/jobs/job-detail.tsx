@@ -157,7 +157,9 @@ export function JobDetail({ jobId, listHref, focusRef }: JobDetailProps) {
         </p>
       </header>
       <div className="flex flex-wrap items-center gap-3">
-        {apply ? (
+        {job.closed ? (
+          <span className="font-medium">This job is closed.</span>
+        ) : apply ? (
           <SafeLink href={apply}>Apply on the employer's site</SafeLink>
         ) : (
           <span className="text-muted">No apply link we can open safely.</span>
@@ -174,7 +176,7 @@ export function JobDetail({ jobId, listHref, focusRef }: JobDetailProps) {
       <Glance job={job} />
       <Honesty job={job} now={now} />
       <ApplyAtSource source={job.apply_at_source} />
-      <TailorSection key={job.id} jobId={job.id} />
+      {!job.closed && <TailorSection key={job.id} jobId={job.id} />}
       <WarningList flags={job.quality_flags} />
       {job.fit ? <WhyThisJob fit={job.fit} /> : <PreferencesHint />}
       <SkillCoverage job={job} />

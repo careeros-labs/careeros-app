@@ -54,7 +54,8 @@ export function Glance({ job }: { job: JobDetail }) {
               </span>
             </>
           ) : (
-            "Add your skills to see your match"
+            // A match needs saved job preferences; skills alone never produce one.
+            "Set your job preferences to see a match estimate"
           )}
         </Item>
       </dl>
@@ -68,8 +69,11 @@ const WARNING_PARTS = new Set(["always_open", "scam_signs", "check_signs"]);
 /** "Open 41 days · Reposted 3 times · No pay given · open, checked 3h ago": the job's plain
  * dated facts, good and bad (CO-ING-08); the quality number is for ranking, never shown. */
 export function Honesty({ job, now }: { job: JobDetail; now: Date }) {
+  // A closed job is not "open N days": one freshness truth.
+  const hidden = job.closed ? new Set([...WARNING_PARTS, "days_open"]) : WARNING_PARTS;
   const parts = [
-    ...(job.quality?.parts ?? []).filter((p) => !WARNING_PARTS.has(p.code)).map((p) => p.reason),
+    job.closed && "Closed",
+    ...(job.quality?.parts ?? []).filter((p) => !hidden.has(p.code)).map((p) => p.reason),
     job.last_checked_at && `open, ${checkedAgo(job.last_checked_at, now)}`,
   ].filter(Boolean);
   if (parts.length === 0) return null;

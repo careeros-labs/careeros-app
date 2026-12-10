@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 
 import { rememberJob } from "../../lib/recent-jobs";
+import { STAGE_LABELS } from "../../lib/stages";
 
 import { fitText, honestyLine, payLine, seenText } from "./format";
 import { FromMailLine } from "./from-mail";
@@ -19,7 +20,7 @@ type JobRowProps = {
   isNew?: boolean;
 };
 
-// Research/09 A5: rest 80 ms, focus or touch loads the job ahead, so opening it feels instant.
+// Research/09 A5: resting 80 ms on a row (pointer, focus or touch) loads the job ahead.
 const REST_MS = 80;
 const FRESH_MS = 30_000;
 
@@ -32,14 +33,17 @@ function usePrefetchJob(jobId: string) {
     if ((navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return;
     void queryClient.prefetchQuery({ ...getGetJobQueryOptions(jobId), staleTime: FRESH_MS });
   };
+  function rest() {
+    clearTimeout(timer.current);
+    timer.current = setTimeout(load, REST_MS);
+  }
   return {
-    onPointerEnter: () => {
-      clearTimeout(timer.current);
-      timer.current = setTimeout(load, REST_MS);
-    },
+    onPointerEnter: rest,
     onPointerLeave: () => clearTimeout(timer.current),
-    onFocus: load,
-    onTouchStart: load,
+    // Focus and touch wait too: holding J/K or starting a scroll passes over many rows.
+    onFocus: rest,
+    onBlur: () => clearTimeout(timer.current),
+    onTouchStart: rest,
   };
 }
 
@@ -47,9 +51,7 @@ function usePrefetchJob(jobId: string) {
 function Score({ job }: { job: JobCard }) {
   const stage = job.my_application?.stage;
   if (stage && stage !== "saved") {
-    const word =
-      stage === "rejected" ? "Not selected" : stage === "withdrawn" ? "Withdrawn" : "Applied";
-    return <span className="shrink-0 text-small font-medium">— {word}</span>;
+    return <span className="shrink-0 text-small font-medium">— {STAGE_LABELS[stage]}</span>;
   }
   if (job.fit) {
     return (
@@ -59,7 +61,8 @@ function Score({ job }: { job: JobCard }) {
       </span>
     );
   }
-  return <span className="shrink-0 text-small text-muted">Add skills to see your match</span>;
+  // A match needs saved job preferences; skills alone never produce one.
+  return <span className="shrink-0 text-small text-muted">Set preferences to see your match</span>;
 }
 
 export function JobRow({ job, href, selected, onPick, isNew }: JobRowProps) {

@@ -99,4 +99,16 @@ describe("Filter bar", () => {
     fireEvent.click(within(pills).getByRole("button", { name: "Remove Above $80/hr" }));
     expect(onChange).toHaveBeenCalledWith({ min_rate: undefined, min_rate_unit: undefined });
   });
+
+  it("f3_a_filter_that_is_not_on_the_top_row_shows_as_a_pill", () => {
+    bar({ level: ["internship", "entry_level", "junior"] }, "tax");
+    const pills = screen.getByRole("list", { name: "Active filters" });
+    expect(within(pills).getByText("Entry level")).toBeTruthy();
+    expect(within(top()).getByRole("button", { name: "Filters (1)" })).toBeTruthy();
+    cleanup();
+    bar({ tax_terms: ["c2c"] }, "level");
+    expect(
+      within(screen.getByRole("list", { name: "Active filters" })).getByText("C2C"),
+    ).toBeTruthy();
+  });
 });
