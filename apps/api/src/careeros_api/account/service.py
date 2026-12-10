@@ -50,6 +50,7 @@ from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.errors import AppError, NotFoundError
 from careeros_api.platform.pagination import MAX_LIMIT
 from careeros_api.profile import (
+    export_engagements,
     get_contact,
     get_preferences,
     list_profiles,
@@ -93,6 +94,7 @@ EXPORTED = {
     "application_receipts": "receipts",
     "channel_plans": "channel_plans",
     "evidence": "evidence",
+    "resume_engagements": "resume_engagements",
     "case_studies": "case_studies",
     "project_briefs": "project_briefs",
     "hiring_signals": "hiring_signals",
@@ -217,6 +219,7 @@ async def build_export(pool: AsyncConnectionPool, kek: Kek, who: Principal, now:
         "receipts": await export_receipts(pool, kek, who),
         "channel_plans": await export_plans(pool, who),
         "evidence": await export_evidence(pool, kek, who),
+        "resume_engagements": await export_engagements(pool, kek, who),
         "case_studies": await export_case_studies(pool, kek, who),
         "project_briefs": await export_briefs(pool, who),
         "hiring_signals": await export_signals(pool, who),

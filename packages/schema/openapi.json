@@ -1158,6 +1158,30 @@
             ],
             "title": "Available From"
           },
+          "current_client": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The client of the one job the person confirmed whose line says Present (CO-PARSE-02); never guessed",
+            "title": "Current Client"
+          },
+          "employer_of_record": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who pays the person on that job, as they confirmed it",
+            "title": "Employer Of Record"
+          },
           "highlights": {
             "description": "At most 3, from case studies with confirmed sources",
             "items": {
@@ -1232,6 +1256,18 @@
             },
             "title": "Skills",
             "type": "array"
+          },
+          "tax_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "W2, C2C or 1099 on that job",
+            "title": "Tax Type"
           },
           "title": {
             "anyOf": [
@@ -3539,6 +3575,192 @@
           }
         },
         "title": "EmploymentFact",
+        "type": "object"
+      },
+      "EngagementConfirmedOut": {
+        "additionalProperties": false,
+        "properties": {
+          "client": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client"
+          },
+          "confirmed_at": {
+            "format": "date-time",
+            "title": "Confirmed At",
+            "type": "string"
+          },
+          "employer_of_record": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Employer Of Record"
+          },
+          "environment_tools": {
+            "default": [],
+            "items": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Environment Tools",
+            "type": "array"
+          },
+          "implementation_partner": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Implementation Partner"
+          },
+          "tax_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "w2",
+                  "c2c",
+                  "1099"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tax Type"
+          },
+          "vendor": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vendor"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "confirmed_at"
+        ],
+        "title": "EngagementConfirmedOut",
+        "type": "object"
+      },
+      "EngagementIn": {
+        "additionalProperties": false,
+        "description": "What the person confirms for one experience entry; null = they leave it out.",
+        "properties": {
+          "client": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client"
+          },
+          "employer_of_record": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Employer Of Record"
+          },
+          "environment_tools": {
+            "default": [],
+            "items": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Environment Tools",
+            "type": "array"
+          },
+          "implementation_partner": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Implementation Partner"
+          },
+          "tax_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "w2",
+                  "c2c",
+                  "1099"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tax Type"
+          },
+          "vendor": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vendor"
+          }
+        },
+        "title": "EngagementIn",
         "type": "object"
       },
       "EngagementTaxType": {
@@ -10772,6 +10994,16 @@
               }
             ]
           },
+          "confirmed": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EngagementConfirmedOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "employer_of_record": {
             "anyOf": [
               {
@@ -12526,6 +12758,12 @@
             ],
             "title": "How",
             "type": "string"
+          },
+          "shows_current_job": {
+            "default": false,
+            "description": "The card also names the current client, employer of record and tax type (CO-PARSE-02); off unless the person ticks it, as many must not name their client",
+            "title": "Shows Current Job",
+            "type": "boolean"
           }
         },
         "required": [
@@ -12602,6 +12840,11 @@
             "format": "date-time",
             "title": "Shared At",
             "type": "string"
+          },
+          "shows_current_job": {
+            "default": false,
+            "title": "Shows Current Job",
+            "type": "boolean"
           },
           "withdrawn_at": {
             "anyOf": [
@@ -30940,6 +31183,167 @@
           }
         },
         "summary": "Get Resume Engagements",
+        "tags": [
+          "profile"
+        ]
+      }
+    },
+    "/api/v1/resumes/{resume_id}/engagements/{line}": {
+      "put": {
+        "description": "Confirms or fixes one entry's contractor fields (the entry that starts at `line`). Typed\nvalues are the person's own; a value holding a sensitive number is refused. If-Match (the\nconfirmed version you loaded) gives 409 when it is old, so two tabs never overwrite.",
+        "operationId": "confirmResumeEngagement",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "resume_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Resume Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "line",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "title": "Line",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The ETag you loaded, e.g. \"3\"; an older one gives 409. Optional for now.",
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 20,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The ETag you loaded, e.g. \"3\"; an older one gives 409. Optional for now.",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EngagementIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResumeEngagementOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Confirm Resume Engagement",
         "tags": [
           "profile"
         ]
