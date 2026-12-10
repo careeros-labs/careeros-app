@@ -8117,6 +8117,18 @@
             "title": "Title",
             "type": "string"
           },
+          "via": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A board whose terms ask us to name it as the source (e.g. Remote OK); show it next to the posted line",
+            "title": "Via"
+          },
           "watching": {
             "default": [],
             "description": "Your watched companies and skills this job matches (search and job detail)",
@@ -8423,6 +8435,18 @@
           "title": {
             "title": "Title",
             "type": "string"
+          },
+          "via": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A board whose terms ask us to name it as the source (e.g. Remote OK); show it next to the posted line",
+            "title": "Via"
           },
           "watching": {
             "default": [],

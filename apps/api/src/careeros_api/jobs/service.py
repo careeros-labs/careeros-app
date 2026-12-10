@@ -306,6 +306,10 @@ def _work_authorization(facts: dict[str, Any]) -> WorkAuthorizationOut:
     )
 
 
+# Boards whose terms ask us to name them as the source, not only link to them.
+NAMED_SOURCES = {"remoteok": "Remote OK"}
+
+
 def job_card(
     row: dict[str, Any], mine: MyApplication | None, prefs: dict[str, Any] | None
 ) -> JobCard:
@@ -365,6 +369,7 @@ def job_card(
         if row.get("passed_at")  # rows built elsewhere carry no pass
         else None,
         from_mail=FromMailOut.model_validate(row["from_mail"]) if row.get("from_mail") else None,
+        via=NAMED_SOURCES.get(row.get("source") or ""),
     )
     # Rows built without the card columns count the words here, the same way (test_quality_sort).
     words = row.get("description_words")
