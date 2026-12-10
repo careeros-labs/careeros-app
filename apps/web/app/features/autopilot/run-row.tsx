@@ -9,7 +9,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router";
 
-import { AutomaticItemCard } from "../../components/automatic-item-card";
+import { AutomaticItemCard, type UndoInfo } from "../../components/automatic-item-card";
 import { PrimaryButton, SecondaryButton } from "../../components/button";
 import { SafeLink } from "../../lib/safe-link";
 import { RunReview } from "./run-review";
@@ -44,6 +44,22 @@ export function RunRow({ run }: { run: RunOut }) {
   const conflict = failed instanceof ApiError && failed.code === "conflict";
 
   const open = OPEN.includes(run.state);
+  // Said before the choice (CO-UX-16): "I applied" stays; a skip of yours can be put back.
+  const undoField: UndoInfo = run.undoable
+    ? {
+        onUndo: () => undo.mutate({ runId: run.id }),
+        text: "Undo skip",
+        name: `Undo skip of ${run.job.title}`,
+        busy: undo.isPending,
+      }
+    : {
+        cannot:
+          run.state === "submitted"
+            ? "you marked it applied"
+            : run.state === "skipped"
+              ? "CareerOS skipped it; the reason is above"
+              : "marking it applied stays; a skip you can undo later",
+      };
   return (
     <li aria-label={run.job.title}>
       <AutomaticItemCard
@@ -71,11 +87,7 @@ export function RunRow({ run }: { run: RunOut }) {
             ? "Nothing is sent: CareerOS never applies for you. It stays here until you apply or skip it."
             : "Nothing changes."
         }
-        undo={
-          run.undoable
-            ? undefined
-            : { cannot: "once you mark it applied or skipped, it stays that way" }
-        }
+        undo={undoField}
         actions={
           <>
             {run.state === "submitted" && (
@@ -96,17 +108,6 @@ export function RunRow({ run }: { run: RunOut }) {
               </div>
             )}
             {reviewing && open && <RunReview runId={run.id} />}
-            {run.undoable && (
-              <div>
-                <SecondaryButton
-                  aria-label={`Undo skip of ${run.job.title}`}
-                  busy={undo.isPending}
-                  onClick={() => undo.mutate({ runId: run.id })}
-                >
-                  Undo skip
-                </SecondaryButton>
-              </div>
-            )}
             <output className="text-small">{message}</output>
             {open && !skipping && (
               <div className="flex flex-wrap gap-2">

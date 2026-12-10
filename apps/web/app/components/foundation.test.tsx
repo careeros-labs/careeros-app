@@ -60,6 +60,11 @@ describe("AutomaticItemCard", () => {
     expect(screen.queryByRole("button", { name: "Send" })).toBeNull();
     cleanup();
 
+    render(card({ status: undefined, undo: { onUndo, text: "Undo skip" } }));
+    expect(screen.getByText("Undo:").nextElementSibling?.textContent).toBe("you can undo this");
+    expect(screen.getByRole("button", { name: "Undo skip" })).toBeTruthy();
+    cleanup();
+
     render(card({ status: undefined, undo: { cannot: "a closed run stays closed" } }));
     expect(screen.getByText("Undo:").nextElementSibling?.textContent).toBe(
       "Cannot undo: a closed run stays closed.",

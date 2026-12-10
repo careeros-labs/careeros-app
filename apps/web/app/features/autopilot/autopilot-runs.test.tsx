@@ -102,8 +102,9 @@ describe("Autopilot runs", () => {
     expect(field("If you do nothing:")).toBe(
       "Nothing is sent: CareerOS never applies for you. It stays here until you apply or skip it.",
     );
+    // "I applied" stays; a skip can be put back (#289), so the card says both before you choose.
     expect(field("Undo:")).toBe(
-      "Cannot undo: once you mark it applied or skipped, it stays that way.",
+      "Cannot undo: marking it applied stays; a skip you can undo later.",
     );
   });
 
@@ -203,6 +204,11 @@ describe("Autopilot runs", () => {
     fireEvent.click(within(row).getByRole("button", { name: "Skip this job" }));
     fireEvent.click(await screen.findByRole("button", { name: /^Skipped 2$/ }));
     const skipped = await screen.findByRole("listitem", { name: /Java Developer/ });
+    // CO-UX-16: a skip of yours can be undone, and the card's Undo field says so, with its button.
+    expect(within(skipped).getByText("Undo:").nextElementSibling?.textContent).toBe(
+      "you can undo this",
+    );
+    expect(within(skipped).getAllByRole("button", { name: /Undo skip/ })).toHaveLength(1);
     fireEvent.click(within(skipped).getByRole("button", { name: /Undo skip/ }));
     expect(await screen.findByRole("button", { name: /^Skipped 1$/ })).toBeTruthy();
   });

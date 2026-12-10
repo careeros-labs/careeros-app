@@ -7,7 +7,17 @@ import { useCountdown } from "./use-countdown";
 export type Draft = { text: string; facts: { fact: string; from: string }[] };
 
 /** CO-UX-16: whether it can be undone, said before the action: until when, or why not. */
-export type UndoInfo = { until: string; onUndo: () => void } | { cannot: string };
+export type UndoInfo =
+  | {
+      /** Leave out when there is no deadline. */
+      until?: string;
+      onUndo: () => void;
+      /** The button's words ("Undo skip") and accessible name, if not plain "Undo". */
+      text?: string;
+      name?: string;
+      busy?: boolean;
+    }
+  | { cannot: string };
 
 type Props = {
   /** Only for a message CareerOS sends; any other item leaves it out (no Send). */
@@ -82,14 +92,18 @@ export function AutomaticItemCard(p: Props) {
             {"cannot" in p.undo ? (
               <dd className="inline">{`Cannot undo: ${p.undo.cannot}.`}</dd>
             ) : (
-              <dd className="inline">{`until ${p.undo.until}`}</dd>
+              <dd className="inline">
+                {p.undo.until ? `until ${p.undo.until}` : "you can undo this"}
+              </dd>
             )}
           </div>
         )}
       </dl>
-      {p.undo && "until" in p.undo && (
+      {p.undo && "onUndo" in p.undo && (
         <div>
-          <SecondaryButton onClick={p.undo.onUndo}>Undo</SecondaryButton>
+          <SecondaryButton aria-label={p.undo.name} busy={p.undo.busy} onClick={p.undo.onUndo}>
+            {p.undo.text ?? "Undo"}
+          </SecondaryButton>
         </div>
       )}
       {p.draft && (
