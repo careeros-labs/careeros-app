@@ -5,7 +5,7 @@ import { HttpResponse, http } from "msw";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { makeJob, toCard } from "../../mocks/jobs";
+import { JOBS, makeJob, toCard } from "../../mocks/jobs";
 import { earliestCopy, honestyLine } from "./format";
 import { JobCard } from "./job-card";
 import { JobRow } from "./job-row";
@@ -90,5 +90,19 @@ describe("Job honesty facts", () => {
     server.use(http.get(`/api/v1/jobs/${reposted.id}`, () => HttpResponse.json(reposted)));
     openJobs(`/jobs/${reposted.id}`);
     expect(await screen.findByText(/first seen Nov 12 \(earliest copy\)/)).toBeTruthy();
+  });
+
+  it("f3_mock_jobs_count_days_open_from_their_own_dates_like_the_api", () => {
+    // One freshness truth: the fake data counts from posted_at, else first_seen_at.
+    expect(JOBS.map((j) => [j.activity.days_open, honestyLine(toCard(j))])).toEqual([
+      [3, "Open 3 days"],
+      [1, "Open 1 day"],
+      [20, ""], // closed, so the row does not say "Open"
+    ]);
+  });
+
+  it("f3_a_closed_job_row_does_not_say_open", () => {
+    const closed = makeJob({ closed: true, quality: quality("Open 41 days", "Reposted 3 times") });
+    expect(honestyLine(closed)).toBe("Reposted 3 times");
   });
 });

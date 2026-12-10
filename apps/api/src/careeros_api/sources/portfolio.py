@@ -2,8 +2,9 @@
 first"). A portfolio is only a list of company names: CareerOS never reads a VC's own job board.
 For each name it asks the public job-board APIs we already read whether a board answers under the
 name's likely slugs. Nothing is added here; an operator reviews the result and adds it with
-add-boards. A guess is never called a match: only Greenhouse gives the board's company name, so a
-Lever or Ashby board answering to the slug is for a person to check. Answers are untrusted data.
+add-boards. A guess is never called a match: Greenhouse, Workable and SmartRecruiters give the
+board's company name, but a Lever or Ashby board answering to the slug is for a person to check.
+Answers are untrusted data.
 """
 
 import json
@@ -17,6 +18,7 @@ from urllib.parse import quote
 import httpx2
 
 from careeros_api.platform.errors import AppError
+from careeros_api.sources.readers import board_url
 from careeros_api.sources.readers.common import BoardReadError, Fetch, ReadBudgetSpentError
 
 Match = Literal["same", "other", "unknown", "unchecked"]
@@ -42,12 +44,27 @@ class Found:
 class Site:
     reader: str
     ask: Callable[[str], str]  # the API address for a slug
-    board: Callable[[str], str]  # the board link for a slug
     name: Callable[[object], str | None] | None  # the company name in its answer, if it has one
 
+    def board(self, slug: str) -> str:
+        """The board link add-boards takes and stores."""
+        return board_url(self.reader, slug)
 
-def _greenhouse_name(data: object) -> str | None:
-    name = data.get("name") if isinstance(data, dict) else None
+
+def _top_name(data: object) -> str | None:
+    return _clean(data.get("name") if isinstance(data, dict) else None)
+
+
+def _smartrecruiters_name(data: object) -> str | None:
+    """The employer named on the first posting. SmartRecruiters answers any slug with an empty
+    list, so no posting means no board."""
+    rows = data.get("content") if isinstance(data, dict) else None
+    first = rows[0] if isinstance(rows, list) and rows else None
+    company = first.get("company") if isinstance(first, dict) else None
+    return _clean(company.get("name") if isinstance(company, dict) else None)
+
+
+def _clean(name: object) -> str | None:
     if not isinstance(name, str):
         return None
     # The name is printed to an operator's terminal, so control characters never get through.
@@ -59,22 +76,32 @@ SITES = (
     Site(
         "greenhouse",
         lambda slug: f"https://boards-api.greenhouse.io/v1/boards/{quote(slug, safe='')}",
-        lambda slug: f"https://boards.greenhouse.io/{slug}",
-        _greenhouse_name,
+        _top_name,
     ),
     Site(
         "lever",
         lambda slug: f"https://api.lever.co/v0/postings/{quote(slug, safe='')}?mode=json&limit=1",
-        lambda slug: f"https://jobs.lever.co/{slug}",
         None,
+    ),
+    Site(
+        "workable",
+        lambda slug: f"https://apply.workable.com/api/v1/widget/accounts/{quote(slug, safe='')}",
+        _top_name,
+    ),
+    Site(
+        "smartrecruiters",
+        lambda slug: (
+            f"https://api.smartrecruiters.com/v1/companies/{quote(slug, safe='')}/postings?limit=1"
+        ),
+        _smartrecruiters_name,
     ),
     Site(
         "ashby",
         lambda slug: f"https://api.ashbyhq.com/posting-api/job-board/{quote(slug, safe='')}",
-        lambda slug: f"https://jobs.ashbyhq.com/{slug}",
         None,
     ),
 )
+_NAME_NEEDED = frozenset({"smartrecruiters"})  # answers every slug, so only a name shows a board
 _LISTS = {"lever": list, "ashby": dict}  # what a real board answer is, for sites without a name
 
 
@@ -130,6 +157,8 @@ async def _ask(fetch: Fetch, site: Site, slug: str, company: str) -> Found | Non
             return None
         return Found(company, site.board(slug), site.reader, None, "unknown")
     name = site.name(data)
+    if name is None and site.reader in _NAME_NEEDED:
+        return None
     if name is None:
         match: Match = "unknown"
     else:

@@ -91,7 +91,7 @@ describe("Job detail", () => {
     });
     openJobs(`/jobs/${job.id}`);
 
-    const facts = await screen.findByLabelText("Job facts");
+    const facts = await screen.findByRole("region", { name: "Job honesty" });
     // Warning signs are listed above with the posting's words, so they are not repeated here.
     expect(facts.textContent).toBe(
       "Open 75 days · Reposted 3 times · No pay given · Posted by the employer",
