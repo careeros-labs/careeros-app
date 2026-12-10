@@ -812,6 +812,40 @@ export interface PayOut {
   quote: string | null;
 }
 
+export type QualityPartOutCode = typeof QualityPartOutCode[keyof typeof QualityPartOutCode];
+
+
+export const QualityPartOutCode = {
+  days_open: 'days_open',
+  reposts: 'reposts',
+  always_open: 'always_open',
+  scam_signs: 'scam_signs',
+  check_signs: 'check_signs',
+  pay: 'pay',
+  place: 'place',
+  poster: 'poster',
+  copies: 'copies',
+  description: 'description',
+} as const;
+
+export interface QualityPartOut {
+  code: QualityPartOutCode;
+  points: number;
+  reason: string;
+}
+
+/**
+ * Rules only, computed on read (CO-ING-06). The score is for ranking, not for showing.
+ */
+export interface JobQualityOut {
+  parts: QualityPartOut[];
+  /**
+     * @minimum 0
+     * @maximum 100
+     */
+  score: number;
+}
+
 export type QualityFlagOutCode = typeof QualityFlagOutCode[keyof typeof QualityFlagOutCode];
 
 
@@ -900,6 +934,7 @@ export interface JobCard {
   passed?: PassedOut | null;
   pay: PayOut | null;
   posted_at: string | null;
+  quality?: JobQualityOut | null;
   quality_flags: QualityFlagOut[];
   requisition?: RequisitionOut | null;
   tax_terms: TaxTermsFact;
@@ -2424,6 +2459,7 @@ export interface JobDetail {
   passed?: PassedOut | null;
   pay: PayOut | null;
   posted_at: string | null;
+  quality?: JobQualityOut | null;
   quality_flags: QualityFlagOut[];
   requisition?: RequisitionOut | null;
   /** Other copies of this opening (other vendors' mail, the company's own posting), newest first, at most 20. Copies join on a requisition id for the end client, a board's proof, or (mail only, match likely) the same title, named end client and duration in months. */
@@ -4873,6 +4909,18 @@ export type ListContractsParams = {
   limit?: number;
   cursor?: string | null;
 };
+
+export type DownloadDocumentDocxParams = {
+  layout?: DownloadDocumentDocxLayout;
+};
+
+export type DownloadDocumentDocxLayout = typeof DownloadDocumentDocxLayout[keyof typeof DownloadDocumentDocxLayout];
+
+
+export const DownloadDocumentDocxLayout = {
+  plain: 'plain',
+  consultant: 'consultant',
+} as const;
 
 export type GetInsightsParams = {
   days?: Period;
@@ -9018,21 +9066,32 @@ export const useUpdateDocumentChange = <TError = ErrorOut,
       return useMutation(getUpdateDocumentChangeMutationOptions(options), queryClient);
     }
 
-export const getDownloadDocumentDocxUrl = (documentId: string,) => {
+export const getDownloadDocumentDocxUrl = (documentId: string,
+    params?: DownloadDocumentDocxParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/v1/documents/${documentId}/docx`
+  return stringifiedParams.length > 0 ? `/api/v1/documents/${documentId}/docx?${stringifiedParams}` : `/api/v1/documents/${documentId}/docx`
 }
 
 /**
- * 409 while the document is still a draft.
+ * 409 while the document is still a draft. layout=consultant: each job as "Client | Role |
+ * Dates" with an Environment line, the work status saved with the person's OK, and the file
+ * named First_Last_Role.
  * @summary Download Document Docx
  */
-export const downloadDocumentDocx = async (documentId: string, options?: Parameters<typeof apiFetch>[1]): Promise<Blob> => {
+export const downloadDocumentDocx = async (documentId: string,
+    params?: DownloadDocumentDocxParams, options?: Parameters<typeof apiFetch>[1]): Promise<Blob> => {
 
-  return apiFetch<Blob>(getDownloadDocumentDocxUrl(documentId),
+  return apiFetch<Blob>(getDownloadDocumentDocxUrl(documentId,params),
   {
     ...options,
     method: 'GET'
@@ -9045,23 +9104,25 @@ export const downloadDocumentDocx = async (documentId: string, options?: Paramet
 
 
 
-export const getDownloadDocumentDocxQueryKey = (documentId: string,) => {
+export const getDownloadDocumentDocxQueryKey = (documentId: string,
+    params?: DownloadDocumentDocxParams,) => {
     return [
-    `/api/v1/documents/${documentId}/docx`
+    `/api/v1/documents/${documentId}/docx`, ...(params ? [params] : [])
     ] as const;
     }
 
 
-export const getDownloadDocumentDocxQueryOptions = <TData = Awaited<ReturnType<typeof downloadDocumentDocx>>, TError = ErrorOut>(documentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadDocumentDocx>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+export const getDownloadDocumentDocxQueryOptions = <TData = Awaited<ReturnType<typeof downloadDocumentDocx>>, TError = ErrorOut>(documentId: string,
+    params?: DownloadDocumentDocxParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadDocumentDocx>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getDownloadDocumentDocxQueryKey(documentId);
+  const queryKey =  queryOptions?.queryKey ?? getDownloadDocumentDocxQueryKey(documentId,params);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof downloadDocumentDocx>>> = ({ signal }) => downloadDocumentDocx(documentId, { signal, ...requestOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof downloadDocumentDocx>>> = ({ signal }) => downloadDocumentDocx(documentId,params, { signal, ...requestOptions });
 
 
 
@@ -9075,11 +9136,14 @@ export type DownloadDocumentDocxQueryError = ErrorOut
 
 
 /**
- * 409 while the document is still a draft.
+ * 409 while the document is still a draft. layout=consultant: each job as "Client | Role |
+ * Dates" with an Environment line, the work status saved with the person's OK, and the file
+ * named First_Last_Role.
  * @summary Download Document Docx
  */
 export function useDownloadDocumentDocx<TData = Awaited<ReturnType<typeof downloadDocumentDocx>>, TError = ErrorOut>(
- documentId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadDocumentDocx>>, TError, TData>> & Pick<
+ documentId: string,
+    params: undefined |  DownloadDocumentDocxParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadDocumentDocx>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof downloadDocumentDocx>>,
           TError,
@@ -9089,11 +9153,14 @@ export function useDownloadDocumentDocx<TData = Awaited<ReturnType<typeof downlo
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * 409 while the document is still a draft.
+ * 409 while the document is still a draft. layout=consultant: each job as "Client | Role |
+ * Dates" with an Environment line, the work status saved with the person's OK, and the file
+ * named First_Last_Role.
  * @summary Download Document Docx
  */
 export function useDownloadDocumentDocx<TData = Awaited<ReturnType<typeof downloadDocumentDocx>>, TError = ErrorOut>(
- documentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadDocumentDocx>>, TError, TData>> & Pick<
+ documentId: string,
+    params?: DownloadDocumentDocxParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadDocumentDocx>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof downloadDocumentDocx>>,
           TError,
@@ -9103,23 +9170,29 @@ export function useDownloadDocumentDocx<TData = Awaited<ReturnType<typeof downlo
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * 409 while the document is still a draft.
+ * 409 while the document is still a draft. layout=consultant: each job as "Client | Role |
+ * Dates" with an Environment line, the work status saved with the person's OK, and the file
+ * named First_Last_Role.
  * @summary Download Document Docx
  */
 export function useDownloadDocumentDocx<TData = Awaited<ReturnType<typeof downloadDocumentDocx>>, TError = ErrorOut>(
- documentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadDocumentDocx>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ documentId: string,
+    params?: DownloadDocumentDocxParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadDocumentDocx>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * 409 while the document is still a draft.
+ * 409 while the document is still a draft. layout=consultant: each job as "Client | Role |
+ * Dates" with an Environment line, the work status saved with the person's OK, and the file
+ * named First_Last_Role.
  * @summary Download Document Docx
  */
 export function useDownloadDocumentDocx<TData = Awaited<ReturnType<typeof downloadDocumentDocx>>, TError = ErrorOut>(
- documentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadDocumentDocx>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ documentId: string,
+    params?: DownloadDocumentDocxParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadDocumentDocx>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
-  const queryOptions = getDownloadDocumentDocxQueryOptions(documentId,options)
+  const queryOptions = getDownloadDocumentDocxQueryOptions(documentId,params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

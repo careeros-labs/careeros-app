@@ -173,6 +173,33 @@ class QualityFlagOut(BaseModel):
     quote: str  # the posting's exact words (at most 120 characters), or the apply link
 
 
+QualityPart = Literal[
+    "days_open",
+    "reposts",
+    "always_open",
+    "scam_signs",
+    "check_signs",
+    "pay",
+    "place",
+    "poster",
+    "copies",
+    "description",
+]
+
+
+class QualityPartOut(BaseModel):
+    code: QualityPart
+    points: int  # 0 for a good fact, below 0 for a bad one
+    reason: str  # one plain fact, e.g. "Open 41 days"; the UI shows this, never the points
+
+
+class JobQualityOut(BaseModel):
+    """Rules only, computed on read (CO-ING-06). The score is for ranking, not for showing."""
+
+    score: int = Field(ge=0, le=100)
+    parts: list[QualityPartOut]
+
+
 class FitReason(BaseModel):
     fact: FitFact
     status: Literal["match", "miss", "check"]
@@ -274,6 +301,7 @@ class JobCard(BaseModel):
     quality_flags: list[QualityFlagOut]  # high first; empty when there are none
     requisition: RequisitionOut | None = None  # None for a private job
     passed: PassedOut | None = None  # only ever your own pass
+    quality: JobQualityOut | None = None
     from_mail: FromMailOut | None = None  # None unless the job came from the person's mail
 
 

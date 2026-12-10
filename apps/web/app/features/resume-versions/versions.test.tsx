@@ -52,6 +52,9 @@ describe("Resume versions", () => {
     expect(within(row).getByRole("link", { name: "Download Word" }).getAttribute("href")).toBe(
       `/api/v1/documents/${ID}/docx`,
     );
+    expect(
+      within(row).getByRole("link", { name: "Word (consultant layout)" }).getAttribute("href"),
+    ).toBe(`/api/v1/documents/${ID}/docx?layout=consultant`);
     expect(within(row).getByRole("link", { name: "Print / PDF" }).getAttribute("href")).toBe(
       `/me/versions/${ID}/print`,
     );
