@@ -3,10 +3,11 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, Response
+from fastapi import APIRouter, Depends, Query, Request, Response
 
 from careeros_api.identity import Principal, signed_in, signed_in_write
-from careeros_api.platform.errors import ErrorOut, NotBuiltError
+from careeros_api.platform.errors import ErrorOut
+from careeros_api.signals import service
 from careeros_api.signals.schemas import (
     HiringSignalIn,
     HiringSignalListOut,
@@ -22,7 +23,6 @@ router = APIRouter(
         403: {"model": ErrorOut},
         404: {"model": ErrorOut},
         422: {"model": ErrorOut},
-        501: {"model": ErrorOut},
     },
 )
 
@@ -32,6 +32,7 @@ Writer = Annotated[Principal, Depends(signed_in_write)]
 
 @router.get("", operation_id="listSignals")
 async def list_signals(
+    request: Request,
     who: Reader,
     kind: SignalKind | None = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
@@ -39,16 +40,17 @@ async def list_signals(
 ) -> HiringSignalListOut:
     """Signs that a company may hire soon, newest first: public US federal contract awards for IT
     services, and the ones you noted. Never jobs: shown apart from them, never mixed in."""
-    raise NotBuiltError
+    return await service.list_signals(request.app.state.pool, who, kind, limit, cursor)
 
 
 @router.post("", operation_id="createSignal", status_code=201)
-async def create_signal(body: HiringSignalIn, who: Writer) -> HiringSignalOut:
+async def create_signal(body: HiringSignalIn, request: Request, who: Writer) -> HiringSignalOut:
     """Note a signal of your own (news, a talk, a funding round)."""
-    raise NotBuiltError
+    return await service.create(request.app.state.pool, who, body)
 
 
 @router.delete("/{signal_id}", operation_id="deleteSignal", status_code=204)
-async def delete_signal(signal_id: UUID, who: Writer) -> Response:
+async def delete_signal(signal_id: UUID, request: Request, who: Writer) -> Response:
     """Remove a signal you noted. Award signals are public and cannot be removed (404)."""
-    raise NotBuiltError
+    await service.delete(request.app.state.pool, who, signal_id)
+    return Response(status_code=204)
