@@ -5,9 +5,13 @@ decides which categories may move an application on their own.
 The category measured is the one CareerOS acts on by itself: a mailing (it offers an unsubscribe)
 keeps its category for suggestions but never moves a stage, so here it counts as unknown.
 Per category: "mails" carry that label, "caught" of them got it, "called" is how many mails got
-it (right or wrong), and "unsure" of them came out as unknown. Precision = caught / called."""
+it (right or wrong), and "unsure" of them came out as unknown. Precision = caught / called.
+
+`make mail-accuracy-unseen` measures a second set (unseen_mail.json), written without reading the
+rules, into rules/mail_accuracy_unseen.json: a report only, never read by the app."""
 
 import json
+import sys
 from collections import Counter
 from pathlib import Path
 from typing import Any, get_args
@@ -18,6 +22,8 @@ from tests.mailrules.cases import message
 LABELLED: list[dict[str, Any]] = json.loads(
     (Path(__file__).parent / "labelled_mail.json").read_text()
 )
+UNSEEN: list[dict[str, Any]] = json.loads((Path(__file__).parent / "unseen_mail.json").read_text())
+UNSEEN_FILE = signals.ACCURACY_FILE.with_name("mail_accuracy_unseen.json")
 
 
 def measure(cases: list[dict[str, Any]] = LABELLED) -> dict[str, Any]:
@@ -40,4 +46,7 @@ def measure(cases: list[dict[str, Any]] = LABELLED) -> dict[str, Any]:
 
 
 if __name__ == "__main__":
-    signals.ACCURACY_FILE.write_text(json.dumps(measure(), indent=1) + "\n")
+    if sys.argv[1:] == ["unseen"]:
+        UNSEEN_FILE.write_text(json.dumps(measure(UNSEEN), indent=1) + "\n")
+    else:
+        signals.ACCURACY_FILE.write_text(json.dumps(measure(), indent=1) + "\n")
