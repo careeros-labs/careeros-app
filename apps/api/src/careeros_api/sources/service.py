@@ -514,7 +514,8 @@ SHARED_NOISE = 2
 def shared_noise(secret: bytes, board: str, jobs: int) -> int:
     """The same board and count always get the same noise: noise drawn fresh on every read would
     average out to the true count after enough reads."""
-    digest = hmac.new(secret, f"{board}\n{jobs}".encode(), "sha256").digest()
+    key = hmac.new(secret, b"board-noise", "sha256").digest()  # its own key, never the secret itself
+    digest = hmac.new(key, f"{board}\n{jobs}".encode(), "sha256").digest()
     return digest[0] % (2 * SHARED_NOISE + 1) - SHARED_NOISE
 
 
