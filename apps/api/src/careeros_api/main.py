@@ -29,6 +29,7 @@ from careeros_api.events.router import router as events_router
 from careeros_api.evidence.case_studies_router import router as case_studies_router
 from careeros_api.evidence.router import router as evidence_router
 from careeros_api.export.router import router as export_router
+from careeros_api.fill_map.router import router as fill_map_router
 from careeros_api.followups.router import router as followups_router
 from careeros_api.identity.google import KeyCache
 from careeros_api.identity.oauth_router import router as oauth_router
@@ -225,6 +226,7 @@ def create_app(
     app.include_router(bridge_work_router, responses=errors.COUNTED)
     app.include_router(linkedin_router, responses=errors.COUNTED)
     app.include_router(live_router, responses=errors.COUNTED)
+    app.include_router(fill_map_router, responses=errors.COUNTED)
     app.add_middleware(SecurityHeaders, env=settings.env, web_dir=settings.web_dir)
     if settings.web_dir is not None:
         mount_web(app, settings.web_dir)

@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { JOBS, makeJob, toCard } from "../../mocks/jobs";
+import { JOBS, OPEN_TO_YOU_RULE, makeJob, toCard } from "../../mocks/jobs";
 import { JobsTable } from "./jobs-table";
 
 afterEach(cleanup);
@@ -86,6 +86,7 @@ describe("Jobs table, v3", () => {
     const closed = {
       ...scored,
       open_to_you: {
+        ...OPEN_TO_YOU_RULE,
         state: "not_open" as const,
         reason: "US citizens only",
         quote: "US citizens only",

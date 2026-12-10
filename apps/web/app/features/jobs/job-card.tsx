@@ -46,6 +46,18 @@ function MatchPill({ score, label }: { score: number; label: string }) {
   );
 }
 
+const BAD_NEWS_FIRST = { miss: 0, check: 1, match: 2 } as const;
+
+// The marks already show every fact; the words stay short on a phone card, but a miss is
+// never the part hidden in "and N more".
+function whyLine(reasons: { status: keyof typeof BAD_NEWS_FIRST; text: string }[]): string {
+  const texts = [...reasons]
+    .sort((a, b) => BAD_NEWS_FIRST[a.status] - BAD_NEWS_FIRST[b.status])
+    .map((r) => r.text);
+  const rest = texts.length - 2;
+  return [...texts.slice(0, 2), ...(rest > 0 ? [`and ${rest} more`] : [])].join(" · ");
+}
+
 type JobCardProps = {
   job: Job;
   detailsHref: string;
@@ -107,10 +119,7 @@ export function JobCard({ job, detailsHref, isNew, floors = [], compact = false 
             <FactMarks reasons={fit.reasons} />
             {!compact && (
               <span className="text-muted">
-                {fit.reasons
-                  .filter((r) => !isProfileGap(r))
-                  .map((r) => r.text)
-                  .join(" · ")}
+                {whyLine(fit.reasons.filter((r) => !isProfileGap(r)))}
               </span>
             )}
           </p>
