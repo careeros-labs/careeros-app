@@ -12,7 +12,7 @@ import { FORMAT_LABELS, OUTCOME_LABELS, ROUND_TYPE_LABELS, myZone } from "./roun
 
 // Every zone the browser knows; typing "Chicago" or "Kolkata" narrows the list.
 const ZONES = Intl.supportedValuesOf("timeZone");
-const box = "min-h-9 rounded-xl border border-line-strong bg-surface px-3";
+const box = "min-h-11 rounded-xl border border-line-strong bg-surface px-3";
 
 type RoundFormProps = {
   name: string;

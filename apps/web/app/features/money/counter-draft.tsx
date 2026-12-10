@@ -66,7 +66,7 @@ export function CounterDraft({ offerId, offerRate }: { offerId: string; offerRat
                   inputMode="decimal"
                   value={typed}
                   onChange={(e) => setTyped(e.target.value)}
-                  className="min-h-8 w-32 rounded-full border border-line-strong bg-surface px-3"
+                  className="min-h-11 w-32 rounded-full border border-line-strong bg-surface px-3"
                 />
               </label>
               <SecondaryButton type="submit">Redo the draft</SecondaryButton>
