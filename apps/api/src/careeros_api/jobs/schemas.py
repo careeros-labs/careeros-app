@@ -481,3 +481,29 @@ class JobCaptureIn(BaseModel):
     text: str | None = Field(
         default=None, max_length=MAX_PASTED_TEXT, description="Job text the person pasted"
     )
+
+
+# The on/off chips, named as searchJobs' own query parameters.
+Chip = Literal[
+    "sponsors_visa",
+    "no_citizenship_required",
+    "hide_staffing",
+    "hide_ghost",
+    "hide_applied",
+    "new_grad",
+    "opt_cpt_ok",
+    "nonprofit",
+]
+
+
+class ChipCountOut(BaseModel):
+    chip: Chip
+    count: int = Field(description=f"Jobs listed with this chip on too, up to {COUNT_CAP:,}")
+    at_least: bool = Field(description=f"The count stopped at {COUNT_CAP:,}: there may be more")
+
+
+class JobChipCountsOut(BaseModel):
+    """CO-SRCH-02 live counts for the current search, one per on/off chip."""
+
+    chips: list[ChipCountOut]
+    note: str
