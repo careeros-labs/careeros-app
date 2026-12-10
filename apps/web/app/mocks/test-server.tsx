@@ -82,6 +82,17 @@ export const server = setupServer(
   http.get("/api/v1/resumes/:id/engagements", () => HttpResponse.json({ items: [] })),
   // No proof kept, unless a test says otherwise.
   http.get("/api/v1/applications/:id/receipts", () => HttpResponse.json({ items: [] })),
+  // No RTR or offer to compare, unless a test says otherwise.
+  http.get("/api/v1/applications/:id/story-check", ({ params }) =>
+    HttpResponse.json({
+      application_id: params.id,
+      all_consistent: true,
+      differences: [],
+      sources_read: [],
+      fields_compared: [],
+      not_checked: ["availability"],
+    }),
+  ),
   // No applications sent, unless a test says otherwise.
   http.get("/api/v1/insights/signals", ({ request }) =>
     HttpResponse.json({
