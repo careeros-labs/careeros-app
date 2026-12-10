@@ -22,11 +22,12 @@ from careeros_api.evidence.service import list_evidence, proof_for, skill_names
 from careeros_api.identity import Principal
 from careeros_api.jobs.repo import get_job
 from careeros_api.jobs.text import SENTENCES, any_phrase, clip
-from careeros_api.matching.skills import synonyms, written
+from careeros_api.matching.skills import known_skills, synonyms, written
 from careeros_api.platform.crypto import Kek
 from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.errors import NotFoundError
 from careeros_api.profile import default_preferences
+from careeros_api.profile.service import export_engagements
 from careeros_api.roles.schemas import (
     JobPriority,
     JobRubricOut,
@@ -288,8 +289,42 @@ def _work_authorization(facts: dict[str, Any]) -> list[JobPriority]:
     return out
 
 
+# A related but different tool: "React Native" is not React.
+_NOT_SAME = re.compile(r"\breact native\b", re.IGNORECASE)
+
+
+def resume_tools(entries: list[dict[str, Any]]) -> dict[str, int]:
+    """CO-PARSE-05: the known skills named on confirmed entries' Environment lines -> the line of
+    the first entry naming each. Only names the skill dictionary knows: "fast-paced" is no tool."""
+    out: dict[str, int] = {}
+    for entry in sorted(entries, key=lambda e: int(e["line"])):
+        for tool in entry.get("environment_tools") or []:
+            for skill in known_skills():
+                if written(skill, tool) and not _NOT_SAME.search(tool):
+                    out.setdefault(_key(skill), int(entry["line"]))
+    return out
+
+
+def with_resume_tools(priorities: list[JobPriority], tools: dict[str, int]) -> list[JobPriority]:
+    """A skill not proven by a story, but on the resume, is mentioned there, with its line."""
+    return [
+        p.model_copy(
+            update={"proof": "mentioned", "proof_note": f"mentioned on your resume (line {line})"}
+        )
+        if p.kind == "skill"
+        and p.proof in ("none", "mentioned")
+        and (line := tools.get(_key(p.name)))
+        else p
+        for p in priorities
+    ]
+
+
 def _build(
-    row: dict[str, Any], titles: list[str], mine: list[str], items: list[EvidenceOut]
+    row: dict[str, Any],
+    titles: list[str],
+    mine: list[str],
+    items: list[EvidenceOut],
+    entries: list[dict[str, Any]] | None = None,
 ) -> JobRubricOut:
     def prove(words: list[str]) -> tuple[ProofLevel, int]:
         return proof_for(words, items, mine)
@@ -298,7 +333,10 @@ def _build(
     known = skill_names(mine, items)
     return JobRubricOut(
         role=role_rubric(*role, prove) if role else None,
-        priorities=job_priorities(row["raw_text"] or "", row["facts"] or {}, known, prove),
+        priorities=with_resume_tools(
+            job_priorities(row["raw_text"] or "", row["facts"] or {}, known, prove),
+            resume_tools(entries or []),
+        ),
         note=NOTE,
     )
 
@@ -315,5 +353,6 @@ async def job_rubric(
     prefs = prefs or {}
     mine = [s for s in prefs.get("skills") or [] if isinstance(s, str)]
     titles = [t for t in prefs.get("titles") or [] if isinstance(t, str)]
-    # Pure CPU: off the event loop, so other requests keep moving.
-    return await anyio.to_thread.run_sync(_build, row, titles, mine, bank.items)
+    entries = await export_engagements(pool, kek, who)
+    # Pure CPU (the resume tools too): off the event loop, so other requests keep moving.
+    return await anyio.to_thread.run_sync(_build, row, titles, mine, bank.items, entries)

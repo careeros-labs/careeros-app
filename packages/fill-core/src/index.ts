@@ -1,6 +1,7 @@
 export {
   detectField,
   questionKey,
+  questionParts,
   type Confidence,
   type DetectContext,
   type Detection,

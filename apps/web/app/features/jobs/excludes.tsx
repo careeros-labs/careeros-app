@@ -68,7 +68,7 @@ export function Excludes() {
             <select
               value={kind}
               onChange={(e) => setKind(e.target.value as ExcludeInKind)}
-              className="min-h-8 rounded-full border border-line-strong bg-surface px-3"
+              className="min-h-11 rounded-full border border-line-strong bg-surface px-3"
             >
               <option value="company">Company or agency</option>
               <option value="keyword">Word</option>
@@ -80,7 +80,7 @@ export function Excludes() {
               value={value}
               maxLength={200}
               onChange={(e) => setValue(e.target.value)}
-              className="min-h-8 rounded-full border border-line-strong bg-surface px-3"
+              className="min-h-11 rounded-full border border-line-strong bg-surface px-3"
             />
           </label>
           <SecondaryButton type="submit" disabled={add.isPending || !value.trim()}>

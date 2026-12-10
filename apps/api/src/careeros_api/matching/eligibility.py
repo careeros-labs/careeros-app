@@ -13,6 +13,8 @@ from functools import cache
 from pathlib import Path
 from typing import Any, Literal
 
+from careeros_api.platform.rules_release import released_text
+
 RULES_FILE = Path(__file__).resolve().parents[3] / "rules" / "work_status_us.json"
 WorkStatus = Literal["citizen", "green_card", "h1b", "opt", "stem_opt", "h4_ead", "other"]
 
@@ -49,7 +51,7 @@ class Eligibility:
 
 @cache  # the shipped file only, one copy per process
 def rules() -> dict[str, Any]:
-    data: dict[str, Any] = json.loads(RULES_FILE.read_text())
+    data: dict[str, Any] = json.loads(released_text(RULES_FILE))
     return data
 
 

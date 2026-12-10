@@ -6,7 +6,7 @@ import { PrimaryButton } from "../../components/button";
 import { reloadTracker } from "./stage-select";
 import { EVENT_CHOICES } from "./timeline-words";
 
-const box = "min-h-9 rounded-xl border border-line-strong bg-surface px-3";
+const box = "min-h-11 rounded-xl border border-line-strong bg-surface px-3";
 const DAY = 86_400_000;
 // "2026-12-20" on this computer's calendar, as a date box wants it.
 const isoDay = (date: Date) =>
