@@ -120,10 +120,10 @@ test("table boxes scroll by keyboard only when they need to", async ({ page }) =
   await checkPage(page);
 });
 
-test("Today puts its one-line answer within 250 px of the top on a phone", async ({ page }) => {
+test("Today puts its Monday brief within 250 px of the top on a phone", async ({ page }) => {
   await skipWelcome(page);
   await page.goto("/");
-  const line = page.getByRole("region", { name: "Today in one line" });
+  const line = page.getByRole("region", { name: /needs? you/ });
   await expect(line).toBeVisible();
   const box = await line.boundingBox();
   const phone = (page.viewportSize()?.width ?? 0) < 768;

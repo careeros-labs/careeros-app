@@ -2,17 +2,14 @@ import { useGetDataCounts, useGetMailStatus } from "@careeros/api-client";
 import { Link } from "react-router";
 
 import { ComingUp, useComingUpStatus } from "../features/applications/coming-up";
-import {
-  WaitingApplications,
-  useWaitingStatus,
-} from "../features/applications/waiting-applications";
+import { useWaitingStatus } from "../features/applications/waiting-applications";
 import { TodayJobs, useTodayJobsStatus } from "../features/jobs/today-jobs";
 import { PlanSection } from "../features/plan/plan-section";
 import { LegalReconfirm, useLegalReconfirmStatus } from "../features/profile/legal-reconfirm";
 import { RunwayLine, useRunwayLine } from "../features/money/runway";
 import { SetupBlock, useSetupStatus } from "../features/profile/setup-block";
 import { H1bGraceLine, useH1bGraceStatus } from "../features/status/h1b-grace-line";
-import { TodaySummary } from "../features/today/today-summary";
+import { TodayBoard } from "../features/today/today-board";
 import { placeById } from "../shell/places";
 
 const today = placeById("today");
@@ -43,13 +40,12 @@ export default function Today() {
       <div className="mb-3">
         <h1 className="text-h1 font-semibold">{today.label}</h1>
       </div>
-      <div className="flex max-w-3xl flex-col gap-8">
-        <TodaySummary />
+      <div className="flex flex-col gap-6">
+        <TodayBoard />
         <RunwayLine />
         <SetupBlock />
         <LegalReconfirm />
         <H1bGraceLine />
-        <WaitingApplications />
         <TodayJobs />
         <ComingUp />
         <details className="rounded-card border border-line p-4">

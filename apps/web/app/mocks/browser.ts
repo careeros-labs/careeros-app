@@ -63,6 +63,7 @@ import { SOURCES, SUGGESTIONS, SYSTEM_HEALTH } from "./sources";
 import { makeDocument, tailorApi } from "./tailor";
 import { makeSavedSearch } from "./saved-searches";
 import { makeEvent, timelineApi } from "./timeline";
+import { PIPELINE_APPS, PIPELINE_MAIL, pipelineToday } from "./pipeline";
 import { demoLegal, makeToday, makeTodayApplication } from "./today";
 import { watchesApi } from "./watches";
 import {
@@ -80,6 +81,9 @@ const JOBS = [...TEST_JOBS, CONTRACT_JOB];
 
 // Saved jobs live only in this page's memory, so a reload starts empty.
 const saved = new Map<string, ApplicationOut>();
+// An e2e test or the demo sets this key to start with a fictional job hunt (applications, vendor mail, an interview).
+const PIPELINE = localStorage.getItem("careeros.mock.pipeline") === "1";
+if (PIPELINE) for (const a of PIPELINE_APPS) saved.set(a.job.id, a);
 const views = new Map<string, ApplicationViewOut>();
 
 // shortcut: the mock does not check the stage rules; the real API does.
@@ -658,6 +662,7 @@ export const worker = setupWorker(
   }),
   // shortcut: new matches are the jobs the mock fit calls excellent; follow-ups and saved jobs stay empty.
   http.get("/api/v1/today", () => {
+    if (PIPELINE) return HttpResponse.json(pipelineToday());
     const now = Date.now();
     const soon = rounds.rounds.filter(
       (r) => Date.parse(r.starts_at) > now && Date.parse(r.starts_at) < now + 7 * 86_400_000,
@@ -1457,9 +1462,12 @@ export const worker = setupWorker(
     return HttpResponse.json(usage);
   }),
   // Mocks cannot reach Google, so connecting Gmail is shown as not open to this person.
+  http.get("/api/v1/mail/messages", () =>
+    HttpResponse.json({ items: PIPELINE ? PIPELINE_MAIL : [], next_cursor: null }),
+  ),
   http.get("/api/v1/mail/status", () =>
     HttpResponse.json({
-      connected: false,
+      connected: PIPELINE,
       can_connect: false,
       provider: null,
       address: null,
