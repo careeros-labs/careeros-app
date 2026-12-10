@@ -16,10 +16,17 @@ from typing import Any
 from uuid import UUID
 
 import httpx2
+from psycopg import sql
 from psycopg_pool import AsyncConnectionPool
 
 from careeros_api.account import repo
-from careeros_api.account.schemas import DeletionOut, ExportOut, ExportStatus
+from careeros_api.account.schemas import (
+    DataCount,
+    DataCountsOut,
+    DeletionOut,
+    ExportOut,
+    ExportStatus,
+)
 from careeros_api.activity import export_activity
 from careeros_api.applications import list_applications, timeline
 from careeros_api.autopilot import get_settings as autopilot_settings
@@ -304,3 +311,37 @@ async def erase_account(
         if not await repo.erase(conn, deletion_id):
             raise RuntimeError("account_erase refused a request that was due")
     return True
+
+
+# CO-UX-11: what a delete takes with it, in the person's words. (key, one, many); a fixed order.
+COUNTED = (
+    ("applications", "application", "applications"),
+    ("interview_rounds", "interview round", "interview rounds"),
+    ("resumes", "resume", "resumes"),
+    ("mail_messages", "kept job email", "kept job emails"),
+    ("evidence", "story", "stories"),
+    ("case_studies", "case study", "case studies"),
+    ("saved_searches", "saved search", "saved searches"),
+    ("offers", "offer", "offers"),
+    ("contracts", "contract", "contracts"),
+    ("rtr_records", "RTR record", "RTR records"),
+)
+
+
+async def data_counts(pool: AsyncConnectionPool, who: Principal) -> DataCountsOut:
+    """One count per kind, of this person's own rows only."""
+    one = sql.SQL("(SELECT count(*) FROM {} WHERE workspace_id = %s AND user_id = %s)")
+    query = sql.SQL("SELECT {}").format(
+        sql.SQL(", ").join(one.format(sql.Identifier(key)) for key, _, _ in COUNTED)
+    )
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        cur = await conn.execute(query, [who.workspace_id, who.user_id] * len(COUNTED))
+        row = await cur.fetchone()
+    counts = row or (0,) * len(COUNTED)
+    return DataCountsOut(
+        items=[
+            DataCount(key=key, label=single if n == 1 else many, count=n)
+            for (key, single, many), n in zip(COUNTED, counts, strict=True)
+            if n
+        ]
+    )

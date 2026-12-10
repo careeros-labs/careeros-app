@@ -3,11 +3,13 @@ import {
   useCancelAccountDeletion,
   useDeleteAccount,
   useGetAccountDeletion,
+  useGetDataCounts,
 } from "@careeros/api-client";
 import { useQueryClient } from "@tanstack/react-query";
 import { type RefObject, useId, useRef } from "react";
 
 import { PrimaryButton, SecondaryButton } from "../../components/button";
+import { countsText } from "../../lib/data-counts";
 import { errorCode } from "./query-client";
 import { SignInAgain } from "./sign-in-again";
 
@@ -26,6 +28,8 @@ function ConfirmDelete({ dialog }: { dialog: RefObject<HTMLDialogElement | null>
     },
   });
   const code = errorCode(remove.error);
+  const counts = useGetDataCounts();
+  const what = countsText(counts.data?.items ?? []);
   return (
     <dialog
       ref={dialog}
@@ -40,6 +44,7 @@ function ConfirmDelete({ dialog }: { dialog: RefObject<HTMLDialogElement | null>
         <p>
           We erase everything you keep in CareerOS: your profiles, resumes, applications, timelines,
           interview rounds, saved searches and settings.
+          {what && ` That includes ${what}.`}
         </p>
         <p>
           You have 30 days to change your mind: until then, Cancel deletion on this page keeps

@@ -752,6 +752,20 @@ export const worker = setupWorker(
       notes: [],
     });
   }),
+  // Counts before a delete: the demo counts its stories only.
+  http.get("/api/v1/me/data-counts", () =>
+    HttpResponse.json({
+      items: evidence.length
+        ? [
+            {
+              key: "evidence",
+              label: evidence.length === 1 ? "story" : "stories",
+              count: evidence.length,
+            },
+          ]
+        : [],
+    }),
+  ),
   // Search exclude list: kept in this page only. (The demo search does not apply it.)
   http.get("/api/v1/search-excludes", () => HttpResponse.json({ items: searchExcludes })),
   http.post("/api/v1/search-excludes", async ({ request }) => {
