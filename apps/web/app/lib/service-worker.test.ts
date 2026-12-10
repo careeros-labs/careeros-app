@@ -46,6 +46,12 @@ describe("registerServiceWorker", () => {
     await expect(registerServiceWorker(undefined, fakePolicies())).resolves.toBeUndefined();
   });
 
+  it("still claims the policy name where service workers are missing", async () => {
+    const policies = fakePolicies();
+    await registerServiceWorker(undefined, policies);
+    expect(policies.made.map((policy) => policy.name)).toEqual(["service-worker"]);
+  });
+
   it("a failed registration does not break the app", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     const register = vi.fn<Register>().mockRejectedValue(new Error("blocked"));

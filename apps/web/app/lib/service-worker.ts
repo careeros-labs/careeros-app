@@ -14,13 +14,14 @@ export function registerServiceWorker(
   container: ServiceWorkerContainer | undefined = navigator.serviceWorker,
   policies = (globalThis as { trustedTypes?: ScriptUrlPolicies }).trustedTypes,
 ): Promise<void> {
-  if (!container) return Promise.resolve();
+  // Made even without service workers, so no later script can claim this allowed policy name.
   const policy = policies?.createPolicy("service-worker", {
     createScriptURL: (url) => {
       if (url !== WORKER) throw new TypeError(`Only ${WORKER} may be a service worker`);
       return url;
     },
   });
+  if (!container) return Promise.resolve();
   const url = policy ? policy.createScriptURL(WORKER) : WORKER;
   // Browsers take a TrustedScriptURL here; the DOM types only list strings.
   return container.register(url as string).then(
