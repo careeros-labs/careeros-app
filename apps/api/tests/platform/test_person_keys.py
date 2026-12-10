@@ -1,8 +1,8 @@
+# ruff: noqa: E501  (the SQL strings are one statement each, easier to read unbroken)
 """Two people in one workspace: a row is tied to the person's own parent row, and a key that is
 the person's own never collides with a teammate's. Row-level security hides a teammate's row, but
 a unique key or a foreign key to the parent still sees it, so a hidden row could take a slot."""
 
-from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import Any
 from uuid import UUID, uuid7
@@ -25,11 +25,11 @@ class Team:
 def _insert(conn: psycopg.Connection[Any], sql: str, *params: Any) -> UUID:
     row = conn.execute(sql + " RETURNING id", params).fetchone()
     assert row is not None
-    return row[0]
+    return UUID(str(row[0]))
 
 
 @pytest.fixture
-def team(admin_db: str) -> Iterator[Team]:
+def team(admin_db: str) -> Team:
     """Asha and Sam in one workspace, with Asha's own parent rows (made past row-level security)."""
     with psycopg.connect(admin_db, autocommit=True) as c:
         ws = _insert(c, "INSERT INTO workspaces (kind, name) VALUES ('personal', 'Team')")
@@ -101,7 +101,7 @@ def team(admin_db: str) -> Iterator[Team]:
             "INSERT INTO mail_messages (workspace_id, user_id, provider_id, from_address, subject, received_at) VALUES (%s, %s, 'gm-1', 'a@example.com', 's', now())",
             *who,
         )
-    yield Team(admin_db, ws, a, users[1], p)
+    return Team(admin_db, ws, a, users[1], p)
 
 
 def _as_app(team: Team, user: UUID) -> psycopg.Connection[Any]:
@@ -129,7 +129,7 @@ CHILDREN: dict[str, tuple[str, tuple[str, ...]]] = {
         ("contract",),
     ),
     "interview_rounds": (
-        "INSERT INTO interview_rounds (workspace_id, user_id, application_id, round_type, starts_at, other_tz, private_enc) VALUES (%s, %s, %s, 'phone', '2026-02-02 10:00+00', 'UTC', '\\x01')",
+        "INSERT INTO interview_rounds (workspace_id, user_id, application_id, round_type, starts_at, other_tz, private_enc) VALUES (%s, %s, %s, 'vendor_screen', '2026-02-02 10:00+00', 'UTC', '\\x01')",
         ("application",),
     ),
     "application_receipts": (
