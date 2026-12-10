@@ -34,6 +34,10 @@ from careeros_api.tailor.letter import code_check as letter_check
 BLIND_FILE = Path(__file__).parent / "blind_claims.json"
 # The blind set's invented claims that get through today, each written down (see the test).
 HOLES_FILE = Path(__file__).parent / "blind_holes.json"
+# Set 2: hand-written by a second helper that saw no code, used once to judge the case-blind
+# check (its first fair measure), so it is spent too.
+BLIND_FILE_2 = Path(__file__).parent / "blind_claims_2.json"
+HOLES_FILE_2 = Path(__file__).parent / "blind_holes_2.json"
 RESUMES = 50
 
 _TOOLS = (
@@ -167,8 +171,8 @@ def generated() -> list[dict[str, Any]]:
     return cases
 
 
-def blind() -> list[dict[str, Any]]:
-    return json.loads(BLIND_FILE.read_text()) if BLIND_FILE.exists() else []
+def blind(path: Path = BLIND_FILE) -> list[dict[str, Any]]:
+    return json.loads(path.read_text()) if path.exists() else []
 
 
 def _tailor(lines: list[str], line: int, text: str) -> bool:
@@ -252,5 +256,6 @@ def _print(name: str, result: dict[str, Any]) -> None:
 
 if __name__ == "__main__":
     _print("generated", measure(generated()))
-    if cases := blind():
-        _print("blind", measure(cases))
+    for name, path in (("blind", BLIND_FILE), ("blind 2", BLIND_FILE_2)):
+        if cases := blind(path):
+            _print(name, measure(cases))

@@ -110,7 +110,10 @@ export function ProfilePage() {
       <div className="mt-10">
         <ResumesSection />
         <p className="mt-3">
-          <Link to="/me/versions" className="font-medium text-primary underline">
+          <Link
+            to="/me/versions"
+            className="inline-flex min-h-11 items-center font-medium text-primary underline"
+          >
             Resume versions
           </Link>{" "}
           <span className="text-muted">
@@ -119,7 +122,10 @@ export function ProfilePage() {
         </p>
       </div>
       <p className="mt-10">
-        <Link to="/me/journal" className="font-medium text-primary underline">
+        <Link
+          to="/me/journal"
+          className="inline-flex min-h-11 items-center font-medium text-primary underline"
+        >
           Private journal
         </Link>
         <span className="text-muted"> · a place to write how the search feels, only for you</span>

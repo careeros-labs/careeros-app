@@ -7,8 +7,10 @@ import os
 import pytest
 
 from tests.eval.fabrication import (
+    BLIND_FILE_2,
     GATES,
     HOLES_FILE,
+    HOLES_FILE_2,
     blind,
     escaped,
     generated,
@@ -72,3 +74,26 @@ def test_nfr_11_faithful_blind_claims_still_get_through() -> None:
     assert result["tailor"]["faithful_kept"] >= 390
     assert result["letter"]["faithful_kept"] >= 200
     assert result["environment"]["unsupported"] == 0
+
+
+BLIND_2 = blind(BLIND_FILE_2)
+
+
+def test_nfr_11_blind_set_2_has_600_invented_claims_written_by_hand() -> None:
+    claims = [c for case in BLIND_2 for c in case["claims"]]
+    assert len(BLIND_2) == 50
+    assert len(claims) == 1000
+    assert sum(c["fabricated"] for c in claims) == 600
+
+
+@pytest.mark.parametrize("gate", list(GATES))
+def test_nfr_11_on_blind_set_2_only_the_known_holes_get_through(gate: str) -> None:
+    """Set 2's first fair measure (docs/reports/fabrication.md): every invented claim that gets
+    through is in blind_holes_2.json. A new one fails here; so does one that is closed."""
+    assert escaped(BLIND_2, gate) == json.loads(HOLES_FILE_2.read_text())[gate]
+
+
+def test_nfr_11_faithful_blind_set_2_claims_still_get_through() -> None:
+    result = measure(BLIND_2)
+    assert result["tailor"]["faithful_kept"] >= 374
+    assert result["letter"]["faithful_kept"] >= 100
