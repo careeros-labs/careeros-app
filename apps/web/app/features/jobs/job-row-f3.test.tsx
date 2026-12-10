@@ -1,0 +1,93 @@
+import type { JobCard, MyApplication } from "@careeros/api-client";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { HttpResponse, http } from "msw";
+import { MemoryRouter } from "react-router";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { makeJob, toCard } from "../../mocks/jobs";
+import { server } from "../../mocks/test-server";
+import { JobRow } from "./job-row";
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+function row(job: JobCard) {
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter>
+        <JobRow job={job} href={`/jobs/${job.id}`} selected={false} onPick={() => {}} />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  return screen.getByRole("link");
+}
+
+const mine = (stage: MyApplication["stage"]): MyApplication => ({
+  id: "0193b0a0-0000-7000-8000-0000000000f1",
+  stage,
+});
+
+describe("Job row, F3.1", () => {
+  it("f3_score_column_says_match_estimate_or_what_is_missing", () => {
+    const scored = row(toCard(makeJob({ fit: { score: 82, label: "good", reasons: [] } })));
+    expect(scored.textContent).toContain("82 · Good");
+    expect(scored.textContent).toContain("match, estimate");
+    cleanup();
+    expect(row(toCard(makeJob({ fit: null }))).textContent).toContain(
+      "Add skills to see your match",
+    );
+  });
+
+  it("f3_an_application_replaces_the_score", () => {
+    const applied = row(
+      toCard(
+        makeJob({
+          fit: { score: 82, label: "good", reasons: [] },
+          my_application: mine("applied"),
+        }),
+      ),
+    );
+    expect(applied.textContent).toContain("— Applied");
+    expect(applied.textContent).not.toContain("82");
+    cleanup();
+    expect(row(toCard(makeJob({ my_application: mine("rejected") }))).textContent).toContain(
+      "— Not selected",
+    );
+  });
+
+  it("f3_resting_on_a_row_loads_the_job_ahead_after_80_ms", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const asked: string[] = [];
+    const job = toCard(makeJob());
+    server.use(
+      http.get(`/api/v1/jobs/${job.id}`, () => {
+        asked.push(job.id);
+        return HttpResponse.json(makeJob());
+      }),
+    );
+    const link = row(job);
+    fireEvent.pointerEnter(link);
+    fireEvent.pointerLeave(link); // a pass over the row is not a rest on it
+    await act(() => vi.advanceTimersByTimeAsync(200));
+    expect(asked).toEqual([]);
+    fireEvent.pointerEnter(link);
+    await act(() => vi.advanceTimersByTimeAsync(100));
+    expect(asked).toEqual([job.id]);
+  });
+
+  it("f3_keyboard_focus_loads_the_job_ahead_at_once", async () => {
+    const asked: string[] = [];
+    const job = toCard(makeJob());
+    server.use(
+      http.get(`/api/v1/jobs/${job.id}`, () => {
+        asked.push(job.id);
+        return HttpResponse.json(makeJob());
+      }),
+    );
+    fireEvent.focus(row(job));
+    await vi.waitFor(() => expect(asked).toEqual([job.id]));
+  });
+});
