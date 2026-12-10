@@ -328,6 +328,9 @@ class JobDetail(JobCard):
     )
 
 
+# Search counts stop here: counting every match of a broad search takes seconds at a million jobs.
+COUNT_CAP = 1000
+
 # "last_visit": only jobs first seen after the person last looked at the jobs list.
 Since = Literal["last_visit"]
 
@@ -337,13 +340,19 @@ class JobsVisitOut(BaseModel):
         description="When you last looked at the jobs list before this visit; jobs first seen"
         " later are new. Null on a first visit."
     )
-    count: int = Field(description="Open jobs first seen after `since` (passed jobs left out).")
+    count: int = Field(
+        description="Open jobs first seen after `since` (passed jobs left out), counted up to"
+        f" {COUNT_CAP:,}: {COUNT_CAP:,} means that many or more."
+    )
 
 
 class JobSearchOut(BaseModel):
     items: list[JobCard]
     next_cursor: str | None
-    approx_total: int
+    approx_total: int = Field(
+        description=f"Jobs that match, counted up to {COUNT_CAP:,}: {COUNT_CAP:,} means that many"
+        " or more."
+    )
 
 
 class PassedJobsOut(BaseModel):
