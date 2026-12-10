@@ -21,14 +21,15 @@ describe("Job rubric", () => {
 
     const rubric = await screen.findByRole("region", { name: "What this job asks for" });
     const rows = within(rubric).getAllByRole("listitem");
+    // Gap report order (CO-EVAL-06): check, missing, nice-to-have, proven.
     expect(rows[0]?.textContent).toContain("No visa sponsorship: must-have, check this yourself");
-    expect(rows[1]?.textContent).toContain("Kafka: must-have, you have proof (2 stories)");
-    expect(rows[1]?.textContent).toContain(
+    expect(rows[1]?.textContent).toContain("On-call ownership: listed, no proof yet");
+    expect(rows[1]?.textContent).toContain("keep it running");
+    expect(rows[2]?.textContent).toContain("Airflow: nice-to-have, mentioned, not proven yet");
+    expect(rows[3]?.textContent).toContain("Kafka: must-have, you have proof (2 stories)");
+    expect(rows[3]?.textContent).toContain(
       "From the posting: “Strong SQL and Kafka are required.”",
     );
-    expect(rows[2]?.textContent).toContain("On-call ownership: listed, no proof yet");
-    expect(rows[2]?.textContent).toContain("keep it running");
-    expect(rows[3]?.textContent).toContain("Airflow: nice-to-have, mentioned, not proven yet");
   });
 
   it("shows what recruiters check for your target role, with your proof", async () => {
