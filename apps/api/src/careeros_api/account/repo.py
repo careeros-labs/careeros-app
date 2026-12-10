@@ -60,7 +60,7 @@ async def finish_export(
 async def consents(conn: AsyncConnection, user_id: UUID) -> list[dict[str, Any]]:
     async with conn.cursor(row_factory=dict_row) as cur:
         await cur.execute(
-            "SELECT grantee, data_kind, purpose, scope, notice_version, language, channel,"
+            "SELECT id, grantee, data_kind, purpose, scope, notice_version, language, channel,"
             " granted_at, revoked_at FROM consents WHERE user_id = %s ORDER BY granted_at",
             (user_id,),
         )

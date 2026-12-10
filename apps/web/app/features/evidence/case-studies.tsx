@@ -7,9 +7,10 @@ import {
   useListCaseStudies,
 } from "@careeros/api-client";
 import { useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useId, useState } from "react";
+import { type FormEvent, useId, useRef, useState } from "react";
 
 import { PrimaryButton, SecondaryButton } from "../../components/button";
+import { focusAfterRemove, focusOnOpen, useAskFirst } from "../../lib/focus-later";
 import { serverReason } from "../../lib/server-reason";
 import { explanations } from "./explanations";
 
@@ -65,13 +66,15 @@ function SayItOutLoud({ study }: { study: CaseStudyOut }) {
   );
 }
 
-function Study({ study }: { study: CaseStudyOut }) {
+function Study({ study, listHeadingId }: { study: CaseStudyOut; listHeadingId: string }) {
   const id = useId();
+  const self = useRef<HTMLElement>(null);
   const reload = useReload();
-  const [asking, setAsking] = useState(false);
+  const ask = useAskFirst();
   const remove = useDeleteCaseStudy({ mutation: { onSettled: reload } });
   return (
     <article
+      ref={self}
       aria-labelledby={id}
       className="flex flex-col gap-1 rounded-2xl border border-line p-3"
     >
@@ -98,18 +101,31 @@ function Study({ study }: { study: CaseStudyOut }) {
         <p className="text-small text-muted">{study.skills.join(", ")}</p>
       ) : null}
       <div className="flex flex-wrap gap-2">
-        {asking ? (
+        {ask.asking ? (
           <>
             <SecondaryButton
-              disabled={remove.isPending}
-              onClick={() => remove.mutate({ caseStudyId: study.id })}
+              busy={remove.isPending}
+              onClick={() =>
+                remove.mutate(
+                  { caseStudyId: study.id },
+                  {
+                    onSuccess: () =>
+                      focusAfterRemove(self.current, document.getElementById(listHeadingId)),
+                  },
+                )
+              }
+              onKeyDown={ask.keepOnEscape}
             >
               Yes, delete
             </SecondaryButton>
-            <SecondaryButton onClick={() => setAsking(false)}>Keep it</SecondaryButton>
+            <SecondaryButton ref={focusOnOpen} onClick={ask.keep} onKeyDown={ask.keepOnEscape}>
+              Keep it
+            </SecondaryButton>
           </>
         ) : (
-          <SecondaryButton onClick={() => setAsking(true)}>Delete</SecondaryButton>
+          <SecondaryButton ref={ask.askRef} onClick={ask.ask}>
+            Delete
+          </SecondaryButton>
         )}
       </div>
       {remove.isError && (
@@ -180,7 +196,7 @@ function MakeStudy({ stories }: { stories: EvidenceOut[] }) {
         ))}
       </fieldset>
       <div>
-        <PrimaryButton type="submit" disabled={create.isPending}>
+        <PrimaryButton type="submit" busy={create.isPending}>
           Make case study
         </PrimaryButton>
       </div>
@@ -200,7 +216,7 @@ export function CaseStudies({ stories }: { stories: EvidenceOut[] }) {
   const json = JSON.stringify(items, null, 2);
   return (
     <section aria-labelledby={id} className="flex flex-col gap-3">
-      <h2 id={id} className="text-h2 font-semibold">
+      <h2 id={id} tabIndex={-1} className="text-h2 font-semibold">
         Case studies
       </h2>
       {studies.isError && <p role="alert">The case studies could not be loaded.</p>}
@@ -209,7 +225,7 @@ export function CaseStudies({ stories }: { stories: EvidenceOut[] }) {
       ) : (
         <>
           {items.map((study) => (
-            <Study key={study.id} study={study} />
+            <Study key={study.id} study={study} listHeadingId={id} />
           ))}
           <p>
             {/* A data link: the browser saves the file; nothing is sent anywhere. */}

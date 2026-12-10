@@ -59,7 +59,7 @@ export function LinkedInCheck() {
           />
         </label>
         <div>
-          <SecondaryButton type="submit" disabled={check.isPending}>
+          <SecondaryButton type="submit" busy={check.isPending}>
             Check
           </SecondaryButton>
         </div>

@@ -300,6 +300,18 @@ class JobDetail(JobCard):
     )
 
 
+# "last_visit": only jobs first seen after the person last looked at the jobs list.
+Since = Literal["last_visit"]
+
+
+class JobsVisitOut(BaseModel):
+    since: datetime | None = Field(
+        description="When you last looked at the jobs list before this visit; jobs first seen"
+        " later are new. Null on a first visit."
+    )
+    count: int = Field(description="Open jobs first seen after `since` (passed jobs left out).")
+
+
 class JobSearchOut(BaseModel):
     items: list[JobCard]
     next_cursor: str | None

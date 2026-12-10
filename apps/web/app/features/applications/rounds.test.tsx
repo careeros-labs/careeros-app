@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { applicationPage, makeApplication } from "../../mocks/applications";
 import { makeRound, roundsApi } from "../../mocks/rounds";
@@ -115,6 +115,33 @@ describe("Interview rounds on an application", () => {
     ).toBeTruthy();
     expect(sent).toEqual(['"4"']);
     expect(fake.rounds[0]?.with_whom).toBe("Lina");
+  });
+
+  it("warns about rounds whose times overlap, and saves them anyway", async () => {
+    // The rounds are on 16 Mar 2027; the clock stands before them so the warnings still show.
+    vi.useFakeTimers({ toFake: ["Date"], shouldAdvanceTime: true });
+    vi.setSystemTime(new Date("2027-01-01T12:00:00Z"));
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    api(
+      makeRound({ id: "r-a", starts_at: "2027-03-16T15:00:00Z", ends_at: "2027-03-16T16:00:00Z" }),
+      makeRound({ id: "r-b", round_type: "hr_final", starts_at: "2027-03-16T15:30:00Z" }),
+      makeRound({
+        id: "r-c",
+        round_type: "client_panel",
+        starts_at: "2027-03-16T16:30:00Z",
+        ends_at: null,
+      }),
+    );
+    const panel = await openRounds();
+
+    const warnings = await within(panel).findAllByText(/^Clashes with/);
+    expect(warnings).toHaveLength(2);
+    expect(warnings[0]?.textContent).toMatch(
+      /^Clashes with HR final · Acme Analytics at .+\. Move one of them\.$/,
+    );
+    expect(warnings[1]?.textContent).toMatch(/^Clashes with Client technical · Acme Analytics/);
   });
 
   it("deletes a round after the user confirms", async () => {

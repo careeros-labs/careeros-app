@@ -279,6 +279,31 @@ export interface ApplicationUpdateIn {
   stage: ApplicationUpdateInStage;
 }
 
+export type AskedBeforeRoundType = typeof AskedBeforeRoundType[keyof typeof AskedBeforeRoundType];
+
+
+export const AskedBeforeRoundType = {
+  vendor_screen: 'vendor_screen',
+  prime_screen: 'prime_screen',
+  client_technical: 'client_technical',
+  client_coding: 'client_coding',
+  client_manager: 'client_manager',
+  client_panel: 'client_panel',
+  hr_final: 'hr_final',
+  other: 'other',
+} as const;
+
+/**
+ * CO-INT-05: one question from the person's own debrief of an earlier round there.
+ */
+export interface AskedBefore {
+  /** When that round started; show its day in the person's zone */
+  asked_at: string;
+  job_title: string;
+  question: string;
+  round_type: AskedBeforeRoundType;
+}
+
 export type AssumptionOutLabel = typeof AssumptionOutLabel[keyof typeof AssumptionOutLabel];
 
 
@@ -426,6 +451,8 @@ export interface AutopilotSettingsOut {
   pause_until: string | null;
   /** pause_until is today or later (UTC) */
   paused: boolean;
+  /** 14 days with no card share and no 'still looking' answer: nothing new is prepared until the person answers on their submit card */
+  still_looking_due: boolean;
   /**
      * Empty: any. Else the job must state one of these
      * @maxItems 3
@@ -1327,9 +1354,60 @@ export interface ContractPatch {
   status?: ContractPatchStatus;
 }
 
+export type CounterDraftOutPeriod = typeof CounterDraftOutPeriod[keyof typeof CounterDraftOutPeriod];
+
+
+export const CounterDraftOutPeriod = {
+  hour: 'hour',
+  year: 'year',
+} as const;
+
+export type CounterDraftOutTaxTerm = typeof CounterDraftOutTaxTerm[keyof typeof CounterDraftOutTaxTerm];
+
+
+export const CounterDraftOutTaxTerm = {
+  c2c: 'c2c',
+  NUMBER_1099: '1099',
+  w2: 'w2',
+  salary: 'salary',
+} as const;
+
+/**
+ * CO-OFR-06: a draft reply asking for a higher number. Nothing is sent.
+ */
+export interface CounterDraftOut {
+  /** The number the draft asks for */
+  ask: string;
+  /** Your floor in this offer's terms, if you set one */
+  floor: string | null;
+  /** The floor came from another tax term through the rate converter */
+  floor_worked_out: boolean;
+  period: CounterDraftOutPeriod;
+  /** Up to two lines from your confirmed stories */
+  reasons: string[];
+  tax_term: CounterDraftOutTaxTerm;
+  /** The draft to copy; it never mentions another offer */
+  text: string;
+  /** Private: your lowest number, never in the text */
+  walk_away: string | null;
+}
+
 export interface CoverLetterIn {
   profile_id?: string | null;
   resume_id: string;
+}
+
+export interface DataCount {
+  count: number;
+  /** The kind of record, stable for the web to pick (e.g. mail_messages) */
+  key: string;
+  /** In plain words, singular or plural to match the count */
+  label: string;
+}
+
+export interface DataCountsOut {
+  /** Only kinds the person has, in a fixed order */
+  items: DataCount[];
 }
 
 /**
@@ -1651,6 +1729,43 @@ export interface EvidencePatch {
   where?: string | null;
 }
 
+export type ExcludeInKind = typeof ExcludeInKind[keyof typeof ExcludeInKind];
+
+
+export const ExcludeInKind = {
+  company: 'company',
+  keyword: 'keyword',
+} as const;
+
+export interface ExcludeIn {
+  kind: ExcludeInKind;
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  value: string;
+}
+
+export type ExcludeOutKind = typeof ExcludeOutKind[keyof typeof ExcludeOutKind];
+
+
+export const ExcludeOutKind = {
+  company: 'company',
+  keyword: 'keyword',
+} as const;
+
+export interface ExcludeOut {
+  created_at: string;
+  id: string;
+  kind: ExcludeOutKind;
+  value: string;
+}
+
+export interface ExcludeListOut {
+  /** Companies first, then words, oldest first */
+  items: ExcludeOut[];
+}
+
 export type ExportControlFactSource = typeof ExportControlFactSource[keyof typeof ExportControlFactSource] | null;
 
 
@@ -1966,6 +2081,32 @@ export const InterviewOutChecklistItem = {
   no_ai: 'no_ai',
 } as const;
 
+export type RoundClashOutRoundType = typeof RoundClashOutRoundType[keyof typeof RoundClashOutRoundType];
+
+
+export const RoundClashOutRoundType = {
+  vendor_screen: 'vendor_screen',
+  prime_screen: 'prime_screen',
+  client_technical: 'client_technical',
+  client_coding: 'client_coding',
+  client_manager: 'client_manager',
+  client_panel: 'client_panel',
+  hr_final: 'hr_final',
+  other: 'other',
+} as const;
+
+/**
+ * Another round of the same person whose time overlaps this one (any application).
+ */
+export interface RoundClashOut {
+  application_id: string;
+  ends_at: string | null;
+  id: string;
+  job: ApplicationJobOut;
+  round_type: RoundClashOutRoundType;
+  starts_at: string;
+}
+
 export type InterviewOutFormat = typeof InterviewOutFormat[keyof typeof InterviewOutFormat] | null;
 
 
@@ -2004,6 +2145,7 @@ export const InterviewOutRoundType = {
 export interface InterviewOut {
   application_id: string;
   checklist?: InterviewOutChecklistItem[];
+  clashes?: RoundClashOut[];
   created_at: string;
   debrief?: Debrief | null;
   ends_at: string | null;
@@ -2017,6 +2159,7 @@ export interface InterviewOut {
   outcome: InterviewOutOutcome;
   round_type: InterviewOutRoundType;
   starts_at: string;
+  too_close?: RoundClashOut[];
   updated_at: string;
   version: number;
   with_whom: string | null;
@@ -2271,6 +2414,13 @@ export interface JobSearchOut {
   next_cursor: string | null;
 }
 
+export interface JobsVisitOut {
+  /** Open jobs first seen after `since` (passed jobs left out). */
+  count: number;
+  /** When you last looked at the jobs list before this visit; jobs first seen later are new. Null on a first visit. */
+  since: string | null;
+}
+
 export interface LinkedInCheckOut {
   /** Jobs read from the pasted text */
   linkedin_roles: number;
@@ -2345,6 +2495,11 @@ export interface MailDraftOut {
   text: string;
   /** What was filled in from the person's data, in plain words */
   used: string[];
+}
+
+export interface MailLinkIn {
+  /** One of the person's own applications; null removes the link */
+  application_id: string | null;
 }
 
 export type MailMessageDetailOutCategory = typeof MailMessageDetailOutCategory[keyof typeof MailMessageDetailOutCategory];
@@ -3144,6 +3299,8 @@ export interface PrepStory {
  */
 export interface PrepOut {
   ask_them: string[];
+  /** Questions asked at this company before, from your own debriefs, newest first */
+  asked_before?: AskedBefore[];
   hidden: boolean;
   minutes: number;
   /** The round's notes, then your notes on this application, newest first */
@@ -3204,6 +3361,8 @@ export interface PrepareOut {
   /** The runs this request made (or made before) */
   items: RunOut[];
   message: string;
+  /** Stopped as paused until 'still looking?' is answered */
+  still_looking_due?: boolean;
   /** Why nothing new was prepared, if so */
   stopped: PrepareOutStopped;
 }
@@ -3457,6 +3616,7 @@ export const RoundOutRoundType = {
 export interface RoundOut {
   application_id: string;
   checklist?: RoundOutChecklistItem[];
+  clashes?: RoundClashOut[];
   created_at: string;
   debrief?: Debrief | null;
   ends_at: string | null;
@@ -3469,6 +3629,7 @@ export interface RoundOut {
   outcome: RoundOutOutcome;
   round_type: RoundOutRoundType;
   starts_at: string;
+  too_close?: RoundClashOut[];
   updated_at: string;
   version: number;
   with_whom: string | null;
@@ -3849,6 +4010,90 @@ export interface SavedSearchPatch {
   frequency?: SavedSearchPatchFrequency;
   name?: string | null;
   notify?: boolean | null;
+}
+
+export type ShareInFieldsItem = typeof ShareInFieldsItem[keyof typeof ShareInFieldsItem];
+
+
+export const ShareInFieldsItem = {
+  name: 'name',
+  title: 'title',
+  location: 'location',
+  rate: 'rate',
+  work_status: 'work_status',
+  available: 'available',
+  notice: 'notice',
+  skills: 'skills',
+  highlights: 'highlights',
+  links: 'links',
+} as const;
+
+export type ShareInHow = typeof ShareInHow[keyof typeof ShareInHow];
+
+
+export const ShareInHow = {
+  copy: 'copy',
+  print: 'print',
+  download: 'download',
+} as const;
+
+/**
+ * The person is about to copy, print or save their card for this vendor or recruiter.
+ */
+export interface ShareIn {
+  /**
+     * @minItems 1
+     * @maxItems 10
+     */
+  fields: ShareInFieldsItem[];
+  /**
+     * Who the card is for, in the person's words
+     * @minLength 1
+     * @maxLength 200
+     */
+  grantee: string;
+  how: ShareInHow;
+}
+
+export type ShareOutFieldsItem = typeof ShareOutFieldsItem[keyof typeof ShareOutFieldsItem];
+
+
+export const ShareOutFieldsItem = {
+  name: 'name',
+  title: 'title',
+  location: 'location',
+  rate: 'rate',
+  work_status: 'work_status',
+  available: 'available',
+  notice: 'notice',
+  skills: 'skills',
+  highlights: 'highlights',
+  links: 'links',
+} as const;
+
+export type ShareOutHow = typeof ShareOutHow[keyof typeof ShareOutHow];
+
+
+export const ShareOutHow = {
+  copy: 'copy',
+  print: 'print',
+  download: 'download',
+} as const;
+
+export interface ShareOut {
+  fields: ShareOutFieldsItem[];
+  grantee: string;
+  how: ShareOutHow;
+  id: string;
+  shared_at: string;
+  withdrawn_at: string | null;
+}
+
+export interface ShareListOut {
+  /** Newest first; withdrawn ones stay, marked */
+  items: ShareOut[];
+  /** 14 days with no share and no check-in: answer before sharing again */
+  still_looking_needed: boolean;
 }
 
 export interface SignalGroup {
@@ -4567,6 +4812,18 @@ export type SearchJobsParams = {
   posted_within?: PostedWithin | null;
   /** Also jobs you passed (said are not for you) */
   include_passed?: boolean;
+  /** The job says it sponsors visas */
+  sponsors_visa?: boolean;
+  /** Leave out jobs that say US citizens only (citizen-or-green-card and US-person jobs stay) */
+  no_citizenship_required?: boolean;
+  /** Hide jobs posted by staffing agencies and vendors */
+  hide_staffing?: boolean;
+  /** Hide likely ghost jobs (talent pools, general applications) */
+  hide_ghost?: boolean;
+  /** Hide jobs you already applied to */
+  hide_applied?: boolean;
+  /** last_visit: only jobs first seen after you last looked at the jobs list before this visit (the `since` of visitJobs); none on a first visit. */
+  since?: 'last_visit' | null;
   /**
    * @minimum 1
    * @maximum 100
@@ -4641,6 +4898,11 @@ export type CompareOffersParams = {
    * @maxItems 4
    */
   ids: string[];
+};
+
+export type GetCounterDraftParams = {
+  /** Your own number; else the rules pick one */
+  ask?: number | string | null;
 };
 
 export type ListRemindersParams = {
@@ -11810,6 +12072,86 @@ export function useSearchJobs<TData = Awaited<ReturnType<typeof searchJobs>>, TE
 
 
 
+export const getVisitJobsUrl = () => {
+
+
+
+
+  return `/api/v1/jobs/visit`
+}
+
+/**
+ * Call when the person opens the jobs list. Opening it again within 30 minutes is the same
+ * visit, so `since` stays the same and the "New" marks stay. A job is new when its
+ * first_seen_at is later than `since`; searchJobs with since=last_visit lists only those.
+ * @summary Visit Jobs
+ */
+export const visitJobs = async ( options?: Parameters<typeof apiFetch>[1]): Promise<JobsVisitOut> => {
+
+  return apiFetch<JobsVisitOut>(getVisitJobsUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getVisitJobsMutationKey = () => ['visitJobs'] as const;
+
+export const getVisitJobsMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof visitJobs>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof visitJobs>>, TError,void, TContext> => {
+
+const mutationKey = getVisitJobsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof visitJobs>>, void> = () => {
+
+
+          return  visitJobs(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type VisitJobsMutationResult = NonNullable<Awaited<ReturnType<typeof visitJobs>>>
+
+    export type VisitJobsMutationError = ErrorOut
+
+
+    /**
+ * Call when the person opens the jobs list. Opening it again within 30 minutes is the same
+ * visit, so `since` stays the same and the "New" marks stay. A job is new when its
+ * first_seen_at is later than `since`; searchJobs with since=last_visit lists only those.
+ * @summary Visit Jobs
+ */
+export const useVisitJobs = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof visitJobs>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof visitJobs>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getVisitJobsMutationOptions(options), queryClient);
+    }
+
 export const getGetJobUrl = (jobId: string,) => {
 
 
@@ -12948,6 +13290,87 @@ export function useGetMailMessage<TData = Awaited<ReturnType<typeof getMailMessa
 
 
 
+export const getUpdateMailMessageUrl = (mailId: string,) => {
+
+
+
+
+  return `/api/v1/mail/messages/${mailId}`
+}
+
+/**
+ * Link the mail to one of your own applications, change the link, or remove it with null
+ * (cookie + CSRF). A linked interview mail's round can then be added. 404 not_found when the
+ * mail or the application is not yours. Returns the mail as it is now.
+ * @summary Update Mail Message
+ */
+export const updateMailMessage = async (mailId: string,
+    mailLinkIn: MailLinkIn, options?: Parameters<typeof apiFetch>[1]): Promise<MailMessageOut> => {
+
+  return apiFetch<MailMessageOut>(getUpdateMailMessageUrl(mailId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(mailLinkIn)
+  }
+);}
+
+
+
+
+
+export const getUpdateMailMessageMutationKey = () => ['updateMailMessage'] as const;
+
+export const getUpdateMailMessageMutationOptions = <TError = ErrorOut | HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateMailMessage>>, TError,UpdateMailMessageMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateMailMessage>>, TError,UpdateMailMessageMutationVariables, TContext> => {
+
+const mutationKey = getUpdateMailMessageMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateMailMessage>>, UpdateMailMessageMutationVariables> = (props) => {
+          const {mailId,data} = props ?? {};
+
+          return  updateMailMessage(mailId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateMailMessageMutationResult = NonNullable<Awaited<ReturnType<typeof updateMailMessage>>>
+    export type UpdateMailMessageMutationBody = MailLinkIn
+    export type UpdateMailMessageMutationError = ErrorOut | HTTPValidationError
+    export type UpdateMailMessageMutationVariables = {mailId: string;data: MailLinkIn}
+
+    /**
+ * Link the mail to one of your own applications, change the link, or remove it with null
+ * (cookie + CSRF). A linked interview mail's round can then be added. 404 not_found when the
+ * mail or the application is not yours. Returns the mail as it is now.
+ * @summary Update Mail Message
+ */
+export const useUpdateMailMessage = <TError = ErrorOut | HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateMailMessage>>, TError,UpdateMailMessageMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateMailMessage>>,
+        TError,
+        UpdateMailMessageMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateMailMessageMutationOptions(options), queryClient);
+    }
+
 export const getDraftMailReplyUrl = (mailId: string,) => {
 
 
@@ -13782,6 +14205,464 @@ export function useGetBenchCard<TData = Awaited<ReturnType<typeof getBenchCard>>
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetBenchCardQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListCardSharesUrl = () => {
+
+
+
+
+  return `/api/v1/me/bench-card/shares`
+}
+
+/**
+ * Who you gave your card to, newest first, and whether a "still looking?" answer is due.
+ * @summary List Shares
+ */
+export const listCardShares = async ( options?: Parameters<typeof apiFetch>[1]): Promise<ShareListOut> => {
+
+  return apiFetch<ShareListOut>(getListCardSharesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListCardSharesQueryKey = () => {
+    return [
+    `/api/v1/me/bench-card/shares`
+    ] as const;
+    }
+
+
+export const getListCardSharesQueryOptions = <TData = Awaited<ReturnType<typeof listCardShares>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCardShares>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListCardSharesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listCardShares>>> = ({ signal }) => listCardShares({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listCardShares>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListCardSharesQueryResult = NonNullable<Awaited<ReturnType<typeof listCardShares>>>
+export type ListCardSharesQueryError = ErrorOut
+
+
+/**
+ * Who you gave your card to, newest first, and whether a "still looking?" answer is due.
+ * @summary List Shares
+ */
+export function useListCardShares<TData = Awaited<ReturnType<typeof listCardShares>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCardShares>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listCardShares>>,
+          TError,
+          Awaited<ReturnType<typeof listCardShares>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Who you gave your card to, newest first, and whether a "still looking?" answer is due.
+ * @summary List Shares
+ */
+export function useListCardShares<TData = Awaited<ReturnType<typeof listCardShares>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCardShares>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listCardShares>>,
+          TError,
+          Awaited<ReturnType<typeof listCardShares>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Who you gave your card to, newest first, and whether a "still looking?" answer is due.
+ * @summary List Shares
+ */
+export function useListCardShares<TData = Awaited<ReturnType<typeof listCardShares>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCardShares>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Who you gave your card to, newest first, and whether a "still looking?" answer is due.
+ * @summary List Shares
+ */
+export function useListCardShares<TData = Awaited<ReturnType<typeof listCardShares>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCardShares>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListCardSharesQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getShareCardUrl = () => {
+
+
+
+
+  return `/api/v1/me/bench-card/shares`
+}
+
+/**
+ * Record that you are copying, printing or saving your card for this vendor (a consent row).
+ * Nothing is sent. 409 still_looking after 14 quiet days.
+ * @summary Share Card
+ */
+export const shareCard = async (shareIn: ShareIn, options?: Parameters<typeof apiFetch>[1]): Promise<ShareOut> => {
+
+  return apiFetch<ShareOut>(getShareCardUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(shareIn)
+  }
+);}
+
+
+
+
+
+export const getShareCardMutationKey = () => ['shareCard'] as const;
+
+export const getShareCardMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof shareCard>>, TError,ShareCardMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof shareCard>>, TError,ShareCardMutationVariables, TContext> => {
+
+const mutationKey = getShareCardMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof shareCard>>, ShareCardMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  shareCard(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ShareCardMutationResult = NonNullable<Awaited<ReturnType<typeof shareCard>>>
+    export type ShareCardMutationBody = ShareIn
+    export type ShareCardMutationError = ErrorOut
+    export type ShareCardMutationVariables = {data: ShareIn}
+
+    /**
+ * Record that you are copying, printing or saving your card for this vendor (a consent row).
+ * Nothing is sent. 409 still_looking after 14 quiet days.
+ * @summary Share Card
+ */
+export const useShareCard = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof shareCard>>, TError,ShareCardMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof shareCard>>,
+        TError,
+        ShareCardMutationVariables,
+        TContext
+      > => {
+      return useMutation(getShareCardMutationOptions(options), queryClient);
+    }
+
+export const getStillLookingUrl = () => {
+
+
+
+
+  return `/api/v1/me/bench-card/shares/still-looking`
+}
+
+/**
+ * You are still looking: sharing your card is open again for 14 days.
+ * @summary Still Looking
+ */
+export const stillLooking = async ( options?: Parameters<typeof apiFetch>[1]): Promise<ShareListOut> => {
+
+  return apiFetch<ShareListOut>(getStillLookingUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getStillLookingMutationKey = () => ['stillLooking'] as const;
+
+export const getStillLookingMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof stillLooking>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof stillLooking>>, TError,void, TContext> => {
+
+const mutationKey = getStillLookingMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof stillLooking>>, void> = () => {
+
+
+          return  stillLooking(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type StillLookingMutationResult = NonNullable<Awaited<ReturnType<typeof stillLooking>>>
+
+    export type StillLookingMutationError = ErrorOut
+
+
+    /**
+ * You are still looking: sharing your card is open again for 14 days.
+ * @summary Still Looking
+ */
+export const useStillLooking = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof stillLooking>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof stillLooking>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getStillLookingMutationOptions(options), queryClient);
+    }
+
+export const getWithdrawCardShareUrl = (shareId: string,) => {
+
+
+
+
+  return `/api/v1/me/bench-card/shares/${shareId}/withdraw`
+}
+
+/**
+ * Withdraw your OK for this vendor to use your card. The record stays, marked withdrawn.
+ * @summary Withdraw Share
+ */
+export const withdrawCardShare = async (shareId: string, options?: Parameters<typeof apiFetch>[1]): Promise<ShareOut> => {
+
+  return apiFetch<ShareOut>(getWithdrawCardShareUrl(shareId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getWithdrawCardShareMutationKey = () => ['withdrawCardShare'] as const;
+
+export const getWithdrawCardShareMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof withdrawCardShare>>, TError,WithdrawCardShareMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof withdrawCardShare>>, TError,WithdrawCardShareMutationVariables, TContext> => {
+
+const mutationKey = getWithdrawCardShareMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof withdrawCardShare>>, WithdrawCardShareMutationVariables> = (props) => {
+          const {shareId} = props ?? {};
+
+          return  withdrawCardShare(shareId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type WithdrawCardShareMutationResult = NonNullable<Awaited<ReturnType<typeof withdrawCardShare>>>
+
+    export type WithdrawCardShareMutationError = ErrorOut
+    export type WithdrawCardShareMutationVariables = {shareId: string}
+
+    /**
+ * Withdraw your OK for this vendor to use your card. The record stays, marked withdrawn.
+ * @summary Withdraw Share
+ */
+export const useWithdrawCardShare = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof withdrawCardShare>>, TError,WithdrawCardShareMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof withdrawCardShare>>,
+        TError,
+        WithdrawCardShareMutationVariables,
+        TContext
+      > => {
+      return useMutation(getWithdrawCardShareMutationOptions(options), queryClient);
+    }
+
+export const getGetDataCountsUrl = () => {
+
+
+
+
+  return `/api/v1/me/data-counts`
+}
+
+/**
+ * How many of each kind of record you have, so a delete can say what goes with it.
+ * @summary Get Data Counts
+ */
+export const getDataCounts = async ( options?: Parameters<typeof apiFetch>[1]): Promise<DataCountsOut> => {
+
+  return apiFetch<DataCountsOut>(getGetDataCountsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetDataCountsQueryKey = () => {
+    return [
+    `/api/v1/me/data-counts`
+    ] as const;
+    }
+
+
+export const getGetDataCountsQueryOptions = <TData = Awaited<ReturnType<typeof getDataCounts>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDataCounts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetDataCountsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getDataCounts>>> = ({ signal }) => getDataCounts({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getDataCounts>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetDataCountsQueryResult = NonNullable<Awaited<ReturnType<typeof getDataCounts>>>
+export type GetDataCountsQueryError = ErrorOut
+
+
+/**
+ * How many of each kind of record you have, so a delete can say what goes with it.
+ * @summary Get Data Counts
+ */
+export function useGetDataCounts<TData = Awaited<ReturnType<typeof getDataCounts>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDataCounts>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDataCounts>>,
+          TError,
+          Awaited<ReturnType<typeof getDataCounts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * How many of each kind of record you have, so a delete can say what goes with it.
+ * @summary Get Data Counts
+ */
+export function useGetDataCounts<TData = Awaited<ReturnType<typeof getDataCounts>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDataCounts>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDataCounts>>,
+          TError,
+          Awaited<ReturnType<typeof getDataCounts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * How many of each kind of record you have, so a delete can say what goes with it.
+ * @summary Get Data Counts
+ */
+export function useGetDataCounts<TData = Awaited<ReturnType<typeof getDataCounts>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDataCounts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * How many of each kind of record you have, so a delete can say what goes with it.
+ * @summary Get Data Counts
+ */
+export function useGetDataCounts<TData = Awaited<ReturnType<typeof getDataCounts>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDataCounts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetDataCountsQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
@@ -16077,6 +16958,140 @@ export const useUndoAcceptOffer = <TError = ErrorOut,
       > => {
       return useMutation(getUndoAcceptOfferMutationOptions(options), queryClient);
     }
+
+export const getGetCounterDraftUrl = (offerId: string,
+    params?: GetCounterDraftParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/offers/${offerId}/counter-draft?${stringifiedParams}` : `/api/v1/offers/${offerId}/counter-draft`
+}
+
+/**
+ * A draft reply asking for a higher number, from your floors and confirmed stories. Rules
+ * only; it never mentions another offer; nothing is sent.
+ * @summary Get Counter Draft
+ */
+export const getCounterDraft = async (offerId: string,
+    params?: GetCounterDraftParams, options?: Parameters<typeof apiFetch>[1]): Promise<CounterDraftOut> => {
+
+  return apiFetch<CounterDraftOut>(getGetCounterDraftUrl(offerId,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetCounterDraftQueryKey = (offerId: string,
+    params?: GetCounterDraftParams,) => {
+    return [
+    `/api/v1/offers/${offerId}/counter-draft`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetCounterDraftQueryOptions = <TData = Awaited<ReturnType<typeof getCounterDraft>>, TError = ErrorOut>(offerId: string,
+    params?: GetCounterDraftParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCounterDraft>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetCounterDraftQueryKey(offerId,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCounterDraft>>> = ({ signal }) => getCounterDraft(offerId,params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: offerId !== null && offerId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCounterDraft>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetCounterDraftQueryResult = NonNullable<Awaited<ReturnType<typeof getCounterDraft>>>
+export type GetCounterDraftQueryError = ErrorOut
+
+
+/**
+ * A draft reply asking for a higher number, from your floors and confirmed stories. Rules
+ * only; it never mentions another offer; nothing is sent.
+ * @summary Get Counter Draft
+ */
+export function useGetCounterDraft<TData = Awaited<ReturnType<typeof getCounterDraft>>, TError = ErrorOut>(
+ offerId: string,
+    params: undefined |  GetCounterDraftParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCounterDraft>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getCounterDraft>>,
+          TError,
+          Awaited<ReturnType<typeof getCounterDraft>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * A draft reply asking for a higher number, from your floors and confirmed stories. Rules
+ * only; it never mentions another offer; nothing is sent.
+ * @summary Get Counter Draft
+ */
+export function useGetCounterDraft<TData = Awaited<ReturnType<typeof getCounterDraft>>, TError = ErrorOut>(
+ offerId: string,
+    params?: GetCounterDraftParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCounterDraft>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getCounterDraft>>,
+          TError,
+          Awaited<ReturnType<typeof getCounterDraft>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * A draft reply asking for a higher number, from your floors and confirmed stories. Rules
+ * only; it never mentions another offer; nothing is sent.
+ * @summary Get Counter Draft
+ */
+export function useGetCounterDraft<TData = Awaited<ReturnType<typeof getCounterDraft>>, TError = ErrorOut>(
+ offerId: string,
+    params?: GetCounterDraftParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCounterDraft>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * A draft reply asking for a higher number, from your floors and confirmed stories. Rules
+ * only; it never mentions another offer; nothing is sent.
+ * @summary Get Counter Draft
+ */
+export function useGetCounterDraft<TData = Awaited<ReturnType<typeof getCounterDraft>>, TError = ErrorOut>(
+ offerId: string,
+    params?: GetCounterDraftParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCounterDraft>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetCounterDraftQueryOptions(offerId,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getPasteJobUrl = () => {
 
@@ -19357,6 +20372,268 @@ export const useUpdateSavedSearch = <TError = ErrorOut,
         TContext
       > => {
       return useMutation(getUpdateSavedSearchMutationOptions(options), queryClient);
+    }
+
+export const getListSearchExcludesUrl = () => {
+
+
+
+
+  return `/api/v1/search-excludes`
+}
+
+/**
+ * Companies and words you never want to see in search.
+ * @summary List Excludes
+ */
+export const listSearchExcludes = async ( options?: Parameters<typeof apiFetch>[1]): Promise<ExcludeListOut> => {
+
+  return apiFetch<ExcludeListOut>(getListSearchExcludesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListSearchExcludesQueryKey = () => {
+    return [
+    `/api/v1/search-excludes`
+    ] as const;
+    }
+
+
+export const getListSearchExcludesQueryOptions = <TData = Awaited<ReturnType<typeof listSearchExcludes>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSearchExcludes>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListSearchExcludesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listSearchExcludes>>> = ({ signal }) => listSearchExcludes({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listSearchExcludes>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListSearchExcludesQueryResult = NonNullable<Awaited<ReturnType<typeof listSearchExcludes>>>
+export type ListSearchExcludesQueryError = ErrorOut
+
+
+/**
+ * Companies and words you never want to see in search.
+ * @summary List Excludes
+ */
+export function useListSearchExcludes<TData = Awaited<ReturnType<typeof listSearchExcludes>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSearchExcludes>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSearchExcludes>>,
+          TError,
+          Awaited<ReturnType<typeof listSearchExcludes>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Companies and words you never want to see in search.
+ * @summary List Excludes
+ */
+export function useListSearchExcludes<TData = Awaited<ReturnType<typeof listSearchExcludes>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSearchExcludes>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSearchExcludes>>,
+          TError,
+          Awaited<ReturnType<typeof listSearchExcludes>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Companies and words you never want to see in search.
+ * @summary List Excludes
+ */
+export function useListSearchExcludes<TData = Awaited<ReturnType<typeof listSearchExcludes>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSearchExcludes>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Companies and words you never want to see in search.
+ * @summary List Excludes
+ */
+export function useListSearchExcludes<TData = Awaited<ReturnType<typeof listSearchExcludes>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSearchExcludes>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListSearchExcludesQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getAddSearchExcludeUrl = () => {
+
+
+
+
+  return `/api/v1/search-excludes`
+}
+
+/**
+ * 201 new, 200 when the same company or word (any capitals) is already on your list.
+ * @summary Add Exclude
+ */
+export const addSearchExclude = async (excludeIn: ExcludeIn, options?: Parameters<typeof apiFetch>[1]): Promise<ExcludeOut> => {
+
+  return apiFetch<ExcludeOut>(getAddSearchExcludeUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(excludeIn)
+  }
+);}
+
+
+
+
+
+export const getAddSearchExcludeMutationKey = () => ['addSearchExclude'] as const;
+
+export const getAddSearchExcludeMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addSearchExclude>>, TError,AddSearchExcludeMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof addSearchExclude>>, TError,AddSearchExcludeMutationVariables, TContext> => {
+
+const mutationKey = getAddSearchExcludeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addSearchExclude>>, AddSearchExcludeMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  addSearchExclude(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AddSearchExcludeMutationResult = NonNullable<Awaited<ReturnType<typeof addSearchExclude>>>
+    export type AddSearchExcludeMutationBody = ExcludeIn
+    export type AddSearchExcludeMutationError = ErrorOut
+    export type AddSearchExcludeMutationVariables = {data: ExcludeIn}
+
+    /**
+ * 201 new, 200 when the same company or word (any capitals) is already on your list.
+ * @summary Add Exclude
+ */
+export const useAddSearchExclude = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addSearchExclude>>, TError,AddSearchExcludeMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof addSearchExclude>>,
+        TError,
+        AddSearchExcludeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAddSearchExcludeMutationOptions(options), queryClient);
+    }
+
+export const getDeleteSearchExcludeUrl = (excludeId: string,) => {
+
+
+
+
+  return `/api/v1/search-excludes/${excludeId}`
+}
+
+/**
+ * @summary Delete Exclude
+ */
+export const deleteSearchExclude = async (excludeId: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getDeleteSearchExcludeUrl(excludeId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteSearchExcludeMutationKey = () => ['deleteSearchExclude'] as const;
+
+export const getDeleteSearchExcludeMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteSearchExclude>>, TError,DeleteSearchExcludeMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteSearchExclude>>, TError,DeleteSearchExcludeMutationVariables, TContext> => {
+
+const mutationKey = getDeleteSearchExcludeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteSearchExclude>>, DeleteSearchExcludeMutationVariables> = (props) => {
+          const {excludeId} = props ?? {};
+
+          return  deleteSearchExclude(excludeId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteSearchExcludeMutationResult = NonNullable<Awaited<ReturnType<typeof deleteSearchExclude>>>
+
+    export type DeleteSearchExcludeMutationError = ErrorOut
+    export type DeleteSearchExcludeMutationVariables = {excludeId: string}
+
+    /** @summary Delete Exclude */
+export const useDeleteSearchExclude = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteSearchExclude>>, TError,DeleteSearchExcludeMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteSearchExclude>>,
+        TError,
+        DeleteSearchExcludeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteSearchExcludeMutationOptions(options), queryClient);
     }
 
 export const getListSourcesUrl = () => {

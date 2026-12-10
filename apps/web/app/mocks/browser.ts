@@ -32,7 +32,7 @@ import { ANSWER_KEYS } from "../features/profile/answers";
 import { applicationPage, importHandlers, makeApplication } from "./applications";
 import { autopilotApi } from "./autopilot";
 import { INSIGHTS } from "./insights";
-import { moneyApi } from "./money";
+import { makeContract, moneyApi } from "./money";
 import { networkApi } from "./network";
 import { PROFILE, makeResume } from "./profile";
 import { roundsApi } from "./rounds";
@@ -126,6 +126,8 @@ let channelPlan: Record<string, number> | null = null;
 type DemoEvidence = { id: string; verified: boolean; version: number } & Record<string, unknown>;
 let evidence: DemoEvidence[] = [];
 let caseStudies: { id: string }[] = [];
+let cardShares: ({ id: string; withdrawn_at: string | null } & Record<string, unknown>)[] = [];
+let searchExcludes: { id: string; kind: string; value: string; created_at: string }[] = [];
 let events: ({ id: string; on: unknown } & Record<string, unknown>)[] = [];
 type DemoBrief = { id: string; skill: string; status: string; version: number } & Record<
   string,
@@ -289,6 +291,10 @@ export const worker = setupWorker(
     );
     return HttpResponse.json(searchPage(found.map(withApplication)));
   }),
+  // Last looked on 8 Dec: the jobs first seen later count as new.
+  http.post("/api/v1/jobs/visit", () =>
+    HttpResponse.json({ since: "2026-12-08T09:05:00Z", count: 1 }),
+  ),
   http.get("/api/v1/jobs/passed", () => {
     const items = JOBS.filter((job) => passes.has(job.id)).map(withApplication);
     return HttpResponse.json<PassedJobsOut>({ items: items.map(toCard), next_cursor: null });
@@ -675,6 +681,27 @@ export const worker = setupWorker(
       history: channelPlan ? [{ shares: channelPlan, approved_at: new Date().toISOString() }] : [],
     }),
   ),
+  // Submit card shares: kept in this page only, newest first; no check-in is due in the demo.
+  http.get("/api/v1/me/bench-card/shares", () =>
+    HttpResponse.json({ items: cardShares, still_looking_needed: false }),
+  ),
+  http.post("/api/v1/me/bench-card/shares", async ({ request }) => {
+    const body = (await request.json()) as Record<string, unknown>;
+    const made = {
+      id: crypto.randomUUID(),
+      ...body,
+      shared_at: new Date().toISOString(),
+      withdrawn_at: null,
+    };
+    cardShares = [made, ...cardShares];
+    return HttpResponse.json(made, { status: 201 });
+  }),
+  http.post("/api/v1/me/bench-card/shares/:id/withdraw", ({ params }) => {
+    cardShares = cardShares.map((s) =>
+      s.id === params.id ? { ...s, withdrawn_at: new Date().toISOString() } : s,
+    );
+    return HttpResponse.json(cardShares.find((s) => s.id === params.id));
+  }),
   // Submit card: built from the demo profile, like the API (no work status, no private numbers).
   http.get("/api/v1/me/bench-card", () => {
     const name = [contact.first_name, contact.last_name].filter(Boolean).join(" ") || null;
@@ -725,6 +752,32 @@ export const worker = setupWorker(
       notes: [],
     });
   }),
+  // Counts before a delete: the demo counts its stories only.
+  http.get("/api/v1/me/data-counts", () =>
+    HttpResponse.json({
+      items: evidence.length
+        ? [
+            {
+              key: "evidence",
+              label: evidence.length === 1 ? "story" : "stories",
+              count: evidence.length,
+            },
+          ]
+        : [],
+    }),
+  ),
+  // Search exclude list: kept in this page only. (The demo search does not apply it.)
+  http.get("/api/v1/search-excludes", () => HttpResponse.json({ items: searchExcludes })),
+  http.post("/api/v1/search-excludes", async ({ request }) => {
+    const body = (await request.json()) as { kind: string; value: string };
+    const made = { id: crypto.randomUUID(), ...body, created_at: new Date().toISOString() };
+    searchExcludes = [...searchExcludes, made];
+    return HttpResponse.json(made, { status: 201 });
+  }),
+  http.delete("/api/v1/search-excludes/:id", ({ params }) => {
+    searchExcludes = searchExcludes.filter((e) => e.id !== params.id);
+    return new HttpResponse(null, { status: 204 });
+  }),
   // Events radar: the events added in this page, plus one found in a demo job post.
   http.get("/api/v1/events", () =>
     HttpResponse.json({
@@ -764,6 +817,20 @@ export const worker = setupWorker(
   http.delete("/api/v1/events/:id", ({ params }) => {
     events = events.filter((e) => e.id !== params.id);
     return new HttpResponse(null, { status: 204 });
+  }),
+  // Counter-offer draft: a fixed demo draft; the API builds it from the person's numbers.
+  http.get("/api/v1/offers/:id/counter-draft", ({ request }) => {
+    const ask = new URL(request.url).searchParams.get("ask") ?? "100";
+    return HttpResponse.json({
+      ask,
+      tax_term: "c2c",
+      period: "hour",
+      floor: "90.00",
+      floor_worked_out: false,
+      reasons: ["Built nightly pipelines in Spark for 40 teams."],
+      text: `Hello,\n\nThank you for the offer. I am glad to move forward.\n\nFor this role I am asking for $${ask}/hr C2C.\n\nHere is what I bring:\n- Built nightly pipelines in Spark for 40 teams.\n\nCan we agree on $${ask}/hr C2C?\n\nThank you,`,
+      walk_away: "Private: your lowest is $90/hr C2C. Keep this number to yourself.",
+    });
   }),
   http.get("/api/v1/career-paths", () =>
     HttpResponse.json({
@@ -1077,13 +1144,15 @@ export const worker = setupWorker(
       last_sync_at: null,
       needs_reconnect: false,
       paused: false,
+      still_looking_due: false,
       last_run: null,
       counts: { messages: 0, jobs: 0, by_category: [] },
     }),
   ),
   ...rounds.handlers,
   ...networkApi().handlers,
-  ...moneyApi().handlers,
+  // One contract to open, so its page can be checked without accepting an offer first.
+  ...moneyApi([], [makeContract()]).handlers,
   ...autopilotApi().handlers,
   http.get("/api/v1/saved-searches", () => HttpResponse.json(searches)),
   http.post("/api/v1/saved-searches", async ({ request }) => {

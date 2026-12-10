@@ -109,7 +109,7 @@ export function AddEventForm({ applicationId }: { applicationId: string }) {
         </p>
       )}
       <div className="flex flex-wrap items-center gap-3">
-        <PrimaryButton type="submit" disabled={add.isPending}>
+        <PrimaryButton type="submit" busy={add.isPending}>
           Add
         </PrimaryButton>
         {add.isError && (

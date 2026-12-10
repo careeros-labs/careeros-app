@@ -49,6 +49,35 @@ function opened(mail: ReturnType<typeof makeMail>, interviewUnclear: string | nu
   return confirmed;
 }
 
+const bank = makeApplication({
+  id: "0193b0a0-0000-7000-8000-0000000000f2",
+  stage: "interview",
+  job: { id: "j-bank", title: "Platform Engineer", company_name: "Example Bank", workplace: null },
+});
+
+// An opened mail the person can link: every link they pick is recorded and shown on the mail.
+function linkable(mail: ReturnType<typeof makeMail>) {
+  connected([mail]);
+  const linked: (string | null)[] = [];
+  let current = mail;
+  server.use(
+    http.get("/api/v1/applications", () =>
+      HttpResponse.json({ items: [app, bank], next_cursor: null }),
+    ),
+    http.get("/api/v1/mail/messages/:id", () =>
+      HttpResponse.json({ ...current, body: "Hi Ravi", interview_unclear: null }),
+    ),
+    http.patch("/api/v1/mail/messages/:id", async ({ request }) => {
+      const { application_id } = (await request.json()) as { application_id: string | null };
+      linked.push(application_id);
+      current = { ...mail, application: [app, bank].find((a) => a.id === application_id) ?? null };
+      return HttpResponse.json(current);
+    }),
+  );
+  renderScreens({ "/inbox": InboxPage }, `/inbox?mail=${mail.id}`);
+  return linked;
+}
+
 function connected(mails = [makeMail({ suggestions: [moveToRejected] })]) {
   const asked: URL[] = [];
   server.use(
@@ -189,12 +218,44 @@ describe("Inbox", () => {
     expect(confirmed[0]?.url).toContain("/api/v1/mail/suggestions/s-link/confirm");
   });
 
-  it("says plainly when an invite matches no application", async () => {
-    opened(makeMail({ category: "interview", application: null, suggestions: [addRound] }));
+  it("links an invite that matched no application to one the person finds, then offers Confirm", async () => {
+    const linked = linkable(
+      makeMail({ category: "interview", application: null, suggestions: [addRound] }),
+    );
 
     const card = await screen.findByRole("region", { name: "Add this interview" });
-    expect(within(card).getByText(/not linked to any of your applications/)).toBeTruthy();
-    expect(within(card).queryByRole("button")).toBeNull();
+    const picker = within(card).getByRole("group", { name: "Link to an application" });
+    expect(within(card).queryByRole("button", { name: "Confirm" })).toBeNull();
+    fireEvent.change(within(picker).getByRole("searchbox", { name: "Find an application" }), {
+      target: { value: "example bank" },
+    });
+    expect(within(picker).queryByRole("button", { name: /Acme Analytics/ })).toBeNull();
+    fireEvent.click(
+      within(picker).getByRole("button", { name: "Platform Engineer at Example Bank · Interview" }),
+    );
+    await waitFor(() => expect(linked).toEqual([bank.id]));
+    expect(await within(card).findByRole("button", { name: "Confirm" })).toBeTruthy();
+    expect(screen.getAllByRole("group", { name: "Link to an application" })).toHaveLength(1);
+  });
+
+  it("changes the link of an opened mail, then unlinks it", async () => {
+    const linked = linkable(makeMail());
+
+    const group = await screen.findByRole("group", { name: "Link to an application" });
+    expect(within(group).getByText(/Senior Data Engineer at Acme Analytics/)).toBeTruthy();
+    fireEvent.click(within(group).getByRole("button", { name: "Change" }));
+    fireEvent.click(
+      await within(group).findByRole("button", {
+        name: "Platform Engineer at Example Bank · Interview",
+      }),
+    );
+    await waitFor(() => expect(linked).toEqual([bank.id]));
+    expect(await within(group).findByText(/Platform Engineer at Example Bank/)).toBeTruthy();
+    fireEvent.click(within(group).getByRole("button", { name: "Unlink" }));
+    await waitFor(() => expect(linked).toEqual([bank.id, null]));
+    expect(
+      await within(group).findByRole("searchbox", { name: "Find an application" }),
+    ).toBeTruthy();
   });
 
   it("warns about ID papers and the sender, and offers no reply draft", async () => {

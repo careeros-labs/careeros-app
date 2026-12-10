@@ -9,9 +9,11 @@ from uuid import UUID, uuid7
 from psycopg import AsyncConnection
 from psycopg_pool import AsyncConnectionPool
 
+from careeros_api.evidence.service import list_evidence
 from careeros_api.identity import Principal
-from careeros_api.offers import rates, repo
+from careeros_api.offers import counter, rates, repo
 from careeros_api.offers.schemas import (
+    CounterDraftOut,
     OfferCompared,
     OfferCompareOut,
     OfferFlag,
@@ -230,3 +232,25 @@ async def compare(
                 )
             )
     return OfferCompareOut(items=items, note=rates.NOTE)
+
+
+async def counter_draft(
+    pool: AsyncConnectionPool, kek: Kek, who: Principal, offer_id: UUID, ask: Decimal | None
+) -> CounterDraftOut:
+    """CO-OFR-06: the offer, the person's floors, its job's text and their confirmed stories."""
+    offer = await get_offer(pool, kek, who, offer_id)
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        found = await default_rate_floors(conn, kek, who.workspace_id)
+        job = None
+        if offer.application_id is not None:
+            cur = await conn.execute(
+                "SELECT j.title, j.title || ' ' || j.raw_text FROM applications a"
+                " JOIN jobs j ON j.id = a.job_id WHERE a.workspace_id = %s AND a.id = %s",
+                (who.workspace_id, offer.application_id),
+            )
+            job = await cur.fetchone()
+    floors = {f["tax_term"]: f for f in found if isinstance(f, dict)}
+    stories = (await list_evidence(pool, kek, who)).items
+    return counter.draft(
+        offer, floors, stories, job[0] if job else None, job[1] if job else None, ask
+    )

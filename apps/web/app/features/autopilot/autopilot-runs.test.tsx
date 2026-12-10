@@ -120,6 +120,20 @@ describe("Autopilot runs", () => {
     expect(sent[0]?.body).toEqual({ until: null });
   });
 
+  it("after 14 quiet days, points to the card's 'still looking?' answer", async () => {
+    const api = autopilotApi({ settings: { ...SETTINGS, still_looking_due: true } });
+    server.use(...api.handlers);
+    open();
+
+    const banner = await screen.findByRole("status", { name: "Autopilot waits for your answer" });
+    expect(banner.textContent).toContain("nothing new is prepared");
+    expect(
+      within(banner)
+        .getByRole("link", { name: 'Answer "Still looking?" to restart' })
+        .getAttribute("href"),
+    ).toBe("/money?tab=card");
+  });
+
   it("says plainly when the runs cannot load, with a retry", async () => {
     server.use(
       http.get("/api/v1/autopilot/runs", () =>

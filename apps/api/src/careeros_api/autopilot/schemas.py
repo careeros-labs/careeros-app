@@ -35,6 +35,11 @@ class AutopilotSettingsOut(AutopilotSettingsIn):
     # Every field is always sent, so the contract marks them required.
     model_config = ConfigDict(json_schema_serialization_defaults_required=True)
     paused: bool = Field(description="pause_until is today or later (UTC)")
+    still_looking_due: bool = Field(
+        default=False,
+        description="14 days with no card share and no 'still looking' answer: nothing new is"
+        " prepared until the person answers on their submit card",
+    )
 
 
 class PauseIn(BaseModel):
@@ -78,6 +83,9 @@ class PrepareOut(BaseModel):
     items: list[RunOut] = Field(description="The runs this request made (or made before)")
     stopped: StopCode | None = Field(description="Why nothing new was prepared, if so")
     message: str
+    still_looking_due: bool = Field(
+        default=False, description="Stopped as paused until 'still looking?' is answered"
+    )
 
 
 class RunUpdateIn(BaseModel):

@@ -145,6 +145,28 @@ describe("Evidence bank", () => {
     ).toBeTruthy();
   });
 
+  it("says how many case studies use a story before it is deleted", async () => {
+    fake([item({})], [{ skill: "Spark", level: "proven" }]);
+    server.use(
+      http.get("/api/v1/case-studies", () =>
+        HttpResponse.json({
+          items: [
+            { id: "0193b0a0-0000-7000-8000-0000000000c1", evidence_ids: [item({}).id] },
+            { id: "0193b0a0-0000-7000-8000-0000000000c2", evidence_ids: [item({}).id] },
+          ],
+        }),
+      ),
+    );
+    open();
+    const stories = await screen.findByRole("region", { name: "Your stories" });
+    fireEvent.click(within(stories).getByRole("button", { name: "Delete" }));
+    expect(
+      await within(stories).findByText(
+        "2 case studies use this story; it will say a source is gone.",
+      ),
+    ).toBeTruthy();
+  });
+
   it("needs what you did before saving", async () => {
     const sent = fake([], []);
     open();
