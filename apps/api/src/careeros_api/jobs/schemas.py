@@ -383,6 +383,12 @@ class JobSearchOut(BaseModel):
         description=f"Jobs that match, counted up to {COUNT_CAP:,}: {COUNT_CAP:,} means that many"
         " or more."
     )
+    hidden_below_floor: int = Field(
+        default=0,
+        description="With min_rate: jobs the other filters keep that min_rate hides because their"
+        f" stated pay is below it, counted among the newest {COUNT_CAP:,} jobs that match (a lower"
+        " bound when approx_total is that large). 0 without min_rate.",
+    )
 
 
 class PassedJobsOut(BaseModel):
