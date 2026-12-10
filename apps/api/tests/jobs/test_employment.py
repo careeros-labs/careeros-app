@@ -77,6 +77,19 @@ def read(title: str, text: str) -> list[str] | None:
         # About the team's benefits or a "no" answer, not this job (trap pass 3, 10 Dec 2026).
         ("Python Developer", STAFF_BENEFITS, None),
         ("Python Developer", "Full-time employee: no.", None),
+        # A full-time employee job said mid-sentence (trap pass 4, 10 Dec 2026).
+        (
+            "Python Developer",
+            "We are hiring a full-time employee for our Dallas office.",
+            ["full_time"],
+        ),
+        ("Python Developer", "Position: Full-time employee.", ["full_time"]),
+        (
+            "Python Developer",
+            "This role is a full-time employee position with benefits.",
+            ["full_time"],
+        ),
+        ("Python Developer", "Join as a full-time employee.", ["full_time"]),
         (
             "Python Developer",
             f"Contract, C2C $85/hr. {STAFF_BENEFITS}",
