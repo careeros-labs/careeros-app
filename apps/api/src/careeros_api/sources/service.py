@@ -342,7 +342,7 @@ async def _read_once(
 ) -> tuple[BoardRead | None, str | None]:
     """(the read, the ETag worth keeping); no read when a one-answer board did not change."""
     reader, slug = reading
-    fetch = fetcher(http, resolver, reader.max_bytes, spacing, reader.same_host)
+    fetch = fetcher(http, resolver, reader.max_bytes, spacing, reader.same_host, reader.accept)
     if reader.name == careers_site.NAME:
         # Only a careers site says when a page changed (sitemap lastmod), so only it is told when
         # the board was last read well.
@@ -393,6 +393,7 @@ def fetcher(
     max_bytes: int,
     spacing: HostSpacing,
     same_host: bool = False,
+    accept: str | None = None,
 ) -> Fetch:
     """One read's requests: each through safe_fetch, at most MAX_REQUESTS within READ_SECONDS."""
     sent = 0
@@ -413,6 +414,7 @@ def fetcher(
                 method=method,
                 json_body=body,
                 same_host=same_host,
+                accept=accept,
             )
         except OffSiteRedirectError as exc:
             raise BoardReadError("redirect_off_site") from exc

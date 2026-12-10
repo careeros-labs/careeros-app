@@ -6,6 +6,7 @@ Recruitee's too (acme.recruitee.com), with the slug "acme"; Oracle Recruiting Cl
 """
 
 import re
+from collections.abc import Callable
 from urllib.parse import urlsplit
 
 from careeros_api.sources.readers import (
@@ -13,6 +14,7 @@ from careeros_api.sources.readers import (
     breezy,
     bullhorn,
     careers_site,
+    dice,
     feeds,
     gem,
     greenhouse,
@@ -47,6 +49,7 @@ READERS: dict[str, Reader] = {
         jobicy.READER,
         himalayas.READER,
         remoteok.READER,
+        dice.READER,
     )
 }
 
@@ -80,27 +83,26 @@ _BOARD_PAGES = {
 }
 
 
+# Readers whose stored board link is built by the reader itself.
+_OWN_URLS: dict[str, Callable[[str], str]] = {
+    "workday": workday.board_url,
+    "recruitee": recruitee.board_url,
+    "breezy": breezy.board_url,
+    "oracle": oracle.board_url,
+    "gem": gem.board_url,
+    jobicy.NAME: jobicy.board_url,
+    himalayas.NAME: himalayas.board_url,
+    remoteok.NAME: remoteok.board_url,
+    dice.NAME: dice.board_url,
+}
+
+
 def board_url(reader: str, slug: str) -> str:
     """The one stored form of a board link."""
-    if reader == "workday":
-        return workday.board_url(slug)
-    if reader == "recruitee":
-        return recruitee.board_url(slug)
-    if reader == "breezy":
-        return breezy.board_url(slug)
-    if reader == "oracle":
-        return oracle.board_url(slug)
     if reader in (careers_site.NAME, feeds.NAME, bullhorn.NAME):
         return slug  # the site root or the feed address itself
-    if reader == "gem":
-        return gem.board_url(slug)
-    if reader == jobicy.NAME:
-        return jobicy.board_url(slug)
-    if reader == himalayas.NAME:
-        return himalayas.board_url(slug)
-    if reader == remoteok.NAME:
-        return remoteok.board_url(slug)
-    return f"{_BOARD_PAGES[reader]}/{slug}"
+    own = _OWN_URLS.get(reader)
+    return own(slug) if own else f"{_BOARD_PAGES[reader]}/{slug}"
 
 
 def parse_board_url(url: str) -> tuple[Reader, str]:
@@ -137,6 +139,7 @@ CHOSEN_READERS = (
     jobicy.NAME,
     himalayas.NAME,
     remoteok.NAME,
+    dice.NAME,
 )
 
 
@@ -154,6 +157,8 @@ def reader_for_board(reader: str, url: str) -> tuple[Reader, str]:
         return himalayas.READER, himalayas.search_of(url)
     if reader == remoteok.NAME:
         return remoteok.READER, remoteok.tag_of(url)
+    if reader == dice.NAME:
+        return dice.READER, dice.search_of(url)
     return parse_board_url(url)
 
 

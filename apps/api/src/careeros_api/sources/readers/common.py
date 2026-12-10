@@ -60,6 +60,7 @@ class Reader:
     known_open_only: bool = False  # the paged reader is told only the stored jobs still open
     # A feed of only the newest jobs: a job missing from full reads closes after this long unseen.
     missing_grace: timedelta = timedelta(0)
+    accept: str | None = None  # an Accept header the board insists on (Dice: 406 without it)
 
 
 def load_json(body: bytes) -> Any:

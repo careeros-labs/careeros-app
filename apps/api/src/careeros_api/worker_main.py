@@ -387,6 +387,13 @@ def main() -> None:
         const="remoteok",
         help="Remote OK's remote jobs (https://remoteok.com/api[?tag=python]); never sent to AI",
     )
+    own.add_argument(
+        "--dice",
+        dest="reader",
+        action="store_const",
+        const="dice",
+        help="one Dice search through its MCP (https://mcp.dice.com/mcp?q=python&types=CONTRACTS)",
+    )
     many = commands.add_parser(
         "add-boards",
         help="add a JSON list of {company, url, reader?, tier?, status?} (a board pack)",
