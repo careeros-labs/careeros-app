@@ -33,6 +33,7 @@ export const NO_MAILBOX: MailStatusOut = {
   rejections_warmup_total: 10,
   last_run: null,
   counts: { messages: 0, jobs: 0, by_category: [] },
+  unknown_share: null,
 };
 // No AI used yet, and AI is on.
 export const NO_AI_USE: UsageOut = {

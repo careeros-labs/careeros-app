@@ -339,15 +339,19 @@ async def delete_data(conn: AsyncConnection, who: Scope) -> None:
     )
 
 
-async def counts(conn: AsyncConnection, who: Scope) -> tuple[int, int]:
+async def counts(conn: AsyncConnection, who: Scope) -> tuple[int, int, int]:
+    """Kept mails, jobs from mail, and kept mails the rules could not sort (a job site's alert
+    is sorted by its kind, so it does not count there)."""
     cur = await conn.execute(
-        "SELECT (SELECT count(*) FROM mail_messages WHERE workspace_id = %s AND user_id = %s),"
+        "SELECT count(*), count(*) FILTER (WHERE coalesce(category, 'unknown') = 'unknown'"
+        "  AND kind IS DISTINCT FROM 'job_alert'),"
         " (SELECT count(DISTINCT job_id) FROM mail_job_sources"
-        "  WHERE workspace_id = %s AND user_id = %s)",
-        (who.workspace_id, who.user_id, who.workspace_id, who.user_id),
+        "  WHERE workspace_id = %(ws)s AND user_id = %(user)s)"
+        " FROM mail_messages WHERE workspace_id = %(ws)s AND user_id = %(user)s",
+        {"ws": who.workspace_id, "user": who.user_id},
     )
     row = await cur.fetchone()
-    return (int(row[0]), int(row[1])) if row else (0, 0)
+    return (int(row[0]), int(row[2]), int(row[1])) if row else (0, 0, 0)
 
 
 async def _job(conn: AsyncConnection, who: Scope, job: MailJob) -> UUID:
