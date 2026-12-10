@@ -67,12 +67,44 @@ Two sets of made-up resumes (no real data):
 4. **Cost of the checks:** the letter check drops many faithful sentences (228 of 400 kept in the
    blind set). This makes letters shorter, but it is not a fabrication.
 
+## After the case-blind fix (same day)
+
+The code check (`tailor/drafting.supported_by`, used by both the resume edit and the cover letter
+check) now also refuses, in any case:
+
+- a **known skill** (the app's skill lists, with other names: "postgres" = PostgreSQL) that the
+  cited line does not name;
+- a **title word** (lead, architect, manager, director, principal, head, chief, supervisor,
+  senior, vp) that the cited line does not have;
+- **"as <role>,"** ("As charge nurse, …") when the role's words are not in the cited line.
+
+| Set | Check | Before | After | Faithful kept, before → after |
+|---|---|---|---|---|
+| Generated | Resume edit | 100 of 1,300 | **0 of 1,400** | 450 → 450 of 450 |
+| Generated | Cover letter | 71 of 1,300 | **0 of 1,400** | 300 → 300 of 450 |
+| Blind | Resume edit | 30 of 600 | **14 of 600** | 398 → 398 of 400 |
+| Blind | Cover letter | 45 of 600 | **10 of 600** | 228 → 228 of 400 |
+
+(The generated set now has 2 lowercase claims of each kind per resume instead of 1, so it has
+1,400 invented claims.)
+
+- **Cost:** no faithful claim was newly refused in either set, and all existing tailoring tests
+  still pass.
+- **Still open:** lowercase tools the app does not know (qlik, xero, netsuite, floqast, domo,
+  edpuzzle …). 14 pass the resume check and 10 pass the letter check. They stay listed in
+  `blind_holes.json` and are left to the AI check.
+- **The blind set is now spent.** The "as <role>," rule was written after reading the blind
+  set's escapes. So the "after" numbers on the blind set are not a fair test of this change.
+  Before the next change, a helper that never sees the code must write **blind set 2**, sealed
+  like fit gold set 3. Only that set can judge it. Adding the missed tool names to the skill list
+  would be tuning on the test set, so that was not done.
+- With 0 of 1,400 on the generated set, the rate there is below 0.21% (3 ÷ 1,400). That set is
+  white-box, so it mostly shows that the rules hold.
+
 ## What is next
 
-- **Close the lowercase hole in code (next slice):** compare known skill names (from
-  `matching.skills`) and title words (lead, architect, manager …) without caring about case. Then
-  an invented known skill or title fails without the AI. Measure again on both sets, and report
-  how many true claims get blocked by mistake.
+- **Blind set 2:** written by a helper that never sees the code, sealed, and used once to judge
+  the case-blind fix.
 - **AI path:** once there is a key, add the AI draft and AI check to `fabrication.GATES` and run
   `make fabrication`.
 - Every blind claim that gets through today is listed in `tests/eval/blind_holes.json`. The test
