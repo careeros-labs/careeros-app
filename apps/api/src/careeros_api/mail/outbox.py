@@ -13,7 +13,7 @@ A reply is never sent when any rule says no (each refusal is kept as a reason co
 - mail reading is paused or needs a reconnect, or Google has not granted gmail.send;
 - the person never wrote to that exact address before (no first message to a new address);
 - the mail is not recruiter or vendor mail, or the reply rules refuse any reply to it
-  (inbox.draft_refusal: mailrules.may_draft on the mail, mailrules.stops_draft on the stored
+  (inbox.draft_refusal: mailrules.may_draft on the mail, signals.strong on the stored
   sender flags), e.g. it names ID, tax or bank papers;
 - 30 replies were already taken (held, sending or sent) in the last 24 hours, counted again by
   the database when the worker claims the send;
