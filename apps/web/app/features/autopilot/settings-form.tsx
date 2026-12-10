@@ -43,7 +43,7 @@ function NumberField(props: {
         max={props.max}
         value={props.value}
         onChange={(event) => props.onChange(event.target.valueAsNumber)}
-        className="min-h-9 w-24 rounded-full border border-line-strong bg-surface px-3"
+        className="min-h-11 w-24 rounded-full border border-line-strong bg-surface px-3"
       />
     </label>
   );
@@ -125,7 +125,7 @@ export function SettingsForm({ initial }: { initial: AutopilotSettingsOut }) {
           onChange={(event) =>
             change({ min_fit: event.target.value === "excellent" ? "excellent" : "good" })
           }
-          className="min-h-9 w-56 rounded-full border border-line-strong bg-surface px-3"
+          className="min-h-11 w-56 rounded-full border border-line-strong bg-surface px-3"
         >
           <option value="good">Good or excellent</option>
           <option value="excellent">Excellent only</option>

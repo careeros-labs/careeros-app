@@ -15,7 +15,7 @@ import { failureText } from "./round-reload";
 import { RoundNotes } from "./round-notes";
 
 const HOUR = 3_600_000;
-const box = "min-h-9 rounded-xl border border-line-strong bg-surface px-3";
+const box = "min-h-11 rounded-xl border border-line-strong bg-surface px-3";
 
 type Fields = {
   went_well: string;

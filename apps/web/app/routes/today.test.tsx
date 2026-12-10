@@ -53,6 +53,8 @@ function withFlags(flags: MeOut["flags"]) {
         flags,
         timezone: null,
         needs_acceptance: false,
+        locale: "en-US",
+        currency: "USD",
       }),
     ),
   );
