@@ -120,6 +120,20 @@ def test_co_role_02_years_and_domain_about_the_company_are_not_asked_of_you() ->
     assert [(p.kind, p.name) for p in found] == [("years", "3+ years"), ("domain", "Healthcare")]
 
 
+def test_co_role_02_we_or_our_asking_for_someone_is_still_about_you() -> None:
+    text = (
+        "We are looking for someone with 5+ years of experience in banking.\n"
+        "Our ideal candidate has 3+ years of experience in insurance."
+    )
+    found = job_priorities(text, {}, [], nobody_has_proof)
+    assert sorted((p.kind, p.name) for p in found) == [
+        ("domain", "Banking"),
+        ("domain", "Insurance"),
+        ("years", "3+ years"),
+        ("years", "5+ years"),
+    ]
+
+
 def test_co_role_02_a_skill_and_its_other_name_count_once() -> None:
     found = job_priorities(
         "Postgres is required. PostgreSQL tuning is a plus.", {}, [], nobody_has_proof

@@ -60,13 +60,14 @@ _YEARS = re.compile(
     r"\b\d{1,2}\s*\+?\s*(?:(?:-|\u2013|to)\s*\d{1,2}\s*\+?\s*)?(?:years?|yrs?)\b", re.IGNORECASE
 )
 _EXPERIENCE = re.compile(r"\bexperience\b", re.IGNORECASE)
-_ABOUT_COMPANY = re.compile(
-    r"\b(?:we|we've|we're|our|company has|serving|served|founded)\b", re.IGNORECASE
-)
+# Asked first: "We are looking for someone with 5+ years" is about the reader despite "we".
 _ABOUT_YOU = re.compile(
-    r"\b(?:you|your|candidates?|required|requires?|minimum|must|preferred|plus|ideally"
-    r"|experience (?:with|in))\b",
+    r"\b(?:you|your|someone|looking for|candidates?|required|requires?|minimum|must|preferred"
+    r"|plus|ideally)\b",
     re.IGNORECASE,
+)
+_ABOUT_COMPANY = re.compile(
+    r"\b(?:company has|serving|served|founded|we have|we've|our team has)\b", re.IGNORECASE
 )
 # A requirements bullet: "- 5+ years of ...", "Experience in ...".
 _STARTS_WITH_ASK = re.compile(r"[\s\-*•·]*(?:\d|experience\b)", re.IGNORECASE)
@@ -203,9 +204,9 @@ def _tool_here(sentence: str, m: re.Match[str]) -> bool:
 def _for_candidate(sentence: str) -> bool:
     """Years and domains are asked of the reader only in a sentence about them, never in one
     about the company ("our company has 20 years of experience serving healthcare clients")."""
-    if _ABOUT_COMPANY.search(sentence):
-        return False
-    return bool(_ABOUT_YOU.search(sentence) or _STARTS_WITH_ASK.match(sentence))
+    if _ABOUT_YOU.search(sentence):
+        return True
+    return not _ABOUT_COMPANY.search(sentence) and bool(_STARTS_WITH_ASK.match(sentence))
 
 
 def _skills(sentences: list[str], names: list[str], prove: Prove) -> list[JobPriority]:
