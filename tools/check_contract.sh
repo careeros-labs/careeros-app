@@ -5,14 +5,14 @@ set -euo pipefail
 
 base=$(git merge-base "${1:-origin/main}" HEAD)
 contract=packages/schema/openapi.json
-changelog=docs/api-changelog.md
+changelog=docs/api-changelog.d # one fragment file per PR; docs/api-changelog.md is only the history
 
 if git diff --quiet "$base" HEAD -- "$contract"; then
   echo "API contract unchanged."
   exit 0
 fi
 if git diff --quiet "$base" HEAD -- "$changelog"; then
-  echo "The API contract changed: add a dated line to $changelog." >&2
+  echo "The API contract changed: add a new file $changelog/<short-name>.md with a dated line." >&2
   exit 1
 fi
 
