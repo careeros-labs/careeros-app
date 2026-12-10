@@ -138,7 +138,8 @@ function ConflictNotice({
   const id = useId();
   const [holder] = notice.holders;
   let title = "Check this vendor first";
-  if (holder) title = "Another vendor holds this job";
+  // A same job or opening is proven; a similar title or a likely copy is only a guess.
+  if (holder) title = notice.canOverride ? "Maybe the same job" : "Another vendor holds this job";
   else if (notice.avoided) title = "You marked this vendor avoid";
   return (
     <dialog

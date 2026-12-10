@@ -193,7 +193,7 @@ def opening(
 def similarity(a: Opening, b: Opening) -> float | None:
     """0..1, how alike two postings of one employer are; None when they are never compared: other
     employer, first seen over BLOCK_DAYS apart, different stated requisition ids (proven two), or
-    too little that both state (title, plus skills or pay, is the least)."""
+    too little that both state (the least: title and skills, or title, place and pay)."""
     if not a.employer or a.employer != b.employer:
         return None
     if abs(a.first_seen - b.first_seen) > timedelta(days=BLOCK_DAYS):

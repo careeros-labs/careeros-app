@@ -924,7 +924,9 @@ async def openings(
     stored pay. Skills are not stored per job yet, so the score leaves them out."""
     async with conn.cursor(row_factory=dict_row) as cur:
         await cur.execute(
-            "SELECT j.id, j.title, j.raw_text, j.first_seen_at, c.name AS company, f.facts"
+            # The end client is named near the top; a 400k-character posting is not read whole.
+            "SELECT j.id, j.title, left(j.raw_text, 20000) AS raw_text, j.first_seen_at,"
+            " c.name AS company, f.facts"
             " FROM jobs j LEFT JOIN companies c ON c.id = j.company_id"
             " LEFT JOIN job_facts f ON f.job_id = j.id WHERE j.id = ANY(%s)",
             (list(job_ids),),

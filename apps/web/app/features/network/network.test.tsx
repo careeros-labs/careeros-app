@@ -100,7 +100,7 @@ describe("RTR ledger", () => {
     await logRtr();
 
     const notice = await screen.findByRole("alertdialog", {
-      name: "Another vendor holds this job",
+      name: "Maybe the same job",
     });
     expect(within(notice).getByRole("button", { name: "Keep Arjun Staffing" })).toBeTruthy();
     fireEvent.click(within(notice).getByRole("button", { name: "Log it anyway" }));
