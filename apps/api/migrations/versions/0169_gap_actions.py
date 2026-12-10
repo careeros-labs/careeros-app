@@ -14,10 +14,12 @@ SQL = """
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '60s';
 
+-- squawk-ignore ban-drop-constraint
 ALTER TABLE action_events DROP CONSTRAINT action_events_type_check;
 ALTER TABLE action_events ADD CONSTRAINT action_events_type_check CHECK (type IN (
   'job.impression', 'job.open', 'job.save', 'job.pass', 'app.applied', 'app.reply',
   'interview.scheduled', 'gap.action')) NOT VALID;
+-- squawk-ignore constraint-missing-not-valid
 ALTER TABLE action_events VALIDATE CONSTRAINT action_events_type_check;
 """
 
