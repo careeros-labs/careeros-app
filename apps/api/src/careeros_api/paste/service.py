@@ -55,6 +55,7 @@ async def paste(
         job_id = await jobs_repo.add_private_job(
             conn,
             who.workspace_id,
+            who.user_id,
             replace(found.job, posted_at=now),
             facts,
             raw,

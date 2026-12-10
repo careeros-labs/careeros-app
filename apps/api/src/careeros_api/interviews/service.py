@@ -62,7 +62,7 @@ async def add(
     _check(values)
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         owner = await application_owner(conn, who.workspace_id, application_id)
-        if owner is None:
+        if owner != who.user_id:  # another member's application: as if it were not there
             raise NotFoundError
         dek = await crypto.data_key(conn, kek, owner)
         where = (who.workspace_id, owner, uuid7())
@@ -74,11 +74,11 @@ async def add(
             "private_enc": _seal(dek, where, values),
         }
         if await repo.insert(conn, values):
-            row = await repo.get(conn, who.workspace_id, where[2])
+            row = await repo.get(conn, who.workspace_id, who.user_id, where[2])
             created = True
             await round_added(conn, who.workspace_id, application_id, where[2])
         else:
-            row = await repo.find_same(conn, who.workspace_id, values)
+            row = await repo.find_same(conn, who.workspace_id, who.user_id, values)
             created = False
         if row is None:
             raise RuntimeError("round vanished between insert and select")
@@ -89,7 +89,7 @@ async def add(
 
 async def get(pool: AsyncConnectionPool, kek: Kek, who: Principal, round_id: UUID) -> RoundOut:
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
-        row = await repo.get(conn, who.workspace_id, round_id)
+        row = await repo.get(conn, who.workspace_id, who.user_id, round_id)
         if row is None:
             raise NotFoundError
         found = await _opened(conn, kek, who.workspace_id, row)
@@ -102,9 +102,9 @@ async def for_application(
 ) -> RoundListOut:
     """Soonest first."""
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
-        if await application_owner(conn, who.workspace_id, application_id) is None:
+        if await application_owner(conn, who.workspace_id, application_id) != who.user_id:
             raise NotFoundError
-        rows = await repo.for_application(conn, who.workspace_id, application_id)
+        rows = await repo.for_application(conn, who.workspace_id, who.user_id, application_id)
         items = [await _opened(conn, kek, who.workspace_id, r) for r in rows]
         await _add_clashes(conn, who.workspace_id, items)
         return RoundListOut(items=items)
@@ -125,7 +125,7 @@ async def change(
     if "checklist" in wanted:
         wanted["checklist"] = list(dict.fromkeys(wanted["checklist"] or []))
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
-        row = await repo.get(conn, who.workspace_id, round_id, for_update=True)
+        row = await repo.get(conn, who.workspace_id, who.user_id, round_id, for_update=True)
         if row is None:
             raise NotFoundError
         if row["version"] != version:
@@ -136,12 +136,12 @@ async def change(
         dek = await crypto.data_key(conn, kek, row["user_id"])
         values["private_enc"] = _seal(dek, (who.workspace_id, row["user_id"], round_id), values)
         try:
-            await repo.update(conn, who.workspace_id, values)
+            await repo.update(conn, who.workspace_id, who.user_id, values)
         except UniqueViolation:
             raise RoundNotValidError(
                 "starts_at", "this application already has this round type at this time"
             ) from None
-        changed = await repo.get(conn, who.workspace_id, round_id)
+        changed = await repo.get(conn, who.workspace_id, who.user_id, round_id)
         if changed is None:
             raise RuntimeError("round vanished during its update")
         out = await _opened(conn, kek, who.workspace_id, changed)
@@ -155,7 +155,7 @@ async def mark_reviewed(
     """Moves a weak question to its next review day. Only when `step` is the review now due, so a
     double click counts once."""
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
-        row = await repo.get(conn, who.workspace_id, round_id, for_update=True)
+        row = await repo.get(conn, who.workspace_id, who.user_id, round_id, for_update=True)
         if row is None:
             raise NotFoundError
         out = await _opened(conn, kek, who.workspace_id, row)
@@ -168,8 +168,8 @@ async def mark_reviewed(
             values = out.model_dump()
             dek = await crypto.data_key(conn, kek, row["user_id"])
             values["private_enc"] = _seal(dek, (who.workspace_id, row["user_id"], round_id), values)
-            await repo.update(conn, who.workspace_id, values)
-            row = await repo.get(conn, who.workspace_id, round_id)
+            await repo.update(conn, who.workspace_id, who.user_id, values)
+            row = await repo.get(conn, who.workspace_id, who.user_id, round_id)
             if row is None:
                 raise RuntimeError("round vanished during its update")
             out = await _opened(conn, kek, who.workspace_id, row)
@@ -179,7 +179,7 @@ async def mark_reviewed(
 
 async def remove(pool: AsyncConnectionPool, who: Principal, round_id: UUID, version: int) -> None:
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
-        result = await repo.delete(conn, who.workspace_id, round_id, version)
+        result = await repo.delete(conn, who.workspace_id, who.user_id, round_id, version)
     if result == "missing":
         raise NotFoundError
     if result == "stale":
@@ -192,7 +192,7 @@ async def interviews(
     """Across all applications, each with its job: rounds not ended yet (soonest first), or
     ended ones (latest first)."""
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
-        rows = await repo.by_time(conn, who.workspace_id, upcoming, limit)
+        rows = await repo.by_time(conn, who.workspace_id, who.user_id, upcoming, limit)
         jobs = await jobs_of(conn, who.workspace_id, list({r["application_id"] for r in rows}))
         opened = [await _opened(conn, kek, who.workspace_id, row) for row in rows]
         await _add_clashes(conn, who.workspace_id, opened)
@@ -286,7 +286,7 @@ async def prep_plan(
     steps, ask_them = prep.plan(minutes, found.round_type, unproven)
     # CO-INT-05: the person's own debriefs, opened here in their own request, never cached.
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
-        rows = await repo.others_of_owner(conn, who.workspace_id, round_id)
+        rows = await repo.others_of_owner(conn, who.workspace_id, who.user_id, round_id)
         earlier = [await _opened(conn, kek, who.workspace_id, r) for r in rows]
         apps = list({found.application_id, *(r.application_id for r in earlier)})
         jobs = await jobs_of(conn, who.workspace_id, apps)
