@@ -64,11 +64,13 @@ import { makeDocument, tailorApi } from "./tailor";
 import { makeSavedSearch } from "./saved-searches";
 import { makeEvent, timelineApi } from "./timeline";
 import { makeToday, makeTodayApplication } from "./today";
+import { makePendingAction } from "./pending-actions";
 import { watchesApi } from "./watches";
 import {
   CONTRACT_JOB,
   JOB_RUBRIC,
   JOBS as TEST_JOBS,
+  LIKELY_FIRST_COPY,
   makeJob,
   rubricFor,
   searchPage,
@@ -252,6 +254,8 @@ const calls = callsApi(
 // Like saved jobs: only in this page's memory.
 let searches: SavedSearchOut[] = [];
 const watches = watchesApi();
+// One change an assistant asked for, waiting on Today.
+let pending = [makePendingAction()];
 const timeline = timelineApi();
 // Each export is "preparing" the first time it is checked and ready after that.
 const exportsChecked = new Map<string, number>();
@@ -442,6 +446,18 @@ export const worker = setupWorker(
     JOBS.push(job);
     return HttpResponse.json(toCard(withApplication(job)), { status: 201 });
   }),
+  http.get("/api/v1/pending-actions", () => HttpResponse.json({ items: pending })),
+  // shortcut: the mock only drops the card; nothing is saved or moved.
+  ...(["confirm", "reject"] as const).map((answer) =>
+    http.post(`/api/v1/pending-actions/:actionId/${answer}`, ({ params }) => {
+      const found = pending.find((p) => p.id === params.actionId);
+      if (!found)
+        return HttpResponse.json({ error: { code: "not_found", message: "" } }, { status: 404 });
+      pending = pending.filter((p) => p !== found);
+      const status = answer === "confirm" ? "confirmed" : "rejected";
+      return HttpResponse.json({ ...found, status, decided_at: new Date().toISOString() });
+    }),
+  ),
   http.get("/api/v1/watches", () => HttpResponse.json(watches.list())),
   http.post("/api/v1/watches", async ({ request }) => {
     const [watch, created] = watches.add((await request.json()) as WatchIn);
@@ -474,6 +490,8 @@ export const worker = setupWorker(
     const job = JOBS.find((j) => j.id === params.jobId);
     return HttpResponse.json(job ? rubricFor(job) : JOB_RUBRIC);
   }),
+  // Shown only for a job with other copies of its opening.
+  http.get("/api/v1/jobs/:jobId/likely-first-copy", () => HttpResponse.json(LIKELY_FIRST_COPY)),
   http.get("/api/v1/jobs/:jobId", ({ params }) => {
     const job = JOBS.find((j) => j.id === params.jobId);
     return job

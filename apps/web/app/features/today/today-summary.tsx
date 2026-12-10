@@ -1,4 +1,4 @@
-import { type TodayOut, useGetMe, useGetToday } from "@careeros/api-client";
+import { type TodayOut, useGetMe, useGetToday, useListPendingActions } from "@careeros/api-client";
 import { Link } from "react-router";
 
 import { useSetupStatus } from "../profile/setup-block";
@@ -15,11 +15,16 @@ function counted(n: number, shown: number, one: string, many: string, word: stri
 
 /**
  * Up to 3 facts and the one next step, all from the Today answer. Most urgent first; a zero count is left out.
- * It is empty only when nothing on the page asks for anything. setupDue: "Finish setting up" is showing.
+ * It is empty only when nothing on the page asks for anything. setupDue: "Finish setting up" is showing;
+ * waiting: how many changes an assistant asked for wait for the person's OK.
  */
 export function summarise(
   today: TodayOut,
-  { now = Date.now(), setupDue = false }: { now?: number; setupDue?: boolean } = {},
+  {
+    now = Date.now(),
+    setupDue = false,
+    waiting = 0,
+  }: { now?: number; setupDue?: boolean; waiting?: number } = {},
 ): { facts: Fact[]; next: string | null } {
   const c = today.counts;
   const legal = today.legal_reconfirm?.items.length ?? 0;
@@ -29,6 +34,11 @@ export function summarise(
   const all: (Fact | false)[] = [
     legal > 0 && {
       text: plural(legal, "answer to confirm is still true", "answers to confirm are still true"),
+      own: true,
+    },
+    // They are dropped after 24 hours, so they come before everything that can wait a day.
+    waiting > 0 && {
+      text: plural(waiting, "action waits for your OK", "actions wait for your OK"),
       own: true,
     },
     c.interviews_soon > 0 && {
@@ -100,6 +110,7 @@ export function summarise(
   const soon = round && Date.parse(round.starts_at) - now <= TWO_DAYS;
   let next: string | null = null;
   if (legal > 0) next = "Start by confirming your answers are still true.";
+  else if (waiting > 0) next = "Approve or reject what waits for your OK below.";
   else if (soon) next = `Get ready for ${roundName}'s interview.`;
   else if (followUp)
     next = `Start with ${followUp.company_name || followUp.job_title}: send the follow-up.`;
@@ -117,8 +128,9 @@ export function TodaySummary() {
   const flags = useGetMe().data?.flags;
   const today = useGetToday({ query: { enabled: flags !== undefined } });
   const setupDue = useSetupStatus().status === "ready";
+  const waiting = useListPendingActions().data?.items.length ?? 0;
   if (!today.data) return null;
-  const { facts, next } = summarise(today.data, { setupDue });
+  const { facts, next } = summarise(today.data, { setupDue, waiting });
   const empty = facts.length === 0;
   return (
     <section

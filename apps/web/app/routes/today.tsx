@@ -7,6 +7,7 @@ import {
   useWaitingStatus,
 } from "../features/applications/waiting-applications";
 import { TodayJobs, useTodayJobsStatus } from "../features/jobs/today-jobs";
+import { WaitingForOk, useWaitingForOkStatus } from "../features/pending-actions/waiting-for-ok";
 import { PlanSection } from "../features/plan/plan-section";
 import { LegalReconfirm, useLegalReconfirmStatus } from "../features/profile/legal-reconfirm";
 import { RunwayLine, useRunwayLine } from "../features/money/runway";
@@ -22,6 +23,7 @@ export default function Today() {
   const done = [
     useSetupStatus().status,
     useLegalReconfirmStatus(),
+    useWaitingForOkStatus(),
     useH1bGraceStatus(),
     useWaitingStatus(),
     useTodayJobsStatus(),
@@ -48,6 +50,7 @@ export default function Today() {
         <RunwayLine />
         <SetupBlock />
         <LegalReconfirm />
+        <WaitingForOk />
         <H1bGraceLine />
         <WaitingApplications />
         <TodayJobs />

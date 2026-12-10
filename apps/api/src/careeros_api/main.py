@@ -49,7 +49,9 @@ from careeros_api.offers.invoice_router import router as invoices_router
 from careeros_api.offers.router import contracts_router, offers_router, reminders_router
 from careeros_api.offers.router import router as rates_router
 from careeros_api.offers.timesheet_router import router as timesheets_router
+from careeros_api.openingorigin.router import router as opening_origin_router
 from careeros_api.paste.router import router as paste_router
+from careeros_api.pending_actions.router import router as pending_actions_router
 from careeros_api.plan.router import router as plan_router
 from careeros_api.platform import crypto, errors, legal_log
 from careeros_api.platform.db import make_pool
@@ -218,6 +220,7 @@ def create_app(
     app.include_router(briefs_router, responses=errors.COUNTED)
     app.include_router(signals_router, responses=errors.COUNTED)
     app.include_router(rubric_router, responses=errors.COUNTED)
+    app.include_router(opening_origin_router, responses=errors.COUNTED)
     app.include_router(career_paths_router, responses=errors.COUNTED)
     app.include_router(support_router, responses=errors.COUNTED)
     app.include_router(bridge_work_router, responses=errors.COUNTED)
@@ -225,6 +228,7 @@ def create_app(
     app.include_router(live_router, responses=errors.COUNTED)
     app.include_router(mcp_tokens_router, responses=errors.COUNTED)
     app.include_router(mcp_router)
+    app.include_router(pending_actions_router, responses=errors.COUNTED)
     app.add_middleware(SecurityHeaders, env=settings.env, web_dir=settings.web_dir)
     if settings.web_dir is not None:
         mount_web(app, settings.web_dir)

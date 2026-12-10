@@ -67,6 +67,16 @@ describe("summarise", () => {
     ]);
   });
 
+  it("says how many actions wait for an OK, right after legal answers", () => {
+    const today = makeToday({ follow_ups_due: [makeTodayApplication({ company_name: "Apex" })] });
+    const one = summarise(today, { now: NOW, waiting: 1 });
+    expect(one.facts.map((f) => f.text)).toEqual(["1 action waits for your OK", "1 follow-up due"]);
+    expect(one.next).toBe("Approve or reject what waits for your OK below.");
+    expect(summarise(makeToday(), { now: NOW, waiting: 2 }).facts).toEqual([
+      { text: "2 actions wait for your OK", own: true },
+    ]);
+  });
+
   it("is not empty while setup is unfinished", () => {
     expect(texts(makeToday(), true)).toEqual(["your setup is not finished"]);
   });

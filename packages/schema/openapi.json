@@ -10668,6 +10668,129 @@
         "title": "OpeningCopyOut",
         "type": "object"
       },
+      "OpeningOriginCopyOut": {
+        "properties": {
+          "arrived_at": {
+            "format": "date-time",
+            "title": "Arrived At",
+            "type": "string"
+          },
+          "job_id": {
+            "format": "uuid",
+            "title": "Job Id",
+            "type": "string"
+          },
+          "vendor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The vendor's name as its mail gave it",
+            "title": "Vendor"
+          }
+        },
+        "required": [
+          "job_id",
+          "vendor",
+          "arrived_at"
+        ],
+        "title": "OpeningOriginCopyOut",
+        "type": "object"
+      },
+      "OpeningOriginOut": {
+        "properties": {
+          "copies": {
+            "description": "Vendor copies of this opening compared; under 2: nothing shown",
+            "title": "Copies",
+            "type": "integer"
+          },
+          "highest_rates": {
+            "description": "The highest hourly rate seen per tax term and currency (W2 and C2C are never compared); not the client's bill rate, which is likely higher",
+            "items": {
+              "$ref": "#/components/schemas/OpeningOriginRateOut"
+            },
+            "title": "Highest Rates",
+            "type": "array"
+          },
+          "likely_first": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OpeningOriginCopyOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The copy likely closest to the client (a guess); null when the signals disagree, tie or are too weak"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "reasons": {
+            "description": "Plain reasons for the guess, e.g. \"arrived first\"",
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
+          }
+        },
+        "required": [
+          "copies",
+          "likely_first",
+          "reasons",
+          "highest_rates",
+          "note"
+        ],
+        "title": "OpeningOriginOut",
+        "type": "object"
+      },
+      "OpeningOriginRateOut": {
+        "description": "The highest hourly rate one vendor stated for this tax term. Never a client bill rate.",
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "tax_term": {
+            "enum": [
+              "w2",
+              "c2c",
+              "1099"
+            ],
+            "title": "Tax Term",
+            "type": "string"
+          },
+          "vendor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vendor"
+          }
+        },
+        "required": [
+          "tax_term",
+          "amount",
+          "currency",
+          "vendor"
+        ],
+        "title": "OpeningOriginRateOut",
+        "type": "object"
+      },
       "PassIn": {
         "additionalProperties": false,
         "properties": {
@@ -10925,6 +11048,104 @@
           "quote"
         ],
         "title": "PayOut",
+        "type": "object"
+      },
+      "PendingActionListOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PendingActionOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "PendingActionListOut",
+        "type": "object"
+      },
+      "PendingActionOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "description": "What it does, e.g. save_job; new kinds may be added",
+            "title": "Kind",
+            "type": "string"
+          },
+          "proposed_by": {
+            "description": "system, assistant, or assistant:/mcp:/agent:<id>",
+            "title": "Proposed By",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The proposer's own words: untrusted, show as a quote",
+            "title": "Reason"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "confirmed",
+              "rejected",
+              "expired",
+              "undone"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "summary": {
+            "description": "What will happen, in plain words, built by CareerOS",
+            "title": "Summary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "summary",
+          "proposed_by",
+          "reason",
+          "status",
+          "created_at",
+          "expires_at",
+          "decided_at"
+        ],
+        "title": "PendingActionOut",
         "type": "object"
       },
       "Period": {
@@ -30505,6 +30726,98 @@
         ]
       }
     },
+    "/api/v1/jobs/{job_id}/likely-first-copy": {
+      "get": {
+        "description": "Of the vendor copies of this job's opening, the one likely closest to the client (a guess\nfrom arrival time, the text other copies repeat and the highest rate per tax term), with plain\nreasons. Rules only, no AI; null when the signals disagree or are too weak.",
+        "operationId": "getLikelyFirstCopy",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpeningOriginOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Likely First Copy",
+        "tags": [
+          "jobs"
+        ]
+      }
+    },
     "/api/v1/jobs/{job_id}/pass": {
       "delete": {
         "description": "Undo a pass. 204 also when the job was not passed; 404 when you cannot see the job.",
@@ -36311,6 +36624,317 @@
         "summary": "Paste Job",
         "tags": [
           "jobs"
+        ]
+      }
+    },
+    "/api/v1/pending-actions": {
+      "get": {
+        "description": "Changes an assistant proposed that wait for your OK, newest first (at most 100). Each\nexpires 24 hours after it was proposed; expired ones are left out.",
+        "operationId": "listPendingActions",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PendingActionListOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "List Pending Actions",
+        "tags": [
+          "pending-actions"
+        ]
+      }
+    },
+    "/api/v1/pending-actions/{action_id}/confirm": {
+      "post": {
+        "description": "Do it, as if you had done it yourself (cookie + CSRF + Idempotency-Key). The same key again\ngives the same answer with Idempotent-Replayed: true; a key used for another action is 422\nidempotency_key_reused. 409 pending_action_decided (answered already), pending_action_expired\n(also a reminder day that has come), pending_action_invalid, pending_action_target_gone (the\njob or application is gone), or conflict (the application changed since it was proposed);\nthen nothing ran.",
+        "operationId": "confirmPendingAction",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "action_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Action Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PendingActionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Confirm Pending Action",
+        "tags": [
+          "pending-actions"
+        ]
+      }
+    },
+    "/api/v1/pending-actions/{action_id}/reject": {
+      "post": {
+        "description": "Say no (cookie + CSRF); nothing else changes. 409 when answered already or expired.",
+        "operationId": "rejectPendingAction",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "action_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Action Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PendingActionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Reject Pending Action",
+        "tags": [
+          "pending-actions"
         ]
       }
     },

@@ -48,6 +48,7 @@ from careeros_api.live import publish
 from careeros_api.mail import revoke_grant
 from careeros_api.mail.export import export_mail
 from careeros_api.offers.export import export_money
+from careeros_api.pending_actions import export_pending
 from careeros_api.plan import stored_plan
 from careeros_api.platform import crypto
 from careeros_api.platform.crypto import Kek
@@ -133,6 +134,7 @@ EXPORTED = {
     "journal_entries": "journal",
     "support_tickets": "support_tickets",
     "support_ticket_replies": "support_tickets",
+    "pending_actions": "pending_actions",
 }
 
 
@@ -257,6 +259,7 @@ async def build_export(pool: AsyncConnectionPool, kek: Kek, who: Principal, now:
         "events": await export_events(pool, who),
         "mail": await export_mail(pool, kek, who),
         "activity": await export_activity(pool, who),
+        "pending_actions": await export_pending(pool, who),
     }
     return json.dumps(data, ensure_ascii=False, indent=2, default=_plain).encode()
 

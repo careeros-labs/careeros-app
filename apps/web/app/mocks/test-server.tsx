@@ -67,6 +67,8 @@ export const server = setupServer(
   http.get("/api/v1/applications/views", () => HttpResponse.json([])),
   // Nothing watched, unless a test says otherwise.
   http.get("/api/v1/watches", () => HttpResponse.json({ items: [] })),
+  // Nothing waits for an OK, unless a test says otherwise.
+  http.get("/api/v1/pending-actions", () => HttpResponse.json({ items: [] })),
   // No referral asks, unless a test says otherwise.
   http.get("/api/v1/referrals", () => HttpResponse.json({ items: [] })),
   // No applications, unless a test says otherwise.
@@ -137,6 +139,10 @@ export const server = setupServer(
   // A posting that names nothing we know, unless a test says otherwise.
   http.get("/api/v1/jobs/:jobId/rubric", () =>
     HttpResponse.json({ role: null, priorities: [], note: "Rules only." }),
+  ),
+  // Fewer than two vendor copies to compare, unless a test says otherwise.
+  http.get("/api/v1/jobs/:jobId/likely-first-copy", () =>
+    HttpResponse.json({ copies: 0, likely_first: null, reasons: [], highest_rates: [], note: "" }),
   ),
   // No project briefs yet, unless a test says otherwise.
   http.get("/api/v1/projects/briefs", () => HttpResponse.json({ items: [] })),

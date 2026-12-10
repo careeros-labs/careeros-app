@@ -18,7 +18,15 @@ from psycopg_pool import AsyncConnectionPool
 from careeros_api.identity import Principal
 from careeros_api.platform.db import scoped_tx
 
-ActionType = Literal["job.save", "job.pass", "app.applied", "app.reply", "interview.scheduled"]
+ActionType = Literal[
+    "job.save",
+    "job.pass",
+    "app.applied",
+    "app.reply",
+    "interview.scheduled",
+    "pending.confirmed",
+    "pending.rejected",
+]
 
 # A search reloaded all day must not fill the log: impressions stop for the day after this many.
 IMPRESSIONS_PER_DAY = 2000

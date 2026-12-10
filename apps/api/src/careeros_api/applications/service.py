@@ -48,12 +48,18 @@ async def save_job(
 ) -> tuple[ApplicationOut, bool]:
     """Returns the application and whether it is new. Saving a job twice gives the same one."""
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
-        if not await repo.job_is_visible(conn, job_id):
-            raise NotFoundError
-        application_id, created = await repo.create(conn, who.workspace_id, who.user_id, job_id)
-        if created:
-            await activity.record(conn, "job.save", job_id=job_id, application_id=application_id)
+        application_id, created = await save_job_in(conn, who, job_id)
         return await _load(conn, who.workspace_id, application_id), created
+
+
+async def save_job_in(conn: AsyncConnection, who: Principal, job_id: UUID) -> tuple[UUID, bool]:
+    """save_job inside the caller's transaction: (application id, created)."""
+    if not await repo.job_is_visible(conn, job_id):
+        raise NotFoundError
+    application_id, created = await repo.create(conn, who.workspace_id, who.user_id, job_id)
+    if created:
+        await activity.record(conn, "job.save", job_id=job_id, application_id=application_id)
+    return application_id, created
 
 
 async def unsave(pool: AsyncConnectionPool, who: Principal, application_id: UUID) -> None:
@@ -93,14 +99,21 @@ async def move(
     pool: AsyncConnectionPool, who: Principal, application_id: UUID, version: int, stage: str
 ) -> ApplicationOut:
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
-        result = await repo.change_stage(conn, who.workspace_id, application_id, version, stage)
-        if result == "missing":
-            raise NotFoundError
-        if result == "stale":
-            raise ConflictError
-        if result == "changed" and stage == "applied":
-            await on_applied(conn, who.workspace_id, who.user_id, application_id)
+        await move_in(conn, who, application_id, version, stage)
         return await _load(conn, who.workspace_id, application_id)
+
+
+async def move_in(
+    conn: AsyncConnection, who: Principal, application_id: UUID, version: int, stage: str
+) -> None:
+    """move inside the caller's transaction."""
+    result = await repo.change_stage(conn, who.workspace_id, application_id, version, stage)
+    if result == "missing":
+        raise NotFoundError
+    if result == "stale":
+        raise ConflictError
+    if result == "changed" and stage == "applied":
+        await on_applied(conn, who.workspace_id, who.user_id, application_id)
 
 
 async def bulk_update(
@@ -356,43 +369,55 @@ async def add_event(
     """A note, a follow-up sent, a reply received or a snooze. Never moves the stage.
     Returns the row and whether it is new: a repeated Idempotency-Key gives the first row."""
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
-        owner = await repo.owner(conn, who.workspace_id, application_id)
-        if owner is None:
-            raise NotFoundError
-        event_id = uuid7()
-        sealed = None
-        if body.note:  # the person's own words: stored only sealed with the owner's data key
-            dek = await crypto.data_key(conn, kek, owner)
-            sealed = crypto.seal(dek, body.note.encode(), note_ad(who, owner, event_id))
-        row = await repo.add_event(
-            conn,
-            {
-                "id": event_id,
-                "workspace_id": who.workspace_id,
-                "application_id": application_id,
-                "type": body.type,
-                "note_enc": sealed,
-                "data": {"remind_on": body.remind_on.isoformat()} if body.remind_on else None,
-                "idempotency_key": key,
-            },
-        )
-        if row is not None:
-            if body.type == "reply_received":
-                await activity.record(conn, "app.reply", application_id=application_id)
-            return _event_out(row, body.note), True
-        # shortcut: keys are kept with their row for good, not 24 hours; fine for a timeline.
-        earlier = await repo.event_by_key(conn, who.workspace_id, key) if key else None
-        if earlier is None:
-            raise RuntimeError("timeline row with this key vanished")
-        same = earlier["application_id"] == application_id
-        out = _event_out(earlier, await _note(conn, kek, who, owner, earlier) if same else None)
-        if not same or (out.type, out.note, out.remind_on) != (
-            body.type,
-            body.note,
-            body.remind_on,
-        ):
-            raise IdempotencyKeyReusedError
-        return out, False
+        return await add_event_in(conn, kek, who, application_id, body, key)
+
+
+async def add_event_in(
+    conn: AsyncConnection,
+    kek: Kek,
+    who: Principal,
+    application_id: UUID,
+    body: EventIn,
+    key: UUID | None,
+) -> tuple[TimelineEventOut, bool]:
+    """add_event inside the caller's transaction."""
+    owner = await repo.owner(conn, who.workspace_id, application_id)
+    if owner is None:
+        raise NotFoundError
+    event_id = uuid7()
+    sealed = None
+    if body.note:  # the person's own words: stored only sealed with the owner's data key
+        dek = await crypto.data_key(conn, kek, owner)
+        sealed = crypto.seal(dek, body.note.encode(), note_ad(who, owner, event_id))
+    row = await repo.add_event(
+        conn,
+        {
+            "id": event_id,
+            "workspace_id": who.workspace_id,
+            "application_id": application_id,
+            "type": body.type,
+            "note_enc": sealed,
+            "data": {"remind_on": body.remind_on.isoformat()} if body.remind_on else None,
+            "idempotency_key": key,
+        },
+    )
+    if row is not None:
+        if body.type == "reply_received":
+            await activity.record(conn, "app.reply", application_id=application_id)
+        return _event_out(row, body.note), True
+    # shortcut: keys are kept with their row for good, not 24 hours; fine for a timeline.
+    earlier = await repo.event_by_key(conn, who.workspace_id, key) if key else None
+    if earlier is None:
+        raise RuntimeError("timeline row with this key vanished")
+    same = earlier["application_id"] == application_id
+    out = _event_out(earlier, await _note(conn, kek, who, owner, earlier) if same else None)
+    if not same or (out.type, out.note, out.remind_on) != (
+        body.type,
+        body.note,
+        body.remind_on,
+    ):
+        raise IdempotencyKeyReusedError
+    return out, False
 
 
 async def mark_applied(

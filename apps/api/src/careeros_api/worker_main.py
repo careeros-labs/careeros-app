@@ -125,7 +125,8 @@ async def run_scheduler() -> None:
                     await award_reading.enqueue_due(ingest_pool, queue_pool)
                     await alerts.enqueue_due_digests(app_pool, queue_pool)
                     await account_tasks.enqueue_due(queue_pool)
-                    await mail_sync.forget_old(queue_pool)
+                    # Kept job mail stays until the person deletes it (owner rule 9 Dec): no 90-day
+                    # delete. #100's per-person keep time calls mail_sync.forget_old again.
                     await mail_sync.enqueue_due_syncs(queue_pool, settings.mail_sync_minutes)
                     async with queue_pool.connection() as conn:
                         await queue.sweep(conn)
