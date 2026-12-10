@@ -196,6 +196,19 @@ async def list_resumes(conn: AsyncConnection, workspace_id: UUID) -> list[dict[s
         return await cur.fetchall()
 
 
+async def own_resumes(
+    conn: AsyncConnection, workspace_id: UUID, user_id: UUID
+) -> list[dict[str, Any]]:
+    """The person's own uploads with their files, oldest first; never a workspace mate's."""
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(
+            "SELECT id, filename, content_type, body, body_enc, text, text_enc FROM resumes"
+            " WHERE workspace_id = %s AND user_id = %s ORDER BY created_at, id",
+            (workspace_id, user_id),
+        )
+        return await cur.fetchall()
+
+
 async def resume_text(
     conn: AsyncConnection, workspace_id: UUID, resume_id: UUID
 ) -> tuple[UUID, str | None, bytes | None] | None:

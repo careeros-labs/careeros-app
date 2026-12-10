@@ -11,7 +11,7 @@ from careeros_api.identity import (
     signed_in_write_or_token,
 )
 from careeros_api.platform.errors import ErrorOut, PayloadTooLargeError
-from careeros_api.profile import service
+from careeros_api.profile import honesty, service
 from careeros_api.profile.resume_text import MAX_UPLOAD
 from careeros_api.profile.schemas import (
     AnswerIn,
@@ -26,6 +26,7 @@ from careeros_api.profile.schemas import (
     ProfileOut,
     ResumeLinesOut,
     ResumeOut,
+    ResumeWarning,
 )
 
 router = APIRouter(
@@ -172,6 +173,13 @@ async def upload_resume(
 @router.get("/resumes", operation_id="listResumes")
 async def list_resumes(request: Request, who: Reader) -> list[ResumeOut]:
     return await service.list_resumes(request.app.state.pool, who)
+
+
+@router.get("/resumes/warnings", operation_id="listResumeWarnings")
+async def list_resume_warnings(request: Request, who: Reader) -> list[ResumeWarning]:
+    """Hidden text in an upload, and dates that differ between the person's own files. Only
+    warnings: nothing is changed or blocked."""
+    return await honesty.resume_warnings(request.app.state.pool, request.app.state.kek, who)
 
 
 @router.get("/resumes/{resume_id}/lines", operation_id="getResumeLines")
