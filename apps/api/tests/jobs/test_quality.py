@@ -2,7 +2,6 @@
 Fictional texts only (fixtures/scam_texts.json, ported from the old app's tests)."""
 
 import json
-import time
 from pathlib import Path
 from typing import Any
 
@@ -12,6 +11,7 @@ from careeros_api.jobs.facts import to_facts
 from careeros_api.jobs.quality import FREE_MAIL, quality_flags
 from careeros_api.jobs.schemas import RawJob
 from careeros_api.jobs.service import _quality_flags
+from tests.support.timing import best_cpu_seconds
 
 # A made-up free-mail domain, so no test names a real mailbox.
 FREE_MAIL_FOR_TESTS = FREE_MAIL | {"freemail.example"}
@@ -211,10 +211,10 @@ HOSTILE = [
 
 @pytest.mark.parametrize("text", HOSTILE, ids=lambda t: repr(t[:16]))
 def test_long_hostile_text_is_read_in_well_under_a_second(text: str) -> None:
-    # CPU time, not wall time: a busy machine must not fail this; slow backtracking still does.
-    started = time.process_time()
-    quality_flags(text, text[:5000], sender_email="hr@freemail.example", company=text[:5000])
-    assert time.process_time() - started < 0.5
+    def read() -> None:
+        quality_flags(text, text[:5000], sender_email="hr@freemail.example", company=text[:5000])
+
+    assert best_cpu_seconds(read) < 0.5
 
 
 def _high(posting: dict[str, Any]) -> bool:

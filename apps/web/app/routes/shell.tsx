@@ -7,6 +7,7 @@ import { PhoneTabBar, Sidebar } from "../shell/nav";
 import { CommandPalette } from "../shell/command-palette";
 import { createShortcuts } from "../shell/shortcuts";
 import { toggleSidebar } from "../shell/sidebar-state";
+import { ShellClock } from "../shell/shell-clock";
 import { TopBar } from "../shell/top-bar";
 
 export default function Shell() {
@@ -39,6 +40,7 @@ export default function Shell() {
         </Sidebar>
         <div className="flex min-w-0 flex-1 flex-col">
           <TopBar onSearch={() => palette.current?.showModal()} />
+          <ShellClock />
           {/* The bottom padding keeps the last line above the phone tab bar. */}
           <main
             id="main"

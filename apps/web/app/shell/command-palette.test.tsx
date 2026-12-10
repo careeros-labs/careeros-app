@@ -46,6 +46,16 @@ describe("CommandPalette", () => {
     expect(palette.current?.open).toBe(false);
   });
 
+  it("lists Saved searches and Autopilot as pages under their place, after the places", () => {
+    open();
+    const labels = screen.getAllByRole("option").map((o) => o.textContent);
+    expect(labels.slice(-2)).toEqual([
+      "Saved searches, page in Jobs",
+      "Autopilot, page in Settings",
+    ]);
+    expect(labels.indexOf("Settings")).toBeLessThan(labels.indexOf("Saved searches, page in Jobs"));
+  });
+
   it("searches jobs for the typed text", () => {
     const input = open();
     fireEvent.change(input, { target: { value: "python dev" } });

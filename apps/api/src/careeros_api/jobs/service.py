@@ -1,5 +1,6 @@
 """Job search and job detail for a signed-in user."""
 
+from collections.abc import Collection
 from dataclasses import replace
 from datetime import UTC, datetime
 from typing import Any, Literal, get_args
@@ -7,7 +8,7 @@ from uuid import UUID
 
 from psycopg_pool import AsyncConnectionPool
 
-from careeros_api import activity
+from careeros_api import activity, sponsors
 from careeros_api.applications import MyApplication, my_applications
 from careeros_api.apply_source import service as apply_source
 from careeros_api.identity import Principal, jobs_visit_since, visit_jobs
@@ -48,6 +49,7 @@ from careeros_api.jobs.schemas import (
     QualityFlagOut,
     RequisitionOut,
     SourceOut,
+    SponsorHistoryOut,
     Sponsorship,
     SponsorshipFact,
     TaxTerm,
@@ -135,6 +137,7 @@ async def get(pool: AsyncConnectionPool, kek: Kek, who: Principal, job_id: UUID)
         at_source = await apply_source.find(conn, row) if row else None
         prefs = await default_preferences(conn, kek, who.workspace_id)
         copies = await repo.same_opening(conn, who.workspace_id, job_id, SAME_OPENING_CAP)
+        sponsor = await sponsors.history(conn, row["company_name"]) if row else None
     if row is None:
         raise NotFoundError
     card = job_card(row, mine.get(job_id), prefs)
@@ -153,6 +156,7 @@ async def get(pool: AsyncConnectionPool, kek: Kek, who: Principal, job_id: UUID)
             )
         ),
         same_opening=[_opening_copy(c) for c in copies],
+        sponsor_history=SponsorHistoryOut.model_validate(sponsor) if sponsor else None,
     )
 
 
@@ -164,7 +168,7 @@ def _opening_copy(row: dict[str, Any]) -> OpeningCopyOut:
         source_kind=row["source_kind"],
         poster=row["poster"],
         pay=_pay(facts.get("pay")),
-        tax_terms=_list_fact(facts.get("tax_terms"), TaxTerm).get("value", []),
+        tax_terms=_list_fact(facts.get("tax_terms"), get_args(TaxTerm)).get("value", []),
         first_seen_at=row["first_seen_at"],
     )
 
@@ -268,8 +272,10 @@ def job_card(
         locations=places if isinstance(places, list) else [],
         workplace=_allowed(_value(facts.get("workplace")), Workplace),
         workplace_quote=_fact(facts.get("workplace")).get("quote"),
-        employment_type=EmploymentFact(**_list_fact(facts.get("employment_type"), EmploymentType)),
-        tax_terms=TaxTermsFact(**_list_fact(facts.get("tax_terms"), None)),
+        employment_type=EmploymentFact(
+            **_list_fact(facts.get("employment_type"), get_args(EmploymentType))
+        ),
+        tax_terms=TaxTermsFact(**_list_fact(facts.get("tax_terms"), get_args(TaxTerm))),
         level=LevelFact(**_one_of(facts.get("level"), Level)),
         pay=_pay(facts.get("pay")),
         end_client=TextFact(**_fact(facts.get("end_client"))),
@@ -306,6 +312,9 @@ def job_card(
     # the user can't see.
     shown = card.model_dump(mode="json")
     shown["work_authorization"] = _work_authorization(facts).model_dump(mode="json")
+    # Fit also reads no_w2, which the API does not send: a new value in a response enum would
+    # break clients that switch on it.
+    shown["tax_terms"] = _list_fact(facts.get("tax_terms"), (*get_args(TaxTerm), "no_w2"))
     result = score(prefs, card.title, row.get("raw_text") or "", shown)
     card.fit = FitOut(
         score=result.score,
@@ -335,12 +344,12 @@ def _fact(stored: Any) -> dict[str, Any]:
     }
 
 
-def _list_fact(stored: Any, allowed: Any) -> dict[str, Any]:
+def _list_fact(stored: Any, allowed: Collection[str]) -> dict[str, Any]:
     fact = _fact(stored)
     if not fact:
         return {}
     values = fact["value"] if isinstance(fact["value"], list) else [fact["value"]]
-    known = [v for v in values if allowed is None or v in get_args(allowed)]
+    known = [v for v in values if v in allowed]
     return {**fact, "value": known} if known else {}
 
 

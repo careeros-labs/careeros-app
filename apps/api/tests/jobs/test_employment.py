@@ -2,7 +2,6 @@
 statements, several types when the posting offers several, unknown when unclear."""
 
 import json
-import time
 from pathlib import Path
 from typing import Any
 
@@ -11,6 +10,7 @@ import pytest
 from careeros_api.jobs.employment import employment_type
 from careeros_api.jobs.facts import to_facts
 from careeros_api.jobs.schemas import RawJob
+from tests.support.timing import best_cpu_seconds
 
 
 def job(title: str, text: str, employment: str | None = None) -> RawJob:
@@ -149,7 +149,4 @@ HOSTILE = [
 
 @pytest.mark.parametrize("text", HOSTILE, ids=lambda t: repr(t[:16]))
 def test_co_ing_11_hostile_text_is_read_quickly(text: str) -> None:
-    # CPU time, not wall time: a busy machine must not fail this; slow backtracking still does.
-    started = time.process_time()
-    employment_type(text[:300], text, None)
-    assert time.process_time() - started < 0.5
+    assert best_cpu_seconds(lambda: employment_type(text[:300], text, None)) < 0.5

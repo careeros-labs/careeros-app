@@ -77,6 +77,7 @@ export const server = setupServer(
   http.get("/api/v1/saved-searches", () => HttpResponse.json([])),
   // No warnings about the resumes, unless a test says otherwise.
   http.get("/api/v1/resumes/warnings", () => HttpResponse.json([])),
+  http.get("/api/v1/resumes/date-checks", () => HttpResponse.json({ items: [], more: 0 })),
   // No contract details read from a resume, unless a test says otherwise.
   http.get("/api/v1/resumes/:id/engagements", () => HttpResponse.json({ items: [] })),
   // No proof kept, unless a test says otherwise.
@@ -189,6 +190,15 @@ export const server = setupServer(
   // Nothing to widen, unless a test says otherwise.
   http.get("/api/v1/insights/what-if", () =>
     HttpResponse.json({ days: 7, matches: 0, changes: [] }),
+  ),
+  // No dates saved (no clocks), unless a test says otherwise.
+  http.get("/api/v1/me/status", () =>
+    HttpResponse.json({
+      checked: "2026-12-01",
+      clocks: [],
+      note: "",
+      rules_may_have_changed: false,
+    }),
   ),
   // No contracts, so Today shows no runway line, unless a test says otherwise.
   http.get("/api/v1/contracts", () => HttpResponse.json({ items: [], next_cursor: null })),

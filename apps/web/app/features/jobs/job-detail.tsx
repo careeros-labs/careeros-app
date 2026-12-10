@@ -30,6 +30,7 @@ import { SaveButton } from "./save-button";
 import { Skeleton } from "./skeleton";
 import { TailorSection } from "./tailor-section";
 import { Glance, Honesty, StillUnknown } from "./job-glance";
+import { SponsorHistory } from "./sponsor-history";
 import { WorkAuthorization } from "./work-authorization";
 
 const TAX_TERM_WORDS: Record<TaxTerm, GlossaryWord> = {
@@ -185,6 +186,7 @@ export function JobDetail({ jobId, listHref, focusRef }: JobDetailProps) {
       <SameOpening job={job} now={now} />
       <WorkAuthorization facts={job.work_authorization} />
       <StillUnknown job={job} />
+      <SponsorHistory history={job.sponsor_history} />
       <section aria-labelledby="job-description">
         <h3 id="job-description" className="mb-2 font-semibold">
           Description
