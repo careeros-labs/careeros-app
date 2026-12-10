@@ -227,7 +227,21 @@ describe("Today", () => {
       await screen.findByText(/Gmail is connected; no job mail has been kept yet/),
     ).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Connect Gmail" })).toBeNull();
-    expect(screen.getByRole("link", { name: "import your applications" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Import your applications" })).toBeTruthy();
+  });
+
+  it("says nothing about mail while the mail status fails, and starts each sentence with a capital", async () => {
+    api({ kept: [] });
+    server.use(
+      http.get("/api/v1/mail/status", () =>
+        HttpResponse.json({ error: { code: "x", message: "" } }, { status: 500 }),
+      ),
+    );
+    open();
+
+    expect(await screen.findByText(/Nothing to show yet/)).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Connect Gmail" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Import your applications" })).toBeTruthy();
   });
 
   it("keeps the page when Today fails: each block says so and can try again", async () => {

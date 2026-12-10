@@ -26,7 +26,8 @@ export default function Today() {
   // "Done" is only true when there was something to do. No applications and no kept mail means
   // CareerOS has seen nothing yet.
   const counts = useGetDataCounts();
-  const mailConnected = useGetMailStatus().data?.connected === true;
+  // undefined until the status has loaded: then nothing is said about mail.
+  const mailConnected = useGetMailStatus().data?.connected;
   const seenNothing =
     counts.isSuccess &&
     !counts.data.items.some((c) => c.key === "applications" || c.key === "mail_messages");
@@ -43,9 +44,8 @@ export default function Today() {
           <p className="text-h1 font-semibold">
             Nothing to show yet.
             <span className="mt-1 block text-body font-normal text-muted">
-              {mailConnected ? (
-                "Gmail is connected; no job mail has been kept yet. "
-              ) : (
+              {mailConnected === true && "Gmail is connected; no job mail has been kept yet. "}
+              {mailConnected === false && (
                 <>
                   No mail, applications or saved jobs are here yet.{" "}
                   <Link to="/settings" className="underline">
@@ -55,7 +55,7 @@ export default function Today() {
                 </>
               )}
               <Link to="/applications/import" className="underline">
-                import your applications
+                {mailConnected === false ? "import" : "Import"} your applications
               </Link>{" "}
               to start.
             </span>
