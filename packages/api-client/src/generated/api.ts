@@ -926,7 +926,7 @@ export interface TaxTermsFact {
   confidence?: number | null;
   quote?: string | null;
   source?: TaxTermsFactSource;
-  value?: ('w2' | 'c2c' | '1099' | 'w2_only' | 'no_c2c' | 'no_w2' | 'corp_to_corp_ok')[] | null;
+  value?: ('w2' | 'c2c' | '1099' | 'w2_only' | 'no_c2c' | 'corp_to_corp_ok')[] | null;
 }
 
 export type JobCardWorkplace = typeof JobCardWorkplace[keyof typeof JobCardWorkplace] | null;
@@ -2522,7 +2522,6 @@ export const OpeningCopyOutTaxTermsItem = {
   NUMBER_1099: '1099',
   w2_only: 'w2_only',
   no_c2c: 'no_c2c',
-  no_w2: 'no_w2',
   corp_to_corp_ok: 'corp_to_corp_ok',
 } as const;
 
@@ -3504,7 +3503,6 @@ export const PreferencesInputTaxTermsItem = {
   NUMBER_1099: '1099',
   w2_only: 'w2_only',
   no_c2c: 'no_c2c',
-  no_w2: 'no_w2',
   corp_to_corp_ok: 'corp_to_corp_ok',
 } as const;
 
@@ -3643,7 +3641,6 @@ export const PreferencesOutputTaxTermsItem = {
   NUMBER_1099: '1099',
   w2_only: 'w2_only',
   no_c2c: 'no_c2c',
-  no_w2: 'no_w2',
   corp_to_corp_ok: 'corp_to_corp_ok',
 } as const;
 
@@ -4451,7 +4448,6 @@ export const SearchFiltersTaxTermsItem = {
   NUMBER_1099: '1099',
   w2_only: 'w2_only',
   no_c2c: 'no_c2c',
-  no_w2: 'no_w2',
   corp_to_corp_ok: 'corp_to_corp_ok',
 } as const;
 
@@ -5483,7 +5479,7 @@ export type SearchJobsParams = {
   location?: string | null;
   workplace?: ('remote' | 'hybrid' | 'onsite')[] | null;
   employment_type?: ('full_time' | 'part_time' | 'contract' | 'contract_to_hire' | 'temporary' | 'internship')[] | null;
-  tax_terms?: ('w2' | 'c2c' | '1099' | 'w2_only' | 'no_c2c' | 'no_w2' | 'corp_to_corp_ok')[] | null;
+  tax_terms?: ('w2' | 'c2c' | '1099' | 'w2_only' | 'no_c2c' | 'corp_to_corp_ok')[] | null;
   level?: ('internship' | 'entry_level' | 'junior' | 'mid_level' | 'senior' | 'staff' | 'principal' | 'lead' | 'architect' | 'manager' | 'director' | 'executive')[] | null;
   /** days */
   posted_within?: PostedWithin | null;

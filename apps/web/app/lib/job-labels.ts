@@ -21,7 +21,6 @@ export const TAX_TERM_LABELS: Record<TaxTerm, string> = {
   "1099": "1099",
   w2_only: "W2 only",
   no_c2c: "No C2C",
-  no_w2: "No W2",
   corp_to_corp_ok: "C2C ok",
 };
 

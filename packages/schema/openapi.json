@@ -9229,7 +9229,6 @@
                 "1099",
                 "w2_only",
                 "no_c2c",
-                "no_w2",
                 "corp_to_corp_ok"
               ],
               "type": "string"
@@ -9733,7 +9732,6 @@
                 "1099",
                 "w2_only",
                 "no_c2c",
-                "no_w2",
                 "corp_to_corp_ok"
               ],
               "type": "string"
@@ -9899,7 +9897,6 @@
                 "1099",
                 "w2_only",
                 "no_c2c",
-                "no_w2",
                 "corp_to_corp_ok"
               ],
               "type": "string"
@@ -13008,7 +13005,6 @@
                 "1099",
                 "w2_only",
                 "no_c2c",
-                "no_w2",
                 "corp_to_corp_ok"
               ],
               "type": "string"
@@ -14190,7 +14186,6 @@
                     "1099",
                     "w2_only",
                     "no_c2c",
-                    "no_w2",
                     "corp_to_corp_ok"
                   ],
                   "type": "string"
@@ -23696,7 +23691,6 @@
                       "1099",
                       "w2_only",
                       "no_c2c",
-                      "no_w2",
                       "corp_to_corp_ok"
                     ],
                     "type": "string"

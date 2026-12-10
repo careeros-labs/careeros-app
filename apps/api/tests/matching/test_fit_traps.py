@@ -11,7 +11,7 @@ from typing import Any
 import pytest
 
 from careeros_api.jobs.schemas import FitOut
-from tests.matching.fit_accuracy import fit_for
+from tests.matching.fit_accuracy import card_for, fit_for
 
 TRAP_FILE = Path(__file__).parent / "fit_traps.json"
 TRAPS: list[dict[str, Any]] = json.loads(TRAP_FILE.read_text())["pairs"]
@@ -45,3 +45,12 @@ def test_co_fit_01_a_near_miss_is_not_capped(pair: dict[str, Any]) -> None:
     fit = fit_for(pair)
     assert capped(fit) == []
     assert fit.label != "low", (fit.score, [(r.fact, r.status, r.text) for r in fit.reasons])
+
+
+def test_co_fit_01_no_w2_caps_inside_fit_but_never_reaches_the_api() -> None:
+    """A new value in a response enum would break clients, so the card leaves it out."""
+    pair = next(pair for pair in TRAPS if pair["id"] == "trap-18")
+    card = card_for(pair)
+    assert card.tax_terms.value in (None, [])
+    assert card.fit is not None
+    assert card.fit.label == "low"
