@@ -27,7 +27,14 @@ from careeros_api.platform.errors import ConflictError, NotFoundError
 from careeros_api.platform.pagination import read_cursor, write_cursor
 from careeros_api.profile.resume_text import without_controls
 from careeros_api.profile.schemas import Preferences
-from careeros_api.profile.service import confirmed_clients, default_preferences, fill_snapshot
+from careeros_api.profile.service import (
+    confirmed_clients,
+    default_preferences,
+    export_engagements,
+    fill_snapshot,
+)
+from careeros_api.roles.rubric import resume_tools, with_resume_tools
+from careeros_api.roles.schemas import JobPriority
 from careeros_api.tailor import consultant, repo, service
 from careeros_api.tailor.keyword_check import check, skills_of
 from careeros_api.tailor.parser_view import read_back
@@ -112,9 +119,14 @@ async def keyword_check(
     own = [s for s in prefs.get("skills") or [] if isinstance(s, str)]
     mine = skill_names(own, bank.items)
     text, company = row["raw_text"] or "", row["company_name"]
+    entries = await export_engagements(pool, kek, who)
+
+    # The rubric's own steps, so a tool on a confirmed resume entry is "mentioned" on both panels.
+    def found() -> list[JobPriority]:
+        return with_resume_tools(skills_of(text, company, mine, bank.items), resume_tools(entries))
+
     # Pure CPU: off the event loop, so other requests keep moving.
-    found = await anyio.to_thread.run_sync(skills_of, text, company, mine, bank.items)
-    return check([line.text for line in document.lines], found)
+    return check([line.text for line in document.lines], await anyio.to_thread.run_sync(found))
 
 
 async def parser_view(

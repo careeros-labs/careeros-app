@@ -155,3 +155,24 @@ async def test_co_ats_02_the_keyword_check_and_the_job_rubric_agree_on_proof(
     both = ours.keys() & theirs.keys()
     assert both, (ours, theirs)
     assert {n: ours[n] for n in both} == {n: theirs[n] for n in both}
+
+
+async def test_co_ats_02_a_tool_named_on_your_resume_is_mentioned_on_both_panels(
+    pools: Pools, world: World
+) -> None:
+    # CO-PARSE-05: an "Environment:" tool on a confirmed resume entry is "mentioned" in the rubric,
+    # so the keyword check must say the same, not "no proof".
+    from tests.profile.test_engagement_confirm import confirm, upload
+
+    with signed_in_client("ravi@example.com", **KEY) as client:
+        resume_id = upload(client)
+        mine = {"employer_of_record": "Ravi Tech LLC", "environment_tools": ["Airflow"]}
+        assert confirm(client, resume_id, 4, mine).status_code == 200
+        s = await job(client, pools, "Example Health")
+        document = await draft(client, pools, s)
+        checked = client.post(f"/api/v1/documents/{document['id']}/keyword-check").json()
+        rubric = client.get(f"/api/v1/jobs/{s.job_id}/rubric").json()
+    ours = {i["name"]: i["proof"] for i in checked["items"]}
+    theirs = {p["name"]: p["proof"] for p in rubric["priorities"] if p["kind"] == "skill"}
+    assert theirs.get("Airflow") == "mentioned", theirs
+    assert ours.get("Airflow") == "mentioned", ours
