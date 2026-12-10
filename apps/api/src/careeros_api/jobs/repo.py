@@ -308,6 +308,7 @@ async def expire_missing(
 _CARD_COLUMNS = """
 j.id, j.title, j.status, j.url, j.apply_url, j.source, j.posted_at, j.first_seen_at,
 c.id AS company_id, c.name AS company_name, coalesce(f.facts, '{}'::jsonb) AS facts, j.raw_text,
+j.description_words,
 r.id AS requisition_id, r.first_seen_at AS requisition_first_seen_at, r.repost_count,
 (SELECT count(*) FROM jobs o WHERE o.requisition_id = r.id AND o.status = 'active') AS copies,
 p.reason AS passed_reason, p.note AS passed_note, p.passed_at,
@@ -483,7 +484,6 @@ def _quality_sql() -> sql.Composable:
     tests/jobs/test_quality_sort.py checks it equals quality_score() on many generated jobs."""
     pay = sql.SQL("s.facts->'pay'->'value'")
     places = sql.SQL("s.facts->'location'->'value'")
-    text = sql.SQL("coalesce(s.raw_text, '')")
     # Python's truth test on a stored amount: null, "", 0, false, [] and {} are no amount.
     some = sql.SQL(
         "coalesce({}->{} NOT IN ('null', to_jsonb(''::text), '0', 'false', jsonb_build_array(),"
@@ -502,11 +502,6 @@ def _quality_sql() -> sql.Composable:
         "pay_min": some.format(pay, sql.Literal("min")),
         "pay_max": some.format(pay, sql.Literal("max")),
         "places": places,
-        # str.split(): runs of white space, none at the ends.
-        "words": sql.SQL(
-            r"CASE WHEN {text} ~ '^\s*$' THEN 0 ELSE array_length(regexp_split_to_array("
-            r"regexp_replace({text}, '^\s+|\s+$', '', 'g'), '\s+'), 1) END"
-        ).format(text=text),
     }
     return sql.SQL(
         "greatest(0, 100"
@@ -528,7 +523,7 @@ def _quality_sql() -> sql.Composable:
         " + CASE WHEN s.company_id IS NOT NULL"
         " AND s.facts->'poster_kind'->>'value' = ANY({middle}) THEN {middle_poster} ELSE 0 END"
         " + CASE WHEN s.requisition_id IS NOT NULL AND s.copies >= {many} THEN {copies} ELSE 0 END"
-        " + CASE WHEN {words} < {short_words} THEN {short} ELSE 0 END)"
+        " + CASE WHEN s.description_words < {short_words} THEN {short} ELSE 0 END)"
     ).format(
         **parts,
         very_old_days=w.VERY_OLD_DAYS,

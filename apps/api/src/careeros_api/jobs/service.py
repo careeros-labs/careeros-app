@@ -267,7 +267,11 @@ def job_card(
         else None,
         from_mail=FromMailOut.model_validate(row["from_mail"]) if row.get("from_mail") else None,
     )
-    card.quality = quality_score(card, row.get("raw_text") or "", datetime.now(UTC))
+    # Rows built without the card columns count the words here, the same way (test_quality_sort).
+    words = row.get("description_words")
+    if words is None:
+        words = len((row.get("raw_text") or "").split())
+    card.quality = quality_score(card, words, datetime.now(UTC))
     if prefs is None:
         return card
     # Fit reads the same facts the card and the job detail show, so a reason never cites something

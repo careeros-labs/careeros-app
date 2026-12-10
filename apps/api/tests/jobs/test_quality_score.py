@@ -21,7 +21,7 @@ from tests.support.client import signed_in_client
 from tests.support.jobs import seed
 
 NOW = datetime(2027, 3, 1, 12, tzinfo=UTC)
-WORDS = " ".join(["word"] * 120)
+WORDS = 120
 
 
 def flag(code: str, level: str) -> QualityFlagOut:
@@ -77,7 +77,7 @@ def test_co_ing_06_every_bad_fact_costs_points_and_the_score_stays_at_least_0() 
         locations=[],
         company=CompanyOut.model_construct(kind="staffing_agency"),
     )
-    result = quality_score(old, "Great job. Apply now.", NOW)
+    result = quality_score(old, 4, NOW)
     assert result.score == 0
     assert parts(result) == [
         ("days_open", -20, "Open 75 days"),
