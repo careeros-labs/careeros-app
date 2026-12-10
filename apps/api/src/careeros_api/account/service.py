@@ -24,6 +24,7 @@ from careeros_api.applications import list_applications, timeline
 from careeros_api.autopilot import get_settings as autopilot_settings
 from careeros_api.autopilot import list_runs as autopilot_runs
 from careeros_api.channels.service import export_plans
+from careeros_api.events.service import export_events
 from careeros_api.evidence.case_studies import export_case_studies
 from careeros_api.evidence.service import export_evidence
 from careeros_api.followups import get_waits
@@ -83,6 +84,7 @@ EXPORTED = {
     "evidence": "evidence",
     "case_studies": "case_studies",
     "project_briefs": "project_briefs",
+    "events": "events",
     "mail_accounts": "mail.mailbox",
     "mail_messages": "mail.messages",
     "mail_job_sources": "mail.job_sources",
@@ -200,6 +202,7 @@ async def build_export(pool: AsyncConnectionPool, kek: Kek, who: Principal, now:
         "evidence": await export_evidence(pool, kek, who),
         "case_studies": await export_case_studies(pool, kek, who),
         "project_briefs": await export_briefs(pool, who),
+        "events": await export_events(pool, who),
         "mail": await export_mail(pool, kek, who),
     }
     return json.dumps(data, ensure_ascii=False, indent=2, default=_plain).encode()
