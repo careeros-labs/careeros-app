@@ -301,3 +301,12 @@ export function rubricFor(job: JobDetail): JobRubricOut {
   );
   return { ...JOB_RUBRIC, priorities };
 }
+
+/** The rule fields every "open to you" answer carries (CO-LEGAL-03). */
+export const OPEN_TO_YOU_RULE = {
+  rule: "USCIS: Green card holder rights (uscis.gov)",
+  rule_link:
+    "https://www.uscis.gov/green-card/after-we-grant-your-green-card/rights-and-responsibilities-of-a-green-card-holder-permanent-resident",
+  as_of: "2026-12-07",
+  note: "Based on what you told us. Not legal advice: ask your DSO or an immigration lawyer.",
+};

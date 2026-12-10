@@ -2,7 +2,7 @@ import { fireEvent, screen, within } from "@testing-library/react";
 import { HttpResponse, type JsonBodyType, delay, http } from "msw";
 import { describe, expect, it } from "vitest";
 
-import { JOBS, makeJob } from "../../mocks/jobs";
+import { JOBS, makeJob, OPEN_TO_YOU_RULE } from "../../mocks/jobs";
 import { RATE_CONVERSION } from "../../mocks/network";
 import { openJobs, server } from "./test-setup";
 
@@ -188,7 +188,12 @@ describe("Why this job", () => {
     showJob({
       ...job,
       fit: { score: 40, label: "low", reasons: [] },
-      open_to_you: { state: "not_open", reason: "Limited.", quote: "US citizens only" },
+      open_to_you: {
+        ...OPEN_TO_YOU_RULE,
+        state: "not_open",
+        reason: "Limited.",
+        quote: "US citizens only",
+      },
     });
     openJobs(`/jobs/${job.id}`);
 
@@ -197,6 +202,21 @@ describe("Why this job", () => {
     ).toBeTruthy();
     expect(screen.queryByText("Set your preferences to see how well jobs fit")).toBeNull();
     expect(document.getElementById("why-this-job")).toBeNull();
+  });
+
+  it("shows the rule, its official page, its date and that it is not legal advice", async () => {
+    showJob({
+      ...job,
+      open_to_you: { ...OPEN_TO_YOU_RULE, state: "check", reason: "Ask first.", quote: null },
+    });
+    openJobs(`/jobs/${job.id}`);
+
+    const link = await screen.findByRole("link", { name: OPEN_TO_YOU_RULE.rule });
+    expect(link.getAttribute("href")).toBe(OPEN_TO_YOU_RULE.rule_link);
+    expect(link.getAttribute("rel")).toContain("noopener");
+    const rule = link.closest("p");
+    expect(rule?.textContent).toContain("as of Dec 7, 2026");
+    expect(rule?.textContent).toContain(OPEN_TO_YOU_RULE.note);
   });
 
   it("asks for preferences when there is no fit yet", async () => {

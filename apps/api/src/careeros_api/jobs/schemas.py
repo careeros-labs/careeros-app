@@ -225,6 +225,12 @@ class OpenToYouOut(BaseModel):
     state: Literal["open", "check", "not_open"]
     reason: str  # plain words
     quote: str | None  # the posting's sentence behind the reason, when it has one
+    # CO-LEGAL-03: the rule behind the answer, its official page, the date it was checked, and
+    # that this is not legal advice.
+    rule: str
+    rule_link: str | None  # none when CareerOS has no rule for the status
+    as_of: date
+    note: str
 
 
 class RequisitionOut(BaseModel):

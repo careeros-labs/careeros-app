@@ -4,7 +4,7 @@ import { MemoryRouter } from "react-router";
 import type { CompanyOutKind } from "@careeros/api-client";
 import { afterEach, expect, it, vi } from "vitest";
 
-import { JOBS, makeJob, toCard } from "../../mocks/jobs";
+import { JOBS, makeJob, toCard, OPEN_TO_YOU_RULE } from "../../mocks/jobs";
 import { JobCard } from "./job-card";
 
 afterEach(cleanup);
@@ -50,6 +50,7 @@ it("shows the backend's match number and word, or a preferences hint when there 
 
 it("says a job is not open to you, with the posting's words, not a preferences hint", () => {
   const open_to_you = {
+    ...OPEN_TO_YOU_RULE,
     state: "not_open" as const,
     reason: "The posting limits hiring.",
     quote: "US citizens only",

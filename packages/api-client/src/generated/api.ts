@@ -941,8 +941,12 @@ export const OpenToYouOutState = {
  * have not saved a work status.
  */
 export interface OpenToYouOut {
+  as_of: string;
+  note: string;
   quote: string | null;
   reason: string;
+  rule: string;
+  rule_link: string | null;
   state: OpenToYouOutState;
 }
 

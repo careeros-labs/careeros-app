@@ -10502,6 +10502,15 @@
       "OpenToYouOut": {
         "description": "Can YOU take this job, from your saved work status and the posting's own words (the same\nrules as the fit's eligibility part; general information, never legal advice). Absent when you\nhave not saved a work status.",
         "properties": {
+          "as_of": {
+            "format": "date",
+            "title": "As Of",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
           "quote": {
             "anyOf": [
               {
@@ -10517,6 +10526,21 @@
             "title": "Reason",
             "type": "string"
           },
+          "rule": {
+            "title": "Rule",
+            "type": "string"
+          },
+          "rule_link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rule Link"
+          },
           "state": {
             "enum": [
               "open",
@@ -10530,7 +10554,11 @@
         "required": [
           "state",
           "reason",
-          "quote"
+          "quote",
+          "rule",
+          "rule_link",
+          "as_of",
+          "note"
         ],
         "title": "OpenToYouOut",
         "type": "object"
