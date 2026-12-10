@@ -7100,6 +7100,7 @@
       "JobSearchOut": {
         "properties": {
           "approx_total": {
+            "description": "Jobs that match, counted up to 1,000: 1,000 means that many or more.",
             "title": "Approx Total",
             "type": "integer"
           },
@@ -7133,7 +7134,7 @@
       "JobsVisitOut": {
         "properties": {
           "count": {
-            "description": "Open jobs first seen after `since` (passed jobs left out).",
+            "description": "Open jobs first seen after `since` (passed jobs left out), counted up to 1,000: 1,000 means that many or more.",
             "title": "Count",
             "type": "integer"
           },
@@ -23597,13 +23598,13 @@
             }
           },
           {
-            "description": "newest (the default): newest first. quality: best job quality first (JobCard.quality.score), then newest; a page link from one sort does not work in the other.",
+            "description": "newest (the default): newest first. quality: best job quality first (JobCard.quality.score), then newest, among the newest 1,000 jobs that match; a page link from one sort does not work in the other.",
             "in": "query",
             "name": "sort",
             "required": false,
             "schema": {
               "default": "newest",
-              "description": "newest (the default): newest first. quality: best job quality first (JobCard.quality.score), then newest; a page link from one sort does not work in the other.",
+              "description": "newest (the default): newest first. quality: best job quality first (JobCard.quality.score), then newest, among the newest 1,000 jobs that match; a page link from one sort does not work in the other.",
               "enum": [
                 "newest",
                 "quality"
