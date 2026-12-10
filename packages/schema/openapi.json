@@ -2966,6 +2966,48 @@
         "title": "CoverLetterIn",
         "type": "object"
       },
+      "DataCount": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "key": {
+            "description": "The kind of record, stable for the web to pick (e.g. mail_messages)",
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "description": "In plain words, singular or plural to match the count",
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "count"
+        ],
+        "title": "DataCount",
+        "type": "object"
+      },
+      "DataCountsOut": {
+        "properties": {
+          "items": {
+            "description": "Only kinds the person has, in a fixed order",
+            "items": {
+              "$ref": "#/components/schemas/DataCount"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "DataCountsOut",
+        "type": "object"
+      },
       "Debrief": {
         "additionalProperties": false,
         "description": "Written after the round: what went well, the questions asked (one per line), one topic\nfor the thank-you note, and the promises made.",
@@ -22375,6 +22417,76 @@
         "summary": "Get Bench Card",
         "tags": [
           "profile"
+        ]
+      }
+    },
+    "/api/v1/me/data-counts": {
+      "get": {
+        "description": "How many of each kind of record you have, so a delete can say what goes with it.",
+        "operationId": "getDataCounts",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataCountsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Data Counts",
+        "tags": [
+          "account"
         ]
       }
     },
