@@ -148,4 +148,31 @@ describe("Prepare chosen jobs, CO-APP-06", () => {
     const link = await within(panel).findByRole("link", { name: "Answer it in Autopilot" });
     expect(link.getAttribute("href")).toBe("/autopilot");
   });
+
+  it("f3_a_list_that_changed_since_the_preview_is_checked_again", async () => {
+    let previews = 0;
+    server.use(
+      http.post("/api/v1/autopilot/runs/prepare-selected/preview", () => {
+        previews += 1;
+        return HttpResponse.json(PREVIEW);
+      }),
+      http.post("/api/v1/autopilot/runs/prepare-selected", () =>
+        HttpResponse.json(
+          { error: { code: "count_mismatch", message: "", details: { expected: 0 } } },
+          { status: 422 },
+        ),
+      ),
+    );
+    await pickTwo();
+    fireEvent.click(screen.getByRole("button", { name: "Review and prepare" }));
+    const panel = await screen.findByRole("region", { name: "Prepare these jobs" });
+    const input = await within(panel).findByRole("textbox", { name: "Type 1 to prepare 1" });
+    fireEvent.change(input, { target: { value: "1" } });
+    fireEvent.click(within(panel).getByRole("button", { name: "Prepare 1" }));
+    expect(
+      await within(panel).findByText("The list changed since you checked it. Check it again."),
+    ).toBeTruthy();
+    await waitFor(() => expect(previews).toBe(2));
+    expect((within(panel).getByRole("textbox") as HTMLInputElement).value).toBe("");
+  });
 });

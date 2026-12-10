@@ -1,4 +1,5 @@
 import {
+  ApiError,
   type PrepareOut,
   type SelectedPreviewOut,
   previewSelectedRuns,
@@ -99,9 +100,20 @@ function PreparePanel({ jobIds }: { jobIds: string[] }) {
     queryKey: ["previewSelectedRuns", ...jobIds],
     queryFn: ({ signal }) => previewSelectedRuns({ job_ids: jobIds }, { signal }),
   });
+  const [changed, setChanged] = useState(false);
   const prepare = usePrepareSelectedRuns({
     request: { headers: { "Idempotency-Key": key } },
-    mutation: { onSuccess: setDone },
+    mutation: {
+      onSuccess: setDone,
+      // The list changed since the preview (applied elsewhere, the cap filled): check again.
+      onError: (error) => {
+        if (error instanceof ApiError && error.code === "count_mismatch") {
+          setChanged(true);
+          setTyped("");
+          void plan.refetch();
+        }
+      },
+    },
   });
   const undo = useUndoPreparedBatch({ mutation: { onSuccess: setDone } });
   const data = plan.data;
@@ -184,10 +196,14 @@ function PreparePanel({ jobIds }: { jobIds: string[] }) {
               </form>
             )
           )}
-          {(prepare.isError || undo.isError) && (
-            <p role="alert" className="text-danger">
-              Could not save that. Nothing was sent. Try again.
-            </p>
+          {changed ? (
+            <p role="alert">The list changed since you checked it. Check it again.</p>
+          ) : (
+            (prepare.isError || undo.isError) && (
+              <p role="alert" className="text-danger">
+                Could not save that. Nothing was sent. Try again.
+              </p>
+            )
           )}
         </>
       )}
