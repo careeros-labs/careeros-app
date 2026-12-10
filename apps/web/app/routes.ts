@@ -32,6 +32,7 @@ export default [
       route("jobs/:jobId", "routes/job.tsx"),
       route("saved-searches", "routes/saved-searches.tsx"),
       route("applications", "routes/applications.tsx"),
+      route("applications/import", "routes/import-applications.tsx"),
       route("network", "routes/network.tsx"),
       route("money", "routes/money.tsx"),
       route("money/contracts/:contractId", "routes/contract.tsx"),

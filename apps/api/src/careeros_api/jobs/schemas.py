@@ -38,6 +38,8 @@ class RawJob:
     pay: Pay | None = None
     posted_at: datetime | None = None
     raw: dict[str, Any] = field(default_factory=dict)
+    # The employer a feed of many companies names; None means the board's own company.
+    company: str | None = None
 
 
 # What the API sends. An unknown fact has value null: never a guess.

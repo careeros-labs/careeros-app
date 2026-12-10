@@ -92,7 +92,8 @@ describe("Interview rounds on an application", () => {
   });
 
   it("sends the loaded version and says so when the round changed elsewhere", async () => {
-    const fake = api(makeRound({ starts_at: inDays(2), version: 4 }));
+    // No end: the default end (16 Mar 2027) would come before a start 2 days from now.
+    const fake = api(makeRound({ starts_at: inDays(2), ends_at: null, version: 4 }));
     const sent: (string | null)[] = [];
     server.use(
       http.patch("/api/v1/rounds/:id", ({ request }) => {

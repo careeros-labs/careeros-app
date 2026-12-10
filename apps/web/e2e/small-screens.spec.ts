@@ -1,6 +1,7 @@
 import { type Page, expect, test } from "@playwright/test";
 
 import { expectNoSeriousAccessibilityProblems } from "./axe";
+import { skipWelcome } from "./welcome";
 
 // Runs in the phone (390 px) and tablet (820 px) projects of playwright.config.ts.
 async function expectNoSidewaysScroll(page: Page) {
@@ -70,4 +71,18 @@ test("the main pages fit a small screen and pass the accessibility check", async
     const tabs = page.getByRole("navigation", { name: "Tabs" });
     await expect(tabs.getByRole("link", { name: "More" })).toHaveAttribute("aria-current", "page");
   }
+
+  // The job sources table is wider than a phone, so its scroll box must be reachable by keyboard.
+  await page.goto("/settings");
+  await page.getByRole("region", { name: "Job sources" }).getByText("Show every board").click();
+  await expect(page.getByRole("row", { name: /Example Bank/ })).toBeVisible();
+  await checkPage(page);
+});
+
+// The phone has no sidebar, so the More page is where the user menu lives.
+test("Sign out opens from the More page", async ({ page }) => {
+  await skipWelcome(page);
+  await page.goto("/more");
+  await page.getByRole("main").getByRole("button", { name: "Ravi" }).click();
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
 });

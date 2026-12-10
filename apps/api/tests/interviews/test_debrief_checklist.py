@@ -110,7 +110,9 @@ async def test_g2_a_debrief_needs_a_round_that_has_started(
     marker = await seed(ingest_pool)
     with signed_in_client("ravi@example.com") as client:
         app = applications(client, marker)[0]
-        future = add(client, app["id"])
+        # Relative to now, so the round has not started on any day the test runs.
+        soon = datetime.now(UTC) + timedelta(days=30)
+        future = add(client, app["id"], starts_at=at(soon), ends_at=None)
         early = client.patch(
             f"/api/v1/rounds/{future['id']}", json={"debrief": DEBRIEF}, headers={"If-Match": "1"}
         )

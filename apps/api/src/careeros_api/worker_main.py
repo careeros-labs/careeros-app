@@ -234,6 +234,13 @@ def main() -> None:
         const="bullhorn",
         help="a staffing firm's Bullhorn career portal",
     )
+    own.add_argument(
+        "--jobicy",
+        dest="reader",
+        action="store_const",
+        const="jobicy",
+        help="Jobicy's remote jobs (https://jobicy.com/api/jobs?geo=usa), company Jobicy",
+    )
     many = commands.add_parser(
         "add-boards",
         help="add a JSON list of {company, url, reader?, tier?, status?} (a board pack)",
