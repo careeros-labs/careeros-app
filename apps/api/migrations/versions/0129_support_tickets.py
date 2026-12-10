@@ -11,7 +11,7 @@ a 'staff' row to the legal log first, so the owner may add those rows and only t
 from alembic import op
 
 revision = "0129"
-down_revision = "0121"
+down_revision = "0127"
 
 SQL = """
 SET LOCAL lock_timeout = '5s';
