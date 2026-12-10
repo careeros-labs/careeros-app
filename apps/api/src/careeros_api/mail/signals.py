@@ -95,15 +95,34 @@ OPEN_STAGES: tuple[ApplicationStage, ...] = (
 )
 
 
-def moves_on_its_own(current: str, category: str) -> ApplicationStage | None:
+# A vendor's "I have submitted your profile to the client" is a receipt too, but it says more.
+VENDOR_SUBMITTED: ApplicationStage = "submitted_by_vendor"
+
+
+def moves_on_its_own(
+    current: str, category: str, vendor_submission: bool = False
+) -> ApplicationStage | None:
     """The stage a mail of this category moves an application to without asking, or None:
     only forward, only from an open stage, and a rejection only before an interview (a
     rejection after an invite goes to the person)."""
-    target = SURE_MOVES.get(category)
+    target = VENDOR_SUBMITTED if vendor_submission else SURE_MOVES.get(category)
     if target is None or current not in OPEN_STAGES or not tested_sure(category):
         return None
     limit = "interview" if target == "rejected" else target
     return target if OPEN_STAGES.index(current) < OPEN_STAGES.index(limit) else None
+
+
+def stage_to_suggest(
+    current: str | None, category: str, vendor_submission: bool = False
+) -> ApplicationStage | None:
+    """The move a mail suggests. An ordinary receipt suggests none; a vendor submission suggests
+    submitted_by_vendor, and only forward from an open stage."""
+    if not vendor_submission:
+        return STAGE_FOR.get(category)
+    ahead = current in OPEN_STAGES and OPEN_STAGES.index(current) < OPEN_STAGES.index(
+        VENDOR_SUBMITTED
+    )
+    return VENDOR_SUBMITTED if ahead else None
 
 
 def lower_bound(right: int, named: int, z: float = 1.96) -> float:
@@ -151,6 +170,7 @@ class Signals:
     document_item: str | None  # a key of mailrules.ITEM_NAMES
     interview: mailrules.InterviewProposal | None
     mailing: bool = False  # sent to a list: never moves a stage on its own
+    vendor_submission: bool = False  # a receipt from a vendor that sent the profile to its client
 
 
 def read(message: mailrules.Message) -> Signals:
@@ -166,6 +186,7 @@ def read(message: mailrules.Message) -> Signals:
         document_item=mentions[0].item if mentions else None,
         interview=proposal,
         mailing=mailrules.is_mailing(message),
+        vendor_submission=category == "confirmation" and mailrules.sent_to_client(message),
     )
 
 
