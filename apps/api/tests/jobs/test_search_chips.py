@@ -73,6 +73,27 @@ async def test_co_srch_02_chips_filter_on_the_jobs_own_terms(
     assert both == ["citizens", "greencard", "lina", "person", "plain", "sponsor"]
 
 
+async def test_co_srch_02_new_grad_opt_and_nonprofit_chips_read_the_posting(
+    ingest_pool: AsyncConnectionPool, world: World
+) -> None:
+    marker = f"zq{uuid7().hex[-10:]}"
+    texts = {
+        "grad": "Recent graduates are welcome to apply.",
+        "senior": "This is not a new grad role.",
+        "opt": "OPT and CPT candidates are welcome.",
+        "noopt": "USC/GC only, no H1B, OPT or CPT.",
+        "charity": "We are a 501(c)(3) nonprofit organization.",
+        "plain": "C2C only.",
+    }
+    await post_jobs(ingest_pool, marker, "Example Bank", texts)
+    with signed_in_client(fresh_email()) as client:
+        grads = names(client, marker, new_grad=True)
+        opt = names(client, marker, opt_cpt_ok=True)
+        charity = names(client, marker, nonprofit=True)
+        all_three = names(client, marker, new_grad=True, opt_cpt_ok=True)
+    assert (grads, opt, charity, all_three) == (["grad"], ["opt"], ["charity"], [])
+
+
 async def test_co_srch_05_hide_jobs_already_applied_to_but_not_only_saved(
     ingest_pool: AsyncConnectionPool, world: World
 ) -> None:
