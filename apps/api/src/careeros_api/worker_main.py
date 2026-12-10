@@ -42,6 +42,7 @@ from careeros_api.jobs import re_enrich
 from careeros_api.jobs.saved import alerts
 from careeros_api.live import repo as live_events
 from careeros_api.mail import sync as mail_sync
+from careeros_api.notify.messages import render
 from careeros_api.platform import crypto, legal_log
 from careeros_api.platform.db import make_pool, scoped_tx
 from careeros_api.platform.mail import Email, Mailer, mailer_for
@@ -291,14 +292,8 @@ async def run_support_reply(ticket_id: UUID, path: Path, solved: bool, mailer: M
         sys.stdout.write("No such ticket.\n")
         return
     link = f"{get_settings().public_url}/settings/support/{ticket_id}"
-    mailer.send(
-        Email(
-            to=to,
-            subject="CareerOS support answered your question",
-            body=f"Hello,\n\n{body}\n\nSee the whole conversation or answer here: {link}\n\n"
-            "CareerOS support",
-        )
-    )
+    text = render("SUPPORT_ANSWER", answer=body, link=link)
+    mailer.send(Email(to=to, subject=text.subject, body=text.body))
     sys.stdout.write("Answer kept and sent.\n")
 
 
