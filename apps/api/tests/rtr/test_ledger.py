@@ -333,3 +333,60 @@ def test_co_rtr_04_signed_text_notes_and_reason_are_stored_sealed(
     assert row is not None
     assert secret[-32:] not in row[0]
     assert (read["rtr_text"], read["notes"], read["override_reason"]) == (secret, secret, secret)
+
+
+async def test_co_rtr_07_two_vendors_posting_one_opening_are_warned_by_likeness(
+    ingest_pool: AsyncConnectionPool, admin_db: str, world: World
+) -> None:
+    """No client typed and no shared link or id: the two postings are alike enough to warn."""
+    bank = client_name()
+    text = f"End client: {bank}. Spring Boot. C2C or W2."
+    markers = [await seed(ingest_pool, java_text=text) for _ in range(3)]
+    with psycopg.connect(admin_db, autocommit=True) as conn:
+        ids = [
+            conn.execute(
+                "SELECT id FROM jobs WHERE title = %s", (f"Java Developer {m}",)
+            ).fetchone()
+            for m in markers
+        ]
+        jobs = [row[0] for row in ids if row is not None]
+        conn.execute("UPDATE jobs SET title = 'Senior Java Developer' WHERE id = ANY(%s)", (jobs,))
+        # The third copy is in another city: alike, but not enough to call it one opening.
+        conn.execute(
+            "UPDATE job_facts SET facts = jsonb_set(facts, '{location,value}', '[\"Austin, TX\"]')"
+            " WHERE job_id = %s",
+            (jobs[2],),
+        )
+    with signed_in_client("ravi@example.com") as client:
+        first = log(
+            client, vendor="Apex Staffing", title="Senior Java Developer", job_id=str(jobs[0])
+        )
+        twin = client.post(
+            f"{URL}/check",
+            json={
+                "vendor": "Blue Vendor",
+                "title": "Senior Java Developer",
+                "job_id": str(jobs[1]),
+            },
+        )
+        elsewhere = client.post(
+            f"{URL}/check",
+            json={
+                "vendor": "Blue Vendor",
+                "title": "Senior Java Developer",
+                "job_id": str(jobs[2]),
+            },
+        )
+        same_vendor = client.post(
+            f"{URL}/check",
+            json={
+                "vendor": "Apex Staffing",
+                "title": "Senior Java Developer",
+                "job_id": str(jobs[1]),
+            },
+        )
+    assert first.status_code == 201, first.text
+    assert [c["id"] for c in twin.json()["conflicts"]] == [first.json()["id"]]
+    assert twin.json()["blocked"] is False  # a likeness only warns; a reason can override it
+    assert elsewhere.json()["conflicts"] == []
+    assert same_vendor.json()["conflicts"] == []

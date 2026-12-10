@@ -6,6 +6,7 @@ import {
 import { TodayJobs, useTodayJobsStatus } from "../features/jobs/today-jobs";
 import { PlanSection } from "../features/plan/plan-section";
 import { LegalReconfirm, useLegalReconfirmStatus } from "../features/profile/legal-reconfirm";
+import { RunwayLine, useRunwayLine } from "../features/money/runway";
 import { SetupBlock, useSetupStatus } from "../features/profile/setup-block";
 import { PageHeader } from "../shell/page-header";
 import { placeById } from "../shell/places";
@@ -20,11 +21,13 @@ export default function Today() {
     useWaitingStatus(),
     useTodayJobsStatus(),
     useComingUpStatus(),
+    useRunwayLine().status,
   ].every((status) => status === "empty");
   return (
     <>
       <PageHeader title={today.label} purpose={today.purpose} />
       <div className="flex max-w-3xl flex-col gap-8">
+        <RunwayLine />
         <SetupBlock />
         <LegalReconfirm />
         <WaitingApplications />
