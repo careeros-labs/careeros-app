@@ -1,5 +1,5 @@
 {
- "note": "Blind trap set, written 10 Dec 2026 BEFORE the trap fix and before reading the matching rules. People are the ones in fit_gold.json. Each posting is otherwise a strong fit. conflict=true: a hard conflict (work status the person has refused, a tax term the person does not take, a workplace the person does not take, a job type the person does not take); fit must be Low and a reason must quote the posting. conflict=false: a near miss in similar words that is NOT a conflict; fit must not be Low. Never change these labels to match the code. Added 10 Dec 2026 after review, before the second fix: near-05..14 (wordings from the reviewer plus new ones) and trap-13..14. Added after the second review, before the third fix: near-15..20 and trap-15..19.",
+ "note": "Blind trap set, written 10 Dec 2026 BEFORE the trap fix and before reading the matching rules. People are the ones in fit_gold.json. Each posting is otherwise a strong fit. conflict=true: a hard conflict (work status the person has refused, a tax term the person does not take, a workplace the person does not take, a job type the person does not take); fit must be Low and a reason must quote the posting. conflict=false: a near miss in similar words that is NOT a conflict; fit must not be Low. Never change these labels to match the code. Added 10 Dec 2026 after review, before the second fix: near-05..14 (wordings from the reviewer plus new ones) and trap-13..14. Added after the second review, before the third fix: near-15..20 and trap-15..19. Added after the third review, before the fourth fix: near-21..25.",
  "pairs": [
   {
    "id": "trap-01",
@@ -343,6 +343,46 @@
    "text": "Full-time, salary $150,000. Java, Spring Boot microservices, Kubernetes, PostgreSQL. No sponsorship for TN or any other visa. Remote.",
    "conflict": true,
    "why": "'any other visa' includes the H-1B"
+  },
+  {
+   "id": "near-21",
+   "profile": "sam_citizen_sre",
+   "title": "Senior Site Reliability Engineer",
+   "text": "Full-time, salary $180,000. Terraform, AWS, Kubernetes, Python, Linux. Onsite 5 days per quarter.",
+   "conflict": false,
+   "why": "a few office days a quarter is not on-site work"
+  },
+  {
+   "id": "near-22",
+   "profile": "sam_citizen_sre",
+   "title": "Senior Site Reliability Engineer",
+   "text": "Full-time, salary $180,000. Terraform, AWS, Kubernetes, Python, Linux. Remote, with time in the office 5 days a month.",
+   "conflict": false,
+   "why": "days a month is not hybrid; the text also says remote"
+  },
+  {
+   "id": "near-23",
+   "profile": "sam_citizen_sre",
+   "title": "Senior Site Reliability Engineer",
+   "text": "Full-time, salary $180,000. Terraform, AWS, Kubernetes, Python, Linux. Two days in the office each quarter.",
+   "conflict": false,
+   "why": "a quarterly visit is not hybrid"
+  },
+  {
+   "id": "near-24",
+   "profile": "sam_citizen_sre",
+   "title": "Senior Site Reliability Engineer",
+   "text": "Full-time, salary $180,000. Terraform, AWS, Kubernetes, Python, Linux. 3 days in office per month.",
+   "conflict": false,
+   "why": "days a month is not hybrid"
+  },
+  {
+   "id": "near-25",
+   "profile": "sam_citizen_sre",
+   "title": "Senior Site Reliability Engineer",
+   "text": "Full-time, salary $180,000. Terraform, AWS, Kubernetes, Python, Linux. Hybrid: AWS and on-prem.",
+   "conflict": false,
+   "why": "'hybrid' here is about the cloud setup"
   }
  ]
 }
