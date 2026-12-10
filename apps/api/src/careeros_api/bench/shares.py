@@ -48,7 +48,8 @@ def _out(row: Any) -> ShareOut:
     )
 
 
-async def _needed(conn: AsyncConnection, who: Principal) -> bool:
+async def still_looking_due(conn: AsyncConnection, who: Principal) -> bool:
+    """A share or a check-in, and the newest is over 14 days old (also pauses auto-apply)."""
     cur = await conn.execute(
         f"SELECT max(granted_at) FROM consents WHERE user_id = %s"  # noqa: S608 (fixed text)
         f" AND (({_SHARE}) OR ({_CHECK_IN}))",
@@ -69,12 +70,12 @@ async def shares(pool: AsyncConnectionPool, who: Principal) -> ShareListOut:
             (who.user_id, who.workspace_id),
         )
         items = [_out(row) for row in await cur.fetchall()]
-        return ShareListOut(items=items, still_looking_needed=await _needed(conn, who))
+        return ShareListOut(items=items, still_looking_needed=await still_looking_due(conn, who))
 
 
 async def share(pool: AsyncConnectionPool, who: Principal, body: ShareIn) -> ShareOut:
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
-        if await _needed(conn, who):
+        if await still_looking_due(conn, who):
             raise StillLookingError
         cur = await conn.execute(
             "INSERT INTO consents (workspace_id, user_id, grantee, data_kind, purpose, scope,"

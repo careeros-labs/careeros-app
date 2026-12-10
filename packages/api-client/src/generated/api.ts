@@ -310,6 +310,8 @@ export interface AutopilotSettingsOut {
   pause_until: string | null;
   /** pause_until is today or later (UTC) */
   paused: boolean;
+  /** 14 days with no card share and no 'still looking' answer: nothing new is prepared until the person answers on their submit card */
+  still_looking_due: boolean;
   /**
      * Empty: any. Else the job must state one of these
      * @maxItems 3
@@ -3016,6 +3018,8 @@ export interface PrepareOut {
   /** The runs this request made (or made before) */
   items: RunOut[];
   message: string;
+  /** Stopped as paused until 'still looking?' is answered */
+  still_looking_due?: boolean;
   /** Why nothing new was prepared, if so */
   stopped: PrepareOutStopped;
 }

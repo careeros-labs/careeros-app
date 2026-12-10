@@ -692,6 +692,12 @@
             "title": "Paused",
             "type": "boolean"
           },
+          "still_looking_due": {
+            "default": false,
+            "description": "14 days with no card share and no 'still looking' answer: nothing new is prepared until the person answers on their submit card",
+            "title": "Still Looking Due",
+            "type": "boolean"
+          },
           "tax_terms": {
             "default": [],
             "description": "Empty: any. Else the job must state one of these",
@@ -716,7 +722,8 @@
           "min_fit",
           "tax_terms",
           "pause_until",
-          "paused"
+          "paused",
+          "still_looking_due"
         ],
         "title": "AutopilotSettingsOut",
         "type": "object"
@@ -8203,6 +8210,12 @@
           "message": {
             "title": "Message",
             "type": "string"
+          },
+          "still_looking_due": {
+            "default": false,
+            "description": "Stopped as paused until 'still looking?' is answered",
+            "title": "Still Looking Due",
+            "type": "boolean"
           },
           "stopped": {
             "anyOf": [
