@@ -76,14 +76,16 @@ _NO_W2 = re.compile(r"\b(?:no|not|without)\s+w-?2\b", re.IGNORECASE)
 _HYBRID = re.compile(
     r"\bhybrid\s+(?:role|position|job|schedule|arrangement|work\s+(?:schedule|arrangement))\b"
     r"|\b(?:two|three|four|2|3|4)\s+days\s+(?:a|per|each)\s+week\s+(?:in|at)\s+(?:the|our)\b"
-    r"|\b(?:in|at)\s+(?:the|our)\s+(?:\w+\s+)?office\s+(?:two|three|four|2|3|4)\s+days\b"
-    r"|\bhybrid\s*:"
-    r"|\b(?:two|three|four|2|3|4)\s+days\s+(?:a\s+week\s+)?in\s+(?:the\s+)?office\b",
+    r"|\b(?:in|at)\s+(?:the|our)\s+(?:\w+\s+)?office\s+(?:two|three|four|2|3|4)\s+days\s+"
+    r"(?:a|per|each)\s+week\b"
+    r"|\bhybrid\s*:\s*(?:two|three|four|2|3|4)\s+days\b"
+    r"|\b(?:two|three|four|2|3|4)\s+days\s+(?:a|per|each)\s+week\s+in\s+(?:the\s+)?office\b",
     re.IGNORECASE,
 )
 _IN_OFFICE = re.compile(
     r"\b(?:in[- ]office|on[- ]?site)\s+(?:role|position|job)\b"
-    r"|\b(?:on[- ]?site|in[- ]office|in\s+the\s+office)\s+(?:five|5)\s+days\b",
+    r"|\b(?:on[- ]?site|in[- ]office|in\s+the\s+office)\s+(?:five|5)\s+days\s+"
+    r"(?:a|per|each)\s+week\b",
     re.IGNORECASE,
 )
 
