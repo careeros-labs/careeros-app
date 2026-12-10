@@ -5,6 +5,8 @@ import {
   useGetMailStatus,
   useSyncMailNow,
   useUpdateMail,
+  type MailAccuracyOut,
+  type MailCategoryAccuracy,
   type MailRunOut,
 } from "@careeros/api-client";
 import { useState } from "react";
@@ -43,6 +45,41 @@ function lastRunText(run: MailRunOut): string {
     return `Last run stopped (${run.error ?? "error"}); it tries again soon.`;
   if (run.result === "reconnect") return "Last run: Google refused the connection.";
   return "Last run: all read.";
+}
+
+const TESTED_NAMES: Partial<Record<string, string>> = {
+  confirmation: "receipts",
+  interview: "interviews",
+  offer: "offers",
+  rejection: "rejections",
+};
+const and = new Intl.ListFormat("en", { type: "conjunction" });
+
+// How the mail rules did on made-up test mail written without seeing them (CO-MAIL-15), in plain
+// words: counts only for the categories with enough proof to move a stage on their own.
+function accuracyText({ mails, categories }: MailAccuracyOut): string[] {
+  const name = (c: MailCategoryAccuracy) => TESTED_NAMES[c.category] ?? c.category;
+  const tested = `Tested on ${mails} made-up mails written without seeing the rules`;
+  const proven = categories.filter((c) => c.moves_on_its_own);
+  if (!proven.length) {
+    return [`${tested}. Not enough proof yet, so every stage change asks you first.`];
+  }
+  const caught = proven.map((c) => `${c.caught} of ${c.mails} ${name(c)}`);
+  const wrong = proven.filter((c) => c.wrong > 0).map((c) => `${c.wrong} for ${name(c)}`);
+  const lines = [
+    `${tested}: caught ${and.format(caught)}. ` +
+      (wrong.length
+        ? `Other test mails taken for one of these: ${wrong.join(", ")}.`
+        : "No other test mail was taken for one of these."),
+  ];
+  const held = categories.filter((c) => !c.moves_on_its_own).map(name);
+  if (held.length) {
+    const words = and.format(held);
+    lines.push(
+      `${words[0]!.toUpperCase()}${words.slice(1)} always ask you first: not enough proof yet.`,
+    );
+  }
+  return lines;
 }
 
 function syncProblem(error: unknown): string {
@@ -120,6 +157,7 @@ export function MailSection() {
       rejections_to_confirm,
       rejections_warmup_total,
       last_run,
+      accuracy,
     } = status.data;
     body = (
       <>
@@ -168,6 +206,12 @@ export function MailSection() {
               it, and it says “thank you for applying”, invites you to an interview, makes an offer,
               or says no before any interview. Everything else stays a suggestion in your Inbox.
             </p>
+            {accuracy.categories.length > 0 &&
+              accuracyText(accuracy).map((line) => (
+                <p key={line} className="text-small text-muted">
+                  {line}
+                </p>
+              ))}
             {rejections_to_confirm > 0 && (
               <p className="text-small text-muted">
                 {`Rejections still ask you until you have confirmed ${rejections_warmup_total} (${rejections_to_confirm} to go).`}

@@ -417,6 +417,72 @@ describe("Mail", () => {
     ).toBeTruthy();
   });
 
+  const tested = (category: string, mails: number, caught: number, wrong = 0, moves = false) => ({
+    category,
+    mails,
+    caught,
+    wrong,
+    moves_on_its_own: moves,
+  });
+
+  it("says honestly when no category has enough proof to move on its own", async () => {
+    server.use(
+      http.get("/api/v1/mail/status", () =>
+        HttpResponse.json({
+          ...CONNECTED,
+          accuracy: {
+            mails: 220,
+            categories: [
+              tested("confirmation", 22, 13, 1),
+              tested("interview", 22, 12),
+              tested("offer", 22, 13, 1),
+              tested("rejection", 22, 13),
+            ],
+          },
+        }),
+      ),
+    );
+    open();
+    const section = await screen.findByRole("region", { name: "Mail" });
+    expect(
+      await within(section).findByText(
+        "Tested on 220 made-up mails written without seeing the rules. Not enough proof yet, so every stage change asks you first.",
+      ),
+    ).toBeTruthy();
+    expect(within(section).queryByText(/caught/)).toBeNull();
+  });
+
+  it("shows the counts of the categories that have enough proof, and which still ask", async () => {
+    server.use(
+      http.get("/api/v1/mail/status", () =>
+        HttpResponse.json({
+          ...CONNECTED,
+          accuracy: {
+            mails: 260,
+            categories: [
+              tested("confirmation", 40, 38, 1, true),
+              tested("interview", 22, 12),
+              tested("offer", 22, 13, 1),
+              tested("rejection", 42, 40, 0, true),
+            ],
+          },
+        }),
+      ),
+    );
+    open();
+    const section = await screen.findByRole("region", { name: "Mail" });
+    expect(
+      await within(section).findByText(
+        "Tested on 260 made-up mails written without seeing the rules: caught 38 of 40 receipts and 40 of 42 rejections. Other test mails taken for one of these: 1 for receipts.",
+      ),
+    ).toBeTruthy();
+    expect(
+      within(section).getByText(
+        "Interviews and offers always ask you first: not enough proof yet.",
+      ),
+    ).toBeTruthy();
+  });
+
   it("drops the rejection count once the person confirmed 10", async () => {
     server.use(
       http.get("/api/v1/mail/status", () =>

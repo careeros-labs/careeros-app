@@ -122,7 +122,7 @@ async def _move_on_its_own(
     the person, or an interview earlier in the thread, makes it unsure: a wrong automatic
     rejection would hide a live job; so does a rejection before the person's warm-up is done."""
     found = kept.signals
-    if found.sender_flags or not await repo.auto_move(conn, who.user_id):
+    if found.sender_flags or found.mailing or not await repo.auto_move(conn, who.user_id):
         return False
     if found.category == "rejection" and (
         await repo.confirmed_rejections(conn, who) < signals.WARMUP_REJECTIONS

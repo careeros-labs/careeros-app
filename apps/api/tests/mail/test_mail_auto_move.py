@@ -15,7 +15,8 @@ from fastapi.testclient import TestClient
 from psycopg_pool import AsyncConnectionPool
 
 from careeros_api.identity import Principal
-from careeros_api.mail import service
+from careeros_api.mail import service, signals
+from careeros_api.mail.signals import SURE_MOVES
 from careeros_api.mailjobs import Message
 from tests.conftest import Person, World
 from tests.mail.test_mail_inbox import (
@@ -34,6 +35,20 @@ from tests.support.client import signed_in_client
 pytestmark = pytest.mark.anyio
 
 LEVER = "no-reply@hire.lever.co"
+
+# These tests cover how a sure move happens; whether a category has enough proof to move at all
+# is the gate's job (tests/mailrules/test_accuracy.py), so here every sure category has it.
+PROVEN: dict[str, Any] = {
+    "mails": 400,
+    "categories": {
+        c: {"mails": 100, "caught": 100, "called": 100, "unsure": 0} for c in SURE_MOVES
+    },
+}
+
+
+@pytest.fixture(autouse=True)
+def proven(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(signals, "ACCURACY", PROVEN)
 
 
 @pytest.fixture
@@ -477,6 +492,31 @@ async def test_co_mail_04_ten_confirmed_rejections_let_a_rejection_move(
         assert to_confirm(client) == 0
         assert stage(client, app)["stage"] == "rejected"
         assert inbox(client)[0]["suggestions"] == []
+
+
+async def test_co_mail_15_without_proof_on_the_blind_set_a_rejection_only_asks(
+    app_pool: AsyncConnectionPool,
+    ingest_pool: AsyncConnectionPool,
+    connected: Person,  # noqa: F811
+    gmail: FakeGmail,  # noqa: F811
+    admin_db: str,
+    auto_off_after: None,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    low = {"mails": 22, "caught": 13, "called": 13, "unsure": 2}  # 0.772: under 0.90
+    unproven = {"mails": 220, "categories": PROVEN["categories"] | {"rejection": low}}
+    monkeypatch.setattr(signals, "ACCURACY", unproven)
+    name = company()
+    with signed_in_client("ravi@example.com") as client:
+        turn_on(client)
+        app = apply_to(client, await posting(ingest_pool, "Platform Engineer", name))
+        confirmed_rejections(admin_db, connected, app["id"], 10)
+        thread(gmail, name, rejection(name), "t-unproven")
+
+        await run_sync(app_pool, gmail, connected)
+
+        assert stage(client, app)["stage"] == "saved"
+        assert [s["proposed_stage"] for s in inbox(client)[0]["suggestions"]] == ["rejected"]
 
 
 async def test_co_mail_04_a_workspace_members_confirmations_never_count(

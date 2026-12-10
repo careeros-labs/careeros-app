@@ -14,14 +14,16 @@ from psycopg import AsyncConnection
 from psycopg_pool import AsyncConnectionPool
 
 from careeros_api.identity import Principal, email_of
-from careeros_api.mail import gmail, repo
+from careeros_api.mail import gmail, repo, signals
 from careeros_api.mail.schemas import (
+    MailAccuracyOut,
+    MailCategoryAccuracy,
     MailCategoryCount,
     MailCountsOut,
     MailRunOut,
     MailStatusOut,
 )
-from careeros_api.mail.signals import WARMUP_REJECTIONS
+from careeros_api.mail.signals import WARMUP_REJECTIONS, MailCategory
 from careeros_api.platform import crypto
 from careeros_api.platform.crypto import Kek
 from careeros_api.platform.db import scoped_tx
@@ -103,6 +105,7 @@ async def status(pool: AsyncConnectionPool, settings: Settings, who: Principal) 
             last_run=None,
             counts=counts,
             unknown_share=unknown_share,
+            accuracy=accuracy(),
         )
     provider, address, scopes, connected_at, last_sync_at, needs_reconnect, paused, run = row
     return MailStatusOut(
@@ -121,6 +124,25 @@ async def status(pool: AsyncConnectionPool, settings: Settings, who: Principal) 
         last_run=MailRunOut.model_validate(run) if run else None,
         counts=counts,
         unknown_share=unknown_share,
+        accuracy=accuracy(),
+    )
+
+
+def accuracy() -> MailAccuracyOut:
+    rows = signals.ACCURACY["categories"]
+    categories: list[MailCategory] = ["confirmation", "interview", "offer", "rejection"]
+    return MailAccuracyOut(
+        mails=signals.ACCURACY["mails"],
+        categories=[
+            MailCategoryAccuracy(
+                category=c,
+                mails=rows[c]["mails"],
+                caught=rows[c]["caught"],
+                wrong=rows[c]["called"] - rows[c]["caught"],
+                moves_on_its_own=signals.tested_sure(c),
+            )
+            for c in categories
+        ],
     )
 
 
