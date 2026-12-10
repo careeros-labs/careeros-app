@@ -32,7 +32,7 @@ import { ANSWER_KEYS } from "../features/profile/answers";
 import { applicationPage, importHandlers, makeApplication } from "./applications";
 import { autopilotApi } from "./autopilot";
 import { INSIGHTS } from "./insights";
-import { moneyApi } from "./money";
+import { makeContract, moneyApi } from "./money";
 import { networkApi } from "./network";
 import { PROFILE, makeResume } from "./profile";
 import { roundsApi } from "./rounds";
@@ -1151,7 +1151,8 @@ export const worker = setupWorker(
   ),
   ...rounds.handlers,
   ...networkApi().handlers,
-  ...moneyApi().handlers,
+  // One contract to open, so its page can be checked without accepting an offer first.
+  ...moneyApi([], [makeContract()]).handlers,
   ...autopilotApi().handlers,
   http.get("/api/v1/saved-searches", () => HttpResponse.json(searches)),
   http.post("/api/v1/saved-searches", async ({ request }) => {

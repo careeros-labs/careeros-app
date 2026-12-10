@@ -12,6 +12,7 @@ import { type FormEvent, type KeyboardEvent, useRef, useState } from "react";
 import { Link } from "react-router";
 
 import { PrimaryButton, SecondaryButton } from "../../components/button";
+import { focusOnOpen } from "../../lib/focus-later";
 import { FREQUENCY_LABELS } from "../../lib/job-labels";
 import { PageHeader } from "../../shell/page-header";
 import { placeById } from "../../shell/places";
@@ -20,9 +21,6 @@ import { ALERT_CAP_REACHED } from "./save-search";
 import { Skeleton } from "./skeleton";
 
 const place = placeById("saved-searches");
-
-// Outside the component, so React calls it once when the button appears, not on every render.
-const focusOnOpen = (button: HTMLButtonElement | null) => button?.focus();
 
 const isGone = (error: unknown) => error instanceof ApiError && error.status === 404;
 

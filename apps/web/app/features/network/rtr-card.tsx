@@ -1,20 +1,21 @@
 import { type RtrOut, useUpdateRtr } from "@careeros/api-client";
-import { useId, useState } from "react";
+import { useId } from "react";
 
 import { SecondaryButton } from "../../components/button";
+import { focusOnOpen, useAskFirst } from "../../lib/focus-later";
 import { STATUS_LABELS, TAX_LABELS, dateText, rateText, useReloadNetwork } from "./words";
 
 const pill = "rounded-full bg-soft px-2 text-small font-medium";
 
 function WithdrawButton({ rtr }: { rtr: RtrOut }) {
-  const [confirming, setConfirming] = useState(false);
+  const ask = useAskFirst();
   const reload = useReloadNetwork();
   const withdraw = useUpdateRtr({
-    mutation: { onSuccess: () => setConfirming(false), onSettled: reload },
+    mutation: { onSuccess: ask.keep, onSettled: reload },
   });
   return (
     <div className="flex flex-wrap items-center gap-2 pt-1">
-      {confirming ? (
+      {ask.asking ? (
         <>
           <p className="text-small">
             Withdraw this RTR? <bdi>{rtr.vendor}</bdi> may no longer submit you for it.
@@ -22,13 +23,18 @@ function WithdrawButton({ rtr }: { rtr: RtrOut }) {
           <SecondaryButton
             disabled={withdraw.isPending}
             onClick={() => withdraw.mutate({ rtrId: rtr.id, data: { status: "withdrawn" } })}
+            onKeyDown={ask.keepOnEscape}
           >
             Yes, withdraw
           </SecondaryButton>
-          <SecondaryButton onClick={() => setConfirming(false)}>Keep it</SecondaryButton>
+          <SecondaryButton ref={focusOnOpen} onClick={ask.keep} onKeyDown={ask.keepOnEscape}>
+            Keep it
+          </SecondaryButton>
         </>
       ) : (
-        <SecondaryButton onClick={() => setConfirming(true)}>Withdraw</SecondaryButton>
+        <SecondaryButton ref={ask.askRef} onClick={ask.ask}>
+          Withdraw
+        </SecondaryButton>
       )}
       {withdraw.isError && (
         <p role="alert" className="text-small text-danger">

@@ -14,6 +14,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 
 import { SecondaryButton } from "../../components/button";
+import { focusOnOpen, useAskFirst } from "../../lib/focus-later";
 import { LoadError } from "../../lib/load-error";
 import { serverReason } from "../../lib/server-reason";
 import { Questions } from "./interview";
@@ -33,7 +34,7 @@ function Brief({ brief, questions }: { brief: BriefOut; questions: Question[] })
     void queryClient.invalidateQueries({ queryKey: getGetEvidenceInterviewQueryKey() });
   };
   const [finishing, setFinishing] = useState(false);
-  const [asking, setAsking] = useState(false);
+  const ask = useAskFirst();
   const remove = useDeleteProjectBrief({ mutation: { onSettled: reload } });
   const update = useUpdateProjectBrief({
     request: { headers: { "If-Match": `"${brief.version}"` } },
@@ -79,19 +80,24 @@ function Brief({ brief, questions }: { brief: BriefOut; questions: Question[] })
           </div>
         )
       )}
-      {asking ? (
+      {ask.asking ? (
         <div className="flex flex-wrap gap-2">
           <SecondaryButton
             disabled={remove.isPending}
             onClick={() => remove.mutate({ briefId: brief.id })}
+            onKeyDown={ask.keepOnEscape}
           >
             Yes, remove this plan
           </SecondaryButton>
-          <SecondaryButton onClick={() => setAsking(false)}>Keep it</SecondaryButton>
+          <SecondaryButton ref={focusOnOpen} onClick={ask.keep} onKeyDown={ask.keepOnEscape}>
+            Keep it
+          </SecondaryButton>
         </div>
       ) : (
         <div>
-          <SecondaryButton onClick={() => setAsking(true)}>Remove plan</SecondaryButton>
+          <SecondaryButton ref={ask.askRef} onClick={ask.ask}>
+            Remove plan
+          </SecondaryButton>
         </div>
       )}
       {remove.isError && (

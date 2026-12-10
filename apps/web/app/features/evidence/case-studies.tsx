@@ -10,6 +10,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useId, useState } from "react";
 
 import { PrimaryButton, SecondaryButton } from "../../components/button";
+import { focusOnOpen, useAskFirst } from "../../lib/focus-later";
 import { serverReason } from "../../lib/server-reason";
 import { explanations } from "./explanations";
 
@@ -68,7 +69,7 @@ function SayItOutLoud({ study }: { study: CaseStudyOut }) {
 function Study({ study }: { study: CaseStudyOut }) {
   const id = useId();
   const reload = useReload();
-  const [asking, setAsking] = useState(false);
+  const ask = useAskFirst();
   const remove = useDeleteCaseStudy({ mutation: { onSettled: reload } });
   return (
     <article
@@ -98,18 +99,23 @@ function Study({ study }: { study: CaseStudyOut }) {
         <p className="text-small text-muted">{study.skills.join(", ")}</p>
       ) : null}
       <div className="flex flex-wrap gap-2">
-        {asking ? (
+        {ask.asking ? (
           <>
             <SecondaryButton
               disabled={remove.isPending}
               onClick={() => remove.mutate({ caseStudyId: study.id })}
+              onKeyDown={ask.keepOnEscape}
             >
               Yes, delete
             </SecondaryButton>
-            <SecondaryButton onClick={() => setAsking(false)}>Keep it</SecondaryButton>
+            <SecondaryButton ref={focusOnOpen} onClick={ask.keep} onKeyDown={ask.keepOnEscape}>
+              Keep it
+            </SecondaryButton>
           </>
         ) : (
-          <SecondaryButton onClick={() => setAsking(true)}>Delete</SecondaryButton>
+          <SecondaryButton ref={ask.askRef} onClick={ask.ask}>
+            Delete
+          </SecondaryButton>
         )}
       </div>
       {remove.isError && (

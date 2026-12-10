@@ -10,6 +10,7 @@ import { type FormEvent, useId, useState } from "react";
 
 import { PrimaryButton, SecondaryButton } from "../../components/button";
 import { Checkbox } from "../../components/checkbox";
+import { focusOnOpen, useAskFirst } from "../../lib/focus-later";
 import { LoadError } from "../../lib/load-error";
 import { PageHeader } from "../../shell/page-header";
 import { dateText } from "../money/words";
@@ -135,21 +136,28 @@ function AddDate() {
 
 function DeleteAll() {
   const reload = useReload();
-  const [asking, setAsking] = useState(false);
+  const ask = useAskFirst();
   const remove = useDeleteStatusDates({ mutation: { onSettled: reload } });
-  if (!asking) {
-    return <SecondaryButton onClick={() => setAsking(true)}>Delete all my dates</SecondaryButton>;
+  if (!ask.asking) {
+    return (
+      <SecondaryButton ref={ask.askRef} onClick={ask.ask}>
+        Delete all my dates
+      </SecondaryButton>
+    );
   }
   return (
     <div className="flex flex-wrap items-center gap-3">
       <p>Delete every date you stored here?</p>
       <PrimaryButton
         disabled={remove.isPending}
-        onClick={() => remove.mutate(undefined, { onSuccess: () => setAsking(false) })}
+        onClick={() => remove.mutate(undefined, { onSuccess: ask.keep })}
+        onKeyDown={ask.keepOnEscape}
       >
         Yes, delete all
       </PrimaryButton>
-      <SecondaryButton onClick={() => setAsking(false)}>Keep them</SecondaryButton>
+      <SecondaryButton ref={focusOnOpen} onClick={ask.keep} onKeyDown={ask.keepOnEscape}>
+        Keep them
+      </SecondaryButton>
     </div>
   );
 }
