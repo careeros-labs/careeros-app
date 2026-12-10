@@ -138,7 +138,8 @@ function ConflictNotice({
   const id = useId();
   const [holder] = notice.holders;
   let title = "Check this vendor first";
-  if (holder) title = "Another vendor holds this job";
+  // A same job or opening is proven; a similar title or a likely copy is only a guess.
+  if (holder) title = notice.canOverride ? "Maybe the same job" : "Another vendor holds this job";
   else if (notice.avoided) title = "You marked this vendor avoid";
   return (
     <dialog
@@ -149,7 +150,7 @@ function ConflictNotice({
         if (el && !el.open) el.showModal();
       }}
       onClose={onClose}
-      className="mx-auto mt-[12vh] w-[min(32rem,calc(100%-2rem))] rounded-card border border-line bg-surface p-0 text-ink backdrop:bg-ink/40"
+      className="mx-auto mt-[12vh] w-[min(32rem,calc(100%-2rem))] rounded-card border border-line bg-surface p-0 text-ink backdrop:bg-soft/80"
     >
       <div className="flex flex-col gap-3 p-5">
         <h2 id={`${id}-title`} className="text-h2 font-semibold">
