@@ -80,7 +80,7 @@ def test_co_rtr_03_client_words_are_read_whole() -> None:
         "Example Bank N.A",
         "End client: Example Bank N.A",
     )
-    said = end_client_said("Role: Java. Client: Example Bank. Dallas.")
+    said = end_client_said("Role: Java.\nClient: Example Bank.\nDallas.")  # its own line
     assert said is not None
     assert said[0] == "Example Bank"
     assert end_client_said("Strong client facing skills needed.") is None
@@ -101,3 +101,43 @@ async def test_co_rtr_03_the_posters_own_name_is_not_a_client(
     with signed_in_client("ravi@example.com") as client:
         card = client.get(f"/api/v1/jobs/{job}").json()
     assert card["end_client_unknown"] is True
+
+
+@pytest.mark.parametrize(
+    "words",
+    [
+        "Client: Will share upon submission",
+        "Client: Will disclose after RTR",
+        "Client: Disclosed after interview",
+        "Client: Cannot disclose",
+        "Client: Can't disclose at this stage",
+        "Client: Under NDA",
+        "Client: NDA",
+        "Client: Not shared",
+        "Client: Private",
+        "Client: Fortune-500 bank",
+        "Client: Banking domain",
+        "Client: Healthcare",
+        "Client: Direct client",
+        "Client: Implementation Partner: Infosys",
+        "Skills: Java, Email client: Outlook",
+        "Thick client: Swing apps",
+    ],
+)
+def test_co_rtr_03_more_hidden_or_wrong_clients_are_not_names(words: str) -> None:
+    from careeros_api.jobs.requisitions import end_client_said
+
+    assert end_client_said(f"Java role.\n{words}\nDallas.") is None
+
+
+def test_co_rtr_03_real_names_still_count() -> None:
+    from careeros_api.jobs.requisitions import end_client_said
+
+    for words, name in (
+        ("Client: Wells Fargo", "Wells Fargo"),
+        ("End Client - Bank of America", "Bank of America"),
+        ("Direct client: Example Bank", "Example Bank"),
+    ):
+        said = end_client_said(f"Java role.\n{words}\nDallas.")
+        assert said is not None, words
+        assert said[0] == name
