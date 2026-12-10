@@ -210,6 +210,10 @@ class FormQuestion(BaseModel):
 class MatchIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     questions: Annotated[list[FormQuestion], Field(min_length=1, max_length=200)]
+    job_id: UUID | None = Field(
+        default=None,
+        description='The job this form is for: "How did you hear" is then answered from its source',
+    )
 
 
 class MatchItem(BaseModel):
