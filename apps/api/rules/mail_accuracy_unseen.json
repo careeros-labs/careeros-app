@@ -12,9 +12,9 @@
   "recruiter_outreach": {
    "mails": 27,
    "caught": 27,
-   "called": 96,
+   "called": 97,
    "unsure": 0,
-   "lower_bound": 0.201,
+   "lower_bound": 0.199,
    "needed": null
   },
   "interview": {
@@ -51,10 +51,10 @@
   },
   "offer": {
    "mails": 37,
-   "caught": 26,
-   "called": 26,
+   "caught": 25,
+   "called": 25,
    "unsure": 1,
-   "lower_bound": 0.871,
+   "lower_bound": 0.867,
    "needed": 0.8
   },
   "otp": {

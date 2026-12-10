@@ -92,11 +92,22 @@ _OFFER = _rule(
     r"|offer (?:details|packet)|your offer (?:is|from)"
     r"|selected (?:you )?for the (?:[\w.+#-]+ ){0,5}(?:position|role|job)"
     r"|(?:confirmed|approved) your selection"
-    # Short offers: "we want you, offer coming", "client selected you", "they're offering $88/hr".
+    # Short offers: "we want you, offer coming", "client selected you" (not for a next step),
+    # "reply 'I accept'" next to the offer or its terms.
     r"|we want you(?=[.!])|offer (?:is )?coming|(?:client|they|team|manager) (?:has |have )?"
-    r"selected you\b(?! for (?:an?|the) (?:[\w-]+ ){0,2}(?:interview|call|round|test|assessment))"
-    r"|(?:they[\u2019']re|they are) offering (?:you )?\$|client is offering you"
-    r"|reply (?:with )?\W?i accept)\b"
+    r"selected you\b(?![^.\n]*\b(?:interview|round|test|assessment|call|screen|coding)\b)"
+    r"|(?:offer|terms|package)\b[^\n]{0,80}\breply (?:with )?\W?i accept"
+    r"|reply (?:with )?\W?i accept\W{0,2} (?:to |the )?(?:offer|terms|package))\b"
+)
+# "They're offering $88/hr" is an offer only with good news and no ad wording: a vendor's ad
+# says the same ("They're offering $70/hr C2C. Interested? Send your resume.").
+_OFFERING = _rule(
+    r"\b(?:(?:they[\u2019']re|they are) offering (?:you )?\$|client is offering you\b)"
+)
+_GOOD_NEWS = _rule(r"\b(?:good news|great news|congrat\w*|offer|package|salary)\b")
+_AD = _rule(
+    r"\binterested\?|\b(?:is hiring|are hiring|(?:send|share|forward) (?:me )?(?:your|an?)"
+    r" (?:updated )?(?:resume|cv|profile)|job description|requirement)\b"
 )
 _ASSESSMENT = _rule(
     r"\b(?:online assessment|coding (?:challenge|assessment|test|exercise)|take[- ]home"
@@ -218,6 +229,12 @@ def classify(message: Message) -> Sorted:
             if category == "rejection" and (moved := _stated(_SCHEDULING, deciding, body, True)):
                 return Sorted("interview", _INVITES, moved)
             return Sorted(category, reason, evidence)
+    if (
+        (evidence := _stated(_OFFERING, deciding, body))
+        and _find(_GOOD_NEWS, subject, body)
+        and not _find(_AD, subject, body)
+    ):
+        return Sorted("offer", "Makes or talks about a job offer.", evidence)
     if asks := find_document_requests(message):
         where: Literal["subject", "body"] = (
             "subject" if asks[0].quote in " ".join(subject.split()) else "body"
