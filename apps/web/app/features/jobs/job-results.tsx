@@ -1,8 +1,10 @@
 import { ApiError, getSearchJobsQueryKey, searchJobs } from "@careeros/api-client";
 import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, type RefObject, useState } from "react";
+import { useNavigate } from "react-router";
 
 import { SecondaryButton } from "../../components/button";
+import { SLIDE_IN } from "../../components/detail-pane";
 import { NoAccess, isForbidden } from "../../lib/no-access";
 import { CompareToggle } from "./compare-picker";
 import { type JobFilters, hasFilters, rateText } from "./filters";
@@ -10,7 +12,7 @@ import { JobCard } from "./job-card";
 import { ProfileBanner } from "./profile-banner";
 import { JobRow } from "./job-row";
 import { BulkBar } from "./bulk-bar";
-import { DealSheet } from "./deal-sheet";
+import { JobPane } from "./job-pane";
 import { JobsTable } from "./jobs-table";
 import { PassButton } from "./pass-button";
 import { Skeleton } from "./skeleton";
@@ -46,8 +48,12 @@ type JobResultsProps = {
   /** Jobs first seen after this time get a "New" mark; null = none; undefined = visit not answered yet. */
   newSince: string | null | undefined;
   view: "list" | "cards" | "table";
-  selected: string | null;
-  jobHref: (id: string) => string;
+  /** The open job (?open=<id>): the list slides narrow beside it; a phone shows only the job. */
+  openId: string | null;
+  wide: boolean;
+  focusRef?: RefObject<boolean>;
+  /** The address with this job open, or with none open (null). */
+  jobHref: (id: string | null) => string;
   onPick: () => void;
   onClear: () => void;
   /** Stop hiding jobs below the minimum pay. */
@@ -65,7 +71,9 @@ export function JobResults({
   onlyNew,
   newSince,
   view,
-  selected,
+  openId,
+  wide,
+  focusRef,
   jobHref,
   onPick,
   onClear,
@@ -78,16 +86,7 @@ export function JobResults({
   // Rows picked in the table, for the bulk bar; they stay while the person pages on.
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [now] = useState(() => new Date());
-  // The job whose deal sheet is open in the table view; Esc closes it.
-  const [current, setCurrent] = useState<string | null>(null);
-  useEffect(() => {
-    if (!current) return;
-    const close = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setCurrent(null);
-    };
-    window.addEventListener("keydown", close);
-    return () => window.removeEventListener("keydown", close);
-  }, [current]);
+  const navigate = useNavigate();
   const since = newSince ? Date.parse(newSince) : null;
   const isNew = (job: { first_seen_at: string }) =>
     since !== null && Date.parse(job.first_seen_at) > since;
@@ -120,7 +119,6 @@ export function JobResults({
   }
 
   const jobs = pages.data.pages.flatMap((page) => page.items);
-  const currentJob = jobs.find((job) => job.id === current);
   const total = pages.data.pages[0]?.approx_total ?? 0;
   const hidden = pages.data.pages[0]?.hidden_below_floor ?? 0;
   // Only stated pay below the floor hides a job; "pay not stated" jobs are never counted here.
@@ -135,6 +133,48 @@ export function JobResults({
       </button>
     </p>
   );
+  const list = (
+    <ul aria-label="Jobs" className="flex flex-col gap-2 md:gap-1">
+      {jobs.map((job) => (
+        <li key={job.id} data-list-item={job.id}>
+          <JobRow
+            job={job}
+            href={jobHref(job.id)}
+            selected={job.id === openId}
+            onPick={onPick}
+            isNew={isNew(job)}
+            actions={
+              <>
+                <PassButton job={job} />
+                <CompareToggle id={job.id} title={job.title} />
+              </>
+            }
+          />
+        </li>
+      ))}
+    </ul>
+  );
+  if (openId) {
+    // The owner's one detail pattern (design v6), from any view.
+    const pane = (
+      <JobPane
+        id={openId}
+        ids={jobs.map((job) => job.id)}
+        hrefFor={jobHref}
+        wide={wide}
+        floors={floors}
+        focusRef={focusRef}
+      />
+    );
+    return wide ? (
+      <div className="grid grid-cols-[22rem_minmax(0,1fr)] items-start gap-6">
+        <div className={`${SLIDE_IN} starting:-translate-x-6`}>{list}</div>
+        {pane}
+      </div>
+    ) : (
+      pane
+    );
+  }
   if (jobs.length === 0) {
     return (
       <>
@@ -164,32 +204,21 @@ export function JobResults({
       {view === "table" ? (
         <>
           <BulkBar picked={[...picked]} onClear={() => setPicked(new Set())} />
-          <div className={current ? "grid gap-4 xl:grid-cols-[minmax(0,1fr)_340px]" : ""}>
-            <JobsTable
-              jobs={jobs}
-              selected={picked}
-              onSelect={(id, on) =>
-                setPicked((before) => {
-                  const next = new Set(before);
-                  if (on) next.add(id);
-                  else next.delete(id);
-                  return next;
-                })
-              }
-              now={now}
-              current={current}
-              onOpen={setCurrent}
-              compact={compact}
-            />
-            {currentJob && (
-              <DealSheet
-                job={currentJob}
-                floors={floors}
-                now={now}
-                onClose={() => setCurrent(null)}
-              />
-            )}
-          </div>
+          <JobsTable
+            jobs={jobs}
+            selected={picked}
+            onSelect={(id, on) =>
+              setPicked((before) => {
+                const next = new Set(before);
+                if (on) next.add(id);
+                else next.delete(id);
+                return next;
+              })
+            }
+            now={now}
+            onOpen={(id) => void navigate(jobHref(id))}
+            compact={compact}
+          />
         </>
       ) : view === "cards" ? (
         <>
@@ -210,25 +239,10 @@ export function JobResults({
           </div>
         </>
       ) : (
-        <ul aria-label="Jobs" className="flex flex-col gap-2 md:gap-1">
-          {jobs.map((job) => (
-            <li key={job.id} data-list-item={job.id}>
-              <JobRow
-                job={job}
-                href={jobHref(job.id)}
-                selected={job.id === selected}
-                onPick={onPick}
-                isNew={isNew(job)}
-                actions={
-                  <>
-                    <PassButton job={job} />
-                    <CompareToggle id={job.id} title={job.title} />
-                  </>
-                }
-              />
-            </li>
-          ))}
-        </ul>
+        <>
+          <ProfileBanner jobs={jobs} />
+          {list}
+        </>
       )}
       {pages.hasNextPage && (
         <SecondaryButton busy={pages.isFetchingNextPage} onClick={() => void pages.fetchNextPage()}>

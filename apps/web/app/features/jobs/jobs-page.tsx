@@ -16,7 +16,6 @@ import { CompareBar } from "./compare-picker";
 import { Excludes } from "./excludes";
 import { FilterBar } from "./filter-bar";
 import { type JobFilters, hasFilters, myFloor, readFilters, writeFilters } from "./filters";
-import { JobDetail } from "./job-detail";
 import { JobResults } from "./job-results";
 import { useSaveJob } from "./save-button";
 import { SaveSearch } from "./save-search";
@@ -51,8 +50,8 @@ export function JobsPage() {
   const asked = url.get("view");
   const view = asked === "cards" || asked === "table" ? asked : "list";
   const compact = url.get("density") === "compact";
-  const selected = url.get("job");
-  const split = view === "list" && wide;
+  // ?job= is the old address of a job beside the list; it opens the same way.
+  const openId = url.get("open") ?? url.get("job");
 
   // Merged into the newest URL, so a late debounced edit never undoes a newer click.
   const change = (changed: JobFilters) =>
@@ -82,11 +81,12 @@ export function JobsPage() {
     return () => window.removeEventListener("keydown", flip);
   }, [wide, setUrl]);
 
-  // Side by side the job opens next to the list; otherwise it is its own page with the same filters.
-  function jobHref(id: string): string {
-    if (split) return `?${withParam("job", id)}`;
-    const query = withParam("job", null).toString();
-    return `/jobs/${id}${query ? `?${query}` : ""}`;
+  // The owner's one detail pattern: ?open=<id> from every view, so Back closes it.
+  function jobHref(id: string | null): string {
+    const next = withParam("open", id);
+    next.delete("job");
+    const query = next.toString();
+    return query ? `?${query}` : "?";
   }
 
   if (me.data && !me.data.flags.jobs) {
@@ -217,7 +217,8 @@ export function JobsPage() {
         <PageHeader title={jobs.label} purpose={jobs.purpose} />
       </div>
       {wide && <p className="-mt-3 mb-4">{savedSearches}</p>}
-      <div className="flex flex-col gap-3 md:gap-2">
+      {/* A phone shows the open job full screen; the search waits behind Back. */}
+      <div hidden={Boolean(openId) && !wide} className="flex flex-col gap-3 md:gap-2">
         {/* Jobs v3: saved views as tabs with real counts; on a phone they stay in Saved searches. */}
         {wide && (
           <SavedViewTabs
@@ -247,14 +248,16 @@ export function JobsPage() {
         )}
         <CompareBar />
       </div>
-      <div className={`mt-2 grid gap-6 lg:mt-4 ${split ? "grid-cols-[420px_minmax(0,1fr)]" : ""}`}>
+      <div className="mt-2 lg:mt-4">
         <JobResults
           filters={filters}
           onlyNew={onlyNew}
           newSince={visit.isPending ? undefined : (visit.data?.since ?? null)}
           // A wide table does not fit a phone (design v3): the same jobs as cards there.
           view={view === "table" && !wide ? "cards" : view}
-          selected={split ? selected : null}
+          openId={openId}
+          wide={wide}
+          focusRef={focusRef}
           jobHref={jobHref}
           onPick={() => (focusRef.current = true)}
           onShowBelow={() => change({ min_rate: undefined, min_rate_unit: undefined })}
@@ -270,20 +273,6 @@ export function JobsPage() {
             )
           }
         />
-        {split && (
-          <div className="sticky top-4 max-h-[calc(100dvh-2rem)] self-start overflow-y-auto rounded-card border border-line bg-surface p-6">
-            {selected ? (
-              <JobDetail
-                key={selected}
-                jobId={selected}
-                listHref={`?${withParam("job", null)}`}
-                focusRef={focusRef}
-              />
-            ) : (
-              <p className="text-muted">Pick a job to see its details here.</p>
-            )}
-          </div>
-        )}
       </div>
     </>
   );

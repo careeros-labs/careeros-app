@@ -44,7 +44,7 @@ const TAX_TERM_WORDS: Record<TaxTerm, GlossaryWord> = {
   corp_to_corp_ok: "C2C",
 };
 
-function ContractFacts({ job }: { job: Job }) {
+export function ContractFacts({ job }: { job: Job }) {
   const employment = job.employment_type.value;
   const tax = job.tax_terms.value;
   const pay = job.pay?.min || job.pay?.max ? formatPay(job.pay) : null;
