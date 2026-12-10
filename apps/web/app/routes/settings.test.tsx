@@ -397,6 +397,38 @@ describe("Mail", () => {
     );
   });
 
+  it("says how many rejections the person still confirms before they move on their own", async () => {
+    server.use(
+      http.get("/api/v1/mail/status", () =>
+        HttpResponse.json({
+          ...CONNECTED,
+          auto_move: true,
+          rejections_to_confirm: 3,
+          rejections_warmup_total: 12,
+        }),
+      ),
+    );
+    open();
+    const section = await screen.findByRole("region", { name: "Mail" });
+    expect(
+      await within(section).findByText(
+        "Rejections still ask you until you have confirmed 12 (3 to go).",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("drops the rejection count once the person confirmed 10", async () => {
+    server.use(
+      http.get("/api/v1/mail/status", () =>
+        HttpResponse.json({ ...CONNECTED, auto_move: true, rejections_to_confirm: 0 }),
+      ),
+    );
+    open();
+    const section = await screen.findByRole("region", { name: "Mail" });
+    await within(section).findByRole("checkbox", { name: "Move stages automatically when sure" });
+    expect(within(section).queryByText(/Rejections still ask you/)).toBeNull();
+  });
+
   it("says so when Google sends the person back connected", async () => {
     server.use(http.get("/api/v1/mail/status", () => HttpResponse.json(CONNECTED)));
     open("/settings?mail=connected");

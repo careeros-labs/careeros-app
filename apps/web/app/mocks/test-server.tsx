@@ -29,6 +29,8 @@ export const NO_MAILBOX: MailStatusOut = {
   needs_reconnect: false,
   paused: false,
   auto_move: false,
+  rejections_to_confirm: 10,
+  rejections_warmup_total: 10,
   last_run: null,
   counts: { messages: 0, jobs: 0, by_category: [] },
   unknown_share: null,
