@@ -7,6 +7,7 @@ python -m careeros_api.worker_main add-board https://careers.example.com --compa
 python -m careeros_api.worker_main add-board https://careers.example.com/feed --company X --feed
 python -m careeros_api.worker_main add-board https://jobs.example.com --company X --bullhorn
 python -m careeros_api.worker_main add-boards infra/seed/boards.json   # a list of {company, url}
+python -m careeros_api.worker_main export-boards boards.json   # with reader, tier and status
 python -m careeros_api.worker_main read-now    # every board due now (after fact rules change)
 python -m careeros_api.worker_main re-enrich   # stored jobs get the current fact rules
 python -m careeros_api.worker_main encrypt-existing   # seal resumes/work status stored before
@@ -121,6 +122,17 @@ async def run_add_board(url: str, company: str, tier: str, reader: str | None = 
     sys.stdout.write(f"Board added: {board_id}\n")
 
 
+async def run_export_boards(path: str | None) -> None:
+    async with make_pool(get_settings().ingest_database_url, max_size=1) as pool:
+        pack = await service.export_boards(pool)
+    text = json.dumps(pack, indent=2) + "\n"
+    if path:
+        Path(path).write_text(text)
+        sys.stdout.write(f"Boards written: {len(pack)}\n")
+    else:
+        sys.stdout.write(text)
+
+
 async def run_add_boards(path: str, tier: str) -> None:
     rows = json.loads(Path(path).read_text())
     async with make_pool(get_settings().ingest_database_url, max_size=1) as pool:
@@ -222,9 +234,14 @@ def main() -> None:
         const="bullhorn",
         help="a staffing firm's Bullhorn career portal",
     )
-    many = commands.add_parser("add-boards", help="add a JSON list of {company, url} boards")
+    many = commands.add_parser(
+        "add-boards",
+        help="add a JSON list of {company, url, reader?, tier?, status?} (a board pack)",
+    )
     many.add_argument("path")
     many.add_argument("--tier", default="normal", choices=sorted(service.READ_EVERY))
+    pack = commands.add_parser("export-boards", help="write every board as a JSON board pack")
+    pack.add_argument("path", nargs="?", help="file to write; standard output when left out")
     commands.add_parser("read-now", help="make every active board due now")
     commands.add_parser("re-enrich", help="give stored jobs the current fact rules")
     commands.add_parser("encrypt-existing", help="seal resumes and work status stored in plain")
@@ -242,6 +259,8 @@ def main() -> None:
         asyncio.run(run_scheduler())
     elif args.command == "add-boards":
         asyncio.run(run_add_boards(args.path, args.tier))
+    elif args.command == "export-boards":
+        asyncio.run(run_export_boards(args.path))
     elif args.command == "read-now":
         asyncio.run(run_read_now())
     elif args.command == "re-enrich":
