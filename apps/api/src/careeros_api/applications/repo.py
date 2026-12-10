@@ -30,6 +30,11 @@ async def job_is_visible(conn: AsyncConnection, job_id: UUID) -> bool:
     return await cur.fetchone() is not None
 
 
+# The data of a timeline row written by an import of past applications. Insights and follow-ups
+# read no time from it: it is when the import ran, not when anything happened.
+IMPORTED = {"imported": True}
+
+
 async def create(
     conn: AsyncConnection,
     workspace_id: UUID,
@@ -37,9 +42,10 @@ async def create(
     job_id: UUID,
     stage: str = "saved",
     applied_at: datetime | None = None,
+    imported: bool = False,
 ) -> tuple[UUID, bool]:
-    """Returns (application id, created). One application per job per workspace. stage and
-    applied_at are for applications brought in from the person's own spreadsheet."""
+    """Returns (application id, created). One application per job per workspace. stage,
+    applied_at and imported are for applications brought in from the person's own spreadsheet."""
     cur = await conn.execute(
         "INSERT INTO applications (workspace_id, user_id, job_id, stage, applied_at)"
         " VALUES (%s, %s, %s, %s, %s)"
@@ -48,7 +54,7 @@ async def create(
     )
     row = await cur.fetchone()
     if row is not None:
-        await _record(conn, workspace_id, row[0], None, stage)
+        await _record(conn, workspace_id, row[0], None, stage, data=IMPORTED if imported else None)
         return row[0], True
     cur = await conn.execute(
         "SELECT id FROM applications WHERE workspace_id = %s AND job_id = %s",

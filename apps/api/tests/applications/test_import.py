@@ -434,3 +434,51 @@ async def test_h7_import_needs_sign_in_and_the_csrf_token(world: World) -> None:
         out = client.post(IMPORT, json={"rows": []})
     assert no_csrf.status_code == 403
     assert out.status_code == 401
+
+
+def imported(title: str, stage: str, applied_on: date | None = None) -> dict[str, Any]:
+    on = applied_on.isoformat() if applied_on else None
+    return {"company": "Example Bank", "title": title, "stage": stage, "applied_on": on}
+
+
+def test_co_trk_01_imported_timeline_rows_are_marked_as_imported(world: World) -> None:
+    m = marker()
+    with signed_in_client("ravi@example.com") as client:
+        rows = [imported(f"Marked {m}", "interview", date(2026, 9, 10)) | {"notes": "From Lina"}]
+        assert client.post(IMPORT, json={"rows": rows}).json()["created"] == 1
+        (made,) = mine(client, f"Marked {m}")
+        timeline = f"/api/v1/applications/{made['id']}/timeline"
+        events = client.get(timeline).json()["items"]
+        moved = client.patch(
+            f"/api/v1/applications/{made['id']}",
+            json={"stage": "offer"},
+            headers={"If-Match": f'"{made["version"]}"'},
+        )
+        later = client.get(timeline).json()["items"]
+    assert {(e["type"], e["imported"]) for e in events} == {
+        ("stage_changed", True),
+        ("note", True),
+    }
+    assert moved.status_code == 200, moved.text
+    assert [e["imported"] for e in later if e["to_stage"] == "offer"] == [False]
+
+
+def test_co_trk_01_imported_rows_never_bend_reply_timing(world: World) -> None:
+    today = datetime.now(UTC).date()
+    with signed_in_client(f"imp-{uuid7().hex[-10:]}@example.com") as client:
+        rows = [imported("Interviewed Role", "interview", today - timedelta(days=60))]
+        assert client.post(IMPORT, json={"rows": rows}).json()["created"] == 1
+        numbers = client.get("/api/v1/insights", params={"days": 90}).json()
+    assert numbers["applied"] == 1  # sent on the given applied date
+    assert numbers["applied_to_interview"]["numerator"] == 1  # it still reached an interview
+    assert numbers["timed_replies"] == 0  # but when the reply came is not known
+    assert numbers["median_days_to_first_reply"] is None
+
+
+def test_co_trk_01_old_imported_applications_are_not_follow_ups_due_at_once(world: World) -> None:
+    today = datetime.now(UTC).date()
+    with signed_in_client(f"imp-{uuid7().hex[-10:]}@example.com") as client:
+        rows = [imported("Old Applied Role", "applied", today - timedelta(days=200))]
+        assert client.post(IMPORT, json={"rows": rows}).json()["created"] == 1
+        due = client.get("/api/v1/follow-ups").json()["items"]
+    assert due == []

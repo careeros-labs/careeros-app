@@ -188,7 +188,7 @@ async def _create_imported(
         else None
     )
     application_id, created = await repo.create(
-        conn, workspace_id, who.user_id, job_id, row.stage, applied_at
+        conn, workspace_id, who.user_id, job_id, row.stage, applied_at, imported=True
     )
     if created and row.notes:
         event_id = uuid7()
@@ -201,7 +201,7 @@ async def _create_imported(
                 "application_id": application_id,
                 "type": "note",
                 "note_enc": sealed,
-                "data": None,
+                "data": repo.IMPORTED,
                 "idempotency_key": None,
             },
         )

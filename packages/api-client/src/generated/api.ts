@@ -4562,6 +4562,7 @@ export interface TimelineEventOut {
   at: string;
   from_stage: TimelineEventOutFromStage;
   id: string;
+  imported?: boolean;
   note: string | null;
   remind_on: string | null;
   round_id: string | null;

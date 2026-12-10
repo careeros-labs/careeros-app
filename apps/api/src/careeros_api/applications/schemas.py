@@ -100,6 +100,7 @@ class TimelineEventOut(BaseModel):
     note: str | None
     remind_on: date | None
     round_id: UUID | None
+    imported: bool = False  # written by an import of past applications; its time is the import's
 
 
 class TimelineOut(BaseModel):
