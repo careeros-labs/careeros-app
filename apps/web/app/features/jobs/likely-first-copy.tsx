@@ -33,6 +33,7 @@ export function LikelyFirstCopy({ jobId }: { jobId: string }) {
           "No clear first copy: the signs disagree or are too weak."
         )}
       </p>
+      {/* Book: research/notes/greencard/workflow.md:16, research/notes/minds/recruiters.md:26. */}
       {rates.length > 0 && (
         <p className="text-small">
           Highest rate seen: {rates.join(", ")}. The client's bill rate is likely higher.

@@ -173,6 +173,25 @@ async def test_n4_the_api_names_the_vendor_that_came_first(
     assert rates == {("c2c", "65", "Arjun Rao"), ("w2", "50", "Sam Lee")}
 
 
+async def test_n4_a_copy_matched_only_by_title_client_and_length_names_no_vendor(
+    app_pool: AsyncConnectionPool,
+    connected: Person,  # noqa: F811
+    gmail: FakeGmail,  # noqa: F811
+) -> None:
+    # No Req ID: the two mails may be two openings at one client, so neither is compared.
+    client = f"Example Bank {uuid7().hex[-8:]}"
+    gmail.add(vendor_mail("Arjun Rao <arjun@talentbridge.example>", client, "$65/hr C2C", 30, ""))
+    gmail.add(vendor_mail("Lina Park <lina@northstar-it.example>", client, "$58/hr C2C", 10, ""))
+    await run_sync(app_pool, gmail, connected)
+
+    with signed_in_client("ravi@example.com") as ravi:
+        cards = {card["pay"]["min"]["amount"]: card for card in mail_cards(ravi)}
+        [copy] = ravi.get(f"/api/v1/jobs/{cards['58']['id']}").json()["same_opening"]
+        answer = ravi.get(f"/api/v1/jobs/{cards['58']['id']}/likely-first-copy").json()
+    assert copy["match"] == "likely"
+    assert (answer["copies"], answer["likely_first"], answer["highest_rates"]) == (1, None, [])
+
+
 async def test_h7_meera_cannot_read_the_first_copy_of_ravis_mail_job(
     app_pool: AsyncConnectionPool,
     connected: Person,  # noqa: F811

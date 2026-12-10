@@ -17,7 +17,8 @@ from careeros_api.platform.crypto import Kek
 from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.errors import NotFoundError
 
-# One row per vendor mail of these jobs. Only the person's own mail text can be opened (their key).
+# One row per vendor mail of these jobs, earliest first. Rows are the person's own (person_only
+# policy since 0118), so every kept body opens with their key.
 _COPIES = """
 SELECT s.job_id, s.sender_name, s.arrived_at, coalesce(f.facts, '{}'::jsonb) AS facts,
   m.id AS mail_id, m.body_enc
@@ -25,8 +26,11 @@ FROM mail_job_sources s
 JOIN jobs o ON o.id = s.job_id AND o.owner_workspace_id = %(ws)s
 LEFT JOIN job_facts f ON f.job_id = s.job_id
 LEFT JOIN mail_messages m ON m.workspace_id = s.workspace_id AND m.provider_id = s.provider_id
-  AND m.user_id = %(user)s
-WHERE s.job_id = ANY(%(ids)s) AND s.workspace_id = %(ws)s AND s.kind = 'vendor_requirement'
+  AND m.user_id = s.user_id
+WHERE s.job_id = ANY(%(ids)s) AND s.workspace_id = %(ws)s AND s.user_id = %(user)s
+  AND s.kind = 'vendor_requirement'
+ORDER BY s.arrived_at, s.job_id
+LIMIT %(limit)s
 """
 _TERMS: dict[str, OpeningOriginTerm] = {
     "w2": "w2",
@@ -50,18 +54,25 @@ async def likely_first_copy(
         if await cur.fetchone() is None:
             raise NotFoundError
         others = await jobs_repo.same_opening(conn, who.workspace_id, job_id, SAME_OPENING_CAP)
-        ids = [job_id, *(r["id"] for r in others)]
+        # A "likely" copy (same title, client and length only) may be another opening: left out.
+        ids = [job_id, *(r["id"] for r in others if r["match"] == "req")]
+        limit = SAME_OPENING_CAP + 1
         async with conn.cursor(row_factory=dict_row) as rows:
-            await rows.execute(_COPIES, {"ids": ids, "ws": who.workspace_id, "user": who.user_id})
+            await rows.execute(
+                _COPIES, {"ids": ids, "ws": who.workspace_id, "user": who.user_id, "limit": limit}
+            )
             found = await rows.fetchall()
         dek = (
             await crypto.data_key(conn, kek, who.user_id)
             if any(r["body_enc"] for r in found)
             else b""
         )
-    copies = [_copy(r, _open(dek, scope, r)) for r in found]
-    # Pure CPU: off the event loop, so other requests keep moving.
-    return await anyio.to_thread.run_sync(likely_first, copies)
+    # Opening the bodies and comparing them is CPU work: off the event loop.
+    return await anyio.to_thread.run_sync(_guess, dek, scope, found)
+
+
+def _guess(dek: bytes, scope: mail_repo.Scope, found: list[dict[str, Any]]) -> OpeningOriginOut:
+    return likely_first([_copy(r, _open(dek, scope, r)) for r in found])
 
 
 def _open(dek: bytes, scope: mail_repo.Scope, row: dict[str, Any]) -> str | None:

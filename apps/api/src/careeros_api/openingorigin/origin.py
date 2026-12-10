@@ -38,7 +38,7 @@ _TERM_NAMES = {"w2": "W2", "c2c": "C2C", "1099": "1099"}
 
 @dataclass(frozen=True)
 class VendorCopy:
-    """One vendor's mail of the opening. text is None when it cannot be read (another member's)."""
+    """One vendor's mail of the opening. text is None when the mail body is not kept."""
 
     job_id: UUID
     vendor: str | None
