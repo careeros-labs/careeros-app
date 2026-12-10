@@ -66,11 +66,11 @@ DAYS = [0, 10, 30, 31, 45, 60, 61, 90]
 
 
 async def many_jobs(
-    ingest_pool: AsyncConnectionPool, admin_db: str, mailed_to: World | None = None
+    ingest_pool: AsyncConnectionPool, admin_db: str, mailed_to: tuple[Any, Any] | None = None
 ) -> str:
     """N public jobs with every kind of fact, mixed by a fixed seed; returns their marker word.
-    With `mailed_to`, three of them also came by a vendor's mail to Ravi (CO-FIX-02): a prime
-    vendor's, a staffing agency's, and one whose company is not known."""
+    With `mailed_to` (user, workspace), three of them also came by a vendor's mail to that person
+    (CO-FIX-02): a prime vendor's, a staffing agency's, and one whose company is not known."""
     marker = f"zq{uuid7().hex[-10:]}"
     now = datetime.now(UTC)
     jobs = [
@@ -144,7 +144,7 @@ async def many_jobs(
                 (rng.choice([0, 1, 2, 3, 5]), rng.choice(DAYS), requisition_id),
             )
         if mailed_to is not None:
-            ravi = mailed_to.ravi
+            user_id, workspace_id = mailed_to
             for (job_id, _), kind, known in zip(
                 rows[5:8],
                 ("prime_vendor", "staffing_agency", "prime_vendor"),
@@ -164,7 +164,7 @@ async def many_jobs(
                     " kind, sender_name, sender_email, arrived_at)"
                     " VALUES (%s, %s, %s, %s, 'vendor_requirement', 'Lina Park',"
                     " 'lina@vendor.example', now())",
-                    (job_id, f"m-{uuid7().hex[-12:]}", ravi.workspace_id, ravi.user_id),
+                    (job_id, f"m-{uuid7().hex[-12:]}", workspace_id, user_id),
                 )
     return marker
 
@@ -172,9 +172,23 @@ async def many_jobs(
 async def test_co_ing_06_the_sql_score_equals_the_python_score_for_every_job(
     ingest_pool: AsyncConnectionPool, app_pool: AsyncConnectionPool, admin_db: str, world: World
 ) -> None:
-    marker = await many_jobs(ingest_pool, admin_db, mailed_to=world)
-    ravi = world.ravi
-    async with scoped_tx(app_pool, user_id=ravi.user_id, workspace_id=ravi.workspace_id) as conn:
+    # A person of its own: mail jobs on a shared fixture person would change other tests' counts.
+    with psycopg.connect(admin_db, autocommit=True) as conn:
+        space = conn.execute(
+            "INSERT INTO workspaces (kind, name) VALUES ('personal', 'Sort') RETURNING id"
+        ).fetchone()
+        user = conn.execute(
+            "INSERT INTO users (email, name) VALUES (%s, 'Sort') RETURNING id",
+            (f"sort.{uuid7().hex}@example.com",),
+        ).fetchone()
+        assert space is not None
+        assert user is not None
+        conn.execute(
+            "INSERT INTO memberships (workspace_id, user_id, role) VALUES (%s, %s, 'owner')",
+            (space[0], user[0]),
+        )
+    marker = await many_jobs(ingest_pool, admin_db, mailed_to=(user[0], space[0]))
+    async with scoped_tx(app_pool, user_id=user[0], workspace_id=space[0]) as conn:
         rows, total = await repo.search_jobs(conn, JobFilters(q=marker), None, N, sort="quality")
     assert total == len(rows) == N
     cards = [job_card(row, None, None) for row in rows]
