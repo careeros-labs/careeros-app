@@ -409,6 +409,28 @@ export interface CapturedPostingIn {
   title?: string | null;
 }
 
+export interface PathCount {
+  /** Your open tracked jobs that use this path's words */
+  jobs: number;
+  path: string;
+  /** Your confirmed stories that use this path's words */
+  stories: number;
+}
+
+export interface Source {
+  name: string;
+  url: string;
+}
+
+export interface CareerPathsOut {
+  /** The first path, only when a story and a job both point there */
+  best: string | null;
+  /** Paths with a story first, then by jobs */
+  paths: PathCount[];
+  /** National pay and growth data, linked, never fetched */
+  sources: Source[];
+}
+
 /**
  * Empty parts are filled from the confirmed stories it is built from.
  */
@@ -6602,6 +6624,125 @@ export const usePutAutopilotSettings = <TError = ErrorOut,
       > => {
       return useMutation(getPutAutopilotSettingsMutationOptions(options), queryClient);
     }
+
+export const getGetCareerPathsUrl = () => {
+
+
+
+
+  return `/api/v1/career-paths`
+}
+
+/**
+ * Backend, data or applied AI: how many of your confirmed stories and open tracked jobs use
+ * each path's words, and the path both point to. A suggestion from counts, not career advice.
+ * @summary Get Career Paths
+ */
+export const getCareerPaths = async ( options?: Parameters<typeof apiFetch>[1]): Promise<CareerPathsOut> => {
+
+  return apiFetch<CareerPathsOut>(getGetCareerPathsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetCareerPathsQueryKey = () => {
+    return [
+    `/api/v1/career-paths`
+    ] as const;
+    }
+
+
+export const getGetCareerPathsQueryOptions = <TData = Awaited<ReturnType<typeof getCareerPaths>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCareerPaths>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetCareerPathsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCareerPaths>>> = ({ signal }) => getCareerPaths({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCareerPaths>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetCareerPathsQueryResult = NonNullable<Awaited<ReturnType<typeof getCareerPaths>>>
+export type GetCareerPathsQueryError = ErrorOut
+
+
+/**
+ * Backend, data or applied AI: how many of your confirmed stories and open tracked jobs use
+ * each path's words, and the path both point to. A suggestion from counts, not career advice.
+ * @summary Get Career Paths
+ */
+export function useGetCareerPaths<TData = Awaited<ReturnType<typeof getCareerPaths>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCareerPaths>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getCareerPaths>>,
+          TError,
+          Awaited<ReturnType<typeof getCareerPaths>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Backend, data or applied AI: how many of your confirmed stories and open tracked jobs use
+ * each path's words, and the path both point to. A suggestion from counts, not career advice.
+ * @summary Get Career Paths
+ */
+export function useGetCareerPaths<TData = Awaited<ReturnType<typeof getCareerPaths>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCareerPaths>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getCareerPaths>>,
+          TError,
+          Awaited<ReturnType<typeof getCareerPaths>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Backend, data or applied AI: how many of your confirmed stories and open tracked jobs use
+ * each path's words, and the path both point to. A suggestion from counts, not career advice.
+ * @summary Get Career Paths
+ */
+export function useGetCareerPaths<TData = Awaited<ReturnType<typeof getCareerPaths>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCareerPaths>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Backend, data or applied AI: how many of your confirmed stories and open tracked jobs use
+ * each path's words, and the path both point to. A suggestion from counts, not career advice.
+ * @summary Get Career Paths
+ */
+export function useGetCareerPaths<TData = Awaited<ReturnType<typeof getCareerPaths>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCareerPaths>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetCareerPathsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getListCaseStudiesUrl = () => {
 
