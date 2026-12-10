@@ -181,7 +181,7 @@ def _opening_copy(row: dict[str, Any]) -> OpeningCopyOut:
         match=row["match"],
         source_kind=row["source_kind"],
         poster=row["poster"],
-        pay=_pay(facts.get("pay")),
+        pay=pay_out(facts.get("pay")),
         tax_terms=_list_fact(facts.get("tax_terms"), get_args(TaxTerm)).get("value", []),
         first_seen_at=row["first_seen_at"],
     )
@@ -289,9 +289,9 @@ def job_card(
         employment_type=EmploymentFact(
             **_list_fact(facts.get("employment_type"), get_args(EmploymentType))
         ),
-        tax_terms=TaxTermsFact(**_list_fact(facts.get("tax_terms"), get_args(TaxTerm))),
+        tax_terms=tax_terms_fact(facts.get("tax_terms")),
         level=LevelFact(**_one_of(facts.get("level"), Level)),
-        pay=_pay(facts.get("pay")),
+        pay=pay_out(facts.get("pay")),
         end_client=TextFact(**_fact(facts.get("end_client"))),
         posted_at=row["posted_at"],
         first_seen_at=row["first_seen_at"],
@@ -391,7 +391,12 @@ def _quality_flags(stored: Any) -> list[QualityFlagOut]:
     ]
 
 
-def _pay(stored: Any) -> PayOut | None:
+def tax_terms_fact(stored: Any) -> TaxTermsFact:
+    return TaxTermsFact(**_list_fact(stored, get_args(TaxTerm)))
+
+
+def pay_out(stored: Any) -> PayOut | None:
+    """The stored pay fact as on the job card (and a vendor mail's "understood")."""
     value = _value(stored)
     if not isinstance(value, dict) or not isinstance(stored, dict):
         return None

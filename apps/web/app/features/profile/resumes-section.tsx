@@ -173,7 +173,7 @@ export function ResumesSection() {
             choose(event.target.files?.[0]);
             event.target.value = "";
           }}
-          className="text-small file:mr-3 file:min-h-9 file:rounded-full file:border file:border-line-strong file:bg-surface file:px-4 file:font-medium"
+          className="text-small file:mr-3 file:min-h-11 file:rounded-full file:border file:border-line-strong file:bg-surface file:px-4 file:font-medium"
         />
       </label>
       <output className="block">{upload.isPending ? "Uploading…" : message}</output>

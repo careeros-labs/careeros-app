@@ -82,6 +82,16 @@ export const server = setupServer(
   http.get("/api/v1/resumes/:id/engagements", () => HttpResponse.json({ items: [] })),
   // No proof kept, unless a test says otherwise.
   http.get("/api/v1/applications/:id/receipts", () => HttpResponse.json({ items: [] })),
+  // No posting copy from applying, unless a test says otherwise.
+  http.get("/api/v1/applications/:id/posting-changes", () =>
+    HttpResponse.json({
+      has_copy: false,
+      applied_at: null,
+      checked_at: null,
+      board_unchecked_since: null,
+      changes: [],
+    }),
+  ),
   // No RTR or offer to compare, unless a test says otherwise.
   http.get("/api/v1/applications/:id/story-check", ({ params }) =>
     HttpResponse.json({
@@ -137,6 +147,10 @@ export const server = setupServer(
   // A posting that names nothing we know, unless a test says otherwise.
   http.get("/api/v1/jobs/:jobId/rubric", () =>
     HttpResponse.json({ role: null, priorities: [], note: "Rules only." }),
+  ),
+  // Fewer than two vendor copies to compare, unless a test says otherwise.
+  http.get("/api/v1/jobs/:jobId/likely-first-copy", () =>
+    HttpResponse.json({ copies: 0, likely_first: null, reasons: [], highest_rates: [], note: "" }),
   ),
   // No project briefs yet, unless a test says otherwise.
   http.get("/api/v1/projects/briefs", () => HttpResponse.json({ items: [] })),
@@ -213,6 +227,8 @@ export const server = setupServer(
   ),
   // No contracts, so Today shows no runway line, unless a test says otherwise.
   http.get("/api/v1/contracts", () => HttpResponse.json({ items: [], next_cursor: null })),
+  // No people yet, unless a test says otherwise.
+  http.get("/api/v1/contacts", () => HttpResponse.json({ items: [], next_cursor: null })),
   // No account deletion waiting.
   http.get("/api/v1/me/deletion", () => HttpResponse.json(null)),
   http.get("/api/v1/mail/status", () => HttpResponse.json(NO_MAILBOX)),

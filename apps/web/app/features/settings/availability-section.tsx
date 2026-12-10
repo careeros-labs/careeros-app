@@ -68,7 +68,7 @@ function WindowsForm({ initial }: { initial: Availability }) {
     });
   }
 
-  const input = "min-h-9 rounded-full border border-line-strong bg-surface px-3";
+  const input = "min-h-11 rounded-full border border-line-strong bg-surface px-3";
   const invalid = {
     "aria-invalid": problem ? true : undefined,
     "aria-describedby": problem ? problemId : undefined,
@@ -140,7 +140,7 @@ function WindowsForm({ initial }: { initial: Availability }) {
             <button
               type="button"
               onClick={() => setRows(rows.filter((_, i) => i !== index))}
-              className="underline"
+              className="min-h-11 px-2 underline"
             >
               Remove
             </button>

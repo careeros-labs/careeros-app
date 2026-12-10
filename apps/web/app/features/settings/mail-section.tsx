@@ -306,8 +306,8 @@ export function MailSection() {
       <p className="text-muted">
         Connect Gmail so vendor requirements and job alerts from your mail show up as jobs. CareerOS
         asks only to read your mail: it cannot send, change or delete anything. Only job mail is
-        kept, locked with your own key, for at most 90 days. What it reads from Google is used as
-        the Google API Services User Data Policy says, including its Limited Use rules.
+        kept, locked with your own key, until you delete it here. What it reads from Google is used
+        as the Google API Services User Data Policy says, including its Limited Use rules.
       </p>
       {params.get("mail") === "connected" && <output>Gmail is connected.</output>}
       {backError && (

@@ -614,8 +614,13 @@ def _quality_sql() -> sql.Composable:
         " THEN 0 ELSE {no_pay} END"
         " + CASE WHEN (jsonb_typeof({places}) = 'array' AND {places} <> '[]')"
         " OR s.facts->'workplace'->>'value' = ANY({workplaces}) THEN 0 ELSE {no_place} END"
-        " + CASE WHEN s.company_id IS NOT NULL"
-        " AND s.facts->'poster_kind'->>'value' = ANY({middle}) THEN {middle_poster} ELSE 0 END"
+        " + CASE WHEN coalesce((s.from_mail->>'vendors')::int, 0) > 0"
+        " AND NOT (s.company_id IS NOT NULL AND s.facts->'poster_kind'->>'value' = 'prime_vendor')"
+        " THEN {two_layers}"
+        " WHEN s.company_id IS NOT NULL AND s.facts->'poster_kind'->>'value' = ANY({one_kinds})"
+        " THEN {one_layer}"
+        " WHEN s.company_id IS NOT NULL AND s.facts->'poster_kind'->>'value' = ANY({two_kinds})"
+        " THEN {two_layers} ELSE 0 END"
         " + CASE WHEN s.requisition_id IS NOT NULL AND s.copies >= {many} THEN {copies} ELSE 0 END"
         " + CASE WHEN s.description_words < {short_words} THEN {short} ELSE 0 END)"
     ).format(
@@ -634,8 +639,10 @@ def _quality_sql() -> sql.Composable:
         no_pay=w.NO_PAY,
         workplaces=sql.Literal(list(get_args(Workplace))),
         no_place=w.NO_PLACE,
-        middle=sql.Literal(w.MIDDLE_KINDS),
-        middle_poster=w.MIDDLE_POSTER,
+        one_kinds=sql.Literal(w.ONE_LAYER_KINDS),
+        two_kinds=sql.Literal(w.TWO_LAYER_KINDS),
+        one_layer=w.ONE_LAYER,
+        two_layers=w.TWO_LAYERS,
         many=w.MANY_COPIES,
         copies=w.COPIES,
         short_words=w.SHORT_WORDS,

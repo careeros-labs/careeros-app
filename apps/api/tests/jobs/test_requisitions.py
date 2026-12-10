@@ -162,7 +162,7 @@ def test_co_ing_02_hostile_text_is_read_fast() -> None:
         for text in hostile:
             rq.proof_keys("Acme", "https://acme.example/" + "a/" * 1000, None, text)
 
-    assert best_cpu_seconds(read_all) < 1.0
+    assert best_cpu_seconds(read_all, limit=1.0) < 1.0
 
 
 # Ingest: what the board reader stores.

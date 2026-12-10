@@ -1,0 +1,30 @@
+{
+ "tailor": [
+  ["r06", 9, "tool_lowercase"],
+  ["r08", 7, "tool_lowercase"],
+  ["r13", 5, "tool_lowercase"],
+  ["r15", 15, "tool_lowercase"],
+  ["r22", 10, "tool_lowercase"],
+  ["r24", 17, "tool_lowercase"],
+  ["r25", 3, "tool_lowercase"],
+  ["r27", 15, "tool_lowercase"],
+  ["r34", 9, "tool_lowercase"],
+  ["r36", 9, "tool_lowercase"],
+  ["r38", 4, "tool_lowercase"],
+  ["r41", 7, "tool_lowercase"],
+  ["r45", 4, "tool_lowercase"],
+  ["r46", 0, "tool_lowercase"]
+ ],
+ "letter": [
+  ["r06", 9, "tool_lowercase"],
+  ["r08", 7, "tool_lowercase"],
+  ["r13", 5, "tool_lowercase"],
+  ["r22", 10, "tool_lowercase"],
+  ["r24", 17, "tool_lowercase"],
+  ["r25", 3, "tool_lowercase"],
+  ["r36", 9, "tool_lowercase"],
+  ["r41", 7, "tool_lowercase"],
+  ["r45", 4, "tool_lowercase"],
+  ["r46", 0, "tool_lowercase"]
+ ]
+}

@@ -22,7 +22,7 @@ function api(...rounds: ReturnType<typeof makeRound>[]) {
 }
 
 async function openRounds() {
-  renderScreens({ "/applications": ApplicationsPage }, "/applications");
+  renderScreens({ "/applications": ApplicationsPage }, "/applications?view=table");
   fireEvent.click(await screen.findByRole("button", { name: "Rounds for Senior Data Engineer" }));
   return screen.findByRole("region", { name: "Rounds for Senior Data Engineer" });
 }
