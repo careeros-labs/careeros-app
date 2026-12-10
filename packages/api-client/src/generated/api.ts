@@ -712,6 +712,22 @@ export interface BodyPreviewLinkedinImport {
   file: Blob | File;
 }
 
+export type BodyUploadContractFileKind = typeof BodyUploadContractFileKind[keyof typeof BodyUploadContractFileKind];
+
+
+export const BodyUploadContractFileKind = {
+  contract: 'contract',
+  work_order: 'work_order',
+  rtr: 'rtr',
+  other: 'other',
+} as const;
+
+export interface BodyUploadContractFile {
+  file: Blob | File;
+  kind: BodyUploadContractFileKind;
+  label?: string | null;
+}
+
 export interface BodyUploadResume {
   file: Blob | File;
 }
@@ -1669,6 +1685,32 @@ export interface ContactDetails {
 export interface ContactRef {
   id: string;
   name: string;
+}
+
+export type ContractFileOutKind = typeof ContractFileOutKind[keyof typeof ContractFileOutKind];
+
+
+export const ContractFileOutKind = {
+  contract: 'contract',
+  work_order: 'work_order',
+  rtr: 'rtr',
+  other: 'other',
+} as const;
+
+export interface ContractFileOut {
+  content_type: string;
+  contract_id: string;
+  created_at: string;
+  id: string;
+  kind: ContractFileOutKind;
+  label: string | null;
+  /** The name it was uploaded with, for showing only */
+  name: string;
+  size_bytes: number;
+}
+
+export interface ContractFileListOut {
+  items: ContractFileOut[];
 }
 
 export interface ExtensionOut {
@@ -13133,6 +13175,388 @@ export const useExtendContract = <TError = ErrorOut,
       > => {
       return useMutation(getExtendContractMutationOptions(options), queryClient);
     }
+
+export const getListContractFilesUrl = (contractId: string,) => {
+
+
+
+
+  return `/api/v1/contracts/${contractId}/files`
+}
+
+/**
+ * Newest first. Names and sizes only; download one to get its bytes.
+ * @summary List Contract Files
+ */
+export const listContractFiles = async (contractId: string, options?: Parameters<typeof apiFetch>[1]): Promise<ContractFileListOut> => {
+
+  return apiFetch<ContractFileListOut>(getListContractFilesUrl(contractId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListContractFilesQueryKey = (contractId: string,) => {
+    return [
+    `/api/v1/contracts/${contractId}/files`
+    ] as const;
+    }
+
+
+export const getListContractFilesQueryOptions = <TData = Awaited<ReturnType<typeof listContractFiles>>, TError = ErrorOut>(contractId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listContractFiles>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListContractFilesQueryKey(contractId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listContractFiles>>> = ({ signal }) => listContractFiles(contractId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: contractId !== null && contractId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listContractFiles>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListContractFilesQueryResult = NonNullable<Awaited<ReturnType<typeof listContractFiles>>>
+export type ListContractFilesQueryError = ErrorOut
+
+
+/**
+ * Newest first. Names and sizes only; download one to get its bytes.
+ * @summary List Contract Files
+ */
+export function useListContractFiles<TData = Awaited<ReturnType<typeof listContractFiles>>, TError = ErrorOut>(
+ contractId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listContractFiles>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listContractFiles>>,
+          TError,
+          Awaited<ReturnType<typeof listContractFiles>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Newest first. Names and sizes only; download one to get its bytes.
+ * @summary List Contract Files
+ */
+export function useListContractFiles<TData = Awaited<ReturnType<typeof listContractFiles>>, TError = ErrorOut>(
+ contractId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listContractFiles>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listContractFiles>>,
+          TError,
+          Awaited<ReturnType<typeof listContractFiles>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Newest first. Names and sizes only; download one to get its bytes.
+ * @summary List Contract Files
+ */
+export function useListContractFiles<TData = Awaited<ReturnType<typeof listContractFiles>>, TError = ErrorOut>(
+ contractId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listContractFiles>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Newest first. Names and sizes only; download one to get its bytes.
+ * @summary List Contract Files
+ */
+export function useListContractFiles<TData = Awaited<ReturnType<typeof listContractFiles>>, TError = ErrorOut>(
+ contractId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listContractFiles>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListContractFilesQueryOptions(contractId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUploadContractFileUrl = (contractId: string,) => {
+
+
+
+
+  return `/api/v1/contracts/${contractId}/files`
+}
+
+/**
+ * PDF or DOCX up to 10 MB, with the same checks as a resume upload. Kept sealed with your own
+ * key and never read for text.
+ * @summary Upload Contract File
+ */
+export const uploadContractFile = async (contractId: string,
+    bodyUploadContractFile: BodyUploadContractFile, options?: Parameters<typeof apiFetch>[1]): Promise<ContractFileOut> => {
+    const formData = new FormData();
+formData.append(`file`, bodyUploadContractFile.file);
+formData.append(`kind`, bodyUploadContractFile.kind);
+if(bodyUploadContractFile.label !== undefined && bodyUploadContractFile.label !== null) {
+ formData.append(`label`, bodyUploadContractFile.label);
+ }
+
+  return apiFetch<ContractFileOut>(getUploadContractFileUrl(contractId),
+  {
+    ...options,
+    method: 'POST'
+    ,
+    body: formData
+  }
+);}
+
+
+
+
+
+export const getUploadContractFileMutationKey = () => ['uploadContractFile'] as const;
+
+export const getUploadContractFileMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadContractFile>>, TError,UploadContractFileMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof uploadContractFile>>, TError,UploadContractFileMutationVariables, TContext> => {
+
+const mutationKey = getUploadContractFileMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof uploadContractFile>>, UploadContractFileMutationVariables> = (props) => {
+          const {contractId,data} = props ?? {};
+
+          return  uploadContractFile(contractId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UploadContractFileMutationResult = NonNullable<Awaited<ReturnType<typeof uploadContractFile>>>
+    export type UploadContractFileMutationBody = BodyUploadContractFile
+    export type UploadContractFileMutationError = ErrorOut
+    export type UploadContractFileMutationVariables = {contractId: string;data: BodyUploadContractFile}
+
+    /**
+ * PDF or DOCX up to 10 MB, with the same checks as a resume upload. Kept sealed with your own
+ * key and never read for text.
+ * @summary Upload Contract File
+ */
+export const useUploadContractFile = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadContractFile>>, TError,UploadContractFileMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof uploadContractFile>>,
+        TError,
+        UploadContractFileMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUploadContractFileMutationOptions(options), queryClient);
+    }
+
+export const getDeleteContractFileUrl = (contractId: string,
+    fileId: string,) => {
+
+
+
+
+  return `/api/v1/contracts/${contractId}/files/${fileId}`
+}
+
+/**
+ * @summary Delete Contract File
+ */
+export const deleteContractFile = async (contractId: string,
+    fileId: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getDeleteContractFileUrl(contractId,fileId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteContractFileMutationKey = () => ['deleteContractFile'] as const;
+
+export const getDeleteContractFileMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteContractFile>>, TError,DeleteContractFileMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteContractFile>>, TError,DeleteContractFileMutationVariables, TContext> => {
+
+const mutationKey = getDeleteContractFileMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteContractFile>>, DeleteContractFileMutationVariables> = (props) => {
+          const {contractId,fileId} = props ?? {};
+
+          return  deleteContractFile(contractId,fileId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteContractFileMutationResult = NonNullable<Awaited<ReturnType<typeof deleteContractFile>>>
+
+    export type DeleteContractFileMutationError = ErrorOut
+    export type DeleteContractFileMutationVariables = {contractId: string;fileId: string}
+
+    /** @summary Delete Contract File */
+export const useDeleteContractFile = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteContractFile>>, TError,DeleteContractFileMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteContractFile>>,
+        TError,
+        DeleteContractFileMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteContractFileMutationOptions(options), queryClient);
+    }
+
+export const getDownloadContractFileUrl = (contractId: string,
+    fileId: string,) => {
+
+
+
+
+  return `/api/v1/contracts/${contractId}/files/${fileId}`
+}
+
+/**
+ * @summary Download Contract File
+ */
+export const downloadContractFile = async (contractId: string,
+    fileId: string, options?: Parameters<typeof apiFetch>[1]): Promise<Blob> => {
+
+  return apiFetch<Blob>(getDownloadContractFileUrl(contractId,fileId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getDownloadContractFileQueryKey = (contractId: string,
+    fileId: string,) => {
+    return [
+    `/api/v1/contracts/${contractId}/files/${fileId}`
+    ] as const;
+    }
+
+
+export const getDownloadContractFileQueryOptions = <TData = Awaited<ReturnType<typeof downloadContractFile>>, TError = ErrorOut>(contractId: string,
+    fileId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadContractFile>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getDownloadContractFileQueryKey(contractId,fileId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof downloadContractFile>>> = ({ signal }) => downloadContractFile(contractId,fileId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: contractId !== null && contractId !== undefined && fileId !== null && fileId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof downloadContractFile>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type DownloadContractFileQueryResult = NonNullable<Awaited<ReturnType<typeof downloadContractFile>>>
+export type DownloadContractFileQueryError = ErrorOut
+
+
+/** @summary Download Contract File */
+export function useDownloadContractFile<TData = Awaited<ReturnType<typeof downloadContractFile>>, TError = ErrorOut>(
+ contractId: string,
+    fileId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadContractFile>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof downloadContractFile>>,
+          TError,
+          Awaited<ReturnType<typeof downloadContractFile>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Download Contract File */
+export function useDownloadContractFile<TData = Awaited<ReturnType<typeof downloadContractFile>>, TError = ErrorOut>(
+ contractId: string,
+    fileId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadContractFile>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof downloadContractFile>>,
+          TError,
+          Awaited<ReturnType<typeof downloadContractFile>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Download Contract File */
+export function useDownloadContractFile<TData = Awaited<ReturnType<typeof downloadContractFile>>, TError = ErrorOut>(
+ contractId: string,
+    fileId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadContractFile>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Download Contract File */
+export function useDownloadContractFile<TData = Awaited<ReturnType<typeof downloadContractFile>>, TError = ErrorOut>(
+ contractId: string,
+    fileId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadContractFile>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getDownloadContractFileQueryOptions(contractId,fileId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getGetContractRunwayUrl = (contractId: string,) => {
 

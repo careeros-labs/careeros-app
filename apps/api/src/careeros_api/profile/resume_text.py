@@ -6,9 +6,10 @@ A scanned PDF (only images) gives no lines; the user is told so instead of getti
 import io
 import re
 import zipfile
+from collections.abc import Callable, Sequence
 
 import docx
-from pypdf import PdfReader
+from pypdf import PageObject, PdfReader
 from pypdf.errors import PdfReadError
 
 from careeros_api.platform.errors import (
@@ -51,14 +52,28 @@ def text_lines(body: bytes, kind: str) -> list[str]:
     """Blocking (parsers are slow on hostile files): call it in a worker thread."""
     if len(body) > MAX_UPLOAD:
         raise PayloadTooLargeError(limit=MAX_UPLOAD)
+    raw = _guarded(_pdf_text if kind == PDF else _docx_text, body)
+    lines = (" ".join(line.split()) for line in without_controls(raw).splitlines())
+    return [line for line in lines if line]
+
+
+def checked_file(body: bytes) -> str:
+    """The file's type, after the same size, type and too-complex checks as a resume, without
+    reading any of its text: for files that are only kept. Blocking: call it in a worker thread."""
+    if len(body) > MAX_UPLOAD:
+        raise PayloadTooLargeError(limit=MAX_UPLOAD)
+    kind = file_type(body)
+    _guarded(_pdf_pages if kind == PDF else _check_docx_work, body)
+    return kind
+
+
+def _guarded[T](read: Callable[[bytes], T], body: bytes) -> T:
     try:
-        raw = _pdf_text(body) if kind == PDF else _docx_text(body)
+        return read(body)
     except AppError:
         raise
     except Exception as exc:  # untrusted file: any parser failure is "unreadable", never a crash
         raise UnsupportedMediaTypeError(reason="unreadable file") from exc
-    lines = (" ".join(line.split()) for line in without_controls(raw).splitlines())
-    return [line for line in lines if line]
 
 
 def without_controls(text: str) -> str:
@@ -70,17 +85,25 @@ def _is_docx(body: bytes) -> bool:
     return members is not None and any(m.filename == "word/document.xml" for m in members)
 
 
-def _pdf_text(body: bytes) -> str:
+def _pdf_pages(body: bytes) -> Sequence[PageObject]:
+    """The first pages, once the decoded size of what each draws is checked."""
     try:
-        reader = PdfReader(io.BytesIO(body))
-        pages = reader.pages[:MAX_PAGES]
+        pages = PdfReader(io.BytesIO(body)).pages[:MAX_PAGES]
         total = 0
-        for page in pages:  # decoded size of what each page draws, before extract_text works on it
+        for page in pages:
             content = page.get_contents()
             size = len(content.get_data()) if content is not None else 0
             total += size
             if size > MAX_PAGE_CONTENT or total > MAX_PDF_CONTENT:
                 raise UnsupportedMediaTypeError(reason=TOO_COMPLEX)
+        return pages
+    except PdfReadError as exc:
+        raise UnsupportedMediaTypeError(reason="unreadable PDF") from exc
+
+
+def _pdf_text(body: bytes) -> str:
+    pages = _pdf_pages(body)  # before extract_text works on them
+    try:
         return "\n".join(page.extract_text() or "" for page in pages)
     except PdfReadError as exc:
         raise UnsupportedMediaTypeError(reason="unreadable PDF") from exc

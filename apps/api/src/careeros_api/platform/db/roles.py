@@ -110,6 +110,8 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
         "contract_extensions": frozenset({"SELECT", "INSERT"}),
         "invoices": frozenset({"SELECT", "INSERT", "DELETE"}),
         "timesheets": frozenset({"SELECT", "INSERT", "DELETE"}),
+        # Never changed in place: a file is added or deleted.
+        "contract_files": frozenset({"SELECT", "INSERT", "DELETE"}),
         "status_dates": frozenset({"SELECT", "INSERT", "DELETE"}),
         "status_unemployment": frozenset({"SELECT", "INSERT", "DELETE"}),
         "application_receipts": frozenset({"SELECT", "INSERT", "DELETE"}),

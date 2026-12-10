@@ -1,4 +1,5 @@
 import type {
+  ContractFileOut,
   ContractOut,
   InvoiceIn,
   InvoiceOut,
@@ -190,6 +191,7 @@ export function moneyApi(start: OfferOut[] = [], startContracts: ContractOut[] =
     },
   ];
   const timesheets: TimesheetOut[] = [];
+  const files: ContractFileOut[] = [];
   const invoices: InvoiceOut[] = [];
   const accepted: { offerId: string; key: string | null }[] = [];
   const undone: string[] = [];
@@ -483,6 +485,33 @@ export function moneyApi(start: OfferOut[] = [], startContracts: ContractOut[] =
       timesheets.splice(at, 1);
       return new HttpResponse(null, { status: 204 });
     }),
+    http.get("/api/v1/contracts/:id/files", ({ params }) => {
+      if (!contracts.some((c) => c.id === params.id)) return error(404, "not_found");
+      return json({ items: files.filter((f) => f.contract_id === params.id).reverse() });
+    }),
+    http.post("/api/v1/contracts/:id/files", async ({ request, params }) => {
+      const form = await request.formData();
+      const file = form.get("file") as File;
+      if (!file.name.endsWith(".pdf")) return error(415, "unsupported_media_type");
+      const made: ContractFileOut = {
+        id: crypto.randomUUID(),
+        contract_id: String(params.id),
+        kind: form.get("kind") as ContractFileOut["kind"],
+        label: (form.get("label") as string | null) || null,
+        name: file.name,
+        size_bytes: file.size,
+        content_type: "application/pdf",
+        created_at: "2027-03-01T12:00:00Z",
+      };
+      files.push(made);
+      return json(made, 201);
+    }),
+    http.delete("/api/v1/contracts/:id/files/:fileId", ({ params }) => {
+      const at = files.findIndex((f) => f.id === params.fileId);
+      if (at < 0) return error(404, "not_found");
+      files.splice(at, 1);
+      return new HttpResponse(null, { status: 204 });
+    }),
     http.get("/api/v1/invoices", () => json({ items: [...invoices].reverse(), next_cursor: null })),
     http.post("/api/v1/invoices", async ({ request }) => {
       const body = (await request.json()) as InvoiceIn;
@@ -556,5 +585,16 @@ export function moneyApi(start: OfferOut[] = [], startContracts: ContractOut[] =
       });
     }),
   ];
-  return { handlers, offers, contracts, accepted, undone, terms, reminders, timesheets, invoices };
+  return {
+    handlers,
+    offers,
+    contracts,
+    accepted,
+    undone,
+    terms,
+    reminders,
+    timesheets,
+    invoices,
+    files,
+  };
 }

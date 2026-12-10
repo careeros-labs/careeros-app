@@ -60,6 +60,7 @@ PERSONAL = {
     "promises": "user_id",
     "referral_asks": "user_id",
     "journal_entries": "user_id",
+    "contract_files": "user_id",
     "plans": "user_id",
     "autopilot_settings": "user_id",
     "autopilot_runs": "user_id",
@@ -90,8 +91,8 @@ def me(client: TestClient) -> tuple[UUID, UUID]:
 
 def fill_account(client: TestClient, marker: str) -> dict[str, Any]:
     """A profile with sealed preferences and contact, a resume, an application with a round and a
-    note, follow-up waits, a saved search, a captured job, a pass on it and a contact linked to the
-    application."""
+    note, follow-up waits, a saved search, a captured job, a pass on it, a contact linked to the
+    application and a contract with a file."""
     profile = client.post("/api/v1/profiles", json={"name": "Data roles"}).json()
     prefs = {"titles": ["Data Engineer"], "work_status": "green_card", "work_status_consent": True}
     put = client.put(f"/api/v1/profiles/{profile['id']}/preferences", json=prefs)
@@ -167,6 +168,17 @@ def fill_account(client: TestClient, marker: str) -> dict[str, Any]:
     assert ticket.status_code == 201, ticket.text
     asked = {"body": "It came, thank you."}
     assert client.post(f"/api/v1/support/tickets/{ticket.json()['id']}/replies", json=asked)
+    offer = client.post("/api/v1/offers", json={"tax_term": "c2c", "rate_amount": "85"}).json()
+    deal = client.post(
+        f"/api/v1/offers/{offer['id']}/accept", json={}, headers={"Idempotency-Key": str(uuid7())}
+    )
+    assert deal.status_code == 201, deal.text
+    attached = client.post(
+        f"/api/v1/contracts/{deal.json()['id']}/files",
+        files={"file": ("work-order.pdf", pdf_with_lines("Work order"), "x")},
+        data={"kind": "work_order", "label": "WO 7"},
+    )
+    assert attached.status_code == 201, attached.text
     return {"profile": profile, "application": application}
 
 
@@ -265,6 +277,19 @@ async def test_co_adm_01_export_holds_everything_the_person_owns_opened(
     assert [t["text"] for t in data["plan"]["day_tasks"]] == ["Call Lina"]
     assert [(p["reason"], p["note"]) for p in data["passed_jobs"]] == [("other", "Too far")]
     assert data["tailoring"] == {"runs": [], "documents": [], "pins": []}
+    # Contract files go out as what they are (kind, label, name, size), not their bytes, as resumes.
+    [file] = data["money"]["contracts"][0]["files"]
+    assert (file["kind"], file["label"], file["name"]) == ("work_order", "WO 7", "work-order.pdf")
+    assert set(file) == {
+        "id",
+        "contract_id",
+        "kind",
+        "label",
+        "name",
+        "size_bytes",
+        "content_type",
+        "created_at",
+    }
 
 
 async def test_co_adm_01_nobody_else_can_see_or_download_an_export(
@@ -458,6 +483,7 @@ async def test_co_adm_01_after_the_grace_every_row_goes_and_the_key_is_shredded(
         "autopilot_settings",
         "promises",
         "journal_entries",
+        "contract_files",
         "plans",
         "passed_jobs",
         "action_events",

@@ -97,6 +97,7 @@ EXPORTED = {
     "contracts": "money.contracts",
     "contract_extensions": "money.contracts",
     "timesheets": "money.contracts",
+    "contract_files": "money.contracts",
     "invoices": "money.invoices",
     "status_dates": "work_permits",
     "status_unemployment": "work_permits",

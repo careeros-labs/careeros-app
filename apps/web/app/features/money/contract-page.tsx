@@ -15,6 +15,7 @@ import { PrimaryButton, SecondaryButton } from "../../components/button";
 import { NoAccess, isForbidden } from "../../lib/no-access";
 import { serverReason } from "../../lib/server-reason";
 import { PageHeader } from "../../shell/page-header";
+import { ContractFilesSection } from "./contract-files";
 import { RunwaySection } from "./runway";
 import { TimesheetsSection } from "./timesheets-section";
 import {
@@ -276,7 +277,7 @@ export function ContractPage() {
       </Link>
       <PageHeader
         title={c.client ?? "Client unknown"}
-        purpose="One contract: terms, timesheets, end date and rate."
+        purpose="One contract: terms, timesheets, files, end date and rate."
       />
       <div className="flex max-w-2xl flex-col gap-6">
         <section aria-label="Facts" className="flex flex-col gap-1">
@@ -308,6 +309,7 @@ export function ContractPage() {
         {!over && <RunwaySection contractId={c.id} />}
         <TermsSection contractId={c.id} version={c.version} />
         <TimesheetsSection contractId={c.id} />
+        <ContractFilesSection contractId={c.id} />
         {!over && <ExtendForm contract={c} />}
         {!over && <EndForm contract={c} />}
       </div>

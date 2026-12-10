@@ -124,6 +124,10 @@ CHILDREN: dict[str, tuple[str, tuple[str, ...]]] = {
         "INSERT INTO timesheets (workspace_id, user_id, contract_id, week_start, hours) VALUES (%s, %s, %s, '2026-01-05', 8)",
         ("contract",),
     ),
+    "contract_files": (
+        "INSERT INTO contract_files (workspace_id, user_id, contract_id, kind, name_enc, data_enc, size_bytes, content_type) VALUES (%s, %s, %s, 'contract', '\\x01', '\\x01', 1, 'application/pdf')",
+        ("contract",),
+    ),
     "invoices": (
         "INSERT INTO invoices (workspace_id, user_id, contract_id, number, period_start, period_end, amount) VALUES (%s, %s, %s, '1', '2026-01-01', '2026-01-31', 100)",
         ("contract",),
@@ -170,6 +174,17 @@ def test_a_teammate_cannot_take_a_slot_under_your_parent_row(team: Team, table: 
     with pytest.raises(psycopg.errors.ForeignKeyViolation):
         _hold(team, team.sam, sql, *ids)
     _hold(team, team.asha, sql, *ids)
+
+
+def test_co_ctr_03_a_teammate_cannot_read_or_delete_your_contract_files(team: Team) -> None:
+    sql, _ = CHILDREN["contract_files"]
+    _hold(team, team.asha, sql, team.parents["contract"])
+    with _as_app(team, team.sam) as conn:
+        seen = conn.execute("SELECT count(*) FROM contract_files").fetchone()
+        gone = conn.execute("DELETE FROM contract_files").rowcount
+    with _as_app(team, team.asha) as conn:
+        kept = conn.execute("SELECT count(*) FROM contract_files").fetchone()
+    assert (seen, gone, kept) == ((0,), 0, (1,))
 
 
 def test_a_teammate_may_use_the_same_rtr_key(team: Team) -> None:
@@ -235,11 +250,12 @@ def test_the_migration_stops_on_an_existing_row_under_another_persons_parent(adm
                 " VALUES (%s, %s, %s, '2026-01-05', 8)",
                 (ws, b, contract),
             )
+        # Up to the migration under test: later ones may add tables of their own with FORCE.
         with pytest.raises(Exception, match="point at another person"):
-            command.upgrade(cfg, "head")
+            command.upgrade(cfg, "0163")
         with psycopg.connect(url, autocommit=True) as c:
             c.execute("DELETE FROM timesheets")
-        command.upgrade(cfg, "head")
+        command.upgrade(cfg, "0163")
         with psycopg.connect(url, autocommit=True) as c:
             assert c.execute(forced).fetchall() == before
     finally:
