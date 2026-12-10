@@ -11,7 +11,7 @@ from openpyxl import load_workbook
 from openpyxl.workbook import Workbook
 from psycopg_pool import AsyncConnectionPool
 
-from careeros_api.export.service import dashboard
+from careeros_api.export.service import CELL_LIMIT, _cell, _whole_or_cut, dashboard
 from tests.applications.test_export import private_job
 from tests.applications.test_tracker import job_ids, move
 from tests.conftest import World
@@ -235,3 +235,12 @@ async def test_co_xls_01_the_resume_column_names_the_version_for_that_job(
         book = opened(client)
     rows = [r for r in table(book, "Applications")[1:] if r[0] == title]
     assert [r[18] for r in rows] == [f"approved {day}"]
+
+
+def test_co_xls_01_a_cut_cell_stays_in_excels_limit_after_the_formula_guard() -> None:
+    # safe_cell puts a ' before = + - @, so a cut text starting with "- " must leave room for it;
+    # one character over and Excel calls the whole file damaged.
+    for text in ("- " + "a" * 40_000, "-" + "a" * (CELL_LIMIT - 1), "=" * CELL_LIMIT):
+        shown = _cell(_whole_or_cut(text))
+        assert isinstance(shown, str)
+        assert len(shown) <= CELL_LIMIT, len(shown)

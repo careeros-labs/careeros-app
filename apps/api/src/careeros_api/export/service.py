@@ -175,9 +175,11 @@ def _listed(value: object) -> str | None:
 
 
 def _whole_or_cut(text: str | None) -> str | None:
-    if text is None or len(text) <= CELL_LIMIT:
+    # One character less: safe_cell may still put a ' before a text that starts with = + - @.
+    room = CELL_LIMIT - 1
+    if text is None or len(text) <= room:
         return text
-    return text[: CELL_LIMIT - len(CUT_NOTE)].rstrip() + CUT_NOTE
+    return text[: room - len(CUT_NOTE)].rstrip() + CUT_NOTE
 
 
 def _round(r: InterviewOut) -> Row:

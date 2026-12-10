@@ -98,7 +98,7 @@ def test_co_api_03_the_stream_opens_unbuffered_with_retry_and_position_then_ping
 
 
 async def test_co_api_03_finished_work_reaches_only_its_owners_stream(
-    app_pool: AsyncConnectionPool, relay_pool: AsyncConnectionPool, world: World
+    app_pool: AsyncConnectionPool, relay_pool: AsyncConnectionPool, admin_db: str, world: World
 ) -> None:
     with (
         signed_in_client("ravi@example.com") as ravi,
@@ -110,12 +110,20 @@ async def test_co_api_03_finished_work_reaches_only_its_owners_stream(
         ravi_task = await announce(app_pool, relay_pool, world.ravi)
         _, heard = next_event(ravis)
         # Ravi's earlier work (another test's) may still wait in the outbox and arrive first.
+        skipped = []
         while heard["data"].get("task_id") != ravi_task:
+            skipped.append(heard["data"].get("task_id"))
             _, heard = next_event(ravis)
         meera_task = await announce(app_pool, relay_pool, world.meera)
         _, meera_heard = next_event(meeras)
     assert heard["type"] == "task.done"
     assert heard["data"] == {"task_id": ravi_task, "state": "succeeded"}
+    # Every event skipped on the way was Ravi's own work, so the skip cannot hide a leak.
+    with psycopg.connect(admin_db) as conn:
+        owners = conn.execute(
+            "SELECT user_id FROM live_events WHERE data->>'task_id' = ANY(%s)", (skipped,)
+        ).fetchall()
+    assert [row[0] for row in owners] == [world.ravi.user_id] * len(skipped)
     # Meera's first event is her own: Ravi's, sent before it, never reached her.
     assert meera_heard["data"]["task_id"] == meera_task
 
