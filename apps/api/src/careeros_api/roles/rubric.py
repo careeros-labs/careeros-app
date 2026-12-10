@@ -18,7 +18,7 @@ import anyio
 from psycopg_pool import AsyncConnectionPool
 
 from careeros_api.evidence.schemas import EvidenceOut, ProofLevel
-from careeros_api.evidence.service import list_evidence, proof_for
+from careeros_api.evidence.service import list_evidence, proof_for, skill_names
 from careeros_api.identity import Principal
 from careeros_api.jobs.repo import get_job
 from careeros_api.jobs.text import SENTENCES, any_phrase, clip
@@ -295,7 +295,7 @@ def _build(
         return proof_for(words, items, mine)
 
     role = role_for(titles, row["title"])
-    known = list(dict.fromkeys([*mine, *(s for item in items for s in item.skills)]))
+    known = skill_names(mine, items)
     return JobRubricOut(
         role=role_rubric(*role, prove) if role else None,
         priorities=job_priorities(row["raw_text"] or "", row["facts"] or {}, known, prove),

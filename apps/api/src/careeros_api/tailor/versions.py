@@ -16,7 +16,7 @@ import docx
 from psycopg import AsyncConnection
 from psycopg_pool import AsyncConnectionPool
 
-from careeros_api.evidence.service import list_evidence
+from careeros_api.evidence.service import list_evidence, skill_names
 from careeros_api.identity import Principal
 from careeros_api.jobs.repo import get_job
 from careeros_api.jobs.requisitions import end_client, norm_company
@@ -110,8 +110,7 @@ async def keyword_check(
         raise NotFoundError
     bank = await list_evidence(pool, kek, who)
     own = [s for s in prefs.get("skills") or [] if isinstance(s, str)]
-    # As the job rubric does: a skill a story names counts as the person's own name for it.
-    mine = list(dict.fromkeys([*own, *(s for item in bank.items for s in item.skills)]))
+    mine = skill_names(own, bank.items)
     text, company = row["raw_text"] or "", row["company_name"]
     # Pure CPU: off the event loop, so other requests keep moving.
     found = await anyio.to_thread.run_sync(skills_of, text, company, mine, bank.items)
