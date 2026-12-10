@@ -28,9 +28,7 @@ _QUERY = """
 SELECT a.job_id, a.stage, a.created_at, t.sent, t.first_reply_at, t.interview_at, t.offer_at,
   t.replied, t.interviewed, t.offered, t.positive, t.screened, j.source, j.title,
   rs.resume_id, rs.resume, rs.resume_on,
-  (SELECT r.vendor FROM rtr_records r
-    WHERE r.workspace_id = a.workspace_id AND r.user_id = a.user_id AND r.job_id = a.job_id
-      AND r.withdrawn_at IS NULL ORDER BY r.signed_at, r.id LIMIT 1) AS vendor,
+  rv.vendor, rv.vendor_key,
   f.facts->'tax_terms'->'value' AS tax_terms, f.facts->'poster_kind'->>'value' AS poster_kind
 FROM applications a
 JOIN LATERAL (
@@ -48,6 +46,11 @@ JOIN LATERAL (
   WHERE e.workspace_id = a.workspace_id AND e.application_id = a.id
 ) t ON true
 JOIN jobs j ON j.id = a.job_id
+LEFT JOIN LATERAL (
+  SELECT r.vendor, r.vendor_key FROM rtr_records r
+  WHERE r.workspace_id = a.workspace_id AND r.user_id = a.user_id AND r.job_id = a.job_id
+    AND r.withdrawn_at IS NULL ORDER BY r.signed_at, r.id LIMIT 1
+) rv ON true
 LEFT JOIN LATERAL (
   SELECT r.id AS resume_id, r.filename AS resume, r.created_at::date AS resume_on
   FROM documents d JOIN resumes r ON r.id = d.resume_id

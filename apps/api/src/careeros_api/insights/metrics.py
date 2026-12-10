@@ -110,8 +110,8 @@ def _by_resume(sent: list[Row], now: datetime) -> list[ResumeGroup]:
 def _vendor_speed(sent: list[Row], now: datetime) -> list[VendorSpeed]:
     groups: defaultdict[str, list[Row]] = defaultdict(list)
     for row in sent:
-        if row["vendor"]:
-            groups[row["vendor"].casefold()].append(row)
+        if row["vendor_key"]:  # the vendor scorecard's own identity
+            groups[row["vendor_key"]].append(row)
     out = []
     for group in sorted(groups.values(), key=lambda g: (-len(g), g[0]["vendor"])):
         waits: list[int | None] = []  # None: no reply and old enough to call it silence

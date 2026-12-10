@@ -9,6 +9,7 @@ import psycopg
 from fastapi.testclient import TestClient
 
 from careeros_api.insights.dictionary import DICTIONARY
+from careeros_api.jobs.requisitions import norm_company
 from tests.insights.test_insights import (
     APPLY,
     EMPLOYER,
@@ -228,7 +229,7 @@ def add_rtr(conn: psycopg.Connection[Any], who: tuple[UUID, UUID], vendor: str) 
         " vendor, vendor_key, end_client_key, title, signed_at, expires_on)"
         " VALUES (%s, %s, %s, '\\x00', %s, %s, %s, 'none', 'Fictional Engineer', now(),"
         " current_date + 30)",
-        (who[1], who[0], uuid7(), job[0], vendor, vendor.casefold()),
+        (who[1], who[0], uuid7(), job[0], vendor, norm_company(vendor)),
     )
 
 
@@ -261,6 +262,19 @@ def test_co_met_07_vendor_reply_speed_buckets_are_counts_under_30(admin_db: str)
     assert buckets == {"same_day": 1, "days_1_3": 1, "days_4_7": 1, "longer": 1, "no_reply": 3}
     assert vendor["still_waiting"] == 1
     assert all(b["share"] is None for b in vendor["buckets"])
+
+
+def test_co_met_07_one_vendor_under_two_spellings_is_one_vendor(admin_db: str) -> None:
+    email = new_email()
+    with signed_in_client(email) as client:
+        with psycopg.connect(admin_db, autocommit=True) as conn:
+            who = owner(conn, email)
+            for name in ("Acme Staffing Inc.", "Acme Staffing"):
+                add(conn, who, day(-1), [("applied", APPLY)])
+                add_rtr(conn, who, name)
+        [vendor] = get(client)["vendor_reply_speed"]
+    # The scorecard's identity is rtr_records.vendor_key, so both spellings are one vendor.
+    assert vendor["applications"] == 2
 
 
 def test_co_met_07_percent_only_from_30_cases(admin_db: str) -> None:
