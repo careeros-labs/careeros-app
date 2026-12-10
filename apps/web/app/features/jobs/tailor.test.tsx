@@ -382,3 +382,85 @@ describe("Tailoring a resume", () => {
     expect(screen.queryByText(/Pinned for/)).toBeNull();
   });
 });
+
+describe("What an ATS reads (CO-ATS-01..04)", () => {
+  const QUESTIONS = [
+    { key: "built", text: "What did you build or change with {skill}?", required: true },
+    { key: "tools_how", text: "Which tools did you use, and how?", required: true },
+    {
+      key: "result",
+      text: "What changed after? Give a number only if you know it.",
+      required: true,
+    },
+    { key: "collaboration", text: "Who did you work with?", required: false },
+  ];
+
+  async function openCheck() {
+    await openDraft();
+    fireEvent.click(screen.getByRole("button", { name: "Check how an ATS reads it" }));
+    return screen.findByRole("region", { name: "What an ATS reads" });
+  }
+
+  it("co_ats_03_the_check_loads_only_when_asked", async () => {
+    const views = record("get", "/api/v1/documents/:id/parser-view");
+    const checks = record("post", "/api/v1/documents/:id/keyword-check");
+    await openDraft();
+    expect(views).toHaveLength(0);
+
+    await openCheck();
+    await waitFor(() => expect(views).toHaveLength(1));
+    await waitFor(() => expect(checks).toHaveLength(1));
+  });
+
+  it("co_ats_01_03_parts_label_first_and_never_a_pass", async () => {
+    const panel = await openCheck();
+
+    expect(await within(panel).findByText("Fair · 2 of 3 must-haves shown")).toBeTruthy();
+    expect(within(panel).getByText("Good · 96 of 100 fields and order read back")).toBeTruthy();
+    expect(within(panel).getByText("1 column, 0 lines unreadable")).toBeTruthy();
+    expect(within(panel).getByText(/Name: Ravi Kumar/)).toBeTruthy();
+    expect(within(panel).getByText(/Phone: not found/)).toBeTruthy();
+    expect(within(panel).getByRole("listitem", { name: "Kafka: missing" })).toBeTruthy();
+    expect(within(panel).getByRole("listitem", { name: "Python: shown" })).toBeTruthy();
+    expect(within(panel).getByText(/Snowflake: you have proof \(1 story\)/)).toBeTruthy();
+    expect(panel.textContent).not.toMatch(/\bpass(es|ed)?\b|ATS score/i);
+  });
+
+  it("co_ats_04_i_have_this_asks_three_questions_and_saves_a_draft_story", async () => {
+    server.use(
+      http.get("/api/v1/evidence/interview", () =>
+        HttpResponse.json({ skills: [], questions: QUESTIONS }),
+      ),
+      http.post("/api/v1/evidence/interview", () =>
+        HttpResponse.json({ id: "0193b0a0-0000-7000-8000-0000000000e9" }, { status: 201 }),
+      ),
+    );
+    const saved = record("post", "/api/v1/evidence/interview");
+    const edits = record("patch", "/api/v1/documents/:id/changes/:changeId");
+    const panel = await openCheck();
+
+    // Only a skill with no proof gets the button; one with proof says tailor again.
+    expect(within(panel).getAllByRole("button", { name: /^I have this/ })).toHaveLength(1);
+    fireEvent.click(await within(panel).findByRole("button", { name: "I have this: Kafka" }));
+    const form = await within(panel).findByRole("form", { name: "Questions about Kafka" });
+    const boxes = within(form).getAllByRole("textbox");
+    expect(boxes).toHaveLength(3);
+    fireEvent.change(boxes[0]!, { target: { value: "A Kafka feed of card payments" } });
+    fireEvent.change(boxes[1]!, { target: { value: "Kafka Connect into Postgres" } });
+    fireEvent.change(boxes[2]!, { target: { value: "Reports came hourly, not daily" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Save as a draft" }));
+
+    expect(
+      await within(panel).findByText(
+        "Saved a draft story about Kafka. Confirm it in your evidence, then tailor again. Your resume is not changed.",
+      ),
+    ).toBeTruthy();
+    expect(await saved[0]!.json()).toEqual({
+      skill: "Kafka",
+      built: "A Kafka feed of card payments",
+      tools_how: "Kafka Connect into Postgres",
+      result: "Reports came hourly, not daily",
+    });
+    expect(edits).toHaveLength(0);
+  });
+});

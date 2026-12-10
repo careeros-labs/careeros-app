@@ -13,6 +13,7 @@ import { useCallback, useRef, useState } from "react";
 
 import { PrimaryButton, SecondaryButton } from "../../components/button";
 import { LoadError } from "../../lib/load-error";
+import { AtsCheck } from "./ats-check";
 
 // The version the person last saw; the API refuses a change made from an older one.
 const ifMatch = (document: DocumentOut) => ({ headers: { "If-Match": `"${document.version}"` } });
@@ -194,6 +195,7 @@ export function DocumentView({ documentId }: { documentId: string }) {
           {undecided > 0 && <p>{undecided} not decided will be left out.</p>}
         </div>
       )}
+      <AtsCheck documentId={draft.id} />
       <details>
         <summary className="cursor-pointer font-medium">
           The whole text with accepted changes
