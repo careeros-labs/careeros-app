@@ -1,4 +1,4 @@
-import { useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 
 import { Chip } from "../../components/chip";
 import { ComparePay } from "../../lib/compare-pay";
@@ -28,7 +28,10 @@ export function NetworkPage() {
             RTR
           </Chip>
         </fieldset>
-        <div className="ml-auto flex flex-wrap gap-2">
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          <Link to="/events" className="font-medium text-primary underline">
+            Events radar
+          </Link>
           <ComparePay />
           <WaitOrTake />
         </div>
