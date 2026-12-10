@@ -58,7 +58,9 @@ PREFIX = "pref."
 # Immigration status is sensitive data, so its value is sealed. The
 # consent stays readable: a dated yes/no that says nothing about the status, and is the proof of
 # the person's OK.
-SEALED_KEYS = frozenset({"pref.work_status"})
+# The H-1B dates are sealed too. shortcut: the DB policy lets the app delete only the work-status
+# keys, so withdrawing saves them as null (old sealed versions stay); a migration would delete them.
+SEALED_KEYS = frozenset({"pref.work_status", "pref.h1b_last_work_day", "pref.h1b_i94_end"})
 WORK_STATUS_KEYS = ("pref.work_status", "pref.work_status_consent")
 # Contact details are all personal data, so every value is sealed, the phone consent too.
 CONTACT = "contact."
@@ -362,6 +364,16 @@ async def default_preferences(
 
 
 LEGAL_CONFIRMED = "legal.confirmed_at"
+
+
+async def own_preferences(conn: AsyncConnection, kek: Kek, who: Principal) -> Preferences | None:
+    """The person's own default profile's preferences; None when it is someone else's (a
+    teammate's immigration facts are never read for you) or there is no profile."""
+    found = await repo.default_profile(conn, who.workspace_id)
+    if found is None or found[1] != who.user_id:
+        return None
+    facts = await _open_facts(conn, kek, who.workspace_id, found[0], found[1], PREFIX)
+    return Preferences.model_validate(_values(facts, PREFIX))
 
 
 async def _stale_core(conn: AsyncConnection, workspace_id: UUID, profile_id: UUID) -> list[str]:

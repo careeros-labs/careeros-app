@@ -1,0 +1,82 @@
+"""H-1B 60-day grace period (8 CFR 214.1(l)(2)): date math and the clock in /me/status."""
+
+from datetime import UTC, date, datetime, timedelta
+from typing import Any
+from uuid import uuid7
+
+from careeros_api.status.grace import grace
+from tests.conftest import World
+from tests.profile.test_contact import new_profile
+from tests.support.client import signed_in_client
+
+URL = "/api/v1/me/status"
+PREFS = "/api/v1/profiles/{}/preferences"
+
+
+def test_sixty_days_cap() -> None:
+    g = grace(date(2026, 12, 1), None, date(2026, 12, 10))
+    assert (g.days_used, g.days_left, g.total_days, g.ends_on) == (9, 51, 60, date(2027, 1, 30))
+    assert g.ended is False
+
+
+def test_i94_earlier_wins() -> None:
+    g = grace(date(2026, 12, 1), date(2026, 12, 20), date(2026, 12, 10))
+    assert (g.ends_on, g.total_days, g.days_left, g.days_used) == (date(2026, 12, 20), 19, 10, 9)
+
+
+def test_i94_later_is_ignored() -> None:
+    g = grace(date(2026, 12, 1), date(2027, 6, 1), date(2026, 12, 1))
+    assert g.ends_on == date(2027, 1, 30)
+
+
+def test_leap_day_counts() -> None:
+    assert grace(date(2028, 1, 1), None, date(2028, 1, 1)).ends_on == date(2028, 3, 1)
+
+
+def test_today_is_the_last_day() -> None:
+    g = grace(date(2026, 12, 10), None, date(2026, 12, 10))
+    assert (g.days_used, g.days_left, g.ended) == (0, 60, False)
+
+
+def test_past_the_end_is_zero_and_calm() -> None:
+    g = grace(date(2026, 9, 1), None, date(2026, 12, 10))
+    assert (g.days_used, g.days_left, g.ended) == (60, 0, True)
+
+
+def test_future_last_day_has_used_nothing() -> None:
+    g = grace(date(2026, 12, 20), None, date(2026, 12, 10))
+    assert (g.days_used, g.ended) == (0, False)
+
+
+def _save(client: Any, status: str | None, last: str | None, i94: str | None = None) -> None:
+    have = client.get("/api/v1/profiles").json()
+    pid = have[0]["id"] if have else new_profile(client)
+    body = {
+        "work_status": status,
+        "work_status_consent": status is not None,
+        "h1b_last_work_day": last,
+        "h1b_i94_end": i94,
+    }
+    assert client.put(PREFS.format(pid), json=body).status_code == 200
+
+
+def test_clock_shows_for_h1b_with_a_last_day_and_never_for_another_person(world: World) -> None:
+    last = datetime.now(UTC).date() - timedelta(days=15)
+    with signed_in_client(f"h1b-{uuid7().hex[-10:]}@example.com") as client:
+        assert client.get(URL).json()["h1b_grace"] is None
+        _save(client, "h1b", last.isoformat())
+        g = client.get(URL).json()["h1b_grace"]
+        assert (g["days_used"], g["days_left"], g["total_days"]) == (15, 45, 60)
+        assert g["ends_on"] == (last + timedelta(days=60)).isoformat()
+        assert "lawyer" in g["note"]
+    with signed_in_client(f"h1b-{uuid7().hex[-10:]}@example.com") as other:
+        assert other.get(URL).json()["h1b_grace"] is None
+
+
+def test_no_clock_without_h1b_or_without_a_last_day(world: World) -> None:
+    last = (datetime.now(UTC).date() - timedelta(days=5)).isoformat()
+    with signed_in_client(f"h1b-{uuid7().hex[-10:]}@example.com") as client:
+        _save(client, "opt", last)
+        assert client.get(URL).json()["h1b_grace"] is None
+        _save(client, "h1b", None)
+        assert client.get(URL).json()["h1b_grace"] is None

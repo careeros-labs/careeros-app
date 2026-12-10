@@ -102,6 +102,28 @@ describe("Work permit dates", () => {
     expect(screen.queryByText(/rules may have changed/i)).toBeNull();
   });
 
+  it("shows the H-1B grace period in calm words with the estimate note", async () => {
+    fake([], {
+      h1b_grace: {
+        last_work_day: "2026-12-01",
+        i94_end: null,
+        ends_on: "2026-12-31",
+        total_days: 60,
+        days_used: 45,
+        days_left: 15,
+        ended: false,
+        note: "This is an estimate, not legal advice. Ask an immigration lawyer about your own case.",
+        source: "8 CFR 214.1(l)(2)",
+      },
+    });
+    open();
+
+    const card = await screen.findByRole("article", { name: "H-1B grace period" });
+    expect(card.textContent).toContain("15 of 60 days left · ends 31 Dec 2026");
+    expect(card.textContent).toContain("Ask an immigration lawyer");
+    expect(card.querySelector(".text-danger")).toBeNull();
+  });
+
   it("stores a date only after the box is ticked", async () => {
     const sent = fake([]);
     open();

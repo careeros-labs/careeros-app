@@ -18,6 +18,8 @@ from careeros_api.platform import crypto, legal_log
 from careeros_api.platform.crypto import Kek
 from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.errors import ConsentRequiredError, NotFoundError
+from careeros_api.profile import own_preferences
+from careeros_api.status.grace import grace
 from careeros_api.status.schemas import (
     StatusClock,
     StatusDateIn,
@@ -101,6 +103,12 @@ async def status(pool: AsyncConnectionPool, kek: Kek, who: Principal) -> StatusO
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         clocks = await _opened(conn, kek, who, await _rows(conn, who))
         unemployment = await _unemployment(conn, kek, who, {c.kind: c.ends_on for c in clocks})
+        prefs = await own_preferences(conn, kek, who)
+    h1b = None
+    if prefs and prefs.work_status == "h1b" and prefs.h1b_last_work_day:
+        rule = rules()["h1b_grace"]
+        h1b = grace(prefs.h1b_last_work_day, prefs.h1b_i94_end, datetime.now(UTC).date())
+        h1b = h1b.model_copy(update={"note": rule["note"], "source": rule["source"]})
     checked = date.fromisoformat(rules()["checked"])
     return StatusOut(
         clocks=clocks,
@@ -108,6 +116,7 @@ async def status(pool: AsyncConnectionPool, kek: Kek, who: Principal) -> StatusO
         rules_may_have_changed=rules_may_have_changed(checked, datetime.now(UTC).date()),
         note=rules()["note"],
         unemployment=unemployment,
+        h1b_grace=h1b,
     )
 
 
