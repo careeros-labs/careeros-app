@@ -58,6 +58,7 @@ from careeros_api.settings import Settings, get_settings
 from careeros_api.signals.router import router as signals_router
 from careeros_api.sources.router import router as sources_router
 from careeros_api.status.router import router as status_router
+from careeros_api.storycheck.router import router as story_check_router
 from careeros_api.support_tickets.router import router as support_router
 from careeros_api.tailor.router import router as tailor_router
 from careeros_api.today.router import router as today_router
@@ -191,6 +192,7 @@ def create_app(
     app.include_router(case_studies_router, responses=errors.COUNTED)
     app.include_router(status_router, responses=errors.COUNTED)
     app.include_router(receipts_router, responses=errors.COUNTED)
+    app.include_router(story_check_router, responses=errors.COUNTED)
     app.include_router(channels_router, responses=errors.COUNTED)
     app.include_router(bench_router, responses=errors.COUNTED)
     app.include_router(excludes_router, responses=errors.COUNTED)

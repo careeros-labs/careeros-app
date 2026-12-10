@@ -13715,6 +13715,188 @@
         "title": "StatusOut",
         "type": "object"
       },
+      "StoryCheckDifference": {
+        "properties": {
+          "different_tax_terms": {
+            "default": false,
+            "description": "A rate on papers with different tax terms",
+            "title": "Different Tax Terms",
+            "type": "boolean"
+          },
+          "field": {
+            "enum": [
+              "rate",
+              "tax_term",
+              "client",
+              "duration",
+              "start",
+              "availability"
+            ],
+            "title": "Field",
+            "type": "string"
+          },
+          "level": {
+            "description": "differs: two papers disagree; missing: some papers do not say it",
+            "enum": [
+              "differs",
+              "missing"
+            ],
+            "title": "Level",
+            "type": "string"
+          },
+          "missing_in": {
+            "description": "Papers that do not state it",
+            "items": {
+              "enum": [
+                "vendor_mail",
+                "rtr",
+                "submit_card",
+                "offer",
+                "contract"
+              ],
+              "type": "string"
+            },
+            "title": "Missing In",
+            "type": "array"
+          },
+          "values": {
+            "description": "Only values a paper really states",
+            "items": {
+              "$ref": "#/components/schemas/StoryCheckValue"
+            },
+            "title": "Values",
+            "type": "array"
+          }
+        },
+        "required": [
+          "field",
+          "level",
+          "values",
+          "missing_in"
+        ],
+        "title": "StoryCheckDifference",
+        "type": "object"
+      },
+      "StoryCheckOut": {
+        "description": "A warning only, never a block: the person decides.",
+        "properties": {
+          "all_consistent": {
+            "description": "No two papers disagree (gaps do not count)",
+            "title": "All Consistent",
+            "type": "boolean"
+          },
+          "application_id": {
+            "format": "uuid",
+            "title": "Application Id",
+            "type": "string"
+          },
+          "differences": {
+            "items": {
+              "$ref": "#/components/schemas/StoryCheckDifference"
+            },
+            "title": "Differences",
+            "type": "array"
+          },
+          "not_checked": {
+            "description": "Fields CareerOS keeps no value for yet, so they are never compared",
+            "items": {
+              "enum": [
+                "rate",
+                "tax_term",
+                "client",
+                "duration",
+                "start",
+                "availability"
+              ],
+              "type": "string"
+            },
+            "title": "Not Checked",
+            "type": "array"
+          },
+          "sources_read": {
+            "items": {
+              "enum": [
+                "vendor_mail",
+                "rtr",
+                "submit_card",
+                "offer",
+                "contract"
+              ],
+              "type": "string"
+            },
+            "title": "Sources Read",
+            "type": "array"
+          }
+        },
+        "required": [
+          "application_id",
+          "all_consistent",
+          "differences",
+          "sources_read",
+          "not_checked"
+        ],
+        "title": "StoryCheckOut",
+        "type": "object"
+      },
+      "StoryCheckValue": {
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the mail came, the RTR was signed, ...",
+            "title": "At"
+          },
+          "quote": {
+            "description": "The paper's own words, unchanged",
+            "title": "Quote",
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "vendor_mail",
+              "rtr",
+              "submit_card",
+              "offer",
+              "contract"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "value": {
+            "description": "The value read, written one way: $70/hr, C2C, 6 months",
+            "title": "Value",
+            "type": "string"
+          },
+          "vendor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who sent or holds this paper, when it names one",
+            "title": "Vendor"
+          }
+        },
+        "required": [
+          "source",
+          "vendor",
+          "value",
+          "quote",
+          "at"
+        ],
+        "title": "StoryCheckValue",
+        "type": "object"
+      },
       "SupportReplyIn": {
         "additionalProperties": false,
         "properties": {
@@ -18055,6 +18237,98 @@
         "summary": "Create Round",
         "tags": [
           "interviews"
+        ]
+      }
+    },
+    "/api/v1/applications/{application_id}/story-check": {
+      "get": {
+        "description": "Do the vendor's mail, the RTR, the offer and the contract say the same rate, tax term,\nend client, length and start? Only stated values; a warning, never a block.",
+        "operationId": "getStoryCheck",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Application Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoryCheckOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Story Check",
+        "tags": [
+          "story-check"
         ]
       }
     },

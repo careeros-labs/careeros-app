@@ -23,6 +23,7 @@ import type {
   SavedSearchIn,
   SavedSearchOut,
   SavedSearchPatch,
+  StoryCheckOut,
   UsageOut,
 } from "@careeros/api-client";
 import { HttpResponse, http } from "msw";
@@ -503,6 +504,39 @@ export const worker = setupWorker(
   // Proof per application: kept in this page only.
   http.get("/api/v1/applications/:id/receipts", ({ params }) =>
     HttpResponse.json({ items: receiptsOf(String(params.id)) }),
+  ),
+  // Same story check: the vendor's mail said $70/hr, the RTR says $65/hr (fictional).
+  http.get("/api/v1/applications/:id/story-check", ({ params }) =>
+    HttpResponse.json<StoryCheckOut>({
+      application_id: String(params.id),
+      all_consistent: false,
+      differences: [
+        {
+          field: "rate",
+          level: "differs",
+          different_tax_terms: false,
+          missing_in: [],
+          values: [
+            {
+              source: "vendor_mail",
+              vendor: "Meera Shah",
+              value: "$70/hr",
+              quote: "$70/hr C2C",
+              at: "2026-12-03T15:00:00Z",
+            },
+            {
+              source: "rtr",
+              vendor: "Apex Staffing",
+              value: "$65/hr",
+              quote: "Rate per hour: 65.00",
+              at: "2026-12-05T15:00:00Z",
+            },
+          ],
+        },
+      ],
+      sources_read: ["vendor_mail", "rtr"],
+      not_checked: ["availability"],
+    }),
   ),
   http.post("/api/v1/applications/:id/receipts/:what", ({ params }) => {
     const what = String(params.what);
