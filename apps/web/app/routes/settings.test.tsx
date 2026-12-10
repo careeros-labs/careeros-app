@@ -70,6 +70,14 @@ describe("Settings", () => {
     // Autopilot is real now: it has its own page, linked from here.
     expect(screen.queryByRole("region", { name: "Autopilot" })).toBeNull();
   });
+
+  it("test_co_brd_01 links to the job boards page from Mail and alerts", async () => {
+    open();
+    const link = await screen.findByRole("link", {
+      name: "Job boards: what CareerOS reads from each",
+    });
+    expect(link.getAttribute("href")).toBe("/settings/boards");
+  });
 });
 
 describe("Export", () => {
