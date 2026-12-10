@@ -112,6 +112,17 @@ describe("the shared question map", () => {
     });
   });
 
+  it("co_app_14_the_page_s_own_markup_beats_other_people_s_mapping", () => {
+    // Ten colluding confirmations must not steer a well-marked field.
+    const email: FormField = { ...question, autocomplete: "email" };
+    const people = new Map([[questionKey("lever", email), "phone" as const]]);
+    expect(detectField(email, { ats: "lever", shared: people })).toEqual({
+      kind: "profile",
+      key: "email",
+      confidence: "Sure",
+    });
+  });
+
   it("co_app_14_the_key_is_ats_path_and_a_hash_of_the_words_never_an_answer", () => {
     const key = questionKey("lever", question);
     expect(key).toMatch(/^lever\|q_17\|[0-9a-f]{8}$/);
