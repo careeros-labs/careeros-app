@@ -22,6 +22,7 @@ from careeros_api.platform.crypto import Kek
 from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.errors import (
     AppError,
+    ConflictError,
     ConsentRequiredError,
     NotFoundError,
     UrlNotAllowedError,
@@ -35,6 +36,8 @@ from careeros_api.profile.schemas import (
     AnswerListOut,
     AnswerOut,
     ContactDetails,
+    EngagementConfirmedOut,
+    EngagementIn,
     FillSnapshot,
     FormQuestion,
     MatchItem,
@@ -180,16 +183,97 @@ async def resume_lines(
 async def resume_engagements(
     pool: AsyncConnectionPool, kek: Kek, who: Principal, resume_id: UUID
 ) -> ResumeEngagementsOut:
-    """Drafts of the contractor fields, computed from the lines on each read; nothing is stored."""
+    """Drafts of the contractor fields, computed from the lines on each read, each with what the
+    person confirmed for that entry; an entry only the person filled in is listed too."""
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         lines = await open_resume_lines(conn, kek, who.workspace_id, resume_id)
-    if lines is None:
-        raise NotFoundError
-    return ResumeEngagementsOut(
-        items=[
-            ResumeEngagementOut.model_validate(dataclasses.asdict(e))
-            for e in contract_lines.engagements(lines)
-        ]
+        if lines is None:
+            raise NotFoundError
+        confirmed = await _confirmed(conn, kek, who, resume_id)
+    items = {
+        e.line: ResumeEngagementOut.model_validate(dataclasses.asdict(e))
+        for e in contract_lines.engagements(lines)
+    }
+    for line, out in confirmed.items():
+        items.setdefault(line, ResumeEngagementOut.model_validate(_EMPTY | {"line": line}))
+        items[line].confirmed = out
+    return ResumeEngagementsOut(items=[items[line] for line in sorted(items)])
+
+
+_EMPTY = dict.fromkeys(("employer_of_record", "client", "vendor", "implementation_partner"))
+_EMPTY |= {"tax_type": None, "environment_tools": []}
+
+
+async def confirm_engagement(
+    pool: AsyncConnectionPool,
+    kek: Kek,
+    who: Principal,
+    resume_id: UUID,
+    line: int,
+    body: EngagementIn,
+) -> ResumeEngagementOut:
+    """Stores what the person confirmed for the entry starting at `line`, sealed with their key."""
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        lines = await open_resume_lines(conn, kek, who.workspace_id, resume_id)
+        if lines is None or not 1 <= line <= len(lines):
+            raise NotFoundError
+        found = await repo.engagement_for_update(conn, resume_id, line)
+        row_id = found[0] if found else uuid7()
+        dek = await crypto.data_key(conn, kek, who.user_id)
+        fields = json.dumps(body.model_dump(mode="json"), ensure_ascii=False).encode()
+        row = {
+            "id": row_id,
+            "workspace_id": who.workspace_id,
+            "user_id": who.user_id,
+            "resume_id": resume_id,
+            "line": line,
+            "fields_enc": crypto.seal(dek, fields, _engagement_ad(who, row_id)),
+        }
+        saved = await repo.save_engagement(conn, row, replace=found is not None)
+    if saved is None:
+        raise ConflictError  # the same entry was confirmed at the same moment; try again
+    draft = {
+        e.line: dataclasses.asdict(e) for e in contract_lines.engagements(lines) if e.line == line
+    }.get(line, _EMPTY | {"line": line})
+    out = ResumeEngagementOut.model_validate(draft)
+    out.confirmed = EngagementConfirmedOut(**body.model_dump(), **saved)
+    return out
+
+
+async def export_engagements(
+    pool: AsyncConnectionPool, kek: Kek, who: Principal
+) -> list[dict[str, Any]]:
+    """Every confirmed entry, opened, for "Download everything"."""
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        rows = await repo.engagements(conn, who.workspace_id, who.user_id)
+        dek = await crypto.data_key(conn, kek, who.user_id) if rows else b""
+    return [
+        {"resume_id": str(row["resume_id"]), "line": row["line"]}
+        | _open_engagement(dek, who, row).model_dump(mode="json")
+        for row in rows
+    ]
+
+
+async def _confirmed(
+    conn: AsyncConnection, kek: Kek, who: Principal, resume_id: UUID
+) -> dict[int, EngagementConfirmedOut]:
+    rows = await repo.engagements(conn, who.workspace_id, who.user_id, resume_id)
+    if not rows:
+        return {}
+    dek = await crypto.data_key(conn, kek, who.user_id)
+    return {row["line"]: _open_engagement(dek, who, row) for row in rows}
+
+
+def _open_engagement(dek: bytes, who: Principal, row: dict[str, Any]) -> EngagementConfirmedOut:
+    fields = json.loads(crypto.unseal(dek, row["fields_enc"], _engagement_ad(who, row["id"])))
+    return EngagementConfirmedOut(
+        **fields, version=row["version"], confirmed_at=row["confirmed_at"]
+    )
+
+
+def _engagement_ad(who: Principal, row_id: UUID) -> bytes:
+    return crypto.bound_to(
+        "resume_engagements", "fields_enc", who.workspace_id, who.user_id, row_id
     )
 
 

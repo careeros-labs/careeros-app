@@ -2,6 +2,7 @@
 
 from careeros_api.profile.service import (
     default_preferences,
+    export_engagements,
     get_contact,
     get_preferences,
     list_profiles,
@@ -11,6 +12,7 @@ from careeros_api.profile.service import (
 
 __all__ = [
     "default_preferences",
+    "export_engagements",
     "get_contact",
     "get_preferences",
     "list_profiles",
