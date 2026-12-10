@@ -119,8 +119,23 @@ export function FactItem({
   );
 }
 
-/** Shown where the match would be when there is no fit yet (no profile preferences). */
-export function PreferencesHint() {
+/** Shown where the match would be when there is no fit: not open to you, or no preferences yet. */
+export function PreferencesHint({ job }: { job: Pick<JobCard, "open_to_you"> }) {
+  const open = job.open_to_you;
+  if (open?.state === "not_open") {
+    return (
+      <span className="text-small font-medium text-ink">
+        Not open to you:{" "}
+        {open.quote ? (
+          <>
+            “<bdi>{open.quote}</bdi>”
+          </>
+        ) : (
+          open.reason
+        )}
+      </span>
+    );
+  }
   return (
     <Link to="/me" className="text-small text-primary underline">
       Set your preferences to see how well jobs fit

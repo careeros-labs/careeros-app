@@ -365,6 +365,9 @@ class JobFilters:
     # CO-SRCH-05: the person's saved exclude list, read as "-company:x" and "-word" would be.
     exclude_companies: tuple[str, ...] = ()
     exclude_words: tuple[str, ...] = ()
+    # hide_not_open is read by the service, which turns it into exclude_ids (jobs to leave out).
+    hide_not_open: bool = False
+    exclude_ids: tuple[UUID, ...] = ()
 
 
 def _contains(text: str) -> str:
@@ -533,6 +536,9 @@ def _chips(filters: JobFilters) -> tuple[list[sql.Composable], list[object]]:
         # CO-LEGAL-02: leaves out only jobs that say US citizens only. "Citizen or green card"
         # and "US person" jobs stay: a green card holder or a US person may take them.
         parts.append(sql.SQL("coalesce(f.facts->'citizenship'->>'value', 'unknown') <> 'usc'"))
+    if filters.exclude_ids:
+        parts.append(sql.SQL("j.id <> ALL(%s)"))
+        params.append(list(filters.exclude_ids))
     if filters.hide_staffing:
         parts.append(sql.SQL("coalesce(f.facts->'poster_kind'->>'value', '') <> ALL(%s)"))
         params.append(STAFFING_KINDS)
@@ -707,6 +713,25 @@ async def search_jobs(
         )
         total = await cur.fetchone()
     return rows, int(total["n"]) if total else 0
+
+
+AUTH_FACTS = ("citizenship", "sponsorship", "clearance", "export_control", "tax_terms")
+
+
+async def eligibility_facts(
+    conn: AsyncConnection, filters: JobFilters
+) -> list[tuple[UUID, dict[str, Any]]]:
+    """Only the facts eligibility reads, for the newest COUNT_CAP matches (never more rows)."""
+    where, params = _where(filters)
+    keys = (*AUTH_FACTS, "employment_type")
+    pairs = sql.SQL(", ").join(sql.SQL("'{0}', f.facts->'{0}'").format(sql.SQL(k)) for k in keys)
+    query = sql.SQL(
+        "SELECT j.id, jsonb_build_object({pairs}) {frm}"
+        " WHERE j.id = ANY(ARRAY(SELECT id FROM ({newest}) n))"
+    ).format(pairs=pairs, frm=sql.SQL(_SEARCH_FROM), newest=_newest(where, sql.Literal(COUNT_CAP)))
+    async with conn.cursor() as cur:
+        await cur.execute(query, params)
+        return [(row[0], row[1]) for row in await cur.fetchall()]
 
 
 async def fresh_jobs(

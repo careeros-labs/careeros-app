@@ -921,6 +921,26 @@ export interface MyApplication {
   stage: MyApplicationStage;
 }
 
+export type OpenToYouOutState = typeof OpenToYouOutState[keyof typeof OpenToYouOutState];
+
+
+export const OpenToYouOutState = {
+  open: 'open',
+  check: 'check',
+  not_open: 'not_open',
+} as const;
+
+/**
+ * Can YOU take this job, from your saved work status and the posting's own words (the same
+ * rules as the fit's eligibility part; general information, never legal advice). Absent when you
+ * have not saved a work status.
+ */
+export interface OpenToYouOut {
+  quote: string | null;
+  reason: string;
+  state: OpenToYouOutState;
+}
+
 export type PassedOutReason = typeof PassedOutReason[keyof typeof PassedOutReason] | null;
 
 
@@ -1091,6 +1111,7 @@ export interface JobCard {
   level: LevelFact;
   locations: string[];
   my_application: MyApplication | null;
+  open_to_you?: OpenToYouOut | null;
   passed?: PassedOut | null;
   pay: PayOut | null;
   posted_at: string | null;
@@ -3116,6 +3137,7 @@ export interface JobDetail {
   level: LevelFact;
   locations: string[];
   my_application: MyApplication | null;
+  open_to_you?: OpenToYouOut | null;
   passed?: PassedOut | null;
   pay: PayOut | null;
   posted_at: string | null;
@@ -3243,6 +3265,8 @@ export interface JobSearchOut {
   approx_total: number;
   /** With min_rate: jobs the other filters keep that min_rate hides because their stated pay is below it, counted among the newest 1,000 jobs that match (a lower bound when approx_total is that large). 0 without min_rate. */
   hidden_below_floor?: number;
+  /** With hide_not_open: jobs left out because they are not open to your work status, found among the newest 1,000 matches only (a lower bound). 0 otherwise. */
+  hidden_not_open?: number;
   items: JobCard[];
   next_cursor: string | null;
 }
@@ -6635,6 +6659,8 @@ export type SearchJobsParams = {
   hide_ghost?: boolean;
   /** Hide jobs you already applied to */
   hide_applied?: boolean;
+  /** Hide jobs whose posting clearly refuses your work status (open_to_you not_open); needs a saved work status. It only filters within the newest 1,000 matches, so older jobs can still show, and JobSearchOut.hidden_not_open is a lower bound. */
+  hide_not_open?: boolean;
   /** Minimum pay. Hides only jobs whose stated USD pay (its top figure) is below it, compared per hour or per year (2,080 hours a year). A job with no stated pay, another currency or a per-day/week/month figure stays; hidden_below_floor counts the ones hidden. The tax term is not compared: pass the floor you chose. */
   min_rate?: number | string | null;
   /** Whether min_rate is per hour or per year */

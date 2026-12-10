@@ -184,6 +184,21 @@ describe("Why this job", () => {
     ]);
   });
 
+  it("says the job is not open to you instead of asking for preferences", async () => {
+    showJob({
+      ...job,
+      fit: { score: 40, label: "low", reasons: [] },
+      open_to_you: { state: "not_open", reason: "Limited.", quote: "US citizens only" },
+    });
+    openJobs(`/jobs/${job.id}`);
+
+    expect(
+      await screen.findByText((_, el) => el?.textContent === "Not open to you: “US citizens only”"),
+    ).toBeTruthy();
+    expect(screen.queryByText("Set your preferences to see how well jobs fit")).toBeNull();
+    expect(document.getElementById("why-this-job")).toBeNull();
+  });
+
   it("asks for preferences when there is no fit yet", async () => {
     showJob(job);
     openJobs(`/jobs/${job.id}`);
