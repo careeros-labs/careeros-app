@@ -6954,6 +6954,85 @@
         "title": "JobDetail",
         "type": "object"
       },
+      "JobPriority": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "skill",
+              "years",
+              "domain",
+              "work_authorization",
+              "hidden"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "need": {
+            "description": "must or nice from the posting sentence's own words; listed when the sentence does not say",
+            "enum": [
+              "must",
+              "nice",
+              "listed"
+            ],
+            "title": "Need",
+            "type": "string"
+          },
+          "proof": {
+            "anyOf": [
+              {
+                "enum": [
+                  "proven",
+                  "mentioned",
+                  "none"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Your proof; null when stories cannot prove it (work status, years)",
+            "title": "Proof"
+          },
+          "quote": {
+            "description": "The posting's own words it came from",
+            "title": "Quote",
+            "type": "string"
+          },
+          "stories": {
+            "description": "Your confirmed stories that show it",
+            "title": "Stories",
+            "type": "integer"
+          },
+          "why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For a hidden priority: what the phrase points to",
+            "title": "Why"
+          }
+        },
+        "required": [
+          "kind",
+          "name",
+          "need",
+          "quote",
+          "why",
+          "proof",
+          "stories"
+        ],
+        "title": "JobPriority",
+        "type": "object"
+      },
       "JobQualityOut": {
         "description": "Rules only, computed on read (CO-ING-06). The score is for ranking, not for showing.",
         "properties": {
@@ -6976,6 +7055,40 @@
           "parts"
         ],
         "title": "JobQualityOut",
+        "type": "object"
+      },
+      "JobRubricOut": {
+        "properties": {
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "priorities": {
+            "description": "Work authorization first, then must, listed and nice",
+            "items": {
+              "$ref": "#/components/schemas/JobPriority"
+            },
+            "title": "Priorities",
+            "type": "array"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RoleRubricOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when no role family fits"
+          }
+        },
+        "required": [
+          "role",
+          "priorities",
+          "note"
+        ],
+        "title": "JobRubricOut",
         "type": "object"
       },
       "JobSearchOut": {
@@ -11202,6 +11315,94 @@
           "message"
         ],
         "title": "ResumeWarning",
+        "type": "object"
+      },
+      "RolePriority": {
+        "properties": {
+          "good_proof": {
+            "description": "What convincing proof looks like",
+            "title": "Good Proof",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "proof": {
+            "description": "Your proof: proven, mentioned or none",
+            "enum": [
+              "proven",
+              "mentioned",
+              "none"
+            ],
+            "title": "Proof",
+            "type": "string"
+          },
+          "stories": {
+            "description": "Your confirmed stories that show it",
+            "title": "Stories",
+            "type": "integer"
+          },
+          "weight": {
+            "enum": [
+              "high",
+              "medium",
+              "low"
+            ],
+            "title": "Weight",
+            "type": "string"
+          },
+          "why": {
+            "description": "Why recruiters check it",
+            "title": "Why",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "weight",
+          "why",
+          "good_proof",
+          "proof",
+          "stories"
+        ],
+        "title": "RolePriority",
+        "type": "object"
+      },
+      "RoleRubricOut": {
+        "properties": {
+          "priorities": {
+            "description": "8 to 15, from a fixed list per role",
+            "items": {
+              "$ref": "#/components/schemas/RolePriority"
+            },
+            "title": "Priorities",
+            "type": "array"
+          },
+          "role": {
+            "description": "The role family, for example Data Engineer",
+            "title": "Role",
+            "type": "string"
+          },
+          "target_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Your target title it came from; null when this job's title named the role",
+            "title": "Target Title"
+          }
+        },
+        "required": [
+          "role",
+          "target_title",
+          "priorities"
+        ],
+        "title": "RoleRubricOut",
         "type": "object"
       },
       "RoundClashOut": {
@@ -23956,6 +24157,98 @@
         "summary": "List Job Resume Pins",
         "tags": [
           "tailor"
+        ]
+      }
+    },
+    "/api/v1/jobs/{job_id}/rubric": {
+      "get": {
+        "description": "What this job asks for, with the posting's words, and what recruiters check for your\ntarget role; each with your proof from the evidence bank. Rules only, no AI.",
+        "operationId": "getJobRubric",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobRubricOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Job Rubric",
+        "tags": [
+          "jobs"
         ]
       }
     },

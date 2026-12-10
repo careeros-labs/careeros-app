@@ -1,4 +1,4 @@
-import type { JobCard, JobDetail, JobSearchOut } from "@careeros/api-client";
+import type { JobCard, JobDetail, JobRubricOut, JobSearchOut } from "@careeros/api-client";
 
 // Fictional jobs for the mock API and the tests. Never real companies or people.
 const unknownFact = { value: null, quote: null, source: null, confidence: null };
@@ -183,3 +183,68 @@ export function toCard({
 export function searchPage(items: JobDetail[], nextCursor: string | null = null): JobSearchOut {
   return { items: items.map(toCard), next_cursor: nextCursor, approx_total: items.length };
 }
+
+// A fictional rubric for a data job: Ravi has two stories about Kafka and lists Airflow.
+export const JOB_RUBRIC: JobRubricOut = {
+  role: {
+    role: "Data Engineer",
+    target_title: "Data Engineer",
+    priorities: [
+      {
+        name: "SQL",
+        weight: "high",
+        why: "Most data interviews test SQL first.",
+        good_proof: "A query you wrote, with the table size.",
+        proof: "none",
+        stories: 0,
+      },
+      {
+        name: "Streaming with Kafka or Kinesis",
+        weight: "medium",
+        why: "Many teams need data in seconds.",
+        good_proof: "A stream you ran, with events per second.",
+        proof: "proven",
+        stories: 2,
+      },
+    ],
+  },
+  priorities: [
+    {
+      kind: "work_authorization",
+      name: "No visa sponsorship",
+      need: "must",
+      quote: "No visa sponsorship is available for this role",
+      why: null,
+      proof: null,
+      stories: 0,
+    },
+    {
+      kind: "skill",
+      name: "Kafka",
+      need: "must",
+      quote: "Strong SQL and Kafka are required.",
+      why: null,
+      proof: "proven",
+      stories: 2,
+    },
+    {
+      kind: "hidden",
+      name: "On-call ownership",
+      need: "listed",
+      quote: "You will provide production support for our pipelines.",
+      why: "The posting expects you to keep it running and answer when it breaks.",
+      proof: "none",
+      stories: 0,
+    },
+    {
+      kind: "skill",
+      name: "Airflow",
+      need: "nice",
+      quote: "Airflow is a plus.",
+      why: null,
+      proof: "mentioned",
+      stories: 0,
+    },
+  ],
+  note: "Read by rules from the posting's own words, not by AI.",
+};

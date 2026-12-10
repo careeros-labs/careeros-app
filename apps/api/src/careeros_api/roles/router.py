@@ -1,4 +1,4 @@
-"""Project briefs: /api/v1/projects/briefs."""
+"""Project briefs (/api/v1/projects/briefs) and the job rubric (/api/v1/jobs/{job_id}/rubric)."""
 
 from typing import Annotated
 from uuid import UUID
@@ -8,8 +8,15 @@ from fastapi import APIRouter, Depends, Request, Response
 from careeros_api.identity import Principal, signed_in, signed_in_write
 from careeros_api.platform.errors import ErrorOut
 from careeros_api.platform.versions import IfMatch, wanted_version
-from careeros_api.roles import briefs
-from careeros_api.roles.schemas import BriefDoneIn, BriefIn, BriefListOut, BriefOut, BriefPatch
+from careeros_api.roles import briefs, rubric
+from careeros_api.roles.schemas import (
+    BriefDoneIn,
+    BriefIn,
+    BriefListOut,
+    BriefOut,
+    BriefPatch,
+    JobRubricOut,
+)
 
 router = APIRouter(
     prefix="/api/v1/projects/briefs",
@@ -73,3 +80,16 @@ async def delete_brief(brief_id: UUID, request: Request, who: Writer) -> Respons
     """Remove a plan you no longer want. A story its result became stays on your bank."""
     await briefs.delete(request.app.state.pool, who, brief_id)
     return Response(status_code=204)
+
+
+rubric_router = APIRouter(
+    tags=["jobs"],
+    responses={401: {"model": ErrorOut}, 403: {"model": ErrorOut}, 404: {"model": ErrorOut}},
+)
+
+
+@rubric_router.get("/api/v1/jobs/{job_id}/rubric", operation_id="getJobRubric")
+async def get_job_rubric(job_id: UUID, request: Request, who: Reader) -> JobRubricOut:
+    """What this job asks for, with the posting's words, and what recruiters check for your
+    target role; each with your proof from the evidence bank. Rules only, no AI."""
+    return await rubric.job_rubric(request.app.state.pool, request.app.state.kek, who, job_id)

@@ -51,6 +51,7 @@ from careeros_api.platform.mail import Mailer, mailer_for
 from careeros_api.profile.router import router as profile_router
 from careeros_api.receipts.router import router as receipts_router
 from careeros_api.roles.router import router as briefs_router
+from careeros_api.roles.router import rubric_router
 from careeros_api.rtr.router import router as rtr_router
 from careeros_api.security_headers import SecurityHeaders
 from careeros_api.settings import Settings, get_settings
@@ -195,6 +196,7 @@ def create_app(
     app.include_router(events_router, responses=errors.COUNTED)
     app.include_router(briefs_router, responses=errors.COUNTED)
     app.include_router(signals_router, responses=errors.COUNTED)
+    app.include_router(rubric_router, responses=errors.COUNTED)
     app.include_router(career_paths_router, responses=errors.COUNTED)
     app.include_router(bridge_work_router, responses=errors.COUNTED)
     app.include_router(linkedin_router, responses=errors.COUNTED)
