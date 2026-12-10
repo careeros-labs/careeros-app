@@ -7,5 +7,6 @@ export default defineConfig({
     // A desktop-wide window, so the Jobs list and the job show side by side.
     environmentOptions: { happyDOM: { width: 1280 } },
     include: ["app/**/*.test.{ts,tsx}"],
+    setupFiles: ["./vitest.setup.ts"],
   },
 });

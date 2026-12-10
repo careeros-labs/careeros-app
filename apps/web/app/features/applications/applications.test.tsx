@@ -66,6 +66,11 @@ function stageSelect(title: string) {
   return screen.getByRole<HTMLSelectElement>("combobox", { name: `Stage for ${title}` });
 }
 
+// The key goes to the focused element, as in a browser.
+function pressKey(key: string) {
+  fireEvent.keyDown(document.activeElement ?? document.body, { key });
+}
+
 describe("Applications", () => {
   it("shows saved applications in a table by default", async () => {
     listReturns(applicationPage([ravisJob, vendorJob]));
@@ -73,7 +78,8 @@ describe("Applications", () => {
 
     const table = await screen.findByRole("table");
     const rows = within(table).getAllByRole("row").slice(1);
-    expect(rows.map((row) => within(row).getAllByRole("cell")[0]?.textContent)).toEqual([
+    // Cell 0 is the row's select box.
+    expect(rows.map((row) => within(row).getAllByRole("cell")[1]?.textContent)).toEqual([
       "Senior Data Engineer",
       "Java Backend Developer",
     ]);
@@ -145,6 +151,26 @@ describe("Applications", () => {
     expect(sent).toEqual([{ id: ravisJob.id, ifMatch: '"3"', stage: "interview" }]);
   });
 
+  it("J picks a row, A marks a saved one Applied and E moves to its Stage select", async () => {
+    listReturns(applicationPage([ravisJob, vendorJob]));
+    const sent = patchAnswers(200);
+    open();
+    await screen.findByRole("table");
+
+    pressKey("j");
+    expect(document.activeElement?.textContent).toBe("Senior Data Engineer");
+    pressKey("a");
+    expect(await screen.findByText("Moved to Applied")).toBeTruthy();
+    expect(sent).toEqual([{ id: ravisJob.id, ifMatch: '"3"', stage: "applied" }]);
+
+    // A works only on a saved job; E then hands the row to its Stage select.
+    pressKey("j");
+    pressKey("a");
+    pressKey("e");
+    expect(document.activeElement).toBe(stageSelect("Java Backend Developer"));
+    expect(sent).toHaveLength(1);
+  });
+
   it("Undo sends the old stage with the new version", async () => {
     listReturns(applicationPage([ravisJob]));
     const sent = patchAnswers(200);
@@ -209,6 +235,19 @@ describe("Applications", () => {
     expect(
       within(vendor).getByRole("combobox", { name: "Stage for Java Backend Developer" }),
     ).toBeTruthy();
+  });
+
+  it("board explains Submitted by vendor and No reply in place", async () => {
+    listReturns(applicationPage([ravisJob, vendorJob]));
+    open("/applications?view=board");
+
+    const button = await screen.findByRole("button", { name: "Submitted by vendor" });
+    const meaning = document.getElementById(button.getAttribute("popovertarget") ?? "");
+    expect(meaning?.textContent).toMatch(/^vendor: A staffing company/);
+
+    fireEvent.click(screen.getByRole("button", { name: "Closed" }));
+    const noReply = await screen.findByRole("button", { name: "No reply" });
+    expect(noReply.getAttribute("popovertarget")).toBeTruthy();
   });
 
   it("says plainly when the account has no access to the list", async () => {

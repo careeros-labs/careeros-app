@@ -209,3 +209,21 @@ async def test_co_trk_04_a_move_into_a_reply_stage_or_a_reply_stops_the_nudge(
         found = listed(client)
     assert moved not in found  # screening = they answered
     assert replied not in found
+
+
+async def test_co_trk_04_an_archived_application_gets_no_follow_up(
+    ingest_pool: AsyncConnectionPool, world: World, admin_db: str
+) -> None:
+    marker = await seed(ingest_pool)
+    with signed_in_client("ravi@example.com") as client:
+        quiet = applied(client, marker, 2)
+        age(admin_db, quiet, 8)
+        due = listed(client)
+        version = client.get(f"/api/v1/applications/{quiet}").json()["version"]
+        client.post(
+            "/api/v1/applications/bulk",
+            json={"action": "archive", "items": [{"id": quiet, "version": version}]},
+        )
+        after = listed(client)
+    assert due.get(quiet) == "follow_up"
+    assert quiet not in after
