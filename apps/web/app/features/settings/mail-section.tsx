@@ -193,7 +193,7 @@ export function MailSection() {
               Google stopped CareerOS from reading this mailbox (the access was removed or has
               expired). Connect Gmail again to keep getting jobs from your mail.
             </p>
-            <PrimaryButton busy={connect.isPending} onClick={() => connect.mutate()}>
+            <PrimaryButton busy={connect.isPending} onClick={() => connect.mutate({})}>
               {connect.isPending ? "Opening Google…" : "Connect Gmail again"}
             </PrimaryButton>
           </>
@@ -333,7 +333,7 @@ export function MailSection() {
         <PrimaryButton
           ref={connected.ref}
           busy={connect.isPending}
-          onClick={() => connect.mutate()}
+          onClick={() => connect.mutate({})}
         >
           {connect.isPending ? "Opening Google…" : "Connect Gmail"}
         </PrimaryButton>
