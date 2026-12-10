@@ -2423,6 +2423,17 @@ export interface FillMapOut {
   items: FillMapItem[];
 }
 
+export interface FillMapSharingIn {
+  share: boolean;
+}
+
+export interface FillMapSharingOut {
+  /** Shown next to the switch, word for word */
+  disclosure: string;
+  /** On unless the person turned it off */
+  share: boolean;
+}
+
 export type RateFloorOutputPeriod = typeof RateFloorOutputPeriod[keyof typeof RateFloorOutputPeriod];
 
 
@@ -16389,6 +16400,196 @@ export const useConfirmFillQuestion = <TError = HTTPValidationError | ErrorOut,
         TContext
       > => {
       return useMutation(getConfirmFillQuestionMutationOptions(options), queryClient);
+    }
+
+export const getGetFillSharingUrl = () => {
+
+
+
+
+  return `/api/v1/fill/question-map/sharing`
+}
+
+/**
+ * "Help others fill forms": on unless turned off; the disclosure to show next to it.
+ * @summary Get Sharing
+ */
+export const getFillSharing = async ( options?: Parameters<typeof apiFetch>[1]): Promise<FillMapSharingOut> => {
+
+  return apiFetch<FillMapSharingOut>(getGetFillSharingUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetFillSharingQueryKey = () => {
+    return [
+    `/api/v1/fill/question-map/sharing`
+    ] as const;
+    }
+
+
+export const getGetFillSharingQueryOptions = <TData = Awaited<ReturnType<typeof getFillSharing>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFillSharing>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetFillSharingQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getFillSharing>>> = ({ signal }) => getFillSharing({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getFillSharing>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetFillSharingQueryResult = NonNullable<Awaited<ReturnType<typeof getFillSharing>>>
+export type GetFillSharingQueryError = ErrorOut
+
+
+/**
+ * "Help others fill forms": on unless turned off; the disclosure to show next to it.
+ * @summary Get Sharing
+ */
+export function useGetFillSharing<TData = Awaited<ReturnType<typeof getFillSharing>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFillSharing>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFillSharing>>,
+          TError,
+          Awaited<ReturnType<typeof getFillSharing>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * "Help others fill forms": on unless turned off; the disclosure to show next to it.
+ * @summary Get Sharing
+ */
+export function useGetFillSharing<TData = Awaited<ReturnType<typeof getFillSharing>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFillSharing>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFillSharing>>,
+          TError,
+          Awaited<ReturnType<typeof getFillSharing>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * "Help others fill forms": on unless turned off; the disclosure to show next to it.
+ * @summary Get Sharing
+ */
+export function useGetFillSharing<TData = Awaited<ReturnType<typeof getFillSharing>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFillSharing>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * "Help others fill forms": on unless turned off; the disclosure to show next to it.
+ * @summary Get Sharing
+ */
+export function useGetFillSharing<TData = Awaited<ReturnType<typeof getFillSharing>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFillSharing>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetFillSharingQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getSetFillSharingUrl = () => {
+
+
+
+
+  return `/api/v1/fill/question-map/sharing`
+}
+
+/**
+ * Off: your confirmations are never counted for others (they still help you).
+ * @summary Set Sharing
+ */
+export const setFillSharing = async (fillMapSharingIn: FillMapSharingIn, options?: Parameters<typeof apiFetch>[1]): Promise<FillMapSharingOut> => {
+
+  return apiFetch<FillMapSharingOut>(getSetFillSharingUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(fillMapSharingIn)
+  }
+);}
+
+
+
+
+
+export const getSetFillSharingMutationKey = () => ['setFillSharing'] as const;
+
+export const getSetFillSharingMutationOptions = <TError = HTTPValidationError | ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setFillSharing>>, TError,SetFillSharingMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setFillSharing>>, TError,SetFillSharingMutationVariables, TContext> => {
+
+const mutationKey = getSetFillSharingMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setFillSharing>>, SetFillSharingMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  setFillSharing(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetFillSharingMutationResult = NonNullable<Awaited<ReturnType<typeof setFillSharing>>>
+    export type SetFillSharingMutationBody = FillMapSharingIn
+    export type SetFillSharingMutationError = HTTPValidationError | ErrorOut
+    export type SetFillSharingMutationVariables = {data: FillMapSharingIn}
+
+    /**
+ * Off: your confirmations are never counted for others (they still help you).
+ * @summary Set Sharing
+ */
+export const useSetFillSharing = <TError = HTTPValidationError | ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setFillSharing>>, TError,SetFillSharingMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof setFillSharing>>,
+        TError,
+        SetFillSharingMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSetFillSharingMutationOptions(options), queryClient);
     }
 
 export const getListFollowUpsUrl = () => {

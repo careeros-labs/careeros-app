@@ -5719,6 +5719,40 @@
         "title": "FillMapOut",
         "type": "object"
       },
+      "FillMapSharingIn": {
+        "additionalProperties": false,
+        "properties": {
+          "share": {
+            "title": "Share",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "share"
+        ],
+        "title": "FillMapSharingIn",
+        "type": "object"
+      },
+      "FillMapSharingOut": {
+        "properties": {
+          "disclosure": {
+            "description": "Shown next to the switch, word for word",
+            "title": "Disclosure",
+            "type": "string"
+          },
+          "share": {
+            "description": "On unless the person turned it off",
+            "title": "Share",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "share",
+          "disclosure"
+        ],
+        "title": "FillMapSharingOut",
+        "type": "object"
+      },
       "FillSnapshot": {
         "description": "What the browser extension may fill. Never work status, consents, legal answers, IDs,\nbank data or resume text. Unknown = null, never guessed.",
         "properties": {
@@ -29694,6 +29728,104 @@
           }
         },
         "summary": "Confirm Question",
+        "tags": [
+          "fill"
+        ]
+      }
+    },
+    "/api/v1/fill/question-map/sharing": {
+      "get": {
+        "description": "\"Help others fill forms\": on unless turned off; the disclosure to show next to it.",
+        "operationId": "getFillSharing",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FillMapSharingOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Sharing",
+        "tags": [
+          "fill"
+        ]
+      },
+      "put": {
+        "description": "Off: your confirmations are never counted for others (they still help you).",
+        "operationId": "setFillSharing",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FillMapSharingIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FillMapSharingOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Set Sharing",
         "tags": [
           "fill"
         ]

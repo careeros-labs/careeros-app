@@ -5,8 +5,9 @@ question_confirmations is the person's own (row-level security: workspace and pe
 another person's rows: question_map_shared() returns only mappings that at least 10 different
 people confirmed (insights.pooled.MIN_PEOPLE), with no user ids, through a SECURITY DEFINER
 function owned by careeros_pooled (a NOLOGIN role in infra/db/roles.sql), which may read the rows
-for this count only. New tables and a
-function: no data is changed.
+for this count only. A person who turned "Help others fill forms" off
+(users.settings share_fill_keys = false) is never counted. New tables and a function: no data is
+changed.
 """
 
 from alembic import op
@@ -43,6 +44,9 @@ CREATE POLICY person_only ON question_confirmations AS RESTRICTIVE FOR ALL TO ca
 -- Only for question_map_shared() below, which runs as careeros_pooled and returns counts, no ids.
 CREATE POLICY pooled_count ON question_confirmations FOR SELECT TO careeros_pooled USING (true);
 GRANT SELECT ON question_confirmations TO careeros_pooled;
+-- Only each person's id and settings (the sharing switch), for the same count.
+CREATE POLICY pooled_sharing ON users FOR SELECT TO careeros_pooled USING (true);
+GRANT SELECT (id, settings) ON users TO careeros_pooled;
 
 GRANT SELECT, INSERT, DELETE ON question_confirmations TO careeros_app;
 GRANT UPDATE (answer_key, confirmed_at) ON question_confirmations TO careeros_app;
@@ -52,8 +56,10 @@ CREATE FUNCTION question_map_shared(p_ats text, p_min_people int)
   RETURNS TABLE (field_path text, question_hash text, answer_key text, people bigint)
   LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
     SELECT c.field_path, c.question_hash, c.answer_key, count(DISTINCT c.user_id)
-    FROM question_confirmations c
+    FROM question_confirmations c JOIN users u ON u.id = c.user_id
     WHERE c.ats = p_ats AND p_min_people >= 10
+      -- "Help others fill forms" (on unless the person turned it off): off is never counted.
+      AND coalesce((u.settings->>'share_fill_keys')::boolean, true)
     GROUP BY c.field_path, c.question_hash, c.answer_key
     HAVING count(DISTINCT c.user_id) >= p_min_people
 $$;

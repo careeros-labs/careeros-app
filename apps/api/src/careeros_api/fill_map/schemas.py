@@ -69,3 +69,19 @@ class FillMapItem(BaseModel):
 
 class FillMapOut(BaseModel):
     items: list[FillMapItem]
+
+
+DISCLOSURE = (
+    "Help others fill forms: share which saved-answer KEY fits a form question (never your"
+    " answers; counted only when 10+ people agree)"
+)
+
+
+class FillMapSharingIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    share: bool
+
+
+class FillMapSharingOut(BaseModel):
+    share: bool = Field(description="On unless the person turned it off")
+    disclosure: str = Field(description="Shown next to the switch, word for word")

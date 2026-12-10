@@ -7,10 +7,17 @@ from typing import Any
 from psycopg.rows import dict_row
 from psycopg_pool import AsyncConnectionPool
 
-from careeros_api.fill_map.schemas import FillMapConfirmIn, FillMapItem, FillMapOut
+from careeros_api.fill_map.schemas import (
+    DISCLOSURE,
+    FillMapConfirmIn,
+    FillMapItem,
+    FillMapOut,
+    FillMapSharingOut,
+)
 from careeros_api.identity import Principal
 from careeros_api.insights.pooled import MIN_PEOPLE
 from careeros_api.platform.db import scoped_tx
+from careeros_api.profile.answers import KEYS
 
 
 async def confirm(pool: AsyncConnectionPool, who: Principal, body: FillMapConfirmIn) -> None:
@@ -51,7 +58,9 @@ async def question_map(pool: AsyncConnectionPool, who: Principal, ats: str) -> F
     mine = {(p, h) for p, h, _ in own}
     by_question: dict[tuple[str, str], list[tuple[int, str]]] = defaultdict(list)
     for path, digest, key, people in shared:
-        by_question[(path, digest)].append((people, key))
+        # Never a legal or EEO key from other people (sponsorship, citizenship, …): only your own.
+        if not KEYS.get(key, ("text", False))[1] and not key.startswith("eeo_"):
+            by_question[(path, digest)].append((people, key))
     for (path, digest), counts in sorted(by_question.items()):
         counts.sort(reverse=True)
         clear = len(counts) == 1 or counts[0][0] > counts[1][0]  # a tie gives nothing
@@ -76,3 +85,25 @@ async def own_rows(pool: AsyncConnectionPool, who: Principal) -> list[dict[str, 
             (who.workspace_id, who.user_id),
         )
         return await cur.fetchall()
+
+
+async def sharing(pool: AsyncConnectionPool, who: Principal) -> FillMapSharingOut:
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        row = await (
+            await conn.execute(
+                "SELECT coalesce((settings->>'share_fill_keys')::boolean, true) FROM users"
+                " WHERE id = %s",
+                (who.user_id,),
+            )
+        ).fetchone()
+    return FillMapSharingOut(share=bool(row and row[0]), disclosure=DISCLOSURE)
+
+
+async def set_sharing(pool: AsyncConnectionPool, who: Principal, share: bool) -> FillMapSharingOut:
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        await conn.execute(
+            "UPDATE users SET settings = settings || jsonb_build_object('share_fill_keys', %s)"
+            " WHERE id = %s",
+            (share, who.user_id),
+        )
+    return FillMapSharingOut(share=share, disclosure=DISCLOSURE)

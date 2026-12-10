@@ -40,8 +40,10 @@ def question(path: str, answer_key: str = "firstName") -> dict[str, str]:
     }
 
 
-def others_confirm(admin_db: str, path: str, answer_key: str, people: int) -> None:
-    """`people` other made-up people, each in their own workspace, confirm the same mapping."""
+def others_confirm(admin_db: str, path: str, answer_key: str, people: int) -> list[object]:
+    """`people` other made-up people, each in their own workspace, confirm the same mapping;
+    returns their user ids."""
+    ids = []
     with psycopg.connect(admin_db, autocommit=True) as conn:
         for _ in range(people):
             ws = conn.execute(
@@ -57,6 +59,8 @@ def others_confirm(admin_db: str, path: str, answer_key: str, people: int) -> No
                 " question_hash, answer_key) VALUES (%s, %s, 'lever', %s, 'abcd1234', %s)",
                 (ws[0], user[0], path, answer_key),
             )
+            ids.append(user[0])
+    return ids
 
 
 def test_co_app_14_a_confirmation_is_the_persons_own_and_read_back() -> None:
@@ -187,3 +191,50 @@ def test_co_app_14_the_shared_function_is_narrow(admin_db: str) -> None:
     assert lowered == []  # a caller can never ask for fewer than 10 people
     assert config == ["search_path=public, pg_temp"]
     assert owner == "careeros_pooled"
+
+
+SHARING = "/api/v1/fill/question-map/sharing"
+DISCLOSURE = (
+    "Help others fill forms: share which saved-answer KEY fits a form question (never your"
+    " answers; counted only when 10+ people agree)"
+)
+
+
+def shared_paths() -> set[str]:
+    with signed_in_client(email()) as client:
+        items = client.get(URL, params={"ats": "lever"}).json()["items"]
+    return {i["field_path"] for i in items if i["source"] == "people"}
+
+
+def test_co_app_14_sharing_is_on_by_default_with_its_disclosure_and_can_be_turned_off() -> None:
+    with signed_in_client(email()) as client:
+        first = client.get(SHARING).json()
+        off = client.put(SHARING, json={"share": False})
+        after = client.get(SHARING).json()
+    assert first == {"share": True, "disclosure": DISCLOSURE}
+    assert off.status_code == 200, off.text
+    assert after == {"share": False, "disclosure": DISCLOSURE}
+
+
+def test_co_app_14_a_person_who_turned_sharing_off_is_never_counted(admin_db: str) -> None:
+    path = f"q_{uuid7().hex[-6:]}"
+    people = others_confirm(admin_db, path, "currentCompany", MIN_PEOPLE)
+    assert path in shared_paths()
+    with psycopg.connect(admin_db, autocommit=True) as conn:
+        conn.execute(
+            "UPDATE users SET settings = settings || '{\"share_fill_keys\": false}' WHERE id = %s",
+            (people[0],),
+        )
+    assert path not in shared_paths()  # 9 left: below 10, so nobody gets it
+
+
+def test_co_app_14_legal_keys_are_never_shared_but_stay_yours(admin_db: str) -> None:
+    path = f"q_{uuid7().hex[-6:]}"
+    others_confirm(admin_db, path, "us_citizen", MIN_PEOPLE)
+    assert path not in shared_paths()
+    with signed_in_client(email()) as client:
+        client.put(URL, json=question(path, "sponsorship"))
+        mine = client.get(URL, params={"ats": "lever"}).json()["items"]
+    assert {(i["field_path"], i["answer_key"], i["source"]) for i in mine} >= {
+        (path, "sponsorship", "you")
+    }
