@@ -19,6 +19,10 @@ export function fitText(fit: Pick<FitOut, "score" | "label">): string {
   return `${fit.score} · ${FIT_LABELS[fit.label]}`;
 }
 
+/** A reason that only says the profile lacks a fact ("Add target titles…"); the Jobs page shows these once, not on every card. */
+export const isProfileGap = (r: FitOut["reasons"][number]) =>
+  r.status === "check" && (r.fact === "title" || r.fact === "pay") && /^(Add|Set) /.test(r.text);
+
 const PERIOD: Record<Money["period"], string> = {
   hour: "/hr",
   day: "/day",

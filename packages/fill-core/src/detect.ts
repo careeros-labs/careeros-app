@@ -1,4 +1,5 @@
 import type { ProfileKey } from "./profile";
+import { SITE_NOTES, type Ats } from "./site-notes";
 
 /** One question on a form, described without the DOM. */
 export type FormField = {
@@ -99,7 +100,38 @@ export function normalise(text: string): string {
     .trim();
 }
 
-export function detectField(field: FormField): Detection {
+/** What the page is: its ATS, and the questions this person confirmed there (the shared map). */
+export type DetectContext = { ats?: Ats | null; confirmed?: QuestionMap };
+
+/**
+ * The shared map (CO-APP-14): (ats, field path, hash of the question's words) → an answer key,
+ * saved once a person confirms it. It holds keys only, never an answer.
+ */
+export type QuestionMap = ReadonlyMap<string, ProfileKey>;
+
+// FNV-1a, 32 bits: the same few lines give the same hash on the server.
+function fnv1a(text: string): string {
+  let hash = 0x811c9dc5;
+  for (const byte of new TextEncoder().encode(text)) {
+    hash ^= byte;
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return hash.toString(16).padStart(8, "0");
+}
+
+/** "lever|q_17|9f3a…": the ATS, the field's name (or id), and a hash of its normalised words. */
+export function questionKey(ats: Ats, field: FormField): string {
+  const words = normalise(
+    [field.label, field.ariaLabel, field.nearbyText].filter(Boolean).join(" "),
+  );
+  return `${ats}|${field.name ?? field.id ?? ""}|${fnv1a(words)}`;
+}
+
+/**
+ * The ladder: safety blocks first, always; then a question this person confirmed; then the ATS
+ * template; then autocomplete; then rules on the label, and last on name, id and placeholder.
+ */
+export function detectField(field: FormField, context: DetectContext = {}): Detection {
   const seen = [field.label, field.ariaLabel, field.nearbyText];
   const hidden = [field.name, field.id, field.placeholder];
   const all = normalise([...seen, ...hidden].filter(Boolean).join(" "));
@@ -119,6 +151,14 @@ export function detectField(field: FormField): Detection {
   // Boxes often mean "I agree" or "I certify", so the user always ticks them.
   if (field.type === "checkbox") return { kind: "blocked", reason: "Always ask me: tick boxes" };
   if (SOMEONE_ELSE.test(all)) return { kind: "unknown" };
+
+  if (context.ats) {
+    const mapped = context.confirmed?.get(questionKey(context.ats, field));
+    if (mapped) return { kind: "profile", key: mapped, confidence: "Sure" };
+    const name = field.name ?? "";
+    const template = SITE_NOTES[context.ats].fields.find((f) => f.name.test(name));
+    if (template) return { kind: "profile", key: template.key, confidence: "Sure" };
+  }
 
   const found = (rule: Rule): Detection => ({
     kind: "profile",

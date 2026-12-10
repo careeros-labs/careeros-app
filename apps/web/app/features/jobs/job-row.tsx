@@ -79,7 +79,7 @@ export function JobRow({ job, href, selected, onPick, isNew, actions }: JobRowPr
   return (
     <div
       data-job-card
-      className={`rounded-2xl border ${
+      className={`rounded-2xl border md:rounded-xl ${
         selected ? "border-primary bg-primary-soft" : "border-line bg-surface hover:bg-soft"
       }`}
     >
@@ -92,9 +92,9 @@ export function JobRow({ job, href, selected, onPick, isNew, actions }: JobRowPr
         }}
         aria-current={selected ? "true" : undefined}
         // The score has its own column, so a long title never wraps around it.
-        className="grid grid-cols-[1fr_auto] gap-x-3 rounded-2xl p-4"
+        className="grid grid-cols-[1fr_auto] gap-x-3 rounded-2xl p-4 md:rounded-xl md:px-3 md:py-2"
       >
-        <span className="flex min-w-0 flex-col gap-1">
+        <span className="flex min-w-0 flex-col gap-1 md:gap-0.5">
           <bdi className="font-semibold">{job.title}</bdi>
           <span className="flex flex-wrap items-center gap-2 text-small text-muted">
             <CompanyLine job={job} />
@@ -117,7 +117,9 @@ export function JobRow({ job, href, selected, onPick, isNew, actions }: JobRowPr
           <Score job={job} />
         </span>
       </Link>
-      {actions && <div className="flex flex-wrap items-center gap-2 px-4 pb-3">{actions}</div>}
+      {actions && (
+        <div className="flex flex-wrap items-center gap-2 px-4 pb-3 md:px-3 md:pb-2">{actions}</div>
+      )}
     </div>
   );
 }

@@ -7,6 +7,7 @@ test.beforeEach(({ page }) => skipWelcome(page));
 
 test("Ravi pastes a job post from a Telegram group and opens it", async ({ page }) => {
   await page.goto("/jobs");
+  await page.getByText("More ▾").click();
   await page.getByRole("link", { name: "Paste a job post" }).click();
   await expect(page).toHaveURL("/jobs/paste");
   await expectNoSeriousAccessibilityProblems(page);
