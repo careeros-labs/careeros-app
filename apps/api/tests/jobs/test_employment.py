@@ -104,6 +104,7 @@ def read(title: str, text: str) -> list[str] | None:
                 "Employment: Full-time employee - N/A",
                 "Employment: Full-time employee \u2013 N/A",
                 "Employment: Full-time employee (N/A)",
+                "Employment: Full-time employee - not applicable",
             )
         ),
         # A "no" in the next clause is about something else (pass 5).
