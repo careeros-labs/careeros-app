@@ -121,11 +121,11 @@ async def test_nfr_09_private_jobs_stay_in_their_workspace(
     with psycopg.connect(admin_db, autocommit=True) as conn:
         private = conn.execute(
             "INSERT INTO jobs (source, source_job_id, url, title, raw_text, raw_json, content_hash,"
-            " first_seen_at, last_seen_at, owner_workspace_id)"
+            " first_seen_at, last_seen_at, owner_workspace_id, captured_by)"
             " VALUES (%s, 'pasted-1', 'https://x.example/1', 'Pasted', 't', '{}', '\\x00',"
-            " now(), now(), %s)"
+            " now(), now(), %s, %s)"
             " RETURNING id",
-            (board[2], world.ravi.workspace_id),
+            (board[2], world.ravi.workspace_id, world.ravi.user_id),
         ).fetchone()
         assert private is not None
         conn.execute(

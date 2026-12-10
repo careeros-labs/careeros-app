@@ -862,13 +862,14 @@ def stored_copy(admin_db: str, who: Person, keys: list[str], minutes_ago: int) -
     with psycopg.connect(admin_db, autocommit=True) as conn:
         row = conn.execute(
             "INSERT INTO jobs (source, source_job_id, url, title, raw_text, raw_json,"
-            " content_hash, first_seen_at, last_seen_at, owner_workspace_id)"
-            " VALUES ('mail', %s, '', 'Java Developer', '', %s, '\\x00', now(), now(), %s)"
+            " content_hash, first_seen_at, last_seen_at, owner_workspace_id, captured_by)"
+            " VALUES ('mail', %s, '', 'Java Developer', '', %s, '\\x00', now(), now(), %s, %s)"
             " RETURNING id",
             (
                 uuid7().hex,
                 Jsonb({"kind": "vendor_requirement", "opening_keys": keys}),
                 who.workspace_id,
+                who.user_id,
             ),
         ).fetchone()
         assert row is not None
