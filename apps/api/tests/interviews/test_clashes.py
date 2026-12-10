@@ -3,6 +3,7 @@
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+import psycopg
 import pytest
 from fastapi.testclient import TestClient
 from psycopg_pool import AsyncConnectionPool
@@ -130,6 +131,30 @@ async def test_h7_rounds_of_another_workspace_never_clash(
         mine_now = read(ravi, mine["id"])
     assert hers["clashes"] == []
     assert mine_now["clashes"] == []
+
+
+async def test_h7_a_teammates_round_in_the_same_workspace_never_clashes(
+    ingest_pool: AsyncConnectionPool, world: World, admin_db: str
+) -> None:
+    """Rounds are visible to the whole workspace, so only the person's own rounds may clash."""
+    marker = await seed(ingest_pool)
+    with signed_in_client("ravi@example.com") as ravi:
+        app = applications(ravi, marker)[0]
+        mine = add(ravi, app["id"], starts_at="2028-10-12T15:00:00Z", ends_at=None)
+        later = {"starts_at": "2028-10-12T15:30:00Z", "ends_at": None}
+        control = add(ravi, app["id"], round_type="other", **later)
+    # As the database admin: Meera's round in Ravi's workspace, inside Ravi's round.
+    with psycopg.connect(admin_db) as conn:
+        row = conn.execute(
+            "INSERT INTO interview_rounds (workspace_id, user_id, application_id, round_type,"
+            " starts_at, other_tz, private_enc) VALUES (%s, %s, %s, 'other',"
+            " '2028-10-12T15:15:00Z', 'UTC', '') RETURNING id",
+            (world.ravi.workspace_id, world.meera.user_id, app["id"]),
+        ).fetchone()
+    assert row is not None
+    with signed_in_client("ravi@example.com") as ravi:
+        mine_now = read(ravi, mine["id"])
+    assert clash_ids(mine_now) == [control["id"]]  # never Meera's
 
 
 def too_close_ids(round_out: dict[str, Any]) -> list[str]:
