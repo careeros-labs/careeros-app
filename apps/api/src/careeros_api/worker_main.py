@@ -5,6 +5,7 @@ python -m careeros_api.worker_main scheduler   # queue all of that when due; one
 python -m careeros_api.worker_main add-board https://jobs.lever.co/example --company "Example"
 python -m careeros_api.worker_main add-board https://careers.example.com --company X --careers-site
 python -m careeros_api.worker_main add-board https://careers.example.com/feed --company X --feed
+python -m careeros_api.worker_main add-board https://jobs.example.com --company X --bullhorn
 python -m careeros_api.worker_main add-boards infra/seed/boards.json   # a list of {company, url}
 python -m careeros_api.worker_main export-boards boards.json   # the same list, with reader and tier
 python -m careeros_api.worker_main read-now    # every board due now (after fact rules change)
@@ -180,7 +181,7 @@ async def run_legal_log_export(since: datetime, until: datetime, as_json: bool) 
     settings = get_settings()
     key = legal_log.load_key(settings)
     async with await psycopg.AsyncConnection.connect(
-        settings.migrate_database_url, autocommit=True
+        settings.migrate_database_url, autocommit=True, options="-c TimeZone=UTC"
     ) as conn:
         await conn.execute("SET ROLE careeros_owner")
         rows = await legal_log.export(conn, key, since, until)
@@ -225,6 +226,13 @@ def main() -> None:
         action="store_const",
         const="job_feed",
         help="the company's own RSS or Atom job feed",
+    )
+    own.add_argument(
+        "--bullhorn",
+        dest="reader",
+        action="store_const",
+        const="bullhorn",
+        help="a staffing firm's Bullhorn career portal",
     )
     many = commands.add_parser(
         "add-boards", help="add a JSON list of {company, url, reader?, tier?} boards (a board pack)"

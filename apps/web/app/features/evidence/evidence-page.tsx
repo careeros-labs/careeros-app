@@ -13,7 +13,7 @@ import { type FormEvent, useId, useState } from "react";
 import { PrimaryButton, SecondaryButton } from "../../components/button";
 import { LoadError } from "../../lib/load-error";
 import { PageHeader } from "../../shell/page-header";
-import { serverReason } from "../money/words";
+import { serverReason } from "../../lib/server-reason";
 import { CaseStudies } from "./case-studies";
 
 const box = "rounded-2xl border border-line-strong bg-surface p-2";
