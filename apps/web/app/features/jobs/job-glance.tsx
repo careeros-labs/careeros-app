@@ -3,7 +3,7 @@ import type { JobDetail } from "@careeros/api-client";
 import { Term } from "../../components/term";
 import { TruthTag } from "../../components/truth-tag";
 import { TAX_TERM_LABELS } from "../../lib/job-labels";
-import { FIT_LABELS, formatPay } from "./format";
+import { FIT_LABELS, formatPay, shownFit } from "./format";
 
 /** "checked 3h ago": when a read last saw the posting open. */
 export function checkedAgo(iso: string, now: Date): string {
@@ -27,6 +27,7 @@ function Item({ label, children }: { label: string; children: React.ReactNode })
 export function Glance({ job }: { job: JobDetail }) {
   const terms = job.tax_terms.value;
   const paid = job.pay?.min || job.pay?.max;
+  const fit = shownFit(job);
   return (
     <section aria-label="At a glance" className="rounded-card border border-line p-4">
       <dl className="grid gap-3 sm:grid-cols-3">
@@ -46,13 +47,16 @@ export function Glance({ job }: { job: JobDetail }) {
           )}
         </Item>
         <Item label="Match">
-          {job.fit ? (
+          {fit ? (
             <>
-              {`${job.fit.score} · ${FIT_LABELS[job.fit.label]}`}
+              {`${fit.score} · ${FIT_LABELS[fit.label]}`}
               <span className="block text-small text-muted">
                 estimate · <Term word="fit score">how it is worked out</Term>
               </span>
             </>
+          ) : job.open_to_you?.state === "not_open" ? (
+            // The posting's words are in the line below the title; here only the short answer.
+            "Not open to you"
           ) : (
             // A match needs saved job preferences; skills alone never produce one.
             "Set your job preferences to see a match estimate"

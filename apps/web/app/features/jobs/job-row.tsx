@@ -55,13 +55,19 @@ function Score({ job }: { job: JobCard }) {
   if (stage && stage !== "saved") {
     return <span className="shrink-0 text-small font-medium">— {STAGE_LABELS[stage]}</span>;
   }
-  if (job.fit) {
+  // One rule for every fit display: no score for a job that is not open to you.
+  const fit = shownFit(job);
+  if (fit) {
     return (
       <span className="shrink-0 text-right text-small font-medium">
-        {fitText(job.fit)}
+        {fitText(fit)}
         <span className="block font-normal text-muted">match, estimate</span>
       </span>
     );
+  }
+  if (job.open_to_you?.state === "not_open") {
+    // Plain words: the row is a link, so the hint's own link cannot sit in it.
+    return <span className="shrink-0 text-small font-medium">Not open to you</span>;
   }
   // A match needs saved job preferences; skills alone never produce one.
   return <span className="shrink-0 text-small text-muted">Set preferences to see your match</span>;

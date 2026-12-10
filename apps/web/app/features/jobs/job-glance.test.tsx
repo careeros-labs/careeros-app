@@ -70,4 +70,19 @@ describe("Job page, F3.1", () => {
     expect(honesty.textContent).toContain("Closed");
     expect(honesty.textContent).not.toMatch(/Open \d+ days/);
   });
+
+  it("f3_a_job_not_open_to_you_has_no_match_in_the_glance", async () => {
+    await open(
+      makeJob({
+        fit: { score: 82, label: "good", reasons: [] },
+        open_to_you: {
+          state: "not_open",
+          reason: "US citizens only",
+          quote: "Must be a US citizen.",
+        },
+      }),
+    );
+    expect(glance().textContent).not.toMatch(/\d+ · /);
+    expect(glance().textContent).toContain("Not open to you");
+  });
 });

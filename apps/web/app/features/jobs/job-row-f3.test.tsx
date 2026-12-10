@@ -120,4 +120,22 @@ describe("Job row, F3.1", () => {
     const title = screen.getByText("Senior Data Engineer");
     expect(title.parentElement?.textContent).not.toContain("match, estimate");
   });
+
+  it("f3_a_job_not_open_to_you_shows_no_score", () => {
+    const link = row(
+      toCard(
+        makeJob({
+          fit: { score: 82, label: "good", reasons: [] },
+          open_to_you: {
+            state: "not_open",
+            reason: "US citizens only",
+            quote: "Must be a US citizen.",
+          },
+        }),
+      ),
+    );
+    expect(link.textContent).not.toContain("82");
+    expect(link.textContent).not.toContain("match, estimate");
+    expect(link.textContent).toContain("Not open to you");
+  });
 });
