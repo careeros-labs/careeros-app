@@ -72,6 +72,11 @@ export function JobsPage() {
   }
 
   // Research/10: on a phone the first job starts high up, so these fold into one "More".
+  const savedSearches = (
+    <Link to="/saved-searches" className="font-medium text-primary underline">
+      Saved searches
+    </Link>
+  );
   const extras = (
     <>
       <SearchTips />
@@ -109,10 +114,18 @@ export function JobsPage() {
         </Link>
         <fieldset className="ml-auto flex gap-1.5">
           <legend className="sr-only">View</legend>
-          <Chip selected={view === "list"} onClick={() => setUrl(withParam("view", null))}>
+          <Chip
+            kind="choice"
+            selected={view === "list"}
+            onClick={() => setUrl(withParam("view", null))}
+          >
             List
           </Chip>
-          <Chip selected={view === "cards"} onClick={() => setUrl(withParam("view", "cards"))}>
+          <Chip
+            kind="choice"
+            selected={view === "cards"}
+            onClick={() => setUrl(withParam("view", "cards"))}
+          >
             Cards
           </Chip>
         </fieldset>
@@ -127,6 +140,7 @@ export function JobsPage() {
       <div className="max-lg:sr-only">
         <PageHeader title={jobs.label} purpose={jobs.purpose} />
       </div>
+      {wide && <p className="-mt-3 mb-4">{savedSearches}</p>}
       <div className="flex flex-col gap-3">
         <SearchBar
           label="Search jobs"
@@ -161,7 +175,14 @@ export function JobsPage() {
           onPick={() => (focusRef.current = true)}
           onShowBelow={() => change({ min_rate: undefined, min_rate_unit: undefined })}
           onClear={() => setUrl(writeFilters({ sort: filters.sort }, url))}
-          more={!wide && <More>{extras}</More>}
+          more={
+            !wide && (
+              <More>
+                {savedSearches}
+                {extras}
+              </More>
+            )
+          }
         />
         {split && (
           <div className="sticky top-4 max-h-[calc(100dvh-2rem)] self-start overflow-y-auto rounded-card border border-line bg-surface p-6">

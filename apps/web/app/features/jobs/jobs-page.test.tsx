@@ -376,6 +376,7 @@ describe("New since your last visit", () => {
         expect(more?.contains(screen.getByText(link))).toBe(true);
       }
       expect(more?.contains(screen.getByRole("group", { name: "Quick filters" }))).toBe(false);
+      expect(more?.contains(screen.getByRole("link", { name: "Saved searches" }))).toBe(true);
       // Height for the list: "More" shares the count's line; the title is hidden but still read out.
       expect(screen.getByText(/^About \d+ jobs$/).parentElement?.contains(more!)).toBe(true);
       expect(
@@ -384,5 +385,22 @@ describe("New since your last visit", () => {
     } finally {
       window.matchMedia = real;
     }
+  });
+
+  it("f3_saved_searches_sits_under_the_header_on_a_wide_screen", async () => {
+    searchReturns(searchPage(JOBS));
+    openJobs("/jobs");
+    await waitFor(() => expect(rows()).toHaveLength(3));
+    expect(screen.getByRole("link", { name: "Saved searches" }).closest("details")).toBeNull();
+  });
+
+  it("f3_pick_one_chips_have_no_remove_mark", async () => {
+    searchReturns(searchPage(JOBS));
+    openJobs("/jobs");
+    await waitFor(() => expect(rows()).toHaveLength(3));
+    // List is chosen, not a filter to remove, so it has no ×.
+    expect(screen.getByRole("button", { name: "List" }).textContent).toBe("List");
+    fireEvent.click(screen.getByRole("button", { name: /^Filters/ }));
+    expect(screen.getByRole("button", { name: "Newest first" }).textContent).toBe("Newest first");
   });
 });
