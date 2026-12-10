@@ -224,6 +224,18 @@ describe("Today", () => {
     ).toBeTruthy();
   });
 
+  it("leaves a zero count out of the Waiting on you line", async () => {
+    const today = makeToday({ follow_ups_due: [makeTodayApplication()] });
+    api({
+      today: { ...today, counts: { ...today.counts, follow_ups_due: 1, saved_not_applied: 0 } },
+    });
+    open();
+
+    const block = await screen.findByRole("region", { name: "Waiting on you" });
+    expect(await within(block).findByText("1 follow-up due")).toBeTruthy();
+    expect(block.textContent).not.toContain("0 saved");
+  });
+
   it("shows interviews coming up with the job, the round, the time, the link and a calendar file", async () => {
     api({ today: makeToday({ interviews_soon: [makeInterview()] }) });
     open();
